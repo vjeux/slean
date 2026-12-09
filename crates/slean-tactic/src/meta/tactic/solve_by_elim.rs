@@ -708,3 +708,55 @@ pub mod exports {
         n
     }
 }
+
+/// `{ maxDepth }` for `BacktrackConfig`: Lean's default hooks (`proc := fun _ _ => pure none`,
+/// `suspend := fun _ => pure false`, `discharge := fun _ => failure`).
+fn default_backtrack_config(max_depth: u64) -> BacktrackConfig {
+    let proc_ = Closure::from_monadic_fn::<MetaFamily>(2, |_, _| {
+        Ok(lean_types::Option::<List<MVarId>>::none().into_obj())
+    });
+    let suspend = Closure::from_monadic_fn::<MetaFamily>(1, |_, _| Ok(Obj::boxed(0)));
+    let discharge = Closure::from_monadic_fn::<MetaFamily>(1, |m, _| {
+        failed::<Obj>(m).map_err(|e| e.into_obj())
+    });
+    BacktrackConfig::mk(
+        Nat::from_u64(max_depth),
+        proc_.into_obj(),
+        suspend.into_obj(),
+        discharge.into_obj(),
+        false,
+    )
+}
+
+/// `{} : ApplyConfig`.
+fn default_apply_config() -> ApplyConfig {
+    ApplyConfig::mk(
+        lean_types::init::meta::defs::ApplyNewGoals::NonDependentFirst,
+        true,
+        false,
+        true,
+    )
+}
+
+/// `{} : ApplyRulesConfig` (`maxDepth := 50`).
+pub fn default_apply_rules_config() -> ApplyRulesConfig {
+    ApplyRulesConfig::mk(
+        default_backtrack_config(50),
+        default_apply_config(),
+        lean_types::init::meta_types::TransparencyMode::Default,
+        true,
+        true,
+    )
+}
+
+/// `{} : SolveByElimConfig` (`maxDepth := 6`).
+pub fn default_config() -> SolveByElimConfig {
+    let arc = ApplyRulesConfig::mk(
+        default_backtrack_config(6),
+        default_apply_config(),
+        lean_types::init::meta_types::TransparencyMode::Default,
+        true,
+        true,
+    );
+    SolveByElimConfig::mk(arc, true, true, true, false)
+}

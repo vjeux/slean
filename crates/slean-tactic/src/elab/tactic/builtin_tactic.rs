@@ -785,3 +785,88 @@ pub mod exports {
         super::eval_choice_aux(t, &choice_stx, i.to_small().unwrap_or(usize::MAX))
     }
 }
+
+// ----- The rest of `Lean.Elab.Tactic.BuiltinTactic` -----
+
+/// `withInfoContext (pure ()) initInfo`: an empty node with `initInfo`'s info, when the info
+/// state is enabled.
+fn push_initial_info(t: &mut TacticM<'_>, init_info: lean_obj::Obj) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    let enabled = meta(t).inner().with_state(|s| s.info_state().enabled());
+    if !enabled {
+        return Ok(());
+    }
+    let info = Closure::from_obj(init_info)
+        .call(t, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    calls::push_info_leaf(
+        meta(t),
+        lean_types::lean::elab::info_tree::types::Info::from_obj(info),
+    );
+    Ok(())
+}
+
+/// `evalTacticSeqBracketed`: `{ tacs }`.
+pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::runtime::TacticCtxOps;
+    let init_info =
+        lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
+    let stx2 = stx.clone();
+    t.with_ref_tactic(&syntax::arg(stx, 2), |t| {
+        close_using_or_admit(t, move |t| {
+            push_initial_info(t, init_info)?;
+            with_narrowed_arg_tactic_reuse(t, 1, eval_sep_tactics_closure(), &stx2)
+        })
+    })
+}
+
+/// `evalTacticCDot`: `· tacs`.
+pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::runtime::TacticCtxOps;
+    let init_info =
+        lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
+    let stx2 = stx.clone();
+    // `withCaseRef stx[0] stx[1]`: `withRef (mkNullNode #[arrow, body])`.
+    let r = mk_null_node(vec![syntax::arg(stx, 0), syntax::arg(stx, 1)]);
+    t.with_ref_tactic(&r, |t| {
+        close_using_or_admit(t, move |t| {
+            push_initial_info(t, init_info)?;
+            with_narrowed_arg_tactic_reuse(t, 1, eval_tactic_closure(), &stx2)
+        })
+    })
+}
+
+/// `evalFocus`: `focus tac`.
+pub fn eval_focus(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::runtime::TacticOps;
+    let init_info =
+        lean_calls::lean::elab::tactic::basic::mk_initial_tactic_info(t, syntax::arg(stx, 0))?;
+    // `focus`: only the main goal, the others put back after it.
+    let goals = crate::elab::tactic::basic::get_unsolved_goals(t);
+    let gv: Vec<MVarId> = goals.iter().cloned().collect();
+    let Some((g, rest)) = gv.split_first() else {
+        return crate::elab::tactic::basic::throw_no_goals_to_be_solved(t);
+    };
+    t.set_goals(List::cons(g.clone(), List::nil()));
+    push_initial_info(t, init_info)?;
+    with_narrowed_arg_tactic_reuse(t, 1, eval_tactic_closure(), stx)?;
+    let new_goals = crate::elab::tactic::basic::get_unsolved_goals(t);
+    let mut all: Vec<MVarId> = new_goals.iter().cloned().collect();
+    all.extend(rest.iter().cloned());
+    t.set_goals(List::from_vec(all));
+    Ok(())
+}
+
+/// `evalDbgTrace`: `dbg_trace "msg"` (to standard error).
+pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    match calls::is_str_lit_q(&syntax::arg(stx, 1)) {
+        None => throw_error(meta(t), calls::string_to_message_data("ill-formed syntax")),
+        Some(msg) => {
+            eprintln!("{msg}");
+            Ok(())
+        }
+    }
+}

@@ -19,6 +19,7 @@ pub mod head_index;
 pub mod keyed_decls_attribute;
 pub mod language;
 pub mod level;
+pub mod library_suggestions;
 pub mod local_context;
 pub mod message;
 pub mod meta;

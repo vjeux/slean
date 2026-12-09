@@ -24,6 +24,7 @@ pub mod repeat;
 pub mod rewrite;
 pub mod rfl;
 pub mod show;
+pub mod solve_by_elim;
 pub mod split;
 pub mod symm;
 pub mod unfold;

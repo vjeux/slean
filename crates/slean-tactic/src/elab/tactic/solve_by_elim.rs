@@ -1,0 +1,308 @@
+//! `Lean.Elab.Tactic.SolveByElim` (`Lean/Elab/Tactic/SolveByElim.lean`): the `solve_by_elim`,
+//! `apply_assumption` and `apply_rules` tactics.
+//!
+//! Not ported (the compiled originals run): the `declare_config_elab` elaborators.
+
+use crate::calls;
+use crate::elab::tactic::basic::{get_main_goal, lift_meta_tactic, replace_main_goal};
+use crate::elab::tactic::elab_term::throw_unsupported_syntax;
+use crate::meta::tactic::util::throw_error;
+use crate::names;
+use crate::runtime::TacticOps;
+use crate::runtime::TacticResult;
+use crate::syntax;
+use lean_obj::{LArray, LeanStatic, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::expr::MVarId;
+use lean_types::lean::meta::tactic::backtrack::BacktrackConfigApi;
+use lean_types::lean::meta::tactic::solve_by_elim::{
+    ApplyRulesConfig, ApplyRulesConfigApi, SolveByElimConfig, SolveByElimConfigApi,
+};
+use lean_types::monad::{MetaM, TacticM};
+use lean_types::prelude::*;
+use slean_meta::basic::MetaOps;
+use slean_meta::imports::MetaResult;
+
+static KIND_ARGS: LeanStatic<Name> = LeanStatic::new();
+static KIND_STAR: LeanStatic<Name> = LeanStatic::new();
+static KIND_ERASE: LeanStatic<Name> = LeanStatic::new();
+static KIND_USING: LeanStatic<Name> = LeanStatic::new();
+static KIND_SOLVE_BY_ELIM: LeanStatic<Name> = LeanStatic::new();
+static KIND_APPLY_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();
+static KIND_APPLY_RULES: LeanStatic<Name> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    KIND_ARGS.set(dotted(&["Lean", "Parser", "Tactic", "SolveByElim", "args"]));
+    KIND_STAR.set(dotted(&["Lean", "Parser", "Tactic", "SolveByElim", "star"]));
+    KIND_ERASE.set(dotted(&[
+        "Lean",
+        "Parser",
+        "Tactic",
+        "SolveByElim",
+        "erase",
+    ]));
+    KIND_USING.set(dotted(&[
+        "Lean",
+        "Parser",
+        "Tactic",
+        "SolveByElim",
+        "using_",
+    ]));
+    KIND_SOLVE_BY_ELIM.set(dotted(&["Lean", "Parser", "Tactic", "solveByElim"]));
+    KIND_APPLY_ASSUMPTION.set(dotted(&["Lean", "Parser", "Tactic", "applyAssumption"]));
+    KIND_APPLY_RULES.set(dotted(&["Lean", "Parser", "Tactic", "applyRules"]));
+}
+
+/// The elements of a `sepBy` node (separators skipped).
+fn sep_elems(node: &Syntax) -> Vec<Syntax> {
+    syntax::args(node).iter().step_by(2).cloned().collect()
+}
+
+/// `parseArgs s`: whether `*` occurs, the added terms and the removed ones.
+pub fn parse_args(s: Option<&Syntax>) -> (bool, Vec<Syntax>, Vec<Syntax>) {
+    let args: Vec<Syntax> = match s {
+        Some(s) if syntax::is_node_of(s, KIND_ARGS.get(), 3) => sep_elems(&syntax::arg(s, 1)),
+        _ => Vec::new(),
+    };
+    let mut star = false;
+    let (mut add, mut remove) = (Vec::new(), Vec::new());
+    for a in &args {
+        // `arg := star <|> erase <|> term`.
+        let inner = syntax::arg(a, 0);
+        let k = syntax::kind(&inner);
+        if calls::name_beq(&k, KIND_STAR.get()) {
+            star = true;
+        } else if calls::name_beq(&k, KIND_ERASE.get()) {
+            remove.push(syntax::arg(&inner, 1));
+        } else {
+            add.push(inner);
+        }
+    }
+    (star, add, remove)
+}
+
+/// `parseUsing s`: the identifiers of `using …`.
+pub fn parse_using(s: Option<&Syntax>) -> Vec<Syntax> {
+    match s {
+        Some(s) if syntax::is_node_of(s, KIND_USING.get(), 2) => sep_elems(&syntax::arg(s, 1)),
+        _ => Vec::new(),
+    }
+}
+
+/// `processSyntax cfg only star add remove use goals`.
+#[allow(clippy::too_many_arguments)]
+pub fn process_syntax(
+    m: &mut MetaM<'_>,
+    cfg: SolveByElimConfig,
+    only: bool,
+    star: bool,
+    add: Vec<Syntax>,
+    remove: Vec<Syntax>,
+    use_: Vec<Syntax>,
+    goals: List<MVarId>,
+) -> MetaResult<List<MVarId>> {
+    if !remove.is_empty() && goals.iter().count() > 1 {
+        let msg = calls::string_to_message_data(
+            "Removing local hypotheses is not supported when operating on multiple goals.",
+        );
+        return throw_error(m, msg);
+    }
+    let to_tsyntax = |v: Vec<Syntax>| -> Vec<lean_types::init::prelude::TSyntax> {
+        v.into_iter()
+            .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
+            .collect()
+    };
+    let set = lean_calls::lean::meta::tactic::solve_by_elim::mk_assumption_set(
+        m,
+        only,
+        star,
+        List::from_vec(to_tsyntax(add)),
+        List::from_vec(to_tsyntax(remove)),
+        LArray::from_vec(to_tsyntax(use_)),
+    )?;
+    let lemmas = set.fst().clone();
+    let ctx = set.snd().clone();
+    crate::meta::tactic::solve_by_elim::solve_by_elim(m, cfg, lemmas, ctx, goals)
+}
+
+fn opt(stx: &Syntax, i: usize) -> Option<Syntax> {
+    syntax::get_optional(&syntax::arg(stx, i))
+}
+
+/// `evalApplyAssumption`.
+pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_APPLY_ASSUMPTION.get(), 5) {
+        return throw_unsupported_syntax();
+    }
+    let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
+    let use_ = parse_using(opt(stx, 4).as_ref());
+    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
+        t,
+        syntax::arg(stx, 1),
+        crate::meta::tactic::solve_by_elim::default_config(),
+        true,
+    )?;
+    // `{ cfg with backtracking := false, maxDepth := 1 }`.
+    let arc = cfg.to_apply_rules_config().clone();
+    let bt = arc
+        .to_backtrack_config()
+        .clone()
+        .with_max_depth(lean_obj::Nat::from_u64(1));
+    let cfg = cfg
+        .with_backtracking(false)
+        .with_to_apply_rules_config(arc.with_to_backtrack_config(bt));
+    let only = opt(stx, 2).is_some();
+    let g = get_main_goal(t)?;
+    let gs = process_syntax(
+        t.inner_mut().inner_mut(),
+        cfg,
+        only,
+        star,
+        add,
+        remove,
+        use_,
+        List::cons(g, List::nil()),
+    )?;
+    replace_main_goal(t, &gs)
+}
+
+/// `evalApplyRules`.
+pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_APPLY_RULES.get(), 5) {
+        return throw_unsupported_syntax();
+    }
+    let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
+    let use_ = parse_using(opt(stx, 4).as_ref());
+    let arc: ApplyRulesConfig =
+        lean_calls::lean::elab::tactic::solve_by_elim::elab_apply_rules_config(
+            t,
+            syntax::arg(stx, 1),
+            crate::meta::tactic::solve_by_elim::default_apply_rules_config(),
+            true,
+        )?;
+    // `{ cfg with backtracking := false }`: the `SolveByElimConfig` defaults around it.
+    // (`intro`, `constructor` and `suggestions` at their defaults.)
+    let cfg = SolveByElimConfig::mk(arc, false, true, true, false);
+    let only = opt(stx, 2).is_some();
+    lift_meta_tactic(t, |m, g| {
+        process_syntax(
+            m,
+            cfg,
+            only,
+            star,
+            add,
+            remove,
+            use_,
+            List::cons(g, List::nil()),
+        )
+    })
+}
+
+/// `evalSolveByElim`.
+pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_node_of(stx, KIND_SOLVE_BY_ELIM.get(), 6) {
+        return throw_unsupported_syntax();
+    }
+    let all_goals = opt(stx, 1).is_some();
+    let (star, add, remove) = parse_args(opt(stx, 4).as_ref());
+    let use_ = parse_using(opt(stx, 5).as_ref());
+    let goals = if all_goals {
+        t.get_goals()
+    } else {
+        List::cons(get_main_goal(t)?, List::nil())
+    };
+    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
+        t,
+        syntax::arg(stx, 2),
+        crate::meta::tactic::solve_by_elim::default_config(),
+        true,
+    )?;
+    let add = if cfg.suggestions() {
+        let mut add = add;
+        add.extend(suggestion_terms(t)?);
+        add
+    } else {
+        add
+    };
+    let only = opt(stx, 3).is_some();
+    let rest = process_syntax(
+        t.inner_mut().inner_mut(),
+        cfg,
+        only,
+        star,
+        add,
+        remove,
+        use_,
+        goals,
+    )?;
+    if rest.iter().next().is_some() {
+        let msg = calls::string_to_message_data(
+            "Internal error: `solve_by_elim` unexpectedly returned subgoals",
+        );
+        return throw_error(t.inner_mut().inner_mut(), msg);
+    }
+    Ok(())
+}
+
+/// The library suggestions for the main goal that name constants of the environment, as
+/// canonical identifiers.
+fn suggestion_terms(t: &mut TacticM<'_>) -> TacticResult<Vec<Syntax>> {
+    use lean_types::lean::library_suggestions::basic::{ConfigApi, SuggestionApi};
+    let g = get_main_goal(t)?;
+    // `{ caller := some "solve_by_elim" }`: the other fields at their defaults.
+    let filter =
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, |_, _| {
+            Ok(Obj::boxed(1))
+        });
+    let c = lean_types::lean::library_suggestions::basic::Config::mk(
+        lean_obj::Nat::from_u64(100),
+        lean_types::Option::some(lean_obj::LString::new("solve_by_elim")),
+        filter.into_obj(),
+        lean_types::Option::none(),
+    );
+    let suggestions =
+        lean_calls::lean::library_suggestions::basic::select(t.inner_mut().inner_mut(), g, c)?;
+    let mut out = Vec::new();
+    for s in suggestions.iter() {
+        let m = t.inner_mut().inner_mut();
+        if lean_calls::lean::environment::contains(m.env(), s.name().clone(), false) {
+            let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
+            let id = lean_calls::init::meta::defs::mk_c_ident_from(&r, s.name().clone(), true);
+            out.push(Syntax::from_obj(id.into_obj()));
+        }
+    }
+    Ok(out)
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_apply_assumption(t, &stx)
+    }
+
+    pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_apply_rules(t, &stx)
+    }
+
+    pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_solve_by_elim(t, &stx)
+    }
+
+    #[allow(dead_code)]
+    fn _obj(o: Obj) -> Obj {
+        o
+    }
+}
