@@ -584,3 +584,68 @@ pub fn opaque_workspace_unsafe_get(w: &Obj) -> Obj {
 pub fn opaque_workspace_unsafe_mk(w: &Obj) -> Obj {
     w.clone()
 }
+
+// ----- Workspace updates: packages and facet configurations (name maps updated with
+// lean-containers into the structure Lean's insertion builds).
+
+fn with_field(o: &Obj, i: usize, v: Obj) -> Obj {
+    let mut o = o.clone();
+    o.make_mut().expect("a structure").set(i, v);
+    o
+}
+
+fn name_map_insert(map: &Obj, k: Name, v: Obj) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    TreeMap::<Name, Obj>::from_obj(map.clone())
+        .insert(lean_containers::name::quick_cmp, k, v)
+        .into_obj()
+}
+
+/// `Lake.FacetConfigMap.insert cfg self`: the configuration under its name.
+pub fn facet_config_map_insert(n: Name, cfg: Obj, map: Obj) -> Obj {
+    name_map_insert(&map, n, cfg)
+}
+
+/// `Lake.Workspace.addFacetConfig cfg self`.
+pub fn add_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    let map = name_map_insert(field(&ws, 6), n, cfg);
+    with_field(&ws, 6, map)
+}
+
+/// `Lake.Workspace.addModuleFacetConfig cfg self` (its `FacetConfig` is the configuration).
+pub fn add_module_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    add_facet_config(n, cfg, ws)
+}
+
+/// `Lake.Workspace.addPackageFacetConfig cfg self`.
+pub fn add_package_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    add_facet_config(n, cfg, ws)
+}
+
+/// `Lake.Workspace.addLibraryFacetConfig cfg self`.
+pub fn add_library_facet_config(n: Name, cfg: Obj, ws: Obj) -> Obj {
+    add_facet_config(n, cfg, ws)
+}
+
+/// `Lake.Workspace.addPackage' pkg self`: the package pushed and mapped by its key name.
+pub fn add_package_prime(pkg: Obj, ws: Obj) -> Obj {
+    let key = name(field(&pkg, 2)).clone();
+    let pkgs = LArray::<Obj>::cast_ref(field(&ws, 4))
+        .clone()
+        .push(pkg.clone());
+    let map = name_map_insert(field(&ws, 5), key, pkg);
+    with_field(&with_field(&ws, 4, pkgs.into_obj()), 5, map)
+}
+
+/// `Lake.Workspace.addPackage pkg self`: the package at the next index, with no dependencies
+/// indexed yet (`wsIdx` is field 0, `depIdxs` field 13).
+pub fn add_package(pkg: Obj, ws: Obj) -> Obj {
+    let idx = lean_obj::Nat::from_u64(packages(&ws).len() as u64).into_obj();
+    let pkg = with_field(
+        &with_field(&pkg, 0, idx),
+        13,
+        LArray::<Obj>::new().into_obj(),
+    );
+    add_package_prime(pkg, ws)
+}

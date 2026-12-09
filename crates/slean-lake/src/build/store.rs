@@ -92,3 +92,19 @@ pub fn collect_target_facet_array(store: DTreeMap<Obj, Obj>, facet: Name) -> LAr
 pub fn build_store_empty() -> DTreeMap<Obj, Obj> {
     DTreeMap::from_obj(Obj::boxed(1))
 }
+
+/// `Lake.BuildStore.collectModuleFacetMap self facet` (deprecated): the jobs of the facet by
+/// module name (a later key's job replacing an earlier one's).
+pub fn collect_module_facet_map(store: DTreeMap<Obj, Obj>, facet: Name) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let mut all = Vec::new();
+    entries(store.as_obj(), &mut all);
+    let mut map = TreeMap::<Name, Obj>::empty();
+    for (k, v) in all {
+        if let Some(m) = module_facet(&facet, &k) {
+            map = map.insert(lean_containers::name::quick_cmp, m, v);
+        }
+    }
+    map.into_obj()
+}

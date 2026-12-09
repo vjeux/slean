@@ -165,3 +165,134 @@ facet_infos!(target_key, EXTERN_LIB_KEYWORD.get().clone();
 facet_infos!(target_key, INPUT_FILE_KEYWORD.get().clone(); input_file_default => INPUT_FILE_DEFAULT);
 
 facet_infos!(target_key, INPUT_DIR_KEYWORD.get().clone(); input_dir_default => INPUT_DIR_DEFAULT);
+
+// ----- The facets of the internal module, library and package facets, the generic facet infos
+// and the build keys.
+
+lean_obj::global! {
+    pub static MODULE_INPUT: Name = "l_Lake_Module_inputFacet";
+    pub static MODULE_IMPORTS: Name = "l_Lake_Module_importsFacet";
+    pub static MODULE_TRANS_IMPORTS: Name = "l_Lake_Module_transImportsFacet";
+    pub static MODULE_PRECOMPILE_IMPORTS: Name = "l_Lake_Module_precompileImportsFacet";
+    pub static MODULE_PRESETUP: Name = "l_Lake_Module_presetupFacet";
+    pub static MODULE_DYNLIB: Name = "l_Lake_Module_dynlibFacet";
+    pub static LEAN_LIB_MODULES: Name = "l_Lake_LeanLib_modulesFacet";
+    pub static PACKAGE_DEPS: Name = "l_Lake_Package_depsFacet";
+    pub static PACKAGE_TRANS_DEPS: Name = "l_Lake_Package_transDepsFacet";
+    pub static PACKAGE_DEFAULT_MODULES: Name = "l_Lake_Package_defaultModulesFacet";
+}
+
+facet_infos!(module_key, MODULE_KEYWORD.get().clone();
+    input => MODULE_INPUT, imports => MODULE_IMPORTS, trans_imports => MODULE_TRANS_IMPORTS,
+    precompile_imports => MODULE_PRECOMPILE_IMPORTS, presetup => MODULE_PRESETUP,
+    module_dynlib => MODULE_DYNLIB,
+);
+
+facet_infos!(target_key, lean_lib_kind(); modules => LEAN_LIB_MODULES);
+
+facet_infos!(package_key, PACKAGE_KEYWORD.get().clone();
+    package_deps => PACKAGE_DEPS, trans_deps => PACKAGE_TRANS_DEPS,
+    default_modules => PACKAGE_DEFAULT_MODULES,
+);
+
+/// `Lake.Module.key`: `.packageModule pkg.keyName name`.
+pub fn module_key_port(m: Obj) -> Obj {
+    module_key(&m)
+}
+
+/// `Lake.ConfigTarget.key`: `.packageTarget pkg.keyName name`.
+pub fn config_target_key(_kind: &Name, t: &Obj) -> Obj {
+    target_key(t)
+}
+
+/// `BuildKey.facet target facet` (constructor 4).
+fn facet_key(target: Obj, facet: &Name) -> Obj {
+    Obj::new_ctor(4, [target, facet.clone().into_obj()], 0).finish()
+}
+
+/// `Lake.LeanExe.exeBuildKey`.
+pub fn exe_build_key(t: &Obj) -> Obj {
+    facet_key(target_key(t), LEAN_EXE_EXE.get())
+}
+
+/// `Lake.ExternLib.staticBuildKey`.
+pub fn static_build_key(t: &Obj) -> Obj {
+    facet_key(target_key(t), EXTERN_LIB_STATIC.get())
+}
+
+/// `Lake.ExternLib.sharedBuildKey`.
+pub fn shared_build_key(t: &Obj) -> Obj {
+    facet_key(target_key(t), EXTERN_LIB_SHARED.get())
+}
+
+/// `Lake.ExternLib.dynlibBuildKey`.
+pub fn dynlib_build_key(t: &Obj) -> Obj {
+    facet_key(target_key(t), EXTERN_LIB_DYNLIB.get())
+}
+
+/// `Lake.Module.facetCore facet self`.
+pub fn module_facet_core(facet: Name, m: Obj) -> Obj {
+    let key = module_key(&m);
+    info(key, MODULE_KEYWORD.get().clone(), m, &facet)
+}
+
+/// `kind ++ facet`.
+fn qualified(kind: &Name, facet: Name) -> Name {
+    lean_calls::init::prelude::name_append(kind.clone(), facet)
+}
+
+/// `Lake.Module.facet facet self`: the facet qualified by `module`.
+pub fn module_facet(facet: Name, m: Obj) -> Obj {
+    module_facet_core(qualified(MODULE_KEYWORD.get(), facet), m)
+}
+
+/// `Lake.Package.target target self`: `BuildInfo.target` (constructor 0).
+pub fn target(t: Name, pkg: Obj) -> Obj {
+    Obj::new_ctor(0, [pkg, t.into_obj()], 0).finish()
+}
+
+/// `Lake.Package.facetCore facet self`.
+pub fn package_facet_core(facet: Name, pkg: Obj) -> Obj {
+    let key = package_key(&pkg);
+    info(key, PACKAGE_KEYWORD.get().clone(), pkg, &facet)
+}
+
+/// `Lake.Package.facet facet self`.
+pub fn package_facet(facet: Name, pkg: Obj) -> Obj {
+    package_facet_core(qualified(PACKAGE_KEYWORD.get(), facet), pkg)
+}
+
+fn target_facet_core(kind: Name, facet: Name, t: Obj) -> Obj {
+    let key = target_key(&t);
+    info(key, kind, t, &facet)
+}
+
+/// `Lake.LeanLib.facetCore facet self`.
+pub fn lean_lib_facet_core(facet: Name, t: Obj) -> Obj {
+    target_facet_core(lean_lib_kind(), facet, t)
+}
+
+/// `Lake.LeanLib.facet facet self`.
+pub fn lean_lib_facet(facet: Name, t: Obj) -> Obj {
+    lean_lib_facet_core(qualified(&lean_lib_kind(), facet), t)
+}
+
+/// `Lake.LeanExe.facetCore facet self`.
+pub fn lean_exe_facet_core(facet: Name, t: Obj) -> Obj {
+    target_facet_core(LEAN_EXE_KEYWORD.get().clone(), facet, t)
+}
+
+/// `Lake.ExternLib.facetCore facet self`.
+pub fn extern_lib_facet_core(facet: Name, t: Obj) -> Obj {
+    target_facet_core(EXTERN_LIB_KEYWORD.get().clone(), facet, t)
+}
+
+/// `Lake.InputFile.facetCore facet self`.
+pub fn input_file_facet_core(facet: Name, t: Obj) -> Obj {
+    target_facet_core(INPUT_FILE_KEYWORD.get().clone(), facet, t)
+}
+
+/// `Lake.InputDir.facetCore facet self`.
+pub fn input_dir_facet_core(facet: Name, t: Obj) -> Obj {
+    target_facet_core(INPUT_DIR_KEYWORD.get().clone(), facet, t)
+}

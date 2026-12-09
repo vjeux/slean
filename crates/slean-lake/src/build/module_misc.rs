@@ -329,3 +329,66 @@ pub fn disambiguation_hash(
         mix(trace_hash(field(base, 3)), trace_hash(field(base, 2)))
     }
 }
+
+/// `_private.Lake.Build.Module.0.Lake.ModuleImportInfo.addImport info nonModule imp expInfo`:
+/// the import's artifacts in `directArts` (its full artifacts for a non-module importer or
+/// `import all`; never demoting an `import all`) and its traces mixed into the importer's. A
+/// `ModuleImportInfo` holds `directArts`, `trace`, `transTrace`, `metaTransTrace`,
+/// `allTransTrace`, `legacyTransTrace`, `irSigTrace` and `irSigTransTrace`.
+pub fn add_import(
+    info: Obj,
+    non_module: bool,
+    imp: lean_types::lean::setup::Import,
+    exp: Obj,
+) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let c = info.ctor().expect("a ModuleImportInfo");
+    let mut f: [Obj; 8] = std::array::from_fn(|i| c.field(i).clone());
+    let ic = imp.as_obj().ctor().expect("an Import");
+    let module = Name::cast_ref(ic.field(0)).clone();
+    let (import_all, is_exported, is_meta) = (ic.u8(0) != 0, ic.u8(1) != 0, ic.u8(2) != 0);
+    let e = |i: usize| field(&exp, i).clone();
+    let base = |i: usize| field(field(&exp, 0), i).clone();
+    let mix = crate::build::trace::build_trace_mix;
+    let wo = crate::build::trace::without_inputs;
+    let cmp = lean_containers::name::quick_cmp;
+    let dir = || TreeMap::<Name, Obj>::from_obj(f[0].clone());
+    if non_module || import_all {
+        f[0] = dir().insert(cmp, module.clone(), e(3)).into_obj();
+        let trans = if non_module { e(7) } else { e(6) };
+        f[1] = mix(mix(f[1].clone(), trans), wo(e(4)));
+    } else {
+        if !dir().contains(cmp, &module) {
+            f[0] = dir().insert(cmp, module.clone(), base(1)).into_obj();
+        }
+        f[1] = if is_meta {
+            mix(mix(f[1].clone(), e(5)), wo(e(1)))
+        } else {
+            mix(mix(f[1].clone(), base(3)), wo(base(2)))
+        };
+    }
+    f[5] = wo(mix(mix(f[5].clone(), e(7)), wo(e(4))));
+    f[4] = if import_all {
+        wo(mix(mix(f[4].clone(), e(6)), wo(e(4))))
+    } else if is_meta {
+        wo(mix(mix(f[4].clone(), e(5)), wo(e(1))))
+    } else {
+        wo(mix(mix(f[4].clone(), base(3)), wo(base(2))))
+    };
+    f[3] = wo(mix(mix(f[3].clone(), e(5)), wo(e(1))));
+    f[6] = if non_module || import_all {
+        mix(mix(f[6].clone(), e(6)), wo(e(4)))
+    } else {
+        mix(mix(f[6].clone(), e(8)), wo(e(2)))
+    };
+    if is_exported {
+        f[2] = if is_meta {
+            wo(mix(mix(f[2].clone(), e(5)), wo(e(1))))
+        } else {
+            wo(mix(mix(f[2].clone(), base(3)), wo(base(2))))
+        };
+        f[7] = wo(mix(mix(f[7].clone(), e(8)), wo(e(2))));
+    }
+    Obj::new_ctor(0, f, 0).finish()
+}
