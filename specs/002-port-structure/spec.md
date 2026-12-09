@@ -64,7 +64,7 @@ User code builds, reads and receives Lean's data at every layer (2,951 quotation
 
 ### DEC-3 — Port by profile share, optimize right after
 
-The port by itself is performance-neutral (measured on type classes: the same instruction count). The speed comes from the optimization pass on each subsystem, so ordering by profile share brings the gains earliest. Dec 8, 2026.
+A port by itself doesn't make slean faster, and before its optimization pass it can make it slower. On typeclass-grh, today's ports cost 8.9% more instructions than the compiled originals, and the Meta core batch another 29%: Rust code that updates the metavariable context, name generator and caches while a second reference is alive copies the state on every update. The speed comes from the optimization pass on each subsystem, so ordering by profile share brings the gains earliest, and spec 004's per-batch instruction deltas flag a port that costs more than 2%. Dec 8, 2026.
 
 ### DEC-4 — Everything in Rust
 
