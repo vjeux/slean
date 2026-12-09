@@ -202,3 +202,4 @@ Lean.Util.Sorry
 Lean.ErrorExplanation
 Init.System.IOError
 Lean.PrettyPrinter
+Lean.Data.NameMap.Basic

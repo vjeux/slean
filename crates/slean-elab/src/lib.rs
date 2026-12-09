@@ -19,6 +19,7 @@ pub mod info_tree {
     pub mod inlay_hints;
     pub mod main;
     pub mod types;
+    pub mod util;
 }
 pub mod language {
     pub mod basic;

@@ -1,0 +1,885 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Util.lean` (Copyright Wojciech Nawrocki, Apache
+//! 2.0): info-tree traversals (visits, folds, deepest nodes), positions of info nodes, hover and
+//! goal queries, in safe Rust over lean-types (SAFETY.md tier 3).
+//!
+//! The pure traversals run Lean's `visitM`/`foldInfo` at `Id` directly: their closure arguments
+//! are applied in the order compiled Lean applies them. Stay compiled: the `[Monad m]`-generic
+//! traversals (`visitM`, `visitM'`, `collectNodesBottomUpM`, `deepestNodesM`, `foldInfoM`,
+//! `collectTermInfoM`, `hoverableInfoAtM?`) and the `LE`/`Max`/`Ord` instance objects (closures).
+
+use super::basic::{
+    Trees, apply_bool, completion_info_lctx, empty_lctx, info_stx, merge_into_outer_q, pa_find_map,
+    pa_for_each, panic_at, to_elab_info_q, update_context_q,
+};
+use lean_calls::init::meta::defs::{get_trailing_size, is_token, struct_eq};
+use lean_calls::init::prelude::get_kind;
+use lean_calls::init::prelude::{
+    NULL_KIND, get_arg, get_num_args, is_ident, is_of_kind, syntax_get_pos_q, syntax_get_tail_pos_q,
+};
+use lean_calls::lean::data::position::to_position;
+use lean_calls::lean::elab::info_tree::util as util_calls;
+use lean_calls::lean::expr::const_name_q;
+use lean_calls::lean::syntax::{contains as range_contains, syntax_get_range_q};
+use lean_containers::TreeMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_types::init::data::format::basic::{Format, FormatView};
+use lean_types::init::prelude::{Name, PosRaw, Syntax};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::options::OptionDecl;
+use lean_types::lean::data::position::FileMap;
+use lean_types::lean::elab::info_tree::types::{
+    CompletionInfo, ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
+};
+use lean_types::lean::elab::info_tree::util::{GoalsAtResult, HoverableInfoPrio, InfoWithCtx};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::local_context::LocalContext;
+use lean_types::lean::syntax::Range;
+use lean_types::lean::util::pp_ext::FormatWithInfos;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::monad::{MetaFamily, MetaM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use std::cmp::Ordering;
+
+/// A name from its components.
+fn mk_name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+}
+
+static EVAL_WITH_ANNOTATE_STATE: LeanLazy<Name> =
+    LeanLazy::new(|| mk_name(&["Lean", "Elab", "Tactic", "evalWithAnnotateState"]));
+static TERM_APP: LeanLazy<Name> = LeanLazy::new(|| mk_name(&["Lean", "Parser", "Term", "app"]));
+static BY_TACTIC: LeanLazy<Name> =
+    LeanLazy::new(|| mk_name(&["Lean", "Parser", "Term", "byTactic"]));
+
+// ----- Traversals at `Id` -----
+
+/// `InfoTree.visitM.go` at `Id` with the default `preNode` (children always visited): the
+/// surrounding context merged on the way down, `post` applied bottom-up to each node with its
+/// children's results; a node outside any context panics (Lean's message) and gives `none`.
+fn visit<A>(
+    post: &mut impl FnMut(&ContextInfo, &Info, &Trees, Vec<Option<A>>) -> A,
+    ctx: LOption<ContextInfo>,
+    t: &InfoTree,
+) -> Option<A> {
+    match t.view() {
+        InfoTreeView::Context { i, t } => visit(post, merge_into_outer_q(i.clone(), ctx), t),
+        InfoTreeView::Node { i, children } => {
+            let Some(c) = ctx.get() else {
+                panic_at(
+                    "Lean.Elab.InfoTree.Util",
+                    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
+                    65,
+                    21,
+                    "unexpected context-free info tree node",
+                    LOption::<Obj>::none(),
+                );
+                return None;
+            };
+            let c = c.clone();
+            let child_ctx = update_context_q(ctx, i);
+            let mut rs = Vec::new();
+            pa_for_each(children, |child| {
+                rs.push(visit(post, child_ctx.clone(), child))
+            });
+            Some(post(&c, i, children, rs))
+        }
+        _ => None,
+    }
+}
+
+/// `(as.filterMap id).flatten`: the children's lists, concatenated.
+fn concat<T: Value>(rs: Vec<Option<List<T>>>) -> Vec<T> {
+    rs.into_iter()
+        .flatten()
+        .flat_map(|l| l.iter().cloned().collect::<Vec<_>>())
+        .collect()
+}
+
+/// `InfoTree.collectNodesBottomUp p i`: `p ctx info children results` bottom-up, `results` the
+/// concatenation of the children's.
+pub fn collect_nodes_bottom_up(p: Obj, i: InfoTree) -> List<Obj> {
+    let p = Closure::cast_ref(&p);
+    let r = visit(
+        &mut |ctx, info, cs, rs| {
+            let rs = List::from_vec(concat(rs));
+            List::<Obj>::from_obj(p.apply4(
+                ctx.clone().into_obj(),
+                info.clone().into_obj(),
+                cs.clone().into_obj(),
+                rs.into_obj(),
+            ))
+        },
+        LOption::none(),
+        &i,
+    );
+    r.unwrap_or_else(List::nil)
+}
+
+/// `InfoTree.deepestNodes p infoTree`: for each branch, the deepest node where `p` gives a value.
+pub fn deepest_nodes(p: Obj, info_tree: InfoTree) -> List<Obj> {
+    let p = Closure::cast_ref(&p);
+    deepest_nodes_with(&info_tree, &mut |ctx, info, cs| {
+        LOption::<Obj>::from_obj(p.apply3(
+            ctx.clone().into_obj(),
+            info.clone().into_obj(),
+            cs.clone().into_obj(),
+        ))
+        .get()
+        .cloned()
+    })
+}
+
+fn deepest_nodes_with(
+    t: &InfoTree,
+    p: &mut impl FnMut(&ContextInfo, &Info, &Trees) -> Option<Obj>,
+) -> List<Obj> {
+    let r = visit(
+        &mut |ctx, info, cs, rs| {
+            let rs = concat(rs);
+            if rs.is_empty() {
+                List::from_vec(p(ctx, info, cs).into_iter().collect())
+            } else {
+                List::from_vec(rs)
+            }
+        },
+        LOption::none(),
+        t,
+    );
+    r.unwrap_or_else(List::nil)
+}
+
+/// `InfoTree.foldInfo.go` with a Rust function: `f ctx info a` at each node with a context,
+/// pre-order, the children folded left to right with the node's updated context.
+fn fold_info_with<A>(
+    f: &mut impl FnMut(&ContextInfo, &InfoTree, &Info, A) -> A,
+    ctx: LOption<ContextInfo>,
+    a: A,
+    t: &InfoTree,
+) -> A {
+    match t.view() {
+        InfoTreeView::Context { i, t } => {
+            fold_info_with(f, merge_into_outer_q(i.clone(), ctx), a, t)
+        }
+        InfoTreeView::Node { i, children } => {
+            let a = match ctx.get() {
+                None => a,
+                Some(c) => f(c, t, i, a),
+            };
+            let ctx = update_context_q(ctx, i);
+            let mut acc = Some(a);
+            pa_for_each(children, |c| {
+                let a = acc.take().expect("an accumulator");
+                acc = Some(fold_info_with(f, ctx.clone(), a, c));
+            });
+            acc.expect("an accumulator")
+        }
+        _ => a,
+    }
+}
+
+/// `InfoTree.foldInfo f init t`.
+pub fn fold_info(f: Obj, init: Obj, t: InfoTree) -> Obj {
+    fold_info_go(f, LOption::none(), init, t)
+}
+
+/// `InfoTree.foldInfo.go f ctx? a t` (private in Lean).
+pub fn fold_info_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> Obj {
+    let f = Closure::cast_ref(&f);
+    fold_info_with(
+        &mut |c, _, i, a| f.apply3(c.clone().into_obj(), i.clone().into_obj(), a),
+        ctx,
+        a,
+        &t,
+    )
+}
+
+/// `InfoTree.foldInfoTree init f t`: as `foldInfo`, `f` given the whole node.
+pub fn fold_info_tree(init: Obj, f: Obj, t: InfoTree) -> Obj {
+    fold_info_tree_go(f, LOption::none(), init, t)
+}
+
+/// `InfoTree.foldInfoTree.go f ctx? a t` (private in Lean).
+pub fn fold_info_tree_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> Obj {
+    let f = Closure::cast_ref(&f);
+    fold_info_with(
+        &mut |c, node, _, a| f.apply3(c.clone().into_obj(), node.clone().into_obj(), a),
+        ctx,
+        a,
+        &t,
+    )
+}
+
+/// `Info.isTerm`.
+pub fn is_term(i: &Info) -> bool {
+    matches!(i.view(), InfoView::OfTermInfo { .. })
+}
+
+/// `Info.isCompletion`.
+pub fn is_completion(i: &Info) -> bool {
+    matches!(i.view(), InfoView::OfCompletionInfo { .. })
+}
+
+/// `InfoTree.getCompletionInfos infoTree`: the completion infos with their contexts, in order.
+pub fn get_completion_infos(info_tree: InfoTree) -> LArray<Prod<ContextInfo, CompletionInfo>> {
+    fold_info_with(
+        &mut |ctx, _, info, result: LArray<Prod<ContextInfo, CompletionInfo>>| match info.view() {
+            InfoView::OfCompletionInfo { i } => result.push(Prod::new(ctx.clone(), i.clone())),
+            _ => result,
+        },
+        LOption::none(),
+        LArray::new(),
+        &info_tree,
+    )
+}
+
+// ----- Positions -----
+
+/// `Info.lctx`.
+pub fn lctx(i: &Info) -> LocalContext {
+    match i.view() {
+        InfoView::OfTermInfo { i } => i.lctx().clone(),
+        InfoView::OfFieldInfo { i } => i.lctx().clone(),
+        InfoView::OfDelabTermInfo { i } => i.to_term_info().lctx().clone(),
+        InfoView::OfMacroExpansionInfo { i } => i.lctx().clone(),
+        InfoView::OfCompletionInfo { i } => completion_info_lctx(i),
+        _ => empty_lctx(),
+    }
+}
+
+/// `Info.pos? i := i.stx.getPos? (canonicalOnly := true)`.
+pub fn pos_q(i: &Info) -> LOption<PosRaw> {
+    syntax_get_pos_q(&info_stx(i), true)
+}
+
+/// `Info.tailPos? i := i.stx.getTailPos? (canonicalOnly := true)`.
+pub fn tail_pos_q(i: &Info) -> LOption<PosRaw> {
+    syntax_get_tail_pos_q(&info_stx(i), true)
+}
+
+/// `Info.range? i := i.stx.getRange? (canonicalOnly := true)`.
+pub fn range_q(i: &Info) -> LOption<Range> {
+    syntax_get_range_q(&info_stx(i), true)
+}
+
+/// `Info.contains i pos includeStop`.
+pub fn contains(i: &Info, pos: &PosRaw, include_stop: bool) -> bool {
+    range_q(i)
+        .get()
+        .is_some_and(|r| range_contains(r, pos, include_stop))
+}
+
+fn byte_idx(p: &PosRaw) -> &Nat {
+    p.byte_idx()
+}
+
+/// `p.unoffsetBy q`, `p.byteIdx - q.byteIdx` (truncated) as a position.
+fn unoffset_by(p: &PosRaw, q: &PosRaw) -> PosRaw {
+    PosRaw::mk(byte_idx(p).sub(byte_idx(q)))
+}
+
+/// `Info.size? i`: the byte length of the node's range.
+pub fn size_q(i: &Info) -> LOption<PosRaw> {
+    let Some(pos) = pos_q(i).get().cloned() else {
+        return LOption::none();
+    };
+    let Some(tail_pos) = tail_pos_q(i).get().cloned() else {
+        return LOption::none();
+    };
+    LOption::some(unoffset_by(&tail_pos, &pos))
+}
+
+/// `Info.isSmaller i₁ i₂`: infos without a position are infinitely big.
+pub fn is_smaller(i1: &Info, i2: &Info) -> bool {
+    match (size_q(i1).get(), size_q(i2).get()) {
+        (Some(s1), Some(s2)) => byte_idx(s1) < byte_idx(s2),
+        (Some(_), None) => true,
+        _ => false,
+    }
+}
+
+/// `Info.occursInside? i hoverPos`: the offset of `hoverPos` in the node's range.
+pub fn occurs_inside_q(i: &Info, hover_pos: &PosRaw) -> LOption<PosRaw> {
+    let Some(head_pos) = pos_q(i).get().cloned() else {
+        return LOption::none();
+    };
+    let Some(tail_pos) = tail_pos_q(i).get().cloned() else {
+        return LOption::none();
+    };
+    if byte_idx(&head_pos) <= byte_idx(hover_pos) && byte_idx(hover_pos) < byte_idx(&tail_pos) {
+        LOption::some(unoffset_by(hover_pos, &head_pos))
+    } else {
+        LOption::none()
+    }
+}
+
+/// `Info.occursInOrOnBoundary i hoverPos`.
+pub fn occurs_in_or_on_boundary(i: &Info, hover_pos: &PosRaw) -> bool {
+    let Some(head_pos) = pos_q(i).get().cloned() else {
+        return false;
+    };
+    let Some(tail_pos) = tail_pos_q(i).get().cloned() else {
+        return false;
+    };
+    byte_idx(&head_pos) <= byte_idx(hover_pos) && byte_idx(hover_pos) <= byte_idx(&tail_pos)
+}
+
+/// `InfoTree.smallestInfo? p t`: of the deepest nodes satisfying `p`, the first one with the
+/// smallest range (`Array.getMax?` keeps the first of equal ones).
+pub fn smallest_info_q(p: Obj, t: InfoTree) -> LOption<Prod<ContextInfo, Info>> {
+    let p = Closure::cast_ref(&p);
+    let ts = deepest_nodes_with(&t, &mut |ctx, i, _| {
+        apply_bool(p, i.clone().into_obj()).then(|| Prod::new(ctx.clone(), i.clone()).into_obj())
+    });
+    let mut best: Option<(Nat, Obj)> = None;
+    for ci in ts.iter() {
+        let i = Prod::<ContextInfo, Info>::cast_ref(ci).snd();
+        let (Some(pos), Some(tail_pos)) = (pos_q(i).get().cloned(), tail_pos_q(i).get().cloned())
+        else {
+            continue;
+        };
+        let diff = byte_idx(&tail_pos).sub(byte_idx(&pos));
+        best = match best {
+            Some((d, b)) if !(diff < d) => Some((d, b)),
+            _ => Some((diff, ci.clone())),
+        };
+    }
+    LOption::from_option(best.map(|(_, ci)| Prod::from_obj(ci)))
+}
+
+// ----- Hover -----
+
+/// The derived `BEq HoverableInfoPrio`.
+pub fn hoverable_info_prio_beq(a: &HoverableInfoPrio, b: &HoverableInfoPrio) -> bool {
+    a.is_hover_pos_on_stop() == b.is_hover_pos_on_stop()
+        && a.size() == b.size()
+        && a.is_variable_info() == b.is_variable_info()
+        && a.is_partial_term_info() == b.is_partial_term_info()
+}
+
+/// `instance : Ord HoverableInfoPrio`'s `compare`: results on the hover position's stop first,
+/// then bigger ranges, variables and partial terms come first (are smaller).
+fn compare_prio(i1: &HoverableInfoPrio, i2: &HoverableInfoPrio) -> Ordering {
+    let flag = |a: bool, b: bool| match (a, b) {
+        (true, false) => Some(Ordering::Less),
+        (false, true) => Some(Ordering::Greater),
+        _ => None,
+    };
+    if let Some(o) = flag(i1.is_hover_pos_on_stop(), i2.is_hover_pos_on_stop()) {
+        return o;
+    }
+    if i1.size() > i2.size() {
+        return Ordering::Less;
+    }
+    if i1.size() < i2.size() {
+        return Ordering::Greater;
+    }
+    if let Some(o) = flag(i1.is_variable_info(), i2.is_variable_info()) {
+        return o;
+    }
+    flag(i1.is_partial_term_info(), i2.is_partial_term_info()).unwrap_or(Ordering::Equal)
+}
+
+/// `Ordering`'s representation: `lt`, `eq`, `gt`.
+fn ordering_repr(o: Ordering) -> u8 {
+    match o {
+        Ordering::Less => 0,
+        Ordering::Equal => 1,
+        Ordering::Greater => 2,
+    }
+}
+
+/// `instOrdHoverableInfoPrio`'s `compare` (its lambda).
+pub fn inst_ord_hoverable_info_prio_compare(a: &HoverableInfoPrio, b: &HoverableInfoPrio) -> u8 {
+    ordering_repr(compare_prio(a, b))
+}
+
+/// `instMaxHoverableInfoPrio`'s `max` (its lambda), `maxOfLe` over `leOfOrd`.
+pub fn inst_max_hoverable_info_prio_max(
+    a: &HoverableInfoPrio,
+    b: &HoverableInfoPrio,
+) -> HoverableInfoPrio {
+    if compare_prio(a, b) == Ordering::Greater {
+        a.clone()
+    } else {
+        b.clone()
+    }
+}
+
+type Hover = (HoverableInfoPrio, InfoWithCtx);
+
+/// `InfoTree.hoverableInfoAtM? (m := Id) t hoverPos includeStop filter`: the innermost eligible
+/// node whose range contains `hoverPos`, the best of the children's results by priority; none for
+/// a synthetic `sorry`.
+fn hoverable_info_at(
+    t: &InfoTree,
+    hover_pos: &PosRaw,
+    include_stop: bool,
+    filter: &impl Fn(&Info, Vec<Hover>) -> Vec<Hover>,
+) -> Option<InfoWithCtx> {
+    let results = visit(
+        &mut |ctx, info, children, results: Vec<Option<Option<Hover>>>| {
+            let results: Vec<Hover> = results.into_iter().flatten().flatten().collect();
+            let results = filter(info, results);
+            let max_prio = results.iter().map(|r| &r.0).fold(None, |acc, x| match acc {
+                Some(a) if compare_prio(a, x) == Ordering::Greater => Some(a),
+                _ => Some(x),
+            });
+            if let Some(m) = max_prio
+                && let Some(best) = results.iter().find(|r| hoverable_info_prio_beq(&r.0, m))
+            {
+                return Some(best.clone());
+            }
+            let stx = info_stx(info);
+            let elab = to_elab_info_q(info.clone());
+            let is_aux = is_of_kind(stx.clone(), NULL_KIND.get())
+                || elab
+                    .get()
+                    .is_some_and(|e| e.elaborator() == EVAL_WITH_ANNOTATE_STATE.get());
+            if is_aux {
+                return None;
+            }
+            let is_eligible = matches!(
+                info.view(),
+                InfoView::OfFieldInfo { .. }
+                    | InfoView::OfOptionInfo { .. }
+                    | InfoView::OfErrorNameInfo { .. }
+            ) || elab.get().is_some();
+            let r = syntax_get_range_q(&stx, true);
+            let r = r.get()?;
+            if !range_contains(r, hover_pos, include_stop) || !is_eligible {
+                return None;
+            }
+            let is_variable_info = match info.view() {
+                InfoView::OfTermInfo { i } => matches!(i.expr().view(), ExprView::Fvar { .. }),
+                _ => false,
+            };
+            let is_partial_term_info = matches!(info.view(), InfoView::OfPartialTermInfo { .. });
+            let priority = HoverableInfoPrio::mk(
+                byte_idx(r.stop()) == byte_idx(hover_pos),
+                byte_idx(r.stop()).sub(byte_idx(r.start())),
+                is_variable_info,
+                is_partial_term_info,
+            );
+            Some((
+                priority,
+                InfoWithCtx::mk(ctx.clone(), info.clone(), children.clone()),
+            ))
+        },
+        LOption::none(),
+        t,
+    );
+    let best = results.flatten().map(|(_, i)| i)?;
+    if let InfoView::OfTermInfo { i: ti } = best.info().view()
+        && lean_calls::lean::util::sorry::is_synthetic_sorry(ti.expr())
+    {
+        return None;
+    }
+    Some(best)
+}
+
+/// `InfoTree.termGoalAt? t hoverPos`: the hoverable info at `hoverPos` (stop included), where in
+/// `f a b` the identifier `f` gives the goal of the whole application.
+pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
+    let filter = |info: &Info, results: Vec<Hover>| {
+        let stx = info_stx(info);
+        if is_of_kind(stx.clone(), TERM_APP.get()) && is_ident(&get_arg(&stx, &Nat::small(0))) {
+            results
+                .into_iter()
+                .filter(|r| !struct_eq(&info_stx(r.1.info()), &get_arg(&stx, &Nat::small(0))))
+                .collect()
+        } else {
+            results
+        }
+    };
+    LOption::from_option(hoverable_info_at(&t, &hover_pos, true, &filter))
+}
+
+// ----- Goals -----
+
+/// `InfoTree.goalsAt?.isByBlock stx` (private in Lean): a `by` token, or a node of two arguments
+/// whose first is one.
+pub fn is_by_block(stx: Syntax) -> bool {
+    is_token(LString::new("by"), stx.clone())
+        || (get_num_args(&stx) == Nat::small(2)
+            && is_token(LString::new("by"), get_arg(&stx, &Nat::small(0))))
+}
+
+/// `InfoTree.goalsAt?.hasNestedTactic hoverPos pos tailPos t` (private in Lean): a tactic node
+/// below `t` (through macro expansions, not into `by` blocks) ending after `hoverPos`, other than
+/// the tactic at `pos`/`tailPos` itself.
+pub fn has_nested_tactic(
+    hover_pos: &PosRaw,
+    pos: &PosRaw,
+    tail_pos: &PosRaw,
+    t: &InfoTree,
+) -> bool {
+    let InfoTreeView::Node { i, children: cs } = t.view() else {
+        return false;
+    };
+    let any = || {
+        pa_find_map(cs, &mut |c| {
+            has_nested_tactic(hover_pos, pos, tail_pos, c).then_some(())
+        })
+        .is_some()
+    };
+    match i.view() {
+        InfoView::OfTacticInfo { .. } => {
+            if is_of_kind(info_stx(i), BY_TACTIC.get()) {
+                return false;
+            }
+            if let (Some(pos2), Some(tail_pos2)) =
+                (pos_q(i).get().cloned(), tail_pos_q(i).get().cloned())
+                && byte_idx(&tail_pos2) > byte_idx(hover_pos)
+                && (byte_idx(&pos2) != byte_idx(pos) || byte_idx(&tail_pos2) != byte_idx(tail_pos))
+            {
+                return true;
+            }
+            any()
+        }
+        InfoView::OfMacroExpansionInfo { .. } => any(),
+        _ => false,
+    }
+}
+
+/// `InfoTree.goalsAt? text t hoverPos`: the tactic infos whose range (with trailing whitespace)
+/// contains `hoverPos`, innermost first unless the position is after a tactic that the nested
+/// results are indented relative to, keeping those of the highest priority.
+pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
+    let hover_col = to_position(text.clone(), &hover_pos).column().clone();
+    let hover = byte_idx(&hover_pos).clone();
+    let one = Nat::small(1);
+    let gs = visit(
+        &mut |ctx, i, cs, rs| {
+            let gs: Vec<GoalsAtResult> = concat(rs);
+            let collected = || List::from_vec(gs.clone());
+            let InfoView::OfTacticInfo { i: ti } = i.view() else {
+                return collected();
+            };
+            let (Some(pos), Some(tail_pos)) =
+                (pos_q(i).get().cloned(), tail_pos_q(i).get().cloned())
+            else {
+                return collected();
+            };
+            let col = to_position(text.clone(), &pos).column().clone();
+            let gs: Vec<GoalsAtResult> = gs
+                .into_iter()
+                .map(|g| {
+                    if g.hanging_by() {
+                        g.with_hanging_by(false).with_indented(hover_col <= col)
+                    } else {
+                        g
+                    }
+                })
+                .collect();
+            let (pos_i, tail_i) = (byte_idx(&pos), byte_idx(&tail_pos));
+            if !(pos_i <= &hover) {
+                return List::from_vec(gs);
+            }
+            let stx = info_stx(i);
+            let trail_size = get_trailing_size(&stx);
+            let tail_trail = tail_i.add(&trail_size);
+            let at_eof = tail_trail == Nat::from_u64(text.source().as_bytes().len() as u64);
+            let max_trail = if one <= trail_size {
+                trail_size.clone()
+            } else {
+                one.clone()
+            };
+            if !(hover < tail_i.add(&max_trail) || at_eof) {
+                return List::from_vec(gs);
+            }
+            if !(gs.is_empty() || (tail_i <= &hover && gs.iter().all(|g| g.indented()))) {
+                return List::from_vec(gs);
+            }
+            let use_after = pos_i.add(&one) <= hover
+                && pa_find_map(cs, &mut |c| {
+                    has_nested_tactic(&hover_pos, &pos, &tail_pos, c).then_some(())
+                })
+                .is_none();
+            let indented = hover_col < col;
+            let hanging_by = is_by_block(stx);
+            let priority = Nat::small(if hover == tail_trail { 0 } else { 1 });
+            List::from_vec(vec![GoalsAtResult::mk(
+                ctx.clone(),
+                ti.clone(),
+                use_after,
+                indented,
+                hanging_by,
+                priority,
+            )])
+        },
+        LOption::none(),
+        &t,
+    );
+    // `collectNodesBottomUp`'s `getD []`; the node lists hold `GoalsAtResult`s.
+    let gs: Vec<GoalsAtResult> = gs.map(|l| l.iter().cloned().collect()).unwrap_or_default();
+    let max_prio = gs
+        .iter()
+        .map(|g| g.priority())
+        .fold(None, |acc: Option<&Nat>, p| match acc {
+            Some(a) if !(a <= p) => Some(a),
+            _ => Some(p),
+        });
+    let kept = gs
+        .iter()
+        .filter(|g| max_prio.is_some_and(|m| g.priority() == m))
+        .cloned()
+        .collect();
+    List::from_vec(kept)
+}
+
+// ----- MetaM -----
+
+/// `Info.type? i`: the type of a term, field or delaborated term.
+pub fn type_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<Expr>, Exception> {
+    let e = match i.view() {
+        InfoView::OfTermInfo { i } => i.expr().clone(),
+        InfoView::OfFieldInfo { i } => i.val().clone(),
+        InfoView::OfDelabTermInfo { i } => i.to_term_info().expr().clone(),
+        _ => return Ok(LOption::none()),
+    };
+    drop(i);
+    Ok(LOption::some(lean_calls::lean::meta::basic::infer_type(
+        m, e,
+    )?))
+}
+
+/// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
+fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> Result<T, Exception> {
+    r.map_err(|e| {
+        let msg = lean_calls::lean::message::of_format(Format::text(
+            lean_calls::init::system::io_error::to_string(e),
+        ));
+        Exception::error(m.inner().ctx().r#ref().clone(), msg)
+    })
+}
+
+/// `findMarkdownDocString? n` (built-in docstrings included), as `Info.docString?` specializes it.
+fn find_doc(m: &mut MetaM<'_>, n: Name) -> Result<LOption<LString>, Exception> {
+    util_calls::find_markdown_doc_string_q_at_doc_string_q(m, n, true)
+}
+
+/// `Info.docString? i`: the docstring of the constant, field, option, error name, documentation
+/// syntax or elaborator the node is about.
+pub fn doc_string_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<LString>, Exception> {
+    match i.view() {
+        InfoView::OfTermInfo { i: ti } => {
+            if let Some(n) = const_name_q(ti.expr()).get() {
+                return find_doc(m, n.clone());
+            }
+        }
+        InfoView::OfDelabTermInfo { i: ti } => {
+            let pp_ctx = lean_calls::lean::meta::basic::get_pp_context(m)?;
+            let doc = lift_io(
+                m,
+                lean_calls::lean::elab::info_tree::main::doc_string_q(pp_ctx, ti.clone()),
+            )?;
+            if doc.get().is_some() {
+                return Ok(doc);
+            }
+            if let Some(n) = const_name_q(ti.to_term_info().expr()).get() {
+                return find_doc(m, n.clone());
+            }
+        }
+        InfoView::OfFieldInfo { i: fi } => return find_doc(m, fi.proj_name().clone()),
+        InfoView::OfOptionInfo { i: oi } => {
+            let doc = find_doc(m, oi.decl_name().clone())?;
+            if doc.get().is_some() {
+                return Ok(doc);
+            }
+            let decls = lift_io(m, lean_calls::lean::data::options::get_option_decls())?;
+            let decl = lean_calls::lean::data::name_map::basic::find_q::<OptionDecl>(
+                &decls,
+                oi.option_name(),
+            );
+            return Ok(LOption::from_option(
+                decl.get()
+                    .map(|d| lean_calls::lean::data::options::full_descr(d.clone())),
+            ));
+        }
+        InfoView::OfErrorNameInfo { i: eni } => {
+            let e = util_calls::get_error_explanation_q_at_doc_string_q(m, eni.error_name())?;
+            return Ok(LOption::from_option(
+                e.get()
+                    .map(lean_calls::lean::error_explanation::summary_with_severity),
+            ));
+        }
+        InfoView::OfDocInfo { i: di } => {
+            return find_doc(m, get_kind(di.to_elab_info().stx().clone()));
+        }
+        InfoView::OfDocElabInfo { i: dei } => return find_doc(m, dei.name().clone()),
+        _ => {}
+    }
+    if let Some(ei) = to_elab_info_q(i).get() {
+        let doc = find_doc(m, get_kind(ei.stx().clone()))?;
+        if doc.get().is_some() {
+            return Ok(doc);
+        }
+        return find_doc(m, ei.elaborator().clone());
+    }
+    Ok(LOption::none())
+}
+
+/// `Format.text s`.
+fn text(s: &str) -> Format {
+    Format::text(LString::new(s))
+}
+
+/// `a ++ b` on formats.
+fn append(a: Format, b: Format) -> Format {
+    Format::append(a, b)
+}
+
+/// `f!"```lean\n{f}\n```"`.
+fn lean_block(f: Format) -> Format {
+    append(append(text("```lean\n"), f), text("\n```"))
+}
+
+/// `Info.fmtHover?.fmtModule? decl` (private in Lean): `*import M*` for the module declaring `decl`.
+pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Exception> {
+    let module = util_calls::find_module_of_q_at_fmt_module_q(m, decl)?;
+    Ok(LOption::from_option(module.get().map(|module| {
+        let name = lean_calls::init::data::to_string::name::to_string(module.clone(), true);
+        append(append(text("*import "), Format::text(name)), text("*"))
+    })))
+}
+
+/// `Info.fmtHover?.isAtomicFormat f` (private in Lean): a text under groups, nests and tags.
+pub fn is_atomic_format(f: &Format) -> bool {
+    match f.view() {
+        FormatView::Text { .. } => true,
+        FormatView::Group { a0, .. } => is_atomic_format(a0),
+        FormatView::Nest { f, .. } => is_atomic_format(f),
+        FormatView::Tag { a1, .. } => is_atomic_format(a1),
+        _ => false,
+    }
+}
+
+/// `Info.fmtHover?.fmtTermAndModule? i` (private in Lean): a term's signature or `e : type` (the
+/// term shown when displayable, a user-named variable or atomic), with the module of a constant;
+/// a field's `name : type`.
+pub fn fmt_term_and_module_q(
+    m: &mut MetaM<'_>,
+    i: Info,
+) -> Result<Prod<LOption<FormatWithInfos>, LOption<Format>>, Exception> {
+    let none = || Prod::new(LOption::none(), LOption::none());
+    match i.view() {
+        InfoView::OfTermInfo { i: ti } => {
+            let is_displayable_term = ti.is_displayable_term();
+            let e = util_calls::instantiate_mvars_at_fmt_term_and_module_q(m, ti.expr().clone())?;
+            if matches!(e.view(), ExprView::Sort { .. }) {
+                return Ok(none());
+            }
+            let tp = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+            let tp = util_calls::instantiate_mvars_at_fmt_term_and_module_q(m, tp)?;
+            let tp_fmt = lean_calls::lean::meta::basic::pp_expr(m, tp)?;
+            if let ExprView::Const { decl_name, .. } = e.view() {
+                let e_fmt = lean_calls::lean::pretty_printer::pp_signature(m, decl_name.clone())?;
+                let module = fmt_module_q(m, decl_name.clone())?;
+                let fmt = lean_block(e_fmt.fmt_().clone());
+                let f = FormatWithInfos::mk(fmt, e_fmt.infos().clone());
+                return Ok(Prod::new(LOption::some(f), module));
+            }
+            let e_fmt = lean_calls::lean::meta::basic::pp_expr(m, e.clone())?;
+            let show_term = is_displayable_term
+                || if let ExprView::Fvar { .. } = e.view() {
+                    let lctx = m.ctx().lctx().clone();
+                    match lean_calls::lean::local_context::find_f_var_q(lctx, &e).get() {
+                        Some(decl) => !lean_calls::init::prelude::has_macro_scopes(
+                            &lean_calls::lean::local_context::user_name(decl),
+                        ),
+                        None => false,
+                    }
+                } else {
+                    is_atomic_format(&e_fmt)
+                };
+            let fmt = if show_term {
+                append(append(e_fmt, text(" : ")), tp_fmt)
+            } else {
+                tp_fmt
+            };
+            let f = FormatWithInfos::mk(lean_block(fmt), TreeMap::empty());
+            Ok(Prod::new(LOption::some(f), LOption::none()))
+        }
+        InfoView::OfFieldInfo { i: fi } => {
+            let tp = lean_calls::lean::meta::basic::infer_type(m, fi.val().clone())?;
+            let tp_fmt = lean_calls::lean::meta::basic::pp_expr(m, tp)?;
+            let name =
+                lean_calls::init::data::to_string::name::to_string(fi.field_name().clone(), true);
+            // One `f!` with two holes: the appends nest to the left.
+            let fmt = append(
+                append(
+                    append(append(text("```lean\n"), Format::text(name)), text(" : ")),
+                    tp_fmt,
+                ),
+                text("\n```"),
+            );
+            let f = FormatWithInfos::mk(fmt, TreeMap::empty());
+            Ok(Prod::new(LOption::some(f), LOption::none()))
+        }
+        _ => Ok(none()),
+    }
+}
+
+/// `Std.Format.joinSep fmts sep`: `nil`, the one format, or `((f₀ ++ sep) ++ f₁) ++ …`.
+fn join_sep(fmts: Vec<Format>, sep: Format) -> Format {
+    let mut it = fmts.into_iter();
+    let Some(first) = it.next() else {
+        return Format::nil();
+    };
+    it.fold(first, |acc, f| append(append(acc, sep.clone()), f))
+}
+
+/// The `MetaM` body of `Info.fmtHover?`: the term's format (its infos kept; any exception but an
+/// interrupt or a runtime one skips it), the docstring and the module, joined by rules.
+fn fmt_hover_body(m: &mut MetaM<'_>, i: Info) -> Result<LOption<FormatWithInfos>, Exception> {
+    let mut fmts = Vec::new();
+    let mut infos = TreeMap::<Nat, Info>::empty();
+    let mod_fmt = match fmt_term_and_module_q(m, i.clone()) {
+        Ok(r) => {
+            let (term_fmt, mod_fmt) = r.view();
+            if let Some(f) = term_fmt.get() {
+                fmts.push(f.fmt_().clone());
+                infos = f.infos().clone();
+            }
+            mod_fmt.clone()
+        }
+        Err(e) => {
+            if lean_calls::lean::exception::is_interrupt(&e)
+                || lean_calls::lean::core_m::is_runtime(e.clone())
+            {
+                return Err(e);
+            }
+            LOption::none()
+        }
+    };
+    if let Some(doc) = doc_string_q(m, i)?.get() {
+        fmts.push(Format::text(doc.clone()));
+    }
+    if let Some(f) = mod_fmt.get() {
+        fmts.push(f.clone());
+    }
+    if fmts.is_empty() {
+        return Ok(LOption::none());
+    }
+    Ok(LOption::some(FormatWithInfos::mk(
+        join_sep(fmts, text("\n***\n")),
+        infos,
+    )))
+}
+
+/// `Info.fmtHover? ci i`: the hover popup of a node, run in `ci`'s context at the node's local
+/// context.
+pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>, IoError> {
+    let node_lctx = lctx(&i);
+    let x = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+        fmt_hover_body(m, i.clone())
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    });
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ci, node_lctx, x.into_obj())
+}
