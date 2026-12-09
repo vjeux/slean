@@ -143,81 +143,81 @@ pub fn main(args: &[String]) -> i32 {
     let next = AtomicUsize::new(0);
     let failures: Mutex<Vec<(usize, Failure, String)>> = Mutex::new(Vec::new());
     let slowest: Mutex<Vec<(Duration, usize)>> = Mutex::new(Vec::new());
-    // The evaluation-based workers share one table of term supports.
-    let supports = slean_kernel::nbe::TermSupports::new(store);
-    let supports = &supports;
-    std::thread::scope(|s| {
-        let mut handles = Vec::new();
-        for i in 0..threads {
-            let (env, next, failures, slowest) = (&env, &next, &failures, &slowest);
-            let h = std::thread::Builder::new()
-                .name(format!("slean-kernel-{i}"))
-                .stack_size(tc::STACK_SIZE)
-                .spawn_scoped(s, move || {
-                    let mut w = nbe.then(|| {
-                        let mut w = slean_kernel::nbe::Worker::with_supports(store, env, supports);
-                        w.set_stack_room(tc::STACK_SIZE);
-                        w
-                    });
-                    let mut tc = (!nbe).then(|| {
+    // The evaluation-based checker runs with its own schedule (namespace order, a part of
+    // the declarations per worker); the reference port with chunks from a counter.
+    if nbe {
+        let opts = slean_kernel::CheckOptions {
+            threads,
+            only: Some(todo.to_vec()),
+            slowest: 10,
+            progress: None,
+            keep_going: true,
+        };
+        let report = slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts);
+        let mut f = failures.lock().unwrap_or_else(|p| p.into_inner());
+        for e in report.errors {
+            f.push((e.decl, e.error.failure, e.error.msg));
+        }
+        let mut s = slowest.lock().unwrap_or_else(|p| p.into_inner());
+        for (secs, k) in report.slowest {
+            s.push((Duration::from_secs_f64(secs), k));
+        }
+    }
+    if !nbe {
+        std::thread::scope(|s| {
+            let mut handles = Vec::new();
+            for i in 0..threads {
+                let (env, next, failures, slowest) = (&env, &next, &failures, &slowest);
+                let h = std::thread::Builder::new()
+                    .name(format!("slean-kernel-{i}"))
+                    .stack_size(tc::STACK_SIZE)
+                    .spawn_scoped(s, move || {
                         let mut tc = Checker::new(store, env);
                         tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
-                        tc
-                    });
-                    let mut mine: Vec<(Duration, usize)> = Vec::new();
-                    loop {
-                        let start = next.fetch_add(CHUNK, Ordering::Relaxed);
-                        if start >= todo.len() {
-                            break;
-                        }
-                        for &k in &todo[start..(start + CHUNK).min(todo.len())] {
-                            if let Some(tc) = &mut tc
-                                && tc.st.num_local_exprs() > SESSION_EXPRS
-                            {
-                                tc.reset_session();
+                        let mut mine: Vec<(Duration, usize)> = Vec::new();
+                        loop {
+                            let start = next.fetch_add(CHUNK, Ordering::Relaxed);
+                            if start >= todo.len() {
+                                break;
                             }
-                            let t = Instant::now();
-                            let r = match (&mut w, &mut tc) {
-                                (Some(w), _) => w.check(decls, k),
-                                (None, Some(tc)) => check_decl(tc, decls, k),
-                                (None, None) => unreachable!("one checker per worker"),
-                            };
-                            mine.push((t.elapsed(), k));
-                            if let Err(e) = r {
-                                failures.lock().unwrap_or_else(|p| p.into_inner()).push((
-                                    k,
-                                    e.failure,
-                                    e.msg.clone(),
-                                ));
-                                if let Some(w) = &mut w {
-                                    w.reset();
+                            for &k in &todo[start..(start + CHUNK).min(todo.len())] {
+                                if tc.st.num_local_exprs() > SESSION_EXPRS {
+                                    tc.reset_session();
                                 }
-                                if let Some(tc) = &mut tc {
+                                let t = Instant::now();
+                                let r = check_decl(&mut tc, decls, k);
+                                mine.push((t.elapsed(), k));
+                                if let Err(e) = r {
+                                    failures.lock().unwrap_or_else(|p| p.into_inner()).push((
+                                        k,
+                                        e.failure,
+                                        e.msg.clone(),
+                                    ));
                                     tc.reset_session();
                                 }
                             }
                         }
-                    }
-                    mine.sort_unstable_by(|a, b| b.cmp(a));
-                    mine.truncate(10);
-                    slowest
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .extend(mine);
-                })
-                .expect("spawn a kernel thread");
-            handles.push(h);
-        }
-        for h in handles {
-            if h.join().is_err() {
-                failures.lock().unwrap_or_else(|p| p.into_inner()).push((
-                    usize::MAX,
-                    Failure::Decline,
-                    "internal error: the kernel panicked".into(),
-                ));
+                        mine.sort_unstable_by(|a, b| b.cmp(a));
+                        mine.truncate(10);
+                        slowest
+                            .lock()
+                            .unwrap_or_else(|p| p.into_inner())
+                            .extend(mine);
+                    })
+                    .expect("spawn a kernel thread");
+                handles.push(h);
             }
-        }
-    });
+            for h in handles {
+                if h.join().is_err() {
+                    failures.lock().unwrap_or_else(|p| p.into_inner()).push((
+                        usize::MAX,
+                        Failure::Decline,
+                        "internal error: the kernel panicked".into(),
+                    ));
+                }
+            }
+        });
+    }
     let t_check = t3.elapsed();
     let mut failures = failures.into_inner().unwrap_or_else(|p| p.into_inner());
     failures.sort_by_key(|f| f.0);

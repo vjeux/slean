@@ -135,6 +135,9 @@ pub struct CheckOptions {
     pub slowest: usize,
     /// Print the declarations in flight every this many seconds (evaluation-based checker).
     pub progress: Option<u64>,
+    /// Check every declaration even after a rejection, and report every failure
+    /// ([`CheckReport::errors`]; evaluation-based checker).
+    pub keep_going: bool,
 }
 
 impl Default for CheckOptions {
@@ -144,6 +147,7 @@ impl Default for CheckOptions {
             only: None,
             slowest: 0,
             progress: None,
+            keep_going: false,
         }
     }
 }
@@ -155,6 +159,9 @@ pub struct CheckReport {
     pub result: Result<(), CheckError>,
     /// The slowest declarations, slowest first: (seconds, declaration index).
     pub slowest: Vec<(f64, usize)>,
+    /// Every failure found, by declaration index (with [`CheckOptions::keep_going`], one
+    /// per failing declaration; otherwise those found before the workers stopped).
+    pub errors: Vec<CheckError>,
 }
 
 /// Checks every declaration of an export on `threads` kernel threads, each with a
@@ -185,8 +192,9 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
         Ok(env) => env,
         Err(e) => {
             return CheckReport {
-                result: Err(e),
+                result: Err(e.clone()),
                 slowest: Vec::new(),
+                errors: vec![e],
             };
         }
     };
@@ -286,12 +294,16 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
         .or_else(|| errors.iter().min_by_key(|e| e.decl));
     let mut slowest = times.into_inner().unwrap_or_else(|p| p.into_inner());
     keep_slowest(&mut slowest, opts.slowest);
+    let result = match best {
+        Some(e) => Err(e.clone()),
+        None => Ok(()),
+    };
+    let mut errors = errors;
+    errors.sort_by_key(|e| e.decl);
     CheckReport {
-        result: match best {
-            Some(e) => Err(e.clone()),
-            None => Ok(()),
-        },
+        result,
         slowest,
+        errors,
     }
 }
 

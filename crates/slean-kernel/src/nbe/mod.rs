@@ -47,7 +47,7 @@ mod value;
 mod whnf;
 
 pub use self::Supports as TermSupports;
-pub use decl::{NbeOptions, Worker, check_export_nbe};
+pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env};
 
 use hashbrown::HashTable;
 use rustc_hash::FxHashMap;

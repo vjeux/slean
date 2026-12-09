@@ -280,17 +280,29 @@ impl<'a> Worker<'a> {
 /// constant declared at or after it (after it, for an inductive block, whose
 /// constructors name its types).
 pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
-    use std::sync::Mutex;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     let env = match crate::build_env(store, decls) {
         Ok(env) => env,
         Err(e) => {
             return CheckReport {
-                result: Err(e),
+                result: Err(e.clone()),
                 slowest: Vec::new(),
+                errors: vec![e],
             };
         }
     };
+    check_nbe_with_env(store, &env, decls, opts)
+}
+
+/// [`check_export_nbe`] in an environment already built from `decls`
+/// ([`crate::build_env`]).
+pub fn check_nbe_with_env(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+) -> CheckReport {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     let todo: Vec<usize> = match &opts.only {
         Some(v) => {
             let mut v = v.clone();
@@ -338,7 +350,6 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
         // The constants of every term, in one pass beside the workers (only a worker
         // that checks a declaration after a later one needs them).
         if threads > 1 {
-            let env = &env;
             s.spawn(move || orders.fill(store, env));
         }
         if let Some(every) = opts.progress {
@@ -382,7 +393,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
         let mut handles = Vec::new();
         for i in 0..threads {
             let (env, stop, errors, times, todo, stats) =
-                (&env, &stop, &errors, &times, &todo, &stats);
+                (env, &stop, &errors, &times, &todo, &stats);
             let (current, started, checked) = (&current[i], &started[i], &checked);
             let h = std::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
@@ -443,7 +454,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                             if let Err(e) = r {
                                 let name = crate::decl_name(&decls[k])
                                     .map_or_else(String::new, |n| store.name_to_string(n));
-                                if e.failure == Failure::Reject {
+                                if e.failure == Failure::Reject && !opts.keep_going {
                                     stop.store(true, Ordering::Relaxed);
                                 }
                                 errors
@@ -503,12 +514,16 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
         .or_else(|| errors.iter().min_by_key(|e| e.decl));
     let mut slowest = times.into_inner().unwrap_or_else(|p| p.into_inner());
     crate::keep_slowest(&mut slowest, opts.slowest);
+    let result = match best {
+        Some(e) => Err(e.clone()),
+        None => Ok(()),
+    };
+    let mut errors = errors;
+    errors.sort_by_key(|e| e.decl);
     CheckReport {
-        result: match best {
-            Some(e) => Err(e.clone()),
-            None => Ok(()),
-        },
+        result,
         slowest,
+        errors,
     }
 }
 

@@ -295,6 +295,7 @@ fn check(args: &[String]) -> i32 {
         only,
         slowest: a.slowest,
         progress: a.progress,
+        keep_going: false,
     };
     let report = if a.nbe {
         slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts)
