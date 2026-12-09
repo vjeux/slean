@@ -1,0 +1,707 @@
+//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Omega.OmegaM` (Lean/Elab/Tactic/Omega/OmegaM.lean):
+//! the atoms of an `omega` problem, the facts recorded for each new atom, and the ground-term
+//! evaluators.
+//!
+//! Not ported yet (the compiled originals run): `OmegaM.run`, `commitWhen` and
+//! `withoutModifyingState`, which run `OmegaM` closures.
+
+use crate::calls;
+use lean_calls::lean::meta::app_builder as ab;
+use lean_obj::closure::Closure;
+use lean_obj::{Int, LArray, LeanStatic, Nat, Obj, Value};
+use lean_types::init::meta::defs::{OmegaConfig, OmegaConfigApi};
+use lean_types::init::prelude::{BEq, Hashable, Name};
+use lean_types::lean::elab::tactic::omega::omega_m::{ContextApi, State, StateApi};
+use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::{MetaCanonM, MetaM, OmegaM};
+use lean_types::prelude::*;
+use lean_types::{List, Prod};
+use slean_core::rt::views::ExprExt;
+use slean_meta::imports::MetaResult;
+
+static NAME_NAT_CAST: LeanStatic<Name> = LeanStatic::new();
+static NAME_HADD: LeanStatic<Name> = LeanStatic::new();
+static NAME_HMUL: LeanStatic<Name> = LeanStatic::new();
+static NAME_HSUB: LeanStatic<Name> = LeanStatic::new();
+static NAME_HDIV: LeanStatic<Name> = LeanStatic::new();
+static NAME_HPOW: LeanStatic<Name> = LeanStatic::new();
+static NAME_HMOD: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT: LeanStatic<Name> = LeanStatic::new();
+static NAME_NAT: LeanStatic<Name> = LeanStatic::new();
+static NAME_COEFFS_OF_LIST: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_NAT_CAST_NONNEG: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_OF_NAT_SUB_DICHOTOMY: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_NAT_ABS: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_LE_NAT_ABS: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_NEG_LE_NAT_ABS: LeanStatic<Name> = LeanStatic::new();
+static NAME_FIN_VAL: LeanStatic<Name> = LeanStatic::new();
+static NAME_FIN_IS_LT: LeanStatic<Name> = LeanStatic::new();
+static NAME_BITVEC_TO_NAT: LeanStatic<Name> = LeanStatic::new();
+static NAME_BITVEC_IS_LT: LeanStatic<Name> = LeanStatic::new();
+static NAME_NE: LeanStatic<Name> = LeanStatic::new();
+static NAME_LT_LT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_INST_LT_INT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INST_LT_NAT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_MUL_EDIV_SELF_LE: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_LT_MUL_EDIV_SELF_ADD: LeanStatic<Name> = LeanStatic::new();
+static NAME_OMEGA_INT_POS_POW_OF_POS: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_EMOD_NONNEG: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_NE_OF_GT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_EMOD_LT_OF_POS: LeanStatic<Name> = LeanStatic::new();
+static NAME_NAT_POW_POS: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_OF_NAT_POS_OF_POS: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_EMOD_OF_NAT_NONNEG: LeanStatic<Name> = LeanStatic::new();
+static NAME_MIN_MIN: LeanStatic<Name> = LeanStatic::new();
+static NAME_MAX_MAX: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_MIN_LE_LEFT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_MIN_LE_RIGHT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_LE_MAX_LEFT: LeanStatic<Name> = LeanStatic::new();
+static NAME_INT_LE_MAX_RIGHT: LeanStatic<Name> = LeanStatic::new();
+static NAME_ITE: LeanStatic<Name> = LeanStatic::new();
+static NAME_ITE_DISJUNCTION: LeanStatic<Name> = LeanStatic::new();
+static NAME_TRACE_OMEGA: LeanStatic<Name> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(crate::names::anonymous(), |n, s| {
+        Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    let d = dotted;
+    NAME_NAT_CAST.set(d(&["Nat", "cast"]));
+    NAME_HADD.set(d(&["HAdd", "hAdd"]));
+    NAME_HMUL.set(d(&["HMul", "hMul"]));
+    NAME_HSUB.set(d(&["HSub", "hSub"]));
+    NAME_HDIV.set(d(&["HDiv", "hDiv"]));
+    NAME_HPOW.set(d(&["HPow", "hPow"]));
+    NAME_HMOD.set(d(&["HMod", "hMod"]));
+    NAME_INT.set(d(&["Int"]));
+    NAME_NAT.set(d(&["Nat"]));
+    NAME_COEFFS_OF_LIST.set(d(&["Lean", "Omega", "Coeffs", "ofList"]));
+    NAME_INT_NAT_CAST_NONNEG.set(d(&["Int", "natCast_nonneg"]));
+    NAME_INT_OF_NAT_SUB_DICHOTOMY.set(d(&["Lean", "Omega", "Int", "ofNat_sub_dichotomy"]));
+    NAME_INT_NAT_ABS.set(d(&["Int", "natAbs"]));
+    NAME_INT_LE_NAT_ABS.set(d(&["Int", "le_natAbs"]));
+    NAME_INT_NEG_LE_NAT_ABS.set(d(&["Lean", "Omega", "Int", "neg_le_natAbs"]));
+    NAME_FIN_VAL.set(d(&["Fin", "val"]));
+    NAME_FIN_IS_LT.set(d(&["Fin", "isLt"]));
+    NAME_BITVEC_TO_NAT.set(d(&["BitVec", "toNat"]));
+    NAME_BITVEC_IS_LT.set(d(&["BitVec", "isLt"]));
+    NAME_NE.set(d(&["Ne"]));
+    NAME_LT_LT.set(d(&["LT", "lt"]));
+    NAME_INT_INST_LT_INT.set(d(&["Int", "instLTInt"]));
+    NAME_INST_LT_NAT.set(d(&["instLTNat"]));
+    NAME_INT_MUL_EDIV_SELF_LE.set(d(&["Int", "mul_ediv_self_le"]));
+    NAME_INT_LT_MUL_EDIV_SELF_ADD.set(d(&["Int", "lt_mul_ediv_self_add"]));
+    NAME_OMEGA_INT_POS_POW_OF_POS.set(d(&["Lean", "Omega", "Int", "pos_pow_of_pos"]));
+    NAME_INT_EMOD_NONNEG.set(d(&["Int", "emod_nonneg"]));
+    NAME_INT_NE_OF_GT.set(d(&["Int", "ne_of_gt"]));
+    NAME_INT_EMOD_LT_OF_POS.set(d(&["Int", "emod_lt_of_pos"]));
+    NAME_NAT_POW_POS.set(d(&["Nat", "pow_pos"]));
+    NAME_INT_OF_NAT_POS_OF_POS.set(d(&["Lean", "Omega", "Int", "ofNat_pos_of_pos"]));
+    NAME_INT_EMOD_OF_NAT_NONNEG.set(d(&["Lean", "Omega", "Int", "emod_ofNat_nonneg"]));
+    NAME_MIN_MIN.set(d(&["Min", "min"]));
+    NAME_MAX_MAX.set(d(&["Max", "max"]));
+    NAME_INT_MIN_LE_LEFT.set(d(&["Int", "min_le_left"]));
+    NAME_INT_MIN_LE_RIGHT.set(d(&["Int", "min_le_right"]));
+    NAME_INT_LE_MAX_LEFT.set(d(&["Int", "le_max_left"]));
+    NAME_INT_LE_MAX_RIGHT.set(d(&["Int", "le_max_right"]));
+    NAME_ITE.set(d(&["ite"]));
+    NAME_ITE_DISJUNCTION.set(d(&["Lean", "Omega", "ite_disjunction"]));
+    NAME_TRACE_OMEGA.set(d(&["omega"]));
+}
+
+/// `e.getAppFnArgs`: the head constant's name (none for another head) and the arguments.
+fn app_fn_args(e: &Expr) -> (Option<Name>, Vec<Expr>) {
+    match e.get_app_fn().view() {
+        ExprView::Const { decl_name, .. } => (Some(decl_name.clone()), e.get_app_args()),
+        _ => (None, e.get_app_args()),
+    }
+}
+
+fn is(f: &Option<Name>, n: &LeanStatic<Name>) -> bool {
+    f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
+}
+
+fn cnst(n: &LeanStatic<Name>, us: Vec<Level>) -> Expr {
+    Expr::r#const(n.get().clone(), List::from_vec(us))
+}
+
+fn int_ty() -> Expr {
+    cnst(&NAME_INT, vec![])
+}
+
+fn nat_q(e: &Expr) -> Option<Nat> {
+    lean_calls::lean::expr::nat_q(e.clone()).get().cloned()
+}
+
+fn int_q(e: &Expr) -> Option<Int> {
+    lean_calls::lean::expr::int_q(e.clone()).get().cloned()
+}
+
+/// `toExpr (i : Int)`.
+fn int_to_expr(i: &Int) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get();
+    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(i.clone().into_obj()))
+}
+
+/// `toExpr (n : Nat)`.
+fn nat_to_expr(n: &Nat) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get();
+    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(n.clone().into_obj()))
+}
+
+/// `natCast? n`: `Expr.nat?`, also through `Nat.cast`.
+pub fn nat_cast_q(n: &Expr) -> Option<Nat> {
+    let (f, args) = app_fn_args(n);
+    if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
+        return nat_q(&args[2]);
+    }
+    nat_q(n)
+}
+
+/// `intCast? n`: `Expr.int?`, also through `Nat.cast`.
+pub fn int_cast_q(n: &Expr) -> Option<Int> {
+    let (f, args) = app_fn_args(n);
+    if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
+        return nat_q(&args[2]).map(|n| Int::of_nat(&n));
+    }
+    int_q(n)
+}
+
+#[derive(Clone, Copy)]
+enum Op {
+    Add,
+    Mul,
+    Sub,
+    Div,
+    Pow,
+}
+
+fn binop(f: &Option<Name>, args: &[Expr]) -> Option<Op> {
+    if args.len() != 6 {
+        return None;
+    }
+    if is(f, &NAME_HADD) {
+        Some(Op::Add)
+    } else if is(f, &NAME_HMUL) {
+        Some(Op::Mul)
+    } else if is(f, &NAME_HSUB) {
+        Some(Op::Sub)
+    } else if is(f, &NAME_HDIV) {
+        Some(Op::Div)
+    } else if is(f, &NAME_HPOW) {
+        Some(Op::Pow)
+    } else {
+        None
+    }
+}
+
+/// `groundNat? e`: the value of a closed natural number expression built from numerals,
+/// `Nat.cast`, `+`, `*`, `-`, `/` and `^`.
+pub fn ground_nat_q(e: &Expr) -> Option<Nat> {
+    let (f, args) = app_fn_args(e);
+    if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
+        return ground_nat_q(&args[2]);
+    }
+    if let Some(op) = binop(&f, &args) {
+        let x = ground_nat_q(&args[4]);
+        let y = ground_nat_q(&args[5]);
+        let (x, y) = (x?, y?);
+        return Some(match op {
+            Op::Add => x.add(&y),
+            Op::Mul => x.mul(&y),
+            Op::Sub => x.sub(&y),
+            Op::Div => x.div(&y),
+            Op::Pow => lean_calls::init::prelude::pow(&x, &y),
+        });
+    }
+    nat_q(e)
+}
+
+/// `x ^ n` on `Int`.
+fn int_pow(x: &Int, n: &Nat) -> Int {
+    let mut r = Int::from_i64(1);
+    let mut b = x.clone();
+    let mut n = n.clone();
+    let two = Nat::small(2);
+    while !n.is_zero() {
+        if !n.modulo(&two).is_zero() {
+            r = r.mul(&b);
+        }
+        n = n.div(&two);
+        if !n.is_zero() {
+            b = b.mul(&b);
+        }
+    }
+    r
+}
+
+/// `groundInt? e`: the value of a closed integer expression built from numerals, `Nat.cast`,
+/// `+`, `*`, `-`, `/` and `^` (a natural exponent).
+pub fn ground_int_q(e: &Expr) -> Option<Int> {
+    let (f, args) = app_fn_args(e);
+    if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
+        return ground_nat_q(&args[2]).map(|n| Int::of_nat(&n));
+    }
+    if let Some(op) = binop(&f, &args) {
+        if let Op::Pow = op {
+            let x = ground_int_q(&args[4]);
+            let y = ground_nat_q(&args[5]);
+            let (x, y) = (x?, y?);
+            return Some(int_pow(&x, &y));
+        }
+        let x = ground_int_q(&args[4]);
+        let y = ground_int_q(&args[5]);
+        let (x, y) = (x?, y?);
+        return Some(match op {
+            Op::Add => x.add(&y),
+            Op::Mul => x.mul(&y),
+            Op::Sub => x.sub(&y),
+            Op::Div => x.ediv(&y),
+            Op::Pow => unreachable!(),
+        });
+    }
+    int_q(e)
+}
+
+/// `mkEqReflWithExpectedType a b`: `(Eq.refl a : a = b)`.
+pub fn mk_eq_refl_with_expected_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+    let refl = ab::mk_eq_refl(m, a.clone())?;
+    let eq = ab::mk_eq(m, a, b)?;
+    Ok(ab::mk_expected_prop_hint(refl, eq))
+}
+
+/// The `MetaM` under an `OmegaM` handle.
+fn meta<'m, 'a>(m: &'m mut OmegaM<'a>) -> &'m mut MetaM<'a> {
+    m.inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+}
+
+/// The `CanonM` under an `OmegaM` handle.
+fn canon_m<'m, 'a>(m: &'m mut OmegaM<'a>) -> &'m mut MetaCanonM<'a> {
+    m.inner_mut().inner_mut().inner_mut()
+}
+
+/// `cfg`: the user's configuration.
+pub fn cfg(m: &mut OmegaM<'_>) -> OmegaConfig {
+    m.inner_mut().inner_mut().ctx().cfg().clone()
+}
+
+/// `Expr`'s `BEq` and `Hashable` instances, as closures: `Expr.eqv` and `Expr.hash`.
+fn expr_beq() -> BEq<Expr> {
+    BEq::from_obj(
+        Closure::from_fn(2, |mut args| {
+            let b = Expr::from_obj(args.pop().unwrap());
+            let a = Expr::from_obj(args.pop().unwrap());
+            Obj::boxed(calls::expr_eqv(&a, &b) as usize)
+        })
+        .into_obj(),
+    )
+}
+
+fn expr_hashable() -> Hashable<Expr> {
+    Hashable::from_obj(
+        Closure::from_fn(1, |mut args| {
+            use lean_types::BoxedApi;
+            let a = Expr::from_obj(args.pop().unwrap());
+            lean_types::Boxed::<u64>::new(lean_calls::lean::expr::hash_ex(a)).into_obj()
+        })
+        .into_obj(),
+    )
+}
+
+/// The recorded atoms, by index.
+fn atoms_vec(state: &State) -> Vec<Expr> {
+    let map: HashMap<Expr, Nat> = state.atoms().clone();
+    let entries =
+        lean_calls::lean_std::data::hash_map::basic::to_array(&expr_beq(), &expr_hashable(), map);
+    let mut out: Vec<Option<Expr>> = vec![None; entries.len()];
+    for p in entries.iter() {
+        let i = calls::nat_to_usize(p.snd());
+        if i < out.len() {
+            out[i] = Some(p.fst().clone());
+        }
+    }
+    out.into_iter().flatten().collect()
+}
+
+/// `atoms`: the atoms recorded so far, in order.
+pub fn atoms(m: &mut OmegaM<'_>) -> Vec<Expr> {
+    let st = m.inner_mut().get_state();
+    atoms_vec(&st)
+}
+
+/// `atomsList`: the atoms as a list literal of `Int`s.
+pub fn atoms_list(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
+    let xs = atoms(m);
+    ab::mk_list_lit(meta(m), int_ty(), List::from_vec(xs))
+}
+
+/// `atomsCoeffs`: the atoms as a `Coeffs`.
+pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
+    let l = atoms_list(m)?;
+    Ok(Expr::app(cnst(&NAME_COEFFS_OF_LIST, vec![]), l))
+}
+
+fn app(f: &LeanStatic<Name>, us: Vec<Level>, args: Vec<Expr>) -> Expr {
+    args.into_iter().fold(cnst(f, us), Expr::app)
+}
+
+/// `List.insert a l`: `l` if it contains `a`, else `a :: l`.
+fn list_insert(l: Vec<Expr>, a: Expr) -> Vec<Expr> {
+    if l.iter().any(|x| calls::expr_eqv(x, &a)) {
+        l
+    } else {
+        let mut v = Vec::with_capacity(l.len() + 1);
+        v.push(a);
+        v.extend(l);
+        v
+    }
+}
+
+fn lt(ty: &LeanStatic<Name>, inst: &LeanStatic<Name>, a: Expr, b: Expr) -> Expr {
+    app(
+        &NAME_LT_LT,
+        vec![Level::zero()],
+        vec![cnst(ty, vec![]), cnst(inst, vec![]), a, b],
+    )
+}
+
+/// `analyzeAtom e`: the facts recorded for a new atom.
+pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
+    let (f, args) = app_fn_args(e);
+    let zero = || int_to_expr(&Int::from_i64(0));
+    if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
+        if let ExprView::Const { decl_name, us } = args[0].view() {
+            if calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil() {
+                let e2 = args[2].clone();
+                let mut r = vec![app(&NAME_INT_NAT_CAST_NONNEG, vec![], vec![e2.clone()])];
+                let split_nat_sub = cfg(m).split_nat_sub();
+                let (g, gargs) = app_fn_args(&e2);
+                if split_nat_sub && is(&g, &NAME_HSUB) && gargs.len() == 6 {
+                    r = list_insert(
+                        r,
+                        app(
+                            &NAME_INT_OF_NAT_SUB_DICHOTOMY,
+                            vec![],
+                            vec![gargs[4].clone(), gargs[5].clone()],
+                        ),
+                    );
+                } else if is(&g, &NAME_INT_NAT_ABS) && gargs.len() == 1 {
+                    r = list_insert(r, app(&NAME_INT_LE_NAT_ABS, vec![], vec![gargs[0].clone()]));
+                    r = list_insert(
+                        r,
+                        app(&NAME_INT_NEG_LE_NAT_ABS, vec![], vec![gargs[0].clone()]),
+                    );
+                } else if is(&g, &NAME_FIN_VAL) && gargs.len() == 2 {
+                    r = list_insert(
+                        r,
+                        app(
+                            &NAME_FIN_IS_LT,
+                            vec![],
+                            vec![gargs[0].clone(), gargs[1].clone()],
+                        ),
+                    );
+                } else if is(&g, &NAME_BITVEC_TO_NAT) && gargs.len() == 2 {
+                    r = list_insert(
+                        r,
+                        app(
+                            &NAME_BITVEC_IS_LT,
+                            vec![],
+                            vec![gargs[0].clone(), gargs[1].clone()],
+                        ),
+                    );
+                }
+                return Ok(r);
+            }
+        }
+        return Ok(Vec::new());
+    }
+    if is(&f, &NAME_HDIV) && args.len() == 6 {
+        let x = args[4].clone();
+        let k = args[5].clone();
+        return match nat_cast_q(&k) {
+            None => Ok(Vec::new()),
+            Some(n) if n.is_zero() => Ok(Vec::new()),
+            Some(_) => {
+                let ne_zero = app(
+                    &NAME_NE,
+                    vec![Level::succ(Level::zero())],
+                    vec![int_ty(), k.clone(), zero()],
+                );
+                let pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), k.clone());
+                let p1 = ab::mk_decide_proof(meta(m), ne_zero)?;
+                let a = app(
+                    &NAME_INT_MUL_EDIV_SELF_LE,
+                    vec![],
+                    vec![x.clone(), k.clone(), p1],
+                );
+                let p2 = ab::mk_decide_proof(meta(m), pos)?;
+                let b = app(&NAME_INT_LT_MUL_EDIV_SELF_ADD, vec![], vec![x, k, p2]);
+                Ok(vec![a, b])
+            }
+        };
+    }
+    if is(&f, &NAME_HMOD) && args.len() == 6 {
+        let x = args[4].clone();
+        let k = args[5].clone();
+        let (kf, kargs) = app_fn_args(&k);
+        if is(&kf, &NAME_HPOW) && kargs.len() == 6 {
+            let b = kargs[4].clone();
+            let exp = kargs[5].clone();
+            return match nat_cast_q(&b) {
+                None => Ok(Vec::new()),
+                Some(n) if n.is_zero() => Ok(Vec::new()),
+                Some(_) => {
+                    let b_pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), b.clone());
+                    let p = ab::mk_decide_proof(meta(m), b_pos)?;
+                    let pow_pos = app(&NAME_OMEGA_INT_POS_POW_OF_POS, vec![], vec![b, exp, p]);
+                    Ok(vec![
+                        app(
+                            &NAME_INT_EMOD_NONNEG,
+                            vec![],
+                            vec![
+                                x.clone(),
+                                k.clone(),
+                                app(
+                                    &NAME_INT_NE_OF_GT,
+                                    vec![],
+                                    vec![k.clone(), zero(), pow_pos.clone()],
+                                ),
+                            ],
+                        ),
+                        app(&NAME_INT_EMOD_LT_OF_POS, vec![], vec![x, k, pow_pos]),
+                    ])
+                }
+            };
+        }
+        if is(&kf, &NAME_NAT_CAST) && kargs.len() == 3 {
+            let int_head = match kargs[0].view() {
+                ExprView::Const { decl_name, us } => {
+                    calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil()
+                }
+                _ => false,
+            };
+            if int_head {
+                let k2 = kargs[2].clone();
+                let (k2f, k2args) = app_fn_args(&k2);
+                if is(&k2f, &NAME_HPOW) && k2args.len() == 6 {
+                    let b = k2args[4].clone();
+                    let exp = k2args[5].clone();
+                    return match nat_cast_q(&b) {
+                        None => Ok(Vec::new()),
+                        Some(n) if n.is_zero() => Ok(Vec::new()),
+                        Some(_) => {
+                            let b_pos = lt(
+                                &NAME_NAT,
+                                &NAME_INST_LT_NAT,
+                                nat_to_expr(&Nat::small(0)),
+                                b.clone(),
+                            );
+                            let p = ab::mk_decide_proof(meta(m), b_pos)?;
+                            let pow_pos = app(&NAME_NAT_POW_POS, vec![], vec![b, exp, p]);
+                            let cast_pos =
+                                app(&NAME_INT_OF_NAT_POS_OF_POS, vec![], vec![k2, pow_pos]);
+                            Ok(vec![
+                                app(
+                                    &NAME_INT_EMOD_NONNEG,
+                                    vec![],
+                                    vec![
+                                        x.clone(),
+                                        k.clone(),
+                                        app(
+                                            &NAME_INT_NE_OF_GT,
+                                            vec![],
+                                            vec![k.clone(), zero(), cast_pos.clone()],
+                                        ),
+                                    ],
+                                ),
+                                app(&NAME_INT_EMOD_LT_OF_POS, vec![], vec![x, k, cast_pos]),
+                            ])
+                        }
+                    };
+                }
+                // Since coercions are pushed inside `%`, `(x : Int) % (y : Int)` is non-negative.
+                let (xf, xargs) = app_fn_args(&x);
+                if is(&xf, &NAME_NAT_CAST) && xargs.len() == 3 {
+                    let x_int = match xargs[0].view() {
+                        ExprView::Const { decl_name, us } => {
+                            calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil()
+                        }
+                        _ => false,
+                    };
+                    if x_int {
+                        return Ok(vec![app(
+                            &NAME_INT_EMOD_OF_NAT_NONNEG,
+                            vec![],
+                            vec![xargs[2].clone(), k],
+                        )]);
+                    }
+                }
+                return Ok(Vec::new());
+            }
+        }
+        return Ok(Vec::new());
+    }
+    if is(&f, &NAME_MIN_MIN) && args.len() == 4 {
+        let (x, y) = (args[2].clone(), args[3].clone());
+        return Ok(vec![
+            app(&NAME_INT_MIN_LE_LEFT, vec![], vec![x.clone(), y.clone()]),
+            app(&NAME_INT_MIN_LE_RIGHT, vec![], vec![x, y]),
+        ]);
+    }
+    if is(&f, &NAME_MAX_MAX) && args.len() == 4 {
+        let (x, y) = (args[2].clone(), args[3].clone());
+        return Ok(vec![
+            app(&NAME_INT_LE_MAX_LEFT, vec![], vec![x.clone(), y.clone()]),
+            app(&NAME_INT_LE_MAX_RIGHT, vec![], vec![x, y]),
+        ]);
+    }
+    if is(&f, &NAME_ITE) && args.len() == 5 {
+        if calls::expr_eqv(&args[0], &int_ty()) {
+            return Ok(vec![app(
+                &NAME_ITE_DISJUNCTION,
+                vec![Level::zero()],
+                args.clone(),
+            )]);
+        }
+        return Ok(Vec::new());
+    }
+    Ok(Vec::new())
+}
+
+/// `lookup e`: the index of `e` (up to `canon`) among the atoms, recording it if new together
+/// with its facts (`none` when it was already recorded).
+pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>)> {
+    let c = m.inner_mut().get_state();
+    let e = lean_calls::lean::meta::canonicalizer::canon(canon_m(m), e)?;
+    let found = lean_calls::lean_std::data::hash_map::basic::get_q(
+        expr_beq(),
+        expr_hashable(),
+        c.atoms(),
+        e.clone(),
+    );
+    if let Some(i) = found.get() {
+        return Ok((i.clone(), None));
+    }
+    slean_core::rt::trace::trace(meta(m), NAME_TRACE_OMEGA.get(), || {
+        slean_core::m!("New atom: ", e.clone())
+    })?;
+    let facts = analyze_atom(m, &e)?;
+    if {
+        use slean_core::rt::trace::TraceM;
+        slean_core::rt::trace::is_tracing_enabled_for(meta(m).trace_core(), NAME_TRACE_OMEGA.get())
+    } && !facts.is_empty()
+    {
+        let mut tys = Vec::with_capacity(facts.len());
+        for f in &facts {
+            tys.push(slean_meta::basic::MetaOps::infer_type(meta(m), f.clone())?);
+        }
+        slean_core::rt::trace::trace(meta(m), NAME_TRACE_OMEGA.get(), || {
+            slean_core::m!(
+                "New facts: ",
+                slean_core::rt::message::of_list(List::from_vec(
+                    tys.iter()
+                        .map(|t| lean_calls::lean::message::of_expr(t.clone()))
+                        .collect(),
+                ))
+            )
+        })?;
+    }
+    let mut st = m.inner_mut().state();
+    let mut index = Nat::small(0);
+    st.update(|c| {
+        let atoms = c.atoms().clone();
+        let size = lean_calls::lean_std::data::hash_map::basic::size(
+            &expr_beq(),
+            &expr_hashable(),
+            &atoms,
+        );
+        index = size.clone();
+        let atoms = lean_calls::lean_std::data::hash_map::basic::insert(
+            expr_beq(),
+            expr_hashable(),
+            atoms,
+            e.clone(),
+            size,
+        );
+        lean_types::lean::elab::tactic::omega::omega_m::State::mk(atoms)
+    });
+    Ok((index, Some(facts)))
+}
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+
+    pub fn nat_cast_q(n: Expr) -> lean_types::Option<Nat> {
+        crate::init_ports();
+        lean_types::Option::from_option(super::nat_cast_q(&n))
+    }
+
+    pub fn int_cast_q(n: Expr) -> lean_types::Option<Int> {
+        crate::init_ports();
+        lean_types::Option::from_option(super::int_cast_q(&n))
+    }
+
+    pub fn ground_nat_q(e: Expr) -> lean_types::Option<Nat> {
+        crate::init_ports();
+        lean_types::Option::from_option(super::ground_nat_q(&e))
+    }
+
+    pub fn ground_int_q(e: Expr) -> lean_types::Option<Int> {
+        crate::init_ports();
+        lean_types::Option::from_option(super::ground_int_q(&e))
+    }
+
+    pub fn mk_eq_refl_with_expected_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::mk_eq_refl_with_expected_type(m, a, b)
+    }
+
+    pub fn cfg(m: &mut OmegaM<'_>) -> MetaResult<OmegaConfig> {
+        crate::init_ports();
+        Ok(super::cfg(m))
+    }
+
+    pub fn atoms(m: &mut OmegaM<'_>) -> MetaResult<LArray<Expr>> {
+        crate::init_ports();
+        Ok(LArray::from_vec(super::atoms(m)))
+    }
+
+    pub fn atoms_list(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::atoms_list(m)
+    }
+
+    pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::atoms_coeffs(m)
+    }
+
+    pub fn analyze_atom(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<List<Expr>> {
+        crate::init_ports();
+        Ok(List::from_vec(super::analyze_atom(m, &e)?))
+    }
+
+    pub fn lookup(
+        m: &mut OmegaM<'_>,
+        e: Expr,
+    ) -> MetaResult<Prod<Nat, lean_types::Option<List<Expr>>>> {
+        crate::init_ports();
+        let (i, facts) = super::lookup(m, e)?;
+        Ok(Prod::new(
+            i,
+            lean_types::Option::from_option(facts.map(List::from_vec)),
+        ))
+    }
+}
