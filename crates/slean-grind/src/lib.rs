@@ -15,6 +15,7 @@ pub mod ctor_idx;
 pub mod diseq;
 pub mod ematch_theorem_ptr;
 mod entry;
+pub mod eq_resolution;
 pub mod ext;
 pub mod filter;
 pub mod forall_and;
@@ -27,6 +28,7 @@ pub mod order;
 pub mod proj;
 pub mod refl_cmp;
 pub mod theorems;
+pub mod util;
 pub mod var_rename;
 
 #[path = "gen/exports.rs"]

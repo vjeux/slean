@@ -178,3 +178,4 @@ Lean.Meta.Sym.SynthInstance
 Lean.Meta.Tactic.Grind.Util
 Lean.Meta.Tactic.Util
 Lean.Meta.Tactic.Clear
+Lean.Meta.Transform

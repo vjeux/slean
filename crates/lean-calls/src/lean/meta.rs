@@ -28,4 +28,5 @@ pub mod sorry;
 pub mod sym;
 pub mod synth_instance;
 pub mod tactic;
+pub mod transform;
 pub mod whnf;

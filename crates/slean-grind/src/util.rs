@@ -1,0 +1,263 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0), part one: the goal transformations grind's preprocessing applies,
+//! and the `MatchCond`/`ite`/binary-operator recognizers. `instantiateGoalMVars`,
+//! `abstractMVars`, `eraseIrrelevantMData`, `replacePreMatchCond`, `addPreMatchCondSimproc` and
+//! the `reducePreMatchCond` simproc stay Lean's.
+//!
+//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
+//! lean-calls; entries from export!.
+
+use crate::handles::Res;
+use lean_calls::lean::core_m::mk_arrow;
+use lean_calls::lean::expr::{is_false, mk_not};
+use lean_calls::lean::local_context::{
+    fvar_id as local_decl_fvar_id, is_aux_decl, is_implementation_detail,
+    user_name as local_decl_user_name,
+};
+use lean_calls::lean::meta::sym::sym_m::{
+    fold_projs as sym_fold_projs, unfold_reducible as sym_unfold_reducible,
+};
+use lean_calls::lean::meta::tactic::clear::clear;
+use lean_calls::lean::meta::tactic::util::{
+    check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_m_var, throw_tactic_ex,
+};
+use lean_calls::lean::meta::transform::beta_reduce;
+use lean_calls::lean::metavar_context::assign_exp;
+use lean_containers::PersistentArrayExt;
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Value};
+use lean_types::expr_data::ExprDataApi;
+use lean_types::init::prelude::Name;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+use slean_sym::name;
+
+name! {
+    GRIND = "grind",
+    GRIND_BY_CONTRA = "grind.by_contra",
+    GRIND_CLEAR_AUX_DECLS = "grind.clear_aux_decls",
+    FALSE = "False",
+    BY_CONTRADICTION = "Classical.byContradiction",
+    MATCH_COND = "Lean.Grind.MatchCond",
+    PRE_MATCH_COND = "Lean.Grind.PreMatchCond",
+    ITE = "ite",
+    DITE = "dite",
+}
+
+fn konst(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+fn new_mvar_id(e: &Expr) -> MVarId {
+    let ExprView::Mvar { mvar_id } = e.view() else {
+        unreachable!("a fresh metavariable");
+    };
+    mvar_id.clone()
+}
+
+fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
+    let id = id.clone();
+    m.modify_mctx(|mctx| assign_exp(mctx, id, val));
+}
+
+/// `mvarId.ensureNoMVar`: the tactic error "goal contains metavariables" when the target has some.
+pub fn mvar_id_ensure_no_mvar(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<()> {
+    let ty = get_type(m, mvar_id.clone())?;
+    let ty = m.instantiate_mvars(ty);
+    if ty.has_expr_mvar() {
+        throw_tactic_ex::<lean_obj::Obj>(
+            m,
+            GRIND.get().clone(),
+            mvar_id,
+            LOption::some(m!("goal contains metavariables")),
+        )?;
+    }
+    Ok(())
+}
+
+/// `mvarId.transformTarget f` with a Rust `f`.
+fn transform_target_with(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    f: impl FnOnce(&mut MetaM<'_>, Expr) -> Res<Expr>,
+) -> Res<MVarId> {
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, |m| {
+        check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
+        let tag = get_tag(m, mvar_id.clone())?;
+        let ty = get_type(m, mvar_id.clone())?;
+        let ty_new = f(m, ty)?;
+        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, ty_new, tag)?;
+        assign(m, &mvar_id, mvar_new.clone());
+        Ok(new_mvar_id(&mvar_new))
+    })
+}
+
+/// `mvarId.transformTarget f`.
+pub fn mvar_id_transform_target(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    f: lean_obj::Obj,
+) -> Res<MVarId> {
+    transform_target_with(m, mvar_id, |m, ty| {
+        Closure::cast_ref(&f)
+            .call(m, vec![ty.into_obj()])
+            .map(Expr::from_obj)
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `mvarId.unfoldReducible`.
+pub fn mvar_id_unfold_reducible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    transform_target_with(m, mvar_id, sym_unfold_reducible)
+}
+
+/// `mvarId.betaReduce`.
+pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    transform_target_with(m, mvar_id, |m, ty| beta_reduce(m.inner_mut(), ty))
+}
+
+/// `mvarId.byContra?`: the goal `¬target → False` by `Classical.byContradiction`, unless the
+/// target is `False`.
+pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, |m| {
+        check_not_assigned(m, mvar_id.clone(), GRIND_BY_CONTRA.get().clone())?;
+        let target = get_type(m, mvar_id.clone())?;
+        if is_false(target.clone()) {
+            return Ok(LOption::none());
+        }
+        let target_new = mk_arrow(m.inner_mut(), mk_not(target.clone()), konst(FALSE.get()))?;
+        let tag = get_tag(m, mvar_id.clone())?;
+        let mvar_new = mk_fresh_expr_synthetic_opaque_m_var(m, target_new, tag)?;
+        let val = Expr::app(
+            Expr::app(konst(BY_CONTRADICTION.get()), target),
+            mvar_new.clone(),
+        );
+        assign(m, &mvar_id, val);
+        Ok(LOption::some(new_mvar_id(&mvar_new)))
+    })
+}
+
+/// `mvarId.clearImplDetails`: the implementation-detail hypotheses cleared (an auxiliary
+/// declaration the goal still mentions is an error).
+pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, |m| {
+        check_not_assigned(m, mvar_id.clone(), GRIND_CLEAR_AUX_DECLS.get().clone())?;
+        let lctx = m.lctx().clone();
+        let mut to_clear: Vec<FVarId> = Vec::new();
+        let decls = lctx.decls().clone();
+        decls.foldl((), |(), d| {
+            if let Some(d) = d.get()
+                && is_implementation_detail(d)
+            {
+                to_clear.push(local_decl_fvar_id(d));
+            }
+        });
+        if to_clear.is_empty() {
+            return Ok(mvar_id);
+        }
+        // `toClear := fvarId :: toClear` builds the list in reverse order.
+        to_clear.reverse();
+        let mut mvar_id = mvar_id;
+        for fvar_id in to_clear {
+            match clear(m, mvar_id.clone(), fvar_id.clone()) {
+                Ok(id) => mvar_id = id,
+                // `try … catch` (`Core.tryCatch`) rethrows interrupts and runtime exceptions.
+                Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) || lean_calls::lean::core_m::is_runtime(ex.clone()) => return Err(ex),
+                Err(_) => {
+                    let decl = m.get_fvar_decl(&fvar_id)?;
+                    if is_aux_decl(&decl) {
+                        let user_name = local_decl_user_name(&decl);
+                        let msg = m!(
+                            "the goal mentions the declaration `",
+                            user_name.clone(),
+                            "`, which is being defined. To avoid circular reasoning, try rewriting the goal to eliminate `",
+                            user_name,
+                            "` before using `grind`."
+                        );
+                        throw_tactic_ex::<lean_obj::Obj>(m, GRIND.get().clone(), mvar_id.clone(), LOption::some(msg))?;
+                    }
+                }
+            }
+        }
+        Ok(mvar_id)
+    })
+}
+
+/// `foldProjs e` (`Sym.foldProjs`).
+pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    sym_fold_projs(m, e)
+}
+
+/// `e.isAppOfArity n k`.
+fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
+    let mut args = 0;
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        args += 1;
+        f = r#fn;
+    }
+    args == k && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `e.isAppOf n && e.getAppNumArgs >= k`.
+fn is_app_of_at_least(e: &Expr, n: &Name, k: usize) -> bool {
+    let mut args = 0;
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        args += 1;
+        f = r#fn;
+    }
+    args >= k && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `markAsMatchCond e`.
+pub fn mark_as_match_cond(e: Expr) -> Expr {
+    Expr::app(konst(MATCH_COND.get()), e)
+}
+
+/// `isMatchCond e`.
+pub fn is_match_cond(e: &Expr) -> bool {
+    is_app_of_arity(e, MATCH_COND.get(), 1)
+}
+
+/// `markAsPreMatchCond e`.
+pub fn mark_as_pre_match_cond(e: Expr) -> Expr {
+    Expr::app(konst(PRE_MATCH_COND.get()), e)
+}
+
+/// `isPreMatchCond e`.
+pub fn is_pre_match_cond(e: &Expr) -> bool {
+    is_app_of_arity(e, PRE_MATCH_COND.get(), 1)
+}
+
+/// `isIte e`.
+pub fn is_ite(e: &Expr) -> bool {
+    is_app_of_at_least(e, ITE.get(), 5)
+}
+
+/// `isDIte e`.
+pub fn is_dite(e: &Expr) -> bool {
+    is_app_of_at_least(e, DITE.get(), 5)
+}
+
+/// `getBinOp e`: `f` of `f a b`.
+pub fn get_bin_op(e: &Expr) -> LOption<Expr> {
+    let ExprView::App { r#fn: f, .. } = e.view() else {
+        return LOption::none();
+    };
+    let ExprView::App { r#fn: op, .. } = f.view() else {
+        return LOption::none();
+    };
+    LOption::some(op.clone())
+}
+
+#[allow(dead_code)]
+fn _uses(_: Nat) {}
