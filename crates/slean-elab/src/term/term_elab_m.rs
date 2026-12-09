@@ -1871,3 +1871,139 @@ pub fn add_dot_completion_info(
     crate::info_tree::main::add_completion_info(m, CompletionInfo::dot(ti, expected_type_q));
     Ok(())
 }
+
+/// `resolveId? stx kind withInfo`: the unique resolution of the identifier `stx` without
+/// projections (with its term info when asked), `none` when there is none; ambiguity is an error.
+pub fn resolve_id_q(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    kind: LString,
+    with_info: bool,
+) -> TermResult<LOption<Expr>> {
+    use lean_calls::lean::message::{of_expr, of_list, string_to_message_data};
+    use lean_types::init::prelude::SyntaxView;
+    with_ref(m, &stx.clone(), |m| {
+        let SyntaxView::Ident {
+            val, preresolved, ..
+        } = stx.view()
+        else {
+            let msg = string_to_message_data(LString::new("identifier expected"));
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                .map(|_| unreachable!("throwError returns no value"));
+        };
+        let (val, preresolved) = (val.clone(), preresolved.clone());
+        let stx2 = stx.clone();
+        let rs = try_catch(
+            m,
+            |m| resolve_name(m, stx2, val, preresolved, List::nil(), LOption::none()),
+            |_, _| Ok(List::nil()),
+        )?;
+        let fs: Vec<Expr> = rs
+            .iter()
+            .filter(|r| r.snd().fst().is_nil())
+            .map(|r| r.fst().clone())
+            .collect();
+        match fs.as_slice() {
+            [] => Ok(LOption::none()),
+            [f] => {
+                let f = if with_info {
+                    add_term_info(
+                        m,
+                        stx.clone(),
+                        f.clone(),
+                        LOption::none(),
+                        LOption::none(),
+                        Name::anonymous(),
+                        false,
+                        false,
+                        false,
+                    )?
+                } else {
+                    f.clone()
+                };
+                check_deprecated(m, &stx, &f)?;
+                Ok(LOption::some(f))
+            }
+            _ => {
+                let msgs = List::from_vec(fs.iter().map(|f| of_expr(f.clone())).collect());
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            string_to_message_data(LString::new("ambiguous ")),
+                            string_to_message_data(kind),
+                        ),
+                        string_to_message_data(LString::new(
+                            ", use fully qualified name, possible interpretations ",
+                        )),
+                    ),
+                    of_list(msgs),
+                );
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                    .map(|_| unreachable!("throwError returns no value"))
+            }
+        }
+    })
+}
+
+/// `resolveName' ident explicitLevels expectedType?`: `resolveName` with identifiers for the
+/// main part and each projection, positioned from `ident`.
+#[allow(clippy::type_complexity)]
+pub fn resolve_name_prime(
+    m: &mut TermM<'_>,
+    ident: Syntax,
+    explicit_levels: List<lean_types::lean::level::Level>,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<
+    lean_types::Prod<
+        Name,
+        List<
+            lean_types::Prod<
+                Expr,
+                lean_types::Prod<
+                    Syntax,
+                    lean_types::Prod<List<Syntax>, List<lean_types::lean::level::Level>>,
+                >,
+            >,
+        >,
+    >,
+> {
+    use lean_types::Prod;
+    use lean_types::init::prelude::SyntaxView;
+    let SyntaxView::Ident {
+        val, preresolved, ..
+    } = ident.view()
+    else {
+        let msg =
+            lean_calls::lean::message::string_to_message_data(LString::new("identifier expected"));
+        return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"));
+    };
+    let (n, preresolved) = (val.clone(), preresolved.clone());
+    let r = resolve_name(
+        m,
+        ident.clone(),
+        n.clone(),
+        preresolved,
+        explicit_levels,
+        expected_type_q,
+    )?;
+    let mut rc = Vec::new();
+    for x in r.iter() {
+        let (c, fields, levels) = (
+            x.fst().clone(),
+            x.snd().fst().clone(),
+            x.snd().snd().clone(),
+        );
+        let n_fields = lean_obj::Nat::from_u64(fields.iter().count() as u64);
+        let ids =
+            lean_calls::lean::syntax::ident_components(ident.clone(), &LOption::some(n_fields));
+        let mut it = ids.iter();
+        let head = it
+            .next()
+            .expect("identComponents gives at least the identifier")
+            .clone();
+        let tail = List::from_vec(it.cloned().collect());
+        rc.push(Prod::new(c, Prod::new(head, Prod::new(tail, levels))));
+    }
+    Ok(Prod::new(n, List::from_vec(rc)))
+}

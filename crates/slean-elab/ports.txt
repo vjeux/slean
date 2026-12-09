@@ -323,3 +323,5 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.mkConsts = term::term_elab_m::mk_consts
 # pending (batch off until the landing gate): Lean.Elab.Term.resolveName = term::term_elab_m::resolve_name
 # pending (batch off until the landing gate): Lean.Elab.Term.addDotCompletionInfo = term::term_elab_m::add_dot_completion_info
+# pending (batch off until the landing gate): Lean.Elab.Term.resolveId? = term::term_elab_m::resolve_id_q
+# pending (batch off until the landing gate): Lean.Elab.Term.resolveName' = term::term_elab_m::resolve_name_prime
