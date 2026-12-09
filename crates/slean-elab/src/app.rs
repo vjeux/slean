@@ -1723,3 +1723,140 @@ pub fn elab_elim_main(m: &mut ElabElimM<'_>) -> Result<Expr> {
         elab_elim_save_arg_info(m, &arg, binder_name)?;
     }
 }
+
+/// `shouldElabAsElim declName`: recursors, `casesOn`/`brecOn`/`recOn`, and `elab_as_elim`
+/// declarations are elaborated as eliminators.
+pub fn should_elab_as_elim(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> Result<bool> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.with_state(|s| s.env().clone());
+    if lean_calls::lean::monad_env::is_rec_core(env.clone(), decl_name.clone()) {
+        return Ok(true);
+    }
+    use lean_calls::lean::aux_recursor::{
+        is_b_rec_on_recursor, is_cases_on_recursor, is_rec_on_recursor,
+    };
+    if is_cases_on_recursor(env.clone(), decl_name.clone())
+        || is_b_rec_on_recursor(env.clone(), decl_name.clone())
+        || is_rec_on_recursor(env.clone(), decl_name.clone())
+    {
+        return Ok(true);
+    }
+    Ok(lean_calls::lean::attributes::has_tag(
+        lean_calls::lean::elab::app::ELAB_AS_ELIM.get(),
+        env,
+        decl_name,
+    ))
+}
+
+/// `propagateExpectedTypeFor f`: unless the head constant has `elab_without_expected_type`.
+pub fn propagate_expected_type_for(m: &mut TermM<'_>, f: &Expr) -> Result<bool> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::expr::ExprView;
+    match lean_calls::lean::expr::get_app_fn(f).view() {
+        ExprView::Const { decl_name, .. } => {
+            let env = m.inner().inner().with_state(|s| s.env().clone());
+            Ok(!has_elab_without_expected_type(env, decl_name.clone()))
+        }
+        _ => Ok(true),
+    }
+}
+
+/// `getElabElimInfo elimName`.
+pub fn get_elab_elim_info(
+    m: &mut MetaM<'_>,
+    elim_name: Name,
+) -> Result<lean_types::lean::elab::app::ElabElimInfo> {
+    let e = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m, elim_name)?;
+    lean_calls::lean::elab::app::get_elab_elim_expr_info(m, e)
+}
+
+/// `transform`'s default `pre` (`fun _ => return .continue`) and `post` (`fun e => return .done e`).
+fn transform_defaults<F: lean_obj::closure::MonadFamily>() -> (Obj, Obj) {
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
+    let pre = Closure::from_monadic_fn::<F>(1, |_m, _args| {
+        Ok(TransformStep::r#continue(LOption::none()).into_obj())
+    });
+    let post = Closure::from_monadic_fn::<F>(1, |_m, args| {
+        Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
+    });
+    (pre.into_obj(), post.into_obj())
+}
+
+/// `ElabElim.mkMotive discrs expectedType`: the motive, abstracting the discriminants
+/// (`kabstract`) from the expected type, last first.
+pub fn elab_elim_mk_motive(
+    m: &mut MetaM<'_>,
+    discrs: &LArray<Expr>,
+    expected_type: Expr,
+) -> Result<Expr> {
+    use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
+    use lean_types::lean::expr::{BinderInfo, ExprApi};
+    let mut motive = expected_type;
+    let ds: Vec<Expr> = discrs.iter().cloned().collect();
+    for discr in ds.into_iter().rev() {
+        let discr = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, discr)?;
+        let motive_body = lean_calls::lean::meta::k_abstract::kabstract(
+            m,
+            motive,
+            discr.clone(),
+            Occurrences::all(),
+        )?;
+        let t = lean_calls::lean::meta::basic::infer_type(m, discr)?;
+        let t = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, t)?;
+        let (pre, post) = transform_defaults::<MetaFamily>();
+        let discr_type =
+            lean_calls::lean::elab::app::transform_at_mk_motive(m, t, pre, post, true, false)?;
+        let n = lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(m.inner_mut())?;
+        motive = Expr::lam(n, discr_type, motive_body, BinderInfo::Default);
+    }
+    Ok(motive)
+}
+
+/// `ElabElim.revertArgs args f expectedType`: an over-applied eliminator's extra arguments
+/// generalized in the expected type (last first); the function applied to them and the new
+/// expected type.
+pub fn elab_elim_revert_args(
+    m: &mut TermM<'_>,
+    args: List<Arg>,
+    f: Expr,
+    expected_type: Expr,
+) -> Result<lean_types::Prod<Expr, Expr>> {
+    use lean_types::ProdApi;
+    use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
+    use lean_types::lean::expr::{BinderInfo, ExprApi};
+    let mut xs: Vec<Expr> = Vec::new();
+    let mut expected_type = expected_type;
+    let all: Vec<Arg> = args.iter().cloned().collect();
+    for arg in all.into_iter().rev() {
+        let val = match arg.view() {
+            ArgView::Expr { val } => val.clone(),
+            ArgView::Stx { val: stx } => {
+                crate::term::term_elab_m::elab_term(m, stx.clone(), LOption::none(), true, true)?
+            }
+            _ => unreachable!("Arg has two constructors"),
+        };
+        let val = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, val)?;
+        let expected_type_body = lean_calls::lean::meta::k_abstract::kabstract(
+            m.inner_mut(),
+            expected_type,
+            val.clone(),
+            Occurrences::all(),
+        )?;
+        let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
+        let t = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, t)?;
+        let (pre, post) = transform_defaults::<lean_types::monad::TermFamily>();
+        let val_type =
+            lean_calls::lean::elab::app::transform_at_revert_args(m, t, pre, post, true, false)?;
+        let n = lean_calls::lean::elab::app::mk_fresh_binder_name_at_mk_motive(
+            m.inner_mut().inner_mut(),
+        )?;
+        expected_type = Expr::forall_e(n, val_type, expected_type_body, BinderInfo::Default);
+        xs.push(val);
+    }
+    // `xs` was built by consing, so it is in argument order once reversed.
+    let mut f = f;
+    for x in xs.into_iter().rev() {
+        f = Expr::app(f, x);
+    }
+    Ok(lean_types::Prod::new(f, expected_type))
+}
