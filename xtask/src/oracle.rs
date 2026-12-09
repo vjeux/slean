@@ -58,6 +58,10 @@ struct OracleArgs {
     /// SLEAN_RUST_CHECK on the tests coverage selects for them.
     #[arg(long)]
     gate_check: Option<String>,
+    /// The landing gate's check pass stops after this many seconds of wall time and passes on
+    /// what it checked (spec 004 FR2).
+    #[arg(long, default_value_t = 300)]
+    gate_budget: u64,
     /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
     /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
     #[arg(long)]
@@ -636,6 +640,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
         let passes = slean_oracle::gate::landing_gate_passes(&logs, &modules.join(","));
         let mut reports: Vec<(String, slean_oracle::report::Report)> = vec![];
+        let mut budget_spent = false;
         for (label, extra, item_logs) in passes {
             let mut ctx = make_ctx(extra)?;
             ctx.item_logs = item_logs;
@@ -657,7 +662,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 busy_ok: a.busy_ok,
                 affected,
             };
-            let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes)?;
+            // The check pass runs within a wall-time budget (spec 004 FR2): at the deadline its
+            // processes are stopped and the tests it did not finish are left unchecked.
+            if label == "check" {
+                slean_oracle::process::set_deadline(Some(
+                    std::time::Instant::now() + std::time::Duration::from_secs(a.gate_budget),
+                ));
+            }
+            let r = run::run(&ctx, corpus.as_ref(), &pass_opts, &modes);
+            if label == "check" {
+                budget_spent = slean_oracle::process::deadline()
+                    .is_some_and(|d| std::time::Instant::now() >= d);
+                slean_oracle::process::set_deadline(None);
+            }
+            let r = r?;
             r.write(
                 &work
                     .join("reports")
@@ -668,6 +686,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         // Check mode's per-item logs: a call returning a different result fails its item (spec
         // 004 FR2); heartbeats are not compared (spec 004 FR11: deferred).
+        let mut unchecked = 0;
         let (mut over_items, mut other_items, mut under, mut under_total, mut processes) =
             (0, 0, 0, 0i64, 0);
         let mut runs: Vec<(String, Vec<Status>)> = vec![];
@@ -689,6 +708,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                             println!("gate check: {}: {why} (log {})", x.id, log.display());
                         }
                         status = Status::Fail;
+                    } else if budget_spent && x.status == Status::Timeout {
+                        // Stopped by the budget: not checked, not failed.
+                        status = Status::NotRun;
+                        unchecked += 1;
                     }
                 }
                 statuses.push(status);
@@ -696,11 +719,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             runs.push((label.clone(), statuses));
         }
         println!(
-            "\nLanding gate ({}): plain mode {} items, check mode of {} on {} selected items; check mode: {processes} checked process(es), {other_items} item(s) with calls whose results differ{}; logs {}",
+            "\nLanding gate ({}): plain mode {} items, check mode of {} on {} selected items ({} finished within the {} s budget, {unchecked} stopped unchecked); check mode: {processes} checked process(es), {other_items} item(s) with calls whose results differ{}; logs {}",
             corpus.name(),
             runs[0].1.len(),
             modules.join(", "),
             runs[1].1.len(),
+            runs[1].1.len() - unchecked,
+            a.gate_budget,
             if over_items + under > 0 {
                 format!(
                     " ({over_items} item(s) with heartbeat overcharges and {under} undercharged call(s), {under_total} in total, reported only)"

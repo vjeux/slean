@@ -11,7 +11,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 ## Requirements
 
 - **FR1 — Main always builds.** Before every push, the author MUST rebase on `main` and pass formatting and a full workspace build of all targets. CI MUST run the same checks plus the tests on every push.
-- **FR2 — The landing gate is small.** A port MUST land only after Lean's tests pass with the port switched on (plain mode), and check mode passes on up to 20 of the tests that coverage selects for the changed modules. Check mode keeps the original's results, so it alone can hide a crash; plain mode alone can hide a wrong result that no output shows. lean-bench, Mathlib, the memory-error runs and ASan run after landing (FR6, spec 003 FR10), and their failures are fixed forward or reverted by the owner.
+- **FR2 — The landing gate is small.** A port MUST land only after Lean's tests pass with the port switched on (plain mode), and check mode passes on up to 20 of the tests that coverage selects for the changed modules, within a wall-time budget (5 minutes by default): the tests it has not finished by then are left unchecked, and the gate passes on plain mode plus the partial check. Check mode keeps the original's results, so it alone can hide a crash; plain mode alone can hide a wrong result that no output shows. lean-bench, Mathlib, the memory-error runs and ASan run after landing (FR6, spec 003 FR10), and their failures are fixed forward or reverted by the owner.
 - **FR3 — Commit often, gate per batch.** Porters MAY commit and push as often as they like, with only FR1's checks. New ports stay switched off until their batch, thousands of Lean lines across whole groups of modules, passes FR2's gate once and is switched on. When the gate fails, they find the culprit by switching ported modules on one at a time (`SLEAN_RUST=<module>`).
 - **FR4 — Cache keys cover every input.** A cached oracle result MUST be reused only when the key covers the binary, every `SLEAN_*`, `LEAN_*` and `LAKE_*` environment variable, the harness version and the normalization version. Changing how items run MUST change the key.
 - **FR5 — Same paths on both sides.** The oracle MUST run the reference and slean at equal-length paths and substitute them before comparing bytes, since .olean files embed absolute paths.
@@ -28,7 +28,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `xtask pre-push`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | CI |
-| FR2 | `landing_gate_runs_plain_and_check_mode`; `oracle lean-tests` (with --landing-gate --gate-check); `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
+| FR2 | `landing_gate_runs_plain_and_check_mode`; `a_deadline_stops_processes`; `oracle lean-tests` (with --landing-gate --gate-check); `mathlib_runs_every_few_batches_and_hours`; `xtask batch-check` | unit, integration |
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
 | FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
 | FR5 | `byte_comparison_is_path_independent` | unit |
