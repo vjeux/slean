@@ -512,8 +512,9 @@ pub fn write_ext(ext: Fp) {
     } else {
         if std::env::var_os("SLEAN_RECORD_FRAMELESS_DEBUG").is_some() {
             eprintln!(
-                "slean-record: frameless write of {:?}",
-                hint_of(&Read::Ext { ext })
+                "slean-record: frameless write of {:?}\n{}",
+                hint_of(&Read::Ext { ext }),
+                std::backtrace::Backtrace::force_capture()
             );
         }
         let mut g = EXT_VERSIONS.lock().unwrap();
