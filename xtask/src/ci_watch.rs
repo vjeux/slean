@@ -68,6 +68,22 @@ pub fn red_transitions(runs: &[Run]) -> Vec<(Option<&Run>, &Run)> {
     out
 }
 
+/// Adds every finished run of `runs` to `seen` (keeping the last 1,000): when the window slides,
+/// an old failure whose green predecessor dropped out of it must not come back as a new
+/// transition.
+pub fn mark_seen(runs: &[Run], seen: &mut Vec<u64>) {
+    for r in runs
+        .iter()
+        .filter(|r| r.conclusion == "success" || r.conclusion == "failure")
+    {
+        if !seen.contains(&r.id) {
+            seen.push(r.id);
+        }
+    }
+    let excess = seen.len().saturating_sub(1000);
+    seen.drain(..excess);
+}
+
 /// The lines of a failed log worth showing: failing tests, panics, compile errors, a rustfmt
 /// diff's file names.
 pub fn failure_lines(log: &str) -> Vec<String> {
@@ -115,8 +131,8 @@ pub struct Watch {
     pub new_transitions: usize,
 }
 
-/// Lists main's CI runs and reports the red transitions not in `reported` (run ids), adding
-/// them to it.
+/// Lists main's CI runs and reports the red transitions whose failed run is not in `reported`
+/// (the finished runs seen before), and adds every finished run it sees to it.
 pub fn watch(limit: usize, reported: &mut Vec<u64>, all: bool) -> Result<Watch, String> {
     let json = gh(&[
         "run",
@@ -180,6 +196,7 @@ pub fn watch(limit: usize, reported: &mut Vec<u64>, all: bool) -> Result<Watch, 
             reported.push(red.id);
         }
     }
+    mark_seen(&runs, reported);
     let red_now = runs
         .iter()
         .rev()
@@ -261,6 +278,23 @@ mod tests {
         let t = red_transitions(&runs);
         let ids: Vec<(Option<u64>, u64)> = t.iter().map(|(g, r)| (g.map(|g| g.id), r.id)).collect();
         assert_eq!(ids, vec![(Some(1), 2), (Some(5), 6)]);
+        // Once seen, a failure does not come back when the window drops its green predecessor.
+        let mut seen = vec![];
+        mark_seen(&runs, &mut seen);
+        let later = parse_runs(&json.replace(r#"{"databaseId":1,"headSha":"aaaa","conclusion":"success","displayTitle":"a","createdAt":"2026-12-09T01:00:00Z","url":"u1"},"#, ""));
+        assert_eq!(later.len(), runs.len() - 1);
+        // Without the seen list, run 2 would now open the window red: a transition.
+        assert_eq!(red_transitions(&later)[0].1.id, 2);
+        let fresh: Vec<u64> = red_transitions(&later)
+            .iter()
+            .filter(|(_, r)| !seen.contains(&r.id))
+            .map(|(_, r)| r.id)
+            .collect();
+        assert!(fresh.is_empty(), "{fresh:?}");
+        assert!(
+            !seen.contains(&4),
+            "a run still in progress is not seen yet"
+        );
         let log = "check\tRun cargo test --workspace\t2026-12-09T06:15:32.9239162Z test transformers_and_abbreviations_get_handles ... FAILED\ncheck\tRun cargo test --workspace\t2026-12-09T06:16:44.7219353Z thread '<unnamed>' (7542) panicked at crates/slean-term/src/chunked.rs:162:9:\ncheck\tx\t2026-12-09T06:16:44.8615617Z test result: FAILED. 1 passed; 1 failed\n";
         assert_eq!(
             failure_lines(log),
