@@ -89,6 +89,55 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lake_util_date = "Lake.Util.Date";
+    initializers runtime_initialize_Lake_Util_Date, meta_initialize_Lake_Util_Date, initialize_Lake_Util_Date;
+    imports [
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
+        Lake_Util_String: runtime_initialize_Lake_Util_String, initialize_Lake_Util_String;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Lean_Data_Json, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_ToString_Macro] meta [];
+    forward [
+        l_Lake_instDecidableEqDate(O, O) -> u8; // Lake.instDecidableEqDate def (@& Object, @& Object) : UInt8
+        l_Lake_instDecidableEqDate___boxed(O, O) -> O; // Lake.instDecidableEqDate (boxed)
+        l_Lake_instDecidableEqDate_decEq(O, O) -> u8; // Lake.instDecidableEqDate.decEq def (@& Object, @& Object) : UInt8
+        l_Lake_instDecidableEqDate_decEq___boxed(O, O) -> O; // Lake.instDecidableEqDate.decEq (boxed)
+        l_Lake_instReprDate_repr(O, O) -> O; // Lake.instReprDate.repr def (Object, @& TObject) : TObject
+        l_Lake_instReprDate_repr___boxed(O, O) -> O; // Lake.instReprDate.repr (boxed)
+        l_Lake_instReprDate_repr___redArg(O) -> O; // Lake.instReprDate.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Lake_Date_instFromJson, l_Lake_Date_instMax, l_Lake_Date_instMin, l_Lake_Date_instToJson, l_Lake_Date_instToString, l_Lake_instInhabitedDate, l_Lake_instInhabitedDate_default, l_Lake_instOrdDate, l_Lake_instReprDate];
+    globals [l_Lake_Date_instLE, l_Lake_Date_instLT];
+    scalar_globals [];
+    port "Lake.Date.maxDay" = crate::util::date::max_day_port {
+        fn l_Lake_Date_maxDay(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lake_Date_maxDay___boxed;
+    }
+    port "Lake.Date.ofValid?" = crate::util::date::of_valid_q {
+        fn l_Lake_Date_ofValid_x3f(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lake.Date.ofString?" = crate::util::date::of_string_q {
+        fn l_Lake_Date_ofString_x3f(x0: lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
+    }
+    port "Lake.Date.toString" = crate::util::date::to_string_port {
+        fn l_Lake_Date_toString(x0: lean_obj::Obj) -> lean_obj::LString;
+    }
+    port "Lake.Date.toJson" = crate::util::date::to_json {
+        fn l_Lake_Date_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lake.Date.fromJson?" = crate::util::date::from_json_q {
+        fn l_Lake_Date_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.instOrdDate.ord" = crate::util::date::ord {
+        fn l_Lake_instOrdDate_ord(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lake_instOrdDate_ord___boxed;
+    }
+}
+
+lean_obj::export! {
     module lake_util_filepath = "Lake.Util.FilePath";
     initializers runtime_initialize_Lake_Util_FilePath, meta_initialize_Lake_Util_FilePath, initialize_Lake_Util_FilePath;
     imports [
@@ -185,5 +234,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_filepath, lake_util_nativelib, lake_util_string];
+    entry_points [lake_config_kinds, lake_config_lang, lake_util_casing, lake_util_date, lake_util_filepath, lake_util_nativelib, lake_util_string];
 }
