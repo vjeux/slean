@@ -152,4 +152,6 @@ lean_obj::import! {
     pub fn term_log_error_at(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logErrorAt___at___00Lean_Elab_logException___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumePostponed_spec__5_spec__7"(r, msg, m..6);
     /// `Lean.Elab.logException._at_._private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumePostponed.spec_5` (calls-aux.txt)
     pub fn term_log_exception(m: &mut lean_types::monad::TermM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumePostponed_spec__5"(ex, m..6);
+    /// `panic._at_._private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar.spec_0` (calls-aux.txt)
+    pub fn term_panic_at_synthesize_pending_inst_mvar(m: &mut lean_types::monad::TermM<'_>, msg: lean_obj::LString) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_panic___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_synthesizePendingInstMVar_spec__0"(msg, m..6);
 }

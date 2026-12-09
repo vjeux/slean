@@ -285,3 +285,4 @@ Lean.Elab.Term.mkTermInfo = term::term_elab_m::mk_term_info
 # pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.TacticMVarKind.logError = synthetic_m_vars::tactic_mvar_kind_log_error
 # pending (batch off until the landing gate): _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.mkSyntheticSorryFor = term::term_elab_m::mk_synthetic_sorry_for
 # pending (batch off until the landing gate): Lean.Elab.Term.exceptionToSorry = term::term_elab_m::exception_to_sorry
+# pending (batch off until the landing gate): _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar = synthetic_m_vars::synthesize_pending_inst_mvar

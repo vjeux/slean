@@ -447,3 +447,45 @@ pub fn tactic_mvar_kind_log_error(
     lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(m, tactic_code, msg)?;
     Ok(())
 }
+
+/// `synthesizePendingInstMVar instMVar extraErrorMsg?`: type class resolution for `instMVar` in
+/// its own context; an error is logged (and counts as done).
+pub fn synthesize_pending_inst_mvar(
+    m: &mut TermM<'_>,
+    inst_mvar: MVarId,
+    extra_error_msg_q: lean_types::Option<lean_types::lean::message::MessageData>,
+) -> TermResult<bool> {
+    use lean_types::lean::exception::ExceptionView;
+    crate::term::term_elab_m::with_mvar_context(m, &inst_mvar.clone(), |m| {
+        let r = lean_calls::lean::elab::term::term_elab_m::synthesize_inst_m_var_core(
+            m,
+            inst_mvar,
+            lean_types::Option::none(),
+            &extra_error_msg_q,
+        );
+        let ex = match r {
+            Ok(b) => return Ok(b),
+            Err(ex) => ex,
+        };
+        if lean_calls::lean::exception::is_interrupt(&ex)
+            || lean_calls::lean::core_m::is_runtime(ex.clone())
+        {
+            return Err(ex);
+        }
+        if matches!(ex.view(), ExceptionView::Error { .. }) {
+            lean_calls::lean::elab::synthetic_m_vars::term_log_exception(m, ex)?;
+            return Ok(true);
+        }
+        // `unreachable!`, as Lean reports it.
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &lean_obj::LString::new("Lean.Elab.SyntheticMVars"),
+            &lean_obj::LString::new(
+                "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar",
+            ),
+            lean_obj::Nat::from_u64(85),
+            lean_obj::Nat::from_u64(26),
+            &lean_obj::LString::new("unreachable code has been reached"),
+        );
+        lean_calls::lean::elab::synthetic_m_vars::term_panic_at_synthesize_pending_inst_mvar(m, msg)
+    })
+}
