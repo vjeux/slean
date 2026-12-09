@@ -21,6 +21,7 @@ pub mod keyed_decls_attribute;
 pub mod language;
 pub mod level;
 pub mod library_suggestions;
+pub mod linter;
 pub mod local_context;
 pub mod log;
 pub mod message;
