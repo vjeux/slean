@@ -603,8 +603,11 @@ pub fn object(
     // SAFETY: owned results.
     crate::crosscheck::begin_pair();
     // Tasks each run made finish by timing: every task digests as running (spec 002 FR11).
-    let shape_r = crate::crosscheck::with_opaque_tasks(|| unsafe { shape.of(r) });
-    unsafe { lean_dec(r) };
+    let shape_r = crate::crosscheck::with_opaque_tasks(|| unsafe {
+        let s = shape.of(r);
+        lean_dec(r);
+        s
+    });
     // Lean's run starts from the port's heartbeat count (see [`lean_from`]).
     let h2 = lean_from(h0);
     take_refs(owned);

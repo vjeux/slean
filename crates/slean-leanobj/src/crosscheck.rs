@@ -313,6 +313,10 @@ pub fn mix(h: u64, w: u64) -> u64 {
 /// What a position holding the old version's own object digests to.
 const SAME_AS_OLD: u64 = 0x5a3e_0000_0000_0001;
 
+/// Objects of at most this many nodes are digested by content even where they are the old
+/// version's own (see [`digest`]).
+const SMALL_SHARED_NODES: usize = 16;
+
 /// A structural digest of `new`: by value, whatever its sharing (a DAG costs its size: `memo`
 /// caches digests by address), with the positions where `new` holds `old`'s object (at the same
 /// place) digested as such. Kinds are treated as in [`serialize_diff`]: strings, big numbers and
@@ -404,6 +408,20 @@ unsafe fn digest(
     *budget -= 1;
     VISITS.with(|v| v.set(v.get() + 1));
     if new == old {
+        // A small object is digested by its content even when it is the old version's own, as a
+        // fresh equal one is (a port building `#[]` where Lean reuses a closed term): sharing
+        // never changes a digest. Larger shared parts stay one marker, so the cost is the change.
+        if lean_is_scalar(new) {
+            return Some(mix(1, new as u64));
+        }
+        {
+            let mut b = SMALL_SHARED_NODES;
+            let small =
+                unsafe { digest(new, std::ptr::null_mut(), &mut FxHashMap::default(), &mut b) };
+            if let Some(h) = small {
+                return Some(h);
+            }
+        }
         return Some(SAME_AS_OLD);
     }
     if lean_is_scalar(new) {
@@ -985,11 +1003,30 @@ mod structural_tests {
             let changed = structural(new, h, &mut fresh());
             let v4 = digest_visits();
             assert!(
-                v4 - v3 <= 2 * 13 + 2,
-                "the changed path only ({} nodes)",
+                v4 - v3 <= 13 * (SMALL_SHARED_NODES as u64 + 2) + 2,
+                "the changed path only, and a bounded look at each shared sibling ({} nodes)",
                 v4 - v3
             );
             assert_ne!(changed, structural(h, h, &mut fresh()));
+            // A small object digests by content even where it is the old version's own: a
+            // fresh, equal `#[]` digests as the reused one (sharing never changes a digest).
+            let empty = lean_mk_empty_array();
+            lean_inc(empty);
+            lean_inc(h);
+            let old2 = ctor(0, &[empty, h]);
+            lean_inc(empty);
+            lean_inc(h);
+            let reused = ctor(0, &[empty, h]);
+            lean_inc(h);
+            let fresh_empty = ctor(0, &[lean_mk_empty_array(), h]);
+            assert_eq!(
+                structural(reused, old2, &mut fresh()),
+                structural(fresh_empty, old2, &mut fresh())
+            );
+            lean_dec(empty);
+            for o in [old2, reused, fresh_empty] {
+                lean_dec(o);
+            }
             lean_dec(new);
             lean_dec(h);
             // Persistent data reaching a thunk, task or ref is walked at every digest (its contents
@@ -1046,16 +1083,37 @@ mod structural_tests {
             assert_eq!(digest_of(shared), digest_of(unshared));
             assert_ne!(digest_of(shared), digest_of(other));
             assert_ne!(digest_of(shared), digest_of(other_tag));
-            // Positions holding the old version's own objects digest as such.
-            let new = ctor(0, &[a, lean_box(7)]);
-            lean_inc(a);
-            let old = ctor(0, &[a, lean_box(8)]);
-            lean_inc(a);
+            // Large positions holding the old version's own objects digest as such (one marker).
+            let big = tree(6, 1);
+            lean_inc(big);
+            let new = ctor(0, &[big, lean_box(7)]);
+            let old = ctor(0, &[big, lean_box(8)]);
             let mut memo = FxHashMap::default();
             let d_new = structural(new, old, &mut memo);
             let d_same = structural(new, new, &mut memo);
             assert_ne!(d_new, d_same);
-            for o in [shared, unshared, other, other_tag, new, old] {
+            // A small one digests by content, as a fresh equal one does (a port building `#[]`
+            // where Lean reuses a closed term): sharing never changes a digest.
+            let small_new = ctor(0, &[a, lean_box(7)]);
+            lean_inc(a);
+            let small_old = ctor(0, &[a, lean_box(8)]);
+            lean_inc(a);
+            let small_fresh = ctor(0, &[ctor(1, &[lean_box(5)]), lean_box(7)]);
+            assert_eq!(
+                structural(small_new, small_old, &mut FxHashMap::default()),
+                structural(small_fresh, small_old, &mut FxHashMap::default())
+            );
+            for o in [
+                shared,
+                unshared,
+                other,
+                other_tag,
+                new,
+                old,
+                small_new,
+                small_old,
+                small_fresh,
+            ] {
                 lean_dec(o);
             }
             // spec 004 FR2: a monadic call's state digests see every task as running, so two

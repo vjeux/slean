@@ -71,6 +71,8 @@ fn placeholder_cells_are_skipped() {
 fn owned_restored_cells_end_with_leans_state() {
     // SAFETY: set before the first `port::checked` call of this test binary.
     unsafe { std::env::set_var("SLEAN_RUST_CHECK", "Test.Cells") };
+    // Check mode compares calls once a command has begun (spec 002 FR13).
+    slean_record::note_command_begin();
     unsafe {
         let r = lean_st_mk_ref(state(5));
         // The test's own reference, to inspect the cell afterwards.
