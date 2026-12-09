@@ -570,9 +570,9 @@ pub fn simp_have_telescope(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                 m.meta_m().inner().options().clone()
             };
             if crate::main::option_bool(&opts, lc::meta::tactic::simp::main::HAVE.get()) {
-                let all = lean_types::init::meta_types::TransparencyMode::All as u8;
-                lc::meta::check::meta_check(m.meta_m(), e2.clone(), all)?;
-                lc::meta::check::meta_check(m.meta_m(), h.clone(), all)?;
+                let all = lean_types::init::meta_types::TransparencyMode::All;
+                slean_meta::check::check(m.meta_m(), &e2, all)?;
+                slean_meta::check::check(m.meta_m(), &h, all)?;
             }
             Ok(mk_result(e2, Some(h), true))
         }

@@ -48,15 +48,21 @@ slean_core::static_name! {
     N_INST_HPOW = "instHPow";
 }
 
+/// `instantiateMVarsIfMVarApp e`: what `let_expr … ← e` and a `match_expr e with` `do`
+/// element (`meta := true`, the default) match on.
+pub fn instantiate_mvars_if_mvar_app(m: &mut MetaM<'_>, e: &Expr) -> Expr {
+    if e.get_app_fn().is_mvar() {
+        m.instantiate_mvars(e.clone())
+    } else {
+        e.clone()
+    }
+}
+
 /// `let_expr c a₁ … aₙ ← e`: `instantiateMVarsIfMVarApp e`, then the arguments when
 /// `e.cleanupAnnotations` is `c a₁ … aₙ`.
 fn let_expr_m(m: &mut MetaM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
-    if e.get_app_fn().is_mvar() {
-        let e = m.instantiate_mvars(e.clone());
-        let_expr(&e, c, n)
-    } else {
-        let_expr(e, c, n)
-    }
+    let e = instantiate_mvars_if_mvar_app(m, e);
+    let_expr(&e, c, n)
 }
 
 /// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e.cleanupAnnotations` is
@@ -199,7 +205,9 @@ fn bin(
 
 /// `evalNat.visit e`.
 fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
-    let e2 = lc::expr::cleanup_annotations(e.clone());
+    // `match_expr e with` as a `do` element (`meta := true`): `instantiateMVarsIfMVarApp e` first.
+    let e = instantiate_mvars_if_mvar_app(m, e);
+    let e2 = lc::expr::cleanup_annotations(e);
     let f = e2.get_app_fn();
     let Some(c) = f.const_name().cloned() else {
         return Ok(None);
@@ -358,7 +366,9 @@ pub fn is_offset_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Expr, Nat)
         let (s, k) = get_offset(m, a)?;
         Ok(Some((s, k.add(&v))))
     };
-    let e2 = lc::expr::cleanup_annotations(e.clone());
+    // `match_expr e with` as a `do` element (`meta := true`): `instantiateMVarsIfMVarApp e` first.
+    let e = instantiate_mvars_if_mvar_app(m, e);
+    let e2 = lc::expr::cleanup_annotations(e);
     let Some(c) = e2.get_app_fn().const_name().cloned() else {
         return Ok(None);
     };
@@ -480,6 +490,30 @@ pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8>
             },
             None => Ok(LUNDEF),
         },
+    }
+}
+
+/// The compiled Offset functions, for Rust callers while the port's entries are pending.
+pub mod compiled {
+    use super::*;
+
+    /// `evalNat e`, compiled.
+    pub fn eval_nat(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
+        Ok(lc::meta::offset::eval_nat(m, e.clone())?.get().cloned())
+    }
+    /// `matchesInstance e inst`, compiled.
+    pub fn matches_instance(m: &mut MetaM<'_>, e: &Expr, inst: &Expr) -> MetaResult<bool> {
+        lc::meta::offset::matches_instance(m, e.clone(), inst.clone())
+    }
+    /// `isOffset? e`, compiled.
+    pub fn is_offset_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Expr, Nat)>> {
+        Ok(lc::meta::offset::is_offset_q(m, e.clone())?
+            .get()
+            .map(|p| (p.fst().clone(), p.snd().clone())))
+    }
+    /// `isDefEqOffset s t`, compiled.
+    pub fn is_def_eq_offset(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<u8> {
+        lc::meta::offset::is_def_eq_offset(m, s.clone(), t.clone())
     }
 }
 

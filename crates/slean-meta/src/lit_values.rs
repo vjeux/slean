@@ -193,10 +193,12 @@ pub fn bit_vec_of_nat(n: &Nat, v: &Nat) -> Nat {
 /// `getBitVecValue? e`: `⟨n, v⟩` for `BitVec.ofNat n v`, `BitVec.ofNatLT n v _`, or an
 /// `OfNat.ofNat` literal of type `BitVec n` (the value reduced modulo `2^n`).
 pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, Nat)>> {
-    let lits = if let Some(args) = let_expr(e, N_BIT_VEC_OF_NAT.get(), 2) {
+    // `match_expr e with` as a `do` element: matched after `instantiateMVarsIfMVarApp e`.
+    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    let lits = if let Some(args) = let_expr(&ei, N_BIT_VEC_OF_NAT.get(), 2) {
         Some((args[0].clone(), args[1].clone()))
     } else {
-        let_expr(e, N_BIT_VEC_OF_NAT_LT.get(), 3).map(|args| (args[0].clone(), args[1].clone()))
+        let_expr(&ei, N_BIT_VEC_OF_NAT_LT.get(), 3).map(|args| (args[0].clone(), args[1].clone()))
     };
     if let Some((ne, ve)) = lits {
         let Some(n) = get_nat_value_q(m, &ne)? else {

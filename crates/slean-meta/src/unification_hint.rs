@@ -1,0 +1,218 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/UnificationHint.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0) on SAFETY.md's safe API: `tryUnificationHints` (every failed
+//! `isDefEq` step tries it both ways) and `decodeUnificationHint`. The `unification_hint`
+//! attribute (`addUnificationHint`) stays compiled.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::{LArray, Nat};
+use slean_core::m;
+use slean_core::rt::views::*;
+
+slean_core::static_name! {
+    N_EQ = "Eq";
+    C_HINT = "Meta.isDefEq.hint";
+}
+
+/// `UnificationConstraint`.
+struct Constraint {
+    lhs: Expr,
+    rhs: Expr,
+}
+
+/// `UnificationHint`.
+struct Hint {
+    pattern: Constraint,
+    constraints: Vec<Constraint>,
+}
+
+/// `decodeConstraint e`: `e.eq?`.
+fn decode_constraint(e: &Expr) -> Option<Constraint> {
+    if !lc::expr::is_app_of_arity(e, N_EQ.get(), Nat::small(3)) {
+        return None;
+    }
+    let args = e.get_app_args();
+    Some(Constraint {
+        lhs: args[1].clone(),
+        rhs: args[2].clone(),
+    })
+}
+
+/// `decodeUnificationHint e` (its error messages only reach the attribute, which stays compiled).
+fn decode_unification_hint(e: &Expr) -> Option<Hint> {
+    let mut cs = Vec::new();
+    let mut e = e.clone();
+    loop {
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let c = decode_constraint(binder_type)?;
+                use lean_types::expr_data::ExprDataApi as _;
+                if body.loose_bvar_range() > 0 {
+                    return None;
+                }
+                cs.push(c);
+                let b = body.clone();
+                e = b;
+            }
+            _ => {
+                let p = decode_constraint(&e)?;
+                return Some(Hint {
+                    pattern: p,
+                    constraints: cs,
+                });
+            }
+        }
+    }
+}
+
+fn trace_hint(
+    m: &mut MetaM<'_>,
+    msg: impl FnOnce() -> slean_core::rt::message::MessageData,
+) -> MetaResult<()> {
+    if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_HINT.get()) {
+        let msg = msg();
+        slean_core::rt::trace::add_trace(m, C_HINT.get(), msg)?;
+    }
+    Ok(())
+}
+
+/// `isDefEqPattern p e`: `withReducible <| Meta.isExprDefEqAux p e`.
+fn is_def_eq_pattern(m: &mut MetaM<'_>, p: &Expr, e: &Expr) -> MetaResult<bool> {
+    m.with_reducible(|m| crate::expr_def_eq::is_expr_def_eq_aux_impl(m, p.clone(), e.clone()))
+}
+
+/// `tryUnificationHints.tryCandidate candidate`.
+fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> MetaResult<bool> {
+    let cls = C_HINT.get().clone();
+    let (c2, t2, s2) = (candidate.clone(), t.clone(), s.clone());
+    slean_core::rt::trace::with_trace_node(
+        m,
+        &cls,
+        slean_core::rt::trace::bool_trace_result,
+        move |_, _| {
+            Ok(m!(
+                "hint ",
+                c2.clone(),
+                " at ",
+                t2.clone(),
+                " =?= ",
+                s2.clone()
+            ))
+        },
+        |m| {
+            crate::meta_basic::checkpoint_def_eq(m, true, |m| {
+                let Some(cinfo) = crate::imports::environment_find_q(&m.env(), candidate) else {
+                    return crate::imports::throw_unknown_constant::<lean_obj::Obj>(
+                        m,
+                        candidate.clone(),
+                    )
+                    .map(|_| unreachable!("a throw returned"));
+                };
+                let n = lc::declaration::level_params(&cinfo).len();
+                let mut us = Vec::with_capacity(n);
+                for _ in 0..n {
+                    us.push(crate::meta_basic::mk_fresh_level_mvar(m));
+                }
+                let val = lc::core_m::instantiate_value_level_params(
+                    m.inner_mut(),
+                    &cinfo,
+                    List::from_vec(us),
+                    false,
+                )?;
+                let r =
+                    lc::meta::basic::lambda_meta_telescope(m, &val, &lean_types::Option::none())?;
+                let xs: Vec<Expr> = r.fst().iter().cloned().collect();
+                let bis: Vec<lean_types::lean::expr::BinderInfo> =
+                    r.snd().fst().iter().map(|b| b.get()).collect();
+                let body = r.snd().snd().clone();
+                let cfg = m.config().with_unification_hints(false);
+                let hint = crate::imports::with_config(m, cfg, |m| {
+                    let Some(hint) = decode_unification_hint(&body) else {
+                        return Ok(None);
+                    };
+                    if is_def_eq_pattern(m, &hint.pattern.lhs, t)?
+                        && is_def_eq_pattern(m, &hint.pattern.rhs, s)?
+                    {
+                        Ok(Some(hint))
+                    } else {
+                        Ok(None)
+                    }
+                })?;
+                let Some(hint) = hint else {
+                    return Ok(false);
+                };
+                trace_hint(m, || {
+                    m!(candidate.clone(), " succeeded, applying constraints")
+                })?;
+                for c in &hint.constraints {
+                    if !crate::expr_def_eq::is_expr_def_eq_aux_impl(
+                        m,
+                        c.lhs.clone(),
+                        c.rhs.clone(),
+                    )? {
+                        return Ok(false);
+                    }
+                }
+                for (x, bi) in xs.iter().zip(bis.iter()) {
+                    if *bi == lean_types::lean::expr::BinderInfo::InstImplicit {
+                        let ty = m.infer_type(x.clone())?;
+                        match crate::synth_instance::try_synth_instance(m, ty, None)? {
+                            crate::basic::LOption::Some(val) => {
+                                if !m.is_def_eq(x.clone(), val)? {
+                                    return Ok(false);
+                                }
+                            }
+                            _ => return Ok(false),
+                        }
+                    }
+                }
+                Ok(true)
+            })
+        },
+        true,
+        "",
+    )
+}
+
+/// `tryUnificationHints t s`.
+pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
+    trace_hint(m, || m!(t.clone(), " =?= ", s.clone()))?;
+    if !m.config_ref().unification_hints() {
+        return Ok(false);
+    }
+    if t.is_mvar() {
+        return Ok(false);
+    }
+    let hints = lc::meta::unification_hint::get_recorded_hints(m.inner_mut())?;
+    use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
+    let tree = hints.discr_tree().clone();
+    let cfg = lc::meta::unification_hint::CONFIG.get().clone();
+    let candidates: LArray<Name> = {
+        use lean_types::lean::meta::basic::ContextApi as _;
+        let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(cfg);
+        m.with_ctx(&ctx, |m| {
+            crate::discr_tree::main::get_match(m, &tree, t.clone())
+        })?
+    };
+    for c in candidates.iter() {
+        if try_candidate(m, t, s, c)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    /// `Lean.Meta.tryUnificationHints`.
+    pub fn try_unification_hints(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+        super::try_unification_hints(m, &t, &s)
+    }
+}

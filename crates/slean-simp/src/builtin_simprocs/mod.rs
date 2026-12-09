@@ -68,6 +68,12 @@ fn scontinue() -> Step {
 
 /// `let_expr c a₁ … aₙ ← e | alt`: the discriminant goes through `instantiateMVarsIfMVarApp`,
 /// then `cleanupAnnotations`; the arguments when it is a `c`-application of arity `n`.
+/// `instantiateMVarsIfMVarApp e`: what a `match_expr e with` `do` element (`meta := true`, the
+/// default) matches on.
+fn inst_if_mvar_app(m: &mut SimpM<'_>, e: &Expr) -> Expr {
+    slean_meta::offset::instantiate_mvars_if_mvar_app(m.meta_m(), e)
+}
+
 fn let_expr_m(m: &mut SimpM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
     use slean_meta::basic::MetaOps as _;
     let e = if e.get_app_fn().is_mvar() {

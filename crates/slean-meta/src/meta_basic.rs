@@ -320,7 +320,7 @@ fn get_reset_postponed(m: &mut MetaM<'_>) -> Postponed {
 
 /// Whether `try … catch` handlers see `ex` (`Core.tryCatch` rethrows interrupts and runtime
 /// exceptions untouched).
-fn caught(ex: &lean_types::lean::exception::Exception) -> bool {
+pub(crate) fn caught(ex: &lean_types::lean::exception::Exception) -> bool {
     use lean_obj::except::LeanException;
     !(ex.is_interrupt() || ex.is_runtime())
 }

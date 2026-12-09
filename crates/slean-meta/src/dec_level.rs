@@ -162,7 +162,7 @@ pub fn is_constructor_app_prime_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<ConstructorVal>> {
-    if let Some((_, k)) = crate::offset::is_offset_q(m, e)? {
+    if let Some((_, k)) = crate::offset::compiled::is_offset_q(m, e)? {
         if k.is_zero() {
             return Ok(None);
         }
@@ -215,7 +215,7 @@ pub fn constructor_app_prime_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
-    if let Some((e2, k)) = crate::offset::is_offset_q(m, e)? {
+    if let Some((e2, k)) = crate::offset::compiled::is_offset_q(m, e)? {
         if k.is_zero() {
             return Ok(None);
         }

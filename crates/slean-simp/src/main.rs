@@ -917,7 +917,7 @@ fn simp_let_body(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         return crate::have_telescope::simp_have_telescope(m, e);
     }
     let e = if m.simp_ctx().config().let_to_have() {
-        let e_new = lc::meta::let_to_have::let_to_have(m.meta_m(), e.clone())?;
+        let e_new = slean_meta::let_to_have::let_to_have(m.meta_m(), e)?;
         if let ExprView::LetE { nondep: true, .. } = e_new.view() {
             trace_debug(m, || {
                 m!(

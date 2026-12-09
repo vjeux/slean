@@ -1359,7 +1359,7 @@ fn throw_unknown_mvar<T>(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<T> {
 }
 
 /// The declarations of `lctx`, in order.
-fn local_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
+pub(crate) fn local_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
     let n = nat_usize(&lc::local_context::num_indices(lctx.clone()));
     let mut out = Vec::new();
     for i in 0..n {
@@ -2832,15 +2832,8 @@ fn is_def_eq_on_failure(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<boo
                         s,
                         |m, s| def_eq(m, t.clone(), s),
                         |m| {
-                            Ok(lc::meta::unification_hint::try_unification_hints(
-                                m,
-                                t.clone(),
-                                s.clone(),
-                            )? || lc::meta::unification_hint::try_unification_hints(
-                                m,
-                                s.clone(),
-                                t.clone(),
-                            )?)
+                            Ok(crate::unification_hint::try_unification_hints(m, &t, &s)?
+                                || crate::unification_hint::try_unification_hints(m, &s, &t)?)
                         },
                     )
                 },
@@ -3198,7 +3191,7 @@ fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult
             }
             let r = is_def_eq_nat(m, t, s)?;
             when_undef_do(m, r, |m| {
-                let r = lbool_of_u8(crate::offset::is_def_eq_offset(m, t, s)?);
+                let r = lbool_of_u8(crate::offset::compiled::is_def_eq_offset(m, t, s)?);
                 when_undef_do(m, r, |m| {
                     let r = is_def_eq_delta(m, t, s)?;
                     when_undef_do(m, r, |m| {

@@ -266,7 +266,7 @@ enum NatOffset {
 fn as_offset(m: &mut SimpM<'_>, e: &Expr) -> R<Option<(Expr, Nat)>> {
     if is_app_of_arity(e, N_HADD.get(), 6) {
         let inst = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
-        if !slean_meta::offset::matches_instance(m.meta_m(), &inst, &mk_inst_hadd())? {
+        if !slean_meta::offset::compiled::matches_instance(m.meta_m(), &inst, &mk_inst_hadd())? {
             return Ok(None);
         }
         let b = app_fn_arg(e);
@@ -277,7 +277,7 @@ fn as_offset(m: &mut SimpM<'_>, e: &Expr) -> R<Option<(Expr, Nat)>> {
         Ok(Some((b, n)))
     } else if is_app_of_arity(e, N_ADD.get(), 4) {
         let inst = lc::expr::app_arg_bang(&lc::expr::app_fn_bang(&lc::expr::app_fn_bang(e)));
-        if !slean_meta::offset::matches_instance(
+        if !slean_meta::offset::compiled::matches_instance(
             m.meta_m(),
             &inst,
             &mk_const(N_INST_ADD_NAT.get()),
@@ -870,7 +870,7 @@ pub mod exports {
         let Some(args) = let_expr_m(m, &e, N_DVD.get(), 4) else {
             return Ok(scontinue());
         };
-        if !slean_meta::offset::matches_instance(
+        if !slean_meta::offset::compiled::matches_instance(
             m.meta_m(),
             &args[1],
             &mk_const(N_NAT_INST_DVD.get()),

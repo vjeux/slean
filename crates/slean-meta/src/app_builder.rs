@@ -1117,7 +1117,9 @@ pub fn mk_of_eq_false_core(p: Expr, h: Expr) -> Expr {
 
 /// `mkOfEqFalse h`.
 pub fn mk_of_eq_false(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
-    match match_app2(&h, N_EQ_FALSE.get()) {
+    // `match_expr h with` as a `do` element: matched after `instantiateMVarsIfMVarApp h`.
+    let hi = crate::offset::instantiate_mvars_if_mvar_app(m, &h);
+    match match_app2(&hi, N_EQ_FALSE.get()) {
         Some(h) => Ok(h),
         None => mk_app_m(m, N_OF_EQ_FALSE.get(), &[h]),
     }
@@ -1133,7 +1135,9 @@ pub fn mk_of_eq_true_core(p: Expr, h: Expr) -> Expr {
 
 /// `mkOfEqTrue h`.
 pub fn mk_of_eq_true(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
-    match match_app2(&h, N_EQ_TRUE.get()) {
+    // `match_expr h with` as a `do` element: matched after `instantiateMVarsIfMVarApp h`.
+    let hi = crate::offset::instantiate_mvars_if_mvar_app(m, &h);
+    match match_app2(&hi, N_EQ_TRUE.get()) {
         Some(h) => Ok(h),
         None => mk_app_m(m, N_OF_EQ_TRUE.get(), &[h]),
     }
@@ -1149,7 +1153,9 @@ pub fn mk_eq_true_core(p: Expr, h: Expr) -> Expr {
 
 /// `mkEqTrue h`.
 pub fn mk_eq_true(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
-    match match_app2(&h, N_OF_EQ_TRUE.get()) {
+    // `match_expr h with` as a `do` element: matched after `instantiateMVarsIfMVarApp h`.
+    let hi = crate::offset::instantiate_mvars_if_mvar_app(m, &h);
+    match match_app2(&hi, N_OF_EQ_TRUE.get()) {
         Some(h) => Ok(h),
         None => {
             let p = m.infer_type(h.clone())?;

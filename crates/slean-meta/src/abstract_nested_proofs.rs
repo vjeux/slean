@@ -1,0 +1,354 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/AbstractNestedProofs.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0) on SAFETY.md's safe API: `abstractNestedProofs` (every definition's
+//! value goes through it), `AbstractNestedProofs.isNonTrivialProof` and `abstractProof` for
+//! `MetaM` (Closure's `mkAuxTheorem` names each nested proof).
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use crate::transform::ExprStructEq;
+use lean_calls::lean as lc;
+use lean_obj::{LArray, Nat};
+use lean_types::lean::expr::BinderInfo;
+use slean_core::rt::views::*;
+use slean_leanobj::fx::{FxHashMap, FxHashSet};
+
+slean_core::static_name! {
+    N_SORRY_AX = "sorryAx";
+    N_GRIND_NESTED_PROOF = "Lean.Grind.nestedProof";
+}
+
+/// `withoutExporting x` in `MetaM` (`withExporting (isExporting := false)`): the environment
+/// updates (which reset the caches) are skipped when they would be no-ops.
+pub fn without_exporting<T>(
+    m: &mut MetaM<'_>,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let (is_module, old) = {
+        let env = m.env();
+        (
+            lc::environment::header(&env).is_module(),
+            env.is_exporting(),
+        )
+    };
+    if !is_module || !old {
+        return k(m);
+    }
+    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, false));
+    let r = k(m);
+    crate::imports::meta_modify_env(m, |env| lc::environment::set_exporting(env, old));
+    r
+}
+
+/// `e.hasSorry`: some subterm is the constant `sorryAx`.
+pub fn has_sorry(e: &Expr) -> bool {
+    fn go(e: &Expr, seen: &mut FxHashSet<usize>) -> bool {
+        if !seen.insert(e.as_obj().addr()) {
+            return false;
+        }
+        match e.view() {
+            ExprView::Const { decl_name, .. } => decl_name == N_SORRY_AX.get(),
+            ExprView::App { r#fn, arg } => go(r#fn, seen) || go(arg, seen),
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => go(binder_type, seen) || go(body, seen),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => go(r#type, seen) || go(value, seen) || go(body, seen),
+            ExprView::Mdata { expr, .. } => go(expr, seen),
+            ExprView::Proj { r#struct, .. } => go(r#struct, seen),
+            _ => false,
+        }
+    }
+    go(e, &mut FxHashSet::default())
+}
+
+/// `abstractProof proof cache postprocessType` in `MetaM`.
+pub fn abstract_proof(
+    m: &mut MetaM<'_>,
+    proof: &Expr,
+    cache: bool,
+    postprocess_type: &mut dyn FnMut(&mut MetaM<'_>, Expr) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    let ty = without_exporting(m, |m| m.infer_type(proof.clone()))?;
+    let ty = crate::transform::beta_reduce(m.inner_mut(), &ty)?;
+    let ty = crate::transform::zeta_reduce(m, &ty, true, true, true)?;
+    let ty = postprocess_type(m, ty)?;
+    let cache = cache && !has_sorry(proof);
+    crate::closure::mk_aux_theorem(m, &ty, proof, true, lean_types::Option::none(), cache)
+}
+
+/// `AbstractNestedProofs.getLambdaBody e`.
+pub fn get_lambda_body(e: &Expr) -> &Expr {
+    let mut e = e;
+    while let ExprView::Lam { body, .. } = e.view() {
+        e = body;
+    }
+    e
+}
+
+/// `AbstractNestedProofs.isNonTrivialProof e`.
+pub fn is_non_trivial_proof(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    let orig_env = m.env();
+    without_exporting(m, |m| {
+        if !crate::infer_type::is_proof(m, e)? {
+            return Ok(false);
+        }
+        if lc::expr::is_app_of(e, N_GRIND_NESTED_PROOF.get()) {
+            return Ok(false);
+        }
+        let body = get_lambda_body(e);
+        let f = body.get_app_fn();
+        Ok(!lc::expr::is_atomic(f)
+            || f.const_name()
+                .is_some_and(|n| !lc::environment::contains(orig_env.clone(), n.clone(), true))
+            || body.get_app_args().iter().any(|a| !lc::expr::is_atomic(a)))
+    })
+}
+
+/// `LocalDecl.setType decl type`.
+fn local_decl_set_type(d: &LocalDecl, t: Expr) -> LocalDecl {
+    match d.view() {
+        LocalDeclView::Cdecl {
+            index,
+            fvar_id,
+            user_name,
+            bi,
+            kind,
+            ..
+        } => LocalDecl::cdecl(
+            index.clone(),
+            fvar_id.clone(),
+            user_name.clone(),
+            t,
+            bi,
+            kind,
+        ),
+        LocalDeclView::Ldecl {
+            index,
+            fvar_id,
+            user_name,
+            value,
+            nondep,
+            kind,
+            ..
+        } => LocalDecl::ldecl(
+            index.clone(),
+            fvar_id.clone(),
+            user_name.clone(),
+            t,
+            value.clone(),
+            nondep,
+            kind,
+        ),
+        _ => unreachable!("LocalDecl: a constructor"),
+    }
+}
+
+/// `lctx.modifyLocalDecl fvarId fun _ => decl`.
+fn replace_local_decl(lctx: LocalContext, fvar_id: &FVarId, decl: LocalDecl) -> LocalContext {
+    use lean_obj::Value as _;
+    let f = lean_obj::closure::Closure::from_fn(1, move |_| decl.clone().into_obj());
+    lc::local_context::modify_local_decl(lctx, fvar_id.clone(), f.into_obj())
+}
+
+/// `lambdaLetTelescope e k` (`lambdaTelescopeImp e true true true false none k`).
+pub(crate) fn lambda_let_telescope<R>(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let mut lctx = m.lctx().clone();
+    let mut fvars: Vec<Expr> = Vec::new();
+    let mut cur = e.clone();
+    loop {
+        let n = Nat::small(fvars.len());
+        let xs = LArray::from_vec(fvars.clone());
+        let next = match cur.view() {
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let d = lc::expr::instantiate_rev_range(binder_type, &Nat::small(0), &n, &xs);
+                let id = m.mk_fresh_fvar_id();
+                lctx = crate::imports::local_context_mk_local_decl(
+                    lctx,
+                    id.clone(),
+                    binder_name.clone(),
+                    d,
+                    binder_info,
+                    0,
+                );
+                fvars.push(Expr::fvar(id));
+                body.clone()
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => {
+                let t = lc::expr::instantiate_rev_range(r#type, &Nat::small(0), &n, &xs);
+                let v = lc::expr::instantiate_rev_range(value, &Nat::small(0), &n, &xs);
+                let id = m.mk_fresh_fvar_id();
+                lctx = lc::local_context::mk_let_decl(
+                    lctx,
+                    id.clone(),
+                    decl_name.clone(),
+                    t,
+                    v,
+                    nondep,
+                    0,
+                );
+                fvars.push(Expr::fvar(id));
+                body.clone()
+            }
+            _ => break,
+        };
+        cur = next;
+    }
+    let xs = LArray::from_vec(fvars.clone());
+    let body = lc::expr::instantiate_rev_range(&cur, &Nat::small(0), &Nat::small(fvars.len()), &xs);
+    m.with_lctx(lctx, |m| {
+        m.with_new_local_instances(&fvars, 0, |m| k(m, &fvars, body))
+    })
+}
+
+struct Visitor {
+    cache_flag: bool,
+    cache: FxHashMap<ExprStructEq, Expr>,
+}
+
+impl Visitor {
+    /// `visitBinders xs k`: the binders' types and values visited, then `k` in that context.
+    fn visit_binders<R>(
+        &mut self,
+        m: &mut MetaM<'_>,
+        xs: &[Expr],
+        k: impl FnOnce(&mut MetaM<'_>, &mut Self) -> MetaResult<R>,
+    ) -> MetaResult<R> {
+        use crate::basic::LocalDeclExt as _;
+        let local_insts = m.local_instances().clone();
+        let mut lctx = m.lctx().clone();
+        for x in xs {
+            let id = x.fvar_id().clone();
+            let decl = crate::meta_basic::fvar_id_get_decl(m, &id)?;
+            let ty = self.visit(m, decl.type_())?;
+            let mut decl = local_decl_set_type(&decl, ty);
+            let value = lc::local_context::value_q(&decl, true);
+            if let Some(v) = lean_types::OptionApi::get(&value).cloned() {
+                let v = self.visit(m, &v)?;
+                decl = lc::local_context::set_value(decl, v);
+            }
+            lctx = replace_local_decl(lctx, &id, decl);
+        }
+        m.with_local_context(lctx, local_insts, |m| k(m, self))
+    }
+
+    fn visit(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+        m.check_system("abstract nested proofs")?;
+        if lc::expr::is_atomic(e) {
+            return Ok(e.clone());
+        }
+        let key = ExprStructEq(e.clone());
+        if let Some(r) = self.cache.get(&key) {
+            return Ok(r.clone());
+        }
+        let r = if is_non_trivial_proof(m, e)? && !has_sorry(e) {
+            let flag = self.cache_flag;
+            abstract_proof(m, e, flag, &mut |m, t| self.visit(m, &t))?
+        } else {
+            match e.view() {
+                ExprView::Lam { .. } | ExprView::LetE { .. } => {
+                    lambda_let_telescope(m, e, |m, xs, b| {
+                        self.visit_binders(m, xs, |m, this| {
+                            let b = this.visit(m, &b)?;
+                            crate::imports::mk_lambda_fvars(
+                                m,
+                                &LArray::from_vec(xs.to_vec()),
+                                b,
+                                false,
+                                false,
+                                false,
+                                false,
+                                BinderInfo::Implicit,
+                            )
+                        })
+                    })?
+                }
+                ExprView::ForallE { .. } => m.forall_telescope(e.clone(), false, |m, xs, b| {
+                    self.visit_binders(m, xs, |m, this| {
+                        let b = this.visit(m, &b)?;
+                        crate::imports::mk_forall_fvars(
+                            m,
+                            &LArray::from_vec(xs.to_vec()),
+                            b,
+                            false,
+                            true,
+                            true,
+                            BinderInfo::Implicit,
+                        )
+                    })
+                })?,
+                ExprView::Mdata { expr, .. } => {
+                    let b = self.visit(m, expr)?;
+                    e.update_mdata(b)
+                }
+                ExprView::Proj { r#struct, .. } => {
+                    let b = self.visit(m, r#struct)?;
+                    e.update_proj(b)
+                }
+                ExprView::App { .. } => {
+                    let f = self.visit(m, e.get_app_fn())?;
+                    let mut out = f;
+                    for a in e.get_app_args().iter() {
+                        let a = self.visit(m, a)?;
+                        out = Expr::app(out, a);
+                    }
+                    out
+                }
+                _ => e.clone(),
+            }
+        };
+        self.cache.insert(key, r.clone());
+        Ok(r)
+    }
+}
+
+/// `abstractNestedProofs e cache`.
+pub fn abstract_nested_proofs(m: &mut MetaM<'_>, e: &Expr, cache: bool) -> MetaResult<Expr> {
+    if crate::infer_type::is_proof(m, e)? {
+        return Ok(e.clone());
+    }
+    let mut v = Visitor {
+        cache_flag: cache,
+        cache: FxHashMap::default(),
+    };
+    v.visit(m, e)
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    /// `Lean.Meta.abstractNestedProofs`.
+    pub fn abstract_nested_proofs(m: &mut MetaM<'_>, e: Expr, cache: bool) -> MetaResult<Expr> {
+        super::abstract_nested_proofs(m, &e, cache)
+    }
+
+    /// `Lean.Meta.AbstractNestedProofs.isNonTrivialProof`.
+    pub fn is_non_trivial_proof(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
+        super::is_non_trivial_proof(m, &e)
+    }
+}

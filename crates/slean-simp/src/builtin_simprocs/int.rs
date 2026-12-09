@@ -186,7 +186,9 @@ pub mod exports {
             return Ok(dcontinue());
         };
         let arg = args[2].clone();
-        if let Some(oargs) = super::super::match_expr(&arg, N_OF_NAT.get(), 3) {
+        // `match_expr arg with` as a `do` element: matched after `instantiateMVarsIfMVarApp arg`.
+        let arg_i = super::super::inst_if_mvar_app(m, &arg);
+        if let Some(oargs) = super::super::match_expr(&arg_i, N_OF_NAT.get(), 3) {
             if let ExprView::Lit { a0 } = oargs[1].view() {
                 if let lean_types::lean::expr::LiteralView::NatVal { val } = a0.view() {
                     if val.is_zero() {
@@ -339,7 +341,7 @@ pub mod exports {
         let Some(args) = super::super::let_expr_m(m, &e, N_DVD.get(), 4) else {
             return Ok(scontinue());
         };
-        if !slean_meta::offset::matches_instance(
+        if !slean_meta::offset::compiled::matches_instance(
             m.meta_m(),
             &args[1],
             &mk_const(N_INT_INST_DVD.get()),

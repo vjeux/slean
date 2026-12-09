@@ -68,6 +68,8 @@ fn decided(m: &mut SimpM<'_>, i: &Expr) -> R<Option<bool>> {
     let d = m
         .meta_m()
         .with_transparency(TransparencyMode::Default, |m| m.whnf(dec))?;
+    // `match_expr (← whnfD dec) with` as a `do` element: `instantiateMVarsIfMVarApp` first.
+    let d = super::inst_if_mvar_app(m, &d);
     Ok(if match_expr(&d, N_BOOL_TRUE.get(), 0).is_some() {
         Some(true)
     } else if match_expr(&d, N_BOOL_FALSE.get(), 0).is_some() {
