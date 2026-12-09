@@ -238,7 +238,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-rt-core", 944),
     ("slean-ir", 178),
     ("slean-kernel-lean", 176),
-    ("slean-olean-abi", 217),
+    ("slean-olean-abi", 58),
     ("slean-leanobj", 264),
     ("slean-hooks", 46),
     ("slean-record", 30),
@@ -252,7 +252,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("lean-abi", 48751),
     ("lean-abi-gen", 26),
     // Porting crates (SAFETY.md day 2-3: each migrates until forbid(unsafe_code) compiles).
-    ("slean-core", 763),
+    ("slean-core", 390),
     ("slean-grind", 20),
     ("slean-lake", 362),
     ("slean-meta", 324),

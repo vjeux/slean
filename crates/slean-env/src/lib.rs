@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod env_extension;
+pub mod environment;
 pub mod scoped_env_extension;
 
 #[path = "gen/exports.rs"]
