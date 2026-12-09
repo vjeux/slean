@@ -432,3 +432,12 @@ Lean.Meta.Tactic.Grind.Arith.Linear.PP
 Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr
 Lean.Meta.Tactic.Grind.Arith.Linear.VarRename
 Init.Grind.Ordered.Linarith
+Lean.Meta.Sym.Arith.Insts
+Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly
+Lean.Meta.Tactic.Grind.Arith.CommRing.Power
+Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr
+Lean.Meta.Tactic.Grind.Arith.CommRing.Types
+Lean.Meta.Tactic.Grind.Arith.CommRing.Inv
+Lean.Meta.Tactic.Grind.Arith.CommRing.PP
+Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr
+Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize
