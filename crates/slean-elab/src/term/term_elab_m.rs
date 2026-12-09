@@ -291,3 +291,23 @@ pub fn try_postpone_if_none_or_mvar(m: &mut TermM<'_>, e_q: LOption<Expr>) -> Te
         None => try_postpone(m),
     }
 }
+
+/// `mkPartialTermInfo elaborator stx expectedType? lctx?`: the info of a term whose elaboration
+/// failed, in `lctx?` or the current local context.
+pub fn mk_partial_term_info(
+    m: &mut TermM<'_>,
+    elaborator: Name,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    lctx_q: LOption<lean_types::lean::local_context::LocalContext>,
+) -> TermResult<lean_types::lean::elab::info_tree::types::Info> {
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi, Info, InfoApi, PartialTermInfo, PartialTermInfoApi,
+    };
+    let lctx = match lctx_q.get() {
+        Some(l) => l.clone(),
+        None => m.inner().ctx().lctx().clone(),
+    };
+    let info = PartialTermInfo::mk(ElabInfo::mk(elaborator, stx), lctx, expected_type_q);
+    Ok(Info::of_partial_term_info(info))
+}
