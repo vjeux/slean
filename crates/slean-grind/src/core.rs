@@ -1,0 +1,856 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Core.lean`, in part: the congruence
+//! closure's merge step (`addEqStep`: proof-forest inversion, root updates, congruence-table
+//! maintenance, parent propagation), the processing loop (`processToDoImpl`, Lean's
+//! `lean_grind_process_to_do`), and the assertion of facts and equalities. `propagateBeta` and
+//! `propagateUnitConstFuns` stay Lean's.
+//!
+//! Safe code over lean-types handles and lean-containers; entries from export!.
+
+use crate::congr::{congr_hash, is_congruent};
+use crate::goal_types::{
+    copy_parents_to, get_enode, get_parents, get_root, has_same_type, is_congr_root,
+    is_inconsistent, mark_as_inconsistent, reset_parents_of, set_enode,
+};
+use crate::handles::{Res, core, is_tracing_enabled, meta, sym, trace_goal};
+use lean_calls::lean::meta::app_builder::{mk_decide, mk_eq, mk_eq_false, mk_eq_true, mk_h_eq};
+use lean_calls::lean::meta::sym::sym_m::{get_false_expr, get_true_expr, is_false_expr};
+use lean_calls::lean::meta::tactic::grind::types::{
+    close_goal, grind_internalize, merge_terms, mk_eq_proof, new_diseq as solvers_new_diseq,
+    new_eq as solvers_new_eq, propagate as propagate_pending, propagate_down, propagate_up,
+    solvers_internalize,
+};
+use lean_containers::key::KeyOps;
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::types::{
+    DelayedTheoremInstance, ENode, ParentSet, ToProcessElement, ToProcessElementView,
+};
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    CLS_DEBUG = "grind.debug",
+    CLS_DEBUG_PARENT = "grind.debug.parent",
+    CLS_DEBUG_CONGR = "grind.debug.congr",
+    CLS_EQC = "grind.eqc",
+    CLS_ASSERT = "grind.assert",
+    EQ_MP = "Eq.mp",
+    TRUE_INTRO = "True.intro",
+    EQ_FALSE_OF_DECIDE = "eq_false_of_decide",
+    EQ = "Eq",
+    HEQ = "HEq",
+    NOT = "Not",
+    TRUE = "True",
+}
+
+/// The congruence table's `Hashable`/`BEq` (`CongrKey enodeMap`): `congrHash`/`isCongruent`
+/// under the goal's current E-node map. A key is its term (`CongrKey` is a one-field structure).
+struct CongrOps<'a> {
+    enodes: &'a Obj,
+}
+
+impl KeyOps for CongrOps<'_> {
+    fn hash(&self, k: &Obj) -> u64 {
+        congr_hash(self.enodes, Expr::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        is_congruent(self.enodes, Expr::cast_ref(a), Expr::cast_ref(b))
+    }
+}
+
+/// `s.congrTable.erase { e }`.
+fn congr_table_erase(g: &mut GoalM<'_>, e: &Expr) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let enodes = gs.enode_map().clone();
+        let ops = CongrOps { enodes: &enodes };
+        let h = congr_hash(&enodes, e);
+        let table =
+            lean_containers::phash_map::raw::erase_aux(&ops, gs.congr_table().clone(), h, e.obj());
+        goal.with_to_goal_state(gs.with_congr_table(table))
+    });
+}
+
+/// `s.congrTable.insert { e }` (an equal key's entry replaced by `e`).
+fn congr_table_insert(g: &mut GoalM<'_>, e: &Expr) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let enodes = gs.enode_map().clone();
+        let ops = CongrOps { enodes: &enodes };
+        let h = congr_hash(&enodes, e);
+        let table = lean_containers::phash_map::raw::insert_aux(
+            &ops,
+            gs.congr_table().clone(),
+            h,
+            1,
+            e.clone().into_obj(),
+            Obj::boxed(0),
+        );
+        goal.with_to_goal_state(gs.with_congr_table(table))
+    });
+}
+
+/// `s.congrTable.find? { e }`: the stored congruent term.
+fn congr_table_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
+    g.with_state(|goal| {
+        let gs = goal.to_goal_state();
+        let enodes = gs.enode_map();
+        let ops = CongrOps { enodes };
+        let h = congr_hash(enodes, e);
+        lean_containers::phash_map::raw::find_entry_aux(&ops, gs.congr_table(), h, e.obj())
+            .map(|(k, _)| Expr::cast_ref(k).clone())
+    })
+}
+
+/// `invertTrans e` (private): the proof-forest path from `e` to its root reversed, so that `e`
+/// becomes the root of its tree.
+pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    // `invertTrans.go`, iteratively: the path's nodes as read before any update.
+    let mut chain: Vec<(Expr, ENode)> = Vec::new();
+    let mut cur = e.clone();
+    loop {
+        let node = get_enode(g, &cur)?;
+        let next = node.target_q().get().cloned();
+        chain.push((cur, node));
+        match next {
+            Some(t) => cur = t,
+            None => break,
+        }
+    }
+    for i in (0..chain.len()).rev() {
+        let (target, flipped, proof) = if i == 0 {
+            (LOption::none(), false, LOption::none())
+        } else {
+            let (prev_e, prev_n) = &chain[i - 1];
+            (
+                LOption::some(prev_e.clone()),
+                !prev_n.flipped(),
+                prev_n.proof_q().clone(),
+            )
+        };
+        let (ei, ni) = &chain[i];
+        let n = ni
+            .clone()
+            .with_target_q(target)
+            .with_flipped(flipped)
+            .with_proof_q(proof);
+        set_enode(g, ei.clone(), n)?;
+    }
+    Ok(())
+}
+
+/// `isCongrRelevant parent` (private): an application other than a match condition, or an arrow.
+pub fn is_congr_relevant(parent: &Expr) -> bool {
+    match parent.view() {
+        ExprView::App { .. } => !lean_calls::lean::meta::tactic::grind::util::is_match_cond(parent),
+        ExprView::ForallE { body, .. } => body.loose_bvar_range() == 0,
+        _ => false,
+    }
+}
+
+fn trace_parent(g: &mut GoalM<'_>, what: &str, parent: &Expr) -> Res<()> {
+    let p = parent.clone();
+    let w = what.to_string();
+    trace_goal(g, CLS_DEBUG_PARENT.get(), |_| {
+        Ok(m!(w.clone(), ": ", p.clone()))
+    })
+}
+
+/// `removeParents root` (private): `root`'s congruence-root parents out of the congruence table.
+pub fn remove_parents(g: &mut GoalM<'_>, root: &Expr) -> Res<ParentSet> {
+    let parents = get_parents(g, root)?;
+    for parent in parents.parents().iter() {
+        if is_congr_relevant(parent) && is_congr_root(g, parent)? {
+            trace_parent(g, "remove", parent)?;
+            congr_table_erase(g, parent);
+        }
+    }
+    Ok(parents)
+}
+
+/// `reinsertParents parents` (private).
+pub fn reinsert_parents(g: &mut GoalM<'_>, parents: &ParentSet) -> Res<()> {
+    for parent in parents.parents().iter() {
+        if is_congr_relevant(parent) && is_congr_root(g, parent)? {
+            trace_parent(g, "reinsert", parent)?;
+            add_congr_table_port(g, parent.clone())?;
+        }
+    }
+    Ok(())
+}
+
+fn is_assigned(g: &mut GoalM<'_>) -> Res<bool> {
+    let goal = crate::handles::get_goal(g);
+    use slean_meta::basic::MetaOps;
+    Ok(meta(g).get_expr_mvar_assignment(goal.mvar_id()).is_some())
+}
+
+fn eq_mp(p: Expr, q: Expr, h: Expr, hp: Expr) -> Expr {
+    [p, q, h, hp].into_iter().fold(
+        Expr::r#const(EQ_MP.get().clone(), List::from_vec(vec![Level::zero()])),
+        Expr::app,
+    )
+}
+
+/// `closeGoalWithTrueEqFalse` (private).
+pub fn close_goal_with_true_eq_false(g: &mut GoalM<'_>) -> Res<()> {
+    if is_assigned(g)? {
+        return Ok(());
+    }
+    let t = get_true_expr(sym(g))?;
+    let true_eq_false = crate::goal_types::mk_eq_false_proof(g, t)?;
+    let t = get_true_expr(sym(g))?;
+    let f = get_false_expr(sym(g))?;
+    let false_proof = eq_mp(
+        t,
+        f,
+        true_eq_false,
+        Expr::r#const(TRUE_INTRO.get().clone(), List::nil()),
+    );
+    close_goal(g, false_proof)?;
+    Ok(())
+}
+
+/// `closeGoalWithValuesEq lhs rhs` (private): distinct values decided different.
+pub fn close_goal_with_values_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
+    let p = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
+    let hp = mk_eq_proof(g, lhs, rhs)?;
+    let d = mk_decide(meta(g), p.clone())?;
+    let d_inst = match d.view() {
+        ExprView::App { arg, .. } => arg.clone(),
+        _ => d.clone(),
+    };
+    let rfl_false = lean_calls::lean::expr::EAGER_REFL_BOOL_FALSE.get().clone();
+    let p_eq_false = [p.clone(), d_inst, rfl_false].into_iter().fold(
+        Expr::r#const(EQ_FALSE_OF_DECIDE.get().clone(), List::nil()),
+        Expr::app,
+    );
+    let f = get_false_expr(sym(g))?;
+    let false_proof = eq_mp(p, f, p_eq_false, hp);
+    close_goal(g, false_proof)?;
+    Ok(())
+}
+
+/// `updateMT root` (private): the global modification time propagated up the parents.
+pub fn update_mt(g: &mut GoalM<'_>, root: &Expr) -> Res<()> {
+    let gmt = g.with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
+    let parents = get_parents(g, root)?;
+    for parent in parents.parents().iter() {
+        let node = get_enode(g, parent)?;
+        if *node.mt() < gmt {
+            set_enode(g, parent.clone(), node.with_mt(gmt.clone()))?;
+            update_mt(g, parent)?;
+        }
+    }
+    Ok(())
+}
+
+/// `Expr.isTrue e`: `True` after `cleanupAnnotations`.
+fn expr_is_true(e: &Expr) -> bool {
+    let (h, a) = spine(e);
+    app_of(&h, &a, TRUE.get(), 0).is_some()
+}
+
+/// `addEqStep.updateRoots lhs rootNew`: `lhs`'s class rooted at `rootNew`; an equality that
+/// becomes false replaces a congruent one in the table unless that one is false already.
+fn update_roots(g: &mut GoalM<'_>, lhs: &Expr, root_new: &Expr) -> Res<()> {
+    let is_false_root = is_false_expr(sym(g), root_new)?;
+    let mut curr = lhs.clone();
+    loop {
+        let n0 = get_enode(g, &curr)?;
+        let n = n0.clone().with_root(root_new.clone());
+        let self_ = n.self_().clone();
+        set_enode(g, self_.clone(), n.clone())?;
+        let is_eq3 = {
+            let mut f = &self_;
+            let mut k = 0;
+            while let ExprView::App { r#fn, .. } = f.view() {
+                f = r#fn;
+                k += 1;
+            }
+            k == 3 && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == EQ.get())
+        };
+        if is_false_root && is_eq3 && !n.self_().ptr_eq(n.congr()) {
+            if let Some(e) = congr_table_find(g, &self_) {
+                if !is_false_expr(sym(g), &e)? {
+                    congr_table_insert(g, &self_);
+                    set_enode(g, self_.clone(), n.clone().with_congr(self_.clone()))?;
+                    let ne = get_enode(g, &e)?;
+                    set_enode(g, e, ne.with_congr(self_.clone()))?;
+                }
+            }
+        }
+        let next = n0.next().clone();
+        if next.ptr_eq(lhs) {
+            return Ok(());
+        }
+        curr = next;
+    }
+}
+
+fn delayed_map(g: &mut GoalM<'_>) -> PersistentHashMap<ExprPtr, List<DelayedTheoremInstance>> {
+    g.with_state(|goal| {
+        PersistentHashMap::cast_ref(goal.to_goal_state().ematch().delayed_thm_insts()).clone()
+    })
+}
+
+/// `addEqStep.checkDelayedThmInsts toPropagateDown`: the theorem instances waiting on a guard
+/// that became true.
+fn check_delayed_thm_insts(g: &mut GoalM<'_>, to_propagate_down: &[Expr]) -> Res<()> {
+    if is_inconsistent(g)? {
+        return Ok(());
+    }
+    if delayed_map(g).is_empty() {
+        return Ok(());
+    }
+    for e in to_propagate_down {
+        let Some(thms) = delayed_map(g).find(&ExprPtr::mk(e.clone())).cloned() else {
+            continue;
+        };
+        let key = ExprPtr::mk(e.clone());
+        g.state().update(|goal| {
+            let gs = goal.to_goal_state().clone();
+            let em = gs.ematch().clone();
+            let map = PersistentHashMap::<ExprPtr, List<DelayedTheoremInstance>>::cast_ref(
+                em.delayed_thm_insts(),
+            )
+            .clone()
+            .erase(&key);
+            goal.with_to_goal_state(gs.with_ematch(em.with_delayed_thm_insts(map.into_obj())))
+        });
+        for d in thms.iter() {
+            lean_calls::lean::meta::tactic::grind::types::delayed_theorem_instance_check(
+                g,
+                d.clone(),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn pp_ref(g: &mut GoalM<'_>, e: &Expr) -> Res<lean_types::lean::message::MessageData> {
+    lean_calls::lean::meta::tactic::grind::pp::grind_pp_e_node_ref(g, e.clone())
+}
+
+/// `addEqStep.go`: `lhs`'s class merged into `rhs`'s.
+#[allow(clippy::too_many_arguments)]
+fn add_eq_go(
+    g: &mut GoalM<'_>,
+    lhs: &Expr,
+    rhs: &Expr,
+    lhs_node: &ENode,
+    rhs_node: &ENode,
+    lhs_root: &ENode,
+    rhs_root: &ENode,
+    flipped: bool,
+    proof: &Expr,
+    is_heq: bool,
+) -> Res<()> {
+    if is_tracing_enabled(g, CLS_DEBUG.get()) {
+        let (a, b) = (pp_ref(g, lhs)?, pp_ref(g, rhs)?);
+        trace_goal(g, CLS_DEBUG.get(), |_| {
+            Ok(m!("adding ", a.clone(), " ↦ ", b.clone()))
+        })?;
+    }
+    invert_trans(g, lhs)?;
+    set_enode(
+        g,
+        lhs.clone(),
+        lhs_node
+            .clone()
+            .with_target_q(LOption::some(rhs.clone()))
+            .with_proof_q(LOption::some(proof.clone()))
+            .with_flipped(flipped),
+    )?;
+    let lams1 = lean_calls::lean::meta::tactic::grind::beta::get_eqc_lambdas(g, lhs_root)?;
+    let lams2 = lean_calls::lean::meta::tactic::grind::beta::get_eqc_lambdas(g, rhs_root)?;
+    let fns1 = if lams1.is_empty() {
+        LArray::new()
+    } else {
+        lean_calls::lean::meta::tactic::grind::beta::get_fn_roots(g, rhs_root.self_().clone())?
+    };
+    let fns2 = if lams2.is_empty() {
+        LArray::new()
+    } else {
+        lean_calls::lean::meta::tactic::grind::beta::get_fn_roots(g, lhs_root.self_().clone())?
+    };
+    let parents = remove_parents(g, lhs_root.self_())?;
+    update_roots(g, lhs, rhs_node.root())?;
+    if is_tracing_enabled(g, CLS_DEBUG.get()) {
+        let a = pp_ref(g, lhs)?;
+        let b = pp_ref(g, rhs_node.root())?;
+        let r = get_root(g, lhs)?;
+        let c = pp_ref(g, &r)?;
+        trace_goal(g, CLS_DEBUG.get(), |_| {
+            Ok(m!(a.clone(), " new root ", b.clone(), ", ", c.clone()))
+        })?;
+    }
+    reinsert_parents(g, &parents)?;
+    let to_propagate_down: Vec<Expr> = crate::split_info::get_eqc(g, lhs, false)?
+        .iter()
+        .cloned()
+        .collect();
+    let lr = get_enode(g, lhs_root.self_())?;
+    set_enode(
+        g,
+        lhs_node.root().clone(),
+        lr.with_next(rhs_root.next().clone()),
+    )?;
+    let new_rhs = rhs_root
+        .clone()
+        .with_next(lhs_root.next().clone())
+        .with_size(rhs_root.size().add(lhs_root.size()))
+        .with_has_lambdas(rhs_root.has_lambdas() || lhs_root.has_lambdas())
+        .with_heq_proofs(is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs());
+    set_enode(g, rhs_node.root().clone(), new_rhs)?;
+    lean_calls::lean::meta::tactic::grind::core::propagate_beta(g, lams1.clone(), fns1)?;
+    lean_calls::lean::meta::tactic::grind::core::propagate_beta(g, lams2.clone(), fns2)?;
+    let to_propagate_solvers = merge_terms(g, rhs_root.clone(), lhs_root.clone())?;
+    reset_parents_of(g, lhs_root.self_())?;
+    copy_parents_to(g, &parents, rhs_node.root())?;
+    if !is_inconsistent(g)? {
+        update_mt(g, rhs_root.self_())?;
+    }
+    if !is_inconsistent(g)? {
+        for parent in parents.parents().iter() {
+            propagate_up(g, parent.clone())?;
+        }
+        for e in &to_propagate_down {
+            propagate_down(g, e.clone())?;
+        }
+        lean_calls::lean::meta::tactic::grind::core::propagate_unit_const_funs(g, &lams1, &lams2)?;
+        propagate_pending(g, to_propagate_solvers)?;
+        if expr_is_true(rhs_node.root()) {
+            check_delayed_thm_insts(g, &to_propagate_down)?;
+        }
+    }
+    Ok(())
+}
+
+/// `addEqStep lhs rhs proof isHEq` (private): the classes of `lhs` and `rhs` merged (the smaller
+/// into the larger, interpreted values and constructors kept as roots), with the conflicts it
+/// reveals (`True = False`, distinct values, constructors).
+pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    let lhs_node = get_enode(g, &lhs)?;
+    let rhs_node = get_enode(g, &rhs)?;
+    if lhs_node.root().ptr_eq(rhs_node.root()) {
+        if is_tracing_enabled(g, CLS_DEBUG.get()) {
+            let (a, b) = (pp_ref(g, &lhs)?, pp_ref(g, &rhs)?);
+            trace_goal(g, CLS_DEBUG.get(), |_| {
+                Ok(m!(
+                    a.clone(),
+                    " and ",
+                    b.clone(),
+                    " are already in the same equivalence class"
+                ))
+            })?;
+        }
+        return Ok(());
+    }
+    if is_tracing_enabled(g, CLS_EQC.get()) {
+        let eq = if is_heq {
+            mk_h_eq(meta(g), lhs.clone(), rhs.clone())?
+        } else {
+            mk_eq(meta(g), lhs.clone(), rhs.clone())?
+        };
+        trace_goal(g, CLS_EQC.get(), |_| Ok(m!(eq.clone())))?;
+    }
+    let lhs_root = get_enode(g, lhs_node.root())?;
+    let rhs_root = get_enode(g, rhs_node.root())?;
+    let mut value_inconsistency = false;
+    let mut true_eq_false = false;
+    if lhs_root.interpreted() && rhs_root.interpreted() {
+        if expr_is_true(lhs_node.root()) || expr_is_true(rhs_node.root()) {
+            mark_as_inconsistent(g)?;
+            true_eq_false = true;
+        } else {
+            let has_heq = is_heq || lhs_root.heq_proofs() || rhs_root.heq_proofs();
+            if !has_heq
+                || has_same_type(meta(g), lhs_root.self_().clone(), rhs_root.self_().clone())?
+            {
+                value_inconsistency = true;
+            }
+        }
+    }
+    let swap = (lhs_root.interpreted() && !rhs_root.interpreted())
+        || (lhs_root.ctor() && !rhs_root.ctor())
+        || (lhs_root.size() > rhs_root.size() && !rhs_root.interpreted() && !rhs_root.ctor());
+    if swap {
+        add_eq_go(
+            g, &rhs, &lhs, &rhs_node, &lhs_node, &rhs_root, &lhs_root, true, &proof, is_heq,
+        )?;
+    } else {
+        add_eq_go(
+            g, &lhs, &rhs, &lhs_node, &rhs_node, &lhs_root, &rhs_root, false, &proof, is_heq,
+        )?;
+    }
+    if true_eq_false {
+        close_goal_with_true_eq_false(g)?;
+    }
+    if !is_inconsistent(g)? && lhs_root.ctor() && rhs_root.ctor() {
+        lean_calls::lean::meta::tactic::grind::ctor::propagate_ctor(
+            g,
+            lhs_root.self_().clone(),
+            rhs_root.self_().clone(),
+        )?;
+    }
+    if !is_inconsistent(g)? && value_inconsistency {
+        close_goal_with_values_eq(g, lhs_root.self_().clone(), rhs_root.self_().clone())?;
+    }
+    if is_tracing_enabled(g, CLS_DEBUG.get()) {
+        let goal = crate::handles::get_goal(g);
+        let st = lean_calls::lean::meta::tactic::grind::pp::pp_state(meta(g), &goal)?;
+        trace_goal(g, CLS_DEBUG.get(), |_| {
+            Ok(m!("after addEqStep, ", st.clone()))
+        })?;
+    }
+    lean_calls::lean::meta::tactic::grind::inv::grind_check_invariants(g, false)?;
+    Ok(())
+}
+
+/// `resetToProcess` (private).
+fn reset_to_process(g: &mut GoalM<'_>) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone().with_to_process(LArray::new());
+        goal.with_to_goal_state(gs)
+    });
+}
+
+/// `popToProcess?` (private): the last queued element.
+fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
+    let r = g.with_state(|goal| goal.to_goal_state().to_process().iter().last().cloned());
+    if r.is_some() {
+        g.state().update(|goal| {
+            let gs = goal.to_goal_state().clone();
+            let mut tp = gs.to_process().clone();
+            tp.make_mut().pop();
+            goal.with_to_goal_state(gs.with_to_process(tp))
+        });
+    }
+    r
+}
+
+/// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
+/// inconsistent.
+pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
+    loop {
+        if is_inconsistent(g)? {
+            reset_to_process(g);
+            return Ok(());
+        }
+        lean_calls::lean::core_m::check_system(core(g), LString::new("grind"))?;
+        let Some(next) = pop_to_process(g) else {
+            return Ok(());
+        };
+        match next.view() {
+            ToProcessElementView::Eq {
+                lhs,
+                rhs,
+                proof,
+                is_h_eq,
+            } => {
+                let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
+                add_eq_step(g, l, r, p, h)?;
+            }
+            ToProcessElementView::Fact {
+                prop,
+                proof,
+                generation,
+            } => {
+                let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
+                add_fact_step(g, p, q, gen_)?;
+            }
+            ToProcessElementView::PropagateUp { e } => {
+                let e = e.clone();
+                propagate_up(g, e)?;
+            }
+            ToProcessElementView::SolverEq {
+                solver_id,
+                lhs,
+                rhs,
+            } => {
+                let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                solvers_new_eq(g, &id, l, r)?;
+            }
+            ToProcessElementView::SolverDiseq {
+                solver_id,
+                lhs,
+                rhs,
+            } => {
+                let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
+                solvers_new_diseq(g, &id, l, r)?;
+            }
+            _ => return Ok(()),
+        }
+    }
+}
+
+/// `addEqCore lhs rhs proof isHEq` (private).
+pub fn add_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    add_eq_step(g, lhs, rhs, proof, is_heq)?;
+    process_to_do(g)
+}
+
+/// `storeFact fact` (private).
+fn store_fact(g: &mut GoalM<'_>, fact: Expr) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let facts = PersistentArray::<Expr>::cast_ref(gs.facts())
+            .clone()
+            .push(fact);
+        goal.with_to_goal_state(gs.with_facts(facts.into_obj()))
+    });
+}
+
+/// `addNewEq lhs rhs proof generation`.
+pub fn add_new_eq(
+    g: &mut GoalM<'_>,
+    lhs: Expr,
+    rhs: Expr,
+    proof: Expr,
+    generation: Nat,
+) -> Res<()> {
+    let eq = mk_eq(meta(g), lhs.clone(), rhs.clone())?;
+    store_fact(g, eq.clone());
+    grind_internalize(
+        g,
+        lhs.clone(),
+        generation.clone(),
+        LOption::some(eq.clone()),
+    )?;
+    grind_internalize(g, rhs.clone(), generation, LOption::some(eq))?;
+    add_eq_core(g, lhs, rhs, proof, false)
+}
+
+/// `addFactStep.goFact p isNeg`: a proposition equated with `True` or `False`.
+fn go_fact(g: &mut GoalM<'_>, p: Expr, is_neg: bool, proof: &Expr, generation: &Nat) -> Res<()> {
+    grind_internalize(g, p.clone(), generation.clone(), LOption::none())?;
+    if is_neg {
+        let f = get_false_expr(sym(g))?;
+        let h = mk_eq_false(meta(g), proof.clone())?;
+        add_eq_core(g, p, f, h, false)
+    } else {
+        let t = get_true_expr(sym(g))?;
+        let h = mk_eq_true(meta(g), proof.clone())?;
+        add_eq_core(g, p, t, h, false)
+    }
+}
+
+/// `addFactStep fact proof generation` (private): a fact stored and asserted, an (H)equality as
+/// a merge of its sides.
+pub fn add_fact_step(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<()> {
+    store_fact(g, fact.clone());
+    let f2 = fact.clone();
+    trace_goal(g, CLS_ASSERT.get(), |_| Ok(m!(f2.clone())))?;
+    let (h, a) = spine(&fact);
+    let (p, is_neg) = match app_of(&h, &a, NOT.get(), 1) {
+        Some([p]) => (p.clone(), true),
+        _ => (fact.clone(), false),
+    };
+    // `addFactStep.go p isNeg`
+    let (h, a) = spine(&p);
+    if let Some([alpha, lhs, rhs]) = app_of(&h, &a, EQ.get(), 3) {
+        let is_prop = matches!(alpha.view(), ExprView::Sort { u } if *u == Level::zero());
+        if is_prop {
+            return go_fact(g, p.clone(), is_neg, &proof, &generation);
+        }
+        let (lhs, rhs) = (lhs.clone(), rhs.clone());
+        return go_eq(g, p.clone(), lhs, rhs, is_neg, false, &proof, &generation);
+    }
+    if let Some([_, lhs, _, rhs]) = app_of(&h, &a, HEQ.get(), 4) {
+        let (lhs, rhs) = (lhs.clone(), rhs.clone());
+        return go_eq(g, p.clone(), lhs, rhs, is_neg, true, &proof, &generation);
+    }
+    go_fact(g, p, is_neg, &proof, &generation)
+}
+
+/// `addFactStep.goEq p lhs rhs isNeg isHEq`.
+#[allow(clippy::too_many_arguments)]
+fn go_eq(
+    g: &mut GoalM<'_>,
+    p: Expr,
+    lhs: Expr,
+    rhs: Expr,
+    is_neg: bool,
+    is_heq: bool,
+    proof: &Expr,
+    generation: &Nat,
+) -> Res<()> {
+    if is_neg {
+        grind_internalize(g, p.clone(), generation.clone(), LOption::none())?;
+        let f = get_false_expr(sym(g))?;
+        let h = mk_eq_false(meta(g), proof.clone())?;
+        return add_eq_core(g, p, f, h, false);
+    }
+    grind_internalize(g, lhs.clone(), generation.clone(), LOption::some(p.clone()))?;
+    grind_internalize(g, rhs.clone(), generation.clone(), LOption::some(p.clone()))?;
+    solvers_internalize(g, p, LOption::none())?;
+    add_eq_core(g, lhs, rhs, proof.clone(), is_heq)
+}
+
+/// `add fact proof generation`: a fact asserted after the queue is drained.
+pub fn add(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<()> {
+    if expr_is_true(&fact) {
+        return Ok(());
+    }
+    if is_inconsistent(g)? {
+        return Ok(());
+    }
+    process_to_do(g)?;
+    if is_inconsistent(g)? {
+        return Ok(());
+    }
+    add_fact_step(g, fact, proof, generation)
+}
+
+/// `addEq lhs rhs proof` (private).
+pub fn add_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
+    add_eq_core(g, lhs, rhs, proof, false)
+}
+
+/// `addHEq lhs rhs proof` (private).
+pub fn add_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
+    add_eq_core(g, lhs, rhs, proof, true)
+}
+
+/// `addHypothesis fvarId generation`.
+pub fn add_hypothesis(
+    g: &mut GoalM<'_>,
+    fvar_id: lean_types::lean::expr::FVarId,
+    generation: Nat,
+) -> Res<()> {
+    let ty = lean_calls::lean::meta::basic::get_type(meta(g), fvar_id.clone())?;
+    add(g, ty, Expr::fvar(fvar_id), generation)
+}
+
+/// `isCongruentCheck e₁ e₂` (Internalize.lean, private): congruent applications whose functions
+/// have the same type.
+fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
+    if crate::goal_types::use_fun_cc(g, e1)? {
+        let (mut x, mut y) = (e1.clone(), e2.clone());
+        loop {
+            let ExprView::App { r#fn: f, .. } = x.view() else {
+                return Ok(false);
+            };
+            let ExprView::App { r#fn: h, .. } = y.view() else {
+                return Ok(false);
+            };
+            let (f, h) = (f.clone(), h.clone());
+            if f.ptr_eq(&h) {
+                return Ok(true);
+            }
+            if has_same_type(meta(g), f.clone(), h.clone())? {
+                return Ok(true);
+            }
+            x = f;
+            y = h;
+        }
+    }
+    let app_fn = |e: &Expr| {
+        let mut f = e.clone();
+        while let ExprView::App { r#fn, .. } = f.view() {
+            let n = r#fn.clone();
+            f = n;
+        }
+        f
+    };
+    let (f, h) = (app_fn(e1), app_fn(e2));
+    if f.ptr_eq(&h) {
+        return Ok(true);
+    }
+    has_same_type(meta(g), f, h)
+}
+
+fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {
+    let (h, a) = spine(e);
+    app_of(&h, &a, EQ.get(), 3).map(|a| (a[1].clone(), a[2].clone()))
+}
+
+/// `addCongrTable e` (Internalize.lean): `e` entered in the congruence table, or the equality
+/// with the congruent term found there queued (the representative chosen so that a false
+/// equality stays apart).
+pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let Some(e2) = congr_table_find(g, &e) else {
+        congr_table_insert(g, &e);
+        return Ok(());
+    };
+    if matches!(e.view(), ExprView::App { .. }) && !is_congruent_check(g, &e, &e2)? {
+        crate::handles::report_issue(
+            g,
+            m!(
+                "found congruence between",
+                slean_core::rt::message::indent_expr(&e),
+                "\nand",
+                slean_core::rt::message::indent_expr(&e2),
+                "\nbut functions have different types"
+            ),
+        )?;
+        return Ok(());
+    }
+    let (a, b) = (e.clone(), e2.clone());
+    trace_goal(g, CLS_DEBUG_CONGR.get(), |_| {
+        Ok(m!(a.clone(), " = ", b.clone()))
+    })?;
+    // `addCongrTable.isEqCongrSymm`
+    let symm = match (eq_args(&e), eq_args(&e2)) {
+        (Some((a1, b1)), Some((a2, b2))) => {
+            let goal = crate::handles::get_goal(g);
+            crate::goal_types::goal_has_same_root(&goal, &a1, &b2)
+                && crate::goal_types::goal_has_same_root(&goal, &b1, &a2)
+        }
+        _ => false,
+    };
+    let proof = if symm {
+        lean_calls::lean::meta::tactic::grind::types::EQ_CONGR_SYMM_PLACEHOLDER_PROOF
+            .get()
+            .clone()
+    } else {
+        lean_calls::lean::meta::tactic::grind::types::CONGR_PLACEHOLDER_PROOF
+            .get()
+            .clone()
+    };
+    crate::goal_types::push_eq_heq(g, e.clone(), e2.clone(), proof)?;
+    // `addCongrTable.swapCgrRepr`
+    let swap = eq_args(&e).is_some()
+        && crate::goal_types::is_eq_false(g, &e)?
+        && !crate::goal_types::is_eq_false(g, &e2)?;
+    if swap {
+        congr_table_insert(g, &e);
+        let n2 = get_enode(g, &e2)?;
+        set_enode(g, e2, n2.with_congr(e.clone()))?;
+        let n = get_enode(g, &e)?;
+        set_enode(g, e.clone(), n.with_congr(e.clone()))?;
+    } else {
+        let n = get_enode(g, &e)?;
+        set_enode(g, e, n.with_congr(e2))?;
+    }
+    Ok(())
+}
+
+/// `isMorallyIff e` (Internalize.lean): an equality of propositions.
+pub fn is_morally_iff(e: &Expr) -> bool {
+    let (h, a) = spine(e);
+    match app_of(&h, &a, EQ.get(), 3) {
+        Some([alpha, _, _]) => matches!(alpha.view(), ExprView::Sort { u } if *u == Level::zero()),
+        _ => false,
+    }
+}
+
+/// `invertTrans`'s C entry signature.
+pub fn entry_invert_trans(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    invert_trans(g, &e)
+}
+
+/// `isMorallyIff`'s C entry signature.
+pub fn entry_is_morally_iff(e: Expr) -> bool {
+    is_morally_iff(&e)
+}

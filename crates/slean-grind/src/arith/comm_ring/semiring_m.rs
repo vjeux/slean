@@ -1,0 +1,88 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `SemiringM`'s semiring records and
+//! solver states, and the semiring of each term. `mkSVarCore` (generic) and
+//! `Expr.denoteAsRingExpr` (through the semiring's `MonadCanon`/function getters) stay Lean's.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use super::ring_m::{get_prime, modify_with};
+use crate::handles::{Res, report_issue, sym, throw_error};
+use lean_calls::lean::meta::sym::arith::types::get_arith_state;
+use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::get_semiring;
+use lean_containers::PersistentHashMapExt;
+use lean_obj::{Nat, Value};
+use lean_types::Option as LOption;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::arith::types::{CommRing, CommSemiring};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState;
+use lean_types::monad::{GoalM, SemiringM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+
+/// `getSemiringId`.
+pub fn get_semiring_id(m: &mut SemiringM<'_>) -> Res<Nat> {
+    Ok(m.ctx().semiring_id().clone())
+}
+
+/// `SemiringM.getCommSemiring`.
+pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
+    let s = get_arith_state(sym(m.inner_mut()))?;
+    let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
+    match s.semirings().get(i) {
+        Some(r) => Ok(r.clone()),
+        None => throw_error(
+            m.inner_mut(),
+            m!("`grind` internal error, invalid semiringId"),
+        ),
+    }
+}
+
+/// `SemiringM.getCommRing`: the ring of the semiring's envelope.
+pub fn get_comm_ring(m: &mut SemiringM<'_>) -> Res<CommRing> {
+    let s = get_arith_state(sym(m.inner_mut()))?;
+    let ring_id = get_comm_semiring(m)?.ring_id().clone();
+    match ring_id.to_small().and_then(|i| s.rings().get(i)) {
+        Some(r) => Ok(r.clone()),
+        None => throw_error(m.inner_mut(), m!("`grind` internal error, invalid ringId")),
+    }
+}
+
+/// `SemiringM.getSemiringState`.
+pub fn get_semiring_state(m: &mut SemiringM<'_>) -> Res<SemiringState> {
+    let s = get_prime(m.inner_mut())?;
+    Ok(get_semiring(&s, m.ctx().semiring_id()))
+}
+
+/// `getTermSemiringId? e`.
+pub fn get_term_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
+    let s = get_prime(g)?;
+    let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_semiring_id());
+    Ok(LOption::from_option(
+        map.find(&ExprPtr::mk(e.clone())).cloned(),
+    ))
+}
+
+/// `setTermSemiringId e`.
+pub fn set_term_semiring_id(m: &mut SemiringM<'_>, e: Expr) -> Res<()> {
+    let id = get_semiring_id(m)?;
+    if let Some(id2) = get_term_semiring_id_q(m.inner_mut(), &e)?.get().cloned() {
+        if id2 != id {
+            report_issue(
+                m.inner_mut(),
+                m!("expression in two different semirings", indent_expr(&e)),
+            )?;
+        }
+        return Ok(());
+    }
+    modify_with(m.inner_mut(), move |s| {
+        let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_semiring_id())
+            .clone()
+            .insert(ExprPtr::mk(e), id);
+        s.with_expr_to_semiring_id(map.into_obj())
+    });
+    Ok(())
+}

@@ -1,0 +1,229 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver terms of
+//! E-classes: `SolverExtension.markTerm` (a solver's representative recorded at the root, with the
+//! equalities and disequalities it implies queued), `getTerm`, `hasTermAtRoot`, and the
+//! disequality walk `forEachDiseq` behind it.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::goal_types::{
+    get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, set_enode,
+};
+use crate::handles::{Res, meta};
+use lean_obj::Nat;
+use lean_types::Option as LOption;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::grind::types::{
+    ENode, ParentSet, SolverExtension, SolverTerms, SolverTermsView, ToProcessElement,
+};
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    EQ = "Eq",
+}
+
+fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let tp = gs.to_process().clone().push(el);
+        goal.with_to_goal_state(gs.with_to_process(tp))
+    });
+}
+
+/// `withSolverTermsOf id lhs rhs k` (private): `k` on the solver's terms of the two classes.
+fn with_solver_terms_of(
+    g: &mut GoalM<'_>,
+    id: &Nat,
+    lhs: &Expr,
+    rhs: &Expr,
+    k: impl FnOnce(&mut GoalM<'_>, Expr, Expr) -> Res<()>,
+) -> Res<()> {
+    // `visitLhs`
+    let mut terms = get_root_enode(g, lhs)?.s_terms().clone();
+    let lhs_term = loop {
+        match terms.view() {
+            SolverTermsView::Next { solver_id, e, rest } => {
+                if solver_id == id {
+                    break e.clone();
+                }
+                if id < solver_id {
+                    return Ok(());
+                }
+                let r = rest.clone();
+                terms = r;
+            }
+            _ => return Ok(()),
+        }
+    };
+    // `visitRhs`
+    let mut terms = get_root_enode(g, rhs)?.s_terms().clone();
+    loop {
+        match terms.view() {
+            SolverTermsView::Next { solver_id, e, rest } => {
+                if solver_id == id {
+                    let e = e.clone();
+                    return k(g, lhs_term, e);
+                }
+                if id < solver_id {
+                    return Ok(());
+                }
+                let r = rest.clone();
+                terms = r;
+            }
+            _ => return Ok(()),
+        }
+    }
+}
+
+/// `pushSolverDiseqOf id lhs rhs` (private): the solver's disequality queued.
+pub fn push_solver_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
+    let id2 = id.clone();
+    with_solver_terms_of(g, id, lhs, rhs, move |g, l, r| {
+        push_to_process(g, ToProcessElement::solver_diseq(id2, l, r));
+        Ok(())
+    })
+}
+
+/// `forEachDiseq parents k`, specialized to `pushSolverDiseqOf id`: each parent `b = c` known
+/// false, until one whose sides are already equal.
+fn for_each_diseq_push(g: &mut GoalM<'_>, parents: &ParentSet, id: &Nat) -> Res<()> {
+    let elems: Vec<Expr> = parents.parents().iter().cloned().collect();
+    for parent in elems {
+        let (head, args) = spine(&parent);
+        let Some([_, b, c]) = app_of(&head, &args, EQ.get(), 3) else {
+            continue;
+        };
+        let (b, c) = (b.clone(), c.clone());
+        if is_eq_false(g, &parent)? {
+            if is_eqv(g, &b, &c)? {
+                return Ok(());
+            }
+            push_solver_diseq_of(g, id, &b, &c)?;
+        }
+    }
+    Ok(())
+}
+
+/// `SolverExtension.markTerm.go`: the solver's term inserted in the id-sorted list, an
+/// equality with the solver's existing term queued (unless heterogeneous); the list itself back
+/// when unchanged.
+fn mark_go(
+    g: &mut GoalM<'_>,
+    root: &ENode,
+    id: &Nat,
+    e: &Expr,
+    s_terms: &SolverTerms,
+) -> Res<SolverTerms> {
+    match s_terms.view() {
+        SolverTermsView::Next {
+            solver_id,
+            e: e2,
+            rest,
+        } => {
+            if solver_id == id {
+                if !root.heq_proofs() || has_same_type(meta(g), e.clone(), e2.clone())? {
+                    push_to_process(
+                        g,
+                        ToProcessElement::solver_eq(id.clone(), e.clone(), e2.clone()),
+                    );
+                }
+                return Ok(s_terms.clone());
+            }
+            if id < solver_id {
+                return Ok(SolverTerms::next(id.clone(), e.clone(), s_terms.clone()));
+            }
+            let (sid, e2, rest) = (solver_id.clone(), e2.clone(), rest.clone());
+            let new_rest = mark_go(g, root, id, e, &rest)?;
+            if new_rest.ptr_eq(&rest) {
+                return Ok(s_terms.clone());
+            }
+            Ok(SolverTerms::next(sid, e2, new_rest))
+        }
+        _ => Ok(SolverTerms::next(id.clone(), e.clone(), SolverTerms::nil())),
+    }
+}
+
+/// `SolverExtension.markTerm ext e`.
+pub fn solver_extension_mark_term(
+    g: &mut GoalM<'_>,
+    ext: &SolverExtension<lean_obj::Obj>,
+    e: Expr,
+) -> Res<()> {
+    let root = get_root_enode(g, &e)?;
+    let id = ext.id().clone();
+    let new_terms = mark_go(g, &root, &id, &e, root.s_terms())?;
+    if new_terms.ptr_eq(root.s_terms()) {
+        return Ok(());
+    }
+    let self_ = root.self_().clone();
+    set_enode(g, self_.clone(), root.clone().with_s_terms(new_terms))?;
+    let parents = get_parents(g, &self_)?;
+    for_each_diseq_push(g, &parents, &id)
+}
+
+/// `SolverExtension.getTerm ext e`.
+pub fn solver_extension_get_term(ext: &SolverExtension<lean_obj::Obj>, e: &ENode) -> LOption<Expr> {
+    let id = ext.id();
+    let mut t = e.s_terms();
+    loop {
+        match t.view() {
+            SolverTermsView::Next { solver_id, e, rest } => {
+                if solver_id == id {
+                    return LOption::some(e.clone());
+                }
+                t = rest;
+            }
+            _ => return LOption::none(),
+        }
+    }
+}
+
+/// `SolverExtension.hasTermAtRoot ext e`.
+pub fn solver_extension_has_term_at_root(
+    g: &mut GoalM<'_>,
+    ext: &SolverExtension<lean_obj::Obj>,
+    e: &Expr,
+) -> Res<bool> {
+    let root = get_root_enode(g, e)?;
+    let id = ext.id();
+    let mut t = root.s_terms();
+    loop {
+        match t.view() {
+            SolverTermsView::Next {
+                solver_id, rest, ..
+            } => {
+                if solver_id == id {
+                    return Ok(true);
+                }
+                t = rest;
+            }
+            _ => return Ok(false),
+        }
+    }
+}
+
+/// `isSameSolverTerms a b`: pointer equality.
+pub fn is_same_solver_terms(a: &SolverTerms, b: &SolverTerms) -> bool {
+    a.ptr_eq(b)
+}
+
+/// `SolverExtension.markTerm`'s C entry signature.
+pub fn entry_mark_term(g: &mut GoalM<'_>, ext: SolverExtension<lean_obj::Obj>, e: Expr) -> Res<()> {
+    solver_extension_mark_term(g, &ext, e)
+}
+
+/// `SolverExtension.hasTermAtRoot`'s C entry signature.
+pub fn entry_has_term_at_root(
+    g: &mut GoalM<'_>,
+    ext: &SolverExtension<lean_obj::Obj>,
+    e: Expr,
+) -> Res<bool> {
+    solver_extension_has_term_at_root(g, ext, &e)
+}
+
+/// `pushSolverDiseqOf`'s C entry signature.
+pub fn entry_push_solver_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
+    push_solver_diseq_of(g, &id, &lhs, &rhs)
+}

@@ -1,0 +1,127 @@
+//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommRingM.lean` and
+//! `NonCommSemiringM.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part:
+//! the non-commutative (semi)rings' records and solver states, and the (semi)ring of each term.
+//! The type-class instances stay Lean's.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use super::ring_m::{get_prime, modify_with};
+use crate::handles::{Res, report_issue, sym, throw_error};
+use lean_calls::lean::meta::sym::arith::types::get_arith_state;
+use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::{
+    get_nc_ring, get_nc_semiring,
+};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::{Nat, Value};
+use lean_types::Option as LOption;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::arith::types::{Ring, Semiring};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{RingState, SemiringState};
+use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+
+/// `NonCommRingM.getRing`.
+pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
+    let s = get_arith_state(sym(m.inner_mut()))?;
+    let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+    match s.nc_rings().get(i) {
+        Some(r) => Ok(r.clone()),
+        None => throw_error(m.inner_mut(), m!("`grind` internal error, invalid ringId")),
+    }
+}
+
+/// `NonCommRingM.getRingState`.
+pub fn nc_get_ring_state(m: &mut NonCommRingM<'_>) -> Res<RingState> {
+    let s = get_prime(m.inner_mut())?;
+    Ok(get_nc_ring(&s, m.ctx().ring_id()))
+}
+
+/// `getTermNonCommRingId? e`.
+pub fn get_term_non_comm_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
+    let s = get_prime(g)?;
+    let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_ring_id());
+    Ok(LOption::from_option(
+        map.find(&ExprPtr::mk(e.clone())).cloned(),
+    ))
+}
+
+/// `setTermNonCommRingId e`.
+pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
+    let id = m.ctx().ring_id().clone();
+    if let Some(id2) = get_term_non_comm_ring_id_q(m.inner_mut(), &e)?
+        .get()
+        .cloned()
+    {
+        if id2 != id {
+            report_issue(
+                m.inner_mut(),
+                m!("expression in two different rings", indent_expr(&e)),
+            )?;
+        }
+        return Ok(());
+    }
+    modify_with(m.inner_mut(), move |s| {
+        let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_ring_id())
+            .clone()
+            .insert(ExprPtr::mk(e), id);
+        s.with_expr_to_nc_ring_id(map.into_obj())
+    });
+    Ok(())
+}
+
+/// `NonCommSemiringM.getSemiring`.
+pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
+    let s = get_arith_state(sym(m.inner_mut()))?;
+    let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
+    match s.nc_semirings().get(i) {
+        Some(r) => Ok(r.clone()),
+        None => throw_error(
+            m.inner_mut(),
+            m!("`grind` internal error, invalid semiringId"),
+        ),
+    }
+}
+
+/// `NonCommSemiringM.getSemiringState`.
+pub fn nc_get_semiring_state(m: &mut NonCommSemiringM<'_>) -> Res<SemiringState> {
+    let s = get_prime(m.inner_mut())?;
+    Ok(get_nc_semiring(&s, m.ctx().semiring_id()))
+}
+
+/// `getTermNonCommSemiringId? e`.
+pub fn get_term_non_comm_semiring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
+    let s = get_prime(g)?;
+    let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_semiring_id());
+    Ok(LOption::from_option(
+        map.find(&ExprPtr::mk(e.clone())).cloned(),
+    ))
+}
+
+/// `setTermNonCommSemiringId e`.
+pub fn set_term_non_comm_semiring_id(m: &mut NonCommSemiringM<'_>, e: Expr) -> Res<()> {
+    let id = m.ctx().semiring_id().clone();
+    if let Some(id2) = get_term_non_comm_semiring_id_q(m.inner_mut(), &e)?
+        .get()
+        .cloned()
+    {
+        if id2 != id {
+            report_issue(
+                m.inner_mut(),
+                m!("expression in two different semirings", indent_expr(&e)),
+            )?;
+        }
+        return Ok(());
+    }
+    modify_with(m.inner_mut(), move |s| {
+        let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_nc_semiring_id())
+            .clone()
+            .insert(ExprPtr::mk(e), id);
+        s.with_expr_to_nc_semiring_id(map.into_obj())
+    });
+    Ok(())
+}

@@ -1,0 +1,213 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the ring solver's step and degree
+//! limits, `RingM`'s ring records and solver states, and the ring of each term. The generic
+//! helpers (`nonzeroChar?`, `mkVarCore`, …), `getNext?` (the queue's order is a Lean instance)
+//! and `getOne` (its update goes through `MonadRing`) stay Lean's.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use crate::handles::{Res, config, report_issue, sym, throw_error};
+use lean_calls::lean::meta::sym::arith::poly::degree as poly_degree;
+use lean_calls::lean::meta::sym::arith::types::get_arith_state;
+use lean_calls::lean::meta::sym::canon::sym_canon;
+use lean_calls::lean::meta::sym::sym_m::share_common;
+use lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::{RING_EXT, get_ring};
+use lean_containers::{PersistentHashMapExt, TreeSetExt};
+use lean_obj::{LArray, Nat, Value};
+use lean_types::init::grind::ring::comm_solver::Poly;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::arith::types::CommRing;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{CommRingState, State};
+use lean_types::monad::{GoalM, RingM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_core::m;
+use slean_core::rt::message::{indent_expr, of_text};
+use slean_sym::name;
+
+name! {
+    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat",
+    OF_NAT_OF_NAT = "OfNat.ofNat",
+}
+
+fn ext_id() -> usize {
+    RING_EXT.get().id().to_small().unwrap_or(usize::MAX)
+}
+
+/// `get'`: the ring solver's state in the goal.
+pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
+    let id = ext_id();
+    let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
+    match s {
+        Some(s) => Ok(State::from_obj(s)),
+        None => {
+            crate::handles::panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds")
+        }
+    }
+}
+
+/// `modify' f`.
+pub fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
+    let id = ext_id();
+    g.state().update(|goal| {
+        let gs = goal.to_goal_state().clone();
+        let mut states = gs.sstates().clone();
+        let gs = gs.with_sstates(LArray::new());
+        {
+            let mut m = states.make_mut();
+            let s = State::from_obj(m.take(id));
+            m.set(id, f(s).into_obj());
+        }
+        goal.with_to_goal_state(gs.with_sstates(states))
+    });
+}
+
+/// `checkMaxSteps`: the solver ran out of its `ringSteps`.
+pub fn check_max_steps(g: &mut GoalM<'_>) -> Res<bool> {
+    let steps = get_prime(g)?.steps().clone();
+    Ok(steps >= *config(g).ring_steps())
+}
+
+/// `checkMaxDegree p`: `p` reached `ringMaxDegree`, reported once per goal.
+pub fn check_max_degree(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
+    let d = poly_degree(p);
+    if d < *config(g).ring_max_degree() {
+        return Ok(false);
+    }
+    if !get_prime(g)?.reported_max_degree_issue() {
+        modify_with(g, |s| s.with_reported_max_degree_issue(true));
+        let ds = d.to_string();
+        report_issue(
+            g,
+            m!(
+                "ring polynomial degree ",
+                of_text(&ds),
+                " exceeds threshold `(ringMaxDegree := ",
+                of_text(&ds),
+                ")`"
+            ),
+        )?;
+    }
+    Ok(true)
+}
+
+/// `incSteps n`.
+pub fn inc_steps(g: &mut GoalM<'_>, n: Nat) -> Res<()> {
+    modify_with(g, move |s| {
+        let k = s.steps().add(&n);
+        s.with_steps(k)
+    });
+    Ok(())
+}
+
+/// `getRingId`.
+pub fn get_ring_id(m: &mut RingM<'_>) -> Res<Nat> {
+    Ok(m.ctx().ring_id().clone())
+}
+
+/// `RingM.getCommRing`: the ring's record in the arithmetic state.
+pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
+    let s = get_arith_state(sym(m.inner_mut()))?;
+    let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+    match s.rings().get(i) {
+        Some(r) => Ok(r.clone()),
+        None => throw_error(m.inner_mut(), m!("`grind` internal error, invalid ringId")),
+    }
+}
+
+/// `RingM.getCommRingState`: the ring's solver state (empty before first use).
+pub fn get_comm_ring_state(m: &mut RingM<'_>) -> Res<CommRingState> {
+    let s = get_prime(m.inner_mut())?;
+    Ok(get_ring(&s, m.ctx().ring_id()))
+}
+
+/// `checkCoeffDvd`.
+pub fn check_coeff_dvd(m: &mut RingM<'_>) -> Res<bool> {
+    Ok(m.ctx().check_coeff_dvd())
+}
+
+/// `getTermRingId? e`.
+pub fn get_term_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
+    let s = get_prime(g)?;
+    let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_ring_id());
+    Ok(LOption::from_option(
+        map.find(&ExprPtr::mk(e.clone())).cloned(),
+    ))
+}
+
+/// `noZeroDivisorsInst?`.
+pub fn no_zero_divisors_inst_q(m: &mut RingM<'_>) -> Res<LOption<Expr>> {
+    Ok(get_comm_ring(m)?.no_zero_div_inst_q().clone())
+}
+
+/// `noZeroDivisors`.
+pub fn no_zero_divisors(m: &mut RingM<'_>) -> Res<bool> {
+    Ok(get_comm_ring(m)?.no_zero_div_inst_q().get().is_some())
+}
+
+/// `hasChar`.
+pub fn has_char(m: &mut RingM<'_>) -> Res<bool> {
+    Ok(get_comm_ring(m)?.to_ring().char_inst_q().get().is_some())
+}
+
+/// `getCharInst`.
+pub fn get_char_inst(m: &mut RingM<'_>) -> Res<Prod<Expr, Nat>> {
+    let r = get_comm_ring(m)?;
+    match r.to_ring().char_inst_q().get() {
+        Some(c) => Ok(c.clone()),
+        None => throw_error(
+            m.inner_mut(),
+            m!("`grind` internal error, ring does not have a characteristic"),
+        ),
+    }
+}
+
+/// `isField`.
+pub fn is_field(m: &mut RingM<'_>) -> Res<bool> {
+    Ok(get_comm_ring(m)?.field_inst_q().get().is_some())
+}
+
+/// `isQueueEmpty`.
+pub fn is_queue_empty(m: &mut RingM<'_>) -> Res<bool> {
+    Ok(TreeSetExt::is_empty(get_comm_ring_state(m)?.queue()))
+}
+
+/// `setTermRingId e`.
+pub fn set_term_ring_id(m: &mut RingM<'_>, e: Expr) -> Res<()> {
+    let id = get_ring_id(m)?;
+    if let Some(id2) = get_term_ring_id_q(m.inner_mut(), &e)?.get().cloned() {
+        if id2 != id {
+            report_issue(
+                m.inner_mut(),
+                m!("expression in two different rings", indent_expr(&e)),
+            )?;
+        }
+        return Ok(());
+    }
+    modify_with(m.inner_mut(), move |s| {
+        let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_ring_id())
+            .clone()
+            .insert(ExprPtr::mk(e), id);
+        s.with_expr_to_ring_id(map.into_obj())
+    });
+    Ok(())
+}
+
+/// `mkOne u type semiringInst` (private): the canonical `OfNat.ofNat 1`.
+pub fn mk_one(m: &mut RingM<'_>, u: Level, ty: Expr, semiring_inst: Expr) -> Res<Expr> {
+    let n = lean_calls::lean::expr::mk_raw_nat_lit(Nat::small(1));
+    let us = || List::from_vec(vec![u.clone()]);
+    let of_nat_inst = [ty.clone(), semiring_inst, n.clone()].into_iter().fold(
+        Expr::r#const(SEMIRING_OF_NAT.get().clone(), us()),
+        Expr::app,
+    );
+    let e = [ty, n, of_nat_inst]
+        .into_iter()
+        .fold(Expr::r#const(OF_NAT_OF_NAT.get().clone(), us()), Expr::app);
+    let e = sym_canon(sym(m.inner_mut()), e)?;
+    share_common(sym(m.inner_mut()), e)
+}

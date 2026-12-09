@@ -231,7 +231,11 @@ pub fn assign_terms(
 /// `toRatValue? a` (private): the value of a numeral (`0`, `1`, literals, negation and division
 /// of numerals).
 fn to_rat_value(a: &Expr) -> Option<Rat> {
-    let (head, args) = spine(a);
+    // `isAppOfArity` and `getArg!`: the spine as it is, no `cleanupAnnotations`.
+    let (head, args) = {
+        use slean_core::rt::views::ExprExt;
+        (a.get_app_fn().clone(), a.get_app_args())
+    };
     if app_of(&head, &args, ZERO.get(), 2).is_some() {
         return Some(rat::of_int(Int::from_i64(0)));
     }

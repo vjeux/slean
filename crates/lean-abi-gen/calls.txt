@@ -465,3 +465,10 @@ Lean.Elab.App
 Lean.Attributes
 Lean.Elab.Util
 Lean.Elab.BuiltinTerm
+Lean.Meta.Sym.Arith.Poly
+Lean.Meta.Tactic.Grind.Arith.Simproc
+Lean.Meta.Tactic.Grind.Ctor
+Lean.Meta.Tactic.Grind.Beta
+Lean.Meta.Tactic.Grind.Inv
+Lean.Meta.Tactic.Grind.PP
+Lean.Meta.Tactic.Grind.Core
