@@ -1064,3 +1064,38 @@ pub mod ext_entries3 {
         super::add_parser_category(env, &cat_name, &decl_name, behavior)
     }
 }
+
+/// Port entries of `Lean.Parser.Extension`'s category and token-table helpers, with abi-gen's
+/// signatures.
+pub mod ext_entries4 {
+    use super::*;
+
+    /// `throwParserCategoryAlreadyDefined` (private).
+    pub fn throw_parser_category_already_defined(cat_name: Name) -> Obj {
+        error::<Obj>(category_already_defined(&cat_name)).into_obj()
+    }
+    /// `throwUnknownParserCategory`.
+    pub fn throw_unknown_parser_category(cat_name: Name) -> Obj {
+        error::<Obj>(unknown_category(&cat_name)).into_obj()
+    }
+    /// `addParserCategoryCore` (private).
+    pub fn add_parser_category_core(
+        categories: ParserCategories,
+        cat_name: Name,
+        initial: ParserCategory,
+    ) -> Except<LString, ParserCategories> {
+        super::add_parser_category_core(categories, cat_name, initial)
+    }
+    /// `addTokenConfig` (private).
+    pub fn add_token_config(tokens: Trie<LString>, tk: LString) -> Except<LString, Trie<LString>> {
+        super::add_token_config(tokens, &tk)
+    }
+    /// `addTrailingParserAux` (private).
+    pub fn add_trailing_parser_aux(
+        tables: PrattParsingTables,
+        p: Parser,
+        prio: Nat,
+    ) -> PrattParsingTables {
+        super::add_trailing_parser_aux(tables, &p, &prio)
+    }
+}
