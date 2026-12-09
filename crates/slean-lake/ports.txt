@@ -76,3 +76,5 @@ Lake.PartialBuildKey.mk = build::key::partial_mk
 # pending (batch off until the landing gate): Lake.BuildKey.toSimpleString = build::key::to_simple_string
 # pending (batch off until the landing gate): Lake.PartialBuildKey.toString = build::key::partial_to_string
 # pending (batch off until the landing gate): Lake.PartialBuildKey.parse = build::key::parse
+# pending (batch off until the landing gate): Lake.instMonadErrorOfMonadLift = util::error::inst_monad_error_of_monad_lift
+# pending (batch off until the landing gate): Lake.instMonadExitOfMonadLift = util::exit::inst_monad_exit_of_monad_lift
