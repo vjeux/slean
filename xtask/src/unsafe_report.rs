@@ -256,7 +256,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("lean-abi-gen", 26),
     // Porting crates (SAFETY.md day 2-3: each migrates until forbid(unsafe_code) compiles).
     ("slean-core", 119),
-    ("slean-grind", 20),
+    ("slean-grind", 3),
     ("slean-lake", 362),
     ("slean-meta", 324),
     ("slean-sym", 33),

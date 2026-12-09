@@ -6,6 +6,7 @@ pub mod inv;
 pub mod le_cnstr;
 pub mod nat;
 pub mod norm;
+pub mod proof;
 pub mod reorder_vars;
 pub mod search;
 pub mod search_m;

@@ -27,7 +27,6 @@ pub mod injection;
 
 pub mod mark_accessible;
 pub mod mark_nested_subsingletons;
-pub mod monad;
 pub mod order;
 pub mod proj;
 pub mod proof;
@@ -45,7 +44,6 @@ pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
 
     v.extend(ac::seq::entry_points());
-    v.extend(arith::main::entry_points());
     v
 }
 
