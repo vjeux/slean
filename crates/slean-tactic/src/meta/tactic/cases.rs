@@ -144,7 +144,7 @@ fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 }
 
 /// `matchConstInduct f`: the inductive and universe levels of a constant head `f`.
-fn match_const_induct(
+pub(crate) fn match_const_induct(
     m: &mut MetaM<'_>,
     f: &Expr,
 ) -> MetaResult<Option<(InductiveVal, List<Level>)>> {

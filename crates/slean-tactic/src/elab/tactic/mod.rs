@@ -16,5 +16,6 @@ pub mod repeat;
 pub mod rewrite;
 pub mod rfl;
 pub mod show;
+pub mod split;
 pub mod symm;
 pub mod unfold;

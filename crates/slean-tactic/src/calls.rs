@@ -1273,3 +1273,25 @@ pub fn occurs_check(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult
         lean_calls::lean::util::occurs_check::occurs_check(monad, mctx, mvar_id.clone(), e.clone());
     Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
 }
+
+/// `e.hasLooseBVar i`.
+pub fn has_loose_bvar(e: &Expr, i: usize) -> bool {
+    lean_calls::lean::expr::has_loose_b_var(e, &Nat::small(i))
+}
+
+/// `forallMetaTelescope e` (natural metavariables).
+pub fn forall_meta_telescope(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> MetaResult<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
+    Ok(telescope(meta_basic::forall_meta_telescope(
+        m,
+        e,
+        MetavarKind::Natural as u8,
+    )?))
+}
+
+/// `info.toConstantVal.name` for a constructor.
+pub fn ctor_val_name(c: &lean_types::lean::declaration::ConstructorVal) -> Name {
+    c.view().to_constant_val.view().name.clone()
+}

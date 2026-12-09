@@ -14,6 +14,8 @@ pub mod discr_tree;
 pub mod expr_def_eq;
 pub mod fun_info;
 pub mod get_unfoldable_const;
+pub mod has_assignable_m_var;
+pub mod has_not_bit;
 pub mod infer_type;
 pub mod injective;
 pub mod instances;

@@ -231,3 +231,10 @@ Lean.Meta.Tactic.Grind.Arith.Cutsat.Search
 Lean.Util.OccursCheck
 Lean.Elab.Tactic.Rewrite
 Lean.DocString.Syntax
+Lean.Elab.Tactic.Split
+Lean.Util.FindExpr
+Lean.Meta.HasAssignableMVar
+Lean.Meta.Tactic.Simp.Rewrite
+Lean.Meta.Tactic.Assumption
+Lean.Meta.HasNotBit
+Lean.Meta.Tactic.FVarSubst
