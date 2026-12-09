@@ -925,3 +925,142 @@ pub mod ext_entries {
         ))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Part 3: input contexts, `runParserCategory` and `addParserCategory` (lines 356-500)
+
+use lean_types::init::prelude::PosRaw;
+use lean_types::lean::data::position::FileMapApi;
+
+/// `String.crlfToLf text`: every `\r\n` becomes `\n`.
+pub fn crlf_to_lf(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+/// `mkInputContext input fileName normalizeLineEndings endPos`.
+pub fn mk_input_context(
+    input: &LString,
+    file_name: &LString,
+    normalize: bool,
+    end_pos: &PosRaw,
+) -> InputContext {
+    use lean_calls::lean::data::position as pos;
+    let text = pos::of_string(input.clone());
+    let (text, end) = if normalize {
+        let end_pos2 = pos::to_position(text.clone(), end_pos);
+        let text = pos::of_string(LString::new(&crlf_to_lf(text.source().as_str())));
+        let end = pos::of_position(&text, end_pos2);
+        (text, end)
+    } else {
+        (text, end_pos.clone())
+    };
+    let source = text.source().clone();
+    let raw_end = super::types::pos(source.as_str().len());
+    if super::types::pos_usize(&end) <= source.as_str().len() {
+        InputContext::mk(source, file_name.clone(), text, end)
+    } else {
+        InputContext::mk(source, file_name.clone(), text, raw_end)
+    }
+}
+
+/// `runParserCategory env catName input fileName`.
+pub fn run_parser_category(
+    env: &LeanEnvironment,
+    cat_name: &Name,
+    input: &LString,
+    file_name: &LString,
+) -> Except<LString, Syntax> {
+    let ictx = mk_input_context(
+        input,
+        file_name,
+        true,
+        &super::types::pos(input.as_str().len()),
+    );
+    let pmctx = ParserModuleContext::mk(
+        env.clone(),
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        Name::anonymous(),
+        List::nil(),
+    );
+    let cc = CacheableParserContext::mk(
+        Nat::small(0),
+        Nat::small(0),
+        false,
+        LOption::none(),
+        lean_obj::LArray::new(),
+    );
+    let c = ParserContext::mk(ParserContextCore::mk(
+        ictx.clone(),
+        pmctx,
+        cc,
+        get_token_table(env),
+    ));
+    let s = mk_parser_state(input);
+    let s = b::whitespace(&c, s);
+    let s = if super::types::has_error(&s) {
+        s
+    } else {
+        category_parser_fn_impl(cat_name, &c, s)
+    };
+    if !super::types::all_errors(&s).is_empty() {
+        Except::error(super::types::to_error_msg(&ictx, &s))
+    } else if super::types::input_at_end(&ictx, super::types::state_pos(&s)) {
+        Except::ok(super::types::stack_back(s.stx_stack()))
+    } else {
+        let s = super::types::mk_error(s, "end of input");
+        Except::error(super::types::to_error_msg(&ictx, &s))
+    }
+}
+
+/// `addParserCategory env catName declName behavior`.
+pub fn add_parser_category(
+    env: LeanEnvironment,
+    cat_name: &Name,
+    decl_name: &Name,
+    behavior: LeadingIdentBehavior,
+) -> Except<LString, LeanEnvironment> {
+    use lean_types::lean::parser::extension::EntryApi;
+    if is_parser_category(&env, cat_name) {
+        return error(category_already_defined(cat_name));
+    }
+    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+        .get()
+        .clone();
+    let entry = Entry::category(cat_name.clone(), decl_name.clone(), behavior);
+    Except::ok(lean_calls::lean::scoped_env_extension::add_entry(
+        ext, env, entry,
+    ))
+}
+
+/// Port entries of part 3, with abi-gen's signatures.
+pub mod ext_entries3 {
+    use super::*;
+
+    /// `mkInputContext` (its proof argument is erased by the export glue).
+    pub fn mk_input_context(
+        input: LString,
+        file_name: LString,
+        normalize: bool,
+        end_pos: PosRaw,
+    ) -> InputContext {
+        super::mk_input_context(&input, &file_name, normalize, &end_pos)
+    }
+    /// `runParserCategory`.
+    pub fn run_parser_category(
+        env: LeanEnvironment,
+        cat_name: Name,
+        input: LString,
+        file_name: LString,
+    ) -> Except<LString, Syntax> {
+        super::run_parser_category(&env, &cat_name, &input, &file_name)
+    }
+    /// `addParserCategory`.
+    pub fn add_parser_category(
+        env: LeanEnvironment,
+        cat_name: Name,
+        decl_name: Name,
+        behavior: LeadingIdentBehavior,
+    ) -> Except<LString, LeanEnvironment> {
+        super::add_parser_category(env, &cat_name, &decl_name, behavior)
+    }
+}
