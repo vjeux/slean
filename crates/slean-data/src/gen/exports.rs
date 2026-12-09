@@ -4,6 +4,34 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_data_array = "Lean.Data.Array";
+    initializers runtime_initialize_Lean_Data_Array, meta_initialize_Lean_Data_Array, initialize_Lean_Data_Array;
+    imports [
+        Init_Data_Stream: runtime_initialize_Init_Data_Stream, initialize_Init_Data_Stream;
+        Init_Data_Range_Polymorphic_Nat: runtime_initialize_Init_Data_Range_Polymorphic_Nat, initialize_Init_Data_Range_Polymorphic_Nat;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Stream, runtime_initialize_Init_Data_Range_Polymorphic_Nat, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    forward [
+        l_Lean_Array_filterPairsM(O, O, O, O, O) -> O; // Lean.Array.filterPairsM def (Erased, Object, Erased, Object, TObject) : TObject
+        l_Lean_Array_filterPairsM___redArg(O, O, O) -> O; // Lean.Array.filterPairsM._redArg def (Object, Object, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Array.mask" = crate::data::array::mask {
+        fn l_Lean_Array_mask(x0: _ O, x1: &lean_obj::LArray<lean_types::Boxed<bool>>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Array_mask___boxed;
+        red_arg l_Lean_Array_mask___redArg(x1 borrowed, x2) boxed l_Lean_Array_mask___redArg___boxed;
+    }
+    port "Lean.Array.zipMasked" = crate::data::array::zip_masked {
+        fn l_Lean_Array_zipMasked(x0: _ O, x1: &lean_obj::LArray<lean_types::Boxed<bool>>, x2: &lean_obj::LArray<lean_obj::Obj>, x3: &lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_Array_zipMasked___boxed;
+        red_arg l_Lean_Array_zipMasked___redArg(x1 borrowed, x2 borrowed, x3 borrowed) boxed l_Lean_Array_zipMasked___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_data_assoclist = "Lean.Data.AssocList";
     initializers runtime_initialize_Lean_Data_AssocList, meta_initialize_Lean_Data_AssocList, initialize_Lean_Data_AssocList;
     imports [
@@ -168,6 +196,75 @@ lean_obj::export! {
     port "Lean.Std.Format.getUnicode" = crate::data::options::format_get_unicode {
         fn l_Lean_Std_Format_getUnicode(x0: &lean_types::lean::data::options::Options) -> bool;
         boxed l_Lean_Std_Format_getUnicode___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_data_fuzzymatching = "Lean.Data.FuzzyMatching";
+    initializers runtime_initialize_Lean_Data_FuzzyMatching, meta_initialize_Lean_Data_FuzzyMatching, initialize_Lean_Data_FuzzyMatching;
+    imports [
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+        Init_Data_Range_Polymorphic_Nat: runtime_initialize_Init_Data_Range_Polymorphic_Nat, initialize_Init_Data_Range_Polymorphic_Nat;
+        Init_Data_OfScientific: runtime_initialize_Init_Data_OfScientific, initialize_Init_Data_OfScientific;
+        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe;
+        Init_Data_Range: runtime_initialize_Init_Data_Range, initialize_Init_Data_Range;
+        Lean_Server_Completion_CompletionUtils: runtime_initialize_Lean_Server_Completion_CompletionUtils, initialize_Lean_Server_Completion_CompletionUtils;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_Range_Polymorphic_Nat, runtime_initialize_Init_Data_OfScientific, runtime_initialize_Init_Data_Option_Coe, runtime_initialize_Init_Data_Range, runtime_initialize_Lean_Server_Completion_CompletionUtils] meta [];
+    forward [
+        l_Lean_FuzzyMatching_CharRole_ctorElim(O, O, u8, O, O) -> O; // Lean.FuzzyMatching.CharRole.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.FuzzyMatching.CharRole.ctorElim (boxed)
+        l_Lean_FuzzyMatching_CharRole_ctorElim___redArg(O) -> O; // Lean.FuzzyMatching.CharRole.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_ctorElim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharRole.ctorElim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharRole_head_elim(O, u8, O, O) -> O; // Lean.FuzzyMatching.CharRole.head.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_head_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharRole.head.elim (boxed)
+        l_Lean_FuzzyMatching_CharRole_head_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharRole.head.elim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_head_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharRole.head.elim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharRole_separator_elim(O, u8, O, O) -> O; // Lean.FuzzyMatching.CharRole.separator.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_separator_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharRole.separator.elim (boxed)
+        l_Lean_FuzzyMatching_CharRole_separator_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharRole.separator.elim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_separator_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharRole.separator.elim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharRole_tail_elim(O, u8, O, O) -> O; // Lean.FuzzyMatching.CharRole.tail.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_tail_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharRole.tail.elim (boxed)
+        l_Lean_FuzzyMatching_CharRole_tail_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharRole.tail.elim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharRole_tail_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharRole.tail.elim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharType_ctorElim(O, O, u8, O, O) -> O; // Lean.FuzzyMatching.CharType.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.FuzzyMatching.CharType.ctorElim (boxed)
+        l_Lean_FuzzyMatching_CharType_ctorElim___redArg(O) -> O; // Lean.FuzzyMatching.CharType.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_ctorElim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharType.ctorElim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharType_lower_elim(O, u8, O, O) -> O; // Lean.FuzzyMatching.CharType.lower.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_lower_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharType.lower.elim (boxed)
+        l_Lean_FuzzyMatching_CharType_lower_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharType.lower.elim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_lower_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharType.lower.elim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharType_separator_elim(O, u8, O, O) -> O; // Lean.FuzzyMatching.CharType.separator.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_separator_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharType.separator.elim (boxed)
+        l_Lean_FuzzyMatching_CharType_separator_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharType.separator.elim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_separator_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharType.separator.elim._redArg (boxed)
+        l_Lean_FuzzyMatching_CharType_upper_elim(O, u8, O, O) -> O; // Lean.FuzzyMatching.CharType.upper.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_upper_elim___boxed(O, O, O, O) -> O; // Lean.FuzzyMatching.CharType.upper.elim (boxed)
+        l_Lean_FuzzyMatching_CharType_upper_elim___redArg(O) -> O; // Lean.FuzzyMatching.CharType.upper.elim._redArg def (@& TObject) : TObject
+        l_Lean_FuzzyMatching_CharType_upper_elim___redArg___boxed(O) -> O; // Lean.FuzzyMatching.CharType.upper.elim._redArg (boxed)
+        l_Lean_FuzzyMatching_charRole(O, u8, O) -> u8; // Lean.FuzzyMatching.charRole def (@& TObject, UInt8, @& TObject) : UInt8
+        l_Lean_FuzzyMatching_charRole___boxed(O, O, O) -> O; // Lean.FuzzyMatching.charRole (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_FuzzyMatching_fuzzyMatchScore_x3f___closed__3___boxed__const__1];
+    scalar_globals [l_Lean_FuzzyMatching_instInhabitedCharRole: u8, l_Lean_FuzzyMatching_instInhabitedCharRole_default: u8, l_Lean_FuzzyMatching_instInhabitedScore_default: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_awful: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16];
+    port "Lean.FuzzyMatching.charType" = crate::data::fuzzy_matching::char_type {
+        fn l_Lean_FuzzyMatching_charType(x0: char) -> u8 as lean_types::lean::data::fuzzy_matching::CharType;
+        boxed l_Lean_FuzzyMatching_charType___boxed;
+    }
+    port "Lean.FuzzyMatching.fuzzyMatchScore?" = crate::data::fuzzy_matching::fuzzy_match_score_q {
+        fn l_Lean_FuzzyMatching_fuzzyMatchScore_x3f(x0: &lean_obj::LString, x1: &lean_obj::LString) -> lean_types::Option<lean_types::Boxed<f64>>;
+        boxed l_Lean_FuzzyMatching_fuzzyMatchScore_x3f___boxed;
+    }
+    port "Lean.FuzzyMatching.fuzzyMatchScoreWithThreshold?" = crate::data::fuzzy_matching::fuzzy_match_score_with_threshold_q {
+        fn l_Lean_FuzzyMatching_fuzzyMatchScoreWithThreshold_x3f(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: f64) -> lean_types::Option<lean_types::Boxed<f64>>;
+        boxed l_Lean_FuzzyMatching_fuzzyMatchScoreWithThreshold_x3f___boxed;
+    }
+    port "Lean.FuzzyMatching.fuzzyMatch" = crate::data::fuzzy_matching::fuzzy_match {
+        fn l_Lean_FuzzyMatching_fuzzyMatch(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: f64) -> bool;
+        boxed l_Lean_FuzzyMatching_fuzzyMatch___boxed;
     }
 }
 
@@ -621,6 +718,79 @@ lean_obj::export! {
     port "Lean.Option.toLOption" = crate::data::l_option::option_to_loption {
         fn l_Lean_Option_toLOption(x0: _ O, x1: lean_types::Option<lean_obj::Obj>) -> lean_types::lean::data::l_option::LOption<lean_obj::Obj>;
         red_arg l_Lean_Option_toLOption___redArg(x1);
+    }
+}
+
+lean_obj::export! {
+    module lean_data_lsp_utf16 = "Lean.Data.Lsp.Utf16";
+    initializers runtime_initialize_Lean_Data_Lsp_Utf16, meta_initialize_Lean_Data_Lsp_Utf16, initialize_Lean_Data_Lsp_Utf16;
+    imports [
+        Lean_Data_Lsp_BasicAux: runtime_initialize_Lean_Data_Lsp_BasicAux, initialize_Lean_Data_Lsp_BasicAux;
+        Lean_DeclarationRange: runtime_initialize_Lean_DeclarationRange, initialize_Lean_DeclarationRange;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Lsp_BasicAux, runtime_initialize_Lean_DeclarationRange, runtime_initialize_Init_Data_String_Search] meta [];
+    forward [
+        l_Lean_FileMap_lspRangeOfStx_x3f(O, O, u8) -> O; // Lean.FileMap.lspRangeOfStx? def (Object, @& TObject, UInt8) : TObject
+        l_Lean_FileMap_lspRangeOfStx_x3f___boxed(O, O, O) -> O; // Lean.FileMap.lspRangeOfStx? (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Char.utf16Size" = crate::data::lsp_utf16::utf16_size {
+        fn l_Lean_Char_utf16Size(x0: char) -> u32;
+        boxed l_Lean_Char_utf16Size___boxed;
+    }
+    port "Lean.String.utf16Length" = crate::data::lsp_utf16::utf16_length {
+        fn l_Lean_String_utf16Length(x0: lean_obj::LString) -> lean_obj::Nat;
+    }
+    port "Lean.String.codepointPosToUtf16PosFrom" = crate::data::lsp_utf16::codepoint_pos_to_utf16_pos_from {
+        fn l_Lean_String_codepointPosToUtf16PosFrom(x0: &lean_obj::LString, x1: lean_obj::Nat, x2: lean_types::init::prelude::PosRaw) -> lean_obj::Nat;
+        boxed l_Lean_String_codepointPosToUtf16PosFrom___boxed;
+    }
+    port "Lean.String.codepointPosToUtf16Pos" = crate::data::lsp_utf16::codepoint_pos_to_utf16_pos {
+        fn l_Lean_String_codepointPosToUtf16Pos(x0: &lean_obj::LString, x1: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_String_codepointPosToUtf16Pos___boxed;
+    }
+    port "Lean.String.utf16PosToCodepointPosFrom" = crate::data::lsp_utf16::utf16_pos_to_codepoint_pos_from {
+        fn l_Lean_String_utf16PosToCodepointPosFrom(x0: &lean_obj::LString, x1: lean_obj::Nat, x2: lean_types::init::prelude::PosRaw) -> lean_obj::Nat;
+        boxed l_Lean_String_utf16PosToCodepointPosFrom___boxed;
+    }
+    port "Lean.String.utf16PosToCodepointPos" = crate::data::lsp_utf16::utf16_pos_to_codepoint_pos {
+        fn l_Lean_String_utf16PosToCodepointPos(x0: &lean_obj::LString, x1: lean_obj::Nat) -> lean_obj::Nat;
+        boxed l_Lean_String_utf16PosToCodepointPos___boxed;
+    }
+    port "Lean.String.codepointPosToUtf8PosFrom" = crate::data::lsp_utf16::codepoint_pos_to_utf8_pos_from {
+        fn l_Lean_String_codepointPosToUtf8PosFrom(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_obj::Nat) -> lean_types::init::prelude::PosRaw;
+        boxed l_Lean_String_codepointPosToUtf8PosFrom___boxed;
+    }
+    port "Lean.FileMap.lspPosToUtf8Pos" = crate::data::lsp_utf16::lsp_pos_to_utf8_pos {
+        fn l_Lean_FileMap_lspPosToUtf8Pos(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::lsp::basic_aux::Position) -> lean_types::init::prelude::PosRaw;
+        boxed l_Lean_FileMap_lspPosToUtf8Pos___boxed;
+    }
+    port "Lean.FileMap.leanPosToLspPos" = crate::data::lsp_utf16::lean_pos_to_lsp_pos {
+        fn l_Lean_FileMap_leanPosToLspPos(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::position::Position) -> lean_types::lean::data::lsp::basic_aux::Position;
+    }
+    port "Lean.FileMap.utf8PosToLspPos" = crate::data::lsp_utf16::utf8_pos_to_lsp_pos {
+        fn l_Lean_FileMap_utf8PosToLspPos(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw) -> lean_types::lean::data::lsp::basic_aux::Position;
+        boxed l_Lean_FileMap_utf8PosToLspPos___boxed;
+    }
+    port "Lean.FileMap.utf8RangeToLspRange" = crate::data::lsp_utf16::utf8_range_to_lsp_range {
+        fn l_Lean_FileMap_utf8RangeToLspRange(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::syntax::Range) -> lean_types::lean::data::lsp::basic_aux::Range;
+    }
+    port "Lean.FileMap.lspRangeToUtf8Range" = crate::data::lsp_utf16::lsp_range_to_utf8_range {
+        fn l_Lean_FileMap_lspRangeToUtf8Range(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::lsp::basic_aux::Range) -> lean_types::lean::syntax::Range;
+        boxed l_Lean_FileMap_lspRangeToUtf8Range___boxed;
+    }
+    port "Lean.DeclarationRange.ofFilePositions" = crate::data::lsp_utf16::of_file_positions {
+        fn l_Lean_DeclarationRange_ofFilePositions(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::position::Position, x2: lean_types::lean::data::position::Position) -> lean_types::lean::data::declaration_range::DeclarationRange;
+    }
+    port "Lean.DeclarationRange.ofStringPositions" = crate::data::lsp_utf16::of_string_positions {
+        fn l_Lean_DeclarationRange_ofStringPositions(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::init::prelude::PosRaw) -> lean_types::lean::data::declaration_range::DeclarationRange;
+        boxed l_Lean_DeclarationRange_ofStringPositions___boxed;
+    }
+    port "Lean.DeclarationRange.toLspRange" = crate::data::lsp_utf16::to_lsp_range {
+        fn l_Lean_DeclarationRange_toLspRange(x0: lean_types::lean::data::declaration_range::DeclarationRange) -> lean_types::lean::data::lsp::basic_aux::Range;
     }
 }
 
@@ -2605,6 +2775,41 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_server_completion_completionutils = "Lean.Server.Completion.CompletionUtils";
+    initializers runtime_initialize_Lean_Server_Completion_CompletionUtils, meta_initialize_Lean_Server_Completion_CompletionUtils, initialize_Lean_Server_Completion_CompletionUtils;
+    imports [
+        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
+        Init_Data_String_Bootstrap: runtime_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
+    forward [
+        l_Lean_Server_Completion_HoverInfo_after_elim(O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.after.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Server_Completion_HoverInfo_after_elim___redArg(O, O) -> O; // Lean.Server.Completion.HoverInfo.after.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Server_Completion_HoverInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Server_Completion_HoverInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.ctorElim (boxed)
+        l_Lean_Server_Completion_HoverInfo_ctorElim___redArg(O, O) -> O; // Lean.Server.Completion.HoverInfo.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Server_Completion_HoverInfo_inside_elim(O, O, O, O) -> O; // Lean.Server.Completion.HoverInfo.inside.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Server_Completion_HoverInfo_inside_elim___redArg(O, O) -> O; // Lean.Server.Completion.HoverInfo.inside.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Server_Completion_getDotCompletionTypeNames(O, O, O, O, O) -> O; // Lean.Server.Completion.getDotCompletionTypeNames def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Server_Completion_getDotCompletionTypeNames___boxed(O, O, O, O, O, O) -> O; // Lean.Server.Completion.getDotCompletionTypeNames (boxed)
+        l_Lean_Server_Completion_getDotIdCompletionTypeNames(O, O, O, O, O) -> O; // Lean.Server.Completion.getDotIdCompletionTypeNames def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Server_Completion_getDotIdCompletionTypeNames___boxed(O, O, O, O, O, O) -> O; // Lean.Server.Completion.getDotIdCompletionTypeNames (boxed)
+        l_Lean_Server_Completion_minimizeGlobalIdentifierInContext(O, O, O) -> O; // Lean.Server.Completion.minimizeGlobalIdentifierInContext def (TObject, @& TObject, TObject) : TObject
+        l_Lean_Server_Completion_minimizeGlobalIdentifierInContext___boxed(O, O, O) -> O; // Lean.Server.Completion.minimizeGlobalIdentifierInContext (boxed)
+        l_Lean_Server_Completion_unfoldDefinitionGuarded_x3f(O, O, O, O, O) -> O; // Lean.Server.Completion.unfoldDefinitionGuarded? def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Server_Completion_unfoldDefinitionGuarded_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Server.Completion.unfoldDefinitionGuarded? (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.String.charactersIn" = crate::data::fuzzy_matching::characters_in {
+        fn l_Lean_String_charactersIn(x0: &lean_obj::LString, x1: &lean_obj::LString) -> bool;
+        boxed l_Lean_String_charactersIn___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_util_collectfvars = "Lean.Util.CollectFVars";
     initializers runtime_initialize_Lean_Util_CollectFVars, meta_initialize_Lean_Util_CollectFVars, initialize_Lean_Util_CollectFVars;
     imports [
@@ -3081,5 +3286,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_json_basic, lean_data_json_printer, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_numapps, lean_util_numobjs, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry];
+    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_json_basic, lean_data_json_printer, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_server_completion_completionutils, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_numapps, lean_util_numobjs, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry];
 }

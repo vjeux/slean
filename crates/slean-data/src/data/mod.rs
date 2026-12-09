@@ -1,11 +1,14 @@
 //! Lean/Data.
 
+pub mod array;
 pub mod assoc_list;
 pub mod edit_distance;
+pub mod fuzzy_matching;
 pub mod json;
 pub mod kv_map;
 pub mod l_bool;
 pub mod l_option;
+pub mod lsp_utf16;
 pub mod name;
 pub mod name_map;
 pub mod name_trie;
