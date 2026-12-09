@@ -1,0 +1,288 @@
+//! Port of `Lean.Compiler.LCNF.CompilerM` (`src/Lean/Compiler/LCNF/CompilerM.lean`): the free
+//! variable substitution's normalizers.
+
+use crate::lcnf::basic::arg_update_type;
+use lean_calls::lean::compiler::lcnf::l_ctx;
+use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
+use lean_containers::hash_map::HashMapExt;
+use lean_obj::Nat;
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{
+    Arg, ArgView, Code, FunDecl, LetDecl, Param, Purity,
+};
+use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use slean_core::rt::views::ExprUpdate;
+
+/// `Lean.Compiler.LCNF.FVarSubst` (`Std.HashMap FVarId (Arg pu)`).
+pub type FVarSubst = HashMap<FVarId, Arg>;
+
+/// `Lean.Compiler.LCNF.NormFVarResult`.
+pub(crate) enum NormFVarResult {
+    /// A new free variable.
+    Fvar(FVarId),
+    /// The free variable has been erased.
+    Erased,
+}
+
+/// `normExprImp.goApp`.
+fn norm_expr_go_app(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
+    match e.view() {
+        ExprView::App { r#fn, arg } => e.update_app(
+            norm_expr_go_app(s, r#fn, translator),
+            norm_expr_go(s, arg, translator),
+        ),
+        _ => norm_expr_go(s, e, translator),
+    }
+}
+
+/// `normExprImp.go`.
+fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
+    if !e.has_fvar() {
+        return e.clone();
+    }
+    match e.view() {
+        ExprView::Fvar { fvar_id } => match s.get(fvar_id) {
+            Some(arg) => match arg.view() {
+                ArgView::Fvar { fvar_id: f } => {
+                    if translator {
+                        Expr::fvar(f.clone())
+                    } else {
+                        norm_expr_go(s, &Expr::fvar(f.clone()), translator)
+                    }
+                }
+                ArgView::Type { expr } => {
+                    if translator {
+                        expr.clone()
+                    } else {
+                        norm_expr_go(s, expr, translator)
+                    }
+                }
+                ArgView::Erased => ERASED_EXPR.get().clone(),
+            },
+            None => e.clone(),
+        },
+        ExprView::Lit { .. }
+        | ExprView::Const { .. }
+        | ExprView::Sort { .. }
+        | ExprView::Mvar { .. }
+        | ExprView::Bvar { .. } => e.clone(),
+        ExprView::App { r#fn, arg } => {
+            let f = norm_expr_go_app(s, r#fn, translator);
+            let a = norm_expr_go(s, arg, translator);
+            lean_calls::lean::expr::head_beta(e.update_app(f, a))
+        }
+        ExprView::Mdata { expr, .. } => e.update_mdata(norm_expr_go(s, expr, translator)),
+        ExprView::Proj { r#struct, .. } => e.update_proj(norm_expr_go(s, r#struct, translator)),
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            let d = norm_expr_go(s, binder_type, translator);
+            let b = norm_expr_go(s, body, translator);
+            e.update_forall(d, b)
+        }
+        ExprView::Lam {
+            binder_type, body, ..
+        } => {
+            let d = norm_expr_go(s, binder_type, translator);
+            let b = norm_expr_go(s, body, translator);
+            e.update_lambda(d, b)
+        }
+        // Valid LCNF has no `let` expressions: `unreachable!` returns `Expr`'s default.
+        ExprView::LetE { .. } => crate::panic_at(
+            Expr::bvar(Nat::from_u64(0)),
+            "_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp.go",
+            "Lean.Compiler.LCNF.CompilerM",
+            215,
+            20,
+            "unreachable code has been reached",
+        ),
+    }
+}
+
+/// `normExprImp`: replaces the free variables of `e` by the substitution (`translator`: its range
+/// is another local context, so replacements are not normalized again).
+pub(crate) fn norm_expr_imp(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
+    norm_expr_go(s, e, translator)
+}
+
+/// `normFVarImp`.
+pub(crate) fn norm_fvar_imp(s: &FVarSubst, fvar_id: &FVarId, translator: bool) -> NormFVarResult {
+    let mut fvar_id = fvar_id.clone();
+    loop {
+        match s.get(&fvar_id) {
+            Some(arg) => match arg.view() {
+                ArgView::Fvar { fvar_id: f } => {
+                    if translator {
+                        return NormFVarResult::Fvar(f.clone());
+                    }
+                    fvar_id = f.clone();
+                }
+                // Types and type formers are only hints: erased in relevant positions.
+                ArgView::Erased | ArgView::Type { .. } => return NormFVarResult::Erased,
+            },
+            None => return NormFVarResult::Fvar(fvar_id),
+        }
+    }
+}
+
+/// `normArgImp`.
+pub(crate) fn norm_arg_imp(s: &FVarSubst, arg: &Arg, translator: bool) -> Arg {
+    match arg.view() {
+        ArgView::Erased => arg.clone(),
+        ArgView::Fvar { fvar_id } => match s.get(fvar_id) {
+            Some(new) => match new.view() {
+                ArgView::Fvar { .. } => {
+                    if translator {
+                        new.clone()
+                    } else {
+                        norm_arg_imp(s, new, translator)
+                    }
+                }
+                ArgView::Erased | ArgView::Type { .. } => new.clone(),
+            },
+            None => arg.clone(),
+        },
+        ArgView::Type { expr } => arg_update_type(arg, norm_expr_imp(s, expr, translator)),
+    }
+}
+
+/// `Nat` + 1, for counters that stay small (`nextIdx`, a name generator's index).
+fn succ(n: &Nat) -> Nat {
+    Nat::from_u64(n.to_u64().expect("a counter beyond 64 bits") + 1)
+}
+
+/// `findParam?`.
+pub(crate) fn find_param(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Option<Param> {
+    m.with_state(|s| {
+        let lctx = s.lctx();
+        let params = match pu {
+            Purity::Pure => lctx.params_pure(),
+            Purity::Impure => lctx.params_impure(),
+        };
+        params.get(fvar_id).cloned()
+    })
+}
+
+/// `Lean.mkFreshFVarId` in `CoreM` (`mkFreshId`): the name generator's current name, and the
+/// generator advanced.
+pub(crate) fn mk_fresh_fvar_id(m: &mut CompilerM<'_>) -> FVarId {
+    let mut out = None;
+    m.inner_mut().state().update(|s| {
+        let g = s.ngen().clone();
+        out = Some(Name::num(g.name_prefix().clone(), g.idx().clone()));
+        let next = succ(g.idx());
+        s.with_ngen(g.with_idx(next))
+    });
+    FVarId::mk(out.expect("set by the update"))
+}
+
+/// `modifyGetThe CompilerM.State fun s => (s.nextIdx, { s with nextIdx := s.nextIdx + 1 })`.
+pub(crate) fn next_idx(m: &mut CompilerM<'_>) -> Nat {
+    let mut out = None;
+    m.state().update(|s| {
+        let n = s.next_idx().clone();
+        let next = succ(&n);
+        out = Some(n);
+        s.with_next_idx(next)
+    });
+    out.expect("set by the update")
+}
+
+/// `modifyLCtx f`: the local context taken out of the state (so `f` updates it in place when
+/// nothing else holds it, as Lean's `modify` does) and put back. The placeholder is the persistent
+/// default context.
+pub(crate) fn modify_lctx(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
+    let placeholder = l_ctx::DEFAULT.get().clone();
+    m.state().update(|s| {
+        let lctx = s.lctx().clone();
+        let s = s.with_lctx(placeholder);
+        s.with_lctx(f(lctx))
+    });
+}
+
+/// `map.insert k v` with the map taken out of its owner first (`take`/`put`), so that it is
+/// updated in place when the owner was its only holder.
+fn insert_field<V: lean_obj::Value>(
+    owner: LCtx,
+    take: impl Fn(&LCtx) -> &HashMap<FVarId, V>,
+    put: impl Fn(LCtx, HashMap<FVarId, V>) -> LCtx,
+    k: FVarId,
+    v: V,
+) -> LCtx {
+    let map = take(&owner).clone();
+    let owner = put(owner, take(l_ctx::DEFAULT.get()).clone());
+    put(owner, map.insert(k, v))
+}
+
+/// `LCtx.addParam`.
+pub(crate) fn lctx_add_param(lctx: LCtx, pu: Purity, p: Param) -> LCtx {
+    let k = p.fvar_id().clone();
+    match pu {
+        Purity::Pure => insert_field(
+            lctx,
+            |l| l.params_pure(),
+            |l, m| l.with_params_pure(m),
+            k,
+            p,
+        ),
+        Purity::Impure => insert_field(
+            lctx,
+            |l| l.params_impure(),
+            |l, m| l.with_params_impure(m),
+            k,
+            p,
+        ),
+    }
+}
+
+/// `LCtx.addLetDecl`.
+pub(crate) fn lctx_add_let_decl(lctx: LCtx, pu: Purity, d: LetDecl) -> LCtx {
+    let k = d.fvar_id().clone();
+    match pu {
+        Purity::Pure => insert_field(
+            lctx,
+            |l| l.let_decls_pure(),
+            |l, m| l.with_let_decls_pure(m),
+            k,
+            d,
+        ),
+        Purity::Impure => insert_field(
+            lctx,
+            |l| l.let_decls_impure(),
+            |l, m| l.with_let_decls_impure(m),
+            k,
+            d,
+        ),
+    }
+}
+
+/// `LCtx.addFunDecl`.
+pub(crate) fn lctx_add_fun_decl(lctx: LCtx, pu: Purity, d: FunDecl) -> LCtx {
+    let k = d.fvar_id().clone();
+    match pu {
+        Purity::Pure => insert_field(
+            lctx,
+            |l| l.fun_decls_pure(),
+            |l, m| l.with_fun_decls_pure(m),
+            k,
+            d,
+        ),
+        Purity::Impure => insert_field(
+            lctx,
+            |l| l.fun_decls_impure(),
+            |l, m| l.with_fun_decls_impure(m),
+            k,
+            d,
+        ),
+    }
+}
+
+/// `mkReturnErased`: `let _x := ◾; return _x`.
+pub(crate) fn mk_return_erased(m: &mut CompilerM<'_>, pu: Purity) -> Result<Code, Exception> {
+    lean_calls::lean::compiler::lcnf::compiler_m::mk_return_erased(m, pu as u8)
+}

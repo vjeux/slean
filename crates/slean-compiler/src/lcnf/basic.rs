@@ -6,8 +6,8 @@ use lean_containers::hash_set::HashSetExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValueView,
-    FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
+    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
@@ -238,6 +238,118 @@ pub(crate) fn arg_update_fvar(arg: &Arg, fvar_id: FVarId) -> Arg {
     match arg.view() {
         ArgView::Fvar { fvar_id: old } if fvar_id.key_eq(old) => arg.clone(),
         _ => Arg::fvar(fvar_id),
+    }
+}
+
+/// `Arg.updateType!` (`Arg.updateTypeImp`): `arg` itself when the type is the same object.
+pub(crate) fn arg_update_type(arg: &Arg, ty: Expr) -> Arg {
+    match arg.view() {
+        ArgView::Type { expr } if same(expr, &ty) => arg.clone(),
+        _ => Arg::r#type(ty),
+    }
+}
+
+/// `LetValue.updateProj!` (`LetValue.updateProjImp`), for `proj`, `sproj`, `uproj` and `oproj`.
+pub(crate) fn let_value_update_proj(e: &LetValue, fvar_id: FVarId) -> LetValue {
+    match e.view() {
+        LetValueView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => {
+            if r#struct.key_eq(&fvar_id) {
+                e.clone()
+            } else {
+                LetValue::proj(type_name.clone(), idx.clone(), fvar_id)
+            }
+        }
+        LetValueView::Sproj { n, offset, var } => {
+            if var.key_eq(&fvar_id) {
+                e.clone()
+            } else {
+                LetValue::sproj(n.clone(), offset.clone(), fvar_id)
+            }
+        }
+        LetValueView::Uproj { i, var } => {
+            if var.key_eq(&fvar_id) {
+                e.clone()
+            } else {
+                LetValue::uproj(i.clone(), fvar_id)
+            }
+        }
+        LetValueView::Oproj { i, var } => {
+            if var.key_eq(&fvar_id) {
+                e.clone()
+            } else {
+                LetValue::oproj(i.clone(), fvar_id)
+            }
+        }
+        _ => unreachable!("LetValue.updateProj!: not a projection"),
+    }
+}
+
+/// `LetValue.updateReset!` (`LetValue.updateResetImp`).
+pub(crate) fn let_value_update_reset(e: &LetValue, n: Nat, fvar_id: FVarId) -> LetValue {
+    match e.view() {
+        LetValueView::Reset { n: old_n, var } if *old_n == n && var.key_eq(&fvar_id) => e.clone(),
+        LetValueView::Reset { .. } => LetValue::reset(n, fvar_id),
+        _ => unreachable!("LetValue.updateReset!: not a `reset`"),
+    }
+}
+
+/// `LetValue.updateReuse!` (`LetValue.updateReuseImp`).
+pub(crate) fn let_value_update_reuse(
+    e: &LetValue,
+    var: FVarId,
+    i: CtorInfo,
+    update_header: bool,
+    args: LArray<Arg>,
+) -> LetValue {
+    match e.view() {
+        LetValueView::Reuse {
+            var: old_var,
+            i: old_i,
+            update_header: old_header,
+            args: old_args,
+        } if old_var.key_eq(&var)
+            && same(old_i, &i)
+            && old_header == update_header
+            && same(old_args, &args) =>
+        {
+            e.clone()
+        }
+        LetValueView::Reuse { .. } => LetValue::reuse(var, i, update_header, args),
+        _ => unreachable!("LetValue.updateReuse!: not a `reuse`"),
+    }
+}
+
+/// `LetValue.updateBox!` (`LetValue.updateBoxImp`).
+pub(crate) fn let_value_update_box(e: &LetValue, ty: Expr, fvar_id: FVarId) -> LetValue {
+    match e.view() {
+        LetValueView::Box {
+            ty: old_ty,
+            fvar_id: old,
+        } if same(old_ty, &ty) && old.key_eq(&fvar_id) => e.clone(),
+        LetValueView::Box { .. } => LetValue::r#box(ty, fvar_id),
+        _ => unreachable!("LetValue.updateBox!: not a `box`"),
+    }
+}
+
+/// `LetValue.updateUnbox!` (`LetValue.updateUnboxImp`).
+pub(crate) fn let_value_update_unbox(e: &LetValue, fvar_id: FVarId) -> LetValue {
+    match e.view() {
+        LetValueView::Unbox { fvar_id: old } if old.key_eq(&fvar_id) => e.clone(),
+        LetValueView::Unbox { .. } => LetValue::unbox(fvar_id),
+        _ => unreachable!("LetValue.updateUnbox!: not an `unbox`"),
+    }
+}
+
+/// `LetValue.updateIsShared!` (`LetValue.updateIsSharedImp`).
+pub(crate) fn let_value_update_is_shared(e: &LetValue, fvar_id: FVarId) -> LetValue {
+    match e.view() {
+        LetValueView::IsShared { fvar_id: old } if old.key_eq(&fvar_id) => e.clone(),
+        LetValueView::IsShared { .. } => LetValue::is_shared(fvar_id),
+        _ => unreachable!("LetValue.updateIsShared!: not an `isShared`"),
     }
 }
 
@@ -651,6 +763,10 @@ pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
         if let DeclValueView::Code { code } = d.value().view() {
             visit(&decls, &mut is_rec, code);
         }
+    }
+    // `decls.map` (`Array.mapMUnsafe`): the array itself when empty.
+    if decls.is_empty() {
+        return decls;
     }
     decls
         .iter()

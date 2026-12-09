@@ -48,8 +48,12 @@ fn visit_arg(st: &State, arg: &Arg) -> Arg {
     }
 }
 
-/// `args.mapM visitArg`: a new array.
+/// `args.mapM visitArg` (`Array.mapMUnsafe`): the array itself when empty, else a new array (the
+/// arguments of a value are shared, so Lean's in-place writes copy it first).
 fn visit_args(st: &State, args: &LArray<Arg>) -> LArray<Arg> {
+    if args.is_empty() {
+        return args.clone();
+    }
     args.iter().map(|a| visit_arg(st, a)).collect()
 }
 

@@ -1,0 +1,218 @@
+//! Port of `Lean.Compiler.LCNF.PullFunDecls` (`src/Lean/Compiler/LCNF/PullFunDecls.lean`): pulls
+//! local function declarations and join points out as far as their free variables allow.
+
+use crate::lcnf::basic::{
+    FVarIdHashSet, alt_update_code, code_update_alts, code_update_let, fun_decl_used, map_mono_m,
+};
+use lean_calls::lean::compiler::lcnf::compiler_m;
+use lean_containers::hash_set::HashSetExt;
+use lean_obj::LArray;
+use lean_types::lean::compiler::lcnf::basic::{
+    AltView, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetDecl, Param, Purity,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::FVarId;
+use lean_types::monad::CompilerM;
+use lean_types::prelude::*;
+use std::collections::VecDeque;
+
+type Res<T> = Result<T, Exception>;
+
+const PURE: u8 = Purity::Pure as u8;
+
+/// `PullFunDecls.ToPull`: a local function declaration (`is_fun`) or join point being pulled.
+struct ToPull {
+    is_fun: bool,
+    decl: FunDecl,
+    used: FVarIdHashSet,
+}
+
+/// `PullM`'s state, the `List ToPull` with its head first: pass-internal (spec 019 FR3).
+type PullState = Vec<ToPull>;
+
+/// `PullFunDecls.findFVarDirectDeps`: takes out of the state the declarations that use
+/// `fvar_id`. Lean's `go` prepends, so both the kept state and the result come out reversed.
+fn find_fvar_direct_deps(st: &mut PullState, fvar_id: &FVarId) -> Vec<ToPull> {
+    if !st.iter().any(|info| info.used.contains(fvar_id)) {
+        return Vec::new();
+    }
+    let (mut dep, mut keep): (Vec<ToPull>, Vec<ToPull>) = std::mem::take(st)
+        .into_iter()
+        .partition(|a| a.used.contains(fvar_id));
+    keep.reverse();
+    dep.reverse();
+    *st = keep;
+    dep
+}
+
+/// `PullFunDecls.findFVarDepsFixpoint`.
+fn find_fvar_deps_fixpoint(st: &mut PullState, todo: Vec<ToPull>) -> Vec<ToPull> {
+    let mut todo: VecDeque<ToPull> = todo.into();
+    let mut acc = Vec::new();
+    while let Some(p) = todo.pop_front() {
+        let ps_new = find_fvar_direct_deps(st, p.decl.fvar_id());
+        // `psNew ++ ps`.
+        for x in ps_new.into_iter().rev() {
+            todo.push_front(x);
+        }
+        acc.push(p);
+    }
+    acc
+}
+
+/// `PullFunDecls.findFVarDeps`.
+fn find_fvar_deps(st: &mut PullState, fvar_id: &FVarId) -> Vec<ToPull> {
+    let ps = find_fvar_direct_deps(st, fvar_id);
+    find_fvar_deps_fixpoint(st, ps)
+}
+
+/// `PullFunDecls.findParamsDeps`.
+fn find_params_deps(st: &mut PullState, params: &LArray<Param>) -> Vec<ToPull> {
+    let mut acc = Vec::new();
+    for param in params.iter() {
+        acc.extend(find_fvar_deps(st, param.fvar_id()));
+    }
+    acc
+}
+
+/// `PullFunDecls.ToPull.attach`.
+fn to_pull_attach(p: &ToPull, k: Code) -> Code {
+    if p.is_fun {
+        Code::fun(p.decl.clone(), k)
+    } else {
+        Code::jp(p.decl.clone(), k)
+    }
+}
+
+/// `PullFunDecls.attach`: each declaration goes above the ones that use it.
+fn attach(ps: &[ToPull], k: Code) -> Code {
+    fn visit(ps: &[ToPull], visited: &mut [bool], k: &mut Code, i: usize) {
+        if visited[i] {
+            return;
+        }
+        visited[i] = true;
+        let pi = &ps[i];
+        for j in 0..ps.len() {
+            if !visited[j] && ps[j].used.contains(pi.decl.fvar_id()) {
+                visit(ps, visited, k, j);
+            }
+        }
+        *k = to_pull_attach(pi, k.clone());
+    }
+    let mut visited = vec![false; ps.len()];
+    let mut k = k;
+    for i in 0..ps.len() {
+        visit(ps, &mut visited, &mut k, i);
+    }
+    k
+}
+
+/// `PullFunDecls.attachFVarDeps`.
+fn attach_fvar_deps(st: &mut PullState, fvar_id: &FVarId, k: Code) -> Code {
+    let ps = find_fvar_deps(st, fvar_id);
+    attach(&ps, k)
+}
+
+/// `PullFunDecls.attachParamsDeps`.
+fn attach_params_deps(st: &mut PullState, params: &LArray<Param>, k: Code) -> Code {
+    let ps = find_params_deps(st, params);
+    attach(&ps, k)
+}
+
+/// `PullFunDecls.attachJps`.
+fn attach_jps(st: &mut PullState, k: Code) -> Code {
+    let (funs, jps): (Vec<ToPull>, Vec<ToPull>) =
+        std::mem::take(st).into_iter().partition(|info| info.is_fun);
+    *st = funs;
+    let jps = find_fvar_deps_fixpoint(st, jps);
+    attach(&jps, k)
+}
+
+/// `PullFunDecls.addToPull`.
+fn add_to_pull(m: &mut CompilerM<'_>, st: &mut PullState, is_fun: bool, decl: &FunDecl) -> Res<()> {
+    let saved = std::mem::take(st);
+    let mut value = pull(m, st, decl.value())?;
+    value = attach_params_deps(st, decl.params(), value);
+    if is_fun {
+        // A local function cannot jump to join points declared outside of it.
+        value = attach_jps(st, value);
+    }
+    // `decl.update' decl.type value`.
+    let decl = compiler_m::update_fun_decl_imp(
+        m,
+        PURE,
+        decl.clone(),
+        decl.r#type().clone(),
+        decl.params().clone(),
+        value,
+    )?;
+    let used = fun_decl_used(&decl, FVarIdHashSet::empty());
+    // `{ isFun, decl, used } :: s ++ saved`.
+    let mut new = vec![ToPull { is_fun, decl, used }];
+    new.append(st);
+    new.extend(saved);
+    *st = new;
+    Ok(())
+}
+
+/// `PullFunDecls.pull`. A `let`'s continuation is pulled before the `let` is rebuilt; the spine
+/// of `let`s, `fun`s and join points is walked here with the pending `let`s kept on a stack.
+fn pull(m: &mut CompilerM<'_>, st: &mut PullState, code: &Code) -> Res<Code> {
+    let mut lets: Vec<(Code, LetDecl)> = Vec::new();
+    let mut c = code.clone();
+    let mut k = loop {
+        let next = match c.view() {
+            CodeView::Let { decl, k } => {
+                lets.push((c.clone(), decl.clone()));
+                k.clone()
+            }
+            CodeView::Fun { decl, k } => {
+                add_to_pull(m, st, true, decl)?;
+                k.clone()
+            }
+            CodeView::Jp { decl, k } => {
+                add_to_pull(m, st, false, decl)?;
+                k.clone()
+            }
+            CodeView::Cases { cases } => {
+                let alts = map_mono_m(cases.alts(), |alt| match alt.view() {
+                    AltView::Default { code: k } => Ok(alt_update_code(alt, pull(m, st, k)?)),
+                    AltView::Alt {
+                        params, code: k, ..
+                    } => {
+                        let k = pull(m, st, k)?;
+                        let k = attach_params_deps(st, params, k);
+                        Ok(alt_update_code(alt, k))
+                    }
+                    AltView::CtorAlt { .. } => unreachable!("pure LCNF code has no `ctorAlt`"),
+                })?;
+                break code_update_alts(&c, alts);
+            }
+            CodeView::Return { .. } | CodeView::Unreach { .. } | CodeView::Jmp { .. } => {
+                break c.clone();
+            }
+            _ => unreachable!("PullFunDecls.pull: impure code"),
+        };
+        c = next;
+    };
+    while let Some((node, decl)) = lets.pop() {
+        k = attach_fvar_deps(st, decl.fvar_id(), k);
+        k = code_update_let(&node, decl, k);
+    }
+    Ok(k)
+}
+
+/// `Lean.Compiler.LCNF.Decl.pullFunDecls`.
+pub fn decl_pull_fun_decls(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let mut st = PullState::new();
+    let value = match decl.value().view() {
+        // `mapCodeM pull` then `mapCode (attach ps.toArray)`.
+        DeclValueView::Code { code } => {
+            let c = pull(m, &mut st, code)?;
+            DeclValue::code(attach(&st, c))
+        }
+        // `mapCode` rebuilds an extern value.
+        DeclValueView::Extern { extern_attr_data } => DeclValue::r#extern(extern_attr_data.clone()),
+    };
+    Ok(decl.with_value(value))
+}

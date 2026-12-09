@@ -8,7 +8,10 @@
 
 pub mod lcnf {
     pub mod basic;
+    pub mod compiler_m;
+    pub mod internalize;
     pub mod phase_ext;
+    pub mod pull_fun_decls;
     pub mod push_proj;
     pub mod struct_proj_cases;
 }
