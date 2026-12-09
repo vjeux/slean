@@ -581,3 +581,152 @@ mod tests {
         );
     }
 }
+
+// ----- The file-name constants and the private steps of `toolchain2Dir`, `leanSharedDynlibs`
+// and `LeanInstall.get`.
+
+/// `Lake.leanSharedLib`: `libleanshared` with the shared library extension.
+pub fn lean_shared_lib() -> FilePath {
+    path(&crate::config::module::add_extension(
+        "libleanshared",
+        shared_lib_ext(),
+    ))
+}
+
+/// `Lake.initSharedLib` (deprecated): `libInit_shared` with the shared library extension.
+pub fn lake_init_shared_lib() -> FilePath {
+    path(&crate::config::module::add_extension(
+        "libInit_shared",
+        shared_lib_ext(),
+    ))
+}
+
+/// `Lake.lakeExe`.
+pub fn lake_exe_port() -> FilePath {
+    path(&lake_exe())
+}
+
+/// `Lake.LeanInstall.initSharedLib self`: `initSharedLib` in Lean's shared library directory.
+pub fn lean_install_init_shared_lib(lean: Obj) -> FilePath {
+    let dir = lean_shared_lib_dir(fp(field(&lean, 0)).clone());
+    join_fp(&dir, lake_init_shared_lib().to_string().as_str())
+}
+
+/// `toolchain2Dir.go toolchain acc pos`: the rest of the toolchain from byte `pos`, converted.
+pub fn toolchain2_dir_go(
+    toolchain: &LString,
+    acc: LString,
+    pos: lean_types::init::prelude::PosRaw,
+) -> FilePath {
+    let s = toolchain.as_str();
+    let p = lean_obj::Nat::cast_ref(pos.as_obj())
+        .to_u64()
+        .unwrap_or(u64::MAX) as usize;
+    let rest = s.get(p.min(s.len())..).unwrap_or("");
+    path(&format!("{}{}", acc.as_str(), toolchain_dir_name(rest)))
+}
+
+/// `leanSharedDynlibs.unixLib sysroot name _`: in `lib/lean`, with no dependencies.
+pub fn shared_unix_lib(sysroot: FilePath, name: LString, _deps: &LArray<Obj>) -> Obj {
+    let root = sysroot.to_string();
+    let name = name.as_str();
+    let ext = shared_lib_ext();
+    dynlib(
+        path(&format!("{}/lib/lean/lib{name}.{ext}", root.as_str())),
+        name,
+        vec![],
+    )
+}
+
+/// `leanSharedDynlibs.winLib sysroot name deps`: in `bin`, linked to its dependencies.
+pub fn shared_win_lib(sysroot: FilePath, name: LString, deps: LArray<Obj>) -> Obj {
+    let root = sysroot.to_string();
+    let name = name.as_str();
+    dynlib(
+        path(&format!("{}/bin/lib{name}.dll", root.as_str())),
+        name,
+        deps.iter().cloned().collect(),
+    )
+}
+
+/// `leanSharedDynlibs.libs f`: `leanshared`, `leanshared_2`, `leanshared_1` and `Init_shared`
+/// made by `f name deps`.
+pub fn shared_libs(f: Obj) -> LArray<Obj> {
+    let f = lean_obj::closure::Closure::cast_ref(&f);
+    let mk = |name: &str, deps: Vec<Obj>| {
+        f.apply2(
+            LString::new(name).into_obj(),
+            LArray::from_vec(deps).into_obj(),
+        )
+    };
+    let init = mk("Init_shared", vec![]);
+    let lean1 = mk("leanshared_1", vec![init.clone()]);
+    let lean2 = mk("leanshared_2", vec![lean1.clone(), init.clone()]);
+    let lean = mk(
+        "leanshared",
+        vec![lean2.clone(), lean1.clone(), init.clone()],
+    );
+    LArray::from_vec(vec![lean, lean2, lean1, init])
+}
+
+/// `LeanInstall.get.getGithash sysroot`: `lean --githash`, trimmed; `""` if it cannot run.
+pub fn get_githash(sysroot: FilePath) -> LString {
+    let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"]);
+    match lean_calls::init::system::io::output(args, &LOption::none()) {
+        Ok(out) => LString::new(trim(out.stdout().as_str())),
+        Err(_) => LString::new(""),
+    }
+}
+
+/// `LeanInstall.get.findAr sysroot`: `LEAN_AR`, the bundled `llvm-ar`, `AR`, then `ar`.
+pub fn find_ar(sysroot: FilePath) -> FilePath {
+    if let Some(ar) = get_env("LEAN_AR") {
+        return path(&ar);
+    }
+    let bundled = lean_ar_exe(sysroot);
+    if lean_calls::init::system::io::path_exists(&bundled) {
+        bundled
+    } else {
+        path(&get_env("AR").unwrap_or_else(|| "ar".to_string()))
+    }
+}
+
+fn install_fields(i: &Obj) -> ([Obj; 21], bool) {
+    let c = i.ctor().expect("a LeanInstall");
+    (std::array::from_fn(|k| c.field(k).clone()), c.u8(0) != 0)
+}
+
+/// `LeanInstall.get.withCustomCc i cc`: `{i with cc}`.
+pub fn with_custom_cc(i: Obj, cc: LString) -> Obj {
+    let (mut f, custom) = install_fields(&i);
+    f[14] = path(cc.as_str()).into_obj();
+    lean_install(f, custom)
+}
+
+/// `LeanInstall.get.withInternalCc sysroot i cc`: the bundled compiler, with Lean's internal C
+/// and linker flags.
+pub fn with_internal_cc(sysroot: &FilePath, i: Obj, cc: FilePath) -> Obj {
+    use lean_calls::lean::compiler::ffi;
+    let (mut f, _) = install_fields(&i);
+    let link = ffi::get_internal_linker_flags(sysroot).into_obj();
+    f[14] = cc.into_obj();
+    f[18] = concat(&f[15], &ffi::get_internal_c_flags(sysroot).into_obj());
+    f[19] = concat(&link, &f[16]);
+    f[20] = concat(&link, &f[17]);
+    lean_install(f, false)
+}
+
+/// `LeanInstall.get.setCc sysroot i`: `LEAN_CC`, the bundled `clang`, `CC`, then `cc`.
+pub fn set_cc(sysroot: FilePath, i: Obj) -> Obj {
+    if let Some(cc) = get_env("LEAN_CC") {
+        return with_custom_cc(i, LString::new(&cc));
+    }
+    let bundled = lean_cc_exe(sysroot.clone());
+    if lean_calls::init::system::io::path_exists(&bundled) {
+        return with_internal_cc(&sysroot, i, bundled);
+    }
+    with_custom_cc(
+        i,
+        LString::new(&get_env("CC").unwrap_or_else(|| "cc".to_string())),
+    )
+}

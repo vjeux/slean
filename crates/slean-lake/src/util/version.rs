@@ -940,3 +940,63 @@ pub fn ver_range_test(r: &Obj, ver: &Obj) -> bool {
         .iter()
         .any(|ands| ands.iter().all(|c| ver_comparator_test(c, ver)))
 }
+
+// ----- Toolchain constants and files, and the range helpers.
+
+/// `Lake.toolchainFileName`.
+pub fn toolchain_file_name() -> FilePath {
+    FilePath::mk(LString::new("lean-toolchain"))
+}
+
+/// `Lake.ToolchainVer.defaultOrigin`.
+pub fn default_origin() -> LString {
+    LString::new("leanprover/lean4")
+}
+
+/// `Lake.ToolchainVer.prOrigin`.
+pub fn pr_origin() -> LString {
+    LString::new("leanprover/lean4-pr-releases")
+}
+
+/// `Lake.ToolchainVer.ofFile? file`: `ofString` of the file's trimmed text, or nothing when it
+/// does not exist; other errors are raised.
+pub fn of_file_q(file: &FilePath) -> Result<LOption<Obj>, IoError> {
+    match lean_calls::init::system::io::read_file(file) {
+        Ok(text) => {
+            let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+            let t = text.as_str().trim_matches(ws);
+            Ok(LOption::some(of_string(LString::new(t))))
+        }
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),
+        Err(e) => Err(e),
+    }
+}
+
+fn fmt_ands_str(ands: &LArray<Obj>) -> String {
+    if ands.is_empty() {
+        "<empty>".to_string()
+    } else {
+        ands.iter()
+            .map(|c| ver_comparator_to_string(c.clone()).as_str().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// `VerRange.ofClauses.fmtAnds ands`: the comparators joined by `, ` (`<empty>` for none).
+pub fn fmt_ands(ands: &LArray<Obj>) -> LString {
+    LString::new(&fmt_ands_str(ands))
+}
+
+/// `VerRange.ofClauses.fmtOrs ors`: the alternatives joined by ` || `.
+pub fn fmt_ors(ors: &LArray<LArray<Obj>>) -> LString {
+    let parts: Vec<String> = ors.iter().map(fmt_ands_str).collect();
+    LString::new(&parts.join(" || "))
+}
+
+/// `VerRange.parseM.appendRange ands minVer maxVer specialDescr`: `≥ minVer-descr` and
+/// `< maxVer` (including suffixes).
+pub fn append_range_port(ands: LArray<Obj>, min: Obj, max: Obj, descr: LString) -> LArray<Obj> {
+    ands.push(ver_comparator(std_ver(min, descr), 3, false))
+        .push(ver_comparator(of_sem_ver_core(max), 0, true))
+}
