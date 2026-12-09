@@ -23,6 +23,27 @@ use std::time::{Duration, Instant};
 /// Process groups of the programs running now, so that a signal to the oracle stops them.
 static RUNNING: Mutex<Vec<i32>> = Mutex::new(Vec::new());
 
+/// Callbacks run when a signal stops the oracle, before it exits (`cargo xtask push` releases
+/// its push lock there).
+#[allow(clippy::type_complexity)]
+static AT_SIGNAL: Mutex<Vec<Box<dyn Fn() + Send>>> = Mutex::new(Vec::new());
+
+/// Runs `f` when SIGINT, SIGTERM or SIGHUP stops the process (with [`install_signal_handlers`]).
+pub fn at_signal(f: impl Fn() + Send + 'static) {
+    AT_SIGNAL.lock().unwrap().push(Box::new(f));
+}
+
+/// Tracks a child that leads its own process group (`process_group(0)`), so a signal that stops
+/// the oracle stops it too.
+pub fn track_group(pgid: i32) {
+    RUNNING.lock().unwrap().push(pgid);
+}
+
+/// Stops tracking a process group (its leader exited).
+pub fn untrack_group(pgid: i32) {
+    RUNNING.lock().unwrap().retain(|&p| p != pgid);
+}
+
 /// A deadline for every process this oracle starts from now on (`None`: none): a process
 /// running at the deadline is killed and counts as timed out, and none starts after it. The
 /// landing gate's check pass uses it as its wall-time budget (spec 004 FR2).
@@ -55,6 +76,11 @@ pub fn install_signal_handlers() {
             if let Ok(groups) = RUNNING.lock() {
                 for &pgid in groups.iter() {
                     kill_group(pgid);
+                }
+            }
+            if let Ok(callbacks) = AT_SIGNAL.lock() {
+                for f in callbacks.iter() {
+                    f();
                 }
             }
             std::process::exit(128 + sig);

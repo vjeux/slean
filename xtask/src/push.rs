@@ -14,9 +14,12 @@ pub const USAGE: &str = "  push [--tries N] [--tests]
       (`git merge-base --is-ancestor HEAD origin/main`); a rejection (main moved) rebases and
       retries, up to N times (default 6), rerunning only what the incoming commits can affect
       (`pre-push --retry-incoming`: fmt, the incremental build, spec-check, unsafe-report and the
-      generators both sides touch). Pushers take turns: each holds the remote branch push-lock
-      (a 20-minute lease; SLEAN_PUSH_HOLDER names the holder) from its first rebase to its
-      confirmed push, and others wait for it. Exits non-zero unless the commit landed.
+      generators both sides touch). The full pre-push runs first without any lock; then the
+      push takes the remote branch push-lock for the final step only (rebase, those fast checks,
+      push, confirm; a minute or two), so pushers take turns without queueing behind each
+      other's full checks. The lock has
+      a 20-minute lease, is released on exit or a signal, and SLEAN_PUSH_HOLDER names the
+      holder. Exits non-zero unless the commit landed.
 ";
 
 /// What one push attempt came to.
@@ -102,9 +105,37 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// Pushes HEAD of the repository at `dir` to `remote`'s main until it lands or `tries` run out;
-/// `check` runs before each push (the pre-push checks) and must succeed. Returns the commit
-/// that landed.
+/// The lock this process holds, if any: released by the guard, or by the signal handler when a
+/// signal stops the push (a lock left behind would block every pusher until its lease ends).
+static HELD: std::sync::Mutex<Option<(std::path::PathBuf, String, Vec<String>, String)>> =
+    std::sync::Mutex::new(None);
+
+/// Releases the lock this process holds, if any.
+fn release_held() {
+    if let Some((dir, remote, auth, sha)) = HELD.lock().ok().and_then(|mut h| h.take()) {
+        release(&dir, &remote, &auth, &sha);
+    }
+}
+
+fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
+    let (ok, out) = git(dir, &["pull", "--rebase", remote, "main"])?;
+    if !ok {
+        let _ = git(dir, &["rebase", "--abort"]);
+        return Err(format!(
+            "push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}"
+        ));
+    }
+    Ok(git(dir, &["rev-parse", &format!("{remote}/main")])?
+        .1
+        .trim()
+        .to_string())
+}
+
+/// Pushes HEAD of the repository at `dir` to `remote`'s main until it lands or `tries` run out.
+/// `check(None)` (the full pre-push) runs first, without the push lock, on the tree rebased onto
+/// the current main; then, holding the lock, it rebases again and runs `check(Some(old..new))`
+/// (the fast checks of what came in since; skipped when nothing did), pushes and confirms, so
+/// the lock is held for a minute or two, not for a full pre-push. Returns the commit that landed.
 pub fn push_until_landed(
     dir: &Path,
     remote: &str,
@@ -112,11 +143,10 @@ pub fn push_until_landed(
     auth: &[String],
     check: &dyn Fn(Option<&str>) -> Result<(), String>,
 ) -> Result<String, String> {
-    // The origin/main the last full or partial check passed on: on a retry, only the checks
-    // the commits since then can affect rerun.
-    let mut checked_on: Option<String> = None;
-    // The push lock: held from the first rebase to the confirmed push (or the failure), so
-    // cooperating pushers wait instead of invalidating each other's checks.
+    // The full checks, outside the lock.
+    let mut checked_on = rebase(dir, remote)?;
+    check(None)?;
+    // The push lock, for the final step only.
     let holder = std::env::var("SLEAN_PUSH_HOLDER").unwrap_or_else(|_| {
         format!(
             "pid {} at {}",
@@ -125,28 +155,21 @@ pub fn push_until_landed(
         )
     });
     let lock = acquire(dir, remote, auth, &holder, 45 * 60)?;
-    struct Release<'a>(&'a Path, &'a str, &'a [String], String);
-    impl Drop for Release<'_> {
+    *HELD.lock().unwrap() = Some((dir.to_path_buf(), remote.to_string(), auth.to_vec(), lock));
+    struct Release;
+    impl Drop for Release {
         fn drop(&mut self) {
-            release(self.0, self.1, self.2, &self.3);
+            release_held();
         }
     }
-    let _release = Release(dir, remote, auth, lock);
+    let _release = Release;
+    let held_since = std::time::Instant::now();
     for attempt in 1..=tries {
-        let (ok, out) = git(dir, &["pull", "--rebase", remote, "main"])?;
-        if !ok {
-            let _ = git(dir, &["rebase", "--abort"]);
-            return Err(format!(
-                "push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}"
-            ));
+        let base = rebase(dir, remote)?;
+        if base != checked_on {
+            check(Some(&format!("{checked_on}..{base}")))?;
+            checked_on = base;
         }
-        let base = git(dir, &["rev-parse", &format!("{remote}/main")])?
-            .1
-            .trim()
-            .to_string();
-        let incoming = checked_on.as_ref().map(|c| format!("{c}..{base}"));
-        check(incoming.as_deref())?;
-        checked_on = Some(base);
         let mut args: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         args.extend(["push", remote, "HEAD:main"]);
         let (_, out) = git(dir, &args)?;
@@ -163,8 +186,13 @@ pub fn push_until_landed(
         match classify(&out, on_main) {
             Attempt::Landed => {
                 let (_, head) = git(dir, &["rev-parse", "--short=12", "HEAD"])?;
+                eprintln!(
+                    "push: held the push lock for {:.0} s",
+                    held_since.elapsed().as_secs_f64()
+                );
                 return Ok(head.trim().to_string());
             }
+            // Main moved under the lock: a push that didn't take it (by hand, or an old xtask).
             Attempt::Retry => {
                 eprintln!("push: attempt {attempt}: main moved, rebasing and retrying")
             }
@@ -186,6 +214,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or(6);
     let tests = args.iter().any(|a| a == "--tests");
     let root = repo_root();
+    // A signal (Ctrl-C, a kill) releases the push lock before exiting.
+    slean_oracle::process::install_signal_handlers();
+    slean_oracle::process::at_signal(release_held);
     let check = |incoming: Option<&str>| -> Result<(), String> {
         // A subprocess built from the rebased tree: the checks' own code (budgets, spec
         // rules) must be the tree's, not this binary's. The first attempt runs the whole
@@ -199,11 +230,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 a.push(range);
             }
         }
-        let status = Command::new("cargo")
+        // Its own process group, stopped with this one by a signal (an orphaned pre-push would
+        // go on building).
+        use std::os::unix::process::CommandExt;
+        let mut child = Command::new("cargo")
             .args(&a)
             .current_dir(&root)
-            .status()
+            .process_group(0)
+            .spawn()
             .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
+        let pgid = child.id() as i32;
+        slean_oracle::process::track_group(pgid);
+        let status = child.wait();
+        slean_oracle::process::untrack_group(pgid);
+        let status = status.map_err(|e| format!("cargo xtask pre-push: {e}"))?;
         if status.success() {
             Ok(())
         } else {
@@ -286,8 +326,8 @@ mod tests {
         std::fs::write(b.join("h"), "3").unwrap();
         run(&b, &["add", "h"]);
         run(&b, &["commit", "-q", "-m", "three"]);
-        // The first check (the full pre-push) runs while a moves main again, so the first push
-        // is rejected; the retry checks only what came in since (Some(range)) and lands.
+        // The full pre-push runs (without the lock) while a moves main again; holding the lock,
+        // the push rebases and checks only what came in since (Some(range)), then lands.
         let calls: std::cell::RefCell<Vec<Option<String>>> = Default::default();
         let head = push_until_landed(&b, "origin", 3, &[], &|incoming| {
             if calls.borrow().is_empty() {
