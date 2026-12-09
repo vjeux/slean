@@ -11,6 +11,8 @@ lean-abi = { path = "../lean-abi" }
 slean-core = { path = "../slean-core" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
+# Unrecorded environment changes in parser-adapted contexts (spec 030 FR9).
+slean-record = { path = "../slean-record" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).

@@ -1249,6 +1249,7 @@ dependencies = [
  "lean-abi",
  "slean-core",
  "slean-leanobj",
+ "slean-record",
  "slean-rt",
 ]
 

@@ -821,9 +821,12 @@ pub fn adapt_uncacheable_context_fn(
 ) -> ParserState {
     with_reset_cache_fn(
         |c, s| {
-            let c2 = unsafe {
+            // The adapted context's environment belongs to the parser (e.g. withNamespaces' scoped
+            // entries for `open … in` inside a term): its changes are no command's writes, so they
+            // are not recorded (spec 030 FR9).
+            let c2 = slean_record::unrecorded(|| unsafe {
                 ParserContext::from_raw(lean_apply_1(f.clone().into_raw(), c.clone().into_raw()))
-            };
+            });
             p.run(&c2, s)
         },
         c,
