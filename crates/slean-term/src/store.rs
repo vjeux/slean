@@ -464,6 +464,18 @@ impl Store {
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
         let Store { data, index } = self;
+        // A builder reserves ids in blocks, so ids below a count may never have been written,
+        // and a block's unused tail can reach chunks no write allocated. A frozen store
+        // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
+        // here, and their entries read as unused slots (holes).
+        data.names.allocate_chunks_below(data.len(K_NAME));
+        data.strs.allocate_chunks_below(data.len(K_STR));
+        data.levels.allocate_chunks_below(data.len(K_LEVEL));
+        data.lists.allocate_chunks_below(data.len(K_LIST));
+        data.exprs.allocate_chunks_below(data.len(K_EXPR));
+        data.nats.allocate_chunks_below(data.len(K_NAT));
+        data.mdatas.allocate_chunks_below(data.len(K_MDATA));
+        data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
         let index = index.map(|shards| {
             shards
                 .into_vec()
@@ -1009,5 +1021,26 @@ impl Terms for Frozen {
     #[inline(always)]
     fn syntax_hash(&self, s: SyntaxId) -> u64 {
         self.data.syntax_hash(s)
+    }
+}
+
+#[cfg(test)]
+mod freeze_tests {
+    use super::*;
+    use crate::chunked::CHUNK_LEN;
+
+    /// spec 014 FR8: every id below a frozen store's counts reads; ids reserved but never
+    /// written (a builder's unused block, here reaching two chunks no write allocated) read
+    /// as holes.
+    #[test]
+    fn frozen_store_reads_reserved_unwritten_ids() {
+        let store = Store::new();
+        store.data.next[K_EXPR].store(2 * CHUNK_LEN as u32 + 3, Ordering::Release);
+        let frozen = store.freeze();
+        let count = frozen.counts().exprs;
+        assert_eq!(count, 2 * CHUNK_LEN as u32 + 3);
+        for i in [0, CHUNK_LEN as u32, 2 * CHUNK_LEN as u32, count - 1] {
+            assert!(Terms::expr(&frozen, ExprId(i)).is_hole(), "id {i}");
+        }
     }
 }

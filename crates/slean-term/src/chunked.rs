@@ -203,6 +203,17 @@ impl<T: Copy> Chunked<T> {
         unsafe { c.add((i & CHUNK_MASK) as usize) }
     }
 
+    /// Allocates (zeroed) every missing chunk holding an entry below `len`, so that each of
+    /// those entries can be read: one never written reads as the zeroed, unused slot. For an
+    /// array no thread writes any more (a store being frozen).
+    pub(crate) fn allocate_chunks_below(&self, len: u32) {
+        for c in 0..(len as usize).div_ceil(CHUNK) {
+            if self.chunks[c].load(Ordering::Acquire).is_null() {
+                let _ = self.slot((c * CHUNK) as u32);
+            }
+        }
+    }
+
     /// Writes slot `i`. The caller guarantees that no other thread reads or writes it
     /// until its id is published.
     #[inline]

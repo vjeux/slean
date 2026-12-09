@@ -23,6 +23,7 @@
 - **FR5 — The reader's store does not depend on threads.** The export reader MUST build the same store (`slean check --digest`) at any thread count, and with or without a contiguous expression block.
 - **FR6 — Declines are not verdicts.** When the evaluation-based kernel reaches a resource limit, it MUST decline. A decline MUST NOT be reported as acceptance or rejection.
 - **FR7 — Speedups are measured.** *(review)* A performance change to the kernel or the export reader MUST cite same-machine before/after numbers from `cargo xtask kbench` (instructions and wall) in its commit message, together with FR1–FR3 runs. A change that makes one export slower MUST name it.
+- **FR8 — A frozen store reads every id below its counts.** Interning threads reserve ids in blocks, so an id below a count may never have been written. Freezing a store MUST make every such id readable as an unused slot (a hole), including ids in chunks no write allocated. Reading a frozen store MUST never touch unallocated memory.
 
 ## Verification plan
 
@@ -35,6 +36,7 @@
 | FR5 | `chunk_boundaries_do_not_matter`; `names_and_levels_across_chunks_do_not_matter`; `reads_a_small_export`; `bulk_matches_interning_with_and_without_a_block`; `bulk_in_ranges_matches_one_pass`; `bulk_in_ranges_rejects_a_forward_reference` | unit |
 | FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure) | corpus |
 | FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
+| FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
 
 ## Decision log
 
