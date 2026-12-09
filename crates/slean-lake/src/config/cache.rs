@@ -9,6 +9,8 @@
 
 use crate::config::module::join;
 use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 
 fn path(s: String) -> FilePath {
@@ -89,4 +91,140 @@ pub fn toolchain_length(k: &Obj) -> Nat {
 /// `Lake.CacheToolchain.toString`.
 pub fn toolchain_to_string(k: &Obj) -> LString {
     key_string(LString::cast_ref(k).clone())
+}
+
+// ----- Cache service names and scopes, cache outputs (`CacheServiceScope` is its
+// `CacheServiceScopeImpl`: 0 `str s`, 1 `repo s`; a `CacheOutput` holds `data`, `service?`,
+// `scope?`).
+
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean_std::data::tree_map::raw::basic::Raw;
+
+lean_obj::import! {
+    /// `Lake.JsonObject.insertJson`
+    fn insert_json(obj0: Raw<LString, Json>, prop1: LString, val2: Json) -> Raw<LString, Json> = "l_Lake_JsonObject_insertJson";
+}
+
+fn json_str(s: &str) -> Json {
+    Json::from_obj(Obj::new_ctor(3, [LString::new(s).into_obj()], 0).finish())
+}
+
+/// `Lake.CacheServiceScope.ofString s`.
+pub fn scope_of_string(s: LString) -> Obj {
+    Obj::new_ctor(0, [s.into_obj()], 0).finish()
+}
+
+/// `Lake.CacheServiceScope.ofRepo fullName`.
+pub fn scope_of_repo(s: LString) -> Obj {
+    Obj::new_ctor(1, [s.into_obj()], 0).finish()
+}
+
+fn scope_parts(scope: &Obj) -> (bool, &LString) {
+    let c = scope.ctor().expect("a CacheServiceScope");
+    (c.tag() == 1, LString::cast_ref(c.field(0)))
+}
+
+/// `Lake.CacheServiceScope.isRepo`.
+pub fn scope_is_repo(scope: &Obj) -> bool {
+    scope_parts(scope).0
+}
+
+/// `Lake.CacheServiceScope.toString`.
+pub fn scope_to_string(scope: &Obj) -> LString {
+    scope_parts(scope).1.clone()
+}
+
+/// `CacheServiceScope.toJson`: its string.
+pub fn scope_to_json(scope: Obj) -> Json {
+    json_str(scope_parts(&scope).1.as_str())
+}
+
+/// `CacheServiceName.toJson`: its string.
+pub fn service_name_to_json(name: Obj) -> Json {
+    json_str(LString::cast_ref(&name).as_str())
+}
+
+/// `Lake.CacheOutput.ofData data`.
+pub fn cache_output_of_data(data: Json) -> Obj {
+    let none = || LOption::<Obj>::none().into_obj();
+    Obj::new_ctor(0, [data.into_obj(), none(), none()], 0).finish()
+}
+
+/// `Lake.CacheOutput.toJson`: `schemaVersion`, `service`, the scope as `repo` or `scope` when
+/// there is one, then `data`, inserted in that order (Lake's `JsonObject.insertJson`).
+pub fn cache_output_to_json(out: Obj) -> Json {
+    let out = &out;
+    let c = out.ctor().expect("a CacheOutput");
+    let leaf = Raw::from_obj(Obj::boxed(1));
+    let obj = insert_json(leaf, LString::new("schemaVersion"), json_str("2026-02-25"));
+    let service = match LOption::<LString>::cast_ref(c.field(1)).get() {
+        Some(s) => json_str(s.as_str()),
+        None => Json::from_obj(Obj::boxed(0)),
+    };
+    let mut obj = insert_json(obj, LString::new("service"), service);
+    if let Some(scope) = LOption::<Obj>::cast_ref(c.field(2)).get() {
+        let (repo, s) = scope_parts(scope);
+        let key = if repo { "repo" } else { "scope" };
+        obj = insert_json(obj, LString::new(key), json_str(s.as_str()));
+    }
+    let obj = insert_json(
+        obj,
+        LString::new("data"),
+        Json::from_obj(c.field(0).clone()),
+    );
+    Json::from_obj(Obj::new_ctor(5, [obj.into_obj()], 0).finish())
+}
+
+type Decoded<T> = Result<T, String>;
+
+/// `obj.get? prop` decoding an optional string (`null` is none), errors prefixed by `prop: `.
+fn get_str_opt(obj: &Obj, prop: &str) -> Decoded<Option<LString>> {
+    let Some(v) = crate::util::json_object::tree_get(obj, prop) else {
+        return Ok(None);
+    };
+    if v.is_scalar() && v.unbox() == Some(0) {
+        return Ok(None);
+    }
+    use lean_types::init::prelude::ExceptView;
+    let r = lean_calls::lean::data::json::basic::get_str_q(Json::from_obj(v.clone()));
+    match r.view() {
+        ExceptView::Ok { a0: s } => Ok(Some(s.clone())),
+        ExceptView::Error { a0: e } => Err(format!("{prop}: {}", e.as_str())),
+    }
+}
+
+fn decode_output(json: &Obj) -> Decoded<Obj> {
+    let c = match json.ctor() {
+        Some(c) if c.tag() == 5 => c,
+        _ => return Ok(cache_output_of_data(Json::from_obj(json.clone()))),
+    };
+    let obj = c.field(0);
+    if crate::util::json_object::tree_get(obj, "schemaVersion").is_none() {
+        return Ok(cache_output_of_data(Json::from_obj(json.clone())));
+    }
+    let Some(data) = crate::util::json_object::tree_get(obj, "data") else {
+        return Err("property not found: data".to_string());
+    };
+    let data = data.clone();
+    let service = get_str_opt(obj, "service")?;
+    let repo = get_str_opt(obj, "repo")?;
+    let scope = match repo {
+        Some(r) => Some(scope_of_repo(r)),
+        None => get_str_opt(obj, "scope")?.map(scope_of_string),
+    };
+    let fields = [
+        data,
+        LOption::from_option(service).into_obj(),
+        LOption::from_option(scope).into_obj(),
+    ];
+    Ok(Obj::new_ctor(0, fields, 0).finish())
+}
+
+/// `Lake.CacheOutput.fromJson?`: a versioned output object, else the JSON itself as its data.
+pub fn cache_output_from_json_q(json: Json) -> lean_types::init::prelude::Except<LString, Obj> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    match decode_output(json.obj()) {
+        Ok(o) => Except::ok(o),
+        Err(e) => Except::error(LString::new(&e)),
+    }
 }
