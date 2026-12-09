@@ -219,3 +219,4 @@ Lean.Elab.Tactic.Conv.Simp
 Lean.Elab.Tactic.Conv.Congr
 Lean.Meta.Tactic.Split
 Lean.Meta.CongrTheorems
+Lean.Meta.Tactic.Grind.Arith.Cutsat.Search

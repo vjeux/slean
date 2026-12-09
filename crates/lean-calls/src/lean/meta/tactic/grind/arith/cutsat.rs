@@ -5,6 +5,7 @@ pub mod le_cnstr;
 pub mod nat;
 pub mod norm;
 pub mod proof;
+pub mod search;
 pub mod search_m;
 pub mod types;
 pub mod util;
