@@ -18,15 +18,19 @@ use std::fmt::Write as _;
 
 /// One `ports.txt` line: a Lean declaration and the Rust function implementing it (a path from
 /// the porting crate's root); `unchecked` for an entry whose result the check cannot compare
-/// (dictionary forms returning an unrun monadic value), checked by its own harness instead.
+/// (dictionary forms returning an unrun monadic value), checked by its own harness instead;
+/// `value_only` for an entry returning an `EStateM.Result` whose state holds address-keyed
+/// containers, whose check compares only the value or error (spec 025 FR4).
 #[derive(Clone, Debug)]
 pub struct Port {
     pub lean: String,
     pub rust: String,
     pub unchecked: bool,
+    pub value_only: bool,
 }
 
-/// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(unchecked)]`, `#` comments).
+/// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(unchecked)|(value-only)]`, `#`
+/// comments).
 pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
     text.lines()
         .map(str::trim)
@@ -40,10 +44,15 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
                 Some(r) => (r.trim(), true),
                 None => (rust, false),
             };
+            let (rust, value_only) = match rust.strip_suffix("(value-only)") {
+                Some(r) => (r.trim(), true),
+                None => (rust, false),
+            };
             Ok(Port {
                 lean: lean.trim().to_string(),
                 rust: rust.to_string(),
                 unchecked,
+                value_only,
             })
         })
         .collect()
@@ -233,10 +242,11 @@ pub fn port_items(
         let sym = c_name(d.name());
         let _ = writeln!(
             code,
-            "    port \"{}\" = crate::{}{} {{\n        fn {sym}({}) -> {ret}{via};",
+            "    port \"{}\" = crate::{}{}{} {{\n        fn {sym}({}) -> {ret}{via};",
             p.lean,
             p.rust,
             if p.unchecked { " unchecked" } else { "" },
+            if p.value_only { " value_only" } else { "" },
             params.join(", ")
         );
         symbols.push(sym.clone());

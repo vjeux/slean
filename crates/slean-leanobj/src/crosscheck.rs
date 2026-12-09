@@ -165,6 +165,10 @@ pub enum Shape<'a> {
     Custom(&'a dyn Fn(*mut lean_object, &mut Vec<u64>, &mut FxHashMap<usize, u64>)),
     /// An `Option` whose value is an existing object, compared by address (`Expr.find?`).
     OptionByAddress,
+    /// An `EStateM.Result` (`ok a s` / `error e s`) whose state holds address-keyed containers
+    /// each run lays out by its own allocations (spec 025 FR4): only the constructor and its value
+    /// or error (field 0) are compared, and Lean's result is kept, its state included.
+    EStateValue,
 }
 
 impl Shape<'_> {
@@ -204,6 +208,16 @@ impl Shape<'_> {
                         for (i, old) in olds.iter().enumerate() {
                             serialize_diff(lean_ctor_get(r, i as u32), *old, &mut out, &mut ids);
                         }
+                    }
+                }
+                Shape::EStateValue => {
+                    let v = lean_ctor_get(r, 0);
+                    out.push(mix(
+                        lean_ptr_tag(r) as u64,
+                        structural(v, std::ptr::null_mut(), &mut memo),
+                    ));
+                    if full {
+                        serialize_diff(v, std::ptr::null_mut(), &mut out, &mut ids);
                     }
                 }
                 Shape::Custom(f) => {

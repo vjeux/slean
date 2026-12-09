@@ -368,6 +368,9 @@ pub(crate) struct Port {
     lean: LitStr,
     rust: Path,
     unchecked: bool,
+    /// The check compares only an `EStateM.Result`'s value or error, keeping Lean's state
+    /// (`Shape::EStateValue`).
+    value_only: bool,
     symbol: Ident,
     params: Vec<Param>,
     ret: RetKind,
@@ -402,6 +405,10 @@ impl Parse for Port {
         let rust: Path = input.parse()?;
         let unchecked = peek_kw(input, "unchecked");
         if unchecked {
+            input.parse::<Ident>()?;
+        }
+        let value_only = peek_kw(input, "value_only");
+        if value_only {
             input.parse::<Ident>()?;
         }
         let body;
@@ -455,6 +462,7 @@ impl Parse for Port {
             lean,
             rust,
             unchecked,
+            value_only,
             symbol,
             params,
             ret,
@@ -513,6 +521,7 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
         lean: LitStr::new(&symbol.to_string(), symbol.span()),
         rust,
         unchecked: false,
+        value_only: false,
         symbol,
         params,
         ret,
@@ -1140,7 +1149,12 @@ fn entry(
             quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic_cells(#module, #lean, &[#(#cells),*], &[#(#restored),*], &[#(#owned),*], rust, lean) })
         }
     } else if c_ret == CTy::O {
-        quote!(::slean_leanobj::port::object(#module, #lean, ::slean_leanobj::crosscheck::Shape::Full, &[#(#owned),*], rust, lean))
+        let shape = if port.value_only {
+            quote!(::slean_leanobj::crosscheck::Shape::EStateValue)
+        } else {
+            quote!(::slean_leanobj::crosscheck::Shape::Full)
+        };
+        quote!(::slean_leanobj::port::object(#module, #lean, #shape, &[#(#owned),*], rust, lean))
     } else {
         quote!(::slean_leanobj::port::scalar(#module, #lean, &[#(#owned),*], rust, lean))
     };
@@ -1893,6 +1907,18 @@ mod tests {
         let p: Port = syn::parse_str(port).expect("a port item");
         let (t, _) = expand_port(&p).expect("expands");
         t.to_string()
+    }
+
+    /// spec 016 FR5: a `value_only` entry (an `EStateM.Result` whose state holds address-keyed
+    /// containers) is checked on its value or error only (`Shape::EStateValue`).
+    #[test]
+    fn value_only_entries_compare_the_value() {
+        let s = expanded(
+            r#"port "Lean.Meta.Sym.go" = crate::go value_only {
+                fn l_go(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj) -> lean_obj::Obj;
+            }"#,
+        );
+        assert!(s.contains("Shape :: EStateValue"), "{s}");
     }
 
     /// spec 016 FR16: an enumeration in an `EST.Out` (`eio u8 as Enum`, grind's `satisfied`
