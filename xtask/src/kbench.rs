@@ -23,7 +23,8 @@ struct KbenchArgs {
     /// lean4export NDJSON files to check.
     #[arg(long, required = true)]
     export: Vec<PathBuf>,
-    /// Checkers: `slean`, or an arena checker name (checkers/<name>.yaml). Default: slean.
+    /// Checkers: `slean`, `slean=BIN` (another slean binary, named by its file name; several
+    /// compare builds), or an arena checker name (checkers/<name>.yaml). Default: slean.
     #[arg(long)]
     checker: Vec<String>,
     /// Runs per checker and export, interleaved; the fastest run is reported.
@@ -100,7 +101,7 @@ fn arena_checker(arena: &Path, name: &str) -> Result<Checker, String> {
     })
 }
 
-fn slean_checker(bin: &Path, threads: usize, extra: &[String]) -> Checker {
+fn slean_checker(name: &str, bin: &Path, threads: usize, extra: &[String]) -> Checker {
     let mut argv = vec![
         bin.display().to_string(),
         "check".into(),
@@ -110,7 +111,7 @@ fn slean_checker(bin: &Path, threads: usize, extra: &[String]) -> Checker {
     ];
     argv.extend(extra.iter().cloned());
     Checker {
-        name: "slean".into(),
+        name: name.to_string(),
         argv,
         cwd: std::env::temp_dir(),
     }
@@ -119,6 +120,7 @@ fn slean_checker(bin: &Path, threads: usize, extra: &[String]) -> Checker {
 struct Measured {
     exit: Exit,
     instructions: Option<u64>,
+    cycles: Option<u64>,
     wall: f64,
     cpu: f64,
     rss_kb: u64,
@@ -169,6 +171,7 @@ fn measure(
     Ok(Measured {
         exit: o.exit,
         instructions: o.usage.instructions,
+        cycles: o.usage.cycles,
         wall: o.usage.wall_s,
         cpu: o.usage.user_s + o.usage.sys_s,
         rss_kb: o.usage.max_rss_kb,
@@ -359,7 +362,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut checkers = Vec::new();
     for n in &names {
         checkers.push(if n == "slean" {
-            slean_checker(&slean, a.threads, &a.slean_arg)
+            slean_checker("slean", &slean, a.threads, &a.slean_arg)
+        } else if let Some(bin) = n.strip_prefix("slean=") {
+            let bin = PathBuf::from(bin);
+            let name = bin.file_name().map_or_else(
+                || bin.display().to_string(),
+                |f| f.to_string_lossy().into_owned(),
+            );
+            slean_checker(&name, &bin, a.threads, &a.slean_arg)
         } else {
             arena_checker(&arena, n)?
         });
@@ -370,13 +380,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_else(|| std::env::temp_dir().join("slean-kbench"));
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
     println!(
-        "| export | checker | verdict | instructions | wall | CPU | peak RSS |\n|---|---|---|--:|--:|--:|--:|"
+        "| export | checker | verdict | instructions | cycles (least) | wall | CPU | peak RSS |\n|---|---|---|--:|--:|--:|--:|--:|"
     );
     for file in &a.export {
         let stem = file
             .file_stem()
             .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
         let mut best: Vec<Option<Measured>> = checkers.iter().map(|_| None).collect();
+        // The fewest cycles of any run: less noisy than the fastest run's wall time.
+        let mut least_cycles: Vec<Option<u64>> = checkers.iter().map(|_| None).collect();
         for r in 0..a.runs {
             for (i, c) in checkers.iter().enumerate() {
                 let m = measure(c, file, &logs, r, a.timeout)?;
@@ -387,6 +399,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         "run": r,
                         "verdict": verdict(m.exit),
                         "instructions": m.instructions,
+                        "cycles": m.cycles,
                         "wall_s": m.wall,
                         "cpu_s": m.cpu,
                         "max_rss_kb": m.rss_kb,
@@ -399,6 +412,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         .map_err(|e| format!("{}: {e}", path.display()))?;
                     writeln!(f, "{j}").map_err(|e| e.to_string())?;
                 }
+                if let Some(cy) = m.cycles {
+                    least_cycles[i] = Some(least_cycles[i].map_or(cy, |l| l.min(cy)));
+                }
                 let better = match &best[i] {
                     None => true,
                     Some(b) => m.wall < b.wall,
@@ -408,13 +424,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 }
             }
         }
-        for (c, m) in checkers.iter().zip(best) {
+        for ((c, m), cy) in checkers.iter().zip(best).zip(least_cycles) {
             let m = m.expect("at least one run");
-            let instr = m
-                .instructions
-                .map_or_else(|| "-".to_string(), |n| format!("{:.2} G", n as f64 / 1e9));
+            let giga = |n: Option<u64>| {
+                n.map_or_else(|| "-".to_string(), |n| format!("{:.2} G", n as f64 / 1e9))
+            };
+            let (instr, cycles) = (giga(m.instructions), giga(cy));
             println!(
-                "| {stem} | {} | {} | {instr} | {:.2} s | {:.2} s | {:.2} GB |",
+                "| {stem} | {} | {} | {instr} | {cycles} | {:.2} s | {:.2} s | {:.2} GB |",
                 c.name,
                 verdict(m.exit),
                 m.wall,
