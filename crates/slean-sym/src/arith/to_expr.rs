@@ -49,12 +49,12 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 }
 
 /// `toExpr n` for `n : Nat`: `mkNatLit n`.
-fn nat_to_expr(n: &Nat) -> Expr {
+pub fn nat_to_expr(n: &Nat) -> Expr {
     mk_nat_lit(n.clone())
 }
 
 /// `toExpr i` for `i : Int` (`Lean/ToExpr.lean`): `OfNat.ofNat` of `i`, negated when `i < 0`.
-fn int_to_expr(i: &Int) -> Expr {
+pub fn int_to_expr(i: &Int) -> Expr {
     if *i >= Int::from_i64(0) {
         return inst_to_expr_int_mk_nat(i.to_nat());
     }

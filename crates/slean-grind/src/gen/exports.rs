@@ -4,6 +4,27 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_ac_toexpr = "Lean.Meta.Tactic.Grind.AC.ToExpr";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, meta_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, initialize_Lean_Meta_Tactic_Grind_AC_ToExpr;
+    imports [
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Lean_ToExpr: runtime_initialize_Lean_ToExpr, initialize_Lean_ToExpr;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_AC, runtime_initialize_Lean_ToExpr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Grind_AC_instToExprExpr, l_Lean_Meta_Grind_AC_instToExprSeq];
+    scalar_globals [];
+    port "Lean.Meta.Grind.AC.ofSeq" = crate::ac::to_expr::of_seq {
+        fn l_Lean_Meta_Grind_AC_ofSeq(x0: lean_types::init::grind::ac::Seq) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Grind.AC.ofExpr" = crate::ac::to_expr::of_expr {
+        fn l_Lean_Meta_Grind_AC_ofExpr(x0: lean_types::init::grind::ac::Expr) -> lean_types::lean::expr::Expr;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_ac_varrename = "Lean.Meta.Tactic.Grind.AC.VarRename";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, meta_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, initialize_Lean_Meta_Tactic_Grind_AC_VarRename;
     imports [
@@ -122,6 +143,27 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_arith_linear_toexpr = "Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr;
+    imports [
+        Init_Grind_Ordered_Linarith: runtime_initialize_Init_Grind_Ordered_Linarith, initialize_Init_Grind_Ordered_Linarith;
+        Lean_ToExpr: runtime_initialize_Lean_ToExpr, initialize_Lean_ToExpr;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Linarith, runtime_initialize_Lean_ToExpr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Grind_Arith_Linear_instToExprExpr, l_Lean_Meta_Grind_Arith_Linear_instToExprPoly];
+    scalar_globals [];
+    port "Lean.Meta.Grind.Arith.Linear.ofPoly" = crate::arith::linear::to_expr::of_poly {
+        fn l_Lean_Meta_Grind_Arith_Linear_ofPoly(x0: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.ofLinExpr" = crate::arith::linear::to_expr::of_lin_expr {
+        fn l_Lean_Meta_Grind_Arith_Linear_ofLinExpr(x0: lean_types::init::grind::ordered::linarith::Expr) -> lean_types::lean::expr::Expr;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_arith_linear_varrename = "Lean.Meta.Tactic.Grind.Arith.Linear.VarRename";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename;
     imports [
@@ -147,6 +189,56 @@ lean_obj::export! {
     }
     port "Lean.Grind.Linarith.Expr.collectVars" = crate::arith::linear::var_rename::expr_collect_vars {
         fn l_Lean_Grind_Linarith_Expr_collectVars(x0: lean_types::init::grind::ordered::linarith::Expr, x1: lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_castlike = "Lean.Meta.Tactic.Grind.CastLike";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_CastLike, meta_initialize_Lean_Meta_Tactic_Grind_CastLike, initialize_Lean_Meta_Tactic_Grind_CastLike;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+        Init_Grind_Ring_Envelope: runtime_initialize_Init_Grind_Ring_Envelope, initialize_Init_Grind_Ring_Envelope;
+        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr, runtime_initialize_Init_Grind_Ring_Envelope, runtime_initialize_Init_Grind_Module_Envelope] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Grind.isCastLikeDeclName" = crate::cast_like::is_cast_like_decl_name {
+        fn l_Lean_Meta_Grind_isCastLikeDeclName(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_Grind_isCastLikeDeclName___boxed;
+    }
+    port "Lean.Meta.Grind.isCastLikeFn" = crate::cast_like::is_cast_like_fn {
+        fn l_Lean_Meta_Grind_isCastLikeFn(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_isCastLikeFn___boxed;
+    }
+    port "Lean.Meta.Grind.isCastLikeApp" = crate::cast_like::is_cast_like_app {
+        fn l_Lean_Meta_Grind_isCastLikeApp(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Grind_isCastLikeApp___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_ematchtheoremptr = "Lean.Meta.Tactic.Grind.EMatchTheoremPtr";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr, meta_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr, initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr;
+    imports [
+        Lean_Meta_Tactic_Grind_EMatchTheorem: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, initialize_Lean_Meta_Tactic_Grind_EMatchTheorem;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem] meta [];
+    forward [
+        l_Lean_Meta_Grind_hashEMatchTheoremPtr(O) -> u64; // Lean.Meta.Grind.hashEMatchTheoremPtr def (@& Object) : UInt64
+        l_Lean_Meta_Grind_hashEMatchTheoremPtr___boxed(O) -> O; // Lean.Meta.Grind.hashEMatchTheoremPtr (boxed)
+        l_Lean_Meta_Grind_hashEMatchTheoremPtr_unsafe__1(O) -> u64; // Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1 def (@& Object) : UInt64
+        l_Lean_Meta_Grind_hashEMatchTheoremPtr_unsafe__1___boxed(O) -> O; // Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1 (boxed)
+    ];
+    aliases [l_Lean_Meta_Grind_instBEqEMatchTheoremPtr, l_Lean_Meta_Grind_instHashableEMatchTheoremPtr];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Grind.isSameEMatchTheoremPtr" = crate::ematch_theorem_ptr::is_same_ematch_theorem_ptr {
+        fn l_Lean_Meta_Grind_isSameEMatchTheoremPtr(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem) -> bool;
+        boxed l_Lean_Meta_Grind_isSameEMatchTheoremPtr___boxed;
     }
 }
 
@@ -201,5 +293,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_varrename];
+    entry_points [lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_varrename];
 }

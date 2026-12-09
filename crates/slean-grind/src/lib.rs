@@ -27,17 +27,12 @@ pub mod exports;
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
-    v.extend(arith::types::entry_points());
     v.extend(check_result::entry_points());
-    v.extend(cast_like::entry_points());
     v.extend(synth_instance::entry_points());
 
     v.extend(ac::seq::entry_points());
-    v.extend(ac::to_expr::entry_points());
-    v.extend(arith::linear::to_expr::entry_points());
     v.extend(theorems::entry_points());
     v.extend(arith::util::entry_points());
-    v.extend(ematch_theorem_ptr::entry_points());
     v.extend(arith::main::entry_points());
     v
 }
