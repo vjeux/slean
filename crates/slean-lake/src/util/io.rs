@@ -25,3 +25,24 @@ pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
         Err(e) => Err(e),
     }
 }
+
+/// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
+pub fn resolve_path(path: FilePath) -> FilePath {
+    match lean_calls::init::system::io::real_path(path) {
+        Ok(p) if lean_calls::init::system::io::path_exists(&p) => {
+            crate::config::module::normalize(p)
+        }
+        _ => FilePath::mk(LString::new("")),
+    }
+}
+
+/// `Lake.resolvePath? path`: the resolved path of an existing file.
+pub fn resolve_path_q(path: FilePath) -> lean_types::Option<FilePath> {
+    use lean_types::containers::OptionApi;
+    let p = resolve_path(path);
+    if p.to_string().as_str().is_empty() {
+        lean_types::Option::none()
+    } else {
+        lean_types::Option::some(p)
+    }
+}

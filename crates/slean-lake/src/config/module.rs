@@ -65,7 +65,7 @@ fn last_sep(p: &str) -> Option<usize> {
 }
 
 /// `FilePath.fileName`.
-fn file_name(p: &str) -> Option<&str> {
+pub(crate) fn file_name(p: &str) -> Option<&str> {
     let last = match last_sep(p) {
         Some(i) => &p[i + 1..],
         None => p,
