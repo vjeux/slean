@@ -8,6 +8,7 @@ Lean.Meta.ExprDefEq
 Lean.MetavarContext
 Lean.LocalContext
 Lean.Message
+Lean.Data.Position
 Lean.Util.Trace
 Lean.Data.Options
 Lean.Meta.DiscrTree.Types

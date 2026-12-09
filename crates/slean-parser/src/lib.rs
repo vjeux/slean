@@ -8,6 +8,7 @@
 pub mod ext;
 pub mod hashmap;
 pub mod parser;
+pub mod safe;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
