@@ -698,3 +698,62 @@ pub fn recover_unindent(
 ) -> ParserState {
     d::recover_unindent(&indent, &cl(&p), &cl(&finish), &c, s)
 }
+
+// Part 8.
+
+use lean_types::lean::doc_string::parser::ListStyle;
+
+/// `listItemFn`.
+pub fn list_item_fn(
+    ctxt: BlockCtxt,
+    style: ListStyle,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    d::list_item_fn(&ctxt, &style, &c, s)
+}
+
+macro_rules! block_entries {
+    ($( $(#[$doc:meta])* $name:ident => $target:path; )*) => {
+        $( $(#[$doc])* pub fn $name(ctxt: BlockCtxt, c: ParserContext, s: ParserState) -> ParserState { $target(&ctxt, &c, s) } )*
+    };
+}
+
+block_entries! {
+    /// `descItemFn`.
+    desc_item_fn => d::desc_item_fn;
+    /// `blockquoteFn`.
+    blockquote_fn => d::blockquote_fn;
+    /// `unorderedListFn`.
+    unordered_list_fn => d::unordered_list_fn;
+    /// `orderedListFn`.
+    ordered_list_fn => d::ordered_list_fn;
+    /// `definitionListFn`.
+    definition_list_fn => d::definition_list_fn;
+    /// `paraFn`.
+    para_fn => d::para_fn;
+    /// `headerFn`.
+    header_fn => d::header_fn;
+    /// `codeBlockFn`.
+    code_block_fn => d::code_block_fn;
+    /// `directiveFn`.
+    directive_fn => d::directive_fn;
+    /// `blockCommandFn`.
+    block_command_fn => d::block_command_fn;
+    /// `linkRefFn`.
+    link_ref_fn => d::link_ref_fn;
+    /// `footnoteRefFn`.
+    footnote_ref_fn => d::footnote_ref_fn;
+    /// `blockFn`.
+    block_fn => d::block_fn;
+    /// `blocksFn`.
+    blocks_fn => d::blocks_fn;
+    /// `blocks1Fn`.
+    blocks1_fn => d::blocks1_fn;
+    /// `documentFn`.
+    document_fn => d::document_fn;
+    /// `metadataBlockFn`.
+    metadata_block_fn => d::metadata_block_fn;
+    /// `earlyStopErrorFn`.
+    early_stop_error_fn => d::early_stop_error_fn;
+}
