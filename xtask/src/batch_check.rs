@@ -365,7 +365,18 @@ pub fn read_instructions(path: &std::path::Path) -> std::collections::BTreeMap<S
             let n = i["slean"]["instructions"]
                 .as_u64()
                 .or_else(|| i["slean_instructions"].as_u64())?;
-            (n > 0).then(|| (i["id"].as_str().unwrap_or("?").to_string(), n))
+            // A program is measured in each mode (elaboration, and the kernel checking its
+            // export): the key names both, or the kernel run overwrites the elaboration one.
+            (n > 0).then(|| {
+                (
+                    format!(
+                        "{} ({})",
+                        i["id"].as_str().unwrap_or("?"),
+                        i["mode"].as_str().unwrap_or("?")
+                    ),
+                    n,
+                )
+            })
         })
         .collect()
 }
@@ -444,17 +455,22 @@ mod tests {
         let path = std::env::temp_dir().join(format!("slean-deltas-{}.json", std::process::id()));
         std::fs::write(
             &path,
-            r#"{"items":[{"id":"x","slean":{"instructions":42}},{"id":"y","slean":null},{"id":"z","slean":null,"slean_instructions":9}]}"#,
+            r#"{"items":[{"id":"x","mode":"elab","slean":{"instructions":42}},{"id":"x","mode":"kernel","slean":{"instructions":5}},{"id":"y","mode":"elab","slean":null},{"id":"z","mode":"elab","slean":null,"slean_instructions":9}]}"#,
         )
         .unwrap();
         let m = read_instructions(&path);
-        assert_eq!(m.get("x"), Some(&42));
+        assert_eq!(m.get("x (elab)"), Some(&42));
         assert_eq!(
-            m.get("z"),
+            m.get("x (kernel)"),
+            Some(&5),
+            "each mode keeps its own measurement"
+        );
+        assert_eq!(
+            m.get("z (elab)"),
             Some(&9),
             "a run that read from disk still counts its instructions"
         );
-        assert_eq!(m.len(), 2);
+        assert_eq!(m.len(), 3);
         let _ = std::fs::remove_file(&path);
     }
 }
