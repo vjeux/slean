@@ -241,3 +241,5 @@ Lean.Meta.HasNotBit
 Lean.Meta.Tactic.FVarSubst
 Lean.Meta.Sym.Util
 Lean.Meta.UnificationHint
+Lean.Meta.Tactic.Grind.EMatchTheorem
+Lean.Meta.Tactic.Grind.Internalize

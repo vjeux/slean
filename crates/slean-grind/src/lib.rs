@@ -21,6 +21,7 @@ pub mod eq_resolution;
 pub mod ext;
 pub mod filter;
 pub mod forall_and;
+pub mod forall_prop;
 pub mod handles;
 pub mod injection;
 

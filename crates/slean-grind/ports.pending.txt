@@ -28,3 +28,7 @@ Lean.Meta.Grind.propagateBoolOrDown = propagate::propagate_bool_or_down
 Lean.Meta.Grind.propagateBoolNotUp = propagate::propagate_bool_not_up
 Lean.Meta.Grind.propagateBoolNotDown = propagate::propagate_bool_not_down
 Lean.Meta.Grind.propagateBoolDiseq = propagate::propagate_bool_diseq
+Lean.Meta.Grind.propagateForallPropUp = forall_prop::propagate_forall_prop_up
+Lean.Meta.Grind.checkAnchorRefsEMatchTheoremProof = forall_prop::check_anchor_refs_ematch_theorem_proof
+Lean.Meta.Grind.propagateForallPropDown = forall_prop::propagate_forall_prop_down
+Lean.Meta.Grind.propagateExistsDown = forall_prop::propagate_exists_down
