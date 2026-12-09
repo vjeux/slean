@@ -264,13 +264,21 @@ impl<'a> Worker<'a> {
 /// Checks the declarations of an export selected by `opts` with the evaluation-based
 /// checker, on `opts.threads` threads (see [`crate::check_export_with`] for the verdict).
 ///
-/// Each worker starts with a contiguous part of the declarations (a quarter with four
-/// workers) and checks it in increasing order, so its caches serve the declarations that
-/// follow (as gruszka does). A worker whose part is done takes the second half of the
-/// largest part left, preferring one after the declarations it checked. A worker that
-/// takes a declaration before one it already checked first drops everything it learnt:
-/// its caches may hold facts about constants that declaration must not see (a term of
-/// an invalid export can mention a constant declared after it).
+/// The declarations are checked in namespace order (grouped by the first two components
+/// of their namespace, groups in order of first appearance, file order within a group,
+/// as gruszka does; `SLEAN_ORDER=file` keeps file order), so related declarations meet
+/// the same worker's caches. Each worker starts with a contiguous part of that order (a
+/// quarter with four workers). A worker whose part is done takes the second half of the
+/// largest part left, preferring one after the declarations it took.
+///
+/// A worker keeps what it learnt from one declaration to the next. Facts about the terms
+/// of a declaration do not depend on the order: they only involve the constants those
+/// terms name and the constants before them. A term of an invalid export can name a
+/// constant declared after its declaration, though, and a worker that checked that
+/// constant's declaration could answer for it. So a worker that checks a declaration
+/// after a later one first drops everything it learnt if the declaration names a
+/// constant declared at or after it (after it, for an inductive block, whose
+/// constructors name its types).
 pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -291,6 +299,11 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
             v
         }
         None => (0..decls.len()).collect(),
+    };
+    let todo = if std::env::var_os("SLEAN_ORDER").is_some_and(|v| v == "file") {
+        todo
+    } else {
+        namespace_order(store, decls, todo)
     };
     let threads = opts.threads.clamp(1, 1024);
     // Each worker starts with a contiguous part of the declarations.
@@ -318,6 +331,8 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
     let finished = AtomicBool::new(false);
     let supports = Supports::new(store);
     let supports = &supports;
+    let orders = super::ConstOrders::new(store);
+    let orders = &orders;
     let t0 = std::time::Instant::now();
     std::thread::scope(|s| {
         if let Some(every) = opts.progress {
@@ -370,8 +385,11 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                     let mut w = Worker::with_supports(store, env, supports);
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
-                    // The position (in `todo`) of the last declaration this worker checked.
-                    let mut last: Option<usize> = None;
+                    // The latest declaration (in file order) this worker checked since it last
+                    // dropped what it learnt.
+                    let mut latest: Option<usize> = None;
+                    // The position (in `todo`) of the last declaration this worker took.
+                    let mut last_pos: Option<usize> = None;
                     loop {
                         if stop.load(Ordering::Relaxed) {
                             break;
@@ -381,17 +399,28 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                             None => {
                                 // This worker's part is done: take half of the largest part
                                 // left, or the last declaration of one.
-                                match steal(chunks, i, last) {
+                                match steal(chunks, i, last_pos) {
                                     Some(p) => p,
                                     None => break,
                                 }
                             }
                         };
-                        if last.is_some_and(|l| pos < l) {
-                            w.reset();
-                        }
-                        last = Some(pos);
+                        last_pos = Some(pos);
                         let k = todo[pos];
+                        // After a later declaration, keep what was learnt only if this one names
+                        // no constant after it (an invalid export can), nor itself unless it is
+                        // an inductive block (whose types its constructors name), so that no
+                        // fact about a constant it must not see answers for it.
+                        let own = u32::from(matches!(decls[k], ExportDecl::Inductive { .. }));
+                        if latest.is_some_and(|l| k < l)
+                            && decl_terms(&decls[k])
+                                .iter()
+                                .any(|&e| orders.of(store, env, e) > k as u32 + own)
+                        {
+                            w.reset();
+                            latest = None;
+                        }
+                        latest = Some(latest.map_or(k, |l| l.max(k)));
                         {
                             let t = (opts.slowest > 0).then(std::time::Instant::now);
                             started.store(t0.elapsed().as_millis() as u64, Ordering::Relaxed);
@@ -420,6 +449,7 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                                         error: *e,
                                     });
                                 w.reset();
+                                latest = None;
                             }
                             if stop.load(Ordering::Relaxed) {
                                 break;
@@ -560,4 +590,58 @@ fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
             return Some(mid);
         }
     }
+}
+
+/// The declarations grouped by the first two components of their namespace, groups in
+/// order of first appearance, file order within a group (gruszka's namespace order).
+fn namespace_order(store: &Frozen, decls: &[ExportDecl], todo: Vec<usize>) -> Vec<usize> {
+    let group = |n: NameId| -> NameId {
+        let mut chain: smallvec::SmallVec<[NameId; 8]> = smallvec::SmallVec::new();
+        let mut x = n;
+        loop {
+            match store.name(x).view() {
+                NameView::Anonymous => break,
+                NameView::Str(p, _) | NameView::Num(p, _) => {
+                    chain.push(x);
+                    x = p;
+                }
+            }
+        }
+        let depth = chain.len().saturating_sub(1);
+        if depth == 0 {
+            return NameId::ANONYMOUS;
+        }
+        chain[chain.len() - depth.min(2)]
+    };
+    let mut first: rustc_hash::FxHashMap<NameId, usize> = Default::default();
+    let mut keyed: Vec<(usize, usize)> = todo
+        .into_iter()
+        .map(|k| {
+            let g = crate::decl_name(&decls[k]).map_or(NameId::ANONYMOUS, group);
+            let n = first.len();
+            (*first.entry(g).or_insert(n), k)
+        })
+        .collect();
+    keyed.sort_unstable();
+    keyed.into_iter().map(|(_, k)| k).collect()
+}
+
+/// The terms of a declaration: types, values and recursor rules.
+fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
+    let mut v = smallvec::SmallVec::new();
+    match d {
+        ExportDecl::Constant(c) => {
+            v.push(c.cval().ty);
+            v.extend(c.value());
+        }
+        ExportDecl::Inductive { types, ctors, recs } => {
+            v.extend(types.iter().map(|t| t.cval.ty));
+            v.extend(ctors.iter().map(|c| c.cval.ty));
+            for r in recs {
+                v.push(r.cval.ty);
+                v.extend(r.rules.iter().map(|x| x.rhs));
+            }
+        }
+    }
+    v
 }

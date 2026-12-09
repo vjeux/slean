@@ -180,18 +180,95 @@ pub struct Supports(Vec<std::sync::atomic::AtomicU64>);
 impl Supports {
     /// An empty table for the expressions of `store`.
     pub fn new(store: &Frozen) -> Supports {
-        let zeros: Vec<u64> = vec![0; store.expr_capacity() as usize];
-        let mut zeros = std::mem::ManuallyDrop::new(zeros);
-        // SAFETY: `AtomicU64` has the size, alignment and bit validity of `u64`, and the
-        // vector's buffer, length and capacity move to the new vector unchanged.
-        let table = unsafe {
-            Vec::from_raw_parts(
-                zeros.as_mut_ptr() as *mut std::sync::atomic::AtomicU64,
-                zeros.len(),
-                zeros.capacity(),
-            )
-        };
-        Supports(table)
+        Supports(zeroed_atomics(store.expr_capacity() as usize))
+    }
+}
+
+/// An atomic integer with the in-memory representation of its integer type.
+trait ZeroAtomic {
+    type Int: Clone + Default;
+}
+
+impl ZeroAtomic for std::sync::atomic::AtomicU64 {
+    type Int = u64;
+}
+
+impl ZeroAtomic for std::sync::atomic::AtomicU32 {
+    type Int = u32;
+}
+
+/// `n` atomics holding zero, allocated zeroed: the pages a check never touches are
+/// never mapped.
+fn zeroed_atomics<A: ZeroAtomic>(n: usize) -> Vec<A> {
+    let zeros: Vec<A::Int> = vec![A::Int::default(); n];
+    let mut zeros = std::mem::ManuallyDrop::new(zeros);
+    // SAFETY: tier 1 (SAFETY.md): `AtomicU64` and `AtomicU32` (the only `ZeroAtomic`s)
+    // have the size, alignment and bit validity of `u64` and `u32`, and the vector's
+    // buffer, length and capacity move to the new vector unchanged.
+    unsafe { Vec::from_raw_parts(zeros.as_mut_ptr() as *mut A, zeros.len(), zeros.capacity()) }
+}
+
+/// The constants each expression names, as one more than the largest declaration order
+/// among them (1: none; 0 in the table: not computed yet), shared by the workers. A
+/// worker that checks a declaration after a later one keeps what it learnt only if the
+/// declaration names no constant from its own position on ([`check_export_nbe`]).
+pub struct ConstOrders(Vec<std::sync::atomic::AtomicU32>);
+
+impl ConstOrders {
+    /// An empty table for the expressions of `store`.
+    pub fn new(store: &Frozen) -> ConstOrders {
+        ConstOrders(zeroed_atomics(store.expr_capacity() as usize))
+    }
+
+    /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
+    /// an unknown constant.
+    pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
+        use std::sync::atomic::Ordering::Relaxed;
+        let t = &self.0;
+        let get = |x: ExprId| t.get(x.0 as usize).map_or(0, |a| a.load(Relaxed));
+        if get(e) != 0 {
+            return get(e);
+        }
+        let order = |n: NameId| env.get(n).map_or(u32::MAX, |c| c.order.saturating_add(1));
+        let mut stack = vec![e];
+        while let Some(&x) = stack.last() {
+            if get(x) != 0 {
+                stack.pop();
+                continue;
+            }
+            let node = store.expr(x);
+            let (own, kids): (u32, [Option<ExprId>; 3]) = match node.view() {
+                ExprView::Const(n, _) => (order(n), [None; 3]),
+                ExprView::App(f, a) => (1, [Some(f), Some(a), None]),
+                ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
+                    (1, [Some(ty), Some(b), None])
+                }
+                ExprView::Let(_, ty, v, b, _) => (1, [Some(ty), Some(v), Some(b)]),
+                ExprView::Proj(s, _, y) => (order(s), [Some(y), None, None]),
+                ExprView::MData(_, y) => (1, [Some(y), None, None]),
+                _ => (1, [None; 3]),
+            };
+            let mut pending = false;
+            let mut m = own;
+            for k in kids.into_iter().flatten() {
+                let v = get(k);
+                if v == 0 {
+                    stack.push(k);
+                    pending = true;
+                } else {
+                    m = m.max(v);
+                }
+            }
+            if !pending {
+                match t.get(x.0 as usize) {
+                    Some(a) => a.store(m, Relaxed),
+                    // A term outside the table (none in a frozen export): unknown.
+                    None => return u32::MAX,
+                }
+                stack.pop();
+            }
+        }
+        get(e)
     }
 }
 
