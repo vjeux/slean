@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6897a46f280e2cb
+//! ports.txt fingerprint: c1bd5d6ecbd43518
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -7345,42 +7345,6 @@ lean_obj::export! {
         l_Lake_OutFormat_text_elim___boxed(O, O, O, O) -> O; // Lake.OutFormat.text.elim (boxed)
         l_Lake_OutFormat_text_elim___redArg(O) -> O; // Lake.OutFormat.text.elim._redArg def (@& TObject) : TObject
         l_Lake_OutFormat_text_elim___redArg___boxed(O) -> O; // Lake.OutFormat.text.elim._redArg (boxed)
-        l_Lake_formatQuery(O, O, u8, O) -> O; // Lake.formatQuery def (Erased, Object, UInt8, TObject) : Object
-        l_Lake_formatQuery___boxed(O, O, O, O) -> O; // Lake.formatQuery (boxed)
-        l_Lake_formatQuery___redArg(O, u8, O) -> O; // Lake.formatQuery._redArg def (Object, UInt8, TObject) : Object
-        l_Lake_formatQuery___redArg___boxed(O, O, O) -> O; // Lake.formatQuery._redArg (boxed)
-        l_Lake_instFormatQueryOfQueryTextOfQueryJson(O, O, O) -> O; // Lake.instFormatQueryOfQueryTextOfQueryJson def (Erased, Object, Object) : Object
-        l_Lake_instFormatQueryOfQueryTextOfQueryJson___redArg(O, O) -> O; // Lake.instFormatQueryOfQueryTextOfQueryJson._redArg def (Object, Object) : Object
-        l_Lake_instQueryJson(O) -> O; // Lake.instQueryJson def (Erased) : Object
-        l_Lake_instQueryJsonArray(O, O) -> O; // Lake.instQueryJsonArray def (Erased, Object) : Object
-        l_Lake_instQueryJsonArray___redArg(O) -> O; // Lake.instQueryJsonArray._redArg def (Object) : Object
-        l_Lake_instQueryJsonList(O, O) -> O; // Lake.instQueryJsonList def (Erased, Object) : Object
-        l_Lake_instQueryJsonList___redArg(O) -> O; // Lake.instQueryJsonList._redArg def (Object) : Object
-        l_Lake_instQueryJsonOfToJson(O, O) -> O; // Lake.instQueryJsonOfToJson def (Erased, @& Object) : Object
-        l_Lake_instQueryJsonOfToJson___boxed(O, O) -> O; // Lake.instQueryJsonOfToJson (boxed)
-        l_Lake_instQueryJsonOfToJson___redArg(O) -> O; // Lake.instQueryJsonOfToJson._redArg def (@& Object) : Object
-        l_Lake_instQueryJsonOfToJson___redArg___boxed(O) -> O; // Lake.instQueryJsonOfToJson._redArg (boxed)
-        l_Lake_instQueryJson___redArg() -> O; // Lake.instQueryJson._redArg def (Void) : Object
-        l_Lake_instQueryJson___redArg___boxed(O) -> O; // Lake.instQueryJson._redArg (boxed)
-        l_Lake_instQueryText(O) -> O; // Lake.instQueryText def (Erased) : Object
-        l_Lake_instQueryTextArray(O, O) -> O; // Lake.instQueryTextArray def (Erased, Object) : Object
-        l_Lake_instQueryTextArray___redArg(O) -> O; // Lake.instQueryTextArray._redArg def (Object) : Object
-        l_Lake_instQueryTextList(O, O) -> O; // Lake.instQueryTextList def (Erased, Object) : Object
-        l_Lake_instQueryTextList___redArg(O) -> O; // Lake.instQueryTextList._redArg def (Object) : Object
-        l_Lake_instQueryTextOfToText(O, O) -> O; // Lake.instQueryTextOfToText def (Erased, @& Object) : Object
-        l_Lake_instQueryTextOfToText___boxed(O, O) -> O; // Lake.instQueryTextOfToText (boxed)
-        l_Lake_instQueryTextOfToText___redArg(O) -> O; // Lake.instQueryTextOfToText._redArg def (@& Object) : Object
-        l_Lake_instQueryTextOfToText___redArg___boxed(O) -> O; // Lake.instQueryTextOfToText._redArg (boxed)
-        l_Lake_instQueryText___redArg() -> O; // Lake.instQueryText._redArg def (Void) : Object
-        l_Lake_instQueryText___redArg___boxed(O) -> O; // Lake.instQueryText._redArg (boxed)
-        l_Lake_instToTextArray(O, O) -> O; // Lake.instToTextArray def (Erased, Object) : Object
-        l_Lake_instToTextArray___redArg(O) -> O; // Lake.instToTextArray._redArg def (Object) : Object
-        l_Lake_instToTextList(O, O) -> O; // Lake.instToTextList def (Erased, Object) : Object
-        l_Lake_instToTextList___redArg(O) -> O; // Lake.instToTextList._redArg def (Object) : Object
-        l_Lake_instToTextOfToString(O, O) -> O; // Lake.instToTextOfToString def (Erased, @& Object) : Object
-        l_Lake_instToTextOfToString___boxed(O, O) -> O; // Lake.instToTextOfToString (boxed)
-        l_Lake_instToTextOfToString___redArg(O) -> O; // Lake.instToTextOfToString._redArg def (@& Object) : Object
-        l_Lake_instToTextOfToString___redArg___boxed(O) -> O; // Lake.instToTextOfToString._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -7419,6 +7383,92 @@ lean_obj::export! {
     port "Lake.instQueryTextUnit._lam_0" = crate::config::out_format::inst_query_text_unit_lam_0 {
         fn l_Lake_instQueryTextUnit___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lake.instToTextList._redArg._lam_0" = crate::config::out_format::line_step {
+        fn l_Lake_instToTextList___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.listToLines._redArg._lam_0" = crate::config::out_format::list_to_lines_lam_0 {
+        fn l_Lake_listToLines___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instToTextList._redArg._lam_1" = crate::config::out_format::text_list {
+        fn l_Lake_instToTextList___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instToTextArray._redArg._lam_1" = crate::config::out_format::text_array {
+        fn l_Lake_instToTextArray___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instQueryJsonList._redArg._lam_0" = crate::config::out_format::json_apply {
+        fn l_Lake_instQueryJsonList___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instQueryJsonList._redArg._lam_1" = crate::config::out_format::json_list {
+        fn l_Lake_instQueryJsonList___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instQueryJsonArray._redArg._lam_1" = crate::config::out_format::json_array {
+        fn l_Lake_instQueryJsonArray___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instQueryText._redArg._lam_0" = crate::config::out_format::query_text_none {
+        fn l_Lake_instQueryText___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instQueryText___redArg___lam__0___boxed;
+    }
+    port "Lake.instQueryJson._redArg._lam_0" = crate::config::out_format::query_json_none {
+        fn l_Lake_instQueryJson___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instQueryJson___redArg___lam__0___boxed;
+    }
+    port "Lake.instToTextList" = crate::config::out_format::inst_to_text_list {
+        fn l_Lake_instToTextList(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instToTextList___redArg(x1);
+    }
+    port "Lake.instToTextArray" = crate::config::out_format::inst_to_text_array {
+        fn l_Lake_instToTextArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instToTextArray___redArg(x1);
+    }
+    port "Lake.instQueryTextList" = crate::config::out_format::inst_query_text_list {
+        fn l_Lake_instQueryTextList(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instQueryTextList___redArg(x1);
+    }
+    port "Lake.instQueryTextArray" = crate::config::out_format::inst_query_text_array {
+        fn l_Lake_instQueryTextArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instQueryTextArray___redArg(x1);
+    }
+    port "Lake.instQueryJsonList" = crate::config::out_format::inst_query_json_list {
+        fn l_Lake_instQueryJsonList(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instQueryJsonList___redArg(x1);
+    }
+    port "Lake.instQueryJsonArray" = crate::config::out_format::inst_query_json_array {
+        fn l_Lake_instQueryJsonArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instQueryJsonArray___redArg(x1);
+    }
+    port "Lake.instToTextOfToString" = crate::config::out_format::inst_to_text_of_to_string {
+        fn l_Lake_instToTextOfToString(x0: _ O, x1: &lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lake_instToTextOfToString___boxed;
+        red_arg l_Lake_instToTextOfToString___redArg(x1 borrowed) boxed l_Lake_instToTextOfToString___redArg___boxed;
+    }
+    port "Lake.instQueryTextOfToText" = crate::config::out_format::inst_query_text_of_to_text {
+        fn l_Lake_instQueryTextOfToText(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instQueryTextOfToText___boxed;
+        red_arg l_Lake_instQueryTextOfToText___redArg(x1 borrowed) boxed l_Lake_instQueryTextOfToText___redArg___boxed;
+    }
+    port "Lake.instQueryJsonOfToJson" = crate::config::out_format::inst_query_json_of_to_json {
+        fn l_Lake_instQueryJsonOfToJson(x0: _ O, x1: &lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lake_instQueryJsonOfToJson___boxed;
+        red_arg l_Lake_instQueryJsonOfToJson___redArg(x1 borrowed) boxed l_Lake_instQueryJsonOfToJson___redArg___boxed;
+    }
+    port "Lake.instQueryText" = crate::config::out_format::inst_query_text {
+        fn l_Lake_instQueryText(x0: _ O) -> lean_obj::Obj;
+        red_arg l_Lake_instQueryText___redArg(void) boxed l_Lake_instQueryText___redArg___boxed;
+    }
+    port "Lake.instQueryJson" = crate::config::out_format::inst_query_json {
+        fn l_Lake_instQueryJson(x0: _ O) -> lean_obj::Obj;
+        red_arg l_Lake_instQueryJson___redArg(void) boxed l_Lake_instQueryJson___redArg___boxed;
+    }
+    port "Lake.instFormatQueryOfQueryTextOfQueryJson" = crate::config::out_format::inst_format_query {
+        fn l_Lake_instFormatQueryOfQueryTextOfQueryJson(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lake_instFormatQueryOfQueryTextOfQueryJson___redArg(x1, x2);
+    }
+    port "Lake.formatQuery" = crate::config::out_format::format_query {
+        fn l_Lake_formatQuery(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: lean_obj::Obj) -> lean_obj::LString;
+        boxed l_Lake_formatQuery___boxed;
+        red_arg l_Lake_formatQuery___redArg(x1, x2, x3) boxed l_Lake_formatQuery___redArg___boxed;
+    }
+    global l___private_Lake_Config_OutFormat_0__Lake_instQueryTextModuleHeader = crate::config::out_format::inst_query_text_module_header;
 }
 
 lean_obj::export! {
@@ -9899,8 +9949,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Toml_Data_Value, runtime_initialize_Lake_Toml_Grammar] meta [runtime_initialize_Lake_Toml_Grammar];
     forward [
-        l_Lake_Toml_elabVal(O, O, O) -> O; // Lake.Toml.elabVal def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lake_Toml_elabVal___boxed(O, O, O, O) -> O; // Lake.Toml.elabVal (boxed)
     ];
     aliases [];
     globals [];
@@ -10000,6 +10048,18 @@ lean_obj::export! {
         fn l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabArray(x0: _ O, x1: lean_types::init::prelude::TSyntax, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabArray___boxed;
         red_arg l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabArray___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabArray___redArg___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat" = crate::toml::elab_value::decode_float {
+        fn l___private_Lake_Toml_Elab_Value_0__Lake_Toml_decodeFloat(x0: lean_obj::LString) -> f64;
+        boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_decodeFloat___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable" = crate::toml::elab_value::elab_inline_table {
+        fn l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabInlineTable(x0: lean_types::init::prelude::TSyntax, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabInlineTable___boxed;
+    }
+    port "Lake.Toml.elabVal" = crate::toml::elab_value::elab_val {
+        fn l_Lake_Toml_elabVal(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lake_Toml_elabVal___boxed;
     }
 }
 
@@ -12253,10 +12313,6 @@ lean_obj::export! {
         l_Lake_Verbosity_verbose_elim___boxed(O, O, O, O) -> O; // Lake.Verbosity.verbose.elim (boxed)
         l_Lake_Verbosity_verbose_elim___redArg(O) -> O; // Lake.Verbosity.verbose.elim._redArg def (@& TObject) : TObject
         l_Lake_Verbosity_verbose_elim___redArg___boxed(O) -> O; // Lake.Verbosity.verbose.elim._redArg (boxed)
-        l_Lake_instDecidableEqLogLevel(u8, u8) -> u8; // Lake.instDecidableEqLogLevel def (UInt8, UInt8) : UInt8
-        l_Lake_instDecidableEqLogLevel___boxed(O, O) -> O; // Lake.instDecidableEqLogLevel (boxed)
-        l_Lake_instDecidableEqVerbosity(u8, u8) -> u8; // Lake.instDecidableEqVerbosity def (UInt8, UInt8) : UInt8
-        l_Lake_instDecidableEqVerbosity___boxed(O, O) -> O; // Lake.instDecidableEqVerbosity (boxed)
         l_Lake_instFromJsonLogEntry_fromJson(O) -> O; // Lake.instFromJsonLogEntry.fromJson def (TObject) : Object
         l_Lake_instFromJsonLogLevel_fromJson(O) -> O; // Lake.instFromJsonLogLevel.fromJson def (TObject) : Object
         l_Lake_instReprAnsiMode_repr(u8, O) -> O; // Lake.instReprAnsiMode.repr def (UInt8, @& TObject) : TObject
@@ -13002,6 +13058,14 @@ lean_obj::export! {
         boxed l_Lake_instDecidableRelPosLe___boxed;
     }
     global l___private_Lake_Util_Log_0__Lake_instToStringLogLevel = crate::util::log::inst_to_string_log_level;
+    port "Lake.instDecidableEqLogLevel" = crate::util::log::inst_decidable_eq_log_level {
+        fn l_Lake_instDecidableEqLogLevel(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqLogLevel___boxed;
+    }
+    port "Lake.instDecidableEqVerbosity" = crate::util::log::inst_decidable_eq_verbosity {
+        fn l_Lake_instDecidableEqVerbosity(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqVerbosity___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -14260,96 +14324,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lake_config_outformat_pending;
-    port "Lake.instToTextList._redArg._lam_0" = crate::config::out_format::line_step {
-        fn l_Lake_instToTextList___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.listToLines._redArg._lam_0" = crate::config::out_format::line_step {
-        fn l_Lake_listToLines___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instToTextList._redArg._lam_1" = crate::config::out_format::text_list {
-        fn l_Lake_instToTextList___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instToTextArray._redArg._lam_1" = crate::config::out_format::text_array {
-        fn l_Lake_instToTextArray___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instQueryJsonList._redArg._lam_0" = crate::config::out_format::json_apply {
-        fn l_Lake_instQueryJsonList___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instQueryJsonList._redArg._lam_1" = crate::config::out_format::json_list {
-        fn l_Lake_instQueryJsonList___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instQueryJsonArray._redArg._lam_1" = crate::config::out_format::json_array {
-        fn l_Lake_instQueryJsonArray___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lake.instQueryText._redArg._lam_0" = crate::config::out_format::query_text_none {
-        fn l_Lake_instQueryText___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instQueryText___redArg___lam__0___boxed;
-    }
-    port "Lake.instQueryJson._redArg._lam_0" = crate::config::out_format::query_json_none {
-        fn l_Lake_instQueryJson___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instQueryJson___redArg___lam__0___boxed;
-    }
-    port "Lake.instToTextList" = crate::config::out_format::inst_to_text_list {
-        fn l_Lake_instToTextList(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instToTextList___redArg(x1);
-    }
-    port "Lake.instToTextArray" = crate::config::out_format::inst_to_text_array {
-        fn l_Lake_instToTextArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instToTextArray___redArg(x1);
-    }
-    port "Lake.instQueryTextList" = crate::config::out_format::inst_query_text_list {
-        fn l_Lake_instQueryTextList(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instQueryTextList___redArg(x1);
-    }
-    port "Lake.instQueryTextArray" = crate::config::out_format::inst_query_text_array {
-        fn l_Lake_instQueryTextArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instQueryTextArray___redArg(x1);
-    }
-    port "Lake.instQueryJsonList" = crate::config::out_format::inst_query_json_list {
-        fn l_Lake_instQueryJsonList(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instQueryJsonList___redArg(x1);
-    }
-    port "Lake.instQueryJsonArray" = crate::config::out_format::inst_query_json_array {
-        fn l_Lake_instQueryJsonArray(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instQueryJsonArray___redArg(x1);
-    }
-    port "Lake.instToTextOfToString" = crate::config::out_format::inst_to_text_of_to_string {
-        fn l_Lake_instToTextOfToString(x0: _ O, x1: &lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>) -> lean_obj::Obj;
-        boxed l_Lake_instToTextOfToString___boxed;
-        red_arg l_Lake_instToTextOfToString___redArg(x1 borrowed) boxed l_Lake_instToTextOfToString___redArg___boxed;
-    }
-    port "Lake.instQueryTextOfToText" = crate::config::out_format::inst_query_text_of_to_text {
-        fn l_Lake_instQueryTextOfToText(x0: _ O, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_instQueryTextOfToText___boxed;
-        red_arg l_Lake_instQueryTextOfToText___redArg(x1 borrowed) boxed l_Lake_instQueryTextOfToText___redArg___boxed;
-    }
-    port "Lake.instQueryJsonOfToJson" = crate::config::out_format::inst_query_json_of_to_json {
-        fn l_Lake_instQueryJsonOfToJson(x0: _ O, x1: &lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>) -> lean_obj::Obj;
-        boxed l_Lake_instQueryJsonOfToJson___boxed;
-        red_arg l_Lake_instQueryJsonOfToJson___redArg(x1 borrowed) boxed l_Lake_instQueryJsonOfToJson___redArg___boxed;
-    }
-    port "Lake.instQueryText" = crate::config::out_format::inst_query_text {
-        fn l_Lake_instQueryText(x0: _ O) -> lean_obj::Obj;
-        red_arg l_Lake_instQueryText___redArg(void) boxed l_Lake_instQueryText___redArg___boxed;
-    }
-    port "Lake.instQueryJson" = crate::config::out_format::inst_query_json {
-        fn l_Lake_instQueryJson(x0: _ O) -> lean_obj::Obj;
-        red_arg l_Lake_instQueryJson___redArg(void) boxed l_Lake_instQueryJson___redArg___boxed;
-    }
-    port "Lake.instFormatQueryOfQueryTextOfQueryJson" = crate::config::out_format::inst_format_query {
-        fn l_Lake_instFormatQueryOfQueryTextOfQueryJson(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lake_instFormatQueryOfQueryTextOfQueryJson___redArg(x1, x2);
-    }
-    port "Lake.formatQuery" = crate::config::out_format::format_query {
-        fn l_Lake_formatQuery(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: lean_obj::Obj) -> lean_obj::LString;
-        boxed l_Lake_formatQuery___boxed;
-        red_arg l_Lake_formatQuery___redArg(x1, x2, x3) boxed l_Lake_formatQuery___redArg___boxed;
-    }
-    global l___private_Lake_Config_OutFormat_0__Lake_instQueryTextModuleHeader = crate::config::out_format::inst_query_text_module_header;
-}
-
-lean_obj::export! {
     pending lake_load_toml_pending;
     port "Lake.Glob.ofString?" = crate::load::toml::glob_of_string_q {
         fn l_Lake_Glob_ofString_x3f(x0: lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
@@ -14406,34 +14380,6 @@ lean_obj::export! {
     port "Lake.loadLakeConfig" = crate::load::toml::load_lake_config {
         fn l_Lake_loadLakeConfig(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lake_loadLakeConfig___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lake_toml_elab_value_pending;
-    port "_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat" = crate::toml::elab_value::decode_float {
-        fn l___private_Lake_Toml_Elab_Value_0__Lake_Toml_decodeFloat(x0: lean_obj::LString) -> f64;
-        boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_decodeFloat___boxed;
-    }
-    port "_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable" = crate::toml::elab_value::elab_inline_table {
-        fn l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabInlineTable(x0: lean_types::init::prelude::TSyntax, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l___private_Lake_Toml_Elab_Value_0__Lake_Toml_elabInlineTable___boxed;
-    }
-    port "Lake.Toml.elabVal" = crate::toml::elab_value::elab_val {
-        fn l_Lake_Toml_elabVal(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lake_Toml_elabVal___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lake_util_log_pending;
-    port "Lake.instDecidableEqLogLevel" = crate::util::log::inst_decidable_eq_log_level {
-        fn l_Lake_instDecidableEqLogLevel(x0: u8, x1: u8) -> bool;
-        boxed l_Lake_instDecidableEqLogLevel___boxed;
-    }
-    port "Lake.instDecidableEqVerbosity" = crate::util::log::inst_decidable_eq_verbosity {
-        fn l_Lake_instDecidableEqVerbosity(x0: u8, x1: u8) -> bool;
-        boxed l_Lake_instDecidableEqVerbosity___boxed;
     }
 }
 

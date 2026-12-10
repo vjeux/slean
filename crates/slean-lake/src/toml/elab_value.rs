@@ -492,7 +492,7 @@ pub fn elab_array(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreResult<LA
 
 lean_obj::import! {
     fn float_of_scientific(m: Nat, s: u8, e: Nat) -> f64 = "l_Float_ofScientific";
-    pap fn name_quick_cmp_pap() -> lean_obj::closure::Closure = "l_Lean_Name_quickCmp___boxed" / 2;
+    pap fn name_quick_cmp_pap() -> lean_obj::closure::Closure = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed" / 2;
     pap fn elab_val_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_elabVal___boxed" / 4;
 }
 

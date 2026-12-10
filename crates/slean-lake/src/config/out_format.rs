@@ -287,3 +287,8 @@ pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
 pub fn inst_query_text_module_header() -> Obj {
     pp_module_header_pap().into_obj()
 }
+
+/// `Lake.listToLines._redArg._lam_0`: `s!"{acc}{f a}\n"` (as `instToTextList`'s).
+pub fn list_to_lines_lam_0(f: Obj, acc: Obj, a: Obj) -> Obj {
+    line_step(f, acc, a)
+}
