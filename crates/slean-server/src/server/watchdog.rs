@@ -1660,3 +1660,630 @@ pub fn notify_about_stale_dependency(
 
 #[allow(dead_code)]
 fn _unused_watchdog(_: Notification<Obj>, _: JRequest<Obj>) {}
+
+// ---------------------------------------------------------------------------------------------
+// Reference requests (`ReaderT ReferenceRequestContext IO`).
+
+use lean_types::lean::data::lsp::language_features::{CallHierarchyItem, SymbolKind};
+use lean_types::lean::server::watchdog::{CallHierarchyItemData, ReferenceRequestContext};
+
+/// `Lean.Server.Watchdog.handleReference p`: the locations referring to the identifiers at the
+/// position.
+pub fn handle_reference(
+    p: &lean_types::lean::data::lsp::language_features::ReferenceParams,
+    ctx: &ReferenceRequestContext,
+) -> Result<lean_obj::LArray<Location>, IoError> {
+    let tdpp = p.to_text_document_position_params();
+    let Some(module) = ctx
+        .file_worker_mods()
+        .get(cmp_str, tdpp.text_document().uri())
+        .cloned()
+    else {
+        return Ok(lean_obj::LArray::new());
+    };
+    let references = ctx.references().clone();
+    let mut result = Vec::new();
+    for ident in lean_calls::lean::server::references::references_find_at(
+        references.clone(),
+        &module,
+        tdpp.position(),
+        true,
+    )
+    .iter()
+    {
+        let ident_refs = lean_calls::lean::server::references::referring_to(
+            references.clone(),
+            ident.clone(),
+            p.context(),
+        );
+        result.extend(ident_refs.iter().map(|r| r.location().clone()));
+    }
+    Ok(lean_obj::LArray::from_vec(result))
+}
+
+/// `Lean.Server.Watchdog.CallHierarchyItemData.fromItem? item`.
+pub fn call_hierarchy_item_data_from_item_q(
+    item: CallHierarchyItem,
+) -> LOption<CallHierarchyItemData> {
+    let Some(data) = item.data_q().get() else {
+        return LOption::none();
+    };
+    let inst = lean_calls::lean::server::watchdog::INST_FROM_JSON_CALL_HIERARCHY_ITEM_DATA
+        .get()
+        .clone();
+    match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst.into_obj()).apply1(data.clone().into_obj()),
+    )
+    .view()
+    {
+        ExceptView::Ok { a0 } => LOption::some(CallHierarchyItemData::cast_ref(a0).clone()),
+        _ => LOption::none(),
+    }
+}
+
+fn call_hierarchy_data_json(module: Name, name: Name) -> Json {
+    to_json_at(
+        lean_calls::lean::server::watchdog::INST_TO_JSON_CALL_HIERARCHY_ITEM_DATA
+            .get()
+            .clone()
+            .into_obj(),
+        CallHierarchyItemData::mk(module, name).into_obj(),
+    )
+}
+
+/// `privateToUserName? n |>.getD n`, as a string.
+fn user_label(n: &Name) -> LString {
+    let label = lean_calls::lean::private_name::private_to_user_name_q(n.clone())
+        .get()
+        .cloned()
+        .unwrap_or_else(|| n.clone());
+    crate::support::name_to_string(&label)
+}
+
+/// `Lean.Server.Watchdog.callHierarchyItemOf? refs ident`: the call hierarchy item of the
+/// identifier's definition (its parent declaration for a local).
+pub fn call_hierarchy_item_of_q(refs: References, ident: RefIdent) -> LOption<CallHierarchyItem> {
+    let Some(info) = lean_calls::lean::server::references::definition_of_q(refs, ident.clone())
+        .get()
+        .cloned()
+    else {
+        return LOption::none();
+    };
+    let definition_location = info.location();
+    match ident.view() {
+        lean_types::lean::data::lsp::internal::RefIdentView::Const {
+            module_name,
+            ident_name,
+        } => {
+            let definition_name = lean_calls::init::meta::defs::string_to_name(ident_name.clone());
+            LOption::some(CallHierarchyItem::mk(
+                user_label(&definition_name),
+                SymbolKind::Constant,
+                LOption::none(),
+                LOption::none(),
+                definition_location.uri().clone(),
+                definition_location.range().clone(),
+                definition_location.range().clone(),
+                LOption::some(call_hierarchy_data_json(
+                    lean_calls::init::meta::defs::string_to_name(module_name.clone()),
+                    definition_name,
+                )),
+            ))
+        }
+        _ => {
+            let Some(parent) = info.parent_info_q().get() else {
+                return LOption::none();
+            };
+            let parent_decl_name =
+                lean_calls::init::meta::defs::string_to_name(parent.name().clone());
+            LOption::some(CallHierarchyItem::mk(
+                user_label(&parent_decl_name),
+                SymbolKind::Constant,
+                LOption::none(),
+                LOption::none(),
+                definition_location.uri().clone(),
+                parent.range().clone(),
+                parent.selection_range().clone(),
+                // The parent declaration of a reference lives in the reference's module.
+                LOption::some(call_hierarchy_data_json(
+                    info.module().clone(),
+                    parent_decl_name,
+                )),
+            ))
+        }
+    }
+}
+
+/// `Lean.Server.Watchdog.handlePrepareCallHierarchy p`: the call hierarchy items at the
+/// position, by name.
+pub fn handle_prepare_call_hierarchy(
+    p: &lean_types::lean::data::lsp::language_features::CallHierarchyPrepareParams,
+    ctx: &ReferenceRequestContext,
+) -> Result<lean_obj::LArray<CallHierarchyItem>, IoError> {
+    let tdpp = p.to_text_document_position_params();
+    let Some(module) = ctx
+        .file_worker_mods()
+        .get(cmp_str, tdpp.text_document().uri())
+        .cloned()
+    else {
+        return Ok(lean_obj::LArray::new());
+    };
+    let references = ctx.references().clone();
+    let idents = lean_calls::lean::server::references::references_find_at(
+        references.clone(),
+        &module,
+        tdpp.position(),
+        true,
+    );
+    let mut items: Vec<CallHierarchyItem> = idents
+        .iter()
+        .filter_map(|ident| {
+            call_hierarchy_item_of_q(references.clone(), ident.clone())
+                .get()
+                .cloned()
+        })
+        .collect();
+    crate::support::qsort(
+        &mut items,
+        &mut |a: &CallHierarchyItem, b: &CallHierarchyItem| {
+            a.name().as_bytes() < b.name().as_bytes()
+        },
+    );
+    Ok(lean_obj::LArray::from_vec(items))
+}
+
+use lean_types::lean::data::lsp::extra::{LeanImport, LeanImportKind, LeanModule};
+use lean_types::lean::server::references::ModuleImport;
+
+/// `Lean.Server.Watchdog.handlePrepareModuleHierarchy p`: the document's module.
+pub fn handle_prepare_module_hierarchy(
+    p: lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
+    ctx: &ReferenceRequestContext,
+) -> Result<LOption<LeanModule>, IoError> {
+    let uri = p.text_document().uri().clone();
+    let Some(module) = ctx.file_worker_mods().get(cmp_str, &uri).cloned() else {
+        return Ok(LOption::none());
+    };
+    Ok(LOption::some(LeanModule::mk(
+        crate::support::name_to_string(&module),
+        uri,
+        LOption::none(),
+    )))
+}
+
+/// `Lean.Server.Watchdog.sortModuleImports imports`: by module name (`List.mergeSort` with `<`).
+pub fn sort_module_imports(
+    imports: lean_obj::LArray<ModuleImport>,
+) -> lean_obj::LArray<ModuleImport> {
+    let v: Vec<ModuleImport> = imports.iter().cloned().collect();
+    let sorted = crate::support::merge_sort(&v, &mut |a: &ModuleImport, b: &ModuleImport| {
+        crate::support::name_to_string(a.module()).as_bytes()
+            < crate::support::name_to_string(b.module()).as_bytes()
+    });
+    lean_obj::LArray::from_vec(sorted)
+}
+
+fn lean_import_of(i: &ModuleImport) -> LeanImport {
+    LeanImport::mk(
+        LeanModule::mk(
+            crate::support::name_to_string(i.module()),
+            i.uri().clone(),
+            LOption::none(),
+        ),
+        LeanImportKind::mk(i.is_private(), i.is_all(), i.meta_kind()),
+    )
+}
+
+/// `Lean.Server.Watchdog.handleModuleHierarchyImportedBy p`: the modules importing the module.
+pub fn handle_module_hierarchy_imported_by(
+    p: lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
+    ctx: &ReferenceRequestContext,
+) -> Result<lean_obj::LArray<LeanImport>, IoError> {
+    let module = lean_calls::init::meta::defs::string_to_name(p.module().name().clone());
+    let imported_by =
+        lean_calls::lean::server::references::imported_by(ctx.references().clone(), &module);
+    let imported_by = sort_module_imports(imported_by);
+    Ok(lean_obj::LArray::from_vec(
+        imported_by.iter().map(lean_import_of).collect(),
+    ))
+}
+
+/// `Lean.Server.Watchdog.handlePrepareRename p`: the range of the renameable identifier at the
+/// position.
+pub fn handle_prepare_rename(
+    p: &lean_types::lean::data::lsp::language_features::PrepareRenameParams,
+    ctx: &ReferenceRequestContext,
+) -> Result<LOption<lean_types::lean::data::lsp::basic_aux::Range>, IoError> {
+    let tdpp = p.to_text_document_position_params();
+    let Some(module) = ctx
+        .file_worker_mods()
+        .get(cmp_str, tdpp.text_document().uri())
+        .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    Ok(
+        lean_calls::lean::server::references::references_find_range_q(
+            ctx.references().clone(),
+            &module,
+            tdpp.position(),
+            true,
+        ),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Notifications.
+
+/// `Lean.Server.Watchdog.handleDidOpen p` (ServerM): a worker for the document.
+pub fn handle_did_open(
+    p: LeanDidOpenTextDocumentParams,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let doc = p.to_did_open_text_document_params().text_document();
+    let module = crate::server::utils::module_from_document_uri(doc.uri().clone())?;
+    // LSP refers to characters by (line, column): converting CRLF to LF keeps both.
+    let text = lean_calls::lean::data::position::to_file_map(
+        lean_calls::init::data::string::extra::crlf_to_lf(doc.text()),
+    );
+    let mode = p
+        .dependency_build_mode_q()
+        .get()
+        .map(|m| m.get())
+        .unwrap_or(DependencyBuildMode::Always);
+    start_file_worker(
+        DocumentMeta::mk(doc.uri().clone(), module, doc.version().clone(), text, mode),
+        ctx,
+    )
+}
+
+/// `Lean.Server.Watchdog.handleDidChange p` (ServerM): the worker's document updated, the change
+/// forwarded.
+pub fn handle_did_change(
+    p: lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let doc = p.text_document().clone();
+    let changes = p.content_changes().clone();
+    // Global search and replace in VS Code sends `didChange` to files never opened.
+    let Some(fw) = get_file_worker_q(doc.uri(), ctx)?.get().cloned() else {
+        return Ok(Obj::boxed(0));
+    };
+    let old_doc = fw.doc().clone();
+    let new_version = doc
+        .version_q()
+        .get()
+        .cloned()
+        .unwrap_or_else(|| Nat::small(0));
+    if changes.is_empty() {
+        return Ok(Obj::boxed(0));
+    }
+    let new_text = crate::server::utils::fold_document_changes(&changes, old_doc.text().clone());
+    let new_doc = old_doc.with_version(new_version).with_text(new_text);
+    update_file_workers(fw.with_doc(new_doc), ctx)?;
+    let j = to_json_at(
+        lean_calls::lean::data::lsp::text_sync::INST_TO_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        p.into_obj(),
+    );
+    try_write_message(
+        doc.uri().clone(),
+        notification_message(LString::new("textDocument/didChange"), j),
+        ctx,
+    )
+}
+
+/// `Lean.Server.Watchdog.handleDidSave p` (ServerM): the open dependents of the saved file told
+/// that it is stale.
+pub fn handle_did_save(
+    p: lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    use lean_containers::tree_set::TreeSetExt;
+    let fws = file_workers_ref(ctx).get();
+    let import_data =
+        lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
+            ctx.import_data().clone(),
+        )
+        .expect("importData is an IO.Ref")
+        .get();
+    let saved = p.text_document().uri().clone();
+    let dependents = import_data
+        .imported_by()
+        .get(cmp_str, &saved)
+        .cloned()
+        .unwrap_or_else(UriSet::empty);
+    let uris = fws.foldl(Vec::new(), |mut v, k, _| {
+        v.push(k.clone());
+        v
+    });
+    for uri in uris {
+        if !dependents.contains(cmp_str, &uri) {
+            continue;
+        }
+        notify_about_stale_dependency(uri, saved.clone(), ctx)?;
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.handleDidClose p` (ServerM).
+pub fn handle_did_close(
+    p: lean_types::lean::data::lsp::text_sync::DidCloseTextDocumentParams,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    terminate_file_worker(p.text_document().uri().clone(), ctx)
+}
+
+/// `Lean.Server.Watchdog.handleCancelRequest p` (ServerM): forwarded to the worker the request
+/// went to.
+pub fn handle_cancel_request(
+    p: lean_types::lean::data::lsp::cancel_params::CancelParams,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let Some(uri) = request_data_mutex_get_uri_q(ctx.request_data().clone(), p.id().clone())
+        .get()
+        .cloned()
+    else {
+        return Ok(Obj::boxed(0));
+    };
+    let j = to_json_at(
+        lean_calls::lean::data::lsp::cancel_params::INST_TO_JSON_CANCEL_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        p.into_obj(),
+    );
+    try_write_message(
+        uri,
+        notification_message(LString::new("$/cancelRequest"), j),
+        ctx,
+    )
+}
+
+/// `Lean.Server.Watchdog.forwardNotification method params` (ServerM): to the worker of the
+/// parameters' document.
+pub fn forward_notification(
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    method: LString,
+    params: Obj,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let uri = LString::from_obj(Closure::from_obj(file_source.into_obj()).apply1(params.clone()));
+    let j = to_json_at(to_json.into_obj(), params);
+    try_write_message(uri, notification_message(method, j), ctx)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Messages from the client.
+
+fn from_json_inst<T: Value>(inst: &T) -> FromJson<Obj> {
+    FromJson::from_obj(inst.clone().into_obj())
+}
+
+/// `Lean.Server.Watchdog.forwardRequestToWorker id method params` (ServerM): the request
+/// queued for and written to the worker of its document (an error for a closed one).
+pub fn forward_request_to_worker(
+    id: RequestID,
+    method: LString,
+    params: Json,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let file_id = if method.as_str() == "$/lean/rpc/connect" {
+        let ps = parse_params(
+            from_json_inst(
+                lean_calls::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECT_PARAMS.get(),
+            ),
+            params.clone(),
+        )?;
+        let fs = lean_calls::lean::server::file_source::INST_FILE_SOURCE_RPC_CONNECT_PARAMS
+            .get()
+            .clone();
+        LString::from_obj(Closure::from_obj(fs.into_obj()).apply1(ps))
+    } else {
+        match crate::server::requests::route_lsp_request(&method, params.clone())?.view() {
+            ExceptView::Error { a0: e } => {
+                let re =
+                    crate::server::requests::request_error_to_lsp_response_error(id.clone(), e);
+                write_message(
+                    response_error(re.id().clone(), re.code(), re.message().clone()),
+                    ctx,
+                )?;
+                return Ok(Obj::boxed(0));
+            }
+            ExceptView::Ok { a0 } => a0.clone(),
+            _ => unreachable!(),
+        }
+    };
+    if !file_worker_exists(&file_id, ctx)? {
+        // Clients send requests to closed files (and, VS Code, before opening them):
+        // `contentModified` shows no "request failed" popup.
+        write_message(
+            response_error(
+                id,
+                ErrorCode::ContentModified,
+                LString::new(&format!(
+                    "Cannot process request to closed file '{}'",
+                    file_id.as_str()
+                )),
+            ),
+            ctx,
+        )?;
+        return Ok(Obj::boxed(0));
+    }
+    let r = Message::request(id, method, to_structured_q(params));
+    try_write_message(file_id, r, ctx)
+}
+
+/// `Lean.Server.Watchdog.handleNotification method params` (ServerM).
+pub fn handle_notification(
+    method: LString,
+    params: Json,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    use lean_calls::lean::data::lsp as lsp_calls;
+    let parse = |inst: Obj| parse_params(FromJson::from_obj(inst), params.clone());
+    match method.as_str() {
+        "textDocument/didOpen" => {
+            let p = parse(
+                lsp_calls::extra::INST_FROM_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            handle_did_open(LeanDidOpenTextDocumentParams::from_obj(p), ctx)
+        }
+        "textDocument/didChange" => {
+            let p = parse(
+                lsp_calls::text_sync::INST_FROM_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            handle_did_change(Value::from_obj(p), ctx)
+        }
+        "textDocument/didClose" => {
+            let p = parse(
+                lsp_calls::text_sync::INST_FROM_JSON_DID_CLOSE_TEXT_DOCUMENT_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            handle_did_close(Value::from_obj(p), ctx)
+        }
+        "textDocument/didSave" => {
+            let p = parse(
+                lsp_calls::text_sync::INST_FROM_JSON_DID_SAVE_TEXT_DOCUMENT_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            handle_did_save(Value::from_obj(p), ctx)
+        }
+        "workspace/didChangeWatchedFiles" => {
+            let p = parse(
+                lsp_calls::workspace::INST_FROM_JSON_DID_CHANGE_WATCHED_FILES_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            lean_calls::lean::server::watchdog::handle_did_change_watched_files(
+                &Value::from_obj(p),
+                ctx,
+            )
+        }
+        "$/cancelRequest" => {
+            let p = parse(
+                lsp_calls::cancel_params::INST_FROM_JSON_CANCEL_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            handle_cancel_request(Value::from_obj(p), ctx)
+        }
+        "$/lean/rpc/release" => {
+            let p = parse(
+                lsp_calls::extra::INST_FROM_JSON_RPC_RELEASE_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            forward_notification(
+                Value::from_obj(
+                    lsp_calls::extra::INST_TO_JSON_RPC_RELEASE_PARAMS
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                Value::from_obj(
+                    lean_calls::lean::server::file_source::INST_FILE_SOURCE_RPC_RELEASE_PARAMS
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                method.clone(),
+                p,
+                ctx,
+            )
+        }
+        "$/lean/rpc/keepAlive" => {
+            let p = parse(
+                lsp_calls::extra::INST_FROM_JSON_RPC_KEEP_ALIVE_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            forward_notification(
+                Value::from_obj(
+                    lsp_calls::extra::INST_TO_JSON_RPC_KEEP_ALIVE_PARAMS
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                Value::from_obj(
+                    lean_calls::lean::server::file_source::INST_FILE_SOURCE_RPC_KEEP_ALIVE_PARAMS
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                method.clone(),
+                p,
+                ctx,
+            )
+        }
+        _ => Ok(Obj::boxed(0)),
+    }
+}
+
+/// `serverRequestData.modifyGet (·.translateInboundResponse id)`.
+fn translate_inbound(
+    id: RequestID,
+    ctx: &ServerContext,
+) -> Option<lean_types::lean::server::watchdog::RequestIDTranslation> {
+    let srd =
+        lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ServerRequestData>::new(
+            ctx.server_request_data().clone(),
+        )
+        .expect("serverRequestData is an IO.Ref");
+    let mut translation = None;
+    srd.modify(|d| {
+        let r = server_request_data_translate_inbound_response(d, id);
+        let (t, d) = r.view();
+        translation = t.get().cloned();
+        d.clone()
+    });
+    translation
+}
+
+/// `Lean.Server.Watchdog.handleResponse id result` (ServerM): a client's response routed to the
+/// worker whose request it answers.
+pub fn handle_response(id: RequestID, result: Json, ctx: &ServerContext) -> Result<Obj, IoError> {
+    let Some(t) = translate_inbound(id, ctx) else {
+        return Ok(Obj::boxed(0));
+    };
+    try_write_message(
+        t.source_uri().clone(),
+        Message::response(t.local_id().clone(), result),
+        ctx,
+    )
+}
+
+/// `Lean.Server.Watchdog.handleResponseError id code message data?` (ServerM).
+pub fn handle_response_error(
+    id: RequestID,
+    code: ErrorCode,
+    message: LString,
+    data_q: LOption<Json>,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let Some(t) = translate_inbound(id, ctx) else {
+        return Ok(Obj::boxed(0));
+    };
+    try_write_message(
+        t.source_uri().clone(),
+        Message::response_error(t.local_id().clone(), code, message, data_q),
+        ctx,
+    )
+}

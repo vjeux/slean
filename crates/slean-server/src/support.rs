@@ -178,3 +178,29 @@ fn qpartition<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi
     v.swap(i, hi);
     i
 }
+
+/// `List.mergeSort xs le` (`Init/Data/List/Sort/Basic.lean`): the halves split at
+/// `(n + 1) / 2`, merged taking the left element when `le left right`; with a strict comparator
+/// this is where compiled Lean puts equal elements.
+pub fn merge_sort<T: Clone>(v: &[T], le: &mut impl FnMut(&T, &T) -> bool) -> Vec<T> {
+    if v.len() <= 1 {
+        return v.to_vec();
+    }
+    let mid = v.len().div_ceil(2);
+    let l = merge_sort(&v[..mid], le);
+    let r = merge_sort(&v[mid..], le);
+    let mut out = Vec::with_capacity(v.len());
+    let (mut i, mut j) = (0, 0);
+    while i < l.len() && j < r.len() {
+        if le(&l[i], &r[j]) {
+            out.push(l[i].clone());
+            i += 1;
+        } else {
+            out.push(r[j].clone());
+            j += 1;
+        }
+    }
+    out.extend_from_slice(&l[i..]);
+    out.extend_from_slice(&r[j..]);
+    out
+}
