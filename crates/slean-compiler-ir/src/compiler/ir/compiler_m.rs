@@ -468,3 +468,142 @@ pub fn get_ir_extra_const_names(
 fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
 }
+
+slean_core::static_name! {
+    LEAN_IR_DECL_MAP_EXT = "Lean.IR.declMapExt";
+    ALL = "all";
+}
+
+/// `builtin_initialize declMapExt : SimplePersistentEnvExtension Decl DeclMap ←
+/// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out (`name :=
+/// decl_name%`, `toArrayFn := fun es => es.toArray`, `logWrites := false`).
+pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::init::prelude::{Inhabited, InhabitedApi};
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let replay = replay_of_filter(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        decl_map_ext_lam_2().into_obj(),
+        decl_map_ext_lam_4().into_obj(),
+    );
+    let descr = SimplePersistentEnvExtensionDescr::<Decl, Obj>::mk(
+        LEAN_IR_DECL_MAP_EXT.get().clone(),
+        decl_map_ext_lam_4().into_obj(),
+        decl_map_ext_lam_3().into_obj(),
+        decl_map_ext_lam_1().into_obj(),
+        LOption::some(decl_map_ext_lam_0().into_obj()),
+        AsyncMode::sync(),
+        LOption::some(replay.into_obj()),
+        false,
+    );
+    let empty = PersistentHashMap::<Name, Decl>::empty().into_obj();
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &Inhabited::mk(empty),
+        descr,
+    )
+}
+
+/// `initFn`'s `addImportedFn := fun _ => {}`.
+pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
+    PersistentHashMap::<Name, Decl>::empty().into_obj()
+}
+
+/// `initFn`'s `addEntryFn := fun s d => s.insert d.name d` (the replay's add too).
+pub fn init_fn_lam_4(s: Obj, d: Obj) -> Obj {
+    let d = Decl::from_obj(d);
+    let s = PersistentHashMap::<Name, Decl>::from_obj(s);
+    s.insert(decl_name_ref(&d).clone(), d).into_obj()
+}
+
+/// `initFn`'s `toArrayFn := fun es => es.toArray` (the field's default).
+pub fn init_fn_lam_1(es: Obj) -> Obj {
+    let es = List::<Decl>::from_obj(es);
+    LArray::from_iter(es.iter().map(|d| d.clone().into_obj())).into_obj()
+}
+
+/// `initFn`'s `replay?` filter `(!·.contains ·.name)`: whether the replayed declaration is new.
+pub fn init_fn_lam_2(s: &Obj, d: &Obj) -> u8 {
+    let s = PersistentHashMap::<Name, Decl>::cast_ref(s);
+    u8::from(!s.contains(decl_name_ref(Decl::cast_ref(d))))
+}
+
+/// `initFn`'s `exportEntriesFnEx?`: the declarations sorted by name (`sortDecls`), the same at
+/// every level (`.uniform`); in a module, only `meta` declarations, public ones' boxed forms of
+/// externs, other public declarations as opaque externs (exported ones under their export name),
+/// and public non-function declarations as they are.
+pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
+    use lean_types::lean::compiler::extern_attr::{
+        ExternAttrData, ExternAttrDataApi as _, ExternEntry, ExternEntryApi as _,
+    };
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let env = LeanEnvironment::from_obj(env);
+    let entries = List::<Decl>::from_obj(entries);
+    let mut decls: Vec<Decl> = entries.iter().cloned().collect();
+    // `sortDecls`: `qsort` by `Name.quickLt` of the names (distinct, so any sort agrees).
+    decls.sort_by(|a, b| quick_cmp(decl_name_ref(a), decl_name_ref(b)));
+    let is_module = slean_env::environment::header(&env).is_module();
+    let kept: Vec<Decl> = if is_module {
+        decls
+            .into_iter()
+            .filter_map(|d| {
+                let name = decl_name_ref(&d).clone();
+                if crate::compiler::meta_attr::is_decl_meta(env.clone(), &name) {
+                    return Some(d);
+                }
+                if !lean_calls::lean::compiler::lcnf::public_decls_ext::is_decl_public(
+                    env.clone(),
+                    &name,
+                ) {
+                    return None;
+                }
+                if lean_calls::lean::compiler::lcnf::types::is_boxed_name(&name)
+                    && crate::compiler::extern_attr::is_extern(env.clone(), get_prefix(&name))
+                {
+                    return Some(d);
+                }
+                match d.view() {
+                    DeclView::Fdecl { f, xs, r#type, .. } => {
+                        let export = crate::compiler::export_attr::get_export_name_for_q(
+                            env.clone(),
+                            f.clone(),
+                        );
+                        let entry = match export.get().map(|n| n.view()) {
+                            Some(NameView::Str { str, .. }) => {
+                                ExternEntry::standard(ALL.get().clone(), str.clone())
+                            }
+                            _ => ExternEntry::opaque(),
+                        };
+                        let ext = ExternAttrData::mk(List::cons(entry, List::nil()));
+                        Some(Decl::r#extern(f.clone(), xs.clone(), r#type.clone(), ext))
+                    }
+                    _ => Some(d.clone()),
+                }
+            })
+            .collect()
+    } else {
+        decls
+    };
+    let arr = LArray::from_iter(kept.into_iter().map(|d| d.into_obj()));
+    // `OLeanEntries.uniform`
+    OLeanEntries::<LArray<Obj>>::mk(arr.clone(), arr.clone(), arr).into_obj()
+}
+
+lean_obj::import! {
+    pap fn replay_of_filter(alpha: Obj, sigma: Obj, p: Obj, f: Obj) -> Closure = "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
+    pap fn decl_map_ext_lam_0() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__0_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 3;
+    pap fn decl_map_ext_lam_1() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__1_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_" / 1;
+    pap fn decl_map_ext_lam_2() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__2_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 2;
+    pap fn decl_map_ext_lam_3() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__3_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 1;
+    pap fn decl_map_ext_lam_4() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__4_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_" / 2;
+}
+
+/// `Name.getPrefix`.
+fn get_prefix(n: &Name) -> Name {
+    match n.view() {
+        NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
+        _ => Name::anonymous(),
+    }
+}

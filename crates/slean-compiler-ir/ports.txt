@@ -233,6 +233,12 @@ Lean.IR.containsDecl' = compiler::ir::compiler_m::contains_decl_prime
 Lean.IR.getDecl' = compiler::ir::compiler_m::get_decl_prime
 Lean.IR.getSorryDep = compiler::ir::compiler_m::get_sorry_dep
 _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames = compiler::ir::compiler_m::get_ir_extra_const_names
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_0._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_1._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_1
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_2._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_2
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_3._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_3
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_4._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_4
 # Lean.Compiler.IR.NormIds:
 Lean.IR.Decl.uniqueIds = compiler::ir::norm_ids::decl_unique_ids
 Lean.IR.NormalizeIds.normIndex = compiler::ir::norm_ids::normalize_ids_norm_index
