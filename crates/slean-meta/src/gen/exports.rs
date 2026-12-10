@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 12953ad1df9db64a
+//! ports.txt fingerprint: 824b8a3b948bc049
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5880,6 +5880,16 @@ lean_obj::export! {
     }
     port "Lean.Meta.Hint.instToMessageDataSuggestion._lam_0" = crate::inst_globals::lams::hint_to_message_data_suggestion {
         fn l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_injective_pending;
+    port "Lean.Meta.mkInjectiveTheoremNameFor" = crate::injective::exports::mk_injective_theorem_name_for {
+        fn l_Lean_Meta_mkInjectiveTheoremNameFor(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Meta.mkInjectiveEqTheoremNameFor" = crate::injective::exports::mk_injective_eq_theorem_name_for {
+        fn l_Lean_Meta_mkInjectiveEqTheoremNameFor(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
 }
 

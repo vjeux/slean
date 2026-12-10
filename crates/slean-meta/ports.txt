@@ -894,3 +894,5 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): Lean.Meta.instMonadEnvMetaM._lam_1 = inst_globals::lams::modify_env (via Lean.Meta.MetaM)
 # pending (batch off until the landing gate): Lean.Meta.instMonadBacktrackSavedStateMetaM._lam_0 = inst_globals::lams::restore_state (via Lean.Meta.MetaM)
 # pending (batch off until the landing gate): Lean.Meta.eqnAffectingOptions = closed_terms::eqn_affecting_options
+# pending (batch off until the landing gate): Lean.Meta.mkInjectiveTheoremNameFor = injective::exports::mk_injective_theorem_name_for
+# pending (batch off until the landing gate): Lean.Meta.mkInjectiveEqTheoremNameFor = injective::exports::mk_injective_eq_theorem_name_for

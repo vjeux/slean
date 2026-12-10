@@ -812,8 +812,30 @@ pub fn mk_hinjective_theorem_q(
     )))
 }
 
+slean_core::static_name! {
+    N_INJ_SUFFIX = "inj";
+    N_INJ_EQ_SUFFIX = "injEq";
+}
+
+/// `mkInjectiveTheoremNameFor ctorName`: `ctorName ++ `inj`.
+pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
+    lean_calls::init::prelude::name_append(ctor_name, N_INJ_SUFFIX.get().clone())
+}
+
+/// `mkInjectiveEqTheoremNameFor ctorName`: `ctorName ++ `injEq`.
+pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
+    lean_calls::init::prelude::name_append(ctor_name, N_INJ_EQ_SUFFIX.get().clone())
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
+        super::mk_injective_theorem_name_for(ctor_name)
+    }
+    pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
+        super::mk_injective_eq_theorem_name_for(ctor_name)
+    }
     use super::*;
 
     pub fn elim_opt_param(
