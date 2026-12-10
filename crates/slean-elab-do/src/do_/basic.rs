@@ -173,7 +173,7 @@ pub(crate) fn add_term_info_prime<S: Value>(m: &mut DoElabM<'_>, stx: S, e: Expr
         LOption::none(),
         Name::anonymous(),
         false,
-        true,
+        false,
     )?;
     Ok(())
 }
@@ -1471,6 +1471,18 @@ pub fn with_do_block_result_type(
         m,
         |ctx| ctx.with_do_block_result_type(do_block_result_type),
         |m| dm::run(m, &k, vec![]),
+    )
+}
+
+pub(crate) fn with_do_block_result_type_r<T>(
+    m: &mut DoElabM<'_>,
+    do_block_result_type: Expr,
+    k: impl FnOnce(&mut DoElabM<'_>) -> R<T>,
+) -> R<T> {
+    dm::with_do_ctx_map(
+        m,
+        |ctx| ctx.with_do_block_result_type(do_block_result_type),
+        k,
     )
 }
 

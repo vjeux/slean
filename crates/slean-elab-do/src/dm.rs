@@ -501,3 +501,47 @@ pub fn with_new_mctx_depth<T>(
         .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
     r
 }
+
+/// `withLCtx' lctx k` in `TermElabM`.
+pub fn term_with_lctx_prime<T>(
+    m: &mut TermM<'_>,
+    lctx: LocalContext,
+    k: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    let ctx = slean_core::rt::core_m::copy_of(m.inner().ctx()).with_lctx(lctx);
+    let mut t = m.map_inner(|meta| meta.rebind(&ctx));
+    k(&mut t)
+}
+
+/// `getLCtx` in `TermElabM`.
+pub fn term_lctx(m: &TermM<'_>) -> LocalContext {
+    m.inner().ctx().lctx().clone()
+}
+
+/// A `TermElabM` closure of `arity` own arguments.
+pub fn term_closure(
+    arity: usize,
+    f: impl Fn(&mut TermM<'_>, Vec<Obj>) -> R<Obj> + 'static,
+) -> Closure {
+    Closure::from_monadic_fn::<TermFamily>(arity, move |t, args| {
+        f(t, args).map_err(|e| e.into_obj())
+    })
+}
+
+/// `withRef ref k` in `TermElabM`.
+pub fn term_with_ref<T>(m: &mut TermM<'_>, r: &Syntax, k: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+    let r = lean_calls::init::prelude::replace_ref(r, m.inner().inner().ctx().r#ref());
+    let ctx = slean_core::rt::core_m::copy_of(m.inner().inner().ctx()).with_ref(r);
+    let mut t = m.map_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)));
+    k(&mut t)
+}
+
+/// `withFreshMacroScope (MonadQuotation.addMacroScope n)`, the name `mkFreshBinderName` and
+/// `mkFreshIdent` make.
+pub fn fresh_macro_scoped_name(m: &mut DoElabM<'_>, n: Name) -> Name {
+    with_fresh_macro_scope(m, |m| {
+        let main_module = lean_calls::lean::environment::main_module(&env(m));
+        let scp = core_ctx(m).to_cold().curr_macro_scope().clone();
+        lean_calls::init::prelude::lean_add_macro_scope(main_module, n, scp)
+    })
+}

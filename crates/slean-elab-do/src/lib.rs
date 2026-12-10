@@ -7,9 +7,27 @@
 #![forbid(unsafe_code)]
 
 pub mod dm;
+pub mod orig;
 pub mod do_ {
     pub mod basic;
     pub mod control;
+    pub mod forward_syntax;
+    pub mod infer_control_info;
+    pub mod pattern_var;
+    pub mod switch;
+}
+pub mod builtin_do {
+    pub mod basic;
+    #[path = "for_.rs"]
+    pub mod r#for;
+    pub mod forward;
+    #[path = "if_.rs"]
+    pub mod r#if;
+    pub mod jump;
+    #[path = "let_.rs"]
+    pub mod r#let;
+    pub mod misc;
+    pub mod try_catch;
 }
 
 #[path = "gen/exports.rs"]
