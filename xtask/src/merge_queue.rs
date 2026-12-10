@@ -513,37 +513,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // on the lock path (a binary from before the queue) wait and print its holder, which tells
     // them to pull, and the merger's landings never wait. A lock a previous merger left is taken
     // over.
-    let lock = take_lock(&dir, &remote, &auth)?;
-    let lock = std::sync::Arc::new(std::sync::Mutex::new(lock));
-    // The heartbeat renews every minute on its own thread: a round (a batch's check) takes longer
-    // than the 3 minutes after which pushers stop queueing.
+    // The lock commit we hold ("" while we hold none): the heartbeat thread renews it.
+    let lock = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let held = |lock: &std::sync::Mutex<String>| lock.lock().map(|l| l.clone()).unwrap_or_default();
+    // The heartbeat renews every minute on its own thread, from the start: a round (a batch's
+    // check) or the wait for the lock takes longer than the 3 minutes after which pushers stop
+    // queueing.
     {
         let (dir, remote, auth, lock) = (dir.clone(), remote.clone(), auth.clone(), lock.clone());
         std::thread::spawn(move || {
             loop {
                 beat(&dir, &remote, &auth);
-                let ours = lock.lock().map(|l| l.clone()).unwrap_or_default();
-                match crate::push::renew(
-                    &dir,
-                    &remote,
-                    &auth,
-                    MERGER_LOCK_HOLDER,
-                    &ours,
-                    crate::push::LOCK_LEASE_SECS,
-                    unix_now(),
-                ) {
-                    Ok(c) => {
-                        if let Ok(mut l) = lock.lock() {
-                            *l = c;
-                        }
-                    }
-                    Err(e) => {
+                let ours = held(&lock);
+                if !ours.is_empty() {
+                    let renewed = crate::push::renew(
+                        &dir,
+                        &remote,
+                        &auth,
+                        MERGER_LOCK_HOLDER,
+                        &ours,
+                        crate::push::LOCK_LEASE_SECS,
+                        unix_now(),
+                    );
+                    if let Err(e) = &renewed {
                         eprintln!(
                             "merge-queue: renewing the push lock failed ({e}); taking it again"
                         );
-                        if let (Ok(c), Ok(mut l)) = (take_lock(&dir, &remote, &auth), lock.lock()) {
-                            *l = c;
-                        }
+                    }
+                    if let Ok(mut l) = lock.lock() {
+                        *l = renewed.unwrap_or_default();
                     }
                 }
                 std::thread::sleep(std::time::Duration::from_secs(60));
@@ -551,6 +549,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         });
     }
     loop {
+        if held(&lock).is_empty() {
+            let c = take_lock(&dir, &remote, &auth)?;
+            if let Ok(mut l) = lock.lock() {
+                *l = c;
+            }
+        }
         match round(&dir, &remote, &auth, &pre_push_check, &pre_push_retry, true) {
             Ok(Round::Idle) => {
                 if once {
