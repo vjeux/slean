@@ -1168,3 +1168,12 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.synthesizePendingAndNormaliz
 Lean.Elab.Term.elabPipeProj = app::elab_pipe_proj
 Lean.Elab.Term.ElabElim.finalize = app::elab_elim_finalize
 Lean.Elab.Term.elabSetOption = builtin_term::elab_set_option
+# pending (init! would interpret): Lean.Elab.Command.instMonadEnvCommandElabM = command::inst_monad_env_command_elab_m
+Lean.Elab.Command.instMonadEnvCommandElabM._lam_0 = command::inst_monad_env_get_env (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.instMonadEnvCommandElabM._lam_1 = command::inst_monad_env_modify_env (via Lean.Elab.Command.CommandElabM)
+# pending (init! would interpret): Lean.Elab.Command.instMonadDeclNameGeneratorCommandElabM = command::inst_monad_decl_name_generator_command_elab_m
+Lean.Elab.Command.instMonadDeclNameGeneratorCommandElabM._lam_0 = command::inst_monad_decl_name_generator_get (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.instMonadDeclNameGeneratorCommandElabM._lam_1 = command::inst_monad_decl_name_generator_set (via Lean.Elab.Command.CommandElabM)
+# pending (init! would interpret): Lean.Elab.Command.instMonadResolveNameCommandElabM = command::inst_monad_resolve_name_command_elab_m
+Lean.Elab.Command.instMonadResolveNameCommandElabM._lam_0 = command::inst_monad_resolve_name_get_curr_namespace (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.instMonadResolveNameCommandElabM._lam_1 = command::inst_monad_resolve_name_get_open_decls (via Lean.Elab.Command.CommandElabM)

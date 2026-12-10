@@ -809,3 +809,85 @@ pub fn inst_monad_macro_adapter_set_next_macro_scope(
         .update(|s| s.with_next_macro_scope(Value::from_obj(next)));
     Ok(Obj::boxed(0))
 }
+
+mod env_name_paps {
+    lean_obj::import! {
+        pub pap fn get_env() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadEnvCommandElabM___lam__0___boxed" / 3;
+        pub pap fn modify_env() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadEnvCommandElabM___lam__1___boxed" / 4;
+        pub pap fn get_decl_ngen() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadDeclNameGeneratorCommandElabM___lam__0___boxed" / 3;
+        pub pap fn set_decl_ngen() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadDeclNameGeneratorCommandElabM___lam__1___boxed" / 4;
+        pub pap fn get_curr_namespace() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadResolveNameCommandElabM___lam__0___boxed" / 3;
+        pub pap fn get_open_decls() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadResolveNameCommandElabM___lam__1___boxed" / 3;
+    }
+}
+
+/// `instMonadEnvCommandElabM`: `MonadEnv CommandElabM` (the state's environment).
+pub fn inst_monad_env_command_elab_m() -> lean_types::lean::environment::MonadEnv<Obj> {
+    use lean_types::lean::environment::MonadEnvApi as _;
+    lean_types::lean::environment::MonadEnv::mk(
+        env_name_paps::get_env().into_obj(),
+        env_name_paps::modify_env().into_obj(),
+    )
+}
+
+/// `instMonadEnvCommandElabM`'s `getEnv := return (← get).env`.
+pub fn inst_monad_env_get_env(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.env().clone()).into_obj())
+}
+
+/// `instMonadEnvCommandElabM`'s `modifyEnv f := modify fun s => { s with env := f s.env }`.
+pub fn inst_monad_env_modify_env(m: &mut CommandM<'_>, f: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        let env = s.env().clone();
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            Closure::cast_ref(&f).apply1(env.into_obj()),
+        );
+        s.with_env(env)
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadDeclNameGeneratorCommandElabM`: `MonadDeclNameGenerator CommandElabM` (the state's
+/// `auxDeclNGen`).
+pub fn inst_monad_decl_name_generator_command_elab_m()
+-> lean_types::lean::core_m::MonadDeclNameGenerator<Obj> {
+    use lean_types::lean::core_m::MonadDeclNameGeneratorApi as _;
+    lean_types::lean::core_m::MonadDeclNameGenerator::mk(
+        env_name_paps::get_decl_ngen().into_obj(),
+        env_name_paps::set_decl_ngen().into_obj(),
+    )
+}
+
+/// `instMonadDeclNameGeneratorCommandElabM`'s `getDeclNGen := return (← get).auxDeclNGen`.
+pub fn inst_monad_decl_name_generator_get(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.aux_decl_n_gen().clone()).into_obj())
+}
+
+/// `instMonadDeclNameGeneratorCommandElabM`'s `setDeclNGen ngen := modify ({ · with auxDeclNGen := ngen })`.
+pub fn inst_monad_decl_name_generator_set(m: &mut CommandM<'_>, ngen: Obj) -> CommandResult<Obj> {
+    m.state().update(|s| {
+        s.with_aux_decl_n_gen(lean_types::lean::core_m::DeclNameGenerator::from_obj(ngen))
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `instMonadResolveNameCommandElabM`: `MonadResolveName CommandElabM` (the current scope's
+/// namespace and open declarations).
+pub fn inst_monad_resolve_name_command_elab_m()
+-> lean_types::lean::resolve_name::MonadResolveName<Obj> {
+    use lean_types::lean::resolve_name::MonadResolveNameApi as _;
+    lean_types::lean::resolve_name::MonadResolveName::mk(
+        env_name_paps::get_curr_namespace().into_obj(),
+        env_name_paps::get_open_decls().into_obj(),
+    )
+}
+
+/// `instMonadResolveNameCommandElabM`'s `getCurrNamespace := return (← getScope).currNamespace`.
+pub fn inst_monad_resolve_name_get_curr_namespace(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(get_scope(m)?.curr_namespace().clone().into_obj())
+}
+
+/// `instMonadResolveNameCommandElabM`'s `getOpenDecls := return (← getScope).openDecls`.
+pub fn inst_monad_resolve_name_get_open_decls(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(get_scope(m)?.open_decls().clone().into_obj())
+}
