@@ -133,3 +133,54 @@ pub mod entries {
         n
     }
 }
+
+// ----- `mkToString`, `mkRepr`, `mkToExpr`: `mkDeltaInstProj` at a class and its projection
+
+lean_obj::import! {
+    /// `mkDeltaInstProj inst projFn e ty? tryReduce` (this module's).
+    fn mk_delta_inst_proj(m: &mut lean_types::monad::MetaM<'_>, inst: Name, proj_fn: Name, e: lean_types::lean::expr::Expr, ty: lean_types::Option<lean_types::lean::expr::Expr>, try_reduce: u8) -> Result<lean_types::lean::expr::Expr, Exception> =
+        "l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj"(inst, proj_fn, e, ty, try_reduce, m..4);
+}
+
+/// `mkDeltaInstProj ``cls ``proj e ty?` (reducing allowed).
+fn delta_proj(
+    m: &mut lean_types::monad::MetaM<'_>,
+    cls: &[&str],
+    proj: &[&str],
+    e: lean_types::lean::expr::Expr,
+    ty: lean_types::Option<lean_types::lean::expr::Expr>,
+) -> R<lean_types::lean::expr::Expr> {
+    mk_delta_inst_proj(m, name(cls), name(proj), e, ty, 1)
+}
+
+/// Port entries of the `mkDeltaInstProj` wrappers.
+pub mod proj_entries {
+    use super::*;
+
+    /// `mkToString e ty?`: `toString e`, unfolding `e`'s type to find a `ToString` instance.
+    pub fn mk_to_string(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: lean_types::lean::expr::Expr,
+        ty: lean_types::Option<lean_types::lean::expr::Expr>,
+    ) -> R<lean_types::lean::expr::Expr> {
+        delta_proj(m, &["ToString"], &["ToString", "toString"], e, ty)
+    }
+
+    /// `mkRepr e ty?`: `repr e`, unfolding `e`'s type to find a `Repr` instance.
+    pub fn mk_repr(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: lean_types::lean::expr::Expr,
+        ty: lean_types::Option<lean_types::lean::expr::Expr>,
+    ) -> R<lean_types::lean::expr::Expr> {
+        delta_proj(m, &["Repr"], &["repr"], e, ty)
+    }
+
+    /// `mkToExpr e ty?`: `toExpr e`, unfolding `e`'s type to find a `ToExpr` instance.
+    pub fn mk_to_expr(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: lean_types::lean::expr::Expr,
+        ty: lean_types::Option<lean_types::lean::expr::Expr>,
+    ) -> R<lean_types::lean::expr::Expr> {
+        delta_proj(m, &["Lean", "ToExpr"], &["Lean", "ToExpr", "toExpr"], e, ty)
+    }
+}
