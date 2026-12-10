@@ -628,3 +628,6 @@ Lean.Elab.Term.StructInst.elabStructInstDefault = struct_inst::elab_struct_inst_
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkSourcesWithSyntax = struct_inst::mk_sources_with_syntax
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructSources = struct_inst::get_struct_sources
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.isModifyOp? = struct_inst::is_modify_op_q
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkCtorHeader = struct_inst::mk_ctor_header
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addSourceFields = struct_inst::add_source_fields
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandFields = struct_inst::expand_fields

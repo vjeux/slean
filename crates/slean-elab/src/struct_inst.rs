@@ -751,3 +751,334 @@ pub fn is_modify_op_q(
         _ => Ok(LOption::none()),
     }
 }
+
+/// `mkCtorHeader ctorVal structureType?`: the flat constructor at fresh universe levels applied to
+/// fresh parameter metavariables (instance parameters synthesized), unified with the expected
+/// structure type.
+pub fn mk_ctor_header(
+    m: &mut lean_types::monad::TermM<'_>,
+    ctor_val: lean_types::lean::declaration::ConstructorVal,
+    structure_type_q: LOption<Expr>,
+) -> Result<lean_types::lean::elab::struct_inst::CtorHeaderResult> {
+    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+    use lean_types::lean::elab::struct_inst::{CtorHeaderResult, CtorHeaderResultApi};
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::lean::metavar_context::MetavarKind;
+    let cval = ctor_val.to_constant_val();
+    let flat_ctor_name =
+        lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(cval.name().clone());
+    let cinfo =
+        lean_calls::lean::elab::struct_inst::get_const_info_at_mk_ctor_header(m, flat_ctor_name)?;
+    let n_levels = cval.level_params().iter().count();
+    let us = lean_calls::lean::meta::basic::mk_fresh_level_m_vars(
+        m.inner_mut(),
+        lean_obj::Nat::from_u64(n_levels as u64),
+    )?;
+    let mut ty = lean_calls::lean::core_m::instantiate_type_level_params(
+        m.inner_mut().inner_mut(),
+        lean_calls::lean::declaration::to_constant_val(&cinfo),
+        us.clone(),
+    )?;
+    let mut params: Vec<Expr> = Vec::new();
+    let mut inst_mvars: Vec<MVarId> = Vec::new();
+    let num_params = ctor_val
+        .num_params()
+        .to_u64()
+        .expect("parameter count fits") as usize;
+    for _ in 0..num_params {
+        let ExprView::ForallE {
+            binder_type: d,
+            body: b,
+            binder_info: bi,
+            ..
+        } = ty.view()
+        else {
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                m,
+                text("unexpected constructor type"),
+            )
+            .map(|_| unreachable!("throwError returns no value"));
+        };
+        let (d, b) = (d.clone(), b.clone());
+        let ps = lean_obj::LArray::from_vec(params.clone());
+        let d = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+            d,
+            &lean_obj::Nat::from_u64(0),
+            &lean_obj::Nat::from_u64(params.len() as u64),
+            &ps,
+        );
+        let param = if bi == BinderInfo::InstImplicit {
+            let mvar = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                m.inner_mut(),
+                LOption::some(d),
+                MetavarKind::Synthetic as u8,
+                Name::anonymous(),
+            )?;
+            if let ExprView::Mvar { mvar_id } = mvar.view() {
+                inst_mvars.push(mvar_id.clone());
+            }
+            mvar
+        } else {
+            lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                m.inner_mut(),
+                LOption::some(d),
+                MetavarKind::Natural as u8,
+                Name::anonymous(),
+            )?
+        };
+        params.push(param);
+        ty = b;
+    }
+    let ps = lean_obj::LArray::from_vec(params);
+    let ty = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+        ty,
+        &lean_obj::Nat::from_u64(0),
+        &lean_obj::Nat::from_u64(ps.len() as u64),
+        &ps,
+    );
+    let struct_type =
+        lean_calls::lean::expr::mk_app_n(Expr::r#const(ctor_val.induct().clone(), us.clone()), &ps);
+    if let Some(structure_type) = structure_type_q.get().cloned() {
+        lean_calls::lean::meta::basic::is_expr_def_eq(
+            m.inner_mut(),
+            structure_type,
+            struct_type.clone(),
+        )?;
+    }
+    let val = lean_calls::lean::core_m::instantiate_value_level_params(
+        m.inner_mut().inner_mut(),
+        &cinfo,
+        us.clone(),
+        false,
+    )?;
+    let val = lean_calls::lean::expr::beta(val, ps.clone());
+    crate::app::synthesize_app_inst_mvars(m, &lean_obj::LArray::from_vec(inst_mvars), val.clone())?;
+    Ok(CtorHeaderResult::mk(val, ty, struct_type, us, ps))
+}
+
+/// `addSourceFields structName sources fields`: each missing field taken from the first source
+/// providing it, and the sources added to the nested fields.
+pub fn add_source_fields(
+    m: &mut lean_types::monad::MetaM<'_>,
+    struct_name: Name,
+    sources: &lean_obj::LArray<lean_types::lean::elab::struct_inst::ExplicitSourceView>,
+    fields: Obj,
+) -> Result<Obj> {
+    use lean_calls::lean::data::name_map::basic::{find_q, name_map_insert};
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::struct_inst::{
+        ExpandedField, ExpandedFieldApi, ExpandedFieldVal, ExpandedFieldValApi,
+        ExpandedFieldValView, ExplicitSourceViewApi,
+    };
+    let env = m.inner().with_state(|s| s.env().clone());
+    let field_names = lean_calls::lean::structure::get_structure_fields_flattened(
+        env.clone(),
+        struct_name,
+        false,
+    );
+    let contains = |names: &lean_obj::LArray<Name>, n: &Name| {
+        names
+            .iter()
+            .any(|x| lean_calls::init::prelude::name_beq(x, n))
+    };
+    let mut fields = fields;
+    for source in sources.iter() {
+        let source_field_names = lean_calls::lean::structure::get_structure_fields_flattened(
+            env.clone(),
+            source.struct_name().clone(),
+            false,
+        );
+        for field_name in source_field_names.iter() {
+            if !contains(&field_names, field_name) {
+                continue;
+            }
+            match find_q::<ExpandedField>(&fields, field_name).get().cloned() {
+                None => {
+                    let val = ExpandedFieldVal::source(source.fvar().clone());
+                    let f = ExpandedField::mk(
+                        lean_calls::init::meta::defs::mk_synthetic(source.stx().clone()),
+                        field_name.clone(),
+                        val,
+                    );
+                    fields = name_map_insert(fields, field_name.clone(), f).into_obj();
+                }
+                Some(field) => {
+                    if let ExpandedFieldValView::Nested {
+                        field_views,
+                        sources: sources2,
+                        extra_refs,
+                    } = field.val().view()
+                    {
+                        let val = ExpandedFieldVal::nested(
+                            field_views.clone(),
+                            sources2.clone().push(source.clone()),
+                            extra_refs.clone(),
+                        );
+                        let f = field.clone().with_val(val);
+                        fields = name_map_insert(fields, field_name.clone(), f).into_obj();
+                    }
+                }
+            }
+        }
+    }
+    Ok(fields)
+}
+
+/// `expandFields structName fieldViews recover`: the normalized field views grouped by field
+/// (nested fields merged, parent fields spread to their own fields), whether errors were logged.
+pub fn expand_fields(
+    m: &mut lean_types::monad::MetaM<'_>,
+    struct_name: Name,
+    field_views: &lean_obj::LArray<lean_types::lean::elab::struct_inst::FieldView>,
+    recover: bool,
+) -> Result<lean_types::Prod<lean_types::Boxed<bool>, Obj>> {
+    use lean_calls::lean::data::name_map::basic::{find_q, name_map_contains, name_map_insert};
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::struct_inst::{
+        ExpandedField, ExpandedFieldApi, ExpandedFieldVal, ExpandedFieldValApi,
+        ExpandedFieldValView, FieldLHSView, FieldViewApi,
+    };
+    use lean_types::{BoxedApi, ListApi};
+    let field_msg = |prefix: &str, name: Name, suffix: &str| {
+        MessageData::compose(
+            MessageData::compose(text(prefix), lean_calls::lean::message::of_name(name)),
+            text(suffix),
+        )
+    };
+    let mut fields: Obj = lean_calls::lean::data::name_map::basic::mk_name_map();
+    let mut errors = false;
+    for field_view in field_views.iter() {
+        // The body of `try`: on an exception, its updates of `fields` are discarded.
+        let step = (|| -> Result<Obj> {
+            let mut fields = fields.clone();
+            let fv = lean_calls::lean::elab::struct_inst::normalize_field(
+                m,
+                struct_name.clone(),
+                field_view.clone(),
+            )?;
+            let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
+                fv.lhs().iter().cloned().collect();
+            let rest = || lean_types::List::from_vec(lhs[1..].to_vec());
+            match lhs.first().map(|h| h.view()) {
+                Some(FieldLHSView::FieldName { ident }) => {
+                    let ident = ident.clone();
+                    let name = lean_calls::init::prelude::get_id(&ident);
+                    let rest_empty = lhs.len() == 1;
+                    if let Some(field) = find_q::<ExpandedField>(&fields, &name).get().cloned() {
+                        let nested =
+                            matches!(field.val().view(), ExpandedFieldValView::Nested { .. });
+                        if rest_empty || !nested {
+                            let msg = field_msg("field `", name, "` has already been specified");
+                            lean_calls::lean::elab::struct_inst::throw_error_at_normalize_field(
+                                m, &ident, msg,
+                            )?;
+                            unreachable!("throwErrorAt returns no value");
+                        }
+                        let ExpandedFieldValView::Nested {
+                            field_views: views,
+                            sources,
+                            extra_refs,
+                        } = field.val().view()
+                        else {
+                            unreachable!("checked nested");
+                        };
+                        let views = views.clone().push(fv.clone().with_lhs(rest()));
+                        let val = ExpandedFieldVal::nested(
+                            views,
+                            sources.clone(),
+                            extra_refs.clone().push(ident.clone()),
+                        );
+                        fields =
+                            name_map_insert(fields, name, field.clone().with_val(val)).into_obj();
+                    } else if rest_empty {
+                        let f = ExpandedField::mk(
+                            ident.clone(),
+                            name.clone(),
+                            ExpandedFieldVal::term(fv.val().clone()),
+                        );
+                        fields = name_map_insert(fields, name, f).into_obj();
+                    } else {
+                        let fv2 = fv.clone().with_lhs(rest());
+                        let val = ExpandedFieldVal::nested(
+                            lean_obj::LArray::from_vec(vec![fv2]),
+                            lean_obj::LArray::new(),
+                            lean_obj::LArray::new(),
+                        );
+                        fields = name_map_insert(
+                            fields,
+                            name.clone(),
+                            ExpandedField::mk(ident.clone(), name, val),
+                        )
+                        .into_obj();
+                    }
+                }
+                Some(FieldLHSView::ParentFieldName {
+                    r#ref,
+                    struct_name: parent_struct_name,
+                    name,
+                }) if lhs.len() == 1 => {
+                    let (r, parent_struct_name, name) =
+                        (r#ref.clone(), parent_struct_name.clone(), name.clone());
+                    let fvar_id =
+                        lean_calls::lean::elab::struct_inst::mk_fresh_fvar_id_at_expand_fields(m)?;
+                    let env = m.inner().with_state(|s| s.env().clone());
+                    for parent_field in lean_calls::lean::structure::get_structure_fields_flattened(
+                        env,
+                        parent_struct_name.clone(),
+                        false,
+                    )
+                    .iter()
+                    {
+                        if name_map_contains(&fields, parent_field) {
+                            let msg = MessageData::compose(
+                                MessageData::compose(
+                                    field_msg("field `", name.clone(), "` from structure `"),
+                                    lean_calls::lean::message::of_const_name(
+                                        parent_struct_name.clone(),
+                                        false,
+                                    ),
+                                ),
+                                text("` has already been specified"),
+                            );
+                            lean_calls::lean::elab::struct_inst::throw_error_at_normalize_field(
+                                m, &r, msg,
+                            )?;
+                            unreachable!("throwErrorAt returns no value");
+                        }
+                        let val = ExpandedFieldVal::proj(
+                            fvar_id.clone(),
+                            fv.val().clone(),
+                            parent_struct_name.clone(),
+                            name.clone(),
+                        );
+                        let f = ExpandedField::mk(r.clone(), parent_field.clone(), val);
+                        fields = name_map_insert(fields, parent_field.clone(), f).into_obj();
+                    }
+                }
+                _ => panic!("expandFields: normalizeField returns a field name or a parent field"),
+            }
+            Ok(fields)
+        })();
+        match step {
+            Ok(f) => fields = f,
+            Err(ex)
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+            {
+                return Err(ex);
+            }
+            Err(ex) => {
+                if recover {
+                    lean_calls::lean::elab::struct_inst::log_exception_at_expand_fields(m, ex)?;
+                    errors = true;
+                } else {
+                    return Err(ex);
+                }
+            }
+        }
+    }
+    Ok(lean_types::Prod::new(
+        lean_types::Boxed::new(errors),
+        fields,
+    ))
+}
