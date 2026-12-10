@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 46e6cac9321bba53
+//! ports.txt fingerprint: 4f122b536a552068
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3535,6 +3535,15 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_simp_simpcongrtheorems_pending;
+    port "Lean.Meta.getSimpCongrTheorems" = crate::simp_congr_theorems::exports::get_simp_congr_theorems_core {
+        fn l_Lean_Meta_getSimpCongrTheorems(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_getSimpCongrTheorems___boxed;
+        red_arg l_Lean_Meta_getSimpCongrTheorems___redArg(x1 borrowed, void) boxed l_Lean_Meta_getSimpCongrTheorems___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_simp_simptheorems_pending;
     port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
         fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
@@ -3557,6 +3566,15 @@ lean_obj::export! {
         fn l_Lean_Meta_SimpExtension_getTheorems(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_SimpExtension_getTheorems___boxed;
         red_arg l_Lean_Meta_SimpExtension_getTheorems___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_SimpExtension_getTheorems___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.unfoldEvenWithEqns" = crate::simp_theorems::exports::unfold_even_with_eqns {
+        fn l_Lean_Meta_Simp_unfoldEvenWithEqns(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_unfoldEvenWithEqns___boxed;
+        red_arg l_Lean_Meta_Simp_unfoldEvenWithEqns___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_unfoldEvenWithEqns___redArg___boxed;
+    }
+    port "Lean.Meta.Origin.key" = crate::simp_theorems::exports::origin_key {
+        fn l_Lean_Meta_Origin_key(x0: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Meta_Origin_key___boxed;
     }
 }
 

@@ -237,6 +237,34 @@ pub fn mk_simp_congr_theorem(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `getSimpCongrTheorems`: the congruence extension's state in the current environment.
+    pub fn get_simp_congr_theorems_core(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> Result<
+        lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+        lean_types::lean::exception::Exception,
+    > {
+        use lean_obj::Value as _;
+        use lean_types::lean::environment::EnvExtensionApi as _;
+        use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+        use slean_core::rt::core_m::CoreOps as _;
+        let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+            lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+            lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+            lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+        >::cast_ref(
+            lean_calls::lean::meta::tactic::simp::simp_congr_theorems::CONGR_EXTENSION.get(),
+        );
+        let async_mode = ext.ext().to_env_extension().async_mode().clone();
+        Ok(lean_calls::lean::scoped_env_extension::get_state(
+            lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS.get(),
+            ext,
+            m.env(),
+            &async_mode,
+            false,
+        ))
+    }
     use super::*;
 
     pub fn get(d: &SimpCongrTheorems, n: &Name) -> List<SimpCongrTheorem> {

@@ -589,3 +589,6 @@ Lean.Meta.Simp.recordSimpTheorem = types::exports::record_simp_theorem_e
 # pending (batch off until the landing gate): Lean.Meta.applySimpResultToLocalDeclCore = main::exports::apply_simp_result_to_local_decl_core
 # pending (batch off until the landing gate): Lean.Meta.applySimpResultToLocalDecl = main::exports::apply_simp_result_to_local_decl
 # pending (batch off until the landing gate): Lean.Meta.SimpExtension.getTheorems = simp_theorems::exports::simp_extension_get_theorems
+# pending (batch off until the landing gate): Lean.Meta.Simp.unfoldEvenWithEqns = simp_theorems::exports::unfold_even_with_eqns
+# pending (batch off until the landing gate): Lean.Meta.Origin.key = simp_theorems::exports::origin_key
+# pending (batch off until the landing gate): Lean.Meta.getSimpCongrTheorems = simp_congr_theorems::exports::get_simp_congr_theorems_core

@@ -1414,6 +1414,21 @@ pub fn simp_extension_state(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `Simp.unfoldEvenWithEqns declName`: a smart-unfolding or non-recursive definition.
+    pub fn unfold_even_with_eqns(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl_name: Name,
+    ) -> Result<bool, lean_types::lean::exception::Exception> {
+        use slean_core::rt::core_m::CoreOps as _;
+        if lc::meta::whnf::has_smart_unfolding_decl(m.env(), decl_name.clone()) {
+            return Ok(true);
+        }
+        if !lc::meta::rec_ext::is_recursive_definition(m, decl_name)? {
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     /// `ext.getTheorems`: the extension's state in the current environment.
     pub fn simp_extension_get_theorems(
         m: &mut slean_core::rt::core_m::CoreM<'_>,
