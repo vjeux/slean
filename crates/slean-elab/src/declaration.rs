@@ -1058,7 +1058,7 @@ fn elab_declaration_body(
 /// from) each named declaration.
 pub fn elab_attr(
     m: &mut lean_types::monad::CommandM<'_>,
-    stx: Syntax,
+    stx: &Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
@@ -1066,7 +1066,7 @@ pub fn elab_attr(
     use lean_types::monad::TermFamily;
     let mut attr_insts: Vec<Syntax> = Vec::new();
     let mut to_erase: Vec<Name> = Vec::new();
-    for attr_kind_stx in lean_calls::init::meta::defs::get_sep_args(&arg(&stx, 2)).iter() {
+    for attr_kind_stx in lean_calls::init::meta::defs::get_sep_args(&arg(stx, 2)).iter() {
         if name_beq(&kind(attr_kind_stx), &cmd("eraseAttr")) {
             let attr_name = lean_calls::init::prelude::erase_macro_scopes(
                 &lean_calls::init::prelude::get_id(&arg(attr_kind_stx, 1)),
@@ -1100,7 +1100,7 @@ pub fn elab_attr(
         &LArray::from_vec(attr_insts),
     )?;
     let to_erase = LArray::from_vec(to_erase);
-    for ident in lean_calls::init::prelude::get_args(&arg(&stx, 4)).iter() {
+    for ident in lean_calls::init::prelude::get_args(&arg(stx, 4)).iter() {
         let r = ident.clone();
         let (ident, attrs, to_erase) = (ident.clone(), attrs.clone(), to_erase.clone());
         let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
@@ -1204,5 +1204,543 @@ fn elab_attr_ident(
             )?;
         }
     }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// `elabInitialize` (docstring track).
+
+/// The quotation helpers of `elabInitialize`: nodes and atoms at one source info, identifiers
+/// under the command's macro scope.
+struct InitQuot {
+    info: lean_types::init::prelude::SourceInfo,
+    main_module: Name,
+    scope: lean_obj::Nat,
+}
+
+impl InitQuot {
+    fn new(
+        m: &mut lean_types::monad::CommandM<'_>,
+    ) -> core::result::Result<Self, lean_types::lean::exception::Exception> {
+        use lean_types::lean::elab::command::ContextApi as _;
+        let r = crate::command::get_ref(m)?;
+        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let scope = m.ctx().curr_macro_scope().clone();
+        let main_module = match m.ctx().quot_context_q().get() {
+            Some(n) => n.clone(),
+            None => m.with_state(|s| {
+                use lean_types::lean::elab::command::StateApi as _;
+                lean_calls::lean::environment::main_module(s.env())
+            }),
+        };
+        Ok(InitQuot {
+            info,
+            main_module,
+            scope,
+        })
+    }
+    fn atom(&self, s: &str) -> Syntax {
+        use lean_types::init::prelude::SyntaxApi as _;
+        Syntax::atom(self.info.clone(), lean_obj::LString::new(s))
+    }
+    fn node(&self, k: &Name, args: Vec<Syntax>) -> Syntax {
+        use lean_types::init::prelude::SyntaxApi as _;
+        Syntax::node(self.info.clone(), k.clone(), LArray::from_vec(args))
+    }
+    fn null(&self, args: Vec<Syntax>) -> Syntax {
+        self.node(&name_of(&["null"]), args)
+    }
+    /// The hygienic identifier `n` with its pre-resolutions.
+    fn ident(&self, s: &str, pre: Vec<lean_types::init::prelude::Preresolved>) -> Syntax {
+        use lean_types::init::prelude::SyntaxApi as _;
+        let n = name_of(&[s]);
+        let raw = lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s));
+        let val = lean_calls::init::prelude::lean_add_macro_scope(
+            self.main_module.clone(),
+            n,
+            self.scope.clone(),
+        );
+        Syntax::ident(self.info.clone(), raw, val, lean_types::List::from_vec(pre))
+    }
+    /// A keyword node `kind[atom]` whose atom is the given token's (`meta%$tk`, `unsafe%$tk`).
+    fn token_node(&self, k: &Name, s: &str, tk: &Syntax) -> Syntax {
+        use lean_types::init::prelude::SyntaxApi as _;
+        let a = Syntax::atom(
+            lean_calls::init::prelude::from_ref(tk, true),
+            lean_obj::LString::new(s),
+        );
+        self.node(k, vec![a])
+    }
+    /// `attrInstance` of the simple attribute `name args`.
+    fn simple_attr(&self, name: Syntax, args: Vec<Syntax>) -> Syntax {
+        self.node(
+            &name_of(&["Lean", "Parser", "Term", "attrInstance"]),
+            vec![
+                self.node(
+                    &name_of(&["Lean", "Parser", "Term", "attrKind"]),
+                    vec![self.null(vec![])],
+                ),
+                self.node(
+                    &name_of(&["Lean", "Parser", "Attr", "simple"]),
+                    vec![name, self.null(args)],
+                ),
+            ],
+        )
+    }
+    /// `IO $ty` (the `IO` identifier pre-resolved as Lean's own quotation does).
+    fn io_app(&self, ty: Syntax) -> Syntax {
+        use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+        let io = self.ident(
+            "IO",
+            vec![
+                Preresolved::decl(name_of(&["IO"]), lean_types::List::from_vec(vec![])),
+                Preresolved::namespace(name_of(&["Lean", "IO"])),
+            ],
+        );
+        self.node(
+            &name_of(&["Lean", "Parser", "Term", "app"]),
+            vec![io, self.null(vec![ty])],
+        )
+    }
+    /// `def initFn : IO $ty := $val`'s `def` node (no deriving clause).
+    fn init_fn_def(&self, ty: Syntax, val: Syntax) -> Syntax {
+        let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
+        let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
+        let decl_id = self.node(
+            &cmd("declId"),
+            vec![self.ident("initFn", vec![]), self.null(vec![])],
+        );
+        let sig = self.node(
+            &cmd("optDeclSig"),
+            vec![
+                self.null(vec![]),
+                self.null(vec![
+                    self.node(&term("typeSpec"), vec![self.atom(":"), self.io_app(ty)]),
+                ]),
+            ],
+        );
+        let suffix = self.node(
+            &name_of(&["Lean", "Parser", "Termination", "suffix"]),
+            vec![self.null(vec![]), self.null(vec![])],
+        );
+        let body = self.node(
+            &cmd("declValSimple"),
+            vec![self.atom(":="), val, suffix, self.null(vec![])],
+        );
+        self.node(
+            &cmd("definition"),
+            vec![self.atom("def"), decl_id, sig, body, self.null(vec![])],
+        )
+    }
+    /// `do $doSeq`.
+    fn do_term(&self, do_seq: Syntax) -> Syntax {
+        self.node(
+            &name_of(&["Lean", "Parser", "Term", "do"]),
+            vec![self.atom("do"), do_seq],
+        )
+    }
+}
+
+/// The parts of `declModifiersT| $[$doc?:docComment]? $[@[$attrs?,*]]? $(vis?)? $[meta%$meta?]?
+/// $[unsafe%$unsafe?]?`: `None` when the modifiers have another shape.
+struct InitModifiers {
+    doc_q: Option<Syntax>,
+    /// The attributes' separated array (elements and separators).
+    attrs_q: Option<Vec<Syntax>>,
+    vis_q: Option<Syntax>,
+    meta_q: Option<Syntax>,
+    unsafe_q: Option<Syntax>,
+}
+
+fn init_modifiers(stx: &Syntax) -> Option<InitModifiers> {
+    let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
+    let none = |s: &Syntax| lean_calls::init::meta::defs::is_none(s);
+    let null_n =
+        |s: &Syntax, n: u64| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n));
+    let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
+    // `$[x]?` at `stx[i]` whose single element has kind `k`: its part `j`, or the whole element.
+    let opt = |i: u64, k: &Name, part: Option<u64>| -> Option<Option<Syntax>> {
+        let a = arg(stx, i);
+        if none(&a) {
+            return Some(None);
+        }
+        if !null_n(&a, 1) {
+            return None;
+        }
+        let e = arg(&a, 0);
+        if !is(&e, k) {
+            return None;
+        }
+        Some(Some(match part {
+            Some(j) => arg(&e, j),
+            None => e,
+        }))
+    };
+    let doc_q = opt(0, &cmd("docComment"), None)?;
+    let attrs_q = opt(
+        1,
+        &name_of(&["Lean", "Parser", "Term", "attributes"]),
+        Some(1),
+    )?
+    .map(|s| {
+        lean_calls::init::prelude::get_args(&s)
+            .iter()
+            .cloned()
+            .collect()
+    });
+    if !null_n(&arg(stx, 3), 0) {
+        return None;
+    }
+    let vis = arg(stx, 2);
+    let meta_q = opt(4, &cmd("meta"), Some(0))?;
+    let unsafe_q = opt(5, &cmd("unsafe"), Some(0))?;
+    if !null_n(&arg(stx, 6), 0) {
+        return None;
+    }
+    let vis_q = lean_calls::init::prelude::get_optional_q(&vis)
+        .get()
+        .cloned();
+    Some(InitModifiers {
+        doc_q,
+        attrs_q,
+        vis_q,
+        meta_q,
+        unsafe_q,
+    })
+}
+
+/// `elabInitialize stx`: `initialize`/`builtin_initialize` — with `id : type ←`, an opaque `id`
+/// initialized by a private `initFn` running the block; without, the block as a private
+/// `initFn` tagged `init` (or `builtin_init`).
+pub fn elab_initialize(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let unsupported = || Err(crate::exception::unsupported_syntax_exception());
+    let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
+    if !is(&stx, &cmd("initialize")) {
+        return unsupported();
+    }
+    let decl_modifiers = arg(&stx, 0);
+    if !is(&decl_modifiers, &cmd("declModifiers")) {
+        return unsupported();
+    }
+    let kw = arg(&stx, 1);
+    if !is(&kw, &cmd("initializeKeyword")) {
+        return unsupported();
+    }
+    // `$[$id? : $type? ←]?`
+    let a = arg(&stx, 2);
+    let (id_q, type_q) = if lean_calls::init::meta::defs::is_none(&a) {
+        (None, None)
+    } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(3)) {
+        let spec = arg(&a, 1);
+        if !is(&spec, &name_of(&["Lean", "Parser", "Term", "typeSpec"])) {
+            return unsupported();
+        }
+        (Some(arg(&a, 0)), Some(arg(&spec, 1)))
+    } else {
+        return unsupported();
+    };
+    let do_seq = arg(&stx, 3);
+    let is_public = crate::command::get_scope(m)?.is_public();
+    let attr_name = if lean_calls::init::meta::defs::is_token(
+        lean_obj::LString::new("initialize"),
+        arg(&kw, 0),
+    ) {
+        name_of(&["init"])
+    } else {
+        name_of(&["builtin_init"])
+    };
+    let attr_id = {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        lean_calls::init::meta::defs::mk_ident_from(&stx, attr_name, false)
+            .raw()
+            .clone()
+    };
+    let k = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
+        let r = match (&id_q, &type_q) {
+            (Some(id), Some(ty)) => {
+                elab_initialize_named(m, &decl_modifiers, &attr_id, id, ty, &do_seq)
+            }
+            _ => elab_initialize_unnamed(m, &decl_modifiers, &attr_id, &do_seq),
+        };
+        r.map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
+        m,
+        k.into_obj(),
+        is_public,
+    )?;
+    Ok(())
+}
+
+/// The "invalid initialization command" error at the modifiers.
+fn invalid_init_modifiers<T>(
+    m: &mut lean_types::monad::CommandM<'_>,
+    decl_modifiers: &Syntax,
+) -> core::result::Result<T, lean_types::lean::exception::Exception> {
+    let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+        "invalid initialization command, unexpected modifiers",
+    ));
+    lean_calls::lean::elab::mutual_def::throw_error_at_command_elab_mutual_def(
+        m,
+        decl_modifiers,
+        msg,
+    )?;
+    unreachable!("throwErrorAt returned")
+}
+
+/// `initialize id : type ← doSeq`.
+fn elab_initialize_named(
+    m: &mut lean_types::monad::CommandM<'_>,
+    decl_modifiers: &Syntax,
+    attr_id: &Syntax,
+    id: &Syntax,
+    ty: &Syntax,
+    do_seq: &Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let Some(mods) = init_modifiers(decl_modifiers) else {
+        return invalid_init_modifiers(m, decl_modifiers);
+    };
+    let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
+    let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
+    // `$[$doc?:docComment]? @[$attrId:ident initFn, $(attrs?.getD ∅),*] $(vis?)? $[meta%$meta?]?
+    // opaque $id : $type`
+    let def_stx = {
+        let q = InitQuot::new(m)?;
+        let mut attr_elems = vec![
+            q.simple_attr(attr_id.clone(), vec![q.ident("initFn", vec![])]),
+            q.atom(","),
+        ];
+        attr_elems.extend(mods.attrs_q.clone().unwrap_or_default());
+        let attrs = q.null(vec![q.node(
+            &term("attributes"),
+            vec![q.atom("@["), q.null(attr_elems), q.atom("]")],
+        )]);
+        let doc = q.null(mods.doc_q.iter().cloned().collect());
+        let vis = q.null(mods.vis_q.iter().cloned().collect());
+        let meta = q.null(
+            mods.meta_q
+                .iter()
+                .map(|tk| q.token_node(&cmd("meta"), "meta", tk))
+                .collect(),
+        );
+        let modifiers = q.node(
+            &cmd("declModifiers"),
+            vec![
+                doc,
+                attrs,
+                vis,
+                q.null(vec![]),
+                meta,
+                q.null(vec![]),
+                q.null(vec![]),
+            ],
+        );
+        let decl_id = {
+            use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, SyntaxApi as _};
+            let none = SourceInfo::none();
+            Syntax::node(
+                none.clone(),
+                cmd("declId"),
+                LArray::from_vec(vec![
+                    id.clone(),
+                    Syntax::node(none, name_of(&["null"]), LArray::from_vec(vec![])),
+                ]),
+            )
+        };
+        let sig = q.node(
+            &cmd("declSig"),
+            vec![
+                q.null(vec![]),
+                q.node(&term("typeSpec"), vec![q.atom(":"), ty.clone()]),
+            ],
+        );
+        let opaque = q.node(
+            &cmd("opaque"),
+            vec![q.atom("opaque"), decl_id, sig, q.null(vec![])],
+        );
+        q.node(&cmd("declaration"), vec![modifiers, opaque])
+    };
+    let ns = crate::command::get_scope(m)?.curr_namespace().clone();
+    let mut full_id =
+        lean_calls::init::prelude::name_append(ns, lean_calls::init::prelude::get_id(id));
+    let visibility = lean_calls::lean::elab::declaration::elab_visibility_at_elab_declaration(
+        m,
+        match &mods.vis_q {
+            Some(v) => LOption::some(v.clone()),
+            None => LOption::none(),
+        },
+        false,
+    )?;
+    let env = m.with_state(|s| s.env().clone());
+    if !lean_calls::lean::elab::decl_modifiers::visibility_is_inferred_public(&env, visibility) {
+        let env = m.with_state(|s| s.env().clone());
+        full_id = lean_calls::lean::modifiers::mk_private_name(&env, full_id);
+    }
+    // `id`'s ranges come before `initFn` is elaborated (and `id` itself): otherwise the info
+    // context `with_decl_name` creates is incomplete and breaks the call hierarchy.
+    lean_calls::lean::elab::declaration::add_declaration_ranges_for_builtin_at_elab_initialize(
+        m,
+        full_id.clone(),
+        arg(&def_stx, 0),
+        arg(&def_stx, 1),
+    )?;
+    // `@[no_expose] private $[meta%$meta?]? $[unsafe%$unsafe?]? def initFn : IO $type :=
+    // with_decl_name% $(mkIdent fullId) do $doSeq` then `$defStx:command`
+    let q = InitQuot::new(m)?;
+    let attrs = q.null(vec![q.node(
+        &term("attributes"),
+        vec![
+            q.atom("@["),
+            q.null(vec![q.simple_attr(q.ident("no_expose", vec![]), vec![])]),
+            q.atom("]"),
+        ],
+    )]);
+    let private = q.null(vec![q.node(&cmd("private"), vec![q.atom("private")])]);
+    let meta = q.null(
+        mods.meta_q
+            .iter()
+            .map(|tk| q.token_node(&cmd("meta"), "meta", tk))
+            .collect(),
+    );
+    let unsafe_ = q.null(
+        mods.unsafe_q
+            .iter()
+            .map(|tk| q.token_node(&cmd("unsafe"), "unsafe", tk))
+            .collect(),
+    );
+    let modifiers = q.node(
+        &cmd("declModifiers"),
+        vec![
+            q.null(vec![]),
+            attrs,
+            private,
+            q.null(vec![]),
+            meta,
+            unsafe_,
+            q.null(vec![]),
+        ],
+    );
+    let full_ident = {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        lean_calls::init::meta::defs::lean_mk_ident(full_id)
+            .raw()
+            .clone()
+    };
+    let val = q.node(
+        &term("withDeclName"),
+        vec![
+            q.atom("with_decl_name%"),
+            q.null(vec![]),
+            full_ident,
+            q.do_term(do_seq.clone()),
+        ],
+    );
+    let init_fn = q.node(
+        &cmd("declaration"),
+        vec![modifiers, q.init_fn_def(ty.clone(), val)],
+    );
+    let cmds = q.null(vec![init_fn, def_stx]);
+    lean_calls::lean::elab::command::elab_command(m, cmds)?;
+    Ok(())
+}
+
+/// `initialize doSeq` (no name).
+fn elab_initialize_unnamed(
+    m: &mut lean_types::monad::CommandM<'_>,
+    decl_modifiers: &Syntax,
+    attr_id: &Syntax,
+    do_seq: &Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    let Some(mods) = init_modifiers(decl_modifiers) else {
+        return invalid_init_modifiers(m, decl_modifiers);
+    };
+    if let Some(vis) = &mods.vis_q {
+        let msg = lean_calls::lean::message::of_format(
+            lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
+                "visibility modifiers have no effect on unnamed initialize blocks",
+            )),
+        );
+        lean_calls::lean::elab::declaration::log_warning_at_elab_declaration(m, vis, msg)?;
+    }
+    let cmd = |s: &str| name_of(&["Lean", "Parser", "Command", s]);
+    let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
+    // The attributes' elements, `attrId` pushed.
+    let mut attrs: Vec<Syntax> = match &mods.attrs_q {
+        Some(sep) => sep.iter().step_by(2).cloned().collect(),
+        None => Vec::new(),
+    };
+    {
+        let q = InitQuot::new(m)?;
+        attrs.push(q.simple_attr(attr_id.clone(), vec![]));
+    }
+    // `$[$doc?:docComment]? @[no_expose, $[$attrs],*] private $[meta%$meta?]? $[unsafe%$unsafe?]?
+    // def initFn : IO Unit := do $doSeq`
+    let q = InitQuot::new(m)?;
+    let mut elems = vec![
+        q.simple_attr(q.ident("no_expose", vec![]), vec![]),
+        q.atom(","),
+    ];
+    elems.extend(
+        lean_calls::init::meta::defs::mk_sep_array(
+            &LArray::from_vec(attrs),
+            lean_calls::init::prelude::mk_atom(lean_obj::LString::new(",")),
+        )
+        .iter()
+        .cloned(),
+    );
+    let attrs = q.null(vec![q.node(
+        &term("attributes"),
+        vec![q.atom("@["), q.null(elems), q.atom("]")],
+    )]);
+    let doc = q.null(mods.doc_q.iter().cloned().collect());
+    let private = q.null(vec![q.node(&cmd("private"), vec![q.atom("private")])]);
+    let meta = q.null(
+        mods.meta_q
+            .iter()
+            .map(|tk| q.token_node(&cmd("meta"), "meta", tk))
+            .collect(),
+    );
+    let unsafe_ = q.null(
+        mods.unsafe_q
+            .iter()
+            .map(|tk| q.token_node(&cmd("unsafe"), "unsafe", tk))
+            .collect(),
+    );
+    let modifiers = q.node(
+        &cmd("declModifiers"),
+        vec![
+            doc,
+            attrs,
+            private,
+            q.null(vec![]),
+            meta,
+            unsafe_,
+            q.null(vec![]),
+        ],
+    );
+    let unit = {
+        use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+        q.ident(
+            "Unit",
+            vec![
+                Preresolved::decl(name_of(&["Unit"]), lean_types::List::from_vec(vec![])),
+                Preresolved::namespace(name_of(&["Unit"])),
+            ],
+        )
+    };
+    let decl = q.node(
+        &cmd("declaration"),
+        vec![modifiers, q.init_fn_def(unit, q.do_term(do_seq.clone()))],
+    );
+    lean_calls::lean::elab::command::elab_command(m, decl)?;
     Ok(())
 }

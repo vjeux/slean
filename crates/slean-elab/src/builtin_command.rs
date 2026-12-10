@@ -2861,7 +2861,7 @@ fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
 
 /// `elabWhere`: logs the commands that recreate the current scope (its section header, namespace,
 /// open declarations, universes, variables, included and omitted variables and set options).
-pub fn elab_where(m: &mut CommandM<'_>, _stx: Syntax) -> CommandResult<()> {
+pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::TSyntaxApi as _;
     let scope = get_scope(m)?;
     let mut msg: Vec<lean_types::lean::message::MessageData> = Vec::new();
