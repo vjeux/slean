@@ -192,3 +192,23 @@ pub fn split_info_get_anchor(g: &mut GrindM<'_>, s: &SplitInfo) -> Res<u64> {
 pub fn entry_hash_name(n: Name) -> u64 {
     hash_name(&n)
 }
+
+/// `instHasAnchorExprWithAnchor`'s lambda (`Anchor.lean`): `fun e => e.anchor`.
+pub fn inst_has_anchor_expr_with_anchor_lam(e: &lean_obj::Obj) -> u64 {
+    use lean_types::lean::meta::tactic::grind::anchor::{ExprWithAnchor, ExprWithAnchorApi};
+    ExprWithAnchor::cast_ref(e).anchor()
+}
+
+mod anchor_paps {
+    lean_obj::import! {
+        pub pap fn has_anchor_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHasAnchorExprWithAnchor___lam__0___boxed" / 1;
+    }
+}
+
+/// `instHasAnchorExprWithAnchor` (a one-field class: its closure), built once.
+pub fn inst_has_anchor_expr_with_anchor() -> lean_obj::Obj {
+    use lean_obj::Value;
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| anchor_paps::has_anchor_lam().into_obj());
+    V.get().clone()
+}

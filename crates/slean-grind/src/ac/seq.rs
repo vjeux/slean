@@ -511,3 +511,26 @@ pub fn entry_ends_with_var(s: &Seq, x: &Nat) -> bool {
 pub fn a() -> lean_obj::Nat {
     lean_obj::Nat::small(1)
 }
+
+mod seq_paps {
+    lean_obj::import! {
+        pub pap fn seq_compare() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_Seq_compare___boxed" / 2;
+        pub pap fn seq_concat() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_Seq_concat" / 2;
+    }
+}
+
+/// `instOrdSeq` (`AC/Seq.lean`: `⟨Seq.compare⟩`, a one-field class: its closure), built once.
+pub fn inst_ord_seq() -> lean_obj::Obj {
+    use lean_obj::Value;
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| seq_paps::seq_compare().into_obj());
+    V.get().clone()
+}
+
+/// `instAppendSeq` (`AC/Seq.lean`: `⟨Seq.concat⟩`), built once.
+pub fn inst_append_seq() -> lean_obj::Obj {
+    use lean_obj::Value;
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| seq_paps::seq_concat().into_obj());
+    V.get().clone()
+}

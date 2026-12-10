@@ -1487,3 +1487,13 @@ Lean.Meta.Grind.instToMessageDataActionResult = action::inst_to_message_data_act
 Lean.Meta.Grind.AC.instMonadGetStructACM = arith::comm_ring::instances::inst_monad_get_struct_acm
 Lean.Meta.Grind.Arith.Linear.instMonadGetStructLinearM = arith::comm_ring::instances::inst_monad_get_struct_linear_m
 Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::instances::inst_monad_get_struct_of_nat_module_m
+
+# kernel batch 15 (pending until the batch's landing gate)
+# pending: Lean.Meta.Grind.instHashableEMatchTheoremPtr._lam_0 = emt_misc::inst_hashable_ematch_theorem_ptr_lam
+# pending: Lean.Meta.Grind.instBEqEMatchTheoremPtr._lam_0 = emt_misc::inst_beq_ematch_theorem_ptr_lam
+# pending: Lean.Meta.Grind.instHashableEMatchTheoremPtr = emt_misc::inst_hashable_ematch_theorem_ptr
+# pending: Lean.Meta.Grind.instBEqEMatchTheoremPtr = emt_misc::inst_beq_ematch_theorem_ptr
+# pending: Lean.Meta.Grind.instHasAnchorExprWithAnchor._lam_0 = anchor::inst_has_anchor_expr_with_anchor_lam
+# pending: Lean.Meta.Grind.instHasAnchorExprWithAnchor = anchor::inst_has_anchor_expr_with_anchor
+# pending: Lean.Grind.AC.instOrdSeq_lean = ac::seq::inst_ord_seq
+# pending: Lean.Grind.AC.instAppendSeq_lean = ac::seq::inst_append_seq

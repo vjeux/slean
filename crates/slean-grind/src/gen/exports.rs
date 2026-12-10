@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10a468ab6ed28018
+//! ports.txt fingerprint: 9dd16d074b871f62
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9109,12 +9109,23 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_seq_pending;
     global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a = crate::ac::seq::a;
+    global l_Lean_Grind_AC_instOrdSeq__lean = crate::ac::seq::inst_ord_seq;
+    global l_Lean_Grind_AC_instAppendSeq__lean = crate::ac::seq::inst_append_seq;
 }
 
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_types_pending;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof = crate::inhabited::ac_eq_cnstr_proof;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstr = crate::inhabited::ac_eq_cnstr;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_anchor_pending;
+    port "Lean.Meta.Grind.instHasAnchorExprWithAnchor._lam_0" = crate::anchor::inst_has_anchor_expr_with_anchor_lam {
+        fn l_Lean_Meta_Grind_instHasAnchorExprWithAnchor___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_Grind_instHasAnchorExprWithAnchor___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_instHasAnchorExprWithAnchor = crate::anchor::inst_has_anchor_expr_with_anchor;
 }
 
 lean_obj::export! {
@@ -9151,6 +9162,20 @@ lean_obj::export! {
     pending lean_meta_tactic_grind_ematch_pending;
     global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_unassigned = crate::e_match::unassigned_value;
     global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_delayedEqProof = crate::e_match::delayed_eq_proof_value;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ematchtheoremptr_pending;
+    port "Lean.Meta.Grind.instHashableEMatchTheoremPtr._lam_0" = crate::emt_misc::inst_hashable_ematch_theorem_ptr_lam {
+        fn l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.instBEqEMatchTheoremPtr._lam_0" = crate::emt_misc::inst_beq_ematch_theorem_ptr_lam {
+        fn l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_instHashableEMatchTheoremPtr = crate::emt_misc::inst_hashable_ematch_theorem_ptr;
+    global l_Lean_Meta_Grind_instBEqEMatchTheoremPtr = crate::emt_misc::inst_beq_ematch_theorem_ptr;
 }
 
 lean_obj::export! {

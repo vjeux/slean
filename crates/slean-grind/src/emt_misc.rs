@@ -384,3 +384,38 @@ pub fn hash_ematch_theorem_ptr(
 ) -> u64 {
     (thm.obj().addr() as u64) >> 3
 }
+
+// ---------------------------------------------------------------------------------------------
+// EMatchTheoremPtr.lean's instances (`EMatchTheoremPtr` is the one-field `{ thm }`: the theorem)
+// ---------------------------------------------------------------------------------------------
+
+/// `instHashableEMatchTheoremPtr`'s lambda: `fun k => hashEMatchTheoremPtr k.thm`.
+pub fn inst_hashable_ematch_theorem_ptr_lam(k: &lean_obj::Obj) -> u64 {
+    (k.addr() as u64) >> 3
+}
+
+/// `instBEqEMatchTheoremPtr`'s lambda: `fun k₁ k₂ => isSameEMatchTheoremPtr k₁.thm k₂.thm`.
+pub fn inst_beq_ematch_theorem_ptr_lam(k1: &lean_obj::Obj, k2: &lean_obj::Obj) -> bool {
+    k1.addr() == k2.addr()
+}
+
+mod ptr_paps {
+    lean_obj::import! {
+        pub pap fn hashable_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0___boxed" / 1;
+        pub pap fn beq_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0___boxed" / 2;
+    }
+}
+
+/// `instHashableEMatchTheoremPtr` (a one-field class: its closure), built once.
+pub fn inst_hashable_ematch_theorem_ptr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| ptr_paps::hashable_lam().into_obj());
+    V.get().clone()
+}
+
+/// `instBEqEMatchTheoremPtr` (a one-field class: its closure), built once.
+pub fn inst_beq_ematch_theorem_ptr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| ptr_paps::beq_lam().into_obj());
+    V.get().clone()
+}
