@@ -580,11 +580,15 @@ pub fn pp_context_run_meta_m(
         .get()
         .clone()
         .with_mctx(pp.mctx().clone());
-    let core_x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+    // The contexts and the action are the closure's captures (spec 003 FR13).
+    let core_x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![ctx.into_obj(), st.into_obj(), x],
         0,
-        move |core, _| {
-            let (r, _) = lean_obj::monad::Layer::run(&ctx, st.clone(), core.reborrow(), |m| {
-                lean_obj::closure::Closure::cast_ref(&x).call(m, vec![])
+        |core, caps, _| {
+            let ctx = lean_types::lean::meta::basic::Context::cast_ref(&caps[0]);
+            let st = lean_types::lean::meta::basic::State::cast_ref(&caps[1]).clone();
+            let (r, _) = lean_obj::monad::Layer::run(ctx, st, core.reborrow(), |m| {
+                lean_obj::closure::Closure::cast_ref(&caps[2]).call(m, vec![])
             });
             r
         },

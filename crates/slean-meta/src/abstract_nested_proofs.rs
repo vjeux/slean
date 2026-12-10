@@ -156,7 +156,10 @@ fn local_decl_set_type(d: &LocalDecl, t: Expr) -> LocalDecl {
 /// `lctx.modifyLocalDecl fvarId fun _ => decl`.
 fn replace_local_decl(lctx: LocalContext, fvar_id: &FVarId, decl: LocalDecl) -> LocalContext {
     use lean_obj::Value as _;
-    let f = lean_obj::closure::Closure::from_fn(1, move |_| decl.clone().into_obj());
+    // The declaration is the closure's capture (spec 003 FR13).
+    let f = lean_obj::closure::Closure::from_fn_with(vec![decl.into_obj()], 1, |caps, _| {
+        caps[0].clone()
+    });
     lc::local_context::modify_local_decl(lctx, fvar_id.clone(), f.into_obj())
 }
 

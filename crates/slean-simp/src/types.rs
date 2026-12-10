@@ -744,9 +744,18 @@ pub fn mk_congr_simp_q(
         .cloned())
 }
 
+thread_local! {
+    /// The actions of this thread's `profileit_simp` calls in progress, innermost last, as
+    /// slean-meta's `profileit_meta` keeps them: the Lean closure captures no Lean value
+    /// (spec 003 FR13).
+    static PROFILE_ACTIONS_SIMP: std::cell::RefCell<
+        Vec<Box<dyn Fn(&mut SimpM<'_>) -> Result<lean_obj::Obj, lean_obj::Obj>>>,
+    > = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// `profileitM Exception category opts x` in `SimpM`: `x` timed under `category` when the
 /// profiler is on (Lean's `profileitIOUnsafe` over the action applied to the handle's context),
-/// as slean-meta's `profileit_meta` does for `MetaM`.
+/// as slean-meta's `profileit_meta` does for `MetaM`; with the profiler off, `x` runs directly.
 pub fn profileit_simp<T: lean_obj::Value>(
     m: &mut SimpM<'_>,
     category: &str,
@@ -754,16 +763,28 @@ pub fn profileit_simp<T: lean_obj::Value>(
     x: impl Fn(&mut SimpM<'_>) -> R<Option<T>> + 'static,
 ) -> R<Option<T>> {
     use lean_obj::closure::Closure;
-    let action =
-        Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(0, move |m, _| match x(m) {
+    if !slean_meta::imports::get_profiler(opts) {
+        return x(m);
+    }
+    let depth = PROFILE_ACTIONS_SIMP.with(|s| {
+        let mut s = s.borrow_mut();
+        s.push(Box::new(move |m| match x(m) {
             Ok(v) => Ok(lean_types::Option::from_option(v).into_obj()),
             Err(e) => Err(e.into_obj()),
-        });
+        }));
+        s.len()
+    });
+    let action = Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(0, |m, _| {
+        let f = PROFILE_ACTIONS_SIMP
+            .with(|s| s.borrow_mut().pop())
+            .expect("profileit_simp: the action of this thread's profileitIOUnsafe call");
+        f(m)
+    });
     // The action applied to the handle's context arguments: an `EIO Exception (Option T)`.
     let n = <SimpM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())
@@ -775,6 +796,7 @@ pub fn profileit_simp<T: lean_obj::Value>(
             eio,
             Name::anonymous(),
         );
+    PROFILE_ACTIONS_SIMP.with(|s| s.borrow_mut().truncate(depth - 1));
     r.map(|o| o.get().cloned())
 }
 

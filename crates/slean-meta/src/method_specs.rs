@@ -561,12 +561,16 @@ pub fn gen_specs(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
         info.private_specs(),
         &LString::new(&format!("{}_spec", field.as_str())),
     );
-    let n = inst_name.clone();
-    let realize =
-        Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match gen_specs_do_realize(m, &n) {
+    // `realizeConst` may run the action on another thread: the instance name is the closure's
+    // capture (spec 003 FR13).
+    let realize = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![inst_name.clone().into_obj()],
+        0,
+        |m, caps, _| match gen_specs_do_realize(m, Name::cast_ref(&caps[0])) {
             Ok(()) => Ok(lean_obj::Obj::boxed(0)),
             Err(e) => Err(e.into_obj()),
-        });
+        },
+    );
     lc::meta::basic::realize_const(m, inst_name.clone(), key, realize.into_obj())?;
     Ok(())
 }

@@ -424,7 +424,16 @@ pub fn tactic_completion(
 ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
     use lean_obj::closure::Closure;
     use lean_types::monad::MetaFamily;
-    let act = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+    // The item data's parts are the closure's captures (spec 003 FR13).
+    let kaps = vec![
+        uri.into_obj(),
+        pos.into_obj(),
+        completion_info_pos.into_obj(),
+    ];
+    let act = Closure::from_monadic_fn_with::<MetaFamily>(kaps, 0, |m, kaps, _| {
+        let uri = LString::cast_ref(&kaps[0]);
+        let pos = Position::cast_ref(&kaps[1]);
+        let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[2]);
         let docs = lean_calls::lean::elab::tactic::doc::all_tactic_docs(m, false)
             .map_err(lean_obj::Value::into_obj)?;
         let items: Vec<ResolvableCompletionItem> = docs
@@ -444,7 +453,7 @@ pub fn tactic_completion(
                     lean_types::Option::some(lean_types::Boxed::new(CompletionItemKind::Keyword)),
                     lean_types::Option::none(),
                     lean_types::Option::none(),
-                    lean_types::Option::some(item_data(&uri, &pos, &completion_info_pos)),
+                    lean_types::Option::some(item_data(uri, pos, completion_info_pos)),
                     lean_types::Option::none(),
                 )
             })
@@ -638,6 +647,14 @@ pub fn best_label_for_decl_q(
     Ok(Except::ok(lean_types::Option::from_option(best)))
 }
 
+thread_local! {
+    /// The actions of this thread's `run_m` calls in progress, innermost last (spec 003 FR13).
+    #[allow(clippy::type_complexity)]
+    static RUN_M_ACTIONS: std::cell::RefCell<
+        Vec<Box<dyn FnOnce(&mut MetaM<'_>) -> Result<lean_obj::Obj, lean_obj::Obj>>>,
+    > = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// `runM uri pos completionInfoPos ctx lctx x` (`CancellableM`, the token last).
 pub fn run_m(
     uri: LString,
@@ -652,10 +669,8 @@ pub fn run_m(
     use lean_obj::monad::{Layer, MonadHandle as _, ReaderLayer};
     use lean_types::monad::MetaFamily;
     let tk = tk.clone();
-    let x = std::cell::RefCell::new(Some(x));
-    let act = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        let x = x.borrow_mut().take().expect("runM's action runs once");
-        let rctx = MContext::mk(uri.clone(), pos.clone(), completion_info_pos.clone());
+    let action = move |m: &mut MetaM<'_>| -> Result<lean_obj::Obj, lean_obj::Obj> {
+        let rctx = MContext::mk(uri, pos, completion_info_pos);
         let st = MState::mk(LArray::new());
         let mut rl = ReaderLayer::new(&tk, m.reborrow());
         let (r, s) = Layer::run(&rctx, st, rl.reborrow(), |c| {
@@ -672,13 +687,24 @@ pub fn run_m(
             _ => unreachable!(),
         };
         Ok(out.into_obj())
+    };
+    // `ContextInfo.runMetaM` applies the closure on this thread before it returns: the action
+    // waits in this thread's stack, so the closure captures no Lean value (spec 003 FR13).
+    let depth = RUN_M_ACTIONS.with(|a| {
+        let mut a = a.borrow_mut();
+        a.push(Box::new(action));
+        a.len()
     });
-    let r: Except<RequestCancellation, lean_types::Prod<lean_obj::Obj, MState>> =
-        lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
-            ctx,
-            lctx,
-            act.into_obj(),
-        )?;
+    let act = Closure::from_monadic_fn::<MetaFamily>(0, |m, _| {
+        let f = RUN_M_ACTIONS
+            .with(|a| a.borrow_mut().pop())
+            .expect("runM: the action of this thread's ContextInfo.runMetaM call");
+        f(m)
+    });
+    let r: Result<Except<RequestCancellation, lean_types::Prod<lean_obj::Obj, MState>>, IoError> =
+        lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj());
+    RUN_M_ACTIONS.with(|a| a.borrow_mut().truncate(depth - 1));
+    let r = r?;
     Ok(match r.view() {
         ExceptView::Error { .. } => Except::error(RequestCancellation::mk_()),
         ExceptView::Ok { a0 } => Except::ok(a0.snd().items().clone()),
@@ -811,19 +837,21 @@ fn for_eligible_decls_with_cancellation(
         if !lean_calls::lean::meta::completion_name::allow_completion(env.clone(), name.clone()) {
             continue;
         }
-        let (c1, n1) = (c.clone(), name.clone());
-        let kind = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        // The declaration and its name are the lazy fields' captures (spec 003 FR13).
+        let kind = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![c.clone().into_obj()],
             0,
-            move |mm, _| {
-                ehd_calls::get_completion_kind_for_decl(mm, &c1)
+            |mm, kaps, _| {
+                ehd_calls::get_completion_kind_for_decl(mm, ConstantInfo::cast_ref(&kaps[0]))
                     .map(|k| lean_obj::Obj::boxed(k as usize))
                     .map_err(Value::into_obj)
             },
         );
-        let tags = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        let tags = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![name.clone().into_obj()],
             0,
-            move |mm, _| {
-                ehd_calls::get_completion_tags_for_decl(mm, n1.clone())
+            |mm, kaps, _| {
+                ehd_calls::get_completion_tags_for_decl(mm, Name::cast_ref(&kaps[0]).clone())
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
             },
@@ -1263,11 +1291,28 @@ pub fn option_completion(
     caps: lean_types::lean::data::lsp::capabilities::ClientCapabilities,
 ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
     use lean_types::lean::data::options::{OptionDecl, OptionDeclApi as _};
-    let ctx2 = ctx.clone();
-    let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+    // The context, syntax, capabilities and item data's parts are the closure's captures
+    // (spec 003 FR13).
+    let kaps = vec![
+        ctx.clone().into_obj(),
+        stx.into_obj(),
+        caps.into_obj(),
+        uri.into_obj(),
+        pos.into_obj(),
+        completion_info_pos.into_obj(),
+    ];
+    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        kaps,
         0,
-        move |m, _| {
+        |m, kaps, _| {
             use slean_meta::prelude::CoreOps as _;
+            let ctx2 = ContextInfo::cast_ref(&kaps[0]);
+            let stx = lean_types::init::prelude::Syntax::cast_ref(&kaps[1]);
+            let caps =
+                lean_types::lean::data::lsp::capabilities::ClientCapabilities::cast_ref(&kaps[2]);
+            let uri = LString::cast_ref(&kaps[3]);
+            let pos = Position::cast_ref(&kaps[4]);
+            let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[5]);
             let decls = lean_calls::lean::data::options::get_option_decls().map_err(|e| {
                 // `liftM` from IO into MetaM: `Exception.error ref (toString e)`.
                 let msg = lean_calls::lean::message::of_format(
@@ -1293,9 +1338,9 @@ pub fn option_completion(
             );
             let items = trailing_dot_completion(
                 &entries,
-                &lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1)),
-                &caps,
-                &ctx2,
+                &lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1)),
+                caps,
+                ctx2,
                 |name, decl, text_edit| {
                     // `opts.get name decl.defValue`: the stored value, else the default.
                     let val = lean_calls::lean::data::options::find_q(&opts, name)
@@ -1313,7 +1358,7 @@ pub fn option_completion(
                         )),
                         lean_types::Option::from_option(text_edit),
                         lean_types::Option::none(),
-                        lean_types::Option::some(plain_item_data(&uri, &pos, &completion_info_pos)),
+                        lean_types::Option::some(plain_item_data(uri, pos, completion_info_pos)),
                         lean_types::Option::none(),
                     )
                 },
@@ -1336,10 +1381,27 @@ pub fn error_name_completion(
 ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
     use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
     use lean_types::lean::error_explanation::ErrorExplanation;
-    let ctx2 = ctx.clone();
-    let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+    // The context, syntax, capabilities and item data's parts are the closure's captures
+    // (spec 003 FR13).
+    let kaps = vec![
+        ctx.clone().into_obj(),
+        partial_id.into_obj(),
+        caps.into_obj(),
+        uri.into_obj(),
+        pos.into_obj(),
+        completion_info_pos.into_obj(),
+    ];
+    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        kaps,
         0,
-        move |m, _| {
+        |m, kaps, _| {
+            let ctx2 = ContextInfo::cast_ref(&kaps[0]);
+            let partial_id = lean_types::init::prelude::Syntax::cast_ref(&kaps[1]);
+            let caps =
+                lean_types::lean::data::lsp::capabilities::ClientCapabilities::cast_ref(&kaps[2]);
+            let uri = LString::cast_ref(&kaps[3]);
+            let pos = Position::cast_ref(&kaps[4]);
+            let completion_info_pos = lean_obj::Nat::cast_ref(&kaps[5]);
             // `getErrorExplanations`: the extension's entries sorted by name string.
             let explanations =
                 lean_calls::lean::error_explanation::get_error_explanations_raw(meta_env(m));
@@ -1349,9 +1411,9 @@ pub fn error_name_completion(
                 .collect();
             let items = trailing_dot_completion(
                 &entries,
-                &partial_id,
-                &caps,
-                &ctx2,
+                partial_id,
+                caps,
+                ctx2,
                 |name, explan, text_edit| {
                     let doc = MarkupContent::mk(
                         MarkupKind::Markdown,
@@ -1371,7 +1433,7 @@ pub fn error_name_completion(
                         )),
                         lean_types::Option::from_option(text_edit),
                         lean_types::Option::none(),
-                        lean_types::Option::some(plain_item_data(&uri, &pos, &completion_info_pos)),
+                        lean_types::Option::some(plain_item_data(uri, pos, completion_info_pos)),
                         lean_types::Option::from_option(tags),
                     )
                 },

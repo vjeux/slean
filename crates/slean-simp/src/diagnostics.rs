@@ -127,7 +127,7 @@ pub fn mk_diag_messages(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<Vec<MessageD
     let tried = mk_simp_diag_summary(m, diag.tried_thm_counter(), Some(diag.used_thm_counter()))?;
     let congr = {
         let c = PersistentHashMap::<Name, Nat>::cast_ref(diag.congr_thm_counter()).clone();
-        slean_meta::diagnostics::mk_diag_summary(m, C_SIMP.get(), &c, |_| true)?
+        slean_meta::diagnostics::mk_diag_summary(m, C_SIMP.get(), &c, vec![], |_, _| true)?
     };
     let bad: Vec<SimpTheorem> = {
         let pa = lean_types::lean::data::persistent_array::PersistentArray::<SimpTheorem>::cast_ref(

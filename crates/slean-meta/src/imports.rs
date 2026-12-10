@@ -426,8 +426,18 @@ pub fn get_profiler(opts: &Options) -> bool {
     lc::util::profile::get_profiler(opts.clone())
 }
 
+thread_local! {
+    /// The actions of this thread's `profileit_meta` calls in progress, innermost last: the Lean
+    /// closure `profileitIOUnsafe` applies (on this thread, before it returns) takes its action
+    /// from here, so it captures no Lean value (spec 003 FR13).
+    static PROFILE_ACTIONS_META: std::cell::RefCell<
+        Vec<Box<dyn Fn(&mut MetaM<'_>) -> Result<lean_obj::Obj, lean_obj::Obj>>>,
+    > = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// `profileitM Exception category opts x decl` in `MetaM`: `x` timed under `category` when the
 /// profiler is on (Lean's `profileitIOUnsafe` over the action applied to the handle's context).
+/// With the profiler off, `lean_profileit` only applies the action, so `x` runs directly.
 pub fn profileit_meta<T: Value>(
     m: &mut MetaM<'_>,
     category: &str,
@@ -437,21 +447,36 @@ pub fn profileit_meta<T: Value>(
 ) -> MetaResult<Option<T>> {
     use lean_obj::closure::Closure;
     use lean_types::monad::MetaFamily;
-    let action = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match x(m) {
-        Ok(v) => Ok(lean_types::Option::from_option(v).into_obj()),
-        Err(e) => Err(e.into_obj()),
+    if !get_profiler(opts) {
+        return x(m);
+    }
+    let depth = PROFILE_ACTIONS_META.with(|s| {
+        let mut s = s.borrow_mut();
+        s.push(Box::new(move |m| match x(m) {
+            Ok(v) => Ok(lean_types::Option::from_option(v).into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }));
+        s.len()
+    });
+    let action = Closure::from_monadic_fn::<MetaFamily>(0, |m, _| {
+        let f = PROFILE_ACTIONS_META
+            .with(|s| s.borrow_mut().pop())
+            .expect("profileit_meta: the action of this thread's profileitIOUnsafe call");
+        f(m)
     });
     // The action applied to the handle's context arguments: an `EIO Exception (Option T)`.
     let n = <MetaM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
+    let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));
     let r: Result<lean_types::Option<T>, Exception> =
         lc::util::profile::profileit_io_unsafe(&LString::new(category), opts, eio, decl);
+    // The action is gone once applied; drop it if it was not.
+    PROFILE_ACTIONS_META.with(|s| s.borrow_mut().truncate(depth - 1));
     r.map(|o| o.get().cloned())
 }
 

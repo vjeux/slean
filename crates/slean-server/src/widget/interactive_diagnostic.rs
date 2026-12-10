@@ -449,13 +449,17 @@ fn fmt_rewrite(
                     Ok(TaggedText::tag(MsgEmbed::expr(c), tt_default()))
                 }
                 EmbedFmtView::Goal { ctx, lctx, g } => {
-                    let g = g.clone();
-                    let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+                    // The goal is the closure's capture (spec 003 FR13).
+                    let act = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+                        vec![g.clone().into_obj()],
                         0,
-                        move |m, _| {
-                            goal_to_interactive(m, g.clone())
-                                .map(Value::into_obj)
-                                .map_err(Value::into_obj)
+                        |m, caps, _| {
+                            goal_to_interactive(
+                                m,
+                                lean_types::lean::expr::MVarId::cast_ref(&caps[0]).clone(),
+                            )
+                            .map(Value::into_obj)
+                            .map_err(Value::into_obj)
                         },
                     );
                     let goal: lean_types::lean::widget::interactive_goal::InteractiveGoal =
@@ -651,7 +655,10 @@ fn goals_accomplished_name() -> &'static Name {
 
 /// `m.data.hasTag (· == n)`.
 fn has_tag(m: &BaseMessage<MessageData>, n: &'static Name) -> bool {
-    let p = Closure::from_fn(1, move |a| support::of_bool(Name::cast_ref(&a[0]) == n));
+    // The tag is the closure's capture (spec 003 FR13).
+    let p = Closure::from_fn_with(vec![n.clone().into_obj()], 1, |caps, a| {
+        support::of_bool(Name::cast_ref(&a[0]) == Name::cast_ref(&caps[0]))
+    });
     message_calls::has_tag(p.into_obj(), m.data().clone())
 }
 

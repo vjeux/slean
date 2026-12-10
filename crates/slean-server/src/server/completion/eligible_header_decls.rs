@@ -227,13 +227,13 @@ pub fn for_eligible_decls_m(
                 );
             let (inst_monad, f, env) = (inst_monad.clone(), f.clone(), env.clone());
             d2.bind(header, move |_| {
-                let (f, env2) = (f.clone(), env.clone());
-                let im = inst_monad.clone();
-                // `map₂` holds the current file's declarations.
-                let g = Closure::from_fn(2, move |a| {
+                // `map₂` holds the current file's declarations. The action, environment and
+                // monad instance are the closure's captures (spec 003 FR13).
+                let kaps = vec![f.clone(), env.clone(), inst_monad.clone().into_obj()];
+                let g = Closure::from_fn_with(kaps, 2, |kaps, a| {
                     let (name, c) = (Name::from_obj(a[0].clone()), a[1].clone());
                     if completion_name_calls::allow_completion(
-                        LeanEnvironment::from_obj(env2.clone()),
+                        LeanEnvironment::from_obj(kaps[1].clone()),
                         name.clone(),
                     ) {
                         let decl = EligibleDecl::mk(
@@ -241,9 +241,12 @@ pub fn for_eligible_decls_m(
                             get_completion_kind_for_decl_pap(c).into_obj(),
                             get_completion_tags_for_decl_pap(name.clone().into_obj()).into_obj(),
                         );
-                        Closure::from_obj(f.clone()).apply2(name.into_obj(), decl.into_obj())
+                        Closure::from_obj(kaps[0].clone()).apply2(name.into_obj(), decl.into_obj())
                     } else {
-                        slean_data::monad::Dict::new(&im).pure(Obj::boxed(0))
+                        slean_data::monad::Dict::new(
+                            lean_types::init::prelude::Monad::<Obj>::cast_ref(&kaps[2]),
+                        )
+                        .pure(Obj::boxed(0))
                     }
                 });
                 let constants = env_calls::constants(LeanEnvironment::from_obj(env.clone()));

@@ -56,15 +56,17 @@ pub fn threshold(m: &mut MetaM<'_>) -> Nat {
     Nat::small(slean_core::rt::options::get_nat(&opts, &name, def))
 }
 
-/// `collectAboveThreshold counters threshold p Name.lt` (compiled; `p` and `Name.lt` as closures).
+/// `collectAboveThreshold counters threshold p Name.lt` (compiled; `p` and `Name.lt` as closures):
+/// `p`'s Lean values are the closure's captures (spec 003 FR13).
 fn collect_above_threshold(
     counters: &PersistentHashMap<Name, Nat>,
     threshold: &Nat,
-    p: impl Fn(&Name) -> bool + 'static,
+    captures: Vec<lean_obj::Obj>,
+    p: impl Fn(&[lean_obj::Obj], &Name) -> bool + Send + Sync + 'static,
 ) -> Vec<(Name, Nat)> {
     use lean_obj::closure::Closure;
-    let p = Closure::from_fn(1, move |args| {
-        lean_obj::Obj::boxed(p(&Name::from_obj(args[0].clone())) as usize)
+    let p = Closure::from_fn_with(captures, 1, move |caps, args| {
+        lean_obj::Obj::boxed(p(caps, Name::cast_ref(&args[0])) as usize)
     });
     let lt = Closure::from_fn(2, |args| {
         let r = lc::data::name::lt(
@@ -143,10 +145,11 @@ pub fn mk_diag_summary(
     m: &mut MetaM<'_>,
     cls: &Name,
     counters: &PersistentHashMap<Name, Nat>,
-    p: impl Fn(&Name) -> bool + 'static,
+    captures: Vec<lean_obj::Obj>,
+    p: impl Fn(&[lean_obj::Obj], &Name) -> bool + Send + Sync + 'static,
 ) -> R<DiagSummary> {
     let threshold = threshold(m);
-    let entries = collect_above_threshold(counters, &threshold, p);
+    let entries = collect_above_threshold(counters, &threshold, captures, p);
     if entries.is_empty() {
         return Ok(empty_summary());
     }
@@ -173,11 +176,18 @@ pub fn mk_diag_summary_for_unfolded(
     instances: bool,
 ) -> R<DiagSummary> {
     let env = m.env();
-    mk_diag_summary(m, C_REDUCTION.get(), c, move |n| {
-        // `ReducibilityStatus.semireducible` is 1.
-        lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone()) == 1
-            && lc::meta::instances::is_instance_core(env.clone(), n) == instances
-    })
+    mk_diag_summary(
+        m,
+        C_REDUCTION.get(),
+        c,
+        vec![env.into_obj()],
+        move |caps, n| {
+            let env = Environment::cast_ref(&caps[0]);
+            // `ReducibilityStatus.semireducible` is 1.
+            lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone()) == 1
+                && lc::meta::instances::is_instance_core(env.clone(), n) == instances
+        },
+    )
 }
 
 /// `mkDiagSummaryForUnfoldedReducible counters`.
@@ -186,7 +196,8 @@ pub fn mk_diag_summary_for_unfolded_reducible(
     c: &PersistentHashMap<Name, Nat>,
 ) -> R<DiagSummary> {
     let env = m.env();
-    mk_diag_summary(m, C_REDUCTION.get(), c, move |n| {
+    mk_diag_summary(m, C_REDUCTION.get(), c, vec![env.into_obj()], |caps, n| {
+        let env = Environment::cast_ref(&caps[0]);
         // `ReducibilityStatus.reducible` is 0.
         lc::reducibility_attrs::get_reducibility_status_core(env.clone(), n.clone()) == 0
     })
@@ -231,29 +242,36 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
             m,
             C_REDUCTION.get(),
             counters(diag.unfold_axiom_counter()),
-            |_| true,
+            vec![],
+            |_, _| true,
         )?;
         let unfold_reducible = mk_diag_summary_for_unfolded_reducible(m, &unfold)?;
         let heu = mk_diag_summary(
             m,
             C_DEF_EQ.get(),
             counters(diag.heuristic_counter()),
-            |_| true,
+            vec![],
+            |_, _| true,
         )?;
         let inst = mk_diag_summary(
             m,
             C_TYPE_CLASS.get(),
             counters(diag.instance_counter()),
-            |_| true,
+            vec![],
+            |_, _| true,
         )?;
         let synth_pending =
             lc::meta::diagnostics::mk_diag_synth_pending_failure(m, diag.synth_pending_failures())?;
         let kdiag = lc::environment::kernel_get_diagnostics(m.env());
         let unfold_kernel = {
             use lean_types::lean::environment::DiagnosticsApi as _;
-            mk_diag_summary(m, C_KERNEL.get(), counters(kdiag.unfold_counter()), |_| {
-                true
-            })?
+            mk_diag_summary(
+                m,
+                C_KERNEL.get(),
+                counters(kdiag.unfold_counter()),
+                vec![],
+                |_, _| true,
+            )?
         };
         let max_pending = {
             let (name, def) = crate::imports::max_synth_pending_depth_option();
@@ -441,7 +459,7 @@ pub mod exports {
     }
     pub fn mk_diag_summary_for_used_instances(m: &mut MetaM<'_>) -> R<DiagSummary> {
         let c = counters(m.state().diag().instance_counter()).clone();
-        super::mk_diag_summary(m, C_TYPE_CLASS.get(), &c, |_| true)
+        super::mk_diag_summary(m, C_TYPE_CLASS.get(), &c, vec![], |_, _| true)
     }
     pub fn mk_diag_summary(
         m: &mut MetaM<'_>,
@@ -449,9 +467,12 @@ pub mod exports {
         c: &lean_obj::Obj,
         p: lean_obj::Obj,
     ) -> R<DiagSummary> {
-        let p = lean_obj::closure::Closure::from_obj(p);
-        super::mk_diag_summary(m, &cls, counters(c), move |n| {
-            p.apply1(n.clone().into_obj()).unbox() == Some(1)
+        super::mk_diag_summary(m, &cls, counters(c), vec![p], |caps, n| {
+            lean_obj::closure::Closure::cast_ref(&caps[0])
+                .clone()
+                .apply1(n.clone().into_obj())
+                .unbox()
+                == Some(1)
         })
     }
     pub fn append_section(

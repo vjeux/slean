@@ -222,20 +222,35 @@ pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<O
         return Ok(None);
     };
     let info = info.clone();
-    let (n2, d2) = (name.clone(), decl_name.clone());
-    // `withEqnOptions declName (doRealize name info)`, the action `realizeConst` runs.
-    let realize = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        let (n3, i3) = (n2.clone(), info.clone());
-        let act =
-            Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match do_realize(m, &n3, &i3) {
-                Ok(()) => Ok(lean_obj::Obj::boxed(0)),
+    // `withEqnOptions declName (doRealize name info)`, the action `realizeConst` runs (possibly on
+    // another thread): its Lean values are the closure's own captures (spec 003 FR13).
+    let realize = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![
+            name.clone().into_obj(),
+            info.into_obj(),
+            decl_name.clone().into_obj(),
+        ],
+        0,
+        |m, caps, _| {
+            let act = Closure::from_monadic_fn_with::<MetaFamily>(
+                vec![caps[0].clone(), caps[1].clone()],
+                0,
+                |m, caps, _| {
+                    let n = Name::cast_ref(&caps[0]);
+                    let i = lean_types::lean::declaration::DefinitionVal::cast_ref(&caps[1]);
+                    match do_realize(m, n, i) {
+                        Ok(()) => Ok(lean_obj::Obj::boxed(0)),
+                        Err(e) => Err(e.into_obj()),
+                    }
+                },
+            );
+            let d = Name::cast_ref(&caps[2]).clone();
+            match lc::meta::eqns::with_eqn_options::<lean_obj::Obj>(m, d, act.into_obj()) {
+                Ok(v) => Ok(v),
                 Err(e) => Err(e.into_obj()),
-            });
-        match lc::meta::eqns::with_eqn_options::<lean_obj::Obj>(m, d2.clone(), act.into_obj()) {
-            Ok(v) => Ok(v),
-            Err(e) => Err(e.into_obj()),
-        }
-    });
+            }
+        },
+    );
     lc::meta::basic::realize_const(m, decl_name.clone(), name.clone(), realize.into_obj())?;
     Ok(Some(name.clone()))
 }
@@ -280,33 +295,41 @@ fn get_eqns_for_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>
     )
 }
 
-/// `withEqnOptions declName act` (Lean's compiled wrapper) around a Rust action.
+/// `withEqnOptions declName act` (Lean's compiled wrapper) around a Rust action, whose Lean
+/// values are the closure's captures (spec 003 FR13).
 fn with_eqn_options<T: Value>(
     m: &mut MetaM<'_>,
     decl_name: &Name,
-    act: impl Fn(&mut MetaM<'_>) -> R<T> + 'static,
+    captures: Vec<lean_obj::Obj>,
+    act: impl Fn(&mut MetaM<'_>, &[lean_obj::Obj]) -> R<T> + Send + Sync + 'static,
 ) -> R<T> {
     use lean_obj::closure::Closure;
     use lean_types::monad::MetaFamily;
-    let c = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match act(m) {
-        Ok(v) => Ok(v.into_obj()),
-        Err(e) => Err(e.into_obj()),
+    let c = Closure::from_monadic_fn_with::<MetaFamily>(captures, 0, move |m, caps, _| {
+        match act(m, caps) {
+            Ok(v) => Ok(v.into_obj()),
+            Err(e) => Err(e.into_obj()),
+        }
     });
     lc::meta::eqns::with_eqn_options::<T>(m, decl_name.clone(), c.into_obj())
 }
 
 /// `getEqnsFor? declName`.
 pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
-    let d = decl_name.clone();
     let r: lean_types::Option<LArray<Name>> = m.with_local_context(
         slean_core::rt::imports::local_context_empty(),
         LArray::new(),
         |m| {
-            with_eqn_options(m, decl_name, move |m| {
-                Ok(lean_types::Option::from_option(
-                    get_eqns_for_core(m, &d)?.map(LArray::from_vec),
-                ))
-            })
+            with_eqn_options(
+                m,
+                decl_name,
+                vec![decl_name.clone().into_obj()],
+                |m, caps| {
+                    Ok(lean_types::Option::from_option(
+                        get_eqns_for_core(m, Name::cast_ref(&caps[0]))?.map(LArray::from_vec),
+                    ))
+                },
+            )
         },
     )?;
     Ok(r.get().map(|a| a.iter().cloned().collect()))
@@ -397,15 +420,22 @@ pub fn is_eqn_thm(env: &Environment, thm_name: &Name) -> bool {
 
 /// `registerEqnThms declName eqThms`.
 pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name]) {
-    let (d, thms) = (decl_name.clone(), eq_thms.to_vec());
-    let f = Closure::from_fn(1, move |mut args| {
+    // `modifyState` may apply the function on another thread: its Lean values are the closure's
+    // captures (spec 003 FR13).
+    let caps = vec![
+        decl_name.clone().into_obj(),
+        LArray::from_vec(eq_thms.to_vec()).into_obj(),
+    ];
+    let f = Closure::from_fn_with(caps, 1, |caps, mut args| {
+        let d = Name::cast_ref(&caps[0]);
+        let thms = LArray::<Name>::cast_ref(&caps[1]);
         let st = EqnsExtState::from_obj(args.remove(0));
         let mut m = map_inv(&st);
-        for eq_thm in &thms {
+        for eq_thm in thms.iter() {
             let prev = m.find(eq_thm).cloned();
             match prev {
                 Some(prev) => {
-                    if prev != d {
+                    if prev != *d {
                         let msg = format!(
                             "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
                             lean_calls::init::data::to_string::name::to_string(

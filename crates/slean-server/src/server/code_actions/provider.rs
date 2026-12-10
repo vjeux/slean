@@ -306,12 +306,14 @@ pub fn hole_code_action_provider(
 ) -> Result<Vec<LazyCodeAction>, RequestError> {
     use lean_types::lean::elab::info_tree::types::{ElabInfoApi as _, TermInfo, TermInfoApi as _};
     let (start, end) = params_range(&params, rc);
-    let holes_elabs = [
+    // The elaborator names are the closure's capture (spec 003 FR13).
+    let holes_elabs = lean_obj::LArray::from_vec(vec![
         dotted("Lean.Elab.Term.elabHole"),
         dotted("Lean.Elab.Term.elabSyntheticHole"),
         dotted("Lean.Elab.Term.elabSorry"),
-    ];
-    let f = Closure::from_fn(3, move |mut args| {
+    ]);
+    let f = Closure::from_fn_with(vec![holes_elabs.into_obj()], 3, move |caps, mut args| {
+        let holes_elabs = lean_obj::LArray::<Name>::cast_ref(&caps[0]);
         let result: lean_obj::LArray<Prod<ContextInfo, TermInfo>> = Value::from_obj(args.remove(2));
         let info = Info::from_obj(args.remove(1));
         let ctx = ContextInfo::from_obj(args.remove(0));
@@ -320,7 +322,7 @@ pub fn hole_code_action_provider(
             return result.into_obj();
         };
         let ei = i.to_elab_info();
-        if !holes_elabs.contains(ei.elaborator()) {
+        if !holes_elabs.iter().any(|n| n == ei.elaborator()) {
             return result.into_obj();
         }
         if !overlaps(ei.stx(), start, end) {

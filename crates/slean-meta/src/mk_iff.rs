@@ -951,12 +951,20 @@ fn run_tactic(
         let stx = mk_stx(lean_calls::init::prelude::from_ref(&r#ref, false));
         lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map_err(Value::into_obj)
     });
-    let g = mvar.clone();
-    let x = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
-        lean_calls::lean::elab::tactic::basic::run(t, g.clone(), tac.clone().into_obj())
+    // The goal and the tactic are the closure's captures (spec 003 FR13).
+    let x = Closure::from_monadic_fn_with::<TermFamily>(
+        vec![mvar.clone().into_obj(), tac.into_obj()],
+        0,
+        |t, caps, _| {
+            lean_calls::lean::elab::tactic::basic::run(
+                t,
+                MVarId::cast_ref(&caps[0]).clone(),
+                caps[1].clone(),
+            )
             .map(Value::into_obj)
             .map_err(Value::into_obj)
-    });
+        },
+    );
     let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
@@ -1052,7 +1060,13 @@ pub mod exports {
                 .map(|p| (p.fst().clone(), p.snd().clone()))
                 .collect(),
         );
-        let f = Closure::from_fn(1, move |args: Vec<Obj>| {
+        // The substitution is the closure's capture (spec 003 FR13).
+        let subst = LArray::from_vec(subst.into_iter().map(|(b, a)| Prod::new(b, a)).collect());
+        let f = Closure::from_fn_with(vec![subst.into_obj()], 1, |caps, args: Vec<Obj>| {
+            let subst: Vec<(Expr, Expr)> = LArray::<Prod<Expr, Expr>>::cast_ref(&caps[0])
+                .iter()
+                .map(|p| (p.fst().clone(), p.snd().clone()))
+                .collect();
             let e = Expr::from_obj(args[0].clone());
             apply_subst(&subst, &e).into_obj()
         });

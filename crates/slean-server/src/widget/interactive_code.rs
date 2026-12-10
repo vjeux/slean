@@ -154,17 +154,21 @@ pub fn code_with_infos_merge_pos_map(
     pm: Obj,
     tt: TaggedText<SubexprInfo>,
 ) -> Obj {
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst));
     if tree_raw::size(&pm) == 0 {
-        return d.pure(tt.into_obj());
+        return slean_data::monad::Dict::new(&inst).pure(tt.into_obj());
     }
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    // The position map, merger and monad instance are the closure's captures (spec 003 FR13).
+    let kaps = vec![pm, merger, inst.clone().into_obj()];
+    let f = lean_obj::closure::Closure::from_fn_with(kaps, 1, |kaps, mut args| {
         let info = SubexprInfo::from_obj(args.pop().expect("the info"));
-        match pos_map_get(&pm, info.subexpr_pos()) {
+        match pos_map_get(&kaps[0], info.subexpr_pos()) {
             Some(a) => {
-                lean_obj::closure::Closure::cast_ref(&merger).apply2(info.into_obj(), a.clone())
+                lean_obj::closure::Closure::cast_ref(&kaps[1]).apply2(info.into_obj(), a.clone())
             }
-            None => d.pure(info.into_obj()),
+            None => slean_data::monad::Dict::new(
+                lean_types::init::prelude::Monad::<Obj>::cast_ref(&kaps[2]),
+            )
+            .pure(info.into_obj()),
         }
     });
     crate::widget::tagged_text::map_m(inst, f.into_obj(), TaggedText::from_obj(tt.into_obj()))

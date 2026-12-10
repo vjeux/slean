@@ -81,7 +81,9 @@ fn end_pos_at_least(pos: lean_types::init::prelude::PosRaw) -> Obj {
 }
 
 /// A `Snapshot → RequestM α` closure from a Rust body (its context and world passed last).
-fn snap_cont(f: impl Fn(Snapshot, &RequestContext) -> Result<Obj, RequestError> + 'static) -> Obj {
+fn snap_cont(
+    f: impl Fn(Snapshot, &RequestContext) -> Result<Obj, RequestError> + Send + Sync + 'static,
+) -> Obj {
     Closure::from_fn(3, move |mut args| {
         let _w = args.pop();
         let rc = RequestContext::from_obj(args.pop().expect("the request context"));
@@ -235,13 +237,17 @@ pub fn handle_code_action_resolve(
             Some(cap) => cap,
             None => {
                 use lean_types::monad::CoreFamily;
-                let n = data.provider_name().clone();
-                // A `RequestT CoreM` action, as in `providers`.
-                let c = Closure::from_monadic_fn::<CoreFamily>(1, move |m, _| {
-                    eval_code_action_provider(m, &n)
-                        .map(except_ok)
-                        .map_err(Value::into_obj)
-                });
+                // A `RequestT CoreM` action, as in `providers`; the provider's name is the
+                // closure's capture (spec 003 FR13).
+                let c = Closure::from_monadic_fn_with::<CoreFamily>(
+                    vec![data.provider_name().clone().into_obj()],
+                    1,
+                    |m, caps, _| {
+                        eval_code_action_provider(m, Name::cast_ref(&caps[0]))
+                            .map(except_ok)
+                            .map_err(Value::into_obj)
+                    },
+                );
                 requests::request_m_run_core_m(snap.clone(), c.into_obj(), rc)?
             }
         };

@@ -165,8 +165,11 @@ pub fn save_panel_widget_info(
 
 /// `widgetInfosAt? text t hoverLine`.
 pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
-    let text2 = text.clone();
-    let p = Closure::from_fn(3, move |mut args| {
+    // The file map and line are the closure's captures (spec 003 FR13).
+    let kaps = vec![text.into_obj(), hover_line.into_obj()];
+    let p = Closure::from_fn_with(kaps, 3, |kaps, mut args| {
+        let text2 = FileMap::cast_ref(&kaps[0]);
+        let hover_line = Nat::cast_ref(&kaps[1]);
         let i = Info::from_obj(args.remove(1));
         let r: Option<UserWidgetInfo> = (|| {
             let InfoView::OfUserWidgetInfo { i: wi } = i.view() else {
@@ -181,7 +184,7 @@ pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<Us
             let l1 = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text2.clone(), &pos);
             let l2 =
                 lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text2.clone(), &tail_pos);
-            if *l1.line() <= hover_line && hover_line <= *l2.line() {
+            if l1.line() <= hover_line && hover_line <= l2.line() {
                 Some(wi.clone())
             } else {
                 None
@@ -242,20 +245,25 @@ pub fn get_widget_source(
             let Some(entry) = reg.get(cmp_hash, &Boxed::new(hash)).cloned() else {
                 return Err(not_found_err());
             };
-            let e = entry.snd().clone();
             use lean_types::monad::TermFamily;
             // `runTermElabM snap do return { sourcetext := (← evalModule e).javascript }`: a
-            // `RequestT TermElabM` action, the request context first.
-            let c = lean_obj::closure::Closure::from_monadic_fn::<TermFamily>(1, move |t, _| {
-                let m = uw_calls::eval_module_unsafe(t.inner_mut(), e.clone())
-                    .map_err(Value::into_obj)?;
-                let src = WidgetSource::mk(m.javascript().clone());
-                Ok(lean_types::init::prelude::Except::<
-                    lean_types::lean::server::requests::RequestError,
-                    WidgetSource,
-                >::ok(src)
-                .into_obj())
-            });
+            // `RequestT TermElabM` action, the request context first; the module is the
+            // closure's capture (spec 003 FR13).
+            let c = lean_obj::closure::Closure::from_monadic_fn_with::<TermFamily>(
+                vec![entry.snd().clone().into_obj()],
+                1,
+                |t, caps, _| {
+                    let e = Value::cast_ref(&caps[0]);
+                    let m = uw_calls::eval_module_unsafe(t.inner_mut(), Clone::clone(e))
+                        .map_err(Value::into_obj)?;
+                    let src = WidgetSource::mk(m.javascript().clone());
+                    Ok(lean_types::init::prelude::Except::<
+                        lean_types::lean::server::requests::RequestError,
+                        WidgetSource,
+                    >::ok(src)
+                    .into_obj())
+                },
+            );
             requests::request_m_run_term_elab_m(snap, c.into_obj(), &rc)
         })();
         est_out(r.map_err(Value::into_obj))
@@ -353,25 +361,34 @@ pub fn get_widgets(
         task.into_obj(),
     ));
     let (filemap, line) = (Shared::new(filemap), Shared::new(pos.line().clone()));
-    let f = lean_obj::closure::Closure::from_fn(3, move |mut a| {
-        let _w = a.pop();
-        let _rc = RequestContext::from_obj(a.pop().expect("the request context"));
-        let t: lean_types::Option<InfoTree> = Value::from_obj(a.pop().expect("the info tree"));
-        let empty = || GetWidgetsResponse::mk(LArray::new()).into_obj();
-        let Some(info_tree) = t.get().cloned() else {
-            return est_out(Ok(empty()));
-        };
-        let cc = match info_tree.view() {
-            InfoTreeView::Context { i, .. } => match i.view() {
-                PartialContextInfoView::CommandCtx { info } => info.clone(),
+    let f =
+        lean_obj::closure::Closure::from_fn(3, move |mut a| {
+            let _w = a.pop();
+            let _rc = RequestContext::from_obj(a.pop().expect("the request context"));
+            let t: lean_types::Option<InfoTree> = Value::from_obj(a.pop().expect("the info tree"));
+            let empty = || GetWidgetsResponse::mk(LArray::new()).into_obj();
+            let Some(info_tree) = t.get().cloned() else {
+                return est_out(Ok(empty()));
+            };
+            let cc = match info_tree.view() {
+                InfoTreeView::Context { i, .. } => match i.view() {
+                    PartialContextInfoView::CommandCtx { info } => info.clone(),
+                    _ => return est_out(Ok(empty())),
+                },
                 _ => return est_out(Ok(empty())),
-            },
-            _ => return est_out(Ok(empty())),
-        };
-        let (filemap, line) = (filemap.get().clone(), line.get().clone());
-        let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-            0,
-            move |m, _| {
+            };
+            // The file map, line and info tree are the closure's captures (spec 003 FR13).
+            let kaps = vec![
+                filemap.get().clone().into_obj(),
+                line.get().clone().into_obj(),
+                info_tree.into_obj(),
+            ];
+            let act = lean_obj::closure::Closure::from_monadic_fn_with::<
+                lean_types::monad::MetaFamily,
+            >(kaps, 0, |m, kaps, _| {
+                let filemap = FileMap::cast_ref(&kaps[0]);
+                let line = Nat::cast_ref(&kaps[1]);
+                let info_tree = InfoTree::cast_ref(&kaps[2]);
                 let r: Result<GetWidgetsResponse, Exception> = (|| {
                     use slean_meta::prelude::CoreOps as _;
                     let env = m.inner().env();
@@ -403,20 +420,19 @@ pub fn get_widgets(
                     Ok(GetWidgetsResponse::mk(LArray::from_vec(out)))
                 })();
                 r.map(Value::into_obj).map_err(Value::into_obj)
-            },
-        );
-        let ctx = ContextInfo::mk(cc, lean_types::Option::none(), LArray::new());
-        let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
-        // `ContextInfo.runMetaM … : IO _` lifted into `RequestM`: an IO error becomes a request
-        // error.
-        let r: Result<Obj, IoError> =
-            lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
-                ctx,
-                lctx,
-                act.into_obj(),
-            );
-        est_out(r.map_err(|e| requests::request_error_of_io_error(e).into_obj()))
-    });
+            });
+            let ctx = ContextInfo::mk(cc, lean_types::Option::none(), LArray::new());
+            let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+            // `ContextInfo.runMetaM … : IO _` lifted into `RequestM`: an IO error becomes a request
+            // error.
+            let r: Result<Obj, IoError> =
+                lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+                    ctx,
+                    lctx,
+                    act.into_obj(),
+                );
+            est_out(r.map_err(|e| requests::request_error_of_io_error(e).into_obj()))
+        });
     requests::request_m_map_task_costly(task, f.into_obj(), rc)
 }
 

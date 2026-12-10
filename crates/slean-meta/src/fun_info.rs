@@ -272,11 +272,15 @@ pub fn get_fun_info_aux_ported(
     let ma = max_args
         .as_ref()
         .map(|n| n.to_u64().unwrap_or(u64::MAX) as usize);
-    let f2 = f.clone();
-    let k = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match compute(m, &f2, ma) {
-        Ok(v) => Ok(v.into_obj()),
-        Err(e) => Err(e.into_obj()),
-    });
+    // The function is the closure's capture (spec 003 FR13).
+    let k = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![f.clone().into_obj()],
+        0,
+        move |m, caps, _| match compute(m, Expr::cast_ref(&caps[0]), ma) {
+            Ok(v) => Ok(v.into_obj()),
+            Err(e) => Err(e.into_obj()),
+        },
+    );
     lc::meta::fun_info::check_fun_info_cache(
         m,
         f.clone(),

@@ -385,15 +385,21 @@ pub fn compute_partial_import_completions(
 /// `Lean.Lsp.ImportCompletion.collectAvailableImportsFromSrcSearchPath` (IO): the modules under
 /// the source search path's directories, in walk order.
 pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, IoError> {
-    let mods = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Name>::new()));
+    // The modules found so far, in an `IO.Ref` the closure captures (spec 003 FR13).
+    let mods: lean_types::init::system::st::Ref<Obj, LArray<Name>> =
+        lean_calls::init::system::st::prim_mk_ref(LArray::new());
     for p in lean_calls::lean::util::path::get_src_search_path()?.iter() {
         if !io_calls::is_dir(p) {
             continue;
         }
-        let m = mods.clone();
-        // `fun mod => modify (·.push mod)`, the state kept on the Rust side.
-        let f = Closure::from_fn(2, move |a| {
-            m.borrow_mut().push(Name::from_obj(a[0].clone()));
+        // `fun mod => modify (·.push mod)`.
+        let f = Closure::from_fn_with(vec![mods.clone().into_obj()], 2, |caps, a| {
+            let r = lean_types::init::system::st::Ref::<Obj, LArray<Name>>::cast_ref(&caps[0]);
+            let found: LArray<Name> = lean_calls::init::system::st::r_ref_take(r);
+            let _ = lean_calls::init::system::st::r_ref_put_(
+                r,
+                found.push(Name::from_obj(a[0].clone())),
+            );
             lean_obj::Obj::new_ctor(0, [Obj::boxed(0)], 0).finish()
         });
         let act = lean_calls::lean::util::path::for_each_module_in_dir::<Obj>(
@@ -406,6 +412,5 @@ pub fn collect_available_imports_from_src_search_path() -> Result<LArray<Name>, 
             return Err(IoError::from_obj(e));
         }
     }
-    let v = mods.borrow().clone();
-    Ok(LArray::from_vec(v))
+    Ok(lean_calls::init::system::st::r_ref_get_(&mods))
 }

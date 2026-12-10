@@ -95,27 +95,42 @@ pub fn compute_id_query_q(
     let identifier = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
     let open_namespaces = LArray::from_vec(collect_open_namespaces(&curr_ns, &open_decls));
     let text = doc.to_editable_document_core().meta().text().clone();
-    // `determineInsertion decl`.
-    let determine_insertion = Closure::from_fn(1, move |mut args| {
-        let decl = Name::from_obj(args.remove(0));
-        let minimized = completion_utils_calls::minimize_global_identifier_in_context(
-            curr_ns.clone(),
-            &open_decls,
-            decl,
-        );
-        let range = utf16_calls::utf8_range_to_lsp_range(
-            text.clone(),
-            Range::mk(pos.clone(), tail_pos.clone()),
-        );
-        let new_text = lean_calls::init::data::to_string::name::to_string(minimized.clone(), true);
-        let edit = TextEdit::mk(
-            range,
-            new_text,
-            lean_types::Option::none(),
-            lean_types::Option::none(),
-        );
-        Insertion::mk(minimized, edit).into_obj()
-    });
+    // `determineInsertion decl`: the namespace, open declarations, file map and positions are
+    // the closure's captures (spec 003 FR13).
+    let determine_insertion = Closure::from_fn_with(
+        vec![
+            curr_ns.into_obj(),
+            open_decls.into_obj(),
+            text.into_obj(),
+            pos.into_obj(),
+            tail_pos.into_obj(),
+        ],
+        1,
+        |caps, mut args| {
+            let decl = Name::from_obj(args.remove(0));
+            let minimized = completion_utils_calls::minimize_global_identifier_in_context(
+                Name::cast_ref(&caps[0]).clone(),
+                List::<OpenDecl>::cast_ref(&caps[1]),
+                decl,
+            );
+            let range = utf16_calls::utf8_range_to_lsp_range(
+                lean_types::lean::data::position::FileMap::cast_ref(&caps[2]).clone(),
+                Range::mk(
+                    lean_types::init::prelude::PosRaw::cast_ref(&caps[3]).clone(),
+                    lean_types::init::prelude::PosRaw::cast_ref(&caps[4]).clone(),
+                ),
+            );
+            let new_text =
+                lean_calls::init::data::to_string::name::to_string(minimized.clone(), true);
+            let edit = TextEdit::mk(
+                range,
+                new_text,
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+            );
+            Insertion::mk(minimized, edit).into_obj()
+        },
+    );
     Some(Query::mk(
         LeanModuleQuery::mk(identifier, open_namespaces),
         ctx.clone(),
@@ -130,11 +145,16 @@ fn dot_insertion(
     pos: lean_types::init::prelude::PosRaw,
     tail_pos: lean_types::init::prelude::PosRaw,
 ) -> lean_obj::Obj {
-    Closure::from_fn(1, move |mut args| {
+    // The file map and positions are the closure's captures (spec 003 FR13).
+    let caps = vec![text.into_obj(), pos.into_obj(), tail_pos.into_obj()];
+    Closure::from_fn_with(caps, 1, |caps, mut args| {
         let decl = Name::from_obj(args.remove(0));
         let range = utf16_calls::utf8_range_to_lsp_range(
-            text.clone(),
-            Range::mk(pos.clone(), tail_pos.clone()),
+            lean_types::lean::data::position::FileMap::cast_ref(&caps[0]).clone(),
+            Range::mk(
+                lean_types::init::prelude::PosRaw::cast_ref(&caps[1]).clone(),
+                lean_types::init::prelude::PosRaw::cast_ref(&caps[2]).clone(),
+            ),
         );
         let new_text = lean_calls::lean::data::name::get_string_bang(&decl);
         let edit = TextEdit::mk(
@@ -181,12 +201,18 @@ pub fn compute_dot_query_q(
     else {
         return Ok(None);
     };
-    let e = ti.expr().clone();
-    let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        // `try return some (← getDotCompletionTypeNames (← instantiateMVars (← inferType ti.expr)))
-        // catch _ => return none`.
-        let r: Result<lean_types::Option<LArray<Name>>, lean_types::lean::exception::Exception> =
-            lean_obj::except::try_catch(
+    // The term is the closure's capture (spec 003 FR13).
+    let act = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![ti.expr().clone().into_obj()],
+        0,
+        |m, caps, _| {
+            let e = lean_types::lean::expr::Expr::cast_ref(&caps[0]);
+            // `try return some (← getDotCompletionTypeNames (← instantiateMVars (← inferType ti.expr)))
+            // catch _ => return none`.
+            let r: Result<
+                lean_types::Option<LArray<Name>>,
+                lean_types::lean::exception::Exception,
+            > = lean_obj::except::try_catch(
                 m,
                 |m| {
                     use slean_meta::prelude::MetaOps as _;
@@ -197,8 +223,9 @@ pub fn compute_dot_query_q(
                 },
                 |_, _| Ok(lean_types::Option::none()),
             );
-        r.map(Value::into_obj).map_err(Value::into_obj)
-    });
+            r.map(Value::into_obj).map_err(Value::into_obj)
+        },
+    );
     let type_names: lean_types::Option<LArray<Name>> =
         lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
@@ -244,11 +271,19 @@ pub fn compute_dot_id_query_q(
     let Some(expected_type) = expected_type_q else {
         return Ok(None);
     };
-    let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        completion_utils_calls::get_dot_id_completion_type_names(m, expected_type.clone())
+    // The expected type is the closure's capture (spec 003 FR13).
+    let act = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![expected_type.into_obj()],
+        0,
+        |m, caps, _| {
+            completion_utils_calls::get_dot_id_completion_type_names(
+                m,
+                lean_types::lean::expr::Expr::cast_ref(&caps[0]).clone(),
+            )
             .map(Value::into_obj)
             .map_err(Value::into_obj)
-    });
+        },
+    );
     let type_names: LArray<Name> =
         lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
             ctx.clone(),
@@ -433,9 +468,10 @@ fn unknown_identifier_range(
     let tag = lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
         .get()
         .clone();
-    let p = Closure::from_fn(1, move |mut a| {
+    // The tag is the closure's capture (spec 003 FR13).
+    let p = Closure::from_fn_with(vec![tag.into_obj()], 1, |caps, mut a| {
         let n = Name::from_obj(a.remove(0));
-        lean_obj::Obj::boxed((n == tag) as usize)
+        lean_obj::Obj::boxed((n == *Name::cast_ref(&caps[0])) as usize)
     });
     if !lean_calls::lean::message::has_tag(p.into_obj(), msg.data().clone()) {
         return None;

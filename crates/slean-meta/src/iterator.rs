@@ -16,7 +16,6 @@ use lean_types::lean::meta::basic::SavedState;
 use lean_types::monad::MetaFamily;
 #[allow(unused_imports)]
 use slean_core::rt::views::*;
-use std::sync::{Arc, Mutex};
 
 type R<T> = MetaResult<T>;
 
@@ -37,40 +36,50 @@ fn none() -> Obj {
     lean_types::Option::<Prod<Obj, SavedState>>::none().into_obj()
 }
 
-/// `Iterator.ofList l`.
+/// `Iterator.ofList l`: `next` restores the saved state and pops the list's head from an
+/// `IO.Ref` shared by every copy of the iterator. The saved state and the reference are the
+/// closure's captures (spec 003 FR13).
 pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
     let s = lc::meta::basic::save_state(m)?;
-    // `IO.mkRef l`: the remaining elements, shared by every copy of the iterator.
-    let rest = Arc::new(Mutex::new(
-        l.into_iter().collect::<std::collections::VecDeque<Obj>>(),
-    ));
-    let next = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        let run = |m: &mut MetaM<'_>| -> R<Obj> {
-            lc::meta::basic::restore(m, s.clone())?;
-            let head = rest.lock().expect("the iterator's list").pop_front();
-            match head {
-                None => Ok(none()),
-                Some(r) => {
-                    let s2 = lc::meta::basic::save_state(m)?;
-                    Ok(some_pair(r, s2))
+    let r: lean_types::init::system::st::Ref<Obj, lean_types::List<Obj>> =
+        lean_calls::init::system::st::prim_mk_ref(lean_types::List::from_vec(l));
+    let next = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![s.into_obj(), r.into_obj()],
+        0,
+        |m, caps, _| {
+            let run = |m: &mut MetaM<'_>| -> R<Obj> {
+                lc::meta::basic::restore(m, SavedState::cast_ref(&caps[0]).clone())?;
+                let r = lean_types::init::system::st::Ref::<Obj, lean_types::List<Obj>>::cast_ref(
+                    &caps[1],
+                );
+                let l: lean_types::List<Obj> = lean_calls::init::system::st::r_ref_get_(r);
+                match l.view() {
+                    lean_types::containers::ListView::Nil => Ok(none()),
+                    lean_types::containers::ListView::Cons { head, tail } => {
+                        let (head, tail) = (head.clone(), tail.clone());
+                        let _ = lean_calls::init::system::st::r_ref_put_(r, tail);
+                        let s2 = lc::meta::basic::save_state(m)?;
+                        Ok(some_pair(head, s2))
+                    }
                 }
-            }
-        };
-        run(m).map_err(|e| e.into_obj())
-    });
+            };
+            run(m).map_err(|e| e.into_obj())
+        },
+    );
     Ok(next.into_obj())
 }
 
-/// `L.filterMapM f`.
+/// `L.filterMapM f`: the iterator and `f` are the closure's captures (spec 003 FR13).
 pub fn filter_map_m(l: Obj, f: Obj) -> Obj {
-    let next = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+    let next = Closure::from_monadic_fn_with::<MetaFamily>(vec![l, f], 0, |m, caps, _| {
         let run = |m: &mut MetaM<'_>| -> R<Obj> {
             loop {
-                let Some((v, s)) = next(m, &l)? else {
+                let Some((v, s)) = next(m, &caps[0])? else {
                     return Ok(none());
                 };
                 lc::meta::basic::restore(m, s)?;
-                let r = Closure::from_obj(f.clone())
+                let r = Closure::cast_ref(&caps[1])
+                    .clone()
                     .call(m, vec![v])
                     .map_err(Exception::from_obj)?;
                 let r: lean_types::Option<Obj> = Value::from_obj(r);
