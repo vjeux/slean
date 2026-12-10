@@ -28,6 +28,7 @@ pub mod inv;
 pub mod main;
 pub mod mark_nested_subsingletons;
 pub mod match_discr_only;
+pub mod norm_sym;
 pub mod order;
 pub mod pp;
 pub mod simp;

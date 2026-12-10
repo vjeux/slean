@@ -109,3 +109,4 @@ _private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOpti
 _private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.elabRegisterSymSimp = register_sym_simp::elab_register_sym_simp
 _private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.validateOptionDSimprocSyntax = register_sym_d_simp::entry_validate_option_d_simproc_syntax
 _private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.elabRegisterSymDSimp = register_sym_d_simp::elab_register_sym_d_simp
+_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm = norm::eval_grind_norm
