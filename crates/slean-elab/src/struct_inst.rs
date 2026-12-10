@@ -297,7 +297,7 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     trace_val(m, "constructor after synthesizing instMVars", &val)?;
     lean_calls::lean::elab::struct_inst::synth_opt_param_fields(m)?;
     trace_val(m, "constructor after synthesizing defaults", &val)?;
-    let val = lean_calls::lean::elab::struct_inst::eta_struct_reduce_prime(m, val)?;
+    let val = eta_struct_reduce_prime(m, val)?;
     let lifted = m.with_state(|s| s.lifted_f_vars().clone());
     if m.inner().ctx().in_pattern() {
         let val =
@@ -420,20 +420,9 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
     .get()
     .cloned()
     {
-        return lean_calls::lean::elab::struct_inst::process_field::<Expr>(
-            m,
-            loop_closure(),
-            field,
-            field_type,
-        );
+        return process_field(m, loop_closure(), field, field_type).map(Expr::from_obj);
     }
-    lean_calls::lean::elab::struct_inst::process_no_field::<Expr>(
-        m,
-        loop_closure(),
-        field_name,
-        binfo as u8,
-        field_type,
-    )
+    process_no_field(m, loop_closure(), field_name, binfo, field_type).map(Expr::from_obj)
 }
 
 static TERM_EXPLICIT: LeanLazy<Name> =
@@ -2375,5 +2364,190 @@ fn process_field_proj(
         m,
         lean_types::List::cons(decl, lean_types::List::nil()),
         k.into_obj(),
+    )
+}
+
+static TERM_BY_TACTIC_SI: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "byTactic"]));
+
+/// `processNoField loop fieldName binfo fieldType`: an absent field becomes an instance
+/// metavariable, its auto-param tactic's metavariable, or a natural metavariable registered for
+/// its default value; then `loop`.
+pub fn process_no_field(
+    m: &mut StructInstM<'_>,
+    r#loop: Obj,
+    field_name: Name,
+    binfo: lean_types::lean::expr::BinderInfo,
+    field_type: Expr,
+) -> Result<Obj> {
+    use lean_types::init::prelude::{ExceptView, SyntaxApi as _};
+    use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi as _};
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::lean::metavar_context::MetavarKind;
+    let (n, t) = (field_name.clone(), field_type.clone());
+    slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+        slean_core::m!(
+            "processing absent field `",
+            lean_calls::lean::message::of_name(n),
+            "` : ",
+            lean_calls::lean::message::of_expr(t)
+        )
+    })?;
+    if m.ctx().use_defaults() {
+        let auto_param_q = lean_calls::lean::expr::get_auto_param_tactic_q(&field_type);
+        let field_type = lean_calls::lean::expr::consume_type_annotations(field_type.clone());
+        if binfo == BinderInfo::InstImplicit {
+            let e = add_struct_field_mvar(m, field_name, field_type, MetavarKind::Synthetic)?;
+            let mvar_id = lean_calls::lean::expr::mvar_id_bang(&e);
+            m.state().update(|s| {
+                let v = s.inst_m_vars().clone().push(mvar_id);
+                s.with_inst_m_vars(v)
+            });
+            return run(m, &r#loop);
+        } else if let Some(ExprView::Const {
+            decl_name: tactic_decl,
+            ..
+        }) = auto_param_q.get().map(|e| e.view())
+        {
+            let tactic_decl = tactic_decl.clone();
+            let core = m.inner().inner().inner();
+            let env = core.with_state(|s| {
+                use lean_types::lean::core_m::StateApi as _;
+                s.env().clone()
+            });
+            let opts = lean_calls::lean::core_m::checked_options(core.ctx());
+            let r: lean_types::init::prelude::Except<lean_obj::LString, Syntax> =
+                lean_types::init::prelude::Except::from_obj(
+                    lean_calls::lean::elab::util::eval_syntax_constant_unsafe(
+                        env,
+                        &opts,
+                        tactic_decl,
+                    ),
+                );
+            let tactic_syntax = match r.view() {
+                ExceptView::Error { a0: err } => {
+                    let msg = lean_calls::lean::message::string_to_message_data(err.clone());
+                    return Err(throw_struct_inst_error(m, msg));
+                }
+                ExceptView::Ok { a0 } => a0.clone(),
+                _ => unreachable!("Except has two constructors"),
+            };
+            // `(by $tacticSyntax)`, then every node's info replaced (`rewriteBottomUp`).
+            let r#ref = get_ref(m);
+            let info0 = lean_calls::init::prelude::from_ref(&r#ref, false);
+            let by_atom = Syntax::atom(info0.clone(), lean_obj::LString::new("by"));
+            let stx = lean_calls::init::prelude::node2(
+                info0,
+                TERM_BY_TACTIC_SI.get().clone(),
+                by_atom,
+                tactic_syntax,
+            );
+            let info = lean_calls::lean::syntax::non_canonical_synthetic(
+                lean_calls::init::prelude::get_head_info(&r#ref),
+            );
+            let stx =
+                lean_calls::lean::elab::app::rewrite_bottom_up_set_info_at_process_explicit_arg(
+                    info, stx,
+                );
+            let field_type = normalize_expr(m, field_type, true)?;
+            let struct_name = m.ctx().struct_name().clone();
+            let mvar = crate::term::term_elab_m::mk_tactic_mvar(
+                m.inner_mut(),
+                field_type,
+                stx.clone(),
+                TacticMVarKind::field_auto_param(field_name.clone(), struct_name),
+                false,
+            )?;
+            crate::term::term_elab_m::add_term_info_prime(
+                m.inner_mut(),
+                stx,
+                mvar.clone(),
+                LOption::none(),
+                LOption::none(),
+                Name::anonymous(),
+                false,
+                false,
+            )?;
+            add_struct_field_aux(m, field_name, mvar)?;
+            return run(m, &r#loop);
+        }
+    }
+    let field_type = lean_calls::lean::expr::consume_type_annotations(field_type);
+    add_struct_field_mvar(
+        m,
+        field_name.clone(),
+        field_type.clone(),
+        MetavarKind::Natural,
+    )?;
+    let explicit = binfo == BinderInfo::Default;
+    m.state().update(|s| {
+        let v = s.opt_param_fields().clone().push(lean_types::Prod::new(
+            field_name,
+            lean_types::Prod::new(field_type, lean_types::Boxed::<bool>::new(explicit)),
+        ));
+        s.with_opt_param_fields(v)
+    });
+    run(m, &r#loop)
+}
+
+/// The state [`SelfProjs`] reads, from the handle.
+fn self_projs_of(m: &StructInstM<'_>) -> SelfProjs {
+    m.with_state(|s| SelfProjs {
+        names: s.struct_name_set().clone(),
+        field_map: s.field_map().clone(),
+    })
+}
+
+fn opt_pair(p: Option<(Name, Expr)>) -> LOption<lean_types::Prod<Name, Expr>> {
+    match p {
+        Some((a, b)) => LOption::some(lean_types::Prod::new(a, b)),
+        None => LOption::none(),
+    }
+}
+
+/// `reduceSelfProjs.parentProjInfo?`'s entry.
+pub fn reduce_self_projs_parent_proj_info_q(
+    m: &mut StructInstM<'_>,
+    e: &Expr,
+) -> Result<LOption<lean_types::Prod<Name, Expr>>> {
+    let st = self_projs_of(m);
+    Ok(opt_pair(reduce_self_projs_parent_proj_info_in(
+        m.inner_mut().inner_mut(),
+        &st,
+        e,
+    )))
+}
+
+/// `reduceSelfProjs.withoutParentProj?`'s entry.
+pub fn reduce_self_projs_without_parent_proj_q(
+    m: &mut StructInstM<'_>,
+    e: &Expr,
+) -> Result<LOption<lean_types::Prod<Name, Expr>>> {
+    let st = self_projs_of(m);
+    Ok(opt_pair(reduce_self_projs_without_parent_proj_in(
+        m.inner_mut().inner_mut(),
+        &st,
+        e,
+    )))
+}
+
+/// `reduceSelfProjs.replaceParentProj`'s entry.
+pub fn reduce_self_projs_replace_parent_proj(
+    m: &mut StructInstM<'_>,
+    self_: &Expr,
+    e: Expr,
+) -> Result<lean_types::lean::meta::transform::TransformStep> {
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
+    use slean_meta::transform::Step;
+    let st = self_projs_of(m);
+    Ok(
+        match reduce_self_projs_replace_parent_proj_in(m.inner_mut().inner_mut(), &st, self_, &e)? {
+            Step::Done(e) => TransformStep::done(e),
+            Step::Visit(e) => TransformStep::visit(e),
+            Step::Continue(e) => TransformStep::r#continue(match e {
+                Some(e) => LOption::some(e),
+                None => LOption::none(),
+            }),
+        },
     )
 }
