@@ -125,7 +125,7 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
         return throw(m, msg);
     };
     let inst_arity =
-        m.forall_telescope_reducing(inst_ty.clone(), false, true, |_, xs, _| Ok(xs.len()))?;
+        m.forall_telescope_reducing(inst_ty.clone(), false, false, |_, xs, _| Ok(xs.len()))?;
     let Some(struct_info) = lc::structure::get_structure_info_q(m.env().clone(), cls_name.clone())
         .get()
         .cloned()

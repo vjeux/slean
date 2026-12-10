@@ -1,0 +1,304 @@
+//! Port of part of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
+//! Apache 2.0) on SAFETY.md's safe API: small `MetaM` operations (the zeta-delta set, local
+//! declarations by user name, `instantiateForall`/`instantiateLambda`, `mkFunUnit`, the
+//! inductive-predicate tests, `sortFVarIds`, `getParamNames`, `getConfigWithKey`, `isDefEq`).
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps as _};
+use crate::imports::MetaResult;
+use lean_containers::TreeSetExt as _;
+use lean_obj::{LArray, LString, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal, InductiveValApi as _};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::local_context::LocalDecl;
+use lean_types::lean::meta::basic::{
+    ConfigWithKey, ConfigWithKeyApi as _, ContextApi as _, State, StateApi as _,
+};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+use slean_core::m;
+
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a.name(), b.name())
+}
+
+/// `getZetaDeltaFVarIds`.
+pub fn get_zeta_delta_fvar_ids(m: &MetaM<'_>) -> TreeSet<FVarId> {
+    m.with_state(|s: &State| s.zeta_delta_f_var_ids().clone())
+}
+
+/// `addZetaDeltaFVarId fvarId`.
+pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) {
+    m.state().update(|s: State| {
+        let set = s.zeta_delta_f_var_ids().clone().insert(fvar_cmp, fvar_id);
+        s.with_zeta_delta_f_var_ids(set)
+    });
+}
+
+/// `getLocalDeclFromUserName userName`.
+pub fn get_local_decl_from_user_name(m: &mut MetaM<'_>, user_name: &Name) -> MetaResult<LocalDecl> {
+    let lctx = m.ctx().lctx().clone();
+    match lean_calls::lean::local_context::find_from_user_name_q(&lctx, user_name)
+        .get()
+        .cloned()
+    {
+        Some(d) => Ok(d),
+        None => crate::imports::throw_error_meta(
+            m,
+            m!("unknown local declaration `", user_name.clone(), "`"),
+        ),
+    }
+}
+
+/// `getFVarFromUserName userName`.
+pub fn get_fvar_from_user_name(m: &mut MetaM<'_>, user_name: &Name) -> MetaResult<Expr> {
+    let d = get_local_decl_from_user_name(m, user_name)?;
+    Ok(Expr::fvar(lean_calls::lean::local_context::fvar_id(&d)))
+}
+
+/// `instantiateForallAux ps i e`.
+pub fn instantiate_forall_aux(
+    m: &mut MetaM<'_>,
+    ps: &[Expr],
+    i: usize,
+    e: Expr,
+) -> MetaResult<Expr> {
+    let mut e = e;
+    for p in &ps[i.min(ps.len())..] {
+        let w = m.whnf(e)?;
+        match w.view() {
+            ExprView::ForallE { body, .. } => e = lean_calls::lean::expr::instantiate1(body, p),
+            _ => {
+                return crate::imports::throw_error_meta(
+                    m,
+                    m!("invalid instantiateForall, too many parameters"),
+                );
+            }
+        }
+    }
+    Ok(e)
+}
+
+/// `instantiateLambdaAux ps i e`.
+pub fn instantiate_lambda_aux(
+    m: &mut MetaM<'_>,
+    ps: &[Expr],
+    i: usize,
+    e: Expr,
+) -> MetaResult<Expr> {
+    let mut e = e;
+    for p in &ps[i.min(ps.len())..] {
+        let w = m.whnf(e)?;
+        match w.view() {
+            ExprView::Lam { body, .. } => e = lean_calls::lean::expr::instantiate1(body, p),
+            _ => {
+                return crate::imports::throw_error_meta(
+                    m,
+                    m!("invalid instantiateLambda, too many parameters"),
+                );
+            }
+        }
+    }
+    Ok(e)
+}
+
+/// `mkFunUnit a`: `fun (x : Unit) => a` with a fresh user name `x`.
+pub fn mk_fun_unit(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
+    let x = lean_calls::lean::core_m::mk_fresh_user_name(
+        m.core_mut(),
+        Name::str(Name::anonymous(), LString::new("x")),
+    )?;
+    let unit = Expr::r#const(
+        Name::str(Name::anonymous(), LString::new("Unit")),
+        lean_types::List::nil(),
+    );
+    Ok(lean_calls::lean::expr::mk_lambda(
+        x,
+        lean_types::lean::expr::BinderInfo::Default as u8,
+        unit,
+        a,
+    ))
+}
+
+/// `isInductivePredicateVal indVal`: the type's codomain, in default transparency, is `Prop`.
+pub fn is_inductive_predicate_val(m: &mut MetaM<'_>, ind_val: &InductiveVal) -> MetaResult<bool> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let ty = ind_val.to_constant_val().r#type().clone();
+    m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
+        let w = m.whnf_d(ty)?;
+        Ok(match w.view() {
+            ExprView::Sort { u } => *u == lean_types::lean::level::Level::zero(),
+            _ => false,
+        })
+    })
+}
+
+/// `isInductivePredicate? declName`.
+pub fn is_inductive_predicate_q(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> MetaResult<Option<InductiveVal>> {
+    let env = m.env();
+    match crate::imports::environment_find_q(&env, decl_name) {
+        Some(c) => match c.view() {
+            ConstantInfoView::InductInfo { val } => {
+                let val = val.clone();
+                Ok(if is_inductive_predicate_val(m, &val)? {
+                    Some(val)
+                } else {
+                    None
+                })
+            }
+            _ => Ok(None),
+        },
+        None => Ok(None),
+    }
+}
+
+/// `sortFVarIds fvarIds`: by local declaration index; ids missing from the context first, those
+/// by `Name.quickLt`.
+pub fn sort_fvar_ids(m: &MetaM<'_>, fvar_ids: &LArray<FVarId>) -> Vec<FVarId> {
+    let lctx = m.ctx().lctx().clone();
+    let idx = |f: &FVarId| -> Option<Nat> {
+        lean_calls::lean::local_context::find_q(lctx.clone(), f.clone())
+            .get()
+            .map(lean_calls::lean::local_context::index)
+    };
+    let lt = |a: &FVarId, b: &FVarId| -> bool {
+        match (idx(a), idx(b)) {
+            (Some(i), Some(j)) => i < j,
+            (Some(_), None) => false,
+            (None, Some(_)) => true,
+            (None, None) => {
+                lean_containers::name::quick_cmp(a.name(), b.name()) == std::cmp::Ordering::Less
+            }
+        }
+    };
+    // `Array.qsort` with a strict order on distinct ids: any sort gives the same array.
+    let mut v: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+    v.sort_by(|a, b| {
+        if lt(a, b) {
+            std::cmp::Ordering::Less
+        } else if lt(b, a) {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    });
+    v
+}
+
+/// `getParamNames declName`: the user names of the type's telescope (reducing).
+pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Name>> {
+    let c: lean_types::lean::declaration::ConstantInfo =
+        match crate::imports::environment_find_q(&m.env(), decl_name) {
+            Some(c) => c,
+            None => crate::imports::throw_unknown_constant(m, decl_name.clone())?,
+        };
+    let ty = lean_calls::lean::declaration::r_type(&c);
+    let names: LArray<Name> = m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
+        let mut out = Vec::new();
+        for x in xs {
+            let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
+            let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;
+            out.push(lean_calls::lean::local_context::user_name(&decl));
+        }
+        Ok(LArray::from_vec(out))
+    })?;
+    Ok(names.iter().cloned().collect())
+}
+
+/// `getConfigWithKey`: the configuration, its key recomputed.
+pub fn get_config_with_key(m: &MetaM<'_>) -> ConfigWithKey {
+    let c = m.ctx().keyed_config().config().clone();
+    let k = crate::basic_state::config_to_key(&c);
+    ConfigWithKey::mk(c, k)
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    pub fn get_zeta_delta_fvar_ids(m: &mut MetaM<'_>) -> MetaResult<TreeSet<FVarId>> {
+        Ok(super::get_zeta_delta_fvar_ids(m))
+    }
+    pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<()> {
+        super::add_zeta_delta_fvar_id(m, fvar_id);
+        Ok(())
+    }
+    pub fn get_local_decl_from_user_name(
+        m: &mut MetaM<'_>,
+        user_name: Name,
+    ) -> MetaResult<LocalDecl> {
+        super::get_local_decl_from_user_name(m, &user_name)
+    }
+    pub fn get_fvar_from_user_name(m: &mut MetaM<'_>, user_name: Name) -> MetaResult<Expr> {
+        super::get_fvar_from_user_name(m, &user_name)
+    }
+    pub fn instantiate_forall_aux(
+        m: &mut MetaM<'_>,
+        ps: &LArray<Expr>,
+        i: Nat,
+        e: Expr,
+    ) -> MetaResult<Expr> {
+        let ps: Vec<Expr> = ps.iter().cloned().collect();
+        super::instantiate_forall_aux(m, &ps, i.to_u64().map_or(usize::MAX, |i| i as usize), e)
+    }
+    pub fn instantiate_forall(m: &mut MetaM<'_>, e: Expr, ps: &LArray<Expr>) -> MetaResult<Expr> {
+        let ps: Vec<Expr> = ps.iter().cloned().collect();
+        super::instantiate_forall_aux(m, &ps, 0, e)
+    }
+    pub fn instantiate_lambda_aux(
+        m: &mut MetaM<'_>,
+        ps: &LArray<Expr>,
+        i: Nat,
+        e: Expr,
+    ) -> MetaResult<Expr> {
+        let ps: Vec<Expr> = ps.iter().cloned().collect();
+        super::instantiate_lambda_aux(m, &ps, i.to_u64().map_or(usize::MAX, |i| i as usize), e)
+    }
+    pub fn instantiate_lambda(m: &mut MetaM<'_>, e: Expr, ps: &LArray<Expr>) -> MetaResult<Expr> {
+        let ps: Vec<Expr> = ps.iter().cloned().collect();
+        super::instantiate_lambda_aux(m, &ps, 0, e)
+    }
+    pub fn mk_fun_unit(m: &mut MetaM<'_>, a: Expr) -> MetaResult<Expr> {
+        super::mk_fun_unit(m, a)
+    }
+    pub fn is_inductive_predicate_val(
+        m: &mut MetaM<'_>,
+        ind_val: InductiveVal,
+    ) -> MetaResult<bool> {
+        super::is_inductive_predicate_val(m, &ind_val)
+    }
+    pub fn is_inductive_predicate_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<lean_types::Option<InductiveVal>> {
+        Ok(lean_types::Option::from_option(
+            super::is_inductive_predicate_q(m, &decl_name)?,
+        ))
+    }
+    pub fn is_inductive_predicate(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<bool> {
+        Ok(super::is_inductive_predicate_q(m, &decl_name)?.is_some())
+    }
+    pub fn sort_fvar_ids(
+        m: &mut MetaM<'_>,
+        fvar_ids: LArray<FVarId>,
+    ) -> MetaResult<LArray<FVarId>> {
+        Ok(LArray::from_vec(super::sort_fvar_ids(m, &fvar_ids)))
+    }
+    pub fn get_param_names(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LArray<Name>> {
+        Ok(LArray::from_vec(super::get_param_names(m, &decl_name)?))
+    }
+    pub fn get_config_with_key(m: &mut MetaM<'_>) -> MetaResult<ConfigWithKey> {
+        Ok(super::get_config_with_key(m))
+    }
+    pub fn is_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+        crate::meta_basic::is_expr_def_eq(m, t, s)
+    }
+    pub fn is_def_eq_guarded(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+        crate::meta_basic::is_expr_def_eq_guarded(m, t, s)
+    }
+}

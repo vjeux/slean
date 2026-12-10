@@ -178,7 +178,7 @@ fn compute(m: &mut MetaM<'_>, f: &Expr, max_args: Option<usize>) -> R<FunInfo> {
                 let is_instance = class_name.is_some() && binder_info != BinderInfo::Default;
                 update_has_fwd_deps(&mut param_info, &back_deps);
                 let is_prop = crate::infer_type::is_prop(m, &decl_type)?;
-                let is_dec_inst = m.forall_telescope_reducing(decl_type.clone(), false, true, |_, _, t| {
+                let is_dec_inst = m.forall_telescope_reducing(decl_type.clone(), false, false, |_, _, t| {
                     Ok(matches!(t.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == N_DECIDABLE.get()))
                 })?;
                 param_info.push(PInfo {

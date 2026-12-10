@@ -397,7 +397,7 @@ fn solve_eq_of_ctor_eq(m: &mut MetaM<'_>, ctor: &Name, mvar_id: MVarId, h: FVarI
 
 /// `mkInjectiveTheoremValue ctorName targetType`.
 fn mk_injective_theorem_value(m: &mut MetaM<'_>, ctor: &Name, target_type: Expr) -> R<Expr> {
-    m.forall_telescope_reducing(target_type, false, true, |m, xs, ty| {
+    m.forall_telescope_reducing(target_type, false, false, |m, xs, ty| {
         let mvar = mk_synthetic_opaque(m, ty)?;
         let h = match xs.last().map(|x| x.view()) {
             Some(ExprView::Fvar { fvar_id }) => fvar_id.clone(),
@@ -466,7 +466,7 @@ fn mk_injective_eq_theorem_value(
     target_type: Expr,
 ) -> R<Expr> {
     let cname = ctor_name(ctor);
-    m.forall_telescope_reducing(target_type, false, true, |m, xs, ty| {
+    m.forall_telescope_reducing(target_type, false, false, |m, xs, ty| {
         let mvar = mk_synthetic_opaque(m, ty)?;
         let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
         let goals = lc::meta::tactic::apply::apply(
@@ -756,7 +756,7 @@ fn mk_hinjective_theorem_value_q(
 ) -> R<Option<Expr>> {
     let induct = ctor.induct().clone();
     let num_params = usize_of(ctor.num_params());
-    m.forall_telescope_reducing(info.thm_type.clone(), false, true, |m, xs, ty| {
+    m.forall_telescope_reducing(info.thm_type.clone(), false, false, |m, xs, ty| {
         let no_confusion_name = Name::str(induct.clone(), lean_obj::LString::new("noConfusion"));
         let no_confusion = konst(
             &no_confusion_name,

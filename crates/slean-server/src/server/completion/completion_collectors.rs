@@ -242,7 +242,7 @@ pub fn is_dot_completion_method(
     info: &ConstantInfo,
 ) -> R<bool> {
     let ty = lean_calls::lean::declaration::r_type(info);
-    m.forall_telescope_reducing(ty, false, true, |m, xs, _| {
+    m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
         for x in xs {
             let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
             let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;

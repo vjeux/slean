@@ -344,7 +344,7 @@ fn get_produce_motive_and_recursive(
         let (pm, rec) = m.forall_telescope_reducing(
             x_type,
             false,
-            true,
+            false,
             |m, minor_args, minor_result_type| {
                 let res = minor_result_type.get_app_fn().clone();
                 let pm = res == *motive;
@@ -407,7 +407,7 @@ pub fn mk_recursor_info_core(
         .iter()
         .cloned()
         .collect();
-    m.forall_telescope_reducing(cty, false, true, |m, xs, ty| {
+    m.forall_telescope_reducing(cty, false, false, |m, xs, ty| {
         let motive = ty.get_app_fn().clone();
         let motive_args = ty.get_app_args();
         check_motive(m, decl_name, &motive, &motive_args)?;
@@ -437,7 +437,7 @@ pub fn mk_recursor_info_core(
         let motive_type = m.infer_type(motive.clone())?;
         let n_args = xs.len();
         let xs = xs.to_vec();
-        m.forall_telescope_reducing(motive_type, false, true, |m, motive_type_params, motive_result_type| {
+        m.forall_telescope_reducing(motive_type, false, false, |m, motive_type_params, motive_result_type| {
             check_motive_result_type(m, decl_name, &motive_args, &motive_result_type, motive_type_params)?;
             let motive_lvl = get_motive_level(m, decl_name, &motive_result_type)?;
             let univ_level_pos = get_univ_level_pos(m, decl_name, &lparams, &motive_lvl, &ilevels)?;
