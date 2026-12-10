@@ -96,6 +96,9 @@ impl lean_obj::closure::MonadFamily for ToLcnfFamily {
     type Handle<'a> = ToLcnfM<'a>;
 }
 
+/// `GoToM := ReaderT GoToContext MetaM` (`Lean/Server/GoTo.lean`, the server track).
+pub type GoToM<'a> = ReaderLayer<'a, crate::lean::server::go_to::GoToContext, MetaM<'a>>;
+
 /// `DelabM := ReaderT Delaborator.Context (StateRefT Delaborator.State MetaM)`
 /// (`Lean/PrettyPrinter/Delaborator/Basic.lean`); `Delab := DelabM Term` unfolds to it.
 pub type DelabM<'a> = Layer<
