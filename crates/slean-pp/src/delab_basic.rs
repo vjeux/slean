@@ -505,9 +505,14 @@ fn delab_failure_idx() -> usize {
         .unwrap_or(usize::MAX)
 }
 
-/// `failure`.
-fn failure<T: Value>(m: &mut DelabM<'_>) -> R<T> {
-    lean_calls::lean::pretty_printer::delaborator::basic::failure(m)
+/// `failure`: `throw (Exception.internal delabFailureId)`.
+fn failure<T: Value>(_m: &mut DelabM<'_>) -> R<T> {
+    Err(Exception::internal(
+        lean_calls::lean::pretty_printer::delaborator::basic::DELAB_FAILURE_ID
+            .get()
+            .clone(),
+        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+    ))
 }
 
 /// `d₁ <|> d₂` (`Delaborator.orElse`): `d₂` when `d₁` throws the delaborator's failure.
@@ -1530,5 +1535,56 @@ pub mod entries7 {
         options_per_pos: TreeMap<Nat, Options>,
     ) -> R<TSyntax> {
         super::delab_meta(m, e, options_per_pos)
+    }
+}
+
+/// Port entries of the delaborator's combinators.
+pub mod entries8 {
+    use super::*;
+
+    /// `Delaborator.orElse` (`d₁` a `DelabM α` closure, `d₂` a `Unit → DelabM α` closure).
+    pub fn or_else(m: &mut DelabM<'_>, d1: Obj, d2: Obj) -> R<Obj> {
+        super::or_else(
+            m,
+            |m| run_closure(m, &d1),
+            |m| {
+                lean_obj::closure::Closure::from_obj(d2)
+                    .call(m, vec![Obj::boxed(0)])
+                    .map_err(Exception::from_obj)
+            },
+        )
+    }
+    /// `Delaborator.failure`.
+    pub fn failure(m: &mut DelabM<'_>) -> R<Obj> {
+        super::failure(m)
+    }
+    /// `withBindingBodyUnusedName` (`d` a `Syntax → DelabM α` closure).
+    pub fn with_binding_body_unused_name(
+        m: &mut DelabM<'_>,
+        d: Obj,
+        preserve_name: bool,
+        avoid: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    ) -> R<Obj> {
+        super::with_binding_body_unused_name(m, preserve_name, avoid, |m, stx| {
+            lean_obj::closure::Closure::from_obj(d)
+                .call(m, vec![stx.into_obj()])
+                .map_err(Exception::from_obj)
+        })
+    }
+    /// `withMDataOptions` (`x` a `DelabM α` closure).
+    pub fn with_mdata_options(
+        m: &mut DelabM<'_>,
+        _inst: lean_types::init::prelude::Inhabited<Obj>,
+        x: Obj,
+    ) -> R<Obj> {
+        super::with_mdata_options(m, |m| run_closure(m, &x))
+    }
+    /// `withMDatasOptions` (`x` a `DelabM α` closure).
+    pub fn with_mdatas_options(
+        m: &mut DelabM<'_>,
+        _inst: lean_types::init::prelude::Inhabited<Obj>,
+        x: Obj,
+    ) -> R<Obj> {
+        super::with_mdatas_options(m, |m| run_closure(m, &x))
     }
 }

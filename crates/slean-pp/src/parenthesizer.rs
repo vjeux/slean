@@ -1094,3 +1094,30 @@ pub mod entries5 {
         super::parenthesize_category(m, name_of(&["command"]), stx)
     }
 }
+
+/// `Parenthesizer.registerAlias aliasName v`: `Parser.registerAliasCore parenthesizerAliasesRef
+/// aliasName v`.
+pub fn register_alias(
+    alias_name: Name,
+    v: lean_types::lean::parser::extension::AliasValue<Obj>,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    lean_calls::lean::parser::extension::register_alias_core(
+        lean_calls::lean::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF.get(),
+        alias_name,
+        v,
+    )
+    .map(|_| ())
+}
+
+/// Port entries of `registerAlias`.
+pub mod entries6 {
+    use super::*;
+
+    /// `Parenthesizer.registerAlias`.
+    pub fn register_alias(
+        alias_name: Name,
+        v: lean_types::lean::parser::extension::AliasValue<Obj>,
+    ) -> Result<(), lean_types::init::system::io_error::Error> {
+        super::register_alias(alias_name, v)
+    }
+}

@@ -1,0 +1,9 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.PrettyPrinter.Formatter.fold = formatter::entries7::fold
+Lean.PrettyPrinter.Formatter.registerAlias = formatter::entries7::register_alias
+Lean.PrettyPrinter.Parenthesizer.registerAlias = parenthesizer::entries6::register_alias
+Lean.PrettyPrinter.Delaborator.orElse = delab_basic::entries8::or_else
+Lean.PrettyPrinter.Delaborator.failure = delab_basic::entries8::failure
+Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName = delab_basic::entries8::with_binding_body_unused_name
+Lean.PrettyPrinter.Delaborator.withMDataOptions = delab_basic::entries8::with_mdata_options
+Lean.PrettyPrinter.Delaborator.withMDatasOptions = delab_basic::entries8::with_mdatas_options

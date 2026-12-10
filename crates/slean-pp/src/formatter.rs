@@ -1190,3 +1190,47 @@ pub mod entries6 {
         super::format_category(m, name_of(&["command"]), stx)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Formatter.fold, Formatter.registerAlias
+
+/// `fold fn x`: the formats `x` pushed, replaced by `fn` of them.
+pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
+    fold_with(
+        m,
+        |fs| {
+            Format::from_obj(Closure::from_obj(f).apply1(LArray::from_vec(fs.to_vec()).into_obj()))
+        },
+        |m| run(m, &closure(&x)),
+    )
+}
+
+/// `registerAlias aliasName v`: `Parser.registerAliasCore formatterAliasesRef aliasName v`.
+pub fn register_alias(
+    alias_name: Name,
+    v: lean_types::lean::parser::extension::AliasValue<Obj>,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    lean_calls::lean::parser::extension::register_alias_core(
+        lean_calls::lean::pretty_printer::formatter::FORMATTER_ALIASES_REF.get(),
+        alias_name,
+        v,
+    )
+    .map(|_| ())
+}
+
+/// Port entries of `fold` and `registerAlias`.
+pub mod entries7 {
+    use super::*;
+
+    /// `Formatter.fold`.
+    pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
+        super::fold(m, f, x)
+    }
+    /// `Formatter.registerAlias`.
+    pub fn register_alias(
+        alias_name: Name,
+        v: lean_types::lean::parser::extension::AliasValue<Obj>,
+    ) -> Result<(), lean_types::init::system::io_error::Error> {
+        super::register_alias(alias_name, v)
+    }
+}
