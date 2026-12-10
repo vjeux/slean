@@ -1551,3 +1551,7 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm = arith::cutsat::model::entry_is_nonlinear_term
 # pending: _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck = core::entry_is_congruent_check
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.getAssignmentExt? = arith::linear::model::entry_get_assignment_ext
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitLeCnstrs = arith::cutsat::eq_cnstr::entry_split_le_cnstrs
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitDiseqs = arith::cutsat::eq_cnstr::entry_split_diseqs
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitIneqCnstrs = arith::linear::propagate_eq::entry_split_ineq_cnstrs
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitDiseqs = arith::linear::propagate_eq::entry_split_diseqs

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 76eea2f7f1202b5f
+//! ports.txt fingerprint: 71013db3da973e81
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9226,6 +9226,18 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_cutsat_eqcnstr_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitLeCnstrs" = crate::arith::cutsat::eq_cnstr::entry_split_le_cnstrs {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_splitLeCnstrs(x0: &lean_obj::Nat, x1: &lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr>>>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_splitLeCnstrs___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.splitDiseqs" = crate::arith::cutsat::eq_cnstr::entry_split_diseqs {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_splitDiseqs(x0: &lean_obj::Nat, x1: &lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr>>>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_splitDiseqs___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_cutsat_mbtc_pending;
     port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isSignedType" = crate::arith::cutsat::model::entry_is_signed_type {
         fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isSignedType(x0: &lean_types::lean::expr::Expr) -> bool;
@@ -9270,6 +9282,18 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.getAssignmentExt?" = crate::arith::linear::model::entry_get_assignment_ext {
         fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_getAssignmentExt_x3f(x0: &lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, x1: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::data::rat::basic::Rat>;
         boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_getAssignmentExt_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_propagateeq_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitIneqCnstrs" = crate::arith::linear::propagate_eq::entry_split_ineq_cnstrs {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_splitIneqCnstrs(x0: &lean_obj::Nat, x1: &lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr>>>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_splitIneqCnstrs___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.splitDiseqs" = crate::arith::linear::propagate_eq::entry_split_diseqs {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_splitDiseqs(x0: &lean_obj::Nat, x1: &lean_obj::Obj) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<lean_obj::Int, lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr>>>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq_0__Lean_Meta_Grind_Arith_Linear_splitDiseqs___boxed;
     }
 }
 

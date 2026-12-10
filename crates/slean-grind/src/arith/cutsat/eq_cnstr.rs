@@ -1514,3 +1514,39 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
     }
     Ok(())
 }
+
+fn split_result<T: Value>(
+    r: (PersistentArray<T>, Vec<(Int, T)>),
+) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, T>>> {
+    use lean_types::ProdApi;
+    let todo = lean_obj::LArray::from_vec(
+        r.1.into_iter()
+            .map(|(b, c)| lean_types::Prod::new(b, c))
+            .collect(),
+    );
+    lean_types::Prod::new(r.0.into_obj(), todo)
+}
+
+/// `splitLeCnstrs x cs` (private): `split cs (·.p.coeff x)`.
+pub fn entry_split_le_cnstrs(
+    x: &Nat,
+    cs: &lean_obj::Obj,
+) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, LeCnstr>>> {
+    split_result(split_by_coeff(
+        PersistentArray::<LeCnstr>::cast_ref(cs),
+        |c: &LeCnstr| c.p().clone(),
+        x,
+    ))
+}
+
+/// `splitDiseqs x cs` (private): `split cs (·.p.coeff x)`.
+pub fn entry_split_diseqs(
+    x: &Nat,
+    cs: &lean_obj::Obj,
+) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, DiseqCnstr>>> {
+    split_result(split_by_coeff(
+        PersistentArray::<DiseqCnstr>::cast_ref(cs),
+        |c: &DiseqCnstr| c.p().clone(),
+        x,
+    ))
+}

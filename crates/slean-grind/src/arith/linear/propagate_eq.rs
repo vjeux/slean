@@ -825,3 +825,37 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 fn _beq(a: &Poly, b: &Poly) -> bool {
     inst_b_eq_poly_beq(a, b)
 }
+
+fn split_result<T: Value>(
+    r: (PersistentArray<T>, Vec<(Int, T)>),
+) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, T>>> {
+    use lean_types::ProdApi;
+    let todo = lean_obj::LArray::from_vec(
+        r.1.into_iter()
+            .map(|(b, c)| lean_types::Prod::new(b, c))
+            .collect(),
+    );
+    lean_types::Prod::new(r.0.into_obj(), todo)
+}
+
+/// `splitIneqCnstrs x cs` (private): `split cs (·.p.coeff x)`.
+pub fn entry_split_ineq_cnstrs(
+    x: &Nat,
+    cs: &lean_obj::Obj,
+) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, IneqCnstr>>> {
+    split_result(split_by(
+        PersistentArray::<IneqCnstr>::cast_ref(cs),
+        |c: &IneqCnstr| coeff(c.p(), x),
+    ))
+}
+
+/// `splitDiseqs x cs` (private): `split cs (·.p.coeff x)`.
+pub fn entry_split_diseqs(
+    x: &Nat,
+    cs: &lean_obj::Obj,
+) -> lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::Prod<Int, DiseqCnstr>>> {
+    split_result(split_by(
+        PersistentArray::<DiseqCnstr>::cast_ref(cs),
+        |d: &DiseqCnstr| coeff(d.p(), x),
+    ))
+}
