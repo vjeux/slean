@@ -1034,3 +1034,8 @@ pub fn entry_propagate_unit_const_funs(
 ) -> Res<()> {
     propagate_unit_const_funs(g, lams1, lams2)
 }
+
+/// `isCongruentCheck`'s C entry signature.
+pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
+    is_congruent_check(g, &e1, &e2)
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 63267bff9e70937d
+//! ports.txt fingerprint: 76eea2f7f1202b5f
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9226,6 +9226,28 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_cutsat_mbtc_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isSignedType" = crate::arith::cutsat::model::entry_is_signed_type {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isSignedType(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isSignedType___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getEmbeddedLitValue?" = crate::arith::cutsat::model::entry_get_embedded_lit_value_q {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_getEmbeddedLitValue_x3f(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::init::data::rat::basic::Rat> via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_getEmbeddedLitValue_x3f___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_getEmbeddedLitValue_x3f___redArg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_getEmbeddedLitValue_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getAssignmentExt?" = crate::arith::cutsat::model::entry_get_assignment_ext_q {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_getAssignmentExt_x3f(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::init::data::rat::basic::Rat> via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_getAssignmentExt_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm" = crate::arith::cutsat::model::entry_is_nonlinear_term {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isNonlinearTerm(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isNonlinearTerm___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isNonlinearTerm___redArg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC_0__Lean_Meta_Grind_Arith_Cutsat_isNonlinearTerm___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_linear_linearm_pending;
     port "Lean.Meta.Grind.Arith.Linear.instMonadCanonLinearM._lam_0" = crate::arith::comm_ring::instances::entry_canon_linear_lam0 {
         fn l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
@@ -9241,6 +9263,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM___lam__1___boxed;
     }
     global l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM = crate::arith::comm_ring::instances::inst_monad_ring_linear_m;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_mbtc_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.getAssignmentExt?" = crate::arith::linear::model::entry_get_assignment_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_getAssignmentExt_x3f(x0: &lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, x1: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::data::rat::basic::Rat>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC_0__Lean_Meta_Grind_Arith_Linear_getAssignmentExt_x3f___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -9276,6 +9306,15 @@ lean_obj::export! {
     port "Lean.Meta.Grind.hashEMatchTheoremPtr.unsafe_1" = crate::emt_misc::hash_ematch_theorem_ptr_unsafe_1 {
         fn l_Lean_Meta_Grind_hashEMatchTheoremPtr_unsafe__1(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheorem) -> u64;
         boxed l_Lean_Meta_Grind_hashEMatchTheoremPtr_unsafe__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_internalize_pending;
+    port "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck" = crate::core::entry_is_congruent_check {
+        fn l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isCongruentCheck(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isCongruentCheck___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isCongruentCheck___redArg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_isCongruentCheck___redArg___boxed;
     }
 }
 

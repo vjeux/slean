@@ -403,3 +403,8 @@ pub fn entry_mk_model(
 ) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
     mk_model(m, goal, struct_id)
 }
+
+/// `getAssignmentExt?`'s C entry signature.
+pub fn entry_get_assignment_ext(s: &Struct, a: Expr) -> LOption<Rat> {
+    LOption::from_option(get_assignment_ext(s, &a))
+}

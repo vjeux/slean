@@ -442,3 +442,23 @@ pub fn entry_get_cutsat_assignment_q(
 ) -> Result<LOption<Rat>, lean_types::init::system::io_error::Error> {
     Ok(get_cutsat_assignment_q(goal, node).unwrap_or_else(|_| LOption::none()))
 }
+
+/// `isSignedType`'s C entry signature.
+pub fn entry_is_signed_type(alpha: &Expr) -> bool {
+    is_signed_type(alpha)
+}
+
+/// `getEmbeddedLitValue?`'s C entry signature.
+pub fn entry_get_embedded_lit_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
+    Ok(LOption::from_option(get_embedded_lit_value_q(g, &e)?))
+}
+
+/// `getAssignmentExt?`'s C entry signature.
+pub fn entry_get_assignment_ext_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
+    Ok(LOption::from_option(get_assignment_ext_q(g, &e)?))
+}
+
+/// `isNonlinearTerm`'s C entry signature.
+pub fn entry_is_nonlinear_term(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+    is_nonlinear_term(g, &e)
+}
