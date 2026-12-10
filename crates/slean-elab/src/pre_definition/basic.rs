@@ -264,7 +264,7 @@ fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>
 
 /// `withDeclNameForAuxNaming name x` in `MetaM`: the auxiliary declaration names prefixed by
 /// `name` (the counter reset when the prefix changes).
-fn with_decl_name_for_aux_naming_meta<T>(
+pub(crate) fn with_decl_name_for_aux_naming_meta<T>(
     m: &mut MetaM<'_>,
     name: Name,
     x: impl FnOnce(&mut MetaM<'_>) -> Result<T>,

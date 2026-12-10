@@ -218,7 +218,7 @@ crate::name! {
 const UNFOLD_THM_SUFFIX: &str = "eq_def";
 
 /// `withOptions (tactic.hygienic.set · false) x` in `MetaM`.
-fn without_hygiene<R>(m: &mut MetaM<'_>, x: &dyn Fn(&mut MetaM<'_>) -> R) -> R {
+pub(crate) fn without_hygiene<R>(m: &mut MetaM<'_>, x: &dyn Fn(&mut MetaM<'_>) -> R) -> R {
     slean_meta::synth_instance::with_options_unrestricted_meta(
         m,
         |o| lean_calls::lean::data::options::set_bool(o, TACTIC_HYGIENIC.get().clone(), false),
@@ -451,4 +451,311 @@ pub fn mk_unfold_eq(
         })
     });
     r.map_err(|ex| crate::elab::pre_definition::util::prepend_error(ex, msg))
+}
+
+// ------------------------------------------------------------------ the match argument pushers
+
+crate::name! {
+    ARG_PUSHER = "_arg_pusher",
+    U_NAME = "u",
+    V_NAME = "v",
+    ALPHA = "α",
+    BETA = "β",
+    F_NAME = "f",
+    X_NAME = "x",
+    REL = "rel",
+    Y_NAME = "y",
+    H_NAME = "h",
+}
+
+const MK_MATCH_ARG_PUSHER: &str =
+    "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher";
+
+fn nat_usize(n: &lean_obj::Nat) -> usize {
+    n.to_u64()
+        .and_then(|v| usize::try_from(v).ok())
+        .unwrap_or(usize::MAX)
+}
+
+/// `withLocalDeclD n type k`.
+fn with_local_decl_d<R>(
+    m: &mut MetaM<'_>,
+    n: &Name,
+    ty: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, Expr) -> Res<R>,
+) -> Res<R> {
+    m.with_local_decl(
+        n.clone(),
+        lean_types::lean::expr::BinderInfo::Default,
+        ty,
+        k,
+    )
+}
+
+/// `mkMatchArgPusher matcherName matcherInfo`: the (realized, private) theorem pushing an extra
+/// argument `fun y h => f y` of the matcher's alternatives through the match, `matcherName` with
+/// suffix `_arg_pusher`.
+pub fn mk_match_arg_pusher(
+    m: &mut MetaM<'_>,
+    matcher_name: Name,
+    matcher_info: MatcherInfo,
+) -> Res<Name> {
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    let name = lean_calls::init::prelude::name_append(
+        lean_calls::lean::modifiers::mk_private_name(&env, matcher_name.clone()),
+        ARG_PUSHER.get().clone(),
+    );
+    // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
+    let caps = vec![
+        matcher_name.clone().into_obj(),
+        matcher_info.into_obj(),
+        name.clone().into_obj(),
+    ];
+    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        0,
+        |m, caps, _| {
+            let matcher_name = Name::cast_ref(&caps[0]).clone();
+            let matcher_info = MatcherInfo::cast_ref(&caps[1]).clone();
+            let name = Name::cast_ref(&caps[2]).clone();
+            let msg = c(
+                of_str("Cannot create match arg pusher for "),
+                lean_calls::lean::message::of_name(matcher_name.clone()),
+            );
+            match mk_match_arg_pusher_body(m, &matcher_name, &matcher_info, &name) {
+                Ok(()) => Ok(lean_obj::Obj::boxed(0)),
+                Err(ex) => {
+                    Err(crate::elab::pre_definition::util::prepend_error(ex, msg).into_obj())
+                }
+            }
+        },
+    );
+    lean_calls::lean::meta::basic::realize_const(m, matcher_name, name.clone(), act.into_obj())?;
+    Ok(name)
+}
+
+/// `mkMatchArgPusher`'s realization: the theorem's statement over the matcher's parameters,
+/// motive, `α`, `β`, `f`, `rel`, discriminants and alternatives, proved by splitting the match
+/// and `rfl`.
+fn mk_match_arg_pusher_body(
+    m: &mut MetaM<'_>,
+    matcher_name: &Name,
+    matcher_info: &MatcherInfo,
+    name: &Name,
+) -> Res<()> {
+    use lean_types::lean::declaration::{ConstantValApi, Declaration, TheoremVal, TheoremValApi};
+    use lean_types::lean::expr::{BinderInfo, ExprApi};
+    use lean_types::lean::level::{Level, LevelApi};
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    let matcher_val =
+        match lean_calls::lean::environment::environment_find_q_(env, matcher_name.clone(), false)
+            .get()
+            .cloned()
+        {
+            Some(info) => lean_calls::lean::declaration::to_constant_val(&info),
+            None => {
+                return slean_meta::imports::throw_unknown_constant::<lean_obj::Obj>(
+                    m,
+                    matcher_name.clone(),
+                )
+                .map(|_| ());
+            }
+        };
+    let num_params = nat_usize(matcher_info.num_params());
+    let num_discrs = nat_usize(matcher_info.num_discrs());
+    let num_alts = nat_usize(&lean_calls::lean::meta::r#match::matcher_info::num_alts(
+        matcher_info,
+    ));
+    let alt_num_params =
+        lean_calls::lean::meta::r#match::matcher_info::alt_num_params(matcher_info.clone());
+    let level_params = matcher_val.level_params().clone();
+    let matcher_ty = matcher_val.r#type().clone();
+    m.forall_telescope_reducing_aux(matcher_ty, Some(num_params.saturating_add(1)), false, false, |m, xs, _| {
+        let params: Vec<Expr> = xs.iter().take(num_params).cloned().collect();
+        let motive_p = crate::elab::pre_definition::util::get_bang(xs, num_params);
+        let u = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), U_NAME.get().clone())?;
+        let v = lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut(), V_NAME.get().clone())?;
+        let sort_u = Expr::sort(Level::param(u.clone()));
+        with_local_decl_d(m, ALPHA.get(), sort_u, |m, alpha| {
+            let beta_ty = lean_calls::lean::core_m::mk_arrow(
+                m.inner_mut(),
+                alpha.clone(),
+                Expr::sort(Level::param(v.clone())),
+            )?;
+            with_local_decl_d(m, BETA.get(), beta_ty, |m, beta| {
+                let f_ty = Expr::forall_e(
+                    X_NAME.get().clone(),
+                    alpha.clone(),
+                    Expr::app(beta.clone(), Expr::bvar(lean_obj::Nat::from_u64(0))),
+                    BinderInfo::Default,
+                );
+                with_local_decl_d(m, F_NAME.get(), f_ty, |m, f| {
+                    let motive_ty = m.infer_type(motive_p.clone())?;
+                    let rel_type = m.forall_telescope(motive_ty, false, |m, xs, _| {
+                        let body = Expr::forall_e(
+                            X_NAME.get().clone(),
+                            alpha.clone(),
+                            Expr::sort(Level::zero()),
+                            BinderInfo::Default,
+                        );
+                        crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, body)
+                    })?;
+                    with_local_decl_d(m, REL.get(), rel_type, |m, rel| {
+                        let motive_ty = m.infer_type(motive_p.clone())?;
+                        let motive = m.forall_telescope(motive_ty, false, |m, xs, _| {
+                            let motive_body = mk_app_n(motive_p.clone(), xs);
+                            let mut rel_args: Vec<Expr> = xs.to_vec();
+                            rel_args.push(Expr::bvar(lean_obj::Nat::from_u64(0)));
+                            let extra_arg_type = Expr::forall_e(
+                                Y_NAME.get().clone(),
+                                alpha.clone(),
+                                Expr::forall_e(
+                                    H_NAME.get().clone(),
+                                    mk_app_n(rel.clone(), &rel_args),
+                                    Expr::app(beta.clone(), Expr::bvar(lean_obj::Nat::from_u64(1))),
+                                    BinderInfo::Default,
+                                ),
+                                BinderInfo::Default,
+                            );
+                            let motive_body =
+                                lean_calls::lean::core_m::mk_arrow(m.inner_mut(), extra_arg_type, motive_body)?;
+                            mk_lambda_fvars(m, xs, motive_body)
+                        })?;
+                        let u_elim = crate::elab::pre_definition::structural::b_rec_on::lambda_bounded_telescope(
+                            m,
+                            motive.clone(),
+                            num_discrs,
+                            |m, _, motive_body| lean_calls::lean::meta::infer_type::get_level(m, motive_body),
+                        )?;
+                        let mut us: Vec<Name> = level_params.iter().cloned().collect();
+                        us.push(u.clone());
+                        us.push(v.clone());
+                        let matcher_levels_p: Vec<Level> =
+                            level_params.iter().map(|n| Level::param(n.clone())).collect();
+                        let matcher_levels: Vec<Level> = match matcher_info.u_elim_pos_q().get() {
+                            None => {
+                                if !lean_calls::lean::level::is_zero(&u_elim) {
+                                    let msg = c(
+                                        c(
+                                            of_str("unexpected matcher application for "),
+                                            lean_calls::lean::message::of_const_name(
+                                                matcher_name.clone(),
+                                                false,
+                                            ),
+                                        ),
+                                        of_str(", motive is not a proposition"),
+                                    );
+                                    return throw(m, msg);
+                                }
+                                matcher_levels_p.clone()
+                            }
+                            Some(pos) => {
+                                // `(matcherLevels'.toArray.set! pos uElim).toList`
+                                let mut ls = matcher_levels_p.clone();
+                                if let Some(slot) = ls.get_mut(nat_usize(pos)) {
+                                    *slot = u_elim.clone();
+                                }
+                                ls
+                            }
+                        };
+                        let lhs = Expr::r#const(
+                            matcher_name.clone(),
+                            lean_types::List::from_vec(matcher_levels),
+                        );
+                        let rhs = Expr::r#const(
+                            matcher_name.clone(),
+                            lean_types::List::from_vec(matcher_levels_p),
+                        );
+                        let lhs = Expr::app(mk_app_n(lhs, &params), motive.clone());
+                        let rhs = Expr::app(mk_app_n(rhs, &params), motive_p.clone());
+                        let lhs_ty = m.infer_type(lhs.clone())?;
+                        m.forall_telescope_reducing_aux(lhs_ty, Some(num_discrs), false, false, |m, discrs, _| {
+                            let lhs = mk_app_n(lhs.clone(), discrs);
+                            let rhs = mk_app_n(rhs.clone(), discrs);
+                            let lhs_ty = m.infer_type(lhs.clone())?;
+                            m.forall_telescope_reducing_aux(lhs_ty, Some(num_alts), false, false, |m, alts, _| {
+                                let lhs = mk_app_n(lhs.clone(), alts);
+                                let mut rhs = rhs.clone();
+                                for (alt, alt_np) in alts.iter().zip(alt_num_params.iter()) {
+                                    let alt_ty = m.infer_type(alt.clone())?;
+                                    let alt2 = m.forall_telescope_reducing_aux(
+                                        alt_ty,
+                                        Some(nat_usize(alt_np)),
+                                        false,
+                                        false,
+                                        |m, ys, alt_body_type| {
+                                            if !lean_calls::lean::expr::is_forall(&alt_body_type) {
+                                                crate::sym_m::lean_panic(&format!(
+                                                    "PANIC at {MK_MATCH_ARG_PUSHER} Lean.Elab.PreDefinition.WF.Unfold:146:10: assertion violation: altBodyType.isForall\n          "
+                                                ));
+                                                return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                                                    .get()
+                                                    .default()
+                                                    .clone());
+                                            }
+                                            let dom = lean_calls::lean::expr::binding_domain_bang(&alt_body_type);
+                                            let alt_arg = m.forall_telescope_reducing_aux(dom, Some(2), false, false, |m, ys2, _| {
+                                                let y0 = crate::elab::pre_definition::util::get_bang(ys2, 0);
+                                                mk_lambda_fvars(m, ys2, Expr::app(f.clone(), y0))
+                                            })?;
+                                            let mut args: Vec<Expr> = ys.to_vec();
+                                            args.push(alt_arg);
+                                            mk_lambda_fvars(m, ys, mk_app_n(alt.clone(), &args))
+                                        },
+                                    )?;
+                                    rhs = Expr::app(rhs, alt2);
+                                }
+                                let mut rel_args: Vec<Expr> = discrs.to_vec();
+                                rel_args.push(Expr::bvar(lean_obj::Nat::from_u64(0)));
+                                let extra_arg = Expr::lam(
+                                    Y_NAME.get().clone(),
+                                    alpha.clone(),
+                                    Expr::lam(
+                                        H_NAME.get().clone(),
+                                        mk_app_n(rel.clone(), &rel_args),
+                                        Expr::app(f.clone(), Expr::bvar(lean_obj::Nat::from_u64(1))),
+                                        BinderInfo::Default,
+                                    ),
+                                    BinderInfo::Default,
+                                );
+                                let lhs = Expr::app(lhs, extra_arg);
+                                let goal = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs.clone())?;
+                                let value = lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                                    m,
+                                    goal.clone(),
+                                    Name::anonymous(),
+                                )?;
+                                let mvar_id = lean_calls::lean::expr::mvar_id_bang(&value);
+                                let mvar_ids = split_match_or_cases_on(m, &mvar_id, &rhs, matcher_info)?;
+                                for g in mvar_ids.iter() {
+                                    lean_calls::lean::meta::tactic::refl::refl(m, g.clone(), true)?;
+                                }
+                                let value = m.instantiate_mvars(value);
+                                let mut all: Vec<Expr> = params.clone();
+                                all.extend([motive_p.clone(), alpha.clone(), beta.clone(), f.clone(), rel.clone()]);
+                                all.extend(discrs.iter().cloned());
+                                all.extend(alts.iter().cloned());
+                                let ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, &all, goal)?;
+                                let value = mk_lambda_fvars(m, &all, value)?;
+                                let decl = Declaration::thm_decl(TheoremVal::mk(
+                                    lean_types::lean::declaration::ConstantVal::mk(
+                                        name.clone(),
+                                        lean_types::List::from_vec(us.clone()),
+                                        ty,
+                                    ),
+                                    value,
+                                    lean_types::List::cons(name.clone(), lean_types::List::nil()),
+                                ));
+                                lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+                                Ok(())
+                            })
+                        })
+                    })
+                })
+            })
+        })
+    })
 }

@@ -288,6 +288,17 @@ fn meta_collect_mvars(
 }
 
 /// `getMVarsAtPreDef preDef`: the unassigned metavariables of the value and the type.
+/// `collectMVarsAtPreDef preDef`: the metavariables of the value, then of the type, added to the
+/// `StateRefT CollectMVars.State` (here passed through; its only caller is ported).
+fn collect_mvars_at_pre_def(
+    m: &mut MetaM<'_>,
+    s: lean_types::lean::util::collect_m_vars::State,
+    pre_def: &PreDefinition,
+) -> MetaResult<lean_types::lean::util::collect_m_vars::State> {
+    let s = meta_collect_mvars(m, s, pre_def.value().clone())?;
+    meta_collect_mvars(m, s, pre_def.r#type().clone())
+}
+
 pub fn get_mvars_at_pre_def(
     m: &mut MetaM<'_>,
     pre_def: PreDefinition,
@@ -298,8 +309,7 @@ pub fn get_mvars_at_pre_def(
         .get()
         .default()
         .clone();
-    let s = meta_collect_mvars(m, s, pre_def.value().clone())?;
-    let s = meta_collect_mvars(m, s, pre_def.r#type().clone())?;
+    let s = collect_mvars_at_pre_def(m, s, &pre_def)?;
     Ok(s.result().clone())
 }
 

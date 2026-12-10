@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 32dcc95e1c1dfa42
+//! ports.txt fingerprint: f9edbcef422009ef
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -7671,6 +7671,27 @@ lean_obj::export! {
     global l_Lean_Language_instToSnapshotTreeDynamicSnapshot = crate::language::basic::inst_to_snapshot_tree_dynamic_snapshot;
     global l_Lean_Language_instToSnapshotTreeSnapshotTree = crate::language::basic::inst_to_snapshot_tree_snapshot_tree;
     global l_Lean_Language_instMonadLiftProcessingMProcessingTIO = crate::language::basic::inst_monad_lift_processing_m_processing_t_io;
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_fixedparams_pending;
+    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl" = crate::pre_definition::fixed_params::perm_forall_telescope_impl {
+        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl(x0: _ O, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed;
+        red_arg l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_structural_indpred_pending;
+    port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.replaceIndPredRecApp" = crate::pre_definition::structural::ind_pred::replace_ind_pred_rec_app {
+        fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_replaceIndPredRecApp(x0: &lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: &lean_types::lean::meta::ind_pred_below::RecursionContext, x2: &lean_obj::Nat, x3: &lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x4: lean_types::lean::expr::Expr, x5: &lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_replaceIndPredRecApp___boxed;
+    }
+    port "Lean.Elab.Structural.mkIndPredBRecOnF" = crate::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_f {
+        fn l_Lean_Elab_Structural_mkIndPredBRecOnF(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, x1: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x2: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_mkIndPredBRecOnF___boxed;
+    }
 }
 
 lean_obj::export! {

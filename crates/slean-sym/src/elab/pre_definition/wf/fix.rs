@@ -913,3 +913,45 @@ pub fn mk_fix(
         })
     })
 }
+
+// ------------------------------------------------------------------ the default `decreasing_by`
+
+crate::name! {
+    TACTIC_DECREASING_TACTIC = "tacticDecreasing_tactic",
+}
+
+/// `applyDefaultDecrTactic`'s `do applyCleanWfTactic; evalTactic (← `(tactic| decreasing_tactic))`.
+fn apply_default_decr_tactic_lam_0(m: &mut lean_types::monad::TacticM<'_>) -> Res<()> {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    use lean_types::lean::core_m::ContextApi;
+    crate::elab::pre_definition::wf::basic::apply_clean_wf_tactic(m)?;
+    let r = m.inner().inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let stx = lean_calls::init::prelude::node1(
+        info.clone(),
+        TACTIC_DECREASING_TACTIC.get().clone(),
+        Syntax::atom(info, lean_obj::LString::new("decreasing_tactic")),
+    );
+    lean_calls::lean::elab::tactic::basic::eval_tactic(m, stx)?;
+    Ok(())
+}
+
+/// `applyDefaultDecrTactic mvarId`: `clean_wf` then `decreasing_tactic` on the goal, its
+/// remaining goals reported as unsolved.
+pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> {
+    // the tactic block captures nothing (spec 003 FR13)
+    let tac = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
+        Vec::new(),
+        0,
+        |m, _, _| {
+            apply_default_decr_tactic_lam_0(m)
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let remaining = lean_calls::lean::elab::tactic::basic::run(m, mvar_id, tac.into_obj())?;
+    if remaining.iter().next().is_some() {
+        lean_calls::lean::elab::tactic::basic::report_unsolved_goals(m.inner_mut(), remaining)?;
+    }
+    Ok(())
+}
