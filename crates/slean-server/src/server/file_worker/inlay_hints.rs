@@ -215,3 +215,299 @@ pub fn apply_edit_to_hint_q(
             .with_label(label),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// The rest of InlayHints.lean (meta-match's share).
+
+pub mod hints {
+    //! `handleInlayHints` and `handleInlayHintsDidChange`.
+    #![allow(unused_imports)]
+    use crate::server::file_worker::request_handling::handlers::*;
+
+    /// `handleInlayHints p s`: the inlay hints in `p.range`, reusing the hints of the snapshots
+    /// finished before the last edit and waiting for consistent latency after an edit.
+    pub fn handle_inlay_hints(
+        p: InlayHintParams,
+        s: InlayHintState,
+        rc: &RequestContext,
+    ) -> Result<Prod<LspResponse<LArray<InlayHint>>, InlayHintState>, RequestError> {
+        let text = rc.doc().to_editable_document_core().meta().text().clone();
+        let range = utf16::lsp_range_to_utf8_range(&text, p.range().clone());
+        if s.is_first_request_after_edit() {
+            let lsp = to_lsp_inlay_hints(&text, &vec_of(s.old_inlay_hints()))?;
+            let r = LspResponse::mk(lsp, false);
+            let s = s.with_is_first_request_after_edit(false);
+            return Ok(Prod::new(r, s));
+        }
+        let inlay_hint_edit_delay_ms = Nat::small(3000);
+        let timestamp = lean_calls::init::system::io::mono_ms_now();
+        let edit_delay_ms = match s.last_edit_timestamp_q().get() {
+            None => Nat::small(0),
+            Some(last) => {
+                let since = timestamp.sub(last);
+                inlay_hint_edit_delay_ms.sub(&since)
+            }
+        };
+        // `editDelayMs.toUInt32`
+        let delay = nat_to_u32_wrapping(&edit_delay_ms);
+        let cmd_snaps = rc.doc().to_editable_document_core().cmd_snaps().clone();
+        let cancel_tks =
+            lean_calls::lean::server::request_cancellation::cancellation_tasks(rc.cancel_tk());
+        let r: Prod<List<Snapshot>, Prod<Obj, lean_types::Boxed<bool>>> = Value::from_obj(
+            crate::server::async_list::get_finished_prefix_with_consistent_latency(
+                Value::from_obj(cmd_snaps.into_obj()),
+                delay,
+                Value::from_obj(cancel_tks.into_obj()),
+            ),
+        );
+        let (snaps, is_complete) = (r.fst().clone(), r.snd().snd().get());
+        if lean_calls::lean::server::request_cancellation::was_cancelled(rc.cancel_tk()) {
+            let lsp = to_lsp_inlay_hints(&text, &vec_of(s.old_inlay_hints()))?;
+            let r = LspResponse::mk(lsp, false);
+            return Ok(Prod::new(r, s));
+        }
+        let snaps: Vec<Snapshot> = snaps.iter().cloned().collect();
+        let finished_snaps = snaps.len();
+        let old_finished_snaps = small_nat(s.old_finished_snaps());
+        if finished_snaps < old_finished_snaps {
+            assertion_violation();
+        }
+        let end_pos_at = |i: usize| -> PosRaw {
+            snaps
+                .get(i)
+                .map(snapshot_end_pos)
+                .unwrap_or_else(|| PosRaw::from_obj(Obj::boxed(0)))
+        };
+        // `snaps[oldFinishedSnaps - 1]?` with `Nat` subtraction (`0 - 1 = 0`).
+        let invalid_range = SyntaxRange::mk(
+            end_pos_at(old_finished_snaps.saturating_sub(1)),
+            end_pos_at(finished_snaps.saturating_sub(1)),
+        );
+        let old_inlay_hints: Vec<InlayHintInfo> = vec_of(s.old_inlay_hints())
+            .into_iter()
+            .filter(|ihi| !range_contains(&invalid_range, ihi.position(), false))
+            .collect();
+        let new_inlay_hints =
+            collect_new_inlay_hints(&snaps[old_finished_snaps.min(snaps.len())..])?;
+        let mut all = new_inlay_hints;
+        all.extend(old_inlay_hints);
+        let in_range: Vec<InlayHintInfo> = all
+            .iter()
+            .filter(|ihi| range_contains(&range, ihi.position(), true))
+            .cloned()
+            .collect();
+        let lsp = to_lsp_inlay_hints(&text, &in_range)?;
+        let r = LspResponse::mk(lsp, is_complete);
+        let s = s
+            .with_old_inlay_hints(LArray::from_vec(all))
+            .with_old_finished_snaps(Nat::small(finished_snaps));
+        Ok(Prod::new(r, s))
+    }
+
+    /// The inlay hints of the snapshots' info trees (`visitM'` post-order), resolved.
+    pub(crate) fn collect_new_inlay_hints(
+        snaps: &[Snapshot],
+    ) -> Result<Vec<InlayHintInfo>, RequestError> {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let acc: Rc<RefCell<Vec<InlayHintInfo>>> = Rc::new(RefCell::new(Vec::new()));
+        for s in snaps {
+            let acc2 = acc.clone();
+            let post = Closure::from_fn(4, move |args| {
+                use lean_types::lean::elab::info_tree::types::InfoView;
+                let mut a = args.into_iter();
+                let (ci, i) = (
+                    ContextInfo::from_obj(a.next().unwrap()),
+                    Info::from_obj(a.next().unwrap()),
+                );
+                let InfoView::OfCustomInfo { i: ci_custom } = i.view() else {
+                    return est_out(Ok(Obj::boxed(0)));
+                };
+                let Some(ih) =
+                    lean_calls::lean::elab::info_tree::inlay_hints::of_custom_info_q(ci_custom)
+                        .get()
+                        .cloned()
+                else {
+                    return est_out(Ok(Obj::boxed(0)));
+                };
+                let lctx = ih.lctx().clone();
+                let ih2 = Shared::new(ih);
+                let act =
+                    Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                        lean_calls::lean::elab::info_tree::inlay_hints::resolve_deferred(
+                            m,
+                            ih2.get().clone(),
+                        )
+                        .map(Value::into_obj)
+                        .map_err(Value::into_obj)
+                    });
+                let r: Result<InlayHint0, IoError> =
+                    info_tree_main::context_info_run_meta_m(ci, lctx, act.into_obj());
+                match r {
+                    Ok(ih) => {
+                        acc2.borrow_mut().push(ih.to_inlay_hint_info().clone());
+                        est_out(Ok(Obj::boxed(0)))
+                    }
+                    Err(e) => est_out(Err(e.into_obj())),
+                }
+            });
+            let pre = Closure::from_fn(4, |_| est_out(Ok(support::of_bool(true))));
+            let act: Obj = info_tree_util::visit_m_prime(
+                lean_calls::init::system::io::inst_monad_eio(),
+                pre.into_obj(),
+                post.into_obj(),
+                LOption::none(),
+                snapshot_info_tree(s.clone()),
+            );
+            lift_io(support::run_io(&act, vec![]).map_err(IoError::from_obj))?;
+        }
+        let v = acc.borrow().clone();
+        Ok(v)
+    }
+
+    /// `xs.mapM (·.toLspInlayHint text)`.
+    pub(crate) fn to_lsp_inlay_hints(
+        text: &FileMap,
+        xs: &[InlayHintInfo],
+    ) -> Result<LArray<InlayHint>, RequestError> {
+        let mut out = Vec::with_capacity(xs.len());
+        for ihi in xs {
+            out.push(lift_io(
+                lean_calls::lean::server::file_worker::inlay_hints::to_lsp_inlay_hint(
+                    text.clone(),
+                    ihi.clone(),
+                ),
+            )?);
+        }
+        Ok(LArray::from_vec(out))
+    }
+
+    /// `handleInlayHintsDidChange p` (`StateT InlayHintState RequestM Unit`).
+    pub fn handle_inlay_hints_did_change(
+        p: &DidChangeTextDocumentParams,
+        s: InlayHintState,
+        rc: &RequestContext,
+    ) -> Result<Prod<Obj, InlayHintState>, RequestError> {
+        let old = s.old_inlay_hints().clone();
+        let updated = update_old_inlay_hints(p, &old, rc)?;
+        let last_edit_timestamp_q = determine_last_edit_timestamp_q(p, &old, rc)?;
+        let s = s
+            .with_old_inlay_hints(updated)
+            .with_old_finished_snaps(Nat::small(0))
+            .with_last_edit_timestamp_q(last_edit_timestamp_q)
+            .with_is_first_request_after_edit(true);
+        Ok(Prod::new(Obj::boxed(0), s))
+    }
+
+    /// `handleInlayHintsDidChange.updateOldInlayHints p oldInlayHints`: the old hints moved by the
+    /// edits, without the ones an edit touched.
+    pub fn update_old_inlay_hints(
+        p: &DidChangeTextDocumentParams,
+        old_inlay_hints: &LArray<InlayHintInfo>,
+        rc: &RequestContext,
+    ) -> Result<LArray<InlayHintInfo>, RequestError> {
+        use lean_types::lean::data::lsp::text_sync::TextDocumentContentChangeEventView;
+        let doc = rc.doc().to_editable_document_core().meta().clone();
+        let text = doc.text().clone();
+        let mut updated = Vec::new();
+        for ihi in old_inlay_hints.iter() {
+            let mut ihi = ihi.clone();
+            let mut invalidated = false;
+            for c in p.content_changes().iter() {
+                let TextDocumentContentChangeEventView::RangeChange {
+                    range: change_range,
+                    text: new_text,
+                } = c.view()
+                else {
+                    return Ok(LArray::new());
+                };
+                let change_range = utf16::lsp_range_to_utf8_range(&text, change_range.clone());
+                match lean_calls::lean::server::file_worker::inlay_hints::apply_edit_to_hint_q(
+                    doc.r#mod(),
+                    ihi.clone(),
+                    change_range,
+                    new_text,
+                )
+                .get()
+                {
+                    None => {
+                        invalidated = true;
+                        break;
+                    }
+                    Some(i2) => ihi = i2.clone(),
+                }
+            }
+            if !invalidated {
+                updated.push(ihi);
+            }
+        }
+        Ok(LArray::from_vec(updated))
+    }
+
+    /// `handleInlayHintsDidChange.determineLastEditTimestamp? p oldInlayHints`: none when the edit
+    /// only inserted inlay hints' texts.
+    pub fn determine_last_edit_timestamp_q(
+        p: &DidChangeTextDocumentParams,
+        old_inlay_hints: &LArray<InlayHintInfo>,
+        rc: &RequestContext,
+    ) -> Result<LOption<Nat>, RequestError> {
+        use lean_types::lean::data::lsp::text_sync::TextDocumentContentChangeEventView;
+        let text = rc.doc().to_editable_document_core().meta().text().clone();
+        let is_insertion = p.content_changes().iter().all(|c| {
+            let TextDocumentContentChangeEventView::RangeChange {
+                range: change_range,
+                text: new_text,
+            } = c.view()
+            else {
+                return false;
+            };
+            let change_range = utf16::lsp_range_to_utf8_range(&text, change_range.clone());
+            old_inlay_hints.iter().any(|ihi| {
+                ihi.text_edits().iter().any(|e| {
+                    e.range().start().byte_idx() == change_range.start().byte_idx()
+                        && e.range().stop().byte_idx() == change_range.stop().byte_idx()
+                        && e.new_text().as_str() == new_text.as_str()
+                })
+            })
+        });
+        let timestamp = lean_calls::init::system::io::mono_ms_now();
+        if is_insertion {
+            Ok(LOption::none())
+        } else {
+            Ok(LOption::some(timestamp))
+        }
+    }
+
+    /// `n.toUInt32` (modulo 2^32).
+    pub(crate) fn nat_to_u32_wrapping(n: &Nat) -> u32 {
+        // `editDelayMs` is at most 3000.
+        n.to_u64().map(|v| v as u32).unwrap_or(0)
+    }
+
+    /// The machine number of a small `Nat`.
+    pub(crate) fn small_nat(n: &Nat) -> usize {
+        n.to_u64().map(|v| v as usize).unwrap_or(usize::MAX)
+    }
+
+    /// The elements of a Lean array.
+    pub(crate) fn vec_of<T: Value + Clone>(a: &LArray<T>) -> Vec<T> {
+        a.iter().cloned().collect()
+    }
+
+    /// `assert! finishedSnaps >= oldFinishedSnaps` failing: Lean's panic message.
+    pub(crate) fn assertion_violation() {
+        let inst: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));
+        let _: Obj = lean_calls::init::util::panic_with_pos_with_decl(
+            &inst,
+            &LString::new("Lean.Server.FileWorker.InlayHints"),
+            &LString::new("Lean.Server.FileWorker.handleInlayHints"),
+            Nat::small(162),
+            Nat::small(2),
+            &LString::new(ASSERT_MSG),
+        );
+    }
+
+    /// The message of `handleInlayHints`'s `assert!` (the reprinted condition keeps its trailing
+    /// comments).
+    pub(crate) const ASSERT_MSG: &str = "assertion violation: finishedSnaps >= oldFinishedSnaps\n  -- VS Code emits inlay hint requests *every time the user scrolls*. This is reasonably expensive,\n  -- so in addition to re-using old inlay hints from parts of the file that haven't been processed\n  -- yet, we also re-use old inlay hints from parts of the file that have been processed already\n  -- with the current state of the document.\n  ";
+}

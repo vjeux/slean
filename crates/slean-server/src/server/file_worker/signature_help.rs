@@ -139,3 +139,187 @@ pub fn determine_candidate_kind(
         _ => c(None),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The rest of SignatureHelp.lean (meta-match's share).
+
+pub mod search {
+    //! `determineSignatureHelp` and `findSignatureHelp?`.
+    #![allow(unused_imports)]
+    use crate::server::file_worker::request_handling::handlers::*;
+
+    /// `determineSignatureHelp tree appStx`: the signature of the application whose `TermInfo` has
+    /// the same range (with trailing whitespace) as `appStx`.
+    pub fn determine_signature_help(
+        tree: InfoTree,
+        app_stx: Syntax,
+    ) -> Result<LOption<SignatureHelp>, IoError> {
+        use lean_types::lean::elab::info_tree::types::{ElabInfoApi, InfoView, TermInfoApi};
+        let target = Shared::new(app_stx);
+        let pred = Closure::from_fn(1, move |args| {
+            let i = Info::from_obj(support::arg1(args));
+            let r = match i.view() {
+                InfoView::OfTermInfo { i: ti } => {
+                    let a = syntax_calls::syntax_get_range_with_trailing_q(
+                        ti.to_elab_info().stx(),
+                        false,
+                    );
+                    let b = syntax_calls::syntax_get_range_with_trailing_q(target.get(), false);
+                    ranges_eq(&a, &b)
+                }
+                _ => false,
+            };
+            support::of_bool(r)
+        });
+        let found = info_tree_util::smallest_info_q(pred.into_obj(), tree);
+        let Some(found) = found.get() else {
+            return Ok(LOption::none());
+        };
+        let (app_ctx, info) = (found.fst().clone(), found.snd().clone());
+        let InfoView::OfTermInfo { i: app_info } = info.view() else {
+            return Ok(LOption::none());
+        };
+        let app_info = app_info.clone();
+        let app = Shared::new(app_info.expr().clone());
+        let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+            let r = (|| -> Result<LOption<Format>, Exception> {
+                use slean_meta::basic::MetaOps;
+                let t = m.infer_type(app.get().clone())?;
+                let app_type = m.instantiate_mvars(t);
+                if !matches!(
+                    app_type.view(),
+                    lean_types::lean::expr::ExprView::ForallE { .. }
+                ) {
+                    return Ok(LOption::none());
+                }
+                let delab = Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
+                    0,
+                    |m, _| {
+                        lean_calls::lean::pretty_printer::delaborator::builtins::delab_forall_with_signature(m)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+                    },
+                );
+                let r: lean_types::Prod<Syntax, Obj> =
+                    lean_calls::lean::pretty_printer::delaborator::basic::delab_core(
+                        m,
+                        app_type,
+                        // `optionsPerPos := {}` (an empty `Std.TreeMap`)
+                        Value::from_obj(lean_containers::tree_map::raw::empty()),
+                        delab.into_obj(),
+                    )?;
+                let stx = r.fst().clone();
+                let fmt = lean_calls::lean::pretty_printer::pp_term(
+                    m.inner_mut(),
+                    Value::from_obj(stx.into_obj()),
+                )?;
+                Ok(LOption::some(fmt))
+            })();
+            r.map(Value::into_obj).map_err(Value::into_obj)
+        });
+        let fmt: LOption<Format> = info_tree_main::context_info_run_meta_m(
+            app_ctx,
+            app_info.lctx().clone(),
+            act.into_obj(),
+        )?;
+        let Some(fmt) = fmt.get() else {
+            return Ok(LOption::none());
+        };
+        let label = format_to_string(fmt.clone());
+        let sig =
+            SignatureInformation::mk(label, LOption::none(), LOption::none(), LOption::none());
+        Ok(LOption::some(SignatureHelp::mk(
+            LArray::from_vec(vec![sig]),
+            LOption::some(Nat::small(0)),
+            LOption::none(),
+        )))
+    }
+
+    /// `findSignatureHelp? text ctx? cmdStx tree requestedPos`.
+    pub fn find_signature_help_q(
+        text: FileMap,
+        ctx_q: &LOption<SignatureHelpContext>,
+        cmd_stx: Syntax,
+        tree: InfoTree,
+        requested_pos: PosRaw,
+    ) -> Result<LOption<SignatureHelp>, IoError> {
+        if is_position_in_line_comment(text.clone(), &requested_pos) {
+            return Ok(LOption::none());
+        }
+        let rp = Shared::new(requested_pos.clone());
+        let visit = Closure::from_fn(1, move |args| {
+            let stx = Syntax::from_obj(support::arg1(args));
+            let r = match syntax_calls::syntax_get_range_with_trailing_q(&stx, true).get() {
+                None => false,
+                Some(range) => range_contains(range, rp.get(), true),
+            };
+            support::of_bool(r)
+        });
+        let visit = visit.into_obj();
+        // `accept` defaults to `fun stx => !stx.hasArgs`.
+        let accept = Closure::from_fn(1, |args| {
+            let stx = Syntax::from_obj(support::arg1(args));
+            let has_args = match stx.view() {
+                lean_types::init::prelude::SyntaxView::Node { args, .. } => args.len() > 0,
+                _ => false,
+            };
+            support::of_bool(!has_args)
+        })
+        .into_obj();
+        let stack = syntax_calls::find_stack_q(cmd_stx, visit, accept);
+        let Some(stack) = stack.get() else {
+            return Ok(LOption::none());
+        };
+        let stack: Vec<Syntax> = stack.iter().map(|p| p.fst().clone()).collect();
+        let mut candidates: Vec<(CandidateKind, Syntax)> = Vec::new();
+        for i in 0..stack.len() {
+            let stx = stack[i].clone();
+            let parent = stack.get(i + 1).cloned().unwrap_or_else(Syntax::missing);
+            let r =
+                determine_candidate_kind(text.clone(), &ctx_q, &requested_pos, stx.clone(), parent);
+            if let Some(kind) = r.fst().get() {
+                candidates.push((kind.get(), stx));
+            }
+            if matches!(r.snd().get(), SearchControl::Stop) {
+                break;
+            }
+        }
+        // `List.mergeSort (fun c1 c2 => c1.kind.prio >= c2.kind.prio)`: stable, so equal to a stable
+        // sort by descending priority.
+        let mut candidates = candidates;
+        candidates.sort_by(|c1, c2| prio_of(c2.0).cmp(&prio_of(c1.0)));
+        let term_arg_prio = prio_of(CandidateKind::TermArg);
+        let has_high_prio_candidate = candidates.iter().any(|c| prio_of(c.0) > term_arg_prio);
+        for (kind, app_stx) in candidates {
+            if matches!(kind, CandidateKind::TermArg) && has_high_prio_candidate {
+                return Ok(LOption::none());
+            }
+            let r = determine_signature_help(tree.clone(), app_stx)?;
+            if r.get().is_some() {
+                return Ok(r);
+            }
+        }
+        Ok(LOption::none())
+    }
+
+    /// `==` on `Option Syntax.Range` (derived `BEq`).
+    pub(crate) fn ranges_eq(a: &LOption<SyntaxRange>, b: &LOption<SyntaxRange>) -> bool {
+        match (a.get(), b.get()) {
+            (None, None) => true,
+            (Some(x), Some(y)) => {
+                x.start().byte_idx() == y.start().byte_idx()
+                    && x.stop().byte_idx() == y.stop().byte_idx()
+            }
+            _ => false,
+        }
+    }
+
+    /// `CandidateKind.prio k` as a machine number.
+    pub(crate) fn prio_of(k: CandidateKind) -> usize {
+        match k {
+            CandidateKind::PipeArg => 0,
+            CandidateKind::TermArg => 1,
+            CandidateKind::AppArg => 2,
+        }
+    }
+}

@@ -228,8 +228,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
     forward [
-        l_Lean_Meta_getSparseCasesOnEq(O, O, O, O, O) -> O; // Lean.Meta.getSparseCasesOnEq def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_getSparseCasesOnEq___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.getSparseCasesOnEq (boxed)
     ];
     aliases [];
     globals [];
@@ -237,6 +235,10 @@ lean_obj::export! {
     port "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.getSparseCasesOnEq.realize" = crate::constructions::sparse_cases_on_eq::exports::realize {
         fn l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_getSparseCasesOnEq_realize(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_getSparseCasesOnEq_realize___boxed;
+    }
+    port "Lean.Meta.getSparseCasesOnEq" = crate::constructions::sparse_cases_on_eq::exports::get_sparse_cases_on_eq {
+        fn l_Lean_Meta_getSparseCasesOnEq(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getSparseCasesOnEq___boxed;
     }
 }
 
@@ -722,8 +724,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
     forward [
-        l_Lean_Meta_MatcherApp_TransformAltFVars_all(O) -> O; // Lean.Meta.MatcherApp.TransformAltFVars.all def (Object) : Object
-        l_Lean_Meta_MatcherApp_TransformAltFVars_altParams(O) -> O; // Lean.Meta.MatcherApp.TransformAltFVars.altParams def (Object) : Object
         l_Lean_Meta_MatcherApp_inferMatchType(O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.inferMatchType def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_MatcherApp_inferMatchType___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.inferMatchType (boxed)
         l_Lean_Meta_MatcherApp_transform(O, O, O, O, O, O, O, O, O, O, u8, u8, O, O, O, O) -> O; // Lean.Meta.MatcherApp.transform def (Erased, TObject, Object, Object, Object, Object, @& Object, @& TObject, @& Object, Object, UInt8, UInt8, TObject, TObject, TObject, TObject) : TObject
@@ -732,8 +732,6 @@ lean_obj::export! {
         l_Lean_Meta_MatcherApp_transform___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.transform._redArg (boxed)
         l_Lean_Meta_MatcherApp_withUserNames(O, O, O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.withUserNames def (Erased, Object, Object, Erased, Object, Object, TObject) : TObject
         l_Lean_Meta_MatcherApp_withUserNames___redArg(O, O, O, O, O) -> O; // Lean.Meta.MatcherApp.withUserNames._redArg def (Object, Object, Object, Object, TObject) : TObject
-        l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_withUserNamesImpl(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.withUserNamesImpl def (Erased, @& Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_withUserNamesImpl___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.withUserNamesImpl (boxed)
     ];
     aliases [];
     globals [];
@@ -753,6 +751,17 @@ lean_obj::export! {
     port "Lean.Meta.MatcherApp.refineThrough?" = crate::match_::matcher_app::transform::exports::refine_through_q {
         fn l_Lean_Meta_MatcherApp_refineThrough_x3f(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_MatcherApp_refineThrough_x3f___boxed;
+    }
+    port "_private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.withUserNamesImpl" = crate::match_::matcher_app::transform::exports::with_user_names_impl {
+        fn l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_withUserNamesImpl(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_withUserNamesImpl___boxed;
+        red_arg l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_withUserNamesImpl___redArg(x1 borrowed, x2 borrowed, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Match_MatcherApp_Transform_0__Lean_Meta_MatcherApp_withUserNamesImpl___redArg___boxed;
+    }
+    port "Lean.Meta.MatcherApp.TransformAltFVars.altParams" = crate::match_::matcher_app::transform::exports::alt_params {
+        fn l_Lean_Meta_MatcherApp_TransformAltFVars_altParams(x0: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.Meta.MatcherApp.TransformAltFVars.all" = crate::match_::matcher_app::transform::exports::all {
+        fn l_Lean_Meta_MatcherApp_TransformAltFVars_all(x0: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
     }
 }
 

@@ -1,6 +1,5 @@
 //! `Lean.Meta.Constructions.SparseCasesOnEq` (`Lean/Meta/Constructions/SparseCasesOnEq.lean`):
-//! the `else_eq` theorem of a sparse `casesOn`. `getSparseCasesOnEq` (the `realizeConst` wrapper)
-//! stays compiled; its `realize` body is ported.
+//! the `else_eq` theorem of a sparse `casesOn`, realized on demand.
 
 use super::*;
 use lean_types::lean::declaration::{ConstantValApi, TheoremVal, TheoremValApi};
@@ -16,6 +15,34 @@ crate::name! {
     IDX = "idx",
     HIDX = "hidx",
     H = "h",
+}
+
+/// `getSparseCasesOnEq sparseCasesOnName`: the name of the realized `else_eq` theorem.
+pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: &Name) -> R<Name> {
+    use lean_obj::Value;
+    let thm_name = Name::str(
+        sparse_cases_on_name.clone(),
+        lean_obj::LString::new("else_eq"),
+    );
+    let (a, b) = (
+        lean_obj::Shared::new(sparse_cases_on_name.clone()),
+        lean_obj::Shared::new(thm_name.clone()),
+    );
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            realize(m, a.get(), b.get())
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(Value::into_obj)
+        },
+    );
+    lean_calls::lean::meta::basic::realize_const(
+        m,
+        sparse_cases_on_name.clone(),
+        thm_name.clone(),
+        k.into_obj(),
+    )?;
+    Ok(thm_name)
 }
 
 /// `getSparseCasesOnEq.realize sparseCasesOnName thmName`: proves and declares the theorem.
@@ -191,5 +218,9 @@ pub mod exports {
 
     pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: Name, thm_name: Name) -> R<()> {
         super::realize(m, &sparse_cases_on_name, &thm_name)
+    }
+
+    pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: Name) -> R<Name> {
+        super::get_sparse_cases_on_eq(m, &sparse_cases_on_name)
     }
 }

@@ -231,3 +231,644 @@ pub fn advance_tagged_text_highlight_state(
         .unwrap_or_else(|| TaggedText::text(text));
     Prod::new(tt, s).into_obj()
 }
+
+// ---------------------------------------------------------------------------------------------
+// The rest of WidgetRequests.lean (meta-match's share): popups, lazy trace children and the
+// highlighting of `highlightMatches`.
+
+pub mod popups {
+    //! `makePopup`, `lazyTraceChildrenToInteractive` and `highlightMatches`.
+    #![allow(unused_imports)]
+    use crate::server::file_worker::request_handling::handlers::*;
+
+    /// `makePopup i`: the hover popup of a subexpression's elaboration info (type, explicit form,
+    /// docstring), run now as a finished task.
+    pub fn make_popup(
+        i: lean_types::lean::server::rpc::basic::WithRpcRef<InfoWithCtx>,
+        rc: &RequestContext,
+    ) -> Result<Obj, RequestError> {
+        use lean_types::lean::server::rpc::basic::WithRpcRefApi;
+        // `let i := i.val`
+        let i = Shared::new(i.val().clone());
+        let body = Closure::from_fn(2, move |args| {
+            let (rc, _w) = support::arg2(args);
+            let _rc = RequestContext::from_obj(rc);
+            let i = i.get().clone();
+            est_out(make_popup_body(i).map_err(Value::into_obj))
+        });
+        requests::request_m_pure_task(body.into_obj(), rc)
+    }
+
+    /// The `IO` part of `makePopup` (lifted into `RequestM`).
+    pub(crate) fn make_popup_body(i: InfoWithCtx) -> Result<Obj, RequestError> {
+        use lean_types::lean::elab::info_tree::types::InfoView;
+        use lean_types::lean::elab::info_tree::util::InfoWithCtxApi;
+        let info = i.info().clone();
+        let lctx = info_tree_util::lctx(&info);
+        let info2 = Shared::new(info.clone());
+        let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+            let info = info2.get().clone();
+            let r = (|| -> Result<InfoPopup, Exception> {
+                let type_q = match info_tree_util::type_q(m, info.clone())?.get() {
+                    Some(t) => LOption::some(interactive_code::pp_expr_tagged(
+                        m,
+                        t.clone(),
+                        default_delab(),
+                    )?),
+                    None => LOption::none(),
+                };
+                let expr_explicit_q = match info.view() {
+                    InfoView::OfTermInfo { i: ti } => {
+                        LOption::some(pp_expr_for_popup(m, ti.expr().clone(), true)?)
+                    }
+                    InfoView::OfDelabTermInfo { i: dti } => {
+                        let ti = dti.to_term_info();
+                        LOption::some(pp_expr_for_popup(m, ti.expr().clone(), dti.explicit())?)
+                    }
+                    InfoView::OfFieldInfo { i: fi } => {
+                        let s = lean_calls::init::data::to_string::name::to_string(
+                            fi.field_name().clone(),
+                            true,
+                        );
+                        LOption::some(TaggedText::text(s))
+                    }
+                    _ => LOption::none(),
+                };
+                let doc = info_tree_util::doc_string_q(m, info.clone())?;
+                Ok(InfoPopup::mk(type_q, expr_explicit_q, doc))
+            })();
+            r.map(Value::into_obj).map_err(Value::into_obj)
+        });
+        let r: InfoPopup =
+            info_tree_main::context_info_run_meta_m(i.ctx().clone(), lctx, act.into_obj())
+                .map_err(requests::request_error_of_io_error)?;
+        Ok(r.into_obj())
+    }
+
+    /// `makePopup.maybeWithoutTopLevelHighlight explicit tt`.
+    pub(crate) fn maybe_without_top_level_highlight(
+        explicit: bool,
+        tt: CodeWithInfos,
+    ) -> CodeWithInfos {
+        use lean_types::lean::widget::tagged_text::TaggedTextView;
+        if explicit {
+            if let TaggedTextView::Tag { a1, .. } = tt.view() {
+                return a1.clone();
+            }
+        }
+        tt
+    }
+
+    /// `makePopup.ppExprForPopup e explicit`.
+    pub(crate) fn pp_expr_for_popup(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        explicit: bool,
+    ) -> Result<CodeWithInfos, Exception> {
+        if explicit {
+            if let lean_types::lean::expr::ExprView::Mvar { mvar_id } = e.view() {
+                if let Some(e2) = meta_get_expr_mvar_assignment_q(m, mvar_id) {
+                    return pp_expr_for_popup_aux(m, e2, false);
+                }
+            }
+        }
+        pp_expr_for_popup_aux(m, e, explicit)
+    }
+
+    /// `makePopup.ppExprForPopupAux e explicit`.
+    pub(crate) fn pp_expr_for_popup_aux(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        explicit: bool,
+    ) -> Result<CodeWithInfos, Exception> {
+        let delab = Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(0, move |m, _| {
+            let r = if explicit {
+                with_options_at_curr_pos(
+                    m,
+                    &[
+                        PP_TAG_APP_FNS.get(),
+                        PP_EXPLICIT.get(),
+                        PP_MVARS_ANONYMOUS.get(),
+                    ],
+                    |m| lean_calls::lean::pretty_printer::delaborator::builtins::delab_app(m),
+                )
+            } else {
+                with_options_at_curr_pos(m, &[PP_PROOFS.get(), PP_SORRY_SOURCE.get()], |m| {
+                    lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
+                })
+            };
+            r.map(Value::into_obj).map_err(Value::into_obj)
+        });
+        let tt = interactive_code::pp_expr_tagged(m, e, delab.into_obj())?;
+        Ok(maybe_without_top_level_highlight(explicit, tt))
+    }
+
+    /// Nested `withOptionAtCurrPos n true do …` over `names` (outermost first), around `k`.
+    pub(crate) fn with_options_at_curr_pos(
+        m: &mut lean_types::monad::DelabM<'_>,
+        names: &[&Name],
+        k: fn(&mut lean_types::monad::DelabM<'_>) -> Result<TSyntax, Exception>,
+    ) -> Result<TSyntax, Exception> {
+        let Some((first, rest)) = names.split_first() else {
+            return k(m);
+        };
+        let rest: Vec<Name> = rest.iter().map(|n| (*n).clone()).collect();
+        let inner = Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(0, move |m, _| {
+            let refs: Vec<&Name> = rest.iter().collect();
+            with_options_at_curr_pos(m, &refs, k)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        });
+        lean_calls::lean::pretty_printer::delaborator::basic::with_option_at_curr_pos(
+            m,
+            (*first).clone(),
+            lean_types::lean::data::kv_map::DataValue::of_bool(true),
+            inner.into_obj(),
+        )
+    }
+
+    /// `lazyTraceChildrenToInteractive children`: the interactive messages of a trace node's
+    /// children, run now as a finished task.
+    pub fn lazy_trace_children_to_interactive(
+        children: lean_types::lean::server::rpc::basic::WithRpcRef<
+            lean_types::lean::widget::interactive_diagnostic::LazyTraceChildren,
+        >,
+        rc: &RequestContext,
+    ) -> Result<Obj, RequestError> {
+        let children = children.into_obj();
+        use lean_types::lean::server::rpc::basic::{WithRpcRef, WithRpcRefApi};
+        use lean_types::lean::widget::interactive_diagnostic::{
+            LazyTraceChildren, LazyTraceChildrenApi,
+        };
+        let children = Shared::new(children);
+        let body = Closure::from_fn(2, move |_args| {
+            let c: WithRpcRef<LazyTraceChildren> = Value::from_obj(children.get().clone());
+            let v = c.val().clone();
+            let indent = v.indent().clone();
+            let r = (|| -> Result<Obj, RequestError> {
+                let mut out = Vec::new();
+                for child in v.children().iter() {
+                    let child: WithRpcRef<lean_types::lean::message::MessageData> =
+                        Value::from_obj(child.clone().into_obj());
+                    let m = lean_calls::lean::widget::interactive_diagnostic::msg_to_interactive(
+                        child.val().clone(),
+                        true,
+                        indent.clone(),
+                    );
+                    out.push(m.map_err(requests::request_error_of_io_error)?);
+                }
+                Ok(LArray::from_vec(out).into_obj())
+            })();
+            est_out(r.map_err(Value::into_obj))
+        });
+        requests::request_m_pure_task(body.into_obj(), rc)
+    }
+
+    pub(crate) use lean_types::lean::message::{
+        MessageData, MessageDataContext, NamingContext, NamingContextApi,
+    };
+    // ---------------------------------------------------------------------------------------------
+    // The highlighting of `highlightMatches` (meta-match's share of WidgetRequests.lean).
+
+    pub(crate) use lean_types::lean::server::file_worker::widget_requests::{
+        Highlighted, HighlightedApi, HighlightedMsgEmbed, HighlightedMsgEmbedApi,
+        HighlightedSubexprInfo, HighlightedSubexprInfoApi, TaggedTextHighlightState,
+        TaggedTextHighlightStateApi,
+    };
+    pub(crate) use lean_types::lean::widget::interactive_diagnostic::{
+        LazyTraceChildren, LazyTraceChildrenApi, MsgEmbed as WMsgEmbed,
+        MsgEmbedApi as WMsgEmbedApi, MsgEmbedView as WMsgEmbedView, StrictOrLazy as WStrictOrLazy,
+        StrictOrLazyApi as WStrictOrLazyApi, StrictOrLazyView as WStrictOrLazyView,
+    };
+    pub(crate) use lean_types::lean::widget::tagged_text::{
+        TaggedTextApi as WTaggedTextApi, TaggedTextView as WTaggedTextView,
+    };
+
+    pub(crate) type TT<T> = lean_types::lean::widget::tagged_text::TaggedText<T>;
+    pub(crate) type HlChildren = WStrictOrLazy<
+        LArray<TT<HighlightedMsgEmbed>>,
+        lean_types::lean::server::rpc::basic::WithRpcRef<LazyTraceChildren>,
+    >;
+
+    /// `TaggedText.map f tt`.
+    pub(crate) fn tt_map<A: Value, B: Value>(tt: &TT<A>, f: &dyn Fn(&A) -> B) -> TT<B> {
+        match tt.view() {
+            WTaggedTextView::Text { a0 } => TT::text(a0.clone()),
+            WTaggedTextView::Append { a0 } => {
+                TT::append(LArray::from_vec(a0.iter().map(|t| tt_map(t, f)).collect()))
+            }
+            WTaggedTextView::Tag { a0, a1 } => TT::tag(f(a0), tt_map(a1, f)),
+            _ => unreachable!(),
+        }
+    }
+
+    /// `findTaggedTextMatches query tt toText`: the match positions in the text of `tt`, each tag
+    /// read as `toText` of it.
+    pub(crate) fn find_tagged_text_matches<A: Value>(
+        query: &LString,
+        tt: &TT<A>,
+        to_text: &dyn Fn(&A) -> LString,
+    ) -> LArray<PosRaw> {
+        // `tt.rewrite fun t _ => .text (toText t)` (a `TaggedText Empty`)
+        fn rewrite<A: Value>(tt: &TT<A>, to_text: &dyn Fn(&A) -> LString) -> TT<Obj> {
+            match tt.view() {
+                WTaggedTextView::Text { a0 } => TT::text(a0.clone()),
+                WTaggedTextView::Append { a0 } => TT::append(LArray::from_vec(
+                    a0.iter().map(|t| rewrite(t, to_text)).collect(),
+                )),
+                WTaggedTextView::Tag { a0, .. } => TT::text(to_text(a0)),
+                _ => unreachable!(),
+            }
+        }
+        let text = lean_calls::lean::widget::tagged_text::strip_tags(rewrite(tt, to_text));
+        lean_calls::lean::server::file_worker::widget_requests::kmp_search(query.clone(), text)
+    }
+
+    /// `highlightTaggedText.go tt` in `StateM TaggedTextHighlightState`, over erased tags: `text`
+    /// nodes go through `advanceTaggedTextHighlightState`, tags through `highlight_tag`.
+    pub(crate) fn highlight_tagged_text_go(
+        tt: &TT<Obj>,
+        highlighted: &Obj,
+        highlight_tag: &dyn Fn(&Obj, TaggedTextHighlightState) -> (Obj, TaggedTextHighlightState),
+        s: TaggedTextHighlightState,
+    ) -> (TT<Obj>, TaggedTextHighlightState) {
+        match tt.view() {
+            WTaggedTextView::Text { a0 } => {
+                let r = lean_calls::lean::server::file_worker::widget_requests::advance_tagged_text_highlight_state(
+                a0.clone(),
+                highlighted.clone(),
+                s,
+            );
+                let p = Prod::<TT<Obj>, TaggedTextHighlightState>::from_obj(r);
+                (p.fst().clone(), p.snd().clone())
+            }
+            WTaggedTextView::Append { a0 } => {
+                let mut s = s;
+                let mut out = Vec::with_capacity(a0.len());
+                for t in a0.iter() {
+                    let (t2, s2) = highlight_tagged_text_go(t, highlighted, highlight_tag, s);
+                    out.push(t2);
+                    s = s2;
+                }
+                (TT::append(LArray::from_vec(out)), s)
+            }
+            WTaggedTextView::Tag { a0, a1 } => {
+                let (t, s) = highlight_tag(a0, s);
+                let (a, s) = highlight_tagged_text_go(a1, highlighted, highlight_tag, s);
+                (TT::tag(t, a), s)
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    /// `highlightTaggedText query tt highlighted toText highlightTag`: the text with the query's
+    /// matches highlighted, and whether any was.
+    pub(crate) fn highlight_tagged_text(
+        query: &LString,
+        tt: &TT<Obj>,
+        highlighted: &Obj,
+        to_text: &dyn Fn(&Obj) -> LString,
+        highlight_tag: &dyn Fn(&Obj, TaggedTextHighlightState) -> (Obj, TaggedTextHighlightState),
+    ) -> (TT<Obj>, bool) {
+        let ms = find_tagged_text_matches(query, tt, to_text);
+        let mut rev: Vec<PosRaw> = ms.iter().cloned().collect();
+        rev.reverse();
+        let s0 = TaggedTextHighlightState::mk(
+            query.clone(),
+            LArray::from_vec(rev),
+            PosRaw::mk(Nat::small(0)),
+            false,
+        );
+        let (tt, s) = highlight_tagged_text_go(tt, highlighted, highlight_tag, s0);
+        (tt, s.any_highlight())
+    }
+
+    /// `HighlightedCodeWithInfos.ofCodeWithInfos c`.
+    pub(crate) fn highlighted_code_of_code(c: &CodeWithInfos) -> TT<HighlightedSubexprInfo> {
+        tt_map(c, &|i| HighlightedSubexprInfo::subexpr(i.clone()))
+    }
+
+    /// The `highlightTag` of `highlightCodeWithInfos`: `fun i _ => pure (.subexpr i)`.
+    pub(crate) fn subexpr_tag(
+        i: &Obj,
+        s: TaggedTextHighlightState,
+    ) -> (Obj, TaggedTextHighlightState) {
+        (
+            HighlightedSubexprInfo::subexpr(Value::from_obj(i.clone())).into_obj(),
+            s,
+        )
+    }
+
+    /// `highlightCodeWithInfos query c`.
+    pub(crate) fn highlight_code_with_infos(
+        query: &LString,
+        c: &CodeWithInfos,
+    ) -> (TT<HighlightedSubexprInfo>, bool) {
+        let (tt, b) = highlight_tagged_text(
+            query,
+            &Value::from_obj(c.clone().into_obj()),
+            &HighlightedSubexprInfo::highlighted().into_obj(),
+            &|_| LString::new(""),
+            &subexpr_tag,
+        );
+        (Value::from_obj(tt.into_obj()), b)
+    }
+
+    /// `HighlightedMsgEmbed.traceChildrenOfMsgEmbed children`.
+    pub(crate) fn trace_children_of_msg_embed(
+        c: &WStrictOrLazy<
+            LArray<TT<WMsgEmbed>>,
+            lean_types::lean::server::rpc::basic::WithRpcRef<LazyTraceChildren>,
+        >,
+    ) -> HlChildren {
+        match c.view() {
+            WStrictOrLazyView::Strict { a0 } => WStrictOrLazy::strict(LArray::from_vec(
+                a0.iter()
+                    .map(|c| tt_map(c, &highlighted_msg_embed_of))
+                    .collect(),
+            )),
+            WStrictOrLazyView::Lazy { a0 } => WStrictOrLazy::lazy(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+
+    /// `HighlightedMsgEmbed.ofMsgEmbed e`.
+    pub(crate) fn highlighted_msg_embed_of(e: &WMsgEmbed) -> HighlightedMsgEmbed {
+        match e.view() {
+            WMsgEmbedView::Expr { a0 } => HighlightedMsgEmbed::expr(highlighted_code_of_code(a0)),
+            WMsgEmbedView::Goal { a0 } => HighlightedMsgEmbed::goal(a0.clone()),
+            WMsgEmbedView::Widget { wi, alt } => {
+                HighlightedMsgEmbed::widget(wi.clone(), tt_map(alt, &highlighted_msg_embed_of))
+            }
+            WMsgEmbedView::Trace {
+                indent,
+                cls,
+                msg,
+                collapsed,
+                children,
+            } => {
+                let msg = tt_map(msg, &highlighted_msg_embed_of);
+                let children = trace_children_of_msg_embed(children);
+                HighlightedMsgEmbed::trace(indent.clone(), cls.clone(), msg, collapsed, children)
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    /// `HighlightedInteractiveMessage.ofInteractiveMessage msg`.
+    pub(crate) fn highlighted_of_interactive_message(
+        msg: &TT<WMsgEmbed>,
+    ) -> TT<HighlightedMsgEmbed> {
+        tt_map(msg, &highlighted_msg_embed_of)
+    }
+
+    /// `highlightInteractiveMessageWithExprs query msg`: matches highlighted in the message text and
+    /// inside its expressions.
+    pub(crate) fn highlight_interactive_message_with_exprs(
+        query: &LString,
+        msg: &TT<WMsgEmbed>,
+    ) -> (TT<HighlightedMsgEmbed>, bool) {
+        // `toText`: an expression's text, nothing for the other embeddings.
+        let to_text = |e: &Obj| -> LString {
+            match WMsgEmbed::cast_ref(e).view() {
+                WMsgEmbedView::Expr { a0 } => {
+                    lean_calls::lean::widget::tagged_text::strip_tags(a0.clone())
+                }
+                _ => LString::new(""),
+            }
+        };
+        // `go`: expressions highlighted in the same state, the rest as they are.
+        let go = |e: &Obj, s: TaggedTextHighlightState| -> (Obj, TaggedTextHighlightState) {
+            match WMsgEmbed::cast_ref(e).view() {
+                WMsgEmbedView::Expr { a0 } => {
+                    let (tt, s) = highlight_tagged_text_go(
+                        &Value::from_obj(a0.clone().into_obj()),
+                        &HighlightedSubexprInfo::highlighted().into_obj(),
+                        &subexpr_tag,
+                        s,
+                    );
+                    (
+                        HighlightedMsgEmbed::expr(Value::from_obj(tt.into_obj())).into_obj(),
+                        s,
+                    )
+                }
+                _ => (
+                    highlighted_msg_embed_of(WMsgEmbed::cast_ref(e)).into_obj(),
+                    s,
+                ),
+            }
+        };
+        let (tt, b) = highlight_tagged_text(
+            query,
+            &Value::from_obj(msg.clone().into_obj()),
+            &HighlightedMsgEmbed::highlighted().into_obj(),
+            &to_text,
+            &go,
+        );
+        (Value::from_obj(tt.into_obj()), b)
+    }
+
+    /// `unfoldMessageDataTracesContaining query indent msg nctx ctx?`: the trace nodes whose message
+    /// contains the query, and their ancestors, uncollapsed.
+    pub(crate) fn unfold_message_data_traces_containing(
+        query: &LString,
+        indent: &Nat,
+        msg: &MessageData,
+        nctx: &NamingContext,
+        ctx: Option<&MessageDataContext>,
+    ) -> (MessageData, bool) {
+        use lean_types::lean::message::{MessageDataApi, MessageDataView, TraceDataApi};
+        match msg.view() {
+            MessageDataView::Trace {
+                data,
+                msg: trace_msg,
+                children,
+            } => {
+                let unfolded: Vec<(MessageData, bool)> = children
+                    .iter()
+                    .map(|c| unfold_message_data_traces_containing(query, indent, c, nctx, ctx))
+                    .collect();
+                let any_unfolded = unfolded.iter().any(|u| u.1);
+                let children = LArray::from_vec(unfolded.into_iter().map(|u| u.0).collect());
+                if any_unfolded {
+                    return (
+                        MessageData::trace(
+                            data.clone().with_collapsed(false),
+                            trace_msg.clone(),
+                            children,
+                        ),
+                        true,
+                    );
+                }
+                let ctx_opt = match ctx {
+                    Some(c) => LOption::some(c.clone()),
+                    None => LOption::none(),
+                };
+                let fmt =
+                    lean_calls::lean::message::format_aux(nctx.clone(), ctx_opt, trace_msg.clone());
+                let s = lean_calls::init::data::format::basic::pretty(
+                    fmt,
+                    &Nat::small(120),
+                    indent.clone(),
+                    Nat::small(0),
+                );
+                if lean_calls::lean::server::file_worker::widget_requests::contains(
+                    query.clone(),
+                    s,
+                ) {
+                    return (
+                        MessageData::trace(
+                            data.clone().with_collapsed(false),
+                            trace_msg.clone(),
+                            children,
+                        ),
+                        true,
+                    );
+                }
+                (
+                    MessageData::trace(data.clone(), trace_msg.clone(), children),
+                    false,
+                )
+            }
+            MessageDataView::WithContext { a0, a1 } => {
+                let (m, u) =
+                    unfold_message_data_traces_containing(query, indent, a1, nctx, Some(a0));
+                (MessageData::with_context(a0.clone(), m), u)
+            }
+            MessageDataView::WithNamingContext { a0, a1 } => {
+                let (m, u) = unfold_message_data_traces_containing(query, indent, a1, a0, ctx);
+                (MessageData::with_naming_context(a0.clone(), m), u)
+            }
+            MessageDataView::Tagged { a0, a1 } => {
+                let (m, u) = unfold_message_data_traces_containing(query, indent, a1, nctx, ctx);
+                (MessageData::tagged(a0.clone(), m), u)
+            }
+            _ => (msg.clone(), false),
+        }
+    }
+
+    /// `highlightMatchesAux query msg`: the message with the query's matches highlighted and the
+    /// traces leading to them expanded.
+    pub(crate) fn highlight_matches_aux(
+        query: &LString,
+        msg: &TT<WMsgEmbed>,
+    ) -> Result<Highlighted, IoError> {
+        match msg.view() {
+            WTaggedTextView::Tag { a0: e, a1: a }
+                if matches!(e.view(), WMsgEmbedView::Trace { .. }) =>
+            {
+                let WMsgEmbedView::Trace {
+                    indent,
+                    cls,
+                    msg: tmsg,
+                    collapsed,
+                    children,
+                } = e.view()
+                else {
+                    unreachable!()
+                };
+                let a = highlighted_of_interactive_message(a);
+                let (hmsg, is_msg_highlighted) =
+                    highlight_interactive_message_with_exprs(query, tmsg);
+                let unchanged_children = || {
+                    let children = trace_children_of_msg_embed(children);
+                    let trace = HighlightedMsgEmbed::trace(
+                        indent.clone(),
+                        cls.clone(),
+                        hmsg.clone(),
+                        collapsed,
+                        children,
+                    );
+                    Highlighted::mk(TT::tag(trace, a.clone()), is_msg_highlighted, true)
+                };
+                let expanded_children = |children: Vec<TT<HighlightedMsgEmbed>>| {
+                    let trace = HighlightedMsgEmbed::trace(
+                        indent.clone(),
+                        cls.clone(),
+                        hmsg.clone(),
+                        false,
+                        WStrictOrLazy::strict(LArray::from_vec(children)),
+                    );
+                    Highlighted::mk(TT::tag(trace, a.clone()), true, true)
+                };
+                match children.view() {
+                    WStrictOrLazyView::Strict { a0: cs } => {
+                        let mut highlighted = Vec::with_capacity(cs.len());
+                        for c in cs.iter() {
+                            highlighted.push(highlight_matches_aux(query, c)?);
+                        }
+                        // `highlighted.any (·.2)`: the second field, `isHighlighted`.
+                        let any_highlighted = highlighted.iter().any(|h| h.is_highlighted());
+                        if !any_highlighted {
+                            return Ok(unchanged_children());
+                        }
+                        Ok(expanded_children(
+                            highlighted.iter().map(|h| h.msg().clone()).collect(),
+                        ))
+                    }
+                    WStrictOrLazyView::Lazy { a0: c } => {
+                        use lean_types::lean::server::rpc::basic::WithRpcRefApi;
+                        let lazy = c.val();
+                        let indent = lazy.indent().clone();
+                        let nctx = NamingContext::mk(Name::anonymous(), lean_types::List::nil());
+                        let unfolded: Vec<(MessageData, bool)> = lazy
+                            .children()
+                            .iter()
+                            .map(|child_ref| {
+                                unfold_message_data_traces_containing(
+                                    query,
+                                    &indent,
+                                    child_ref.val(),
+                                    &nctx,
+                                    None,
+                                )
+                            })
+                            .collect();
+                        let any_unfolded = unfolded.iter().any(|u| u.1);
+                        if !any_unfolded {
+                            return Ok(unchanged_children());
+                        }
+                        let mut msgs = Vec::with_capacity(unfolded.len());
+                        for (m, _) in unfolded {
+                            msgs.push(lean_calls::lean::widget::interactive_diagnostic::msg_to_interactive(m, true, indent.clone())?);
+                        }
+                        let mut out = Vec::with_capacity(msgs.len());
+                        for m in &msgs {
+                            out.push(highlight_matches_aux(query, m)?.msg().clone());
+                        }
+                        Ok(expanded_children(out))
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            WTaggedTextView::Append { a0: xs } => {
+                let mut highlighted = Vec::with_capacity(xs.len());
+                for x in xs.iter() {
+                    highlighted.push(highlight_matches_aux(query, x)?);
+                }
+                let any_highlighted = highlighted.iter().any(|h| h.is_highlighted());
+                let any_trace = highlighted.iter().any(|h| h.is_trace());
+                if !any_trace {
+                    let (m, is_highlighted) = highlight_interactive_message_with_exprs(query, msg);
+                    return Ok(Highlighted::mk(m, is_highlighted, false));
+                }
+                let msgs = LArray::from_vec(highlighted.iter().map(|h| h.msg().clone()).collect());
+                Ok(Highlighted::mk(TT::append(msgs), any_highlighted, true))
+            }
+            _ => {
+                let (m, is_highlighted) = highlight_interactive_message_with_exprs(query, msg);
+                Ok(Highlighted::mk(m, is_highlighted, false))
+            }
+        }
+    }
+
+    /// `highlightMatches params`: the RPC method highlighting `params.query` in `params.msg`.
+    pub fn highlight_matches(
+        params: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams,
+        _rc: &RequestContext,
+    ) -> Result<Obj, RequestError> {
+        use lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParamsApi;
+        let r = lift_io(highlight_matches_aux(params.query(), params.msg()))?;
+        Ok(requests::request_task_pure(r.msg().clone().into_obj()))
+    }
+}

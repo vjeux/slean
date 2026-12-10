@@ -1105,3 +1105,427 @@ pub fn inst_empty_collection_direct_imports()
             .into_obj(),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// `combineIdents` and `dedupReferences` (meta-match's share of References.lean), on Lean's
+// exact `Std.HashMap`.
+
+pub mod combine {
+    //! Identifier merging and reference deduplication in Lean's hash map order.
+    #![allow(unused_imports)]
+    use crate::server::file_worker::request_handling::handlers::*;
+
+    // ---------------------------------------------------------------------------------------------
+    // The HashMap-order functions of References.lean (meta-match's share): `combineIdents` and
+    // `dedupReferences`, on Lean's exact `Std.HashMap` (bucket layout and iteration order).
+
+    pub(crate) use lean_containers::hash_map::raw as hm;
+    pub(crate) use lean_containers::key::{Instances, KeyOps};
+
+    pub(crate) use lean_types::Boxed;
+    pub(crate) use lean_types::lean::data::lsp::internal::{RefIdentApi, RefIdentView};
+    pub(crate) use lean_types::lean::server::references::{Reference, ReferenceApi};
+
+    /// `Array.qsort xs lt` (`Init/Data/Array/QSort/Basic.lean`): Lean's median-of-three quicksort,
+    /// which is not stable, so equal elements end up in its order.
+    pub(crate) fn lean_qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
+        if xs.is_empty() {
+            return xs;
+        }
+        let hi = xs.len() - 1;
+        qsort_sort(&mut xs, &lt, 0, hi);
+        xs
+    }
+
+    /// `qsort.sort as lo hi`: the recursive call on `[lo, mid]`, then (a tail call) `[mid+1, hi]`.
+    pub(crate) fn qsort_sort<T>(
+        xs: &mut [T],
+        lt: &impl Fn(&T, &T) -> bool,
+        mut lo: usize,
+        hi: usize,
+    ) {
+        while lo < hi {
+            let mid = qpartition(xs, lt, lo, hi);
+            if mid >= hi {
+                return;
+            }
+            qsort_sort(xs, lt, lo, mid);
+            lo = mid + 1;
+        }
+    }
+
+    /// `qpartition as lt lo hi`: the pivot (median of `lo`, `mid`, `hi`) moved to `hi`, the smaller
+    /// elements before it; returns the pivot's final index.
+    pub(crate) fn qpartition<T>(
+        xs: &mut [T],
+        lt: &impl Fn(&T, &T) -> bool,
+        lo: usize,
+        hi: usize,
+    ) -> usize {
+        let mid = (lo + hi) / 2;
+        if lt(&xs[mid], &xs[lo]) {
+            xs.swap(lo, mid);
+        }
+        if lt(&xs[hi], &xs[lo]) {
+            xs.swap(lo, hi);
+        }
+        if lt(&xs[mid], &xs[hi]) {
+            xs.swap(mid, hi);
+        }
+        // The pivot stays at `hi` during the loop: `i ≤ k < hi`.
+        let mut i = lo;
+        for k in lo..hi {
+            if lt(&xs[k], &xs[hi]) {
+                xs.swap(i, k);
+                i += 1;
+            }
+        }
+        xs.swap(i, hi);
+        i
+    }
+
+    /// The `BEq`/`Hashable` instances of `RefIdent`.
+    pub(crate) fn ref_ident_ops() -> (Obj, Obj) {
+        use lean_calls::lean::data::lsp::internal as li;
+        (
+            li::INST_B_EQ_REF_IDENT.get().clone().into_obj(),
+            li::INST_HASHABLE_REF_IDENT.get().clone().into_obj(),
+        )
+    }
+
+    /// The `BEq`/`Hashable` instances of `Lsp.Range`.
+    pub(crate) fn lsp_range_ops() -> (Obj, Obj) {
+        use lean_calls::lean::data::lsp::basic_aux as ba;
+        (
+            ba::INST_B_EQ_RANGE.get().clone().into_obj(),
+            ba::INST_HASHABLE_RANGE.get().clone().into_obj(),
+        )
+    }
+
+    /// `∅ : Std.HashMap α β` (initial capacity 8).
+    pub(crate) fn hm_empty() -> Obj {
+        hm::empty(8)
+    }
+
+    /// `m[k]?`.
+    pub(crate) fn hm_get(ops: &impl KeyOps, m: &Obj, k: &Obj) -> Option<Obj> {
+        hm::find_entry(ops, m, k).map(|(_, v)| v.clone())
+    }
+
+    /// `m.insert k v`.
+    pub(crate) fn hm_insert(ops: &impl KeyOps, m: Obj, k: Obj, v: Obj) -> Obj {
+        hm::insert(ops, m, k, v, true)
+    }
+
+    /// The entries of `m` in its iteration order (`fold`, `forIn`, `toArray`).
+    pub(crate) fn hm_entries(m: &Obj) -> Vec<(Obj, Obj)> {
+        hm::fold(m, Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        })
+    }
+
+    /// `combineIdents.findCanonicalRepresentative idMap id`.
+    pub(crate) fn find_canonical_representative(ops: &impl KeyOps, id_map: &Obj, id: &Obj) -> Obj {
+        let mut c = id.clone();
+        while let Some(next) = hm_get(ops, id_map, &c) {
+            c = next;
+        }
+        c
+    }
+
+    /// `combineIdents.insertIdMap id baseId` (a poor man's union-find).
+    pub(crate) fn insert_id_map(ops: &impl KeyOps, id_map: Obj, id: &Obj, base_id: &Obj) -> Obj {
+        let id = find_canonical_representative(ops, &id_map, id);
+        let base_id = find_canonical_representative(ops, &id_map, base_id);
+        if !ops.eq(&base_id, &id) {
+            hm_insert(ops, id_map, id, base_id)
+        } else {
+            id_map
+        }
+    }
+
+    /// `RefIdent.fvar m id`.
+    pub(crate) fn ref_ident_fvar(m: LString, id: LString) -> RefIdent {
+        RefIdent::fvar(m, id)
+    }
+
+    /// `combineIdents.buildIdMap posMap`: fvar definitions mapped to the overlapping definitions or
+    /// uses, then the `FVarAliasInfo`s of the trees applied.
+    pub(crate) fn build_id_map(
+        trees: &LArray<InfoTree>,
+        refs: &LArray<Reference>,
+        pos_map: &Obj,
+    ) -> Obj {
+        let (beq, hash) = ref_ident_ops();
+        let ops = Instances {
+            beq: &beq,
+            hash: &hash,
+        };
+        let (rbeq, rhash) = lsp_range_ops();
+        let range_ops = Instances {
+            beq: &rbeq,
+            hash: &rhash,
+        };
+        let mut id_map = hm_empty();
+        for r in refs.iter() {
+            let base_id = r.ident().clone().into_obj();
+            if let Some(id) = hm_get(&range_ops, pos_map, &r.range().clone().into_obj()) {
+                id_map = insert_id_map(&ops, id_map, &id, &base_id);
+            }
+        }
+        // `trees.forM (·.visitM' (postNode := …))` in `StateT (HashMap RefIdent RefIdent) Id`.
+        let monad = lean_calls::init::control::state::inst_monad(
+            lean_calls::init::control::id::INST_MONAD.get().clone(),
+        );
+        let pre = Closure::from_fn(4, |a| {
+            Prod::<Obj, Obj>::new(support::of_bool(true), a[3].clone()).into_obj()
+        });
+        let post = Closure::from_fn(4, move |a| {
+            let (beq, hash) = ref_ident_ops();
+            let ops = Instances {
+                beq: &beq,
+                hash: &hash,
+            };
+            let ci = ContextInfo::from_obj(a[0].clone());
+            let info = Info::from_obj(a[1].clone());
+            let mut st = a[3].clone();
+            if let lean_types::lean::elab::info_tree::types::InfoView::OfFVarAliasInfo { i: ai } =
+                info.view()
+            {
+                use lean_types::lean::elab::info_tree::types::FVarAliasInfoApi;
+                use lean_types::lean::elab::info_tree::types::{
+                    CommandContextInfoApi, ContextInfoApi,
+                };
+                use lean_types::lean::environment::EnvironmentHeaderApi;
+                let m = lean_calls::lean::environment::header(ci.to_command_context_info().env())
+                    .main_module()
+                    .clone();
+                let ms = name_to_string(&m);
+                let id = ref_ident_fvar(ms.clone(), name_to_string(ai.id().name())).into_obj();
+                let base = ref_ident_fvar(ms, name_to_string(ai.base_id().name())).into_obj();
+                st = insert_id_map(&ops, st, &id, &base);
+            }
+            Prod::<Obj, Obj>::new(Obj::boxed(0), st).into_obj()
+        });
+        for t in trees.iter() {
+            let act: Obj = info_tree_util::visit_m_prime(
+                monad.clone(),
+                pre.clone().into_obj(),
+                post.clone().into_obj(),
+                LOption::none(),
+                t.clone(),
+            );
+            let out = Closure::from_obj(act).apply1(id_map);
+            id_map = Prod::<Obj, Obj>::from_obj(out).snd().clone();
+        }
+        id_map
+    }
+
+    /// `Name.toString n` (escaped).
+    pub(crate) fn name_to_string(n: &Name) -> LString {
+        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    }
+
+    /// `combineIdents.useConstRepresentatives idMap`: every identifier of a class mapped to its
+    /// best representative (a constant when the class has one).
+    pub(crate) fn use_const_representatives(id_map: &Obj) -> Obj {
+        let (beq, hash) = ref_ident_ops();
+        let ops = Instances {
+            beq: &beq,
+            hash: &hash,
+        };
+        let insert_into_class = |classes: Obj, id: &Obj| -> Obj {
+            let representative = find_canonical_representative(&ops, id_map, id);
+            let class = hm_get(&ops, &classes, &representative).unwrap_or_else(hm_empty);
+            // `classesById.erase representative` makes `class` referentially unique.
+            let classes = hm::erase(&ops, classes, &representative);
+            // `HashSet.insert` keeps an existing element.
+            let class = hm::insert(&ops, class, id.clone(), Obj::boxed(0), false);
+            hm_insert(&ops, classes, representative, class)
+        };
+        let mut classes = hm_empty();
+        for (id, base_id) in hm_entries(id_map) {
+            classes = insert_into_class(classes, &id);
+            classes = insert_into_class(classes, &base_id);
+        }
+        let mut r = hm_empty();
+        for (current, class) in hm_entries(&classes) {
+            let members: Vec<Obj> = hm_entries(&class).into_iter().map(|(k, _)| k).collect();
+            let mut best = RefIdent::from_obj(current);
+            for id in &members {
+                let id = RefIdent::cast_ref(id);
+                best = match (best.view(), id.view()) {
+                    (
+                        RefIdentView::Fvar { .. },
+                        RefIdentView::Const {
+                            module_name,
+                            ident_name,
+                        },
+                    ) => RefIdent::r#const(module_name.clone(), ident_name.clone()),
+                    (RefIdentView::Fvar { module_name, id }, _) => {
+                        RefIdent::fvar(module_name.clone(), id.clone())
+                    }
+                    (
+                        RefIdentView::Const {
+                            module_name,
+                            ident_name,
+                        },
+                        _,
+                    ) => RefIdent::r#const(module_name.clone(), ident_name.clone()),
+                    _ => unreachable!(),
+                };
+            }
+            let best = best.into_obj();
+            for id in &members {
+                if !ops.eq(id, &best) {
+                    r = hm_insert(&ops, r, id.clone(), best.clone());
+                }
+            }
+        }
+        r
+    }
+
+    /// `combineIdents trees refs`: identifiers that denote the same binder merged into one, the
+    /// others recorded as aliases.
+    pub fn combine_idents(trees: &LArray<InfoTree>, refs: &LArray<Reference>) -> LArray<Reference> {
+        let (rbeq, rhash) = lsp_range_ops();
+        let range_ops = Instances {
+            beq: &rbeq,
+            hash: &rhash,
+        };
+        let mut pos_map = hm_empty();
+        for r in refs.iter() {
+            if r.is_binder() {
+                pos_map = hm_insert(
+                    &range_ops,
+                    pos_map,
+                    r.range().clone().into_obj(),
+                    r.ident().clone().into_obj(),
+                );
+            }
+        }
+        let id_map = use_const_representatives(&build_id_map(trees, refs, &pos_map));
+        let (beq, hash) = ref_ident_ops();
+        let ops = Instances {
+            beq: &beq,
+            hash: &hash,
+        };
+        let mut out = Vec::with_capacity(refs.len());
+        for r in refs.iter() {
+            let id = r.ident().clone().into_obj();
+            if hm::find_entry(&ops, &id_map, &id).is_some() {
+                let canon = RefIdent::from_obj(find_canonical_representative(&ops, &id_map, &id));
+                out.push(
+                    r.clone()
+                        .with_ident(canon)
+                        .with_aliases(LArray::from_vec(vec![r.ident().clone()])),
+                );
+            } else {
+                out.push(r.clone());
+            }
+        }
+        LArray::from_vec(out)
+    }
+
+    /// The `Hashable`/`BEq` of the key `(RefIdent × Option Bool × Lsp.Range)` of `dedupReferences`.
+    pub(crate) struct DedupKeyOps {
+        ident: (Obj, Obj),
+        range: (Obj, Obj),
+    }
+
+    impl DedupKeyOps {
+        fn parts(k: &Obj) -> (&Obj, &Obj, &Obj) {
+            let p = Prod::<Obj, Prod<Obj, Obj>>::cast_ref(k);
+            (p.fst(), p.snd().fst(), p.snd().snd())
+        }
+    }
+
+    pub(crate) fn hash_with(inst: &Obj, k: &Obj) -> u64 {
+        let r = Closure::cast_ref(inst).apply1(k.clone());
+        Boxed::<u64>::cast_ref(&r).get()
+    }
+
+    pub(crate) fn beq_with(inst: &Obj, a: &Obj, b: &Obj) -> bool {
+        Closure::cast_ref(inst).apply2(a.clone(), b.clone()).unbox() == Some(1)
+    }
+
+    /// `hash (o : Option Bool)`: `none ↦ 11`, `some b ↦ mixHash (hash b) 13` (`hash true = 11`,
+    /// `hash false = 13`).
+    pub(crate) fn hash_option_bool(o: &Obj) -> u64 {
+        let o = LOption::<Boxed<bool>>::cast_ref(o);
+        match o.get() {
+            None => 11,
+            Some(b) => slean_leanobj::statics::mix_hash(if b.get() { 11 } else { 13 }, 13),
+        }
+    }
+
+    impl KeyOps for DedupKeyOps {
+        fn hash(&self, k: &Obj) -> u64 {
+            let (id, b, r) = Self::parts(k);
+            let mix = slean_leanobj::statics::mix_hash;
+            mix(
+                hash_with(&self.ident.1, id),
+                mix(hash_option_bool(b), hash_with(&self.range.1, r)),
+            )
+        }
+        fn eq(&self, a: &Obj, b: &Obj) -> bool {
+            let (ia, ba, ra) = Self::parts(a);
+            let (ib, bb, rb) = Self::parts(b);
+            let ob = |x: &Obj| LOption::<Boxed<bool>>::cast_ref(x).get().map(|b| b.get());
+            beq_with(&self.ident.0, ia, ib) && ob(ba) == ob(bb) && beq_with(&self.range.0, ra, rb)
+        }
+    }
+
+    /// `dedupReferences refs allowSimultaneousBinderUse`: references with the same identifier and
+    /// range merged (their aliases appended), sorted by range.
+    pub fn dedup_references(
+        refs: &LArray<Reference>,
+        allow_simultaneous_binder_use: bool,
+    ) -> LArray<Reference> {
+        let ops = DedupKeyOps {
+            ident: ref_ident_ops(),
+            range: lsp_range_ops(),
+        };
+        let mut m = hm_empty();
+        for r in refs.iter() {
+            let is_binder: LOption<Boxed<bool>> = if allow_simultaneous_binder_use {
+                LOption::some(Boxed::new(r.is_binder()))
+            } else {
+                LOption::none()
+            };
+            let key = Prod::new(
+                r.ident().clone().into_obj(),
+                Prod::new(is_binder.into_obj(), r.range().clone().into_obj()),
+            )
+            .into_obj();
+            let v = match hm_get(&ops, &m, &key) {
+                Some(prev) => {
+                    let prev = Reference::from_obj(prev);
+                    let mut aliases: Vec<RefIdent> = prev.aliases().iter().cloned().collect();
+                    aliases.extend(r.aliases().iter().cloned());
+                    prev.with_aliases(LArray::from_vec(aliases))
+                }
+                None => r.clone(),
+            };
+            m = hm_insert(&ops, m, key, v.into_obj());
+        }
+        let deduped: Vec<Reference> = hm_entries(&m)
+            .into_iter()
+            .map(|(_, v)| Reference::from_obj(v))
+            .collect();
+        let ord = lean_calls::lean::data::lsp::basic_aux::INST_ORD_RANGE
+            .get()
+            .clone()
+            .into_obj();
+        let lt = |a: &Reference, b: &Reference| -> bool {
+            let o = Closure::cast_ref(&ord)
+                .apply2(a.range().clone().into_obj(), b.range().clone().into_obj());
+            o.unbox() == Some(0)
+        };
+        LArray::from_vec(lean_qsort(deduped, lt))
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn _lsp_range_type(_: &LspRange) {}
+}

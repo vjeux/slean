@@ -1545,23 +1545,6 @@ pub fn lean_inst_beq_reducibility_hints_beq(
 ) -> bool {
     BEq::beq(a, b)
 }
-/// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson`.
-pub fn lean_server_test_runner_client_inst_from_json_widget_instance_from_json(
-    x: lean_types::lean::data::json::basic::Json,
-) -> lean_types::init::prelude::Except<
-    lean_obj::LString,
-    lean_types::lean::server::test::runner::WidgetInstance,
-> {
-    except(
-        <lean_types::lean::server::test::runner::WidgetInstance as FromJson>::from_json::<Rt>(&x),
-    )
-}
-/// `Lean.Server.Test.Runner.Client.instToJsonWidgetInstance.toJson`.
-pub fn lean_server_test_runner_client_inst_to_json_widget_instance_to_json(
-    x: lean_types::lean::server::test::runner::WidgetInstance,
-) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
 /// `Lean.SubExpr.instFromJsonGoalLocation.fromJson`.
 pub fn lean_sub_expr_inst_from_json_goal_location_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -1646,17 +1629,4 @@ pub fn lean_widget_inst_to_json_user_widget_definition_to_json(
     x: lean_types::lean::widget::user_widget::UserWidgetDefinition,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
-}
-/// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq`.
-pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq(
-    a: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
-    b: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
-) -> bool {
-    BEq::beq(a, b)
-}
-/// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash`.
-pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash(
-    x: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
-) -> u64 {
-    Hashable::hash(x)
 }

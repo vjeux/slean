@@ -1560,8 +1560,6 @@ Lean.instReprPosition.repr = derived::lean_inst_repr_position_repr
 Lean.instToJsonPosition.toJson = derived::lean_inst_to_json_position_to_json
 Lean.instBEqQuotKind.beq = derived::lean_inst_beq_quot_kind_beq
 Lean.instBEqReducibilityHints.beq = derived::lean_inst_beq_reducibility_hints_beq
-Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson = derived::lean_server_test_runner_client_inst_from_json_widget_instance_from_json
-Lean.Server.Test.Runner.Client.instToJsonWidgetInstance.toJson = derived::lean_server_test_runner_client_inst_to_json_widget_instance_to_json
 Lean.SubExpr.instFromJsonGoalLocation.fromJson = derived::lean_sub_expr_inst_from_json_goal_location_from_json
 Lean.SubExpr.instToJsonGoalLocation.toJson = derived::lean_sub_expr_inst_to_json_goal_location_to_json
 Lean.SubExpr.instFromJsonGoalsLocation.fromJson = derived::lean_sub_expr_inst_from_json_goals_location_from_json
@@ -1573,6 +1571,4 @@ Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson = derived::lean_widget_in
 Lean.Widget.instToJsonGetWidgetSourceParams.toJson = derived::lean_widget_inst_to_json_get_widget_source_params_to_json
 Lean.Widget.instFromJsonUserWidgetDefinition.fromJson = derived::lean_widget_inst_from_json_user_widget_definition_from_json
 Lean.Widget.instToJsonUserWidgetDefinition.toJson = derived::lean_widget_inst_to_json_user_widget_definition_to_json
-_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq = derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq
-_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash = derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash
 # ---- end of derived instances ----

@@ -774,6 +774,7 @@ Lean.Util.ForEachExpr
 Lean.Meta.CompletionName
 Lean.Elab.Tactic.Doc
 Lean.DocString.View
+Lean.DocString
 Lean.Elab.Eval
 Lean.Util.LakePath
 Lean.Elab.Frontend

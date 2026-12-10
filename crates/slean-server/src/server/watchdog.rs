@@ -3780,3 +3780,420 @@ pub fn request_queue_map_inst_for_in(
 pub fn request_queue_map_inst_for_in_red_arg(inst_monad: Obj) -> Obj {
     request_queue_map_inst_for_in(Value::from_obj(inst_monad)).into_obj()
 }
+
+// ---------------------------------------------------------------------------------------------
+// The handlers of Watchdog.lean that depend on hash map order (meta-match's share).
+
+pub mod hashed {
+    //! Call hierarchies, module hierarchy imports and renaming in Lean's hash map order.
+    #![allow(unused_imports)]
+    use crate::server::file_worker::request_handling::handlers::*;
+    use crate::server::references::combine::*;
+
+    // ---------------------------------------------------------------------------------------------
+    // The HashMap-order handlers of Watchdog.lean (meta-match's share).
+
+    pub(crate) use lean_containers::tree_map::TreeMapExt;
+    pub(crate) use lean_types::lean::data::lsp::basic::{
+        Location as LspLocation, LocationApi as LspLocationApi,
+    };
+    pub(crate) use lean_types::lean::data::lsp::language_features::{
+        CallHierarchyIncomingCall, CallHierarchyIncomingCallApi, CallHierarchyIncomingCallsParams,
+        CallHierarchyIncomingCallsParamsApi, CallHierarchyItem, CallHierarchyItemApi,
+        CallHierarchyOutgoingCall, CallHierarchyOutgoingCallApi, CallHierarchyOutgoingCallsParams,
+        CallHierarchyOutgoingCallsParamsApi,
+    };
+    pub(crate) use lean_types::lean::server::references::{
+        DocumentRefInfo, DocumentRefInfoApi, ParentDecl, ParentDeclApi,
+    };
+    pub(crate) use lean_types::lean::server::watchdog::{
+        CallHierarchyItemData, CallHierarchyItemDataApi, ReferenceRequestContext,
+        ReferenceRequestContextApi,
+    };
+    pub(crate) use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+    /// `Name.toString n`.
+    pub(crate) fn wd_name_to_string(n: &Name) -> LString {
+        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    }
+
+    /// `xs.groupByKey key` (compiled), then `grouped.toArray` in its iteration order.
+    pub(crate) fn group_by_key_entries<T: Value>(
+        xs: LArray<T>,
+        key: Closure,
+    ) -> Vec<(Obj, LArray<T>)> {
+        use lean_calls::lean::data::lsp::language_features as lf;
+        let grouped = lean_calls::lean_std::data::hash_map::basic::array_group_by_key::<
+            CallHierarchyItem,
+            T,
+        >(
+            lf::INST_B_EQ_CALL_HIERARCHY_ITEM.get().clone(),
+            lf::INST_HASHABLE_CALL_HIERARCHY_ITEM.get().clone(),
+            key.into_obj(),
+            xs,
+        );
+        lean_containers::hash_map::raw::fold(grouped.obj(), Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), LArray::<T>::from_obj(v.clone())));
+            acc
+        })
+    }
+
+    /// `group[0]!`.
+    pub(crate) fn array_get0_bang<T: Value + Clone>(group: &LArray<T>) -> T {
+        match group.get(0) {
+            Some(x) => x.clone(),
+            None => {
+                let inst: lean_types::init::prelude::Inhabited<T> = Value::from_obj(Obj::boxed(0));
+                lean_calls::init::prelude::panic_core(
+                    &inst,
+                    LString::new("Error: index out of bounds"),
+                )
+            }
+        }
+    }
+
+    /// `handleCallHierarchyIncomingCalls p`: the declarations referring to the item, one call per
+    /// caller, sorted by name.
+    pub fn handle_call_hierarchy_incoming_calls(
+        p: CallHierarchyIncomingCallsParams,
+        ctx: &ReferenceRequestContext,
+    ) -> Result<LArray<CallHierarchyIncomingCall>, IoError> {
+        let Some(item_data) = lean_calls::lean::server::watchdog::from_item_q(p.item().clone())
+            .get()
+            .cloned()
+        else {
+            return Ok(LArray::new());
+        };
+        let references = ctx.references().clone();
+        let ident = RefIdent::r#const(
+            wd_name_to_string(item_data.module()),
+            wd_name_to_string(item_data.name()),
+        );
+        let ident_refs =
+            lean_calls::lean::server::references::referring_to(references, ident, false);
+        let mut incoming = Vec::with_capacity(ident_refs.len());
+        for r in ident_refs.iter() {
+            let location: &LspLocation = r.location();
+            let (name_s, range, sel) = match r.parent_info_q().get() {
+                Some(pd) => (
+                    pd.name().clone(),
+                    pd.range().clone(),
+                    pd.selection_range().clone(),
+                ),
+                None => (
+                    LString::new("[anonymous]"),
+                    location.range().clone(),
+                    location.range().clone(),
+                ),
+            };
+            let parent_decl_name = lean_calls::init::meta::defs::string_to_name(name_s);
+            let label =
+                lean_calls::lean::private_name::private_to_user_name_q(parent_decl_name.clone())
+                    .get()
+                    .cloned()
+                    .unwrap_or_else(|| parent_decl_name.clone());
+            let data = lean_calls::lean::server::watchdog::to_json(CallHierarchyItemData::mk(
+                r.module().clone(),
+                parent_decl_name,
+            ));
+            let from = CallHierarchyItem::mk(
+                wd_name_to_string(&label),
+                SymbolKind::Constant,
+                LOption::none(),
+                LOption::none(),
+                location.uri().clone(),
+                range,
+                sel,
+                LOption::some(data),
+            );
+            incoming.push(CallHierarchyIncomingCall::mk(
+                from,
+                LArray::from_vec(vec![location.range().clone()]),
+            ));
+        }
+        // `collapseSameIncomingCalls`
+        let key = Closure::from_fn(1, |a| {
+            CallHierarchyIncomingCall::cast_ref(&a[0])
+                .from()
+                .clone()
+                .into_obj()
+        });
+        let collapsed: Vec<CallHierarchyIncomingCall> =
+            group_by_key_entries(LArray::from_vec(incoming), key)
+                .into_iter()
+                .map(|(_, group)| {
+                    let ranges: Vec<_> = group
+                        .iter()
+                        .flat_map(|c| c.from_ranges().iter().cloned().collect::<Vec<_>>())
+                        .collect();
+                    CallHierarchyIncomingCall::mk(
+                        array_get0_bang(&group).from().clone(),
+                        LArray::from_vec(ranges),
+                    )
+                })
+                .collect();
+        let sorted = lean_qsort(collapsed, |a, b| {
+            a.from().name().as_str() < b.from().name().as_str()
+        });
+        Ok(LArray::from_vec(sorted))
+    }
+
+    /// `handleCallHierarchyOutgoingCalls p`: the constants the item's declaration uses, one call per
+    /// callee, sorted by name.
+    pub fn handle_call_hierarchy_outgoing_calls(
+        p: CallHierarchyOutgoingCallsParams,
+        ctx: &ReferenceRequestContext,
+    ) -> Result<LArray<CallHierarchyOutgoingCall>, IoError> {
+        let Some(item_data) = lean_calls::lean::server::watchdog::from_item_q(p.item().clone())
+            .get()
+            .cloned()
+        else {
+            return Ok(LArray::new());
+        };
+        let references = ctx.references().clone();
+        let Some(m) = lean_calls::lean::server::references::get_module_refs_q(
+            references.clone(),
+            item_data.module(),
+        )
+        .get()
+        .cloned() else {
+            return Ok(LArray::new());
+        };
+        let refs = m.snd().fst().clone();
+        // `refs.toArray`: the tree map's entries in order.
+        let entries = refs.foldl(Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+        let mut items = Vec::new();
+        for (ident, info) in entries {
+            use lean_types::lean::data::lsp::internal::RefInfoApi;
+            let outgoing: Vec<_> = info
+                .usages()
+                .iter()
+                .filter(
+                    |u| match lean_calls::lean::data::lsp::internal::parent_decl_q(u).get() {
+                        None => false,
+                        Some(pd) => lean_calls::init::prelude::name_beq(
+                            item_data.name(),
+                            &lean_calls::init::meta::defs::string_to_name(pd.clone()),
+                        ),
+                    },
+                )
+                .map(|u| lean_calls::lean::data::lsp::internal::location_range(u))
+                .collect();
+            if outgoing.is_empty() {
+                continue;
+            }
+            let Some(item) = lean_calls::lean::server::watchdog::call_hierarchy_item_of_q(
+                references.clone(),
+                ident,
+            )
+            .get()
+            .cloned() else {
+                continue;
+            };
+            // Local definitions are not outgoing calls.
+            if item.name().as_str() == p.item().name().as_str() {
+                continue;
+            }
+            items.push(CallHierarchyOutgoingCall::mk(
+                item,
+                LArray::from_vec(outgoing),
+            ));
+        }
+        // `collapseSameOutgoingCalls`
+        let key = Closure::from_fn(1, |a| {
+            CallHierarchyOutgoingCall::cast_ref(&a[0])
+                .to()
+                .clone()
+                .into_obj()
+        });
+        let collapsed: Vec<CallHierarchyOutgoingCall> =
+            group_by_key_entries(LArray::from_vec(items), key)
+                .into_iter()
+                .map(|(_, group)| {
+                    let ranges: Vec<_> = group
+                        .iter()
+                        .flat_map(|c| c.from_ranges().iter().cloned().collect::<Vec<_>>())
+                        .collect();
+                    CallHierarchyOutgoingCall::mk(
+                        array_get0_bang(&group).to().clone(),
+                        LArray::from_vec(ranges),
+                    )
+                })
+                .collect();
+        let sorted = lean_qsort(collapsed, |a, b| {
+            a.to().name().as_str() < b.to().name().as_str()
+        });
+        Ok(LArray::from_vec(sorted))
+    }
+
+    /// `handleModuleHierarchyImports p`: the module's direct imports, identical imports collapsed,
+    /// sorted by module name.
+    pub fn handle_module_hierarchy_imports(
+        p: lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportsParams,
+        ctx: &ReferenceRequestContext,
+    ) -> Result<LArray<lean_types::lean::data::lsp::extra::LeanImport>, IoError> {
+        use lean_types::lean::data::lsp::extra::{
+            LeanImport, LeanImportApi, LeanImportKind, LeanImportKindApi, LeanModule,
+            LeanModuleApi, LeanModuleHierarchyImportsParamsApi,
+        };
+        use lean_types::lean::server::references::{
+            DirectImportsApi, ModuleImport, ModuleImportApi,
+        };
+        let module = lean_calls::init::meta::defs::string_to_name(p.module().name().clone());
+        let direct: LArray<ModuleImport> =
+            match lean_calls::lean::server::references::get_direct_imports_q(
+                ctx.references(),
+                &module,
+            )
+            .get()
+            {
+                Some(d) => d.ordered().clone(),
+                None => LArray::new(),
+            };
+        // `directImports.groupByKey (·.module) |>.valuesArray`
+        let key = Closure::from_fn(1, |a| {
+            ModuleImport::cast_ref(&a[0]).module().clone().into_obj()
+        });
+        let grouped =
+            lean_calls::lean_std::data::hash_map::basic::array_group_by_key::<Name, ModuleImport>(
+                lean_calls::init::prelude::INST_B_EQ.get().clone(),
+                lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+                key.into_obj(),
+                direct,
+            );
+        let values: Vec<LArray<ModuleImport>> =
+            lean_containers::hash_map::raw::fold(grouped.obj(), Vec::new(), |mut acc, _, v| {
+                acc.push(LArray::<ModuleImport>::from_obj(v.clone()));
+                acc
+            });
+        let collapsed: Vec<ModuleImport> = values
+            .iter()
+            .map(|g| {
+                let r = lean_calls::lean::server::references::collapse_identical_imports_q(g);
+                match r.get() {
+                    Some(i) => i.clone(),
+                    None => option_get_panic(
+                        lean_calls::lean::server::references::INST_INHABITED_MODULE_IMPORT_DEFAULT
+                            .get()
+                            .clone(),
+                    ),
+                }
+            })
+            .collect();
+        let sorted =
+            lean_calls::lean::server::watchdog::sort_module_imports(LArray::from_vec(collapsed));
+        let out: Vec<LeanImport> = sorted
+            .iter()
+            .map(|i| {
+                LeanImport::mk(
+                    LeanModule::mk(
+                        wd_name_to_string(i.module()),
+                        i.uri().clone(),
+                        LOption::none(),
+                    ),
+                    LeanImportKind::mk(i.is_private(), i.is_all(), i.meta_kind()),
+                )
+            })
+            .collect();
+        Ok(LArray::from_vec(out))
+    }
+
+    /// `handleRename p`: every reference of the identifier renamed, per document in position order
+    /// without overlaps.
+    pub fn handle_rename(
+        p: lean_types::lean::data::lsp::language_features::RenameParams,
+        ctx: &ReferenceRequestContext,
+    ) -> Result<lean_types::lean::data::lsp::basic::WorkspaceEdit, IoError> {
+        use lean_types::lean::data::lsp::basic::{
+            TextEdit, TextEditApi, WorkspaceEdit, WorkspaceEditApi,
+        };
+        use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi};
+        use lean_types::lean::data::lsp::language_features::{
+            ReferenceParams, ReferenceParamsApi, RenameParamsApi,
+        };
+        let new_name = p.new_name().clone();
+        if matches!(
+            lean_calls::init::meta::defs::string_to_name(new_name.clone()).view(),
+            lean_types::init::prelude::NameView::Anonymous
+        ) {
+            return Err(IoError::user_error(LString::new(&format!(
+                "Can't rename: `{}` is not an identifier",
+                new_name.as_str()
+            ))));
+        }
+        let pos_cmp = |a: &Position, b: &Position| {
+            a.line()
+                .cmp(b.line())
+                .then_with(|| a.character().cmp(b.character()))
+        };
+        let ops = StrKeyOps {
+            hash: lean_calls::init::prelude::INST_HASHABLE_STRING
+                .get()
+                .clone()
+                .into_obj(),
+        };
+        let mut refs = hm_empty();
+        let rp = ReferenceParams::mk(p.to_text_document_position_params().clone(), true);
+        for loc in lean_calls::lean::server::watchdog::handle_reference(&rp, ctx)?.iter() {
+            let uri = loc.uri().clone().into_obj();
+            let map: TreeMap<Position, Position> = match hm_get(&ops, &refs, &uri) {
+                Some(m) => Value::from_obj(m),
+                None => TreeMap::empty(),
+            };
+            let map = map.insert(
+                pos_cmp,
+                loc.range().start().clone(),
+                loc.range().end().clone(),
+            );
+            refs = hm_insert(&ops, refs, uri, map.into_obj());
+        }
+        let str_cmp = |a: &LString, b: &LString| a.as_str().cmp(b.as_str());
+        let mut changes: TreeMap<LString, LArray<TextEdit>> = TreeMap::empty();
+        for (uri, map) in hm_entries(&refs) {
+            let map: TreeMap<Position, Position> = Value::from_obj(map);
+            let mut last = Position::mk(Nat::small(0), Nat::small(0));
+            let mut arr = Vec::new();
+            for (start, stop) in map.foldl(Vec::new(), |mut acc, k, v| {
+                acc.push((k.clone(), v.clone()));
+                acc
+            }) {
+                // `last ≤ start`
+                if pos_cmp(&last, &start) != std::cmp::Ordering::Greater {
+                    arr.push(TextEdit::mk(
+                        LspRange::mk(start, stop.clone()),
+                        new_name.clone(),
+                        LOption::none(),
+                        LOption::none(),
+                    ));
+                    last = stop;
+                }
+            }
+            changes = changes.insert(str_cmp, LString::from_obj(uri), LArray::from_vec(arr));
+        }
+        Ok(WorkspaceEdit::mk(
+            LOption::some(changes),
+            LOption::none(),
+            LOption::none(),
+        ))
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn _wd_types(_: &DocumentRefInfo, _: &ParentDecl) {}
+
+    /// `BEq String` (`decEq`) and `Hashable String` (`String.hash`).
+    pub(crate) struct StrKeyOps {
+        hash: Obj,
+    }
+
+    impl KeyOps for StrKeyOps {
+        fn hash(&self, k: &Obj) -> u64 {
+            hash_with(&self.hash, k)
+        }
+        fn eq(&self, a: &Obj, b: &Obj) -> bool {
+            LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+        }
+    }
+}

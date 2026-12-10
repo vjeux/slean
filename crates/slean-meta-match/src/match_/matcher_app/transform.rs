@@ -382,12 +382,12 @@ pub mod exports {
 
     pub fn with_user_names_impl(
         m: &mut MetaM<'_>,
-        fvars: LArray<Expr>,
-        names: LArray<Name>,
+        fvars: &LArray<Expr>,
+        names: &LArray<Name>,
         k: lean_obj::Obj,
     ) -> R<lean_obj::Obj> {
         let k: lean_obj::closure::Closure = lean_obj::Value::from_obj(k);
-        super::with_user_names_impl(m, &vec_of_array(&fvars), &vec_of_array(&names), |m| {
+        super::with_user_names_impl(m, &vec_of_array(fvars), &vec_of_array(names), |m| {
             k.call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })

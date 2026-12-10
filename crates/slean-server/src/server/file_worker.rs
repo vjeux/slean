@@ -2563,3 +2563,259 @@ pub fn initialize_worker(
 }
 
 // The module's constants and instances, built here (spec 002 FR16).
+
+// ---------------------------------------------------------------------------------------------
+// `setupImports` (meta-match's share of FileWorker.lean).
+
+pub mod setup {
+    //! `setupImports`: the header processing of the file worker's incremental processor.
+
+    use super::{channel_sync, channel_sync_send};
+    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::monad::LeanRef;
+    use lean_obj::{LArray, LString, Nat, Obj, Value};
+    use lean_types::init::prelude::{Except, TSyntax};
+    use lean_types::init::system::io_error::Error as IoError;
+    use lean_types::lean::data::json::basic::{Json, JsonView, Structured};
+    use lean_types::lean::data::json_rpc::{Message, MessageApi, Notification, NotificationApi};
+    use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi, Range, RangeApi};
+    use lean_types::lean::data::lsp::diagnostics::{
+        DiagnosticSeverity, DiagnosticWith, DiagnosticWithApi,
+    };
+    use lean_types::lean::data::options::Options;
+    use lean_types::lean::language::basic::{ProcessingContext, Snapshot, SnapshotApi};
+    use lean_types::lean::language::lean::SetupImportsResult;
+    use lean_types::lean::language::lean::types::{
+        HeaderProcessedSnapshot, HeaderProcessedSnapshotApi,
+    };
+    use lean_types::lean::server::file_worker::OutputMessage;
+    use lean_types::lean::server::file_worker::setup_file::{FileSetupResult, FileSetupResultView};
+    use lean_types::lean::server::utils::{DocumentMeta, DocumentMetaApi};
+    use lean_types::lean::setup::{ModuleHeader, ModuleHeaderApi, ModuleSetup, ModuleSetupApi};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    use lean_types::lean_std::sync::channel::Channel;
+    use lean_types::prelude::*;
+    use lean_types::{Boxed, Option as LOption};
+
+    lean_obj::import! {
+        /// `Lean.LeanOptions.toOptions`
+        pub fn lean_options_to_options(lo0: lean_types::lean::util::lean_options::LeanOptions) -> lean_types::lean::data::options::Options = "l_Lean_LeanOptions_toOptions"(lo0);
+    }
+
+    /// The desc of the snapshots `setupImports` builds (`decl_name%.toString`).
+    const DESC: &str = "Lean.Server.FileWorker.setupImports";
+
+    /// `Lean.Language.Lean.HeaderProcessedSnapshot` with these diagnostics and no result.
+    fn header_error(
+        diagnostics: lean_types::lean::language::basic::Diagnostics,
+    ) -> HeaderProcessedSnapshot {
+        let traces = TraceState::mk(0, lean_calls::lean::data::persistent_array::empty());
+        // `isFatal := result?.isNone`
+        let snap = Snapshot::mk(
+            LString::new(DESC),
+            diagnostics,
+            LOption::none(),
+            traces,
+            true,
+        );
+        let meta_snap_inst = lean_calls::lean::language::basic::inst_inhabited_snapshot_task(
+            lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
+                .get()
+                .clone(),
+        );
+        HeaderProcessedSnapshot::mk(
+            snap,
+            Value::from_obj(meta_snap_inst.into_obj()),
+            LOption::none(),
+        )
+    }
+
+    /// `(n : Notification α) : Message` (`CoeOut`): the parameter as structured JSON, if it is.
+    fn notification_message(method: LString, param: Json) -> Message {
+        let s: LOption<Structured> = match param.view() {
+            JsonView::Arr { elems } => LOption::some(Structured::arr(elems.clone())),
+            JsonView::Obj { kv_pairs } => LOption::some(Structured::obj_(kv_pairs.clone())),
+            _ => LOption::none(),
+        };
+        Message::notification(method, s)
+    }
+
+    fn send(chan_out: &Channel<OutputMessage>, m: Message) {
+        let msg = lean_calls::lean::server::file_worker::of_msg(m);
+        let _ = channel_sync_send(channel_sync(chan_out), msg);
+    }
+
+    /// `chanOut.sync.send <| .ofMsg <| mkPublishDiagnosticsNotification doc diags`.
+    fn send_diagnostics(
+        chan_out: &Channel<OutputMessage>,
+        doc: &DocumentMeta,
+        diags: Vec<DiagnosticWith<LString>>,
+    ) {
+        let n = lean_calls::lean::server::utils::mk_publish_diagnostics_notification(
+            doc.clone(),
+            LArray::from_vec(diags),
+            LOption::none(),
+        );
+        let j = lean_calls::lean::data::lsp::diagnostics::inst_to_json_publish_diagnostics_params_to_json(n.param().clone());
+        send(chan_out, notification_message(n.method().clone(), j));
+    }
+
+    /// `setupImports doc cmdlineOpts chanOut stx`: loads the header's imports once per process
+    /// (asking the watchdog for a restart otherwise), reporting the setup's progress and errors.
+    pub fn setup_imports(
+        doc: DocumentMeta,
+        cmdline_opts: Options,
+        chan_out: Channel<OutputMessage>,
+        stx: TSyntax,
+        ctx: &ProcessingContext,
+    ) -> Result<Except<HeaderProcessedSnapshot, SetupImportsResult>, IoError> {
+        use lean_types::init::prelude::ExceptApi;
+        // `importsLoadedRef.modifyGet ((·, true))`
+        let r: LeanRef<Boxed<bool>> = LeanRef::new(
+            lean_calls::lean::server::file_worker::IMPORTS_LOADED_REF
+                .get()
+                .clone(),
+        )
+        .expect("an IO.Ref");
+        let mut already = false;
+        r.modify(|old| {
+            already = old.get();
+            Boxed::new(true)
+        });
+        if already {
+            // Imports are never unloaded: ask the watchdog to restart the worker instead.
+            lean_calls::init::system::io::sleep(200);
+            if !lean_calls::init::system::io::check_canceled() {
+                lean_calls::init::system::io::force_exit::<Obj>(2)?;
+            }
+            return Ok(Except::error(header_error(
+                lean_calls::lean::language::basic::EMPTY.get().clone(),
+            )));
+        }
+        let header = lean_calls::lean::elab::import::to_module_header(stx.clone());
+        // The setup's stderr lines, as progress diagnostics visible anywhere in the file.
+        let (doc2, chan2) = (
+            lean_obj::Shared::new(doc.clone()),
+            lean_obj::Shared::new(chan_out.clone()),
+        );
+        let handle_stderr = Closure::from_fn(2, move |args| {
+            let line = LString::from_obj(args.into_iter().next().unwrap());
+            let doc = doc2.get();
+            let text = doc.text().clone();
+            let end = lean_types::init::prelude::PosRaw::mk(Nat::small(
+                text_source(&text).as_str().len(),
+            ));
+            let end_pos = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(text, &end);
+            let zero = Position::mk(Nat::small(0), Nat::small(0));
+            let d = DiagnosticWith::mk(
+                Range::mk(zero.clone(), Position::mk(Nat::small(1), Nat::small(0))),
+                LOption::some(Range::mk(zero, end_pos)),
+                LOption::some(Boxed::new(DiagnosticSeverity::Information)),
+                LOption::none(),
+                LOption::none(),
+                LOption::none(),
+                line,
+                LOption::none(),
+                LOption::none(),
+                LOption::none(),
+                LOption::none(),
+            );
+            send_diagnostics(chan2.get(), doc, vec![d]);
+            est_out(Ok(Obj::boxed(0)))
+        });
+        let file_setup_result: FileSetupResult =
+            lean_calls::lean::server::file_worker::setup_file::setup_file(
+                doc.clone(),
+                header.clone(),
+                handle_stderr.into_obj(),
+            )?;
+        let is_setup_error = matches!(
+            file_setup_result.view(),
+            FileSetupResultView::ImportsOutOfDate | FileSetupResultView::Error { .. }
+        );
+        let imports = lean_calls::lean::server::references::collect_imports(stx);
+        let n = lean_calls::lean::server::file_worker::mk_ilean_header_setup_info_notification(
+            &doc,
+            imports,
+            is_setup_error,
+        );
+        let j = lean_calls::lean::data::lsp::internal::inst_to_json_lean_i_lean_header_setup_info_params_to_json(n.param().clone());
+        send(&chan_out, notification_message(n.method().clone(), j));
+        // Clear the progress diagnostics.
+        send_diagnostics(&chan_out, &doc, Vec::new());
+        let setup: ModuleSetup = match file_setup_result.view() {
+            FileSetupResultView::ImportsOutOfDate => {
+                let msg = LString::new(
+                    "Imports are out of date and must be rebuilt; use the \"Restart File\" command in your editor.",
+                );
+                let d = lean_calls::lean::language::basic::diagnostics_of_header_error(msg, ctx);
+                return Ok(Except::error(header_error(d)));
+            }
+            FileSetupResultView::Error { msg } => {
+                let d = lean_calls::lean::language::basic::diagnostics_of_header_error(
+                    msg.clone(),
+                    ctx,
+                );
+                return Ok(Except::error(header_error(d)));
+            }
+            FileSetupResultView::NoLakefile => ModuleSetup::mk(
+                doc.r#mod().clone(),
+                LOption::none(),
+                header.is_module(),
+                LOption::none(),
+                Value::from_obj(lean_containers::tree_map::raw::empty()),
+                LArray::new(),
+                LArray::new(),
+                Value::from_obj(lean_containers::tree_map::raw::empty()),
+            ),
+            FileSetupResultView::Success { setup } => setup.clone(),
+            _ => unreachable!(),
+        };
+        // File options override the command line's.
+        let keep_file = Closure::from_fn(3, |args| args.into_iter().nth(2).unwrap());
+        let opts = lean_calls::lean::data::options::merge_by(
+            keep_file.into_obj(),
+            cmdline_opts,
+            lean_options_to_options(setup.options().clone()),
+        );
+        // Asynchronous elaboration by default (`Elab.async`).
+        let value_bool = lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+            .get()
+            .clone();
+        let opts = lean_calls::lean::data::options::set_if_not_set(
+            value_bool.clone(),
+            opts,
+            lean_calls::lean::core_m::R_ASYNC.get().clone(),
+            Boxed::new(true),
+        );
+        let opts = lean_calls::lean::data::options::option_set(
+            value_bool,
+            opts,
+            lean_calls::lean::core_m::IN_SERVER.get().clone(),
+            Boxed::new(true),
+        );
+        let imports = match setup.imports_q().get() {
+            Some(i) => i.clone(),
+            None => header.imports().clone(),
+        };
+        Ok(Except::ok(
+            lean_types::lean::language::lean::SetupImportsResultApi::mk(
+                doc.r#mod().clone(),
+                setup.package_q().clone(),
+                // `strictOr setup.isModule header.isModule`
+                setup.is_module() || header.is_module(),
+                imports,
+                opts,
+                0,
+                setup.import_arts().clone(),
+                setup.plugins().clone(),
+            ),
+        ))
+    }
+
+    /// `text.source`.
+    fn text_source(text: &lean_types::lean::data::position::FileMap) -> LString {
+        use lean_types::lean::data::position::FileMapApi;
+        text.source().clone()
+    }
+}
