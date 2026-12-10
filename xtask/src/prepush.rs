@@ -168,6 +168,53 @@ pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String
 /// changed (a manifest, the lock file, the toolchain, lean-patches), a generator's input or output
 /// changed on either side, or a crate the incoming commits change and a crate the pushed commits
 /// change are the same or one depends (transitively) on the other.
+/// The external dependencies a Cargo.lock pins: (name, version) of each package with a `source`.
+pub fn lock_deps(lock: &str) -> std::collections::BTreeSet<(String, String)> {
+    let mut out = std::collections::BTreeSet::new();
+    for pkg in lock.split("[[package]]").skip(1) {
+        let field = |k: &str| {
+            pkg.lines()
+                .find_map(|l| l.strip_prefix(k))
+                .map(|v| v.trim().trim_matches('"').to_string())
+        };
+        if field("source = ").is_some()
+            && let (Some(n), Some(v)) = (field("name = "), field("version = "))
+        {
+            out.insert((n, v));
+        }
+    }
+    out
+}
+
+/// `files` without Cargo.lock when the lock's external dependencies are the same at `old` and
+/// at HEAD: a change of workspace members' entries only (a crate added or depending on another),
+/// which needs no rebuild of the world (the coordinator, Dec 10: Cargo.lock was the main slow-retry
+/// trigger, 5 of 8 landings in an hour).
+pub fn without_workspace_lock<'a>(
+    dir: &std::path::Path,
+    old: &str,
+    files: Vec<&'a str>,
+) -> Vec<&'a str> {
+    if !files.contains(&"Cargo.lock") {
+        return files;
+    }
+    let show = |rev: &str| {
+        std::process::Command::new("git")
+            .args(["show", &format!("{rev}:Cargo.lock")])
+            .current_dir(dir)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+    };
+    match (show(old), show("HEAD")) {
+        (Some(a), Some(b)) if lock_deps(&a) == lock_deps(&b) => {
+            files.into_iter().filter(|f| *f != "Cargo.lock").collect()
+        }
+        _ => files,
+    }
+}
+
 pub fn retry_build_reason(
     incoming: &[&str],
     pushed: &[&str],
@@ -350,8 +397,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
         let graph = crate_graph()?;
         let gens = crate::gen_check::generators(&repo_root());
-        let inc: Vec<&str> = incoming_files.lines().collect();
-        let pushed: Vec<&str> = pushed_files.lines().collect();
+        let old = range.split("..").next().unwrap_or(range);
+        let inc: Vec<&str> =
+            without_workspace_lock(&repo_root(), old, incoming_files.lines().collect());
+        let pushed: Vec<&str> =
+            without_workspace_lock(&repo_root(), old, pushed_files.lines().collect());
         match retry_build_reason(&inc, &pushed, &graph, &gens) {
             None => {
                 eprintln!(

@@ -1,7 +1,7 @@
 # Line-keyed files every porting batch edits: git merges them with `cargo xtask merge-lines`, a
 # three-way merge by declaration (or row) that honours deletions and edits and conflicts only when
 # both sides change one key (spec 004 FR13; `cargo xtask push` registers the driver in each
-# checkout's git config). `merge=union` kept deleted lines and both versions of edited ones.
+# checkout's git config). The union merge kept deleted lines and both versions of edited ones.
 porting/batches.tsv merge=slean-lines
 crates/lean-abi-gen/calls.txt merge=slean-lines
 crates/lean-abi-gen/calls-aux.txt merge=slean-lines

@@ -426,6 +426,42 @@ pub fn rebase_collect(
             })
             .collect();
         let gens = crate::gen_check::generators(dir);
+        // spec 004 FR13: a Cargo.lock conflict takes main's lock and re-resolves the workspace's
+        // own entries offline (seconds; the coordinator, Dec 10).
+        let conflicted: Vec<(String, String)> = if conflicted.iter().any(|(p, _)| p == "Cargo.lock")
+        {
+            git(dir, &["checkout", "--ours", "--", "Cargo.lock"])?;
+            let o = Command::new("cargo")
+                .args(["update", "--workspace", "--offline"])
+                .current_dir(dir)
+                .output()
+                .map_err(|e| format!("cargo update: {e}"))?;
+            if !o.status.success() {
+                let _ = git(dir, &["rebase", "--abort"]);
+                return Err(format!(
+                    "push: resolving the Cargo.lock conflict (`cargo update --workspace --offline`) failed:\n{}",
+                    String::from_utf8_lossy(&o.stderr)
+                ));
+            }
+            git(dir, &["add", "--", "Cargo.lock"])?;
+            println!(
+                "push: rebase conflict in Cargo.lock: main's lock, workspace entries re-resolved"
+            );
+            all_files.push("Cargo.lock".to_string());
+            let rest: Vec<(String, String)> = conflicted
+                .into_iter()
+                .filter(|(p, _)| p != "Cargo.lock")
+                .collect();
+            if rest.is_empty() {
+                let (o2, out2) = git(dir, &["-c", "core.editor=true", "rebase", "--continue"])?;
+                ok = o2;
+                out = out2;
+                continue;
+            }
+            rest
+        } else {
+            conflicted
+        };
         let Some(owners) = generated_only(&gens, &conflicted) else {
             break;
         };
@@ -971,8 +1007,10 @@ fn retry_builds(dir: &Path, old: &str, new: &str) -> Option<String> {
     let pushed = git_out(dir, &["diff", "--name-only", &format!("{new}..HEAD")]).ok()?;
     let graph = crate::prepush::crate_graph().ok()?;
     let gens = crate::gen_check::generators(dir);
-    let inc: Vec<&str> = incoming.lines().collect();
-    let pushed: Vec<&str> = pushed.lines().collect();
+    let inc: Vec<&str> =
+        crate::prepush::without_workspace_lock(dir, old, incoming.lines().collect());
+    let pushed: Vec<&str> =
+        crate::prepush::without_workspace_lock(dir, old, pushed.lines().collect());
     crate::prepush::retry_build_reason(&inc, &pushed, &graph, &gens)
 }
 
@@ -1809,6 +1847,79 @@ mod tests {
     }
 
     /// spec 004 FR13: only a push whose own diff changes generator code or tables, or a global
+    /// spec 004 FR13: a Cargo.lock conflict in a rebase takes main's lock and re-resolves the
+    /// workspace's entries offline; both sides' new crates are in the result.
+    #[test]
+    fn a_cargo_lock_conflict_is_resolved_offline() {
+        let base = std::env::temp_dir().join(format!("slean-push-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |args: &[&str]| {
+            let (ok, out) = git(&base, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let krate = |name: &str| {
+            let d = base.join("crates").join(name);
+            std::fs::create_dir_all(d.join("src")).unwrap();
+            std::fs::write(
+                d.join("Cargo.toml"),
+                format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n"),
+            )
+            .unwrap();
+            std::fs::write(d.join("src/lib.rs"), "").unwrap();
+        };
+        let lock = || {
+            let o = Command::new("cargo")
+                .args(["generate-lockfile", "--offline"])
+                .current_dir(&base)
+                .output()
+                .unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        };
+        run(&["init", "-q", "-b", "main"]);
+        run(&["config", "user.email", "t@example.com"]);
+        run(&["config", "user.name", "t"]);
+        std::fs::write(
+            base.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"2\"\n",
+        )
+        .unwrap();
+        std::fs::write(base.join(".gitignore"), "target/\n").unwrap();
+        krate("aa");
+        krate("mm");
+        lock();
+        run(&["add", "-A"]);
+        run(&["commit", "-q", "-m", "base"]);
+        run(&["checkout", "-q", "-b", "feature"]);
+        krate("ff");
+        lock();
+        run(&["add", "-A"]);
+        run(&["commit", "-q", "-m", "feature crate"]);
+        run(&["checkout", "-q", "main"]);
+        krate("gg");
+        lock();
+        run(&["add", "-A"]);
+        run(&["commit", "-q", "-m", "main crate"]);
+        run(&["checkout", "-q", "feature"]);
+        let (_, files) = rebase_collect(&base, &["rebase", "main"], false).unwrap();
+        assert_eq!(files, vec!["Cargo.lock".to_string()]);
+        let lock_text = std::fs::read_to_string(base.join("Cargo.lock")).unwrap();
+        assert!(lock_text.contains("name = \"ff\"") && lock_text.contains("name = \"gg\""));
+        assert!(!lock_text.contains("<<<<<<<"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// spec 004 FR13: a Cargo.lock's external dependencies are its packages with a source.
+    #[test]
+    fn lock_dependencies_are_the_sourced_packages() {
+        let lock = "[[package]]\nname = \"aa\"\nversion = \"0.0.0\"\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.200\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n";
+        let deps = crate::prepush::lock_deps(lock);
+        assert_eq!(
+            deps.into_iter().collect::<Vec<_>>(),
+            vec![("serde".to_string(), "1.0.200".to_string())]
+        );
+    }
+
     /// file, reserves the lock; ports.txt overlaps and related crates do not.
     #[test]
     fn only_slow_retries_reserve_the_lock() {
@@ -2677,68 +2788,33 @@ mod lock_tests {
 mod union_tests {
     use super::*;
 
-    /// spec 004 FR13: the append-only files every batch adds to (porting/batches.tsv, calls.txt,
-    /// calls-aux.txt) merge by keeping both sides' lines, so a push's rebase doesn't stop on them.
+    /// spec 004 FR13: the files every batch edits merge with the line-keyed driver
+    /// (`merge=slean-lines`, not `merge=union`), which keeps both sides' appended lines and
+    /// honours deletions (crate::merge_lines' tests cover its semantics).
     #[test]
-    fn append_only_files_merge_by_keeping_both_sides() {
+    fn append_only_files_use_the_line_keyed_merge() {
         let attrs = include_str!("../../.gitattributes");
         for f in [
             "porting/batches.tsv",
             "crates/lean-abi-gen/calls.txt",
             "crates/lean-abi-gen/calls-aux.txt",
+            "crates/*/ports.txt",
         ] {
-            assert!(attrs.contains(&format!("{f} merge=union")), "{f}");
-        }
-        let base = std::env::temp_dir().join(format!("slean-union-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(&base).unwrap();
-        let run = |dir: &Path, args: &[&str]| {
-            let (ok, out) = git(dir, args).unwrap();
-            assert!(ok, "git {args:?}: {out}");
-        };
-        let origin = base.join("origin.git");
-        run(
-            &base,
-            &[
-                "init",
-                "-q",
-                "--bare",
-                "-b",
-                "main",
-                origin.to_str().unwrap(),
-            ],
-        );
-        let clone = |name: &str| {
-            let d = base.join(name);
-            run(
-                &base,
-                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            assert!(
+                attrs.contains(&format!("{f} merge={}", crate::merge_lines::DRIVER)),
+                "{f}"
             );
-            run(&d, &["config", "user.email", "t@example.com"]);
-            run(&d, &["config", "user.name", "t"]);
-            d
-        };
-        let a = clone("a");
-        std::fs::create_dir_all(a.join("porting")).unwrap();
-        std::fs::write(a.join(".gitattributes"), attrs).unwrap();
-        std::fs::write(a.join("porting/batches.tsv"), "date\tagent\n").unwrap();
-        run(&a, &["add", "-A"]);
-        run(&a, &["commit", "-q", "-m", "base"]);
-        run(&a, &["push", "-q", "origin", "HEAD:main"]);
-        let b = clone("b");
-        let append = |dir: &Path, line: &str| {
-            let p = dir.join("porting/batches.tsv");
-            let mut t = std::fs::read_to_string(&p).unwrap();
-            t.push_str(line);
-            std::fs::write(&p, t).unwrap();
-            run(dir, &["commit", "-q", "-am", line.trim()]);
-        };
-        append(&a, "2026-12-09\tkernel\n");
-        run(&a, &["push", "-q", "origin", "HEAD:main"]);
-        append(&b, "2026-12-09\ttactics\n");
-        landed_for_tests(&b, 3, &|_| Ok(())).unwrap();
-        let t = std::fs::read_to_string(b.join("porting/batches.tsv")).unwrap();
-        assert!(t.contains("kernel") && t.contains("tactics"), "{t}");
-        let _ = std::fs::remove_dir_all(&base);
+        }
+        assert!(!attrs.contains("merge=union"));
+        let (m, c) = crate::merge_lines::merge(
+            "porting/batches.tsv",
+            "date\tagent\n",
+            "date\tagent\n2026-12-09\tkernel\n",
+            "date\tagent\n2026-12-09\ttactics\n",
+        );
+        assert_eq!(
+            (m.as_str(), c),
+            ("date\tagent\n2026-12-09\tkernel\n2026-12-09\ttactics\n", 0)
+        );
     }
 }
