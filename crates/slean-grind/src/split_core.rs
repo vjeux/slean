@@ -210,3 +210,86 @@ pub fn entry_split_core(
         &kp,
     )
 }
+
+/// `Action.splitNext stopAtFirstFailure compress goal kna kp`: the next case split selected and
+/// performed, each subgoal's new hypotheses introduced and its queued facts asserted
+/// (`splitCore … >> intros genNew >> assertAll`).
+pub fn split_next(
+    m: &mut GrindM<'_>,
+    stop_at_first_failure: bool,
+    compress: bool,
+    goal: Goal,
+    kna: &Obj,
+    kp: &Obj,
+) -> Res<ActionResult> {
+    use lean_types::lean::meta::tactic::grind::split::SplitCandidateView;
+    use lean_types::monad::GrindFamily;
+    let candidates = goal.to_goal_state().split().candidates().clone();
+    let (r, goal) = crate::action::goal_m_run(m, goal, crate::split::select_next_split_q)?;
+    let SplitCandidateView::Some {
+        c,
+        num_cases,
+        is_rec,
+        ..
+    } = r.view()
+    else {
+        let r = Closure::cast_ref(kna)
+            .call(m, vec![goal.into_obj()])
+            .map_err(Exception::from_obj)?;
+        return Ok(ActionResult::from_obj(r));
+    };
+    let (c, num_cases) = (c.clone(), num_cases.clone());
+    let c_expr = crate::split_info::split_info_get_expr(&c);
+    let generation = crate::goal_types::goal_get_generation(&goal, &c_expr);
+    let gen_new = if num_cases > Nat::small(1) || is_rec {
+        generation.add(&Nat::small(1))
+    } else {
+        generation
+    };
+    // `(splitCore … >> intros genNew) >> assertAll`: `splitCore`'s continuation runs `intros genNew`
+    // whose continuations both run `assertAll` with `kp`.
+    let kp_c = kp.clone();
+    let after_intros = Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
+        let g = Goal::from_obj(args[0].clone());
+        lean_calls::lean::meta::tactic::grind::intro::assert_all(m, g, &kp_c, kp_c.clone())
+            .map(|r| r.into_obj())
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj();
+    let after_split = Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
+        let g = Goal::from_obj(args[0].clone());
+        lean_calls::lean::meta::tactic::grind::intro::intros(
+            m,
+            gen_new.clone(),
+            g,
+            after_intros.clone(),
+            after_intros.clone(),
+        )
+        .map(|r| r.into_obj())
+        .map_err(|e| e.into_obj())
+    })
+    .into_obj();
+    split_core(
+        m,
+        c,
+        num_cases,
+        is_rec,
+        stop_at_first_failure,
+        compress,
+        Some(candidates),
+        goal,
+        &after_split,
+    )
+}
+
+/// `Action.splitNext`'s C entry signature.
+pub fn entry_split_next(
+    m: &mut GrindM<'_>,
+    stop_at_first_failure: bool,
+    compress: bool,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    split_next(m, stop_at_first_failure, compress, goal, &kna, &kp)
+}
