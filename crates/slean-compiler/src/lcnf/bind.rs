@@ -102,15 +102,39 @@ fn bind_go(
             compiler_m::erase_param(m, pu as u8, &aux)?;
             Ok(Code::unreach(type_new))
         }
-        _ => unreachable!("Code.bind: impure code in a pure pass"),
+        CodeView::Oset { k, .. }
+        | CodeView::Sset { k, .. }
+        | CodeView::Uset { k, .. }
+        | CodeView::Inc { k, .. }
+        | CodeView::Dec { k, .. }
+        | CodeView::Del { k, .. }
+        | CodeView::SetTag { k, .. } => {
+            let k = bind_go(m, pu, k, f, jps)?;
+            Ok(lean_calls::lean::compiler::lcnf::basic::update_cont_imp(
+                pu as u8,
+                c.clone(),
+                k,
+            ))
+        }
     }
 }
 
 /// `mkNewParams`: a parameter per arrow of `type` (head-beta-reducing the codomain).
 pub(crate) fn mk_new_params(m: &mut CompilerM<'_>, pu: Purity, ty: &Expr) -> Res<Vec<Param>> {
+    mk_new_params_go(m, pu, ty, Vec::new(), Vec::new())
+}
+
+/// `mkNewParams.go type xs ps`.
+fn mk_new_params_go(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
+    ty: &Expr,
+    xs: Vec<Expr>,
+    ps: Vec<Param>,
+) -> Res<Vec<Param>> {
     let mut ty = ty.clone();
-    let mut xs: Vec<Expr> = Vec::new();
-    let mut ps: Vec<Param> = Vec::new();
+    let mut xs = xs;
+    let mut ps = ps;
     loop {
         if let ExprView::ForallE {
             binder_type, body, ..
@@ -143,21 +167,21 @@ pub(crate) fn is_eta_expand_candidate(ty: &Expr, params: &LArray<Param>) -> bool
     arity.to_u64().map_or(true, |a| a as usize > params.len())
 }
 
-/// `FunDecl.etaExpand`.
-pub(crate) fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<FunDecl> {
-    if !is_eta_expand_candidate(decl.r#type(), decl.params()) {
-        return Ok(decl);
-    }
-    // `etaExpandCore`.
-    let xs0: LArray<Expr> = decl
-        .params()
+/// `etaExpandCore type params value`: `params` extended to `type`'s arity, `value` applied to the
+/// new parameters at each `return`.
+fn eta_expand_core(
+    m: &mut CompilerM<'_>,
+    ty: &Expr,
+    params: &LArray<Param>,
+    value: &Code,
+) -> Res<(LArray<Param>, Code)> {
+    let xs0: LArray<Expr> = params
         .iter()
         .map(|p| Expr::fvar(p.fvar_id().clone()))
         .collect();
-    let value_type = types::instantiate_forall(m.inner_mut(), decl.r#type().clone(), &xs0)?;
+    let value_type = types::instantiate_forall(m.inner_mut(), ty.clone(), &xs0)?;
     let ps_new = mk_new_params(m, Purity::Pure, &value_type)?;
-    let params: LArray<Param> = decl
-        .params()
+    let params: LArray<Param> = params
         .iter()
         .cloned()
         .chain(ps_new.iter().cloned())
@@ -166,7 +190,7 @@ pub(crate) fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<F
         .iter()
         .map(|p| lean_types::lean::compiler::lcnf::basic::Arg::fvar(p.fvar_id().clone()))
         .collect();
-    let value = code_bind(m, Purity::Pure, decl.value(), &mut |m, fvar_id| {
+    let value = code_bind(m, Purity::Pure, value, &mut |m, fvar_id| {
         let value = LetValue::fvar(fvar_id, xs.clone());
         let aux = infer_type::mk_aux_let_decl(m, Purity::Pure as u8, value, eta_prefix())?;
         Ok(Code::r#let(
@@ -174,8 +198,52 @@ pub(crate) fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<F
             Code::r#return(aux.fvar_id().clone()),
         ))
     })?;
+    Ok((params, value))
+}
+
+/// `etaExpandCore? type params value`.
+fn eta_expand_core_q(
+    m: &mut CompilerM<'_>,
+    ty: &Expr,
+    params: &LArray<Param>,
+    value: &Code,
+) -> Res<Option<(LArray<Param>, Code)>> {
+    if is_eta_expand_candidate(ty, params) {
+        Ok(Some(eta_expand_core(m, ty, params, value)?))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `FunDecl.etaExpand`.
+pub(crate) fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<FunDecl> {
+    let Some((params, value)) = eta_expand_core_q(m, decl.r#type(), decl.params(), decl.value())?
+    else {
+        return Ok(decl);
+    };
     let ty = decl.r#type().clone();
     compiler_m::update_fun_decl_imp(m, Purity::Pure as u8, decl, ty, params, value)
+}
+
+/// `Decl.etaExpand`.
+fn decl_eta_expand(
+    m: &mut CompilerM<'_>,
+    decl: lean_types::lean::compiler::lcnf::basic::Decl,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Decl> {
+    use lean_types::lean::compiler::lcnf::basic::{
+        DeclApi, DeclValue, DeclValueView, SignatureApi,
+    };
+    let code = match decl.value().view() {
+        DeclValueView::Code { code } => code.clone(),
+        _ => return Ok(decl),
+    };
+    let sig = decl.to_signature().clone();
+    let Some((params, new_code)) = eta_expand_core_q(m, sig.r#type(), sig.params(), &code)? else {
+        return Ok(decl);
+    };
+    Ok(decl
+        .with_to_signature(sig.with_params(params))
+        .with_value(DeclValue::code(new_code)))
 }
 
 /// The `_x` prefix of `etaExpandCore`'s `mkAuxLetDecl`.
@@ -187,4 +255,142 @@ pub(crate) fn eta_prefix() -> lean_types::init::prelude::Name {
             LString::new("_x")
         )
     )
+}
+
+lean_obj::import! {
+    pub pap fn reader_t_lam_0_pap(f: lean_obj::Obj, ctx: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_instMonadCodeBindReaderT___redArg___lam__0" / 3;
+    pub pap fn reader_t_lam_1_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_instMonadCodeBindReaderT___redArg___lam__1___boxed" / 5;
+    pub pap fn state_ref_t_lam_0_pap(f: lean_obj::Obj, sref: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_instMonadCodeBindStateRefT_x27OfSTWorld___redArg___lam__0" / 3;
+    pub pap fn state_ref_t_lam_1_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_instMonadCodeBindStateRefT_x27OfSTWorld___redArg___lam__1___boxed" / 5;
+    pub pap fn compiler_m_code_bind_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_CompilerM_codeBind___boxed" / 6;
+}
+
+/// Entries for the generated exports (`ports.txt`, tactic-do's section).
+pub mod entries {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::lean::compiler::lcnf::basic::Decl;
+    use lean_types::lean::compiler::lcnf::bind::MonadCodeBind;
+
+    /// A Lean `FVarId → CompilerM (Code pu)` closure as the Rust continuation.
+    fn lean_cont(f: Obj) -> impl FnMut(&mut CompilerM<'_>, FVarId) -> Res<Code> {
+        move |m, fvar_id| {
+            Closure::from_obj(f.clone())
+                .call(m, vec![fvar_id.into_obj()])
+                .map(Code::from_obj)
+                .map_err(Exception::from_obj)
+        }
+    }
+
+    /// `Code.bind c f`: `MonadCodeBind.codeBind c f` (the one-field class is its function).
+    pub fn code_bind(pu: Purity, inst: MonadCodeBind<Obj>, c: Code, f: Obj) -> Obj {
+        Closure::from_obj(inst.into_obj()).apply(vec![Obj::boxed(pu as usize), c.into_obj(), f])
+    }
+
+    pub fn compiler_m_code_bind(m: &mut CompilerM<'_>, pu: Purity, c: Code, f: Obj) -> Res<Code> {
+        super::code_bind(m, pu, &c, &mut lean_cont(f))
+    }
+
+    pub fn mk_new_params(m: &mut CompilerM<'_>, pu: Purity, ty: Expr) -> Res<LArray<Param>> {
+        super::mk_new_params(m, pu, &ty).map(LArray::from_vec)
+    }
+
+    pub fn mk_new_params_go(
+        m: &mut CompilerM<'_>,
+        pu: Purity,
+        ty: Expr,
+        xs: LArray<Expr>,
+        ps: LArray<Param>,
+    ) -> Res<LArray<Param>> {
+        super::mk_new_params_go(
+            m,
+            pu,
+            &ty,
+            xs.iter().cloned().collect(),
+            ps.iter().cloned().collect(),
+        )
+        .map(LArray::from_vec)
+    }
+
+    pub fn is_eta_expand_candidate_core(ty: Expr, params: &LArray<Param>) -> bool {
+        super::is_eta_expand_candidate(&ty, params)
+    }
+
+    pub fn fun_decl_is_eta_expand_candidate(decl: FunDecl) -> bool {
+        super::is_eta_expand_candidate(decl.r#type(), decl.params())
+    }
+
+    pub fn eta_expand_core(
+        m: &mut CompilerM<'_>,
+        ty: Expr,
+        params: LArray<Param>,
+        value: Code,
+    ) -> Res<lean_types::Prod<LArray<Param>, Code>> {
+        let (ps, c) = super::eta_expand_core(m, &ty, &params, &value)?;
+        Ok(lean_types::Prod::new(ps, c))
+    }
+
+    pub fn eta_expand_core_q(
+        m: &mut CompilerM<'_>,
+        ty: Expr,
+        params: LArray<Param>,
+        value: Code,
+    ) -> Res<lean_types::Option<lean_types::Prod<LArray<Param>, Code>>> {
+        Ok(lean_types::Option::from_option(
+            super::eta_expand_core_q(m, &ty, &params, &value)?
+                .map(|(ps, c)| lean_types::Prod::new(ps, c)),
+        ))
+    }
+
+    pub fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<FunDecl> {
+        super::fun_decl_eta_expand(m, decl)
+    }
+
+    pub fn decl_eta_expand(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+        super::decl_eta_expand(m, decl)
+    }
+
+    /// `instMonadCodeBindReaderT`: `codeBind c f ctx := c.bind fun fvarId => f fvarId ctx`.
+    /// `instMonadCodeBindCompilerM`: `CompilerM.codeBind` (a closed term).
+    pub fn inst_monad_code_bind_compiler_m() -> MonadCodeBind<Obj> {
+        MonadCodeBind::from_obj(compiler_m_code_bind_pap().into_obj())
+    }
+
+    pub fn inst_monad_code_bind_reader_t(inst: MonadCodeBind<Obj>) -> MonadCodeBind<Obj> {
+        MonadCodeBind::from_obj(reader_t_lam_1_pap(inst.into_obj()).into_obj())
+    }
+
+    /// `instMonadCodeBindReaderT._lam_0 f ctx fvarId`: `f fvarId ctx`.
+    pub fn reader_t_lam_0(f: Obj, ctx: Obj, fvar_id: Obj) -> Obj {
+        Closure::from_obj(f).apply(vec![fvar_id, ctx])
+    }
+
+    /// `instMonadCodeBindReaderT._lam_1 inst pu c f ctx`: `inst.codeBind c (fun fvarId => f fvarId ctx)`.
+    pub fn reader_t_lam_1(inst: Obj, pu: u8, c: Obj, f: Obj, ctx: Obj) -> Obj {
+        let k = reader_t_lam_0_pap(f, ctx).into_obj();
+        Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
+    }
+
+    /// `instMonadCodeBindStateRefT'OfSTWorld`: `codeBind c f sref := c.bind fun fvarId => f fvarId sref`.
+    pub fn inst_monad_code_bind_state_ref_t(
+        _w: lean_types::init::system::st::STWorld<Obj>,
+        inst: MonadCodeBind<Obj>,
+    ) -> MonadCodeBind<Obj> {
+        MonadCodeBind::from_obj(state_ref_t_lam_1_pap(inst.into_obj()).into_obj())
+    }
+
+    pub fn state_ref_t_lam_0(f: Obj, sref: Obj, fvar_id: Obj) -> Obj {
+        Closure::from_obj(f).apply(vec![fvar_id, sref])
+    }
+
+    pub fn state_ref_t_lam_1(inst: Obj, pu: u8, c: Obj, f: Obj, sref: Obj) -> Obj {
+        let k = state_ref_t_lam_0_pap(f, sref).into_obj();
+        Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
+    }
 }

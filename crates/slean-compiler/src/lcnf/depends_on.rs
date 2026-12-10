@@ -1,5 +1,6 @@
 //! Port of `Lean.Compiler.LCNF.DependsOn` (`src/Lean/Compiler/LCNF/DependsOn.lean`): whether code
-//! uses a variable of a set. The answer is a `Bool`, so the set is a Rust set.
+//! uses a variable of a set. The answer is a `Bool`, so the set is a Rust set inside the compiler
+//! and Lean's `FVarIdSet` at the exported entries ([`FVarMembership`] reads both).
 
 use crate::lcnf::basic::{FKey, alt_code};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -11,12 +12,40 @@ use rustc_hash::FxHashSet;
 
 pub(crate) type FVarSet = FxHashSet<FKey>;
 
-fn fvar_dep_on(s: &FVarSet, f: &FVarId) -> bool {
-    s.contains(&FKey(f.clone()))
+/// The set the `M := ReaderT FVarIdSet Id` functions read: membership only.
+pub(crate) trait FVarMembership {
+    fn has(&self, f: &FVarId) -> bool;
+}
+
+impl FVarMembership for FVarSet {
+    fn has(&self, f: &FVarId) -> bool {
+        self.contains(&FKey(f.clone()))
+    }
+}
+
+/// Lean's `FVarIdSet` (`Std.TreeSet FVarId (Name.quickCmp ·.name ·.name)`).
+pub(crate) struct LeanFVarIdSet<'a>(
+    pub &'a lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+);
+
+impl FVarMembership for LeanFVarIdSet<'_> {
+    fn has(&self, f: &FVarId) -> bool {
+        use lean_containers::tree_set::TreeSetExt;
+        use lean_types::lean::expr::FVarIdApi;
+        self.0.contains(
+            |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
+            f,
+        )
+    }
+}
+
+/// `fvarDepOn fvarId`.
+fn fvar_dep_on<S: FVarMembership + ?Sized>(s: &S, f: &FVarId) -> bool {
+    s.has(f)
 }
 
 /// `typeDepOn`: `e.hasAnyFVar (s.contains ·)`.
-fn type_dep_on(s: &FVarSet, e: &Expr) -> bool {
+fn type_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &Expr) -> bool {
     if !e.has_fvar() {
         return false;
     }
@@ -63,7 +92,8 @@ fn type_dep_on(s: &FVarSet, e: &Expr) -> bool {
     false
 }
 
-pub(crate) fn arg_dep_on(s: &FVarSet, a: &Arg) -> bool {
+/// `argDepOn a`.
+pub(crate) fn arg_dep_on<S: FVarMembership + ?Sized>(s: &S, a: &Arg) -> bool {
     match a.view() {
         ArgView::Erased => false,
         ArgView::Fvar { fvar_id } => fvar_dep_on(s, fvar_id),
@@ -71,7 +101,8 @@ pub(crate) fn arg_dep_on(s: &FVarSet, a: &Arg) -> bool {
     }
 }
 
-fn let_value_dep_on(s: &FVarSet, e: &LetValue) -> bool {
+/// `letValueDepOn e`.
+fn let_value_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &LetValue) -> bool {
     use LetValueView as V;
     match e.view() {
         V::Erased | V::Lit { .. } => false,
@@ -93,15 +124,27 @@ fn let_value_dep_on(s: &FVarSet, e: &LetValue) -> bool {
     }
 }
 
+/// `LetDecl.depOn decl` (also `LetDecl.dependsOn`).
+fn let_decl_dep_on<S: FVarMembership + ?Sized>(
+    s: &S,
+    decl: &lean_types::lean::compiler::lcnf::basic::LetDecl,
+) -> bool {
+    type_dep_on(s, decl.r#type()) || let_value_dep_on(s, decl.value())
+}
+
+/// `FunDecl.dependsOn decl`.
+fn fun_decl_depends_on<S: FVarMembership + ?Sized>(
+    s: &S,
+    decl: &lean_types::lean::compiler::lcnf::basic::FunDecl,
+) -> bool {
+    type_dep_on(s, decl.r#type()) || code_depends_on(s, decl.value())
+}
+
 /// `CodeDecl.dependsOn`.
-pub(crate) fn code_decl_depends_on(s: &FVarSet, d: &CodeDecl) -> bool {
+pub(crate) fn code_decl_depends_on<S: FVarMembership + ?Sized>(s: &S, d: &CodeDecl) -> bool {
     match d.view() {
-        CodeDeclView::Let { decl } => {
-            type_dep_on(s, decl.r#type()) || let_value_dep_on(s, decl.value())
-        }
-        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => {
-            type_dep_on(s, decl.r#type()) || code_depends_on(s, decl.value())
-        }
+        CodeDeclView::Let { decl } => let_decl_dep_on(s, decl),
+        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => fun_decl_depends_on(s, decl),
         CodeDeclView::Oset { fvar_id, y, .. } => fvar_dep_on(s, fvar_id) || arg_dep_on(s, y),
         CodeDeclView::Uset { fvar_id, y, .. } | CodeDeclView::Sset { fvar_id, y, .. } => {
             fvar_dep_on(s, fvar_id) || fvar_dep_on(s, y)
@@ -113,12 +156,12 @@ pub(crate) fn code_decl_depends_on(s: &FVarSet, d: &CodeDecl) -> bool {
     }
 }
 
-/// `Code.dependsOn`.
-pub(crate) fn code_depends_on(s: &FVarSet, mut c: &Code) -> bool {
+/// `Code.dependsOn` (`depOn`).
+pub(crate) fn code_depends_on<S: FVarMembership + ?Sized>(s: &S, mut c: &Code) -> bool {
     loop {
         match c.view() {
             CodeView::Let { decl, k } => {
-                if type_dep_on(s, decl.r#type()) || let_value_dep_on(s, decl.value()) {
+                if let_decl_dep_on(s, decl) {
                     return true;
                 }
                 c = k;
@@ -164,5 +207,101 @@ pub(crate) fn code_depends_on(s: &FVarSet, mut c: &Code) -> bool {
                 c = k;
             }
         }
+    }
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above,
+/// the set Lean's `FVarIdSet`.
+pub mod entries {
+    use super::*;
+    use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl};
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+
+    pub fn fvar_dep_on(f: &FVarId, s: &TreeSet<FVarId>) -> u8 {
+        super::fvar_dep_on(&LeanFVarIdSet(s), f) as u8
+    }
+
+    pub fn type_dep_on(e: &Expr, s: &TreeSet<FVarId>) -> u8 {
+        super::type_dep_on(&LeanFVarIdSet(s), e) as u8
+    }
+
+    pub fn arg_dep_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        a: &Arg,
+        s: &TreeSet<FVarId>,
+    ) -> u8 {
+        super::arg_dep_on(&LeanFVarIdSet(s), a) as u8
+    }
+
+    pub fn let_value_dep_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        e: &LetValue,
+        s: &TreeSet<FVarId>,
+    ) -> u8 {
+        super::let_value_dep_on(&LeanFVarIdSet(s), e) as u8
+    }
+
+    pub fn let_decl_dep_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        decl: &LetDecl,
+        s: &TreeSet<FVarId>,
+    ) -> u8 {
+        super::let_decl_dep_on(&LeanFVarIdSet(s), decl) as u8
+    }
+
+    pub fn dep_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        c: &Code,
+        s: &TreeSet<FVarId>,
+    ) -> u8 {
+        super::code_depends_on(&LeanFVarIdSet(s), c) as u8
+    }
+
+    pub fn arg_depends_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        a: &Arg,
+        s: &TreeSet<FVarId>,
+    ) -> bool {
+        super::arg_dep_on(&LeanFVarIdSet(s), a)
+    }
+
+    pub fn let_value_depends_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        e: &LetValue,
+        s: &TreeSet<FVarId>,
+    ) -> bool {
+        super::let_value_dep_on(&LeanFVarIdSet(s), e)
+    }
+
+    pub fn let_decl_depends_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        decl: &LetDecl,
+        s: &TreeSet<FVarId>,
+    ) -> bool {
+        super::let_decl_dep_on(&LeanFVarIdSet(s), decl)
+    }
+
+    pub fn fun_decl_depends_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        decl: &FunDecl,
+        s: &TreeSet<FVarId>,
+    ) -> bool {
+        super::fun_decl_depends_on(&LeanFVarIdSet(s), decl)
+    }
+
+    pub fn code_decl_depends_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        d: &CodeDecl,
+        s: &TreeSet<FVarId>,
+    ) -> bool {
+        super::code_decl_depends_on(&LeanFVarIdSet(s), d)
+    }
+
+    pub fn code_depends_on(
+        _pu: lean_types::lean::compiler::lcnf::basic::Purity,
+        c: &Code,
+        s: &TreeSet<FVarId>,
+    ) -> bool {
+        super::code_depends_on(&LeanFVarIdSet(s), c)
     }
 }

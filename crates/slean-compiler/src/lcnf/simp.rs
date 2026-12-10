@@ -41,8 +41,15 @@ use lean_types::{Boxed, List};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_core::rt::core_m::CoreOps;
 
+pub mod default_alt;
+pub mod discr_m;
+pub mod inline_candidate;
+pub mod inline_proj;
 pub(crate) mod jp_cases;
 mod main;
+pub mod simp_m;
+pub mod simp_value;
+pub mod used;
 pub use main::decl_simp;
 
 type Res<T> = Result<T, Exception>;
@@ -76,12 +83,42 @@ fn nat_name(s: &str) -> Name {
 }
 
 impl CtorInfo {
+    /// Lean's `CtorInfo` (the exported entries' argument).
+    fn from_lean(c: &lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo) -> CtorInfo {
+        use lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfoView;
+        match c.view() {
+            CtorInfoView::Ctor { val, args } => CtorInfo::Ctor {
+                val: val.clone(),
+                args: args.clone(),
+            },
+            CtorInfoView::NatVal { n } => CtorInfo::NatVal(n.clone()),
+            _ => unreachable!(),
+        }
+    }
+
     /// `CtorInfo.getName`.
     fn name(&self) -> Name {
         match self {
             CtorInfo::Ctor { val, .. } => val.to_constant_val().name().clone(),
             CtorInfo::NatVal(n) if n.to_u64() == Some(0) => nat_name("zero"),
             CtorInfo::NatVal(_) => nat_name("succ"),
+        }
+    }
+
+    /// `CtorInfo.getNumParams`.
+    fn num_params(&self) -> Nat {
+        match self {
+            CtorInfo::Ctor { val, .. } => val.num_params().clone(),
+            CtorInfo::NatVal(_) => Nat::small(0),
+        }
+    }
+
+    /// `CtorInfo.getNumFields`.
+    fn num_fields(&self) -> Nat {
+        match self {
+            CtorInfo::Ctor { val, .. } => val.num_fields().clone(),
+            CtorInfo::NatVal(n) if n.to_u64() == Some(0) => Nat::small(0),
+            CtorInfo::NatVal(_) => Nat::small(1),
         }
     }
 }
@@ -149,28 +186,33 @@ struct Simp {
     inline_local: usize,
 }
 
-fn cls(parts: &[&str]) -> Name {
+/// The trace class (or any name) of `parts`.
+pub(crate) fn trace_class(parts: &[&str]) -> Name {
+    cls(parts)
+}
+
+pub(crate) fn cls(parts: &[&str]) -> Name {
     parts
         .iter()
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
-fn tracing(m: &CompilerM<'_>, c: &Name) -> bool {
+pub(crate) fn tracing(m: &CompilerM<'_>, c: &Name) -> bool {
     slean_core::rt::trace::is_tracing_enabled_for(m.inner(), c)
 }
 
-fn add_trace(m: &mut CompilerM<'_>, c: &Name, msg: MessageData) -> Res<()> {
+pub(crate) fn add_trace(m: &mut CompilerM<'_>, c: &Name, msg: MessageData) -> Res<()> {
     slean_core::rt::trace::add_trace(&mut CompilerTrace(m), c, msg)
 }
 
 /// `Decl.inlineAttr?` matches `some k`.
-fn has_inline_attr(decl: &Decl, k: InlineAttributeKind) -> bool {
+pub(crate) fn has_inline_attr(decl: &Decl, k: InlineAttributeKind) -> bool {
     decl.inline_attr_q()
         .get()
         .is_some_and(|b| b.get() as u8 == k as u8)
 }
 
-fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<LetDecl>> {
+pub(crate) fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<LetDecl>> {
     Ok(compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned())
 }
 
@@ -179,13 +221,18 @@ fn find_fun_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
 }
 
 /// `Simp.findFunDecl'?`: `findFunDecl?`, following aliases `let _x.i := _x.j`.
-fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
+pub(crate) fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
+    find_fun_decl_follow_pu(m, PURE, f)
+}
+
+/// `findFunDecl'? fvarId` (Simp/Basic.lean): `findFunDecl?`, following `let _x.i := _x.j` aliases.
+fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Option<FunDecl>> {
     let mut f = f.clone();
     loop {
-        if let Some(d) = find_fun_decl(m, &f)? {
+        if let Some(d) = compiler_m::find_fun_decl_q(m, pu, &f)?.get().cloned() {
             return Ok(Some(d));
         }
-        match compiler_m::find_let_value_q(m, PURE, &f)?.get() {
+        match compiler_m::find_let_value_q(m, pu, &f)?.get() {
             Some(v) => match v.view() {
                 LetValueView::Fvar { fvar_id, args } if args.is_empty() => f = fvar_id.clone(),
                 _ => return Ok(None),
@@ -196,7 +243,7 @@ fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl
 }
 
 /// `env.find? n` as a constructor.
-fn find_ctor_val(m: &CompilerM<'_>, n: &Name) -> Option<ConstructorVal> {
+pub(crate) fn find_ctor_val(m: &CompilerM<'_>, n: &Name) -> Option<ConstructorVal> {
     let env = m.inner().env();
     let c = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false);
     match c.get()?.view() {
@@ -205,7 +252,7 @@ fn find_ctor_val(m: &CompilerM<'_>, n: &Name) -> Option<ConstructorVal> {
     }
 }
 
-fn nat(n: &Nat) -> usize {
+pub(crate) fn nat(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |x| x as usize)
 }
 
@@ -804,7 +851,7 @@ impl Discr {
             .map(|p| Arg::fvar(p.fvar_id().clone()))
             .collect();
         let discr_type = compiler_m::get_type(m, discr.clone())?;
-        let ind_info = get_ind_info(m, &discr_type, ctor_val.induct())?;
+        let ind_info = get_ind_info(m.inner_mut(), &discr_type, ctor_val.induct())?;
         let dkey = FKey(discr.clone());
         Ok(match ind_info {
             Some((us, params)) => {
@@ -881,8 +928,8 @@ fn code_decl_fvar_id(d: &CodeDecl) -> FVarId {
 }
 
 /// `getIndInfo?`: the universe levels and parameters of `type`, an application of `ind`.
-fn get_ind_info(
-    m: &mut CompilerM<'_>,
+pub(crate) fn get_ind_info(
+    m: &mut lean_types::monad::CoreM<'_>,
     ty: &Expr,
     ind: &Name,
 ) -> Res<Option<(List<lean_types::lean::level::Level>, Vec<Arg>)>> {
@@ -894,23 +941,16 @@ fn get_ind_info(
     if !decl_name.key_eq(ind) {
         return Ok(None);
     }
-    let env = m.inner().env();
-    let Some(info) =
-        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+    let env = m.env();
+    let info =
+        match lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
             .get()
             .cloned()
-    else {
-        // `getConstInfo`'s unknown-constant error: Lean's own `getIndInfo?` throws it.
-        return Ok(
-            lean_calls::lean::compiler::lcnf::simp::discr_m::get_ind_info_q(
-                m.inner_mut(),
-                ty.clone(),
-                ind,
-            )?
-            .get()
-            .map(|p| (p.fst().clone(), p.snd().iter().cloned().collect())),
-        );
-    };
+        {
+            Some(info) => info,
+            // `getConstInfo`'s unknown-constant error (the module's specialization throws it).
+            None => discr_imports::get_const_info(m, decl_name.clone())?,
+        };
     let ConstantInfoView::InductInfo { val } = info.view() else {
         return Ok(None);
     };
@@ -929,4 +969,61 @@ fn get_ind_info(
         })
         .collect();
     Ok(Some((us.clone(), params)))
+}
+
+mod discr_imports {
+    lean_obj::import! {
+        /// `getConstInfo declName` at `CoreM` (`getIndInfo?`'s specialization).
+        pub fn get_const_info(m: &mut lean_types::monad::CoreM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> =
+            "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_Simp_getIndInfo_x3f_spec__0"(n, m..2);
+    }
+}
+
+/// Entries for the generated exports of Simp/Basic.lean, Simp/DiscrM.lean and
+/// Simp/InlineCandidate.lean's plain functions (`ports.txt`, tactic-do's section).
+pub mod tdo_entries {
+    use super::*;
+    use lean_types::lean::compiler::lcnf::basic::Purity;
+    use lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo as LeanCtorInfo;
+
+    pub fn find_fun_decl_follow(
+        m: &mut CompilerM<'_>,
+        pu: Purity,
+        f: FVarId,
+    ) -> Res<lean_types::Option<FunDecl>> {
+        Ok(lean_types::Option::from_option(
+            super::find_fun_decl_follow_pu(m, pu as u8, &f)?,
+        ))
+    }
+
+    pub fn ctor_info_get_name(c: &LeanCtorInfo) -> Name {
+        CtorInfo::from_lean(c).name()
+    }
+
+    pub fn ctor_info_get_num_params(c: &LeanCtorInfo) -> Nat {
+        CtorInfo::from_lean(c).num_params()
+    }
+
+    pub fn ctor_info_get_num_fields(c: &LeanCtorInfo) -> Nat {
+        CtorInfo::from_lean(c).num_fields()
+    }
+
+    pub fn get_ind_info_q(
+        m: &mut lean_types::monad::CoreM<'_>,
+        ty: Expr,
+        ind: &Name,
+    ) -> Res<lean_types::Option<lean_types::Prod<List<lean_types::lean::level::Level>, LArray<Arg>>>>
+    {
+        Ok(lean_types::Option::from_option(
+            super::get_ind_info(m, &ty, ind)?
+                .map(|(us, args)| lean_types::Prod::new(us, LArray::from_vec(args))),
+        ))
+    }
+
+    pub fn inline_candidate_info_arity(
+        info: &lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfo,
+    ) -> Nat {
+        use lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfoApi;
+        Nat::from_u64(info.params().len() as u64)
+    }
 }
