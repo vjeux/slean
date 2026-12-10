@@ -1249,3 +1249,6 @@ Lean.Elab.DocInfo.format = info_tree::main::doc_info_format
 Lean.Elab.ChoiceResolutionInfo.format = info_tree::main::choice_resolution_info_format
 Lean.Elab.FVarAliasInfo.format = info_tree::main::fvar_alias_info_format
 Lean.Elab.CustomInfo.format = info_tree::main::custom_info_format
+Lean.Elab.CommandInfo.format = info_tree::main::command_info_format
+Lean.Elab.OptionInfo.format = info_tree::main::option_info_format
+Lean.Elab.ErrorNameInfo.format = info_tree::main::error_name_info_format

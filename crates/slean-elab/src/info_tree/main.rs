@@ -555,3 +555,42 @@ pub fn custom_info_format(info: lean_types::lean::elab::info_tree::types::Custom
     let ty = lean_calls::init::dynamic::dynamic_type_name_impl(info.value());
     fapp(fapp(ftext("[CustomInfo("), fname(ty)), ftext(")]"))
 }
+
+type IoResult<T> = core::result::Result<T, lean_types::init::system::io_error::Error>;
+
+/// `CommandInfo.format ctx info`.
+pub fn command_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::CommandInfo,
+) -> IoResult<Format> {
+    Ok(fapp(
+        ftext("[Command] @ "),
+        format_elab_info(ctx, ElabInfo::from_obj(info.into_obj())),
+    ))
+}
+
+/// `OptionInfo.format ctx info`.
+pub fn option_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::OptionInfo,
+) -> IoResult<Format> {
+    use lean_types::lean::elab::info_tree::types::OptionInfoApi as _;
+    let f = fapp(
+        fapp(ftext("[Option] "), fname(info.option_name().clone())),
+        ftext(" @ "),
+    );
+    Ok(fapp(f, format_stx_range(ctx, info.stx())))
+}
+
+/// `ErrorNameInfo.format ctx info`.
+pub fn error_name_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::ErrorNameInfo,
+) -> IoResult<Format> {
+    use lean_types::lean::elab::info_tree::types::ErrorNameInfoApi as _;
+    let f = fapp(
+        fapp(ftext("[ErrorName] "), fname(info.error_name().clone())),
+        ftext(" @ "),
+    );
+    Ok(fapp(f, format_stx_range(ctx, info.stx())))
+}
