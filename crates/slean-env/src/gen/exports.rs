@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bb9a282901d0fd85
+//! ports.txt fingerprint: 5d54d8cb72a45162
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1832,8 +1832,6 @@ lean_obj::export! {
         l_Lean_instBEqReducibilityStatus_beq___boxed(O, O) -> O; // Lean.instBEqReducibilityStatus.beq (boxed)
         l_Lean_instReprReducibilityStatus_repr(u8, O) -> O; // Lean.instReprReducibilityStatus.repr def (UInt8, @& TObject) : TObject
         l_Lean_instReprReducibilityStatus_repr___boxed(O, O) -> O; // Lean.instReprReducibilityStatus.repr (boxed)
-        l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore(O, O, u8, u8, O) -> O; // _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore def (Object, TObject, UInt8, UInt8, TObject) : Object
-        l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore___boxed(O, O, O, O, O) -> O; // _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore (boxed)
     ];
     aliases [l_Lean_instBEqReducibilityStatus, l_Lean_instReprReducibilityStatus];
     globals [l_Lean_allowUnsafeReducibility, l_Lean_reducibilityCoreExt, l_Lean_reducibilityExtraExt];
@@ -1886,6 +1884,10 @@ lean_obj::export! {
     port "Lean.setIrreducibleAttribute" = crate::reducibility_attrs::set_irreducible_attribute {
         fn l_Lean_setIrreducibleAttribute(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_setIrreducibleAttribute___redArg(x1, x2);
+    }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore" = crate::reducibility_attrs::set_reducibility_status_core {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::reducibility_attrs::ReducibilityStatus, x3: u8 as lean_types::lean::attributes::AttributeKind, x4: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_setReducibilityStatusCore___boxed;
     }
 }
 
