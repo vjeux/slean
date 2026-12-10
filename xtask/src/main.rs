@@ -27,6 +27,7 @@ mod lean_patches;
 mod lean_scan;
 mod link_check;
 mod lint_exceptions;
+mod merge_lines;
 mod merge_queue;
 mod nightly;
 mod oracle;
@@ -89,6 +90,7 @@ fn usage() -> String {
         startup::USAGE,
         closure_audit::USAGE,
         push_stats::USAGE,
+        merge_lines::USAGE,
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
@@ -161,6 +163,7 @@ fn main() {
         Some("startup") => startup::run(args),
         Some("closure-audit") => closure_audit::run(args),
         Some("push-stats") => push_stats::run(args),
+        Some("merge-lines") => merge_lines::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),

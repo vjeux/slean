@@ -985,6 +985,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "push: set SLEAN_PUSH_HOLDER to your track (`SLEAN_PUSH_HOLDER=kernel cargo xtask push`): the push lock and the push-log name who holds them".into(),
         );
     }
+    // spec 004 FR13: the line-keyed merge driver .gitattributes names (`merge=slean-lines`) for
+    // ports.txt, calls*.txt, batches.tsv and the canary list, registered in this checkout's config
+    // so the rebases below (and the owner's own) honour deletions and edits.
+    if let Err(e) = crate::merge_lines::register(&repo_root()) {
+        eprintln!("push: registering the merge driver failed: {e}");
+    }
     let tries = args
         .iter()
         .position(|a| a == "--tries")
