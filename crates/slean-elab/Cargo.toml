@@ -17,6 +17,8 @@ slean-rt = { path = "../slean-rt" }
 slean-core = { path = "../slean-core" }
 # Strings and UTF-8 positions as Lean's runtime has them (the header parsers).
 slean-rt-std = { path = "../slean-rt-std" }
+# Meta.transform with Rust visitors (StructInst's normalizations).
+slean-meta = { path = "../slean-meta" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

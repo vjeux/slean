@@ -42,6 +42,7 @@ pub mod pre_definition;
 pub mod quotation;
 pub mod rec_app_syntax;
 pub mod struct_inst;
+pub mod struct_inst_hint;
 pub mod structure;
 pub mod synthetic_m_vars;
 pub mod tactic;

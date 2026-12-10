@@ -938,3 +938,4 @@ Lean.Elab.Tactic.BVDecide
 Lean.Meta.Tactic.BVDecide.Main
 Lean.Elab.Command.Scope
 Init.Data.List.BasicAux
+Lean.Elab.StructInstHint
