@@ -3,3 +3,4 @@
 pub mod cbv;
 pub mod fun_ind;
 pub mod independent_of;
+pub mod r#try;
