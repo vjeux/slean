@@ -985,7 +985,7 @@ pub fn given_r(
     use lean_types::lean::expr::{Expr, ExprApi};
     let s = keywords::only_code(m, xs)?;
     let code = slean_parser::safe::doc_syntax::entries::get_verso_code(&s);
-    let stxs = parse_verso_code(m, parser_fn(c::given_contents), &s)?;
+    let stxs = parse_verso_code(m, parser_fn(contents::given_contents), &s)?;
     let stxs = even_args(&stxs);
     let mut lctx = ds::get_state(m).lctx().clone();
     for stx in stxs.iter() {
@@ -1172,7 +1172,7 @@ pub fn given_instance_r(m: &mut DocM<'_>, show: bool, xs: Obj) -> R<Inl> {
     }
     let s = keywords::only_code(m, xs)?;
     let code = slean_parser::safe::doc_syntax::entries::get_verso_code(&s);
-    let stxs = parse_verso_code(m, parser_fn(c::given_instance_contents), &s)?;
+    let stxs = parse_verso_code(m, parser_fn(contents::given_instance_contents), &s)?;
     let stxs = even_args(&stxs);
     let st = ds::get_state(m);
     let mut lctx = st.lctx().clone();
@@ -1797,7 +1797,7 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
 
 /// `suggestGiven code`: `given` for the code `given` parses with a type or a value.
 pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
-    let stx = parse_verso_code(m, parser_fn(c::given_contents), code)?;
+    let stx = parse_verso_code(m, parser_fn(contents::given_contents), code)?;
     if lean_calls::init::prelude::is_missing(&at(&at(&stx, 1), 1))
         && lean_calls::init::prelude::is_missing(&at(&at(&stx, 2), 1))
     {
@@ -2778,7 +2778,7 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             return ds::throw_error(m, msg);
         }
     };
-    let atc = || parser_fn(c::assert_term_contents);
+    let atc = || parser_fn(contents::assert_term_contents);
     let lhs_stx = parse_verso_code(m, atc(), &lhs_code)?;
     let rhs_stx = parse_verso_code(m, atc(), &rhs_code)?;
     let ty_stx_q = match &ty_code_q {
@@ -2957,6 +2957,7 @@ pub fn lean_flag_hint(
     Ok(LOption::some(h))
 }
 
+pub mod contents;
 pub mod get_args;
 pub mod keywords;
 pub mod parsing;

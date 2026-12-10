@@ -263,3 +263,6 @@ _private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports = elab::doc_strin
 _private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM = elab::doc_string::builtin::scopes::imports_m
 Lean.Doc.instFromDocArgDocScope._private_1 = elab::doc_string::builtin::scopes::from_doc_arg_doc_scope
 Lean.Doc.instFromDocArgDocScope = elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope
+# pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenContents = elab::doc_string::builtin::contents::given_contents
+# pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenInstanceContents = elab::doc_string::builtin::contents::given_instance_contents
+# pending (docstring batch 7): _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents = elab::doc_string::builtin::contents::assert_term_contents

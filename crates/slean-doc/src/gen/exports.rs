@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eda70ae602ef407f
+//! ports.txt fingerprint: 3d6f0bc5b69f359f
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1249,6 +1249,19 @@ lean_obj::export! {
         boxed l_Lean_Doc_instFromDocArgDocScope___private__1___boxed;
     }
     global l_Lean_Doc_instFromDocArgDocScope = crate::elab::doc_string::builtin::scopes::inst_from_doc_arg_doc_scope;
+}
+
+lean_obj::export! {
+    pending lean_elab_docstring_builtin_pending;
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenContents" = crate::elab::doc_string::builtin::contents::given_contents {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.givenInstanceContents" = crate::elab::doc_string::builtin::contents::given_instance_contents {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenInstanceContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.assertTermContents" = crate::elab::doc_string::builtin::contents::assert_term_contents {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assertTermContents(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
 }
 
 lean_obj::export! {
