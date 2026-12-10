@@ -148,3 +148,29 @@ pub fn instantiate(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
     CACHE.set(Some(st.cache));
     r
 }
+
+/// The other entries of `src/Lean/Util/InstantiateLevelParams.lean`: the substitution is the same
+/// (the first parameter of that name, while both lists last), so each runs [`instantiate`].
+pub mod exports {
+    use super::*;
+    use lean_obj::LArray;
+
+    /// `e.instantiateLevelParamsNoCache ps us`: Lean's version only skips the cache of shared
+    /// nodes, which changes no result.
+    pub fn instantiate_level_params_no_cache(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
+        if ps.iter().next().is_none() || us.iter().next().is_none() {
+            return e;
+        }
+        instantiate(&e, ps, us)
+    }
+
+    /// `e.instantiateLevelParamsArray ps us`.
+    pub fn instantiate_level_params_array(e: &Expr, ps: LArray<Name>, us: LArray<Level>) -> Expr {
+        if ps.is_empty() || us.is_empty() {
+            return e.clone();
+        }
+        let ps = List::from_vec(ps.iter().cloned().collect());
+        let us = List::from_vec(us.iter().cloned().collect());
+        instantiate(e, ps, us)
+    }
+}
