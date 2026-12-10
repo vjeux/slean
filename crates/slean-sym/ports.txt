@@ -854,3 +854,13 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # Batch T (kernel-perf): Sym.Simp.Goal's simpGoal and simpGoalIgnoringNoProgress.
 # pending: Lean.Meta.Sym.simpGoal = simp::goal::entry_simp_goal
 # pending: Lean.Meta.Sym.simpGoalIgnoringNoProgress = simp::goal::entry_simp_goal_ignoring_no_progress
+# Batch T (kernel-perf): the Sym.Simp combinators that take a compiled simproc.
+# pending: Lean.Meta.Sym.Simp.simpLambda' = simp::lambda::entry_simp_lambda_prime
+# pending: Lean.Meta.Sym.Simp.simpArrowTelescope = simp::forall::entry_simp_arrow_telescope
+# pending: Lean.Meta.Sym.Simp.simpForall' = simp::forall::entry_simp_forall_prime
+# pending: Lean.Meta.Sym.Simp.simpHave = simp::have::entry_simp_have
+# pending: Lean.Meta.Sym.Simp.simpHaveAndZetaUnused = simp::have::entry_simp_have_and_zeta_unused
+# pending: Lean.Meta.Sym.Simp.simpLet' = simp::have::entry_simp_let_prime
+# pending: Lean.Meta.Sym.Simp.simpOverApplied = simp::app::entry_simp_over_applied
+# pending: Lean.Meta.Sym.Simp.propagateOverApplied = simp::app::entry_propagate_over_applied
+# pending: Lean.Meta.Sym.Simp.mkDischargerFromSimproc = simp::discharger::entry_mk_discharger_from_simproc

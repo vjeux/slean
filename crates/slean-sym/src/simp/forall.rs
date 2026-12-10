@@ -3,8 +3,8 @@
 //! for all binders at once, `mkForallCongrFor`), arrows and arrow telescopes (through `Arrow`,
 //! keeping proofs linear), and propositional domains of `∀` and `∃`.
 //!
-//! `simpArrowTelescope` and `simpForall'` take Lean closures and stay Lean's; their Rust
-//! versions take Rust closures. Safe code over lean-types handles, calling compiled Lean
+//! `simpArrowTelescope` and `simpForall'` take Rust closures; their compiled entries wrap the
+//! compiled ones they are given. Safe code over lean-types handles, calling compiled Lean
 //! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::abstract_s::{mk_forall_fvars_s, mk_lambda_fvars_s};
@@ -947,4 +947,34 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 /// `mkForallCongrFor xs` (the compiled signature's argument forms).
 pub fn entry_mk_forall_congr_for(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
     mk_forall_congr_for(m, &xs)
+}
+
+/// `simpArrowTelescope simpBody e` for a compiled `simpBody`.
+pub fn entry_simp_arrow_telescope(
+    d: &mut SimpM<'_>,
+    simp_body: lean_obj::Obj,
+    e: Expr,
+) -> Res<SResult> {
+    let c = simp_body;
+    simp_arrow_telescope(
+        d,
+        &mut |d, b| crate::simp::simp_m::call_simproc(d, &c, b),
+        &e,
+    )
+}
+
+/// `simpForall' simpArrow simpBody e` for compiled `simpArrow` and `simpBody`.
+pub fn entry_simp_forall_prime(
+    d: &mut SimpM<'_>,
+    simp_arrow: lean_obj::Obj,
+    simp_body: lean_obj::Obj,
+    e: Expr,
+) -> Res<SResult> {
+    let (a, b) = (simp_arrow, simp_body);
+    simp_forall_prime(
+        d,
+        &mut |d, x| crate::simp::simp_m::call_simproc(d, &a, x),
+        &mut |d, x| crate::simp::simp_m::call_simproc(d, &b, x),
+        &e,
+    )
 }
