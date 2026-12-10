@@ -16,10 +16,10 @@ slean ports Lean's whole implementation to Rust, module by module and faithfully
 - **Switching**: `SLEAN_RUST=<modules|all|none>` picks the ports in use (default all); a disabled port forwards every entry point, initializers included, to the renamed original. `slean --slean-ported` prints one JSON line per module of Lean's implementation.
 - **Checking** (results only): `SLEAN_RUST_CHECK=<modules|all>` runs the port and then the original at each call of those modules' entry points, compares the results structurally (whatever their sharing), logs each mismatch as a JSON line to `SLEAN_RUST_CHECK_LOG=<file>` and keeps the original's result, so the output never changes. `SLEAN_RUST_CHECK_SHARING=1` and `SLEAN_CHECK_HEARTBEATS=1` add sharing and heartbeat comparisons (debugging aids). The C++ ports' `SLEAN_CROSSCHECK=1` aborts at the first mismatch.
 - **Derived instances.** Instances that `deriving` generates (`ToJson`/`FromJson`, `BEq`, `Hashable`, `Ord`, `Repr`, `Inhabited`, `DecidableEq` and the like, such as `Lean.Lsp.instToJsonLocation.toJson`) stay compiled until the port's last phase. Don't hand-port them: they carry no performance and their callers reach them through the compiled originals.
-- **Ports that cost instructions.** When batch-check or `cargo xtask perf --rust-bisect` shows a port costing more than 2% on a lean-bench program, its owner fixes it within about 30 minutes or switches its entries to `# pending` (off), keeping the code, with a comment giving the cost, and adds a perf/OPPORTUNITIES.md row. It comes back on in its subsystem's optimization pass, or once its callers are Rust if the cost is calls from compiled code.
+- **Ports that cost instructions.** When batch-check or `cargo xtask perf --rust-bisect` shows a port costing more than 2% on a lean-bench program, its owner switches its entries to `# pending` (off) at once, keeping the code, with a comment giving the cost, and adds a perf/OPPORTUNITIES.md row; no fix is attempted then (vjeux, Dec 9: "Please focus the throughput"). It comes back on in its subsystem's optimization pass, or once its callers are Rust if the cost is calls from compiled code.
 - **Function hooks.** Inside a large module not yet ported, a hot function can be replaced alone through a lean-patches/ patch that makes its body call an `@[extern]` hook whose C default calls the Lean original; the hook honors its module's switch and goes away when the whole module is ported.
 - **Testing a port.** Callers often inline or specialize a module's functions, so most real calls never reach its entry points: reach one through a compiled Lean function that calls it without specializing it, and write a differential test only where Lean's tests don't reach the code. Deliberately broken ports (positive controls) are for new kinds of checks or harnesses, not for each port (spec 004 DEC-3).
-- **Checks and gate** (spec 004 FR1–FR3). Commit and push as often as you like with `cargo xtask push` (its pre-push builds, formats and runs the spec and unsafe checks). New ports stay switched off (`# pending` in ports.txt) until their batch, thousands of Lean lines, passes the landing gate once: the workspace build and Lean's tests in plain mode (`cargo xtask oracle lean-tests --landing-gate`). Check mode is a debugging tool (`--gate-check`), not part of the gate. lean-bench, Mathlib, the memory checks and ASan run after landing on the oracle (`cargo xtask batch-check`), and a batch they flag is fixed forward or switched off by its owner. Each landing appends a porting/batches.tsv row.
+- **Checks and gate** (spec 004 FR1–FR3). Commit and push as often as you like with `cargo xtask push` (its pre-push builds, formats and runs the spec and unsafe checks). New ports stay switched off (`# pending` in ports.txt) until their batch, 2,000+ Lean lines or about three hours of writing, passes the landing gate once: the workspace build and Lean's tests in plain mode (`cargo xtask oracle lean-tests --landing-gate`). Check mode is a debugging tool (`--gate-check`), not part of the gate. lean-bench, Mathlib, the memory checks and ASan run after landing on the oracle (`cargo xtask batch-check`), and a batch they flag is fixed forward or switched off by its owner. Each landing appends a porting/batches.tsv row.
 - **Old-style ports** (the first attempt, Dec 8: written against Lean's generated C, allocation for allocation). Each stays green and is rewritten in the new style by its owner when its subsystem comes up; its file is deleted then. Until then it counts as tier 1 (SAFETY.md), with a deadline: rewritten on lean-types, or deleted, by Dec 11 (the end of SAFETY.md's migration days). slean-core/src/legacy (olean/db): Lean.AuxRecursor, DeprecatedModule, HeadIndex, Hygiene, InternalExceptionId, LoadDynlib, Modifiers, OriginalConstKind, PrivateName, ProjFns, Runtime, ToLevel. slean-olean-abi (olean/db): Lean.Environment (partial). slean-elab/src/legacy (frontend): Lean.Elab.RecAppSyntax. slean-meta (elaborator core): Lean.Meta.DiscrTree.Basic, Main and Types, Lean.Util.InstantiateLevelParams. slean-grind (kernel): Lean.Meta.Tactic.Grind.AC.Seq, AC.ToExpr, AC.VarRename, Arith.Cutsat.VarRename, Arith.Linear.ToExpr, Arith.Linear.VarRename, Arith.Types, Arith.Util, CastLike, CheckResult, EMatchTheoremPtr, SynthInstance, Theorems, VarRename. slean-lake (build): Lake.Build.Key, Build.Trace, Config.Defaults, Config.Kinds, Config.Lang, Util.Casing, Util.Date, Util.Error, Util.Exit, Util.FilePath, Util.Name, Util.NativeLib, Util.Opaque, Util.String. Their framework, slean-leanobj's allocation-exact helpers (`compiled`'s cell reuse, `statics`' closed-term layouts, `module_init!`'s aliases), goes when its last user is rewritten. Kept for good: the swap and check machinery (`port`, `entry!`, `module_init!`, re-exported by lean-abi), `port-sigs`, `port-skeleton` and `decl-sigs`, the panic hook, the interface tools (`interfaces`, `downstream-api`).
 - **`Init` and `Std`**: their declarations stay Lean, as the library everything is proved against. The executable code of their hot functions moves to Rust by the same symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle.
 
@@ -91,16 +91,16 @@ Who ports what ([PLAN.md](PLAN.md), "The Rust port"), by module prefix (`OWNERS`
 | tactics | 163 | 20093 |
 | elaborator core | 120 | 19975 |
 | kernel | 153 | 19688 |
-| IR | 87 | 14434 |
 | runtime | 73 | 13557 |
 | build | 79 | 12036 |
+| IR | 79 | 11655 |
 | server | 55 | 10942 |
 | kernel perf | 97 | 10751 |
 | lake-config | 87 | 7787 |
+| compiler-ir | 42 | 7043 |
 | tactic-do | 48 | 5405 |
 | meta-match | 31 | 4688 |
 | docstring | 12 | 4532 |
-| compiler-ir | 34 | 4264 |
 | grind-elab | 38 | 4254 |
 | elab-decl | 6 | 3789 |
 | elab-do | 20 | 3544 |
@@ -130,7 +130,7 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `Lean/Elab/Tactic/Omega` | 5 | 1901 | 1158 | 110 | 43–148 | tactics |
 | `Lean/ParserCompiler` | 2 | 225 | 166 | 110 | 105–110 | runtime |
 | `Lean/PrettyPrinter` | 14 | 5273 | 3548 | 111 | 77–124 | runtime |
-| `Lean/Compiler/LCNF/*.lean` | 71 | 18440 | 12579 | 112 | 77–127 | IR |
+| `Lean/Compiler/LCNF/*.lean` | 71 | 18440 | 12579 | 112 | 77–127 | IR 9800, compiler-ir 2779 |
 | `Lean/Meta/Match` | 19 | 3789 | 2586 | 114 | 82–135 | meta-match |
 | `Lean/Meta/Tactic/*.lean` | 47 | 9701 | 6079 | 114 | 82–175 | tactics 4866, tactic-meta 1213 |
 | `Lean/Parser` | 18 | 8125 | 4505 | 114 | 94–123 | runtime |
