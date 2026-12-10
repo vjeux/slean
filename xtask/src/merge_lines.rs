@@ -217,18 +217,29 @@ pub fn dedupe(path: &str, text: &str, times: &[u64]) -> (String, Dedupe) {
     (out, report)
 }
 
-/// Each line's last change in `git blame` (unix seconds), for [`dedupe`].
-fn blame_times(root: &Path, file: &str) -> Vec<u64> {
+/// Each line's last change in `git blame` (its author time, unix seconds: a rebase rewrites the
+/// committer time, not the author's), for [`dedupe`]: run in the file's own
+/// directory, so the blame is of the checkout the file is in.
+fn blame_times(_root: &Path, file: &str) -> Vec<u64> {
+    let p = Path::new(file);
+    let dir = p
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
     let Ok(o) = std::process::Command::new("git")
-        .args(["blame", "--line-porcelain", "--", file])
-        .current_dir(root)
+        .args(["blame", "--line-porcelain", "--", &name])
+        .current_dir(dir)
         .output()
     else {
         return vec![];
     };
     String::from_utf8_lossy(&o.stdout)
         .lines()
-        .filter_map(|l| l.strip_prefix("committer-time "))
+        .filter_map(|l| l.strip_prefix("author-time "))
         .filter_map(|t| t.trim().parse().ok())
         .collect()
 }
