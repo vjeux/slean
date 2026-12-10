@@ -237,8 +237,70 @@ pub fn is_type_correct(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     }
 }
 
+/// `throwAppTypeMismatch f a`. The argument is "last" only when it also appears among `f`'s
+/// arguments, so the wording cannot mislead. The message explains the mismatch with
+/// mkHasTypeButIsExpectedMsg when `f`'s domain and `a`'s type can be computed, and otherwise
+/// shows the application with explicit arguments.
+pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<T> {
+    use crate::basic::MetaOps as _;
+    use lean_types::lean::expr::BinderInfo;
+    let is_last = lc::expr::get_app_args(f.clone()).iter().any(|x| x == a);
+    let arg_desc = if is_last {
+        slean_core::m!("last", lc::message::indent_expr(a.clone()), "\nargument ")
+    } else {
+        slean_core::m!("argument", lc::message::indent_expr(a.clone()), "\n")
+    };
+    let e = Expr::app(f.clone(), a.clone());
+    let arg_desc2 = arg_desc.clone();
+    let e2 = e.clone();
+    let msg = lean_obj::except::try_catch(
+        m,
+        |m| {
+            let (expected_type, binfo) = get_function_domain(m, f)?;
+            let e = if binfo != BinderInfo::Default {
+                lc::expr::set_app_pp_explicit(e.clone())
+            } else {
+                e.clone()
+            };
+            let a_type = m.infer_type(a.clone())?;
+            let trailing =
+                slean_core::m!("in the application", lc::message::indent_expr(e.clone()));
+            let has_type_but_is_expected = lc::meta::check::mk_has_type_but_is_expected_msg(
+                m,
+                a_type,
+                expected_type,
+                lean_types::Option::from_option(Some(trailing)),
+                &lean_obj::LArray::from_vec(vec![e]),
+            )?;
+            Ok(slean_core::m!(
+                "Application type mismatch: The ",
+                arg_desc.clone(),
+                has_type_but_is_expected
+            ))
+        },
+        |_, _| {
+            let e = lc::expr::set_app_pp_explicit(e2);
+            Ok(slean_core::m!(
+                "Application type mismatch: The ",
+                arg_desc2,
+                "is not of the expected type in the application",
+                lc::message::indent_expr(e)
+            ))
+        },
+    )?;
+    crate::imports::throw_error_meta(m, msg)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn throw_app_type_mismatch(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        a: Expr,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::throw_app_type_mismatch(m, &f, &a)
+    }
 
     pub fn ensure_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
         super::ensure_type(m, &e)

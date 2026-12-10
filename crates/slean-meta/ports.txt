@@ -896,3 +896,4 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): Lean.Meta.eqnAffectingOptions = closed_terms::eqn_affecting_options
 # pending (batch off until the landing gate): Lean.Meta.mkInjectiveTheoremNameFor = injective::exports::mk_injective_theorem_name_for
 # pending (batch off until the landing gate): Lean.Meta.mkInjectiveEqTheoremNameFor = injective::exports::mk_injective_eq_theorem_name_for
+# pending (batch off until the landing gate): Lean.Meta.throwAppTypeMismatch = check::exports::throw_app_type_mismatch
