@@ -421,6 +421,147 @@ pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResu
     Ok(false)
 }
 
+lean_obj::import! {
+    /// `Lean.Core.CoreM.toIO x ctx s` (Lean.CoreM's, compiled): `x` run with the context's
+    /// heartbeats started now and its option-derived fields made consistent; the result and the
+    /// final state, an exception as a user error.
+    fn core_m_to_io(
+        x: lean_obj::Obj,
+        ctx: lean_obj::Obj,
+        s: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
+        "l_Lean_Core_CoreM_toIO___redArg";
+}
+
+/// `PPContext.runCoreM ppCtx x`: `Prod.fst <$> x.toIO ctx s`, the context's options, namespace
+/// and open declarations the pretty-printing context's (file `<PrettyPrinter>`, the default file
+/// map, every other field its default), the state its environment with the name generator prefix
+/// `_pp_uniq`.
+pub fn pp_context_run_core_m(
+    pp: &lean_types::lean::data::pp_context::PPContext,
+    x: lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::core_m::{
+        CacheApi as _, ColdApi as _, ContextApi as _, DeclNameGeneratorApi as _,
+        RecordedDepsApi as _, StateApi as _,
+    };
+    use lean_types::lean::data::pp_context::PPContextApi as _;
+    let opts = pp.opts().clone();
+    let (rec_name, rec_default) = slean_core::rt::imports::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&opts, &rec_name, rec_default);
+    let inherited: lean_types::lean_std::data::hash_set::basic::HashSet<Name> =
+        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >(lean_types::init::system::st::Ref::cast_ref(
+            lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
+        )));
+    let cold = lean_types::lean::core_m::Cold::mk(
+        lean_obj::LString::new("<PrettyPrinter>"),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
+        opts.clone(),
+        lean_obj::Nat::small(max_rec_depth),
+        pp.curr_namespace().clone(),
+        pp.open_decls().clone(),
+        lean_obj::Nat::small(0),
+        lean_calls::lean::core_m::get_max_heartbeats(&opts),
+        Name::anonymous(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        lean_types::Option::none(),
+        inherited,
+    );
+    let ctx = lean_types::lean::core_m::Context::mk(
+        cold,
+        lean_obj::Nat::small(0),
+        lean_types::init::prelude::Syntax::missing(),
+        lean_calls::lean::core_m::of_options(&opts),
+        false,
+        false,
+    );
+    let empty_cache_map =
+        || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+    let st = lean_types::lean::core_m::State::mk(
+        pp.env().clone(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&lean_obj::Nat::small(1)),
+        lean_types::init::meta_types::NameGenerator::mk(
+            Name::str(Name::anonymous(), lean_obj::LString::new("_pp_uniq")),
+            lean_obj::Nat::small(1),
+        ),
+        lean_types::lean::core_m::DeclNameGenerator::mk(
+            Name::anonymous(),
+            lean_obj::Nat::small(1),
+            lean_types::List::nil(),
+        ),
+        <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
+        lean_types::lean::core_m::RecordedDeps::mk(
+            lean_obj::LArray::new(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+            lean_obj::LArray::new(),
+            lean_obj::Nat::small(0),
+            lean_obj::Nat::small(0),
+            lean_obj::Nat::small(0),
+        ),
+        lean_calls::lean::message::EMPTY.get().clone(),
+        <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
+            true,
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        lean_obj::LArray::new(),
+    );
+    let r = core_m_to_io(x, ctx.into_obj(), st.into_obj())?;
+    // `(a, s)`: the result.
+    Ok(
+        lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(&r)
+            .fst()
+            .clone(),
+    )
+}
+
+/// `PPContext.runMetaM ppCtx x`: `x.run' { lctx := ppCtx.lctx } { mctx := ppCtx.mctx }` run by
+/// `PPContext.runCoreM` (`{ lctx }` and `{ mctx }` are the Inhabited defaults with that field).
+pub fn pp_context_run_meta_m(
+    pp: &lean_types::lean::data::pp_context::PPContext,
+    x: lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::data::pp_context::PPContextApi as _;
+    use lean_types::lean::meta::basic::{ContextApi as _, StateApi as _};
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone()
+        .with_lctx(pp.lctx().clone());
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone()
+        .with_mctx(pp.mctx().clone());
+    let core_x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        0,
+        move |core, _| {
+            let (r, _) = lean_obj::monad::Layer::run(&ctx, st.clone(), core.reborrow(), |m| {
+                lean_obj::closure::Closure::cast_ref(&x).call(m, vec![])
+            });
+            r
+        },
+    );
+    use lean_obj::Value as _;
+    pp_context_run_core_m(pp, core_x.into_obj())
+}
+
 /// `MessageData.ofLazyM f es`: `MessageData.lazy` over Lean's three lambdas, built as the
 /// compiled code builds them (`pap`s of the lambdas' boxed forms, which are this module's
 /// entries): the message runs `f` in the pretty-printing context, `es` decides
@@ -451,8 +592,8 @@ pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj 
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     let ppctx = lean_types::lean::data::pp_context::PPContext::from_obj(ppctx);
-    match lean_calls::lean::meta::basic::run_meta_m::<MessageData>(ppctx, f) {
-        Ok(msg) => msg.into_obj(),
+    match pp_context_run_meta_m(&ppctx, f) {
+        Ok(msg) => msg,
         Err(ex) => {
             let s = lean_calls::init::system::io_error::to_string(ex);
             let msg = MessageData::compose(
@@ -494,6 +635,19 @@ pub fn of_lazy_m_lam_2(_unit: lean_obj::Obj) -> lean_obj::Obj {
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn pp_context_run_core_m(
+        pp: lean_types::lean::data::pp_context::PPContext,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        super::pp_context_run_core_m(&pp, x)
+    }
+    pub fn pp_context_run_meta_m(
+        pp: lean_types::lean::data::pp_context::PPContext,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+        super::pp_context_run_meta_m(&pp, x)
+    }
 
     pub fn message_data_of_lazy_m(
         f: lean_obj::Obj,

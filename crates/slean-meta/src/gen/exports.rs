@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: abe28306bbc465c8
+//! ports.txt fingerprint: d23f07bba8ae4bfc
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6118,6 +6118,16 @@ lean_obj::export! {
     port "Lean.MessageData.ofLazyM._lam_2" = crate::basic_misc::exports::of_lazy_m_lam_2 {
         fn l_Lean_MessageData_ofLazyM___lam__2(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_MessageData_ofLazyM___lam__2___boxed;
+    }
+    port "Lean.PPContext.runCoreM" = crate::basic_misc::exports::pp_context_run_core_m {
+        fn l_Lean_PPContext_runCoreM(x0: _ O, x1: lean_types::lean::data::pp_context::PPContext, x2: lean_obj::Obj, x3: void) -> eio lean_obj::Obj;
+        boxed l_Lean_PPContext_runCoreM___boxed;
+        red_arg l_Lean_PPContext_runCoreM___redArg(x1, x2, void) boxed l_Lean_PPContext_runCoreM___redArg___boxed;
+    }
+    port "Lean.PPContext.runMetaM" = crate::basic_misc::exports::pp_context_run_meta_m {
+        fn l_Lean_PPContext_runMetaM(x0: _ O, x1: lean_types::lean::data::pp_context::PPContext, x2: lean_obj::Obj, x3: void) -> eio lean_obj::Obj;
+        boxed l_Lean_PPContext_runMetaM___boxed;
+        red_arg l_Lean_PPContext_runMetaM___redArg(x1, x2, void) boxed l_Lean_PPContext_runMetaM___redArg___boxed;
     }
 }
 

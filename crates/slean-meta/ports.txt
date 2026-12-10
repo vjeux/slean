@@ -950,3 +950,5 @@ Lean.Meta.Closure.mkForall = closure::exports::mk_forall_e
 # pending (batch off until the landing gate): Lean.MessageData.ofLazyM._lam_0 = basic_misc::exports::of_lazy_m_lam_0
 # pending (batch off until the landing gate): Lean.MessageData.ofLazyM._lam_1 = basic_misc::exports::of_lazy_m_lam_1
 # pending (batch off until the landing gate): Lean.MessageData.ofLazyM._lam_2 = basic_misc::exports::of_lazy_m_lam_2
+# pending (batch off until the landing gate): Lean.PPContext.runCoreM = basic_misc::exports::pp_context_run_core_m
+# pending (batch off until the landing gate): Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
