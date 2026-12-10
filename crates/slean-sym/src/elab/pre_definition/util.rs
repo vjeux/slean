@@ -182,3 +182,25 @@ pub(crate) fn fvar_state_contains(
         .iter()
         .any(|x| lean_calls::init::prelude::name_beq(x.name(), id.name()))
 }
+
+/// A `FVarId → Bool` closure: whether the variable is one of `ids` (negated when `negate`), the
+/// ids captured as a Lean array (spec 003 FR13).
+pub(crate) fn fvar_set_pred(
+    ids: Vec<lean_types::lean::expr::FVarId>,
+    negate: bool,
+) -> lean_obj::closure::Closure {
+    use lean_obj::Value;
+    use lean_types::lean::expr::{FVarId, FVarIdApi};
+    lean_obj::closure::Closure::from_fn_with(
+        vec![lean_obj::LArray::from_vec(ids).into_obj()],
+        1,
+        move |caps, args| {
+            let ids = lean_obj::LArray::<FVarId>::cast_ref(&caps[0]);
+            let id = FVarId::cast_ref(&args[0]);
+            let hit = ids
+                .iter()
+                .any(|f| lean_calls::init::prelude::name_beq(f.name(), id.name()));
+            lean_types::Boxed::new(hit != negate).into_obj()
+        },
+    )
+}

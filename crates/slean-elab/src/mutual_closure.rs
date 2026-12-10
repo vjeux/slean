@@ -8,7 +8,6 @@
 
 use crate::port_util::R;
 use lean_containers::name::quick_cmp;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::mutual_def::{
@@ -688,7 +687,7 @@ pub fn replacement_apply(r: lean_obj::Obj, e: &Expr) -> Expr {
     if r.size() == 1 && !is_applicable_r(&r, e) {
         return e.clone();
     }
-    let f = Closure::from_fn(1, move |args| {
+    let (f, _scope_f) = crate::scoped::scoped_fn(1, move |args| {
         let x = Expr::from_obj(args.into_iter().next().expect("a subterm"));
         match x.view() {
             ExprView::Fvar { fvar_id } => match r.get(fvar_cmp, fvar_id) {

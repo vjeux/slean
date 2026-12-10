@@ -1115,11 +1115,30 @@ pub fn entry_mk_brec_on_const(
     let infos: Vec<RecArgInfo> = rec_arg_infos.iter().cloned().collect();
     let mots: Vec<Expr> = motives.iter().cloned().collect();
     let k = mk_brec_on_const(m, &infos, positions, &mots, is_ind_pred)?;
-    Ok(lean_obj::closure::Closure::from_fn(1, move |args| {
-        let n = Nat::from_obj(args[0].clone());
-        k.get(&n).into_obj()
-    })
-    .into_obj())
+    // its Lean values as the closure's captures (spec 003 FR13)
+    let univ = match &k.brec_on_univ {
+        Some(u) => lean_types::Option::some(u.clone()),
+        None => lean_types::Option::none(),
+    };
+    let captures = vec![
+        k.info0.clone().into_obj(),
+        univ.into_obj(),
+        LArray::from_vec(k.packed_motives.clone()).into_obj(),
+    ];
+    Ok(
+        lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+            let k = BRecOnConst {
+                info0: RecArgInfo::cast_ref(&caps[0]).clone(),
+                brec_on_univ: lean_types::Option::<Level>::cast_ref(&caps[1])
+                    .get()
+                    .cloned(),
+                packed_motives: LArray::<Expr>::cast_ref(&caps[2]).iter().cloned().collect(),
+            };
+            let n = Nat::from_obj(args[0].clone());
+            k.get(&n).into_obj()
+        })
+        .into_obj(),
+    )
 }
 
 /// `inferBRecOnFTypes recArgInfos positions brecOnConst`.

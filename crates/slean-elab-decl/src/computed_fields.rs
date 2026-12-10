@@ -3,7 +3,6 @@
 //! Stays compiled: the `computed_field` attribute's registration (an initializer).
 
 use crate::util::*;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstructorValApi;
@@ -130,12 +129,15 @@ pub fn get_computed_field_value(
         None => lean_calls::lean::meta::whnf::unfold_definition(m, val)?,
     };
     let ct = ctor_term.clone();
-    let pred = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, move |_, args| {
-        let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
-        Ok(Obj::boxed(
-            lean_calls::lean::util::find_expr::occurs(ct.clone(), &e) as usize,
-        ))
-    });
+    let (pred, _scope_pred) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::MetaFamily>(
+        1,
+        move |_, args| {
+            let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
+            Ok(Obj::boxed(
+                lean_calls::lean::util::find_expr::occurs(ct.clone(), &e) as usize,
+            ))
+        },
+    );
     let val = lean_calls::lean::elab::computed_fields::whnf_head_pred_at_get_computed_field_value(
         m,
         pred.into_obj(),

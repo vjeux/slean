@@ -7,7 +7,6 @@
 use crate::options::name_of;
 use crate::term::term_elab_m as tem;
 use lean_calls::lean::message::string_to_message_data;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::arg::{Arg, ArgApi};
@@ -27,14 +26,15 @@ fn text(s: &str) -> MessageData {
 
 static ELAB_BINOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "binop"]));
 
-/// A `TermElabM` action from a Rust closure, for the combinators that take one.
-fn action(f: impl FnOnce(&mut TermM<'_>) -> Result<Obj> + 'static) -> Obj {
-    let f = std::cell::RefCell::new(Some(f));
-    Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
-        let f = f.borrow_mut().take().expect("a TermElabM action runs once");
+/// A `TermElabM` action from a Rust closure, for the combinators that take one and run it before
+/// they return (a scoped closure, spec 003 FR13: valid while the guard lives).
+fn action(
+    f: impl FnOnce(&mut TermM<'_>) -> Result<Obj> + 'static,
+) -> (Obj, crate::scoped::ScopeGuard) {
+    let (c, g) = crate::scoped::scoped_monadic_fn_once::<TermFamily>(0, move |m, _args| {
         f(m).map_err(|e| e.into_obj())
-    })
-    .into_obj()
+    });
+    (c.into_obj(), g)
 }
 
 /// `isUnknown e`: a metavariable, possibly applied, under `let`s or metadata.
@@ -105,7 +105,7 @@ pub fn to_expr_core(m: &mut TermM<'_>, t: Tree) -> Result<Expr> {
             let lazy = kind == BinOpKind::Lazy;
             let r2 = r.clone();
             tem::with_ref(m, &r, move |m| {
-                let x = action(move |m| {
+                let (x, _scope_x) = action(move |m| {
                     let l = to_expr_core(m, lhs)?;
                     let rr = to_expr_core(m, rhs)?;
                     Ok(mk_bin_op(m, lazy, f, l, rr)?.into_obj())
@@ -126,7 +126,7 @@ pub fn to_expr_core(m: &mut TermM<'_>, t: Tree) -> Result<Expr> {
             let (r, f, arg) = (r#ref.clone(), f.clone(), arg.clone());
             let r2 = r.clone();
             tem::with_ref(m, &r, move |m| {
-                let x = action(move |m| {
+                let (x, _scope_x) = action(move |m| {
                     let a = to_expr_core(m, arg)?;
                     Ok(mk_un_op(m, f, a)?.into_obj())
                 });
@@ -157,8 +157,9 @@ pub fn to_expr_core(m: &mut TermM<'_>, t: Tree) -> Result<Expr> {
             let s1 = stx.clone();
             tem::with_ref(m, &s1, move |m| {
                 let (sa, sb) = (stx.clone(), stx2.clone());
-                let x = action(move |m| {
-                    let inner = action(move |m| Ok(to_expr_core(m, nested)?.into_obj()));
+                let (x, _scope_x) = action(move |m| {
+                    let (inner, _scope_inner) =
+                        action(move |m| Ok(to_expr_core(m, nested)?.into_obj()));
                     lean_calls::lean::elab::extra::with_macro_expansion_at_to_expr_core(
                         m, sa, sb, inner,
                     )
@@ -425,7 +426,7 @@ pub fn apply_coe_go(
             let s1 = stx.clone();
             tem::with_ref(m, &s1, move |m| {
                 let (sa, sb, n2) = (stx.clone(), stx2.clone(), name.clone());
-                let x = action(move |m| {
+                let (x, _scope_x) = action(move |m| {
                     let nested = apply_coe_go(m, max_type, nested, f_q, lhs, is_pred)?;
                     Ok(Tree::macro_expansion(n2, sa, sb, nested).into_obj())
                 });
@@ -607,7 +608,7 @@ fn bool_const() -> Expr {
 /// outer metavariables.
 fn is_prop_at_new_depth(m: &mut TermM<'_>, t: Expr) -> Result<bool> {
     use lean_types::lean::level::{Level, LevelApi};
-    let k = action(move |m| {
+    let (k, _scope_k) = action(move |m| {
         let b = lean_calls::lean::meta::basic::is_expr_def_eq(
             m.inner_mut(),
             t,
@@ -661,7 +662,7 @@ pub fn elab_bin_rel_core(
             .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
     };
     let (lhs_stx, rhs_stx) = (arg(2), arg(3));
-    let k = action(move |m| {
+    let (k, _scope_k) = action(move |m| {
         let lhs = {
             let l = lhs_stx.clone();
             tem::with_ref(m, &lhs_stx, move |m| to_tree(m, l))?
@@ -746,17 +747,18 @@ pub fn elab_bin_rel_no_prop(
     elab_bin_rel_core(m, true, stx, expected_type_q)
 }
 
-/// A `MacroM` action from a Rust function of its context and state.
+/// A `MacroM` action from a Rust function of its context and state, run before the callee returns
+/// (a scoped closure, spec 003 FR13: valid while the guard lives).
 fn macro_action(
     f: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> Obj + 'static,
-) -> Obj {
-    Closure::from_fn(2, move |args| {
+) -> (Obj, crate::scoped::ScopeGuard) {
+    let (c, g) = crate::scoped::scoped_fn(2, move |args| {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
         f(&ctx, st)
-    })
-    .into_obj()
+    });
+    (c.into_obj(), g)
 }
 
 /// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
@@ -835,7 +837,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
         use lean_types::lean::core_m::StateApi as _;
         let env = m.inner().inner().with_state(|st| st.env().clone());
         let s3 = s2.clone();
-        let expand = macro_action(move |ctx, st| {
+        let (expand, _scope_expand) = macro_action(move |ctx, st| {
             lean_calls::lean::elab::util::expand_macro_impl_q(env.clone(), s3.clone(), ctx, st)
                 .into_obj()
         });
@@ -848,7 +850,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
         use lean_types::ProdApi;
         let (macro_name, s_q) = (p.fst().clone(), p.snd().clone());
         // `liftExcept s?`
-        let lift = macro_action(move |_ctx, st| {
+        let (lift, _scope_lift) = macro_action(move |_ctx, st| {
             use lean_types::init::prelude::{Result as EResult, ResultApi as EResultApi};
             match lean_types::init::prelude::Except::<Obj, Syntax>::from_obj(s_q.clone()).view() {
                 lean_types::init::prelude::ExceptView::Error { a0 } => {
@@ -873,7 +875,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
             lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, lift)?,
         );
         let (s4, sp2) = (s2.clone(), s_prime.clone());
-        let k = action(move |m| {
+        let (k, _scope_k) = action(move |m| {
             let nested = to_tree_go(m, sp2.clone())?;
             Ok(
                 Tree::macro_expansion(macro_name.clone(), s4.clone(), sp2.clone(), nested)
@@ -1028,23 +1030,23 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
                 return Ok(());
             };
             let (mx, ty2) = (max.clone(), ty.clone());
-            let check =
-                Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
-                    use lean_types::lean::meta::basic::{ConfigApi, ContextApi as MetaContextApi};
-                    let ctx = mm.ctx().clone();
-                    let cfg =
-                        lean_calls::lean::meta::basic::config(&ctx).with_is_def_eq_stuck_ex(true);
-                    let ctx = MetaContextApi::with_keyed_config(
-                        ctx,
-                        lean_calls::lean::meta::basic::to_config_with_key(cfg),
-                    );
-                    let (a, b) = (mx.clone(), ty2.clone());
-                    mm.with_ctx(&ctx, move |mm| {
-                        lean_calls::lean::meta::basic::is_def_eq_guarded(mm, a, b)
-                    })
-                    .map(|v| lean_types::Boxed::new(v).into_obj())
-                    .map_err(|e| e.into_obj())
-                });
+            let (check, _scope_check) = crate::scoped::scoped_monadic_fn::<
+                lean_types::monad::MetaFamily,
+            >(0, move |mm, _| {
+                use lean_types::lean::meta::basic::{ConfigApi, ContextApi as MetaContextApi};
+                let ctx = mm.ctx().clone();
+                let cfg = lean_calls::lean::meta::basic::config(&ctx).with_is_def_eq_stuck_ex(true);
+                let ctx = MetaContextApi::with_keyed_config(
+                    ctx,
+                    lean_calls::lean::meta::basic::to_config_with_key(cfg),
+                );
+                let (a, b) = (mx.clone(), ty2.clone());
+                mm.with_ctx(&ctx, move |mm| {
+                    lean_calls::lean::meta::basic::is_def_eq_guarded(mm, a, b)
+                })
+                .map(|v| lean_types::Boxed::new(v).into_obj())
+                .map_err(|e| e.into_obj())
+            });
             let same = lean_calls::lean::meta::basic::with_new_m_ctx_depth_imp::<
                 lean_types::Boxed<bool>,
             >(m.inner_mut(), false, check.into_obj())?

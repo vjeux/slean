@@ -465,35 +465,35 @@ pub fn mk_base_name_with_suffix_prime(
     ty: lean_types::init::prelude::Syntax,
 ) -> Result<Name> {
     use lean_obj::Value;
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::monad::TermFamily;
     let (pre2, ty2) = (pre.clone(), ty.clone());
     let attempt = (|| -> Result<Name> {
-        let body = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+        let (body, _scope_body) = crate::scoped::scoped_monadic_fn::<TermFamily>(0, move |m, _| {
             let (pre3, ty3) = (pre2.clone(), ty2.clone());
-            let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
-                let binds = lean_obj::LArray::<Expr>::from_obj(
-                    args.into_iter().next().expect("the binders"),
-                );
-                let ctx = m.ctx().clone().with_err_to_sorry(false);
-                let (pre4, ty4) = (pre3.clone(), ty3.clone());
-                m.with_ctx(&ctx, move |m| {
-                    let t = lean_calls::lean::elab::term::term_elab_m::elab_type(m, ty4)?;
-                    let fty = lean_calls::lean::meta::basic::mk_forall_f_vars(
-                        m.inner_mut(),
-                        &binds,
-                        t,
-                        false,
-                        true,
-                        true,
-                        lean_types::lean::expr::BinderInfo::Implicit as u8,
-                    )?;
-                    mk_base_name_with_suffix(m.inner_mut(), pre4, fty)
-                })
-                .map(|n| n.into_obj())
-                .map_err(|e| e.into_obj())
-            });
+            let (k, _scope_k) =
+                crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
+                    let binds = lean_obj::LArray::<Expr>::from_obj(
+                        args.into_iter().next().expect("the binders"),
+                    );
+                    let ctx = m.ctx().clone().with_err_to_sorry(false);
+                    let (pre4, ty4) = (pre3.clone(), ty3.clone());
+                    m.with_ctx(&ctx, move |m| {
+                        let t = lean_calls::lean::elab::term::term_elab_m::elab_type(m, ty4)?;
+                        let fty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                            m.inner_mut(),
+                            &binds,
+                            t,
+                            false,
+                            true,
+                            true,
+                            lean_types::lean::expr::BinderInfo::Implicit as u8,
+                        )?;
+                        mk_base_name_with_suffix(m.inner_mut(), pre4, fty)
+                    })
+                    .map(|n| n.into_obj())
+                    .map_err(|e| e.into_obj())
+                });
             lean_calls::lean::elab::binders::elab_binders::<Name>(m, binders.clone(), k.into_obj())
                 .map(|n| n.into_obj())
                 .map_err(|e| e.into_obj())
@@ -515,7 +515,7 @@ pub fn mk_base_name_with_suffix_prime(
             lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?
         }
     };
-    let action = Closure::from_fn(2, move |args| {
+    let (action, _scope_action) = crate::scoped::scoped_fn(2, move |args| {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
@@ -533,13 +533,13 @@ pub fn mk_instance_name(
     ty: lean_types::init::prelude::Syntax,
 ) -> Result<Name> {
     use lean_obj::Value;
-    use lean_obj::closure::Closure;
     let saved = m.with_state(|s| s.clone());
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _vars| {
-        mk_base_name_with_suffix_prime(m, LString::new("inst"), binders.clone(), ty.clone())
-            .map(|n| n.into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _vars| {
+            mk_base_name_with_suffix_prime(m, LString::new("inst"), binders.clone(), ty.clone())
+                .map(|n| n.into_obj())
+                .map_err(|e| e.into_obj())
+        });
     let r = lean_calls::lean::elab::command::run_term_elab_m::<Name>(m, k.into_obj());
     m.state().set(saved);
     r

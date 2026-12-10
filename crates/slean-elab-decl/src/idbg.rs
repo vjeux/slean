@@ -512,20 +512,23 @@ pub fn elab_do_idbg(
     let m_ty = lean_calls::lean::elab::r#do::basic::mk_monad_app(m, result_type)?;
     let dec = lean_calls::lean::elab::r#do::basic::ensure_unit_at(m, dec, &tk)?;
     let (e2, raw2) = (e.clone(), raw.clone());
-    let k = Closure::from_monadic_fn::<lean_types::monad::DoElabFamily>(1, move |m, args| {
-        let body = TSyntax::from_obj(args.into_iter().next().expect("the body"));
-        elab_idbg_core(
-            m.inner_mut(),
-            e2.clone(),
-            body,
-            raw2.clone(),
-            LOption::some(m_ty.clone()),
-        )
-        .map(Value::into_obj)
-        .map_err(|e| e.into_obj())
-    });
-    let continue_with_unit =
-        Closure::from_monadic_fn::<lean_types::monad::DoElabFamily>(0, move |m, _| {
+    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
+        1,
+        move |m, args| {
+            let body = TSyntax::from_obj(args.into_iter().next().expect("the body"));
+            elab_idbg_core(
+                m.inner_mut(),
+                e2.clone(),
+                body,
+                raw2.clone(),
+                LOption::some(m_ty.clone()),
+            )
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let (continue_with_unit, _scope_continue_with_unit) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(0, move |m, _| {
             lean_calls::lean::elab::r#do::basic::continue_with_unit(m, dec.clone())
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -614,7 +617,7 @@ pub fn elab_idbg_core(
     lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(m, false)?;
     let repr_str = crate::term::term_instantiate_mvars(m, repr_str)?;
     // the locals made non-dependent, so that the abstraction makes lambdas of them all
-    let set_nondep = Closure::from_fn(1, |args| {
+    let (set_nondep, _scope_set_nondep) = slean_elab::scoped::scoped_fn(1, |args| {
         let d = lean_types::lean::local_context::LocalDecl::from_obj(
             args.into_iter().next().expect("a local declaration"),
         );

@@ -6,7 +6,6 @@
 
 use crate::term;
 use crate::util::*;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{
@@ -601,7 +600,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
                 params.clone(),
                 all_ctors.clone(),
             );
-            let f = Closure::from_fn(1, move |args| {
+            let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
                 let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
                 let r: LOption<Expr> = if lean_calls::lean::expr::is_app(&e) {
                     let app_args = lean_calls::lean::expr::get_app_args(e.clone());
@@ -807,14 +806,15 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
         )
     };
     let attrs = LArray::from_vec(vec![attr("cases_eliminator"), attr("elab_as_elim")]);
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        lean_calls::lean::elab::term::term_elab_m::apply_attributes(
-            m,
-            cases_on_name.clone(),
-            attrs.clone(),
-        )
-        .map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            lean_calls::lean::elab::term::term_elab_m::apply_attributes(
+                m,
+                cases_on_name.clone(),
+                attrs.clone(),
+            )
+            .map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
         m,
         k.into_obj(),
@@ -915,7 +915,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
             .expect("one predicate per elaboration datum");
         let modifiers = d.modifiers().clone().with_doc_string_q(LOption::none());
         let env2 = env.clone();
-        let keep = Closure::from_fn(1, move |args| {
+        let (keep, _scope_keep) = slean_elab::scoped::scoped_fn(1, move |args| {
             use lean_types::lean::attributes::AttributeImplCoreApi;
             use lean_types::lean::elab::attributes::AttributeApi;
             let attr = lean_types::lean::elab::attributes::Attribute::from_obj(

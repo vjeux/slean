@@ -1045,7 +1045,6 @@ pub fn throw_ctor_expected(m: &mut M<'_>, ident: LOption<Syntax>) -> R<lean_obj:
 pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) -> R<T> {
     use lean_containers::hash_map::HashMapExt;
     use lean_containers::phash_map::PersistentHashMapExt;
-    use lean_obj::closure::Closure;
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::data::s_map::SMapApi;
     use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
@@ -1107,7 +1106,8 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
     let suggestions: Vec<Suggestion> = candidates
         .iter()
         .map(|c| {
-            let title = Closure::from_fn(1, |args| {
+            // kept in the suggestion, run when a client asks: no capture (spec 003 FR13)
+            let title = lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, |_caps, args| {
                 let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
                 LString::new(&format!("Change to {}", s.as_str())).into_obj()
             });
@@ -1163,7 +1163,6 @@ pub(crate) fn throw_invalid_named_args_t<T>(
     ctx: Context,
 ) -> R<T> {
     use lean_containers::hash_set::HashSetExt;
-    use lean_obj::closure::Closure;
     use lean_types::init::prelude::SourceInfoView;
     use lean_types::lean::message::MessageData;
     use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
@@ -1198,15 +1197,21 @@ pub(crate) fn throw_invalid_named_args_t<T>(
             .map(|valid_name| {
                 let first_name =
                     lean_calls::init::data::to_string::name::to_string(first.name().clone(), true);
-                let title = Closure::from_fn(1, move |args| {
-                    let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
-                    LString::new(&format!(
-                        "Change argument name `{}` to `{}`",
-                        first_name.as_str(),
-                        s.as_str()
-                    ))
-                    .into_obj()
-                });
+                // kept in the suggestion, run when a client asks: the name is a capture (spec 003 FR13)
+                let title = lean_obj::closure::Closure::from_fn_with(
+                    vec![first_name.into_obj()],
+                    1,
+                    |caps, args| {
+                        let first_name = LString::cast_ref(&caps[0]);
+                        let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
+                        LString::new(&format!(
+                            "Change argument name `{}` to `{}`",
+                            first_name.as_str(),
+                            s.as_str()
+                        ))
+                        .into_obj()
+                    },
+                );
                 let vn =
                     lean_calls::init::data::to_string::name::to_string(valid_name.clone(), true);
                 let s = TrySuggestion::mk(

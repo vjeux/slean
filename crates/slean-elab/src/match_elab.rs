@@ -222,9 +222,10 @@ fn meta_ctx_under(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> Result<Obj>,
 ) -> Result<lean_types::lean::meta::basic::Context> {
-    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, |mm, _| {
-        Ok(mm.ctx().clone().into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::MetaFamily>(0, |mm, _| {
+            Ok(mm.ctx().clone().into_obj())
+        });
     let r = run(m, k.into_obj())?;
     Ok(lean_types::lean::meta::basic::Context::from_obj(r))
 }
@@ -245,16 +246,17 @@ fn telescope_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> Result<Obj>,
 ) -> Result<(lean_types::lean::meta::basic::Context, LArray<Expr>, Expr)> {
-    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, |mm, args| {
-        let mut it = args.into_iter();
-        let xs = it.next().expect("a telescope's free variables");
-        let body = it.next().expect("a telescope's body");
-        let r = Prod::new(
-            mm.ctx().clone(),
-            Prod::new(LArray::<Expr>::from_obj(xs), Expr::from_obj(body)),
-        );
-        Ok(r.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::MetaFamily>(2, |mm, args| {
+            let mut it = args.into_iter();
+            let xs = it.next().expect("a telescope's free variables");
+            let body = it.next().expect("a telescope's body");
+            let r = Prod::new(
+                mm.ctx().clone(),
+                Prod::new(LArray::<Expr>::from_obj(xs), Expr::from_obj(body)),
+            );
+            Ok(r.into_obj())
+        });
     let r = run(m, k.into_obj())?;
     let p = Prod::<lean_types::lean::meta::basic::Context, Prod<LArray<Expr>, Expr>>::from_obj(r);
     Ok((
@@ -523,13 +525,15 @@ pub fn elab_discrs(
 /// `transform (usedLetOnly := true) e` in `TermElabM` (default `pre` and `post`).
 fn transform_used_let_only(m: &mut TermM<'_>, e: Expr) -> Result<Expr> {
     use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
-    let pre = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
-        Ok(TransformStep::r#continue(LOption::none()).into_obj())
-    });
-    let post = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |_, args| {
-        let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
-        Ok(TransformStep::done(e).into_obj())
-    });
+    let (pre, _scope_pre) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
+            Ok(TransformStep::r#continue(LOption::none()).into_obj())
+        });
+    let (post, _scope_post) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, |_, args| {
+            let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
+            Ok(TransformStep::done(e).into_obj())
+        });
     compiled::transform_at_elab_discrs(m, e, pre.into_obj(), post.into_obj(), true, false)
 }
 
@@ -884,7 +888,7 @@ fn with_mvar_core<T>(
 pub fn apply_ref_map(e: &Expr, map: Obj) -> Expr {
     use lean_containers::hash_map::HashMapExt;
     let map = lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Expr>::from_obj(map);
-    let f = Closure::from_fn(1, move |args| {
+    let (f, _scope_f) = crate::scoped::scoped_fn(1, move |args| {
         let e = Expr::from_obj(args.into_iter().next().expect("a subterm"));
         if lean_calls::lean::expr::pattern_with_ref_q(&e)
             .get()
@@ -2126,30 +2130,29 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
                 if lean_calls::lean::local_context::has_expr_m_var(d) {
                     tem::try_postpone(m)?;
                     let d = d.clone();
-                    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-                        0,
-                        move |m, _| {
-                            let ty = lean_calls::lean::local_context::r_type(&d);
-                            lean_calls::lean::elab::synthetic_m_vars::run_pending_tactics_at(
-                                m,
-                                ty.clone(),
-                            )
-                            .map_err(|e| e.into_obj())?;
-                            let ty2 = instantiate_mvars_meta(m.inner_mut(), ty.clone());
-                            if ty2.has_expr_mvar() {
-                                let msg = mcat(
-                                    slean_core::m!(
-                                        "Invalid match expression: The type of pattern variable '",
-                                        lean_calls::lean::local_context::to_expr(d.clone()),
-                                        "' contains metavariables:"
-                                    ),
-                                    lean_calls::lean::message::indent_expr(ty),
-                                );
-                                return tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj());
-                            }
-                            Ok(Obj::boxed(0))
-                        },
-                    );
+                    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(0, move |m, _| {
+                        let ty = lean_calls::lean::local_context::r_type(&d);
+                        lean_calls::lean::elab::synthetic_m_vars::run_pending_tactics_at(
+                            m,
+                            ty.clone(),
+                        )
+                        .map_err(|e| e.into_obj())?;
+                        let ty2 = instantiate_mvars_meta(m.inner_mut(), ty.clone());
+                        if ty2.has_expr_mvar() {
+                            let msg = mcat(
+                                slean_core::m!(
+                                    "Invalid match expression: The type of pattern variable '",
+                                    lean_calls::lean::local_context::to_expr(d.clone()),
+                                    "' contains metavariables:"
+                                ),
+                                lean_calls::lean::message::indent_expr(ty),
+                            );
+                            return tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj());
+                        }
+                        Ok(Obj::boxed(0))
+                    });
                     compiled::with_existing_local_decls_at_report_matcher_result_errors(
                         m,
                         a2.fvar_decls().clone(),
@@ -2165,24 +2168,21 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
                 if lean_calls::lean::meta::r#match::basic::has_expr_m_var(&pi) {
                     tem::try_postpone(m)?;
                     let p = p.clone();
-                    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-                        0,
-                        move |m, _| {
-                            let e = lean_calls::lean::meta::r#match::basic::to_expr(
-                                m.inner_mut(),
-                                p.clone(),
-                                false,
-                            )
-                            .map_err(|e| e.into_obj())?;
-                            let msg = mcat(
-                                mtext(
-                                    "Invalid match expression: This pattern contains metavariables:",
-                                ),
-                                lean_calls::lean::message::indent_expr(e),
-                            );
-                            tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj())
-                        },
-                    );
+                    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(0, move |m, _| {
+                        let e = lean_calls::lean::meta::r#match::basic::to_expr(
+                            m.inner_mut(),
+                            p.clone(),
+                            false,
+                        )
+                        .map_err(|e| e.into_obj())?;
+                        let msg = mcat(
+                            mtext("Invalid match expression: This pattern contains metavariables:"),
+                            lean_calls::lean::message::indent_expr(e),
+                        );
+                        tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj())
+                    });
                     compiled::with_existing_local_decls_at_report_matcher_result_errors(
                         m,
                         a2.fvar_decls().clone(),
@@ -2229,10 +2229,11 @@ pub fn elab_match_aux(
         expected_type.clone(),
         generalizing_q.clone(),
     );
-    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        let r = elab_match_aux_body(m, &ds, &mo, av.clone(), ex.clone(), gq.clone());
-        r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
-    });
+    let (body, _scope_body) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            let r = elab_match_aux_body(m, &ds, &mo, av.clone(), ex.clone(), gq.clone());
+            r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
+        });
     let r = tem::commit_if_did_not_postpone(m, body.into_obj())?;
     type Body = Prod<
         LArray<Discr>,
@@ -2332,7 +2333,7 @@ fn elab_match_aux_body(
         r.alts().clone(),
     );
     let k = LList::from_vec(vec![TERM_KIND.get().clone()]);
-    let action = Closure::from_fn(2, move |args| {
+    let (action, _scope_action) = crate::scoped::scoped_fn(2, move |args| {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
@@ -2563,7 +2564,7 @@ pub fn elab_match_default(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     let s2 = stx.clone();
-    let action = Closure::from_fn(2, move |args| {
+    let (action, _scope_action) = crate::scoped::scoped_fn(2, move |args| {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
@@ -2656,7 +2657,7 @@ pub fn expand_macros_in_patterns(
     for alt in match_alts.iter() {
         let mut pats = Vec::with_capacity(alt.patterns().len());
         for p in alt.patterns().iter() {
-            let filter = Closure::from_fn(1, |args| {
+            let (filter, _scope_filter) = crate::scoped::scoped_fn(1, |args| {
                 let k = Name::from_obj(args.into_iter().next().expect("a node kind"));
                 Obj::boxed(!name_beq(&k, BY_TACTIC.get()) as usize)
             });
@@ -2724,21 +2725,24 @@ pub fn elab_patterns(
             let attempt = tem::try_catch(
                 m,
                 |m| {
-                    let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                    let (x, _scope_x) = crate::scoped::scoped_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(0, move |m, _| {
                         let (ps, d2) = (ps.clone(), d2.clone());
-                        let inner =
-                            Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                                tem::elab_term_ensuring_type(
-                                    m,
-                                    ps.clone(),
-                                    LOption::some(d2.clone()),
-                                    true,
-                                    true,
-                                    LOption::none(),
-                                )
-                                .map(|e| e.into_obj())
-                                .map_err(|e| e.into_obj())
-                            });
+                        let (inner, _scope_inner) = crate::scoped::scoped_monadic_fn::<
+                            lean_types::monad::TermFamily,
+                        >(0, move |m, _| {
+                            tem::elab_term_ensuring_type(
+                                m,
+                                ps.clone(),
+                                LOption::some(d2.clone()),
+                                true,
+                                true,
+                                LOption::none(),
+                            )
+                            .map(|e| e.into_obj())
+                            .map_err(|e| e.into_obj())
+                        });
                         with_pattern_elab_config(m, inner.into_obj()).map_err(|e| e.into_obj())
                     });
                     let r = lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
@@ -2755,22 +2759,25 @@ pub fn elab_patterns(
                 Err(ex) => {
                     lean_calls::lean::elab::term::term_elab_m::restore(m, s.clone(), true)?;
                     let (ps, d3) = (pattern_stx.clone(), d.clone());
-                    let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                    let (x, _scope_x) = crate::scoped::scoped_monadic_fn::<
+                        lean_types::monad::TermFamily,
+                    >(0, move |m, _| {
                         let (ps, d3) = (ps.clone(), d3.clone());
-                        let inner =
-                            Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                                // `elabTermAndSynthesize patternStx (← eraseIndices d)`, inside
-                                // `commitIfNoErrors?`.
-                                let de = erase_indices(m.inner_mut(), d3.clone())
-                                    .map_err(|e| e.into_obj())?;
-                                lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
-                                    m,
-                                    ps.clone(),
-                                    LOption::some(de),
-                                )
-                                .map(|e| e.into_obj())
-                                .map_err(|e| e.into_obj())
-                            });
+                        let (inner, _scope_inner) = crate::scoped::scoped_monadic_fn::<
+                            lean_types::monad::TermFamily,
+                        >(0, move |m, _| {
+                            // `elabTermAndSynthesize patternStx (← eraseIndices d)`, inside
+                            // `commitIfNoErrors?`.
+                            let de = erase_indices(m.inner_mut(), d3.clone())
+                                .map_err(|e| e.into_obj())?;
+                            lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
+                                m,
+                                ps.clone(),
+                                LOption::some(de),
+                            )
+                            .map(|e| e.into_obj())
+                            .map_err(|e| e.into_obj())
+                        });
                         with_pattern_elab_config(m, inner.into_obj()).map_err(|e| e.into_obj())
                     });
                     match tem::commit_if_no_errors_q(m, x.into_obj())?.get().cloned() {
@@ -2809,7 +2816,10 @@ pub fn elab_patterns(
             match_type = lean_calls::lean::expr::instantiate1(&b, &pattern);
             patterns.push(pattern);
         }
-        Ok(PatternResult::ok(Prod::new(LArray::from_vec(patterns), match_type)))
+        Ok(PatternResult::ok(Prod::new(
+            LArray::from_vec(patterns),
+            match_type,
+        )))
     })
 }
 
@@ -2828,13 +2838,14 @@ pub fn with_elaborated_lhs(
 > {
     use lean_types::init::prelude::{ExceptApi, ExceptView};
     let (ls, mt) = (lhs_stx.clone(), match_type.clone());
-    let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        let (ps, nd, mt) = (pattern_stxs.clone(), num_discrs.clone(), mt.clone());
-        let ls2 = ls.clone();
-        tem::with_ref(m, &ls2, |m| elab_patterns(m, ps, nd, mt))
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (x, _scope_x) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            let (ps, nd, mt) = (pattern_stxs.clone(), num_discrs.clone(), mt.clone());
+            let ls2 = ls.clone();
+            tem::with_ref(m, &ls2, |m| elab_patterns(m, ps, nd, mt))
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        });
     let r = PatternResult::from_obj(
         lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(m, x.into_obj(), 1)?,
     );
@@ -2847,20 +2858,21 @@ pub fn with_elaborated_lhs(
     };
     let p2 = patterns.clone();
     trace_match(m, move || mcat(mtext("patterns: "), msg_of_exprs(&p2)))?;
-    let kk = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(3, move |m, args| {
-        let mut it = args.into_iter();
-        let local_decls = LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(
-            it.next().expect("the local declarations"),
-        );
-        let patterns = LArray::<Pattern>::from_obj(it.next().expect("the patterns"));
-        let match_type = it.next().expect("the match type");
-        let alt_lhs = AltLHS::mk(
-            lhs_stx.clone(),
-            LList::from_vec(local_decls.iter().cloned().collect()),
-            LList::from_vec(patterns.iter().cloned().collect()),
-        );
-        Closure::from_obj(k.clone()).call(m, vec![alt_lhs.into_obj(), match_type])
-    });
+    let (kk, _scope_kk) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(3, move |m, args| {
+            let mut it = args.into_iter();
+            let local_decls = LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(
+                it.next().expect("the local declarations"),
+            );
+            let patterns = LArray::<Pattern>::from_obj(it.next().expect("the patterns"));
+            let match_type = it.next().expect("the match type");
+            let alt_lhs = AltLHS::mk(
+                lhs_stx.clone(),
+                LList::from_vec(local_decls.iter().cloned().collect()),
+                LList::from_vec(patterns.iter().cloned().collect()),
+            );
+            Closure::from_obj(k.clone()).call(m, vec![alt_lhs.into_obj(), match_type])
+        });
     let r = with_dep_elim_patterns(m, pattern_var_decls, patterns, match_type, kk.into_obj())?;
     Ok(lean_types::init::prelude::Except::ok(r))
 }
@@ -2939,22 +2951,23 @@ pub fn elab_match_alt_view(
                 lean_calls::lean::message::of_list(LList::from_vec(ms)),
             )
         })?;
-        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-            let pattern_var_decls = LArray::<PatternVarDecl>::from_obj(
-                args.into_iter()
-                    .next()
-                    .expect("the pattern variable declarations"),
-            );
-            let (discrs, alt, match_type, to_clear) = (
-                discrs.clone(),
-                alt.clone(),
-                match_type.clone(),
-                to_clear.clone(),
-            );
-            elab_match_alt_view_lhs(m, discrs, alt, match_type, to_clear, pattern_var_decls)
-                .map(|r| r.into_obj())
-                .map_err(|e| e.into_obj())
-        });
+        let (k, _scope_k) =
+            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+                let pattern_var_decls = LArray::<PatternVarDecl>::from_obj(
+                    args.into_iter()
+                        .next()
+                        .expect("the pattern variable declarations"),
+                );
+                let (discrs, alt, match_type, to_clear) = (
+                    discrs.clone(),
+                    alt.clone(),
+                    match_type.clone(),
+                    to_clear.clone(),
+                );
+                elab_match_alt_view_lhs(m, discrs, alt, match_type, to_clear, pattern_var_decls)
+                    .map(|r| r.into_obj())
+                    .map_err(|e| e.into_obj())
+            });
         let r = with_pattern_vars(m, pattern_vars, k.into_obj())?;
         Ok(AltResult::from_obj(r))
     })
@@ -2972,14 +2985,15 @@ fn elab_match_alt_view_lhs(
     use lean_types::init::prelude::{ExceptApi, ExceptView};
     let rhs_stx = alt.rhs().clone();
     let num_discrs = Nat::from_u64(discrs.len() as u64);
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, args| {
-        let mut it = args.into_iter();
-        let alt_lhs = AltLHS::from_obj(it.next().expect("the left-hand side"));
-        let mt = Expr::from_obj(it.next().expect("the match type"));
-        elab_match_alt_view_rhs(m, &discrs, &rhs_stx, &to_clear, alt_lhs, mt)
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, args| {
+            let mut it = args.into_iter();
+            let alt_lhs = AltLHS::from_obj(it.next().expect("the left-hand side"));
+            let mt = Expr::from_obj(it.next().expect("the match type"));
+            elab_match_alt_view_rhs(m, &discrs, &rhs_stx, &to_clear, alt_lhs, mt)
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        });
     let r = with_elaborated_lhs(
         m,
         pattern_var_decls,
@@ -3012,14 +3026,15 @@ fn elab_match_alt_view_rhs(
         to_clear.clone(),
         match_type,
     );
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-        let eqs = LArray::<Expr>::from_obj(args.into_iter().next().expect("the equations"));
-        let (al, rs, tc, mt) = (al.clone(), rs.clone(), tc.clone(), mt.clone());
-        let decls = al.fvar_decls().clone();
-        with_local_instances_t(m, &decls, move |m| elab_alt_rhs(m, al, &rs, &tc, mt, eqs))
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+            let eqs = LArray::<Expr>::from_obj(args.into_iter().next().expect("the equations"));
+            let (al, rs, tc, mt) = (al.clone(), rs.clone(), tc.clone(), mt.clone());
+            let decls = al.fvar_decls().clone();
+            with_local_instances_t(m, &decls, move |m| elab_alt_rhs(m, al, &rs, &tc, mt, eqs))
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        });
     let r = with_eqs(m, discrs.clone(), alt_lhs.patterns().clone(), k.into_obj())?;
     Ok(Prod::<AltLHS, Expr>::from_obj(r))
 }
@@ -3065,11 +3080,12 @@ fn elab_alt_rhs(
         alt_lhs.clone(),
         eqs.clone(),
     );
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        elab_alt_rhs_body(m, &al, &rs, &mt, &mt2c, &eqs2)
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            elab_alt_rhs_body(m, &al, &rs, &mt, &mt2c, &eqs2)
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        });
     let r = with_to_clear(m, to_clear.clone(), match_type2, k.into_obj())?;
     Ok(Prod::<AltLHS, Expr>::from_obj(r))
 }
@@ -3206,34 +3222,30 @@ pub fn report_matcher_result_errors(
                 tem::with_ref(m, &rf, move |m| {
                     with_in_pattern(m, move |m| {
                         let alt2 = alt.clone();
-                        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-                            0,
-                            move |m, _| {
-                                let mut pats = Vec::new();
-                                for p in alt2.patterns().iter() {
-                                    let e = lean_calls::lean::meta::r#match::basic::to_expr(
-                                        m.inner_mut(),
-                                        p.clone(),
-                                        false,
-                                    )
-                                    .map_err(|e| e.into_obj())?;
-                                    pats.push(lean_calls::lean::message::of_expr(e));
-                                }
-                                let pats = lean_calls::lean::message::join_sep(
-                                    LList::from_vec(pats),
-                                    mtext(", "),
-                                );
-                                compiled::log_named_error_at_report_matcher_result_errors(
-                                    m,
-                                    LEAN_REDUNDANT_MATCH_ALT.get().clone(),
-                                    mk_redundant_alternative_msg(
-                                        LOption::none(),
-                                        LOption::some(pats),
-                                    ),
+                        let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<
+                            lean_types::monad::TermFamily,
+                        >(0, move |m, _| {
+                            let mut pats = Vec::new();
+                            for p in alt2.patterns().iter() {
+                                let e = lean_calls::lean::meta::r#match::basic::to_expr(
+                                    m.inner_mut(),
+                                    p.clone(),
+                                    false,
                                 )
-                                .map_err(|e| e.into_obj())
-                            },
-                        );
+                                .map_err(|e| e.into_obj())?;
+                                pats.push(lean_calls::lean::message::of_expr(e));
+                            }
+                            let pats = lean_calls::lean::message::join_sep(
+                                LList::from_vec(pats),
+                                mtext(", "),
+                            );
+                            compiled::log_named_error_at_report_matcher_result_errors(
+                                m,
+                                LEAN_REDUNDANT_MATCH_ALT.get().clone(),
+                                mk_redundant_alternative_msg(LOption::none(), LOption::some(pats)),
+                            )
+                            .map_err(|e| e.into_obj())
+                        });
                         compiled::with_existing_local_decls_at_report_matcher_result_errors(
                             m,
                             alt.fvar_decls().clone(),
@@ -4334,9 +4346,10 @@ pub fn precheck_match(
             }
         };
         let names = lean_calls::lean::elab::pattern_var::get_pattern_var_names(vars);
-        let k = Closure::from_monadic_fn::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
-            qp::precheck(m, rhs.clone()).map_err(|e| e.into_obj())
-        });
+        let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<lean_types::monad::PrecheckFamily>(
+            0,
+            move |m, _| qp::precheck(m, rhs.clone()).map_err(|e| e.into_obj()),
+        );
         qp::with_new_locals::<Obj>(m, &names, k.into_obj())?;
     }
     Ok(())

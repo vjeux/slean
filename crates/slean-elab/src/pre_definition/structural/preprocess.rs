@@ -4,7 +4,6 @@
 
 use lean_calls::lean::elab::pre_definition::structural::preprocess as aux;
 use lean_calls::lean::expr::{beta, get_app_args, get_app_fn, head_beta, is_head_beta_target};
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -21,7 +20,7 @@ pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
     if !is_head_beta_target(e, false) {
         return false;
     }
-    let p = Closure::from_fn(1, move |args| {
+    let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
         let e = Expr::cast_ref(&args[0]);
         let hit = match e.view() {
             ExprView::Const { decl_name, .. } => rec_fn_names.iter().any(|n| {
@@ -54,7 +53,7 @@ pub fn preprocess(
         num_fixed_params,
         e,
     )?;
-    let pre = Closure::from_monadic_fn::<CoreFamily>(1, move |_m, args| {
+    let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, move |_m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
         let step = if should_beta_reduce(&e, rec_fn_names.clone()) {
             TransformStep::visit(head_beta(e))
@@ -63,7 +62,7 @@ pub fn preprocess(
         };
         Ok(step.into_obj())
     });
-    let post = Closure::from_monadic_fn::<CoreFamily>(1, |_m, args| {
+    let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, |_m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
         if let ExprView::App { .. } = e.view() {
             let f = get_app_fn(&e);
