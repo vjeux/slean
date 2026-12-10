@@ -16,4 +16,5 @@ pub mod register;
 pub mod run;
 pub mod store;
 pub mod targets;
+pub mod targets_fetch;
 pub mod trace;
