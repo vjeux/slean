@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0c7fcace1130906a
+//! ports.txt fingerprint: 011ee1953c3e4535
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6158,6 +6158,22 @@ lean_obj::export! {
     pending lean_meta_injective_pending;
     port "Lean.Meta.mkHInjectiveTheoremNameFor" = crate::injective::exports::mk_h_injective_theorem_name_for {
         fn l_Lean_Meta_mkHInjectiveTheoremNameFor(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_transform_pending;
+    port "Lean.Meta.unfoldDeclsFrom" = crate::transform::exports::unfold_decls_from {
+        fn l_Lean_Meta_unfoldDeclsFrom(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_unfoldDeclsFrom___boxed;
+    }
+    port "Lean.Meta.unfoldIfArgIsAppOf" = crate::transform::exports::unfold_if_arg_is_app_of {
+        fn l_Lean_Meta_unfoldIfArgIsAppOf(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_unfoldIfArgIsAppOf___boxed;
+    }
+    port "_private.Lean.Meta.Transform.0.Lean.Meta.unfoldIfArgIsAppOf.isInterestingArg" = crate::transform::exports::is_interesting_arg {
+        fn l___private_Lean_Meta_Transform_0__Lean_Meta_unfoldIfArgIsAppOf_isInterestingArg(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::Nat, x2: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Transform_0__Lean_Meta_unfoldIfArgIsAppOf_isInterestingArg___boxed;
     }
 }
 

@@ -534,8 +534,137 @@ pub fn erase_pattern_ref_annotations(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<
     core_transform(m, e, &mut core_continue, &mut post)
 }
 
+/// `withExporting (isExporting := b) x` in `CoreM`: nothing to do outside a module or when the
+/// flag already has that value (`modifyEnv` resets `Core.State.cache`); the old flag comes back
+/// after `x`, also when it throws (`try … finally`).
+fn core_with_exporting<T>(
+    m: &mut CoreM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut CoreM<'_>) -> CoreResult<T>,
+) -> CoreResult<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let (is_module, old) =
+        m.with_env_ref(|env| (lc::environment::header(env).is_module(), env.is_exporting()));
+    if !is_module || old == is_exporting {
+        return x(m);
+    }
+    m.modify_env(|env| lc::environment::set_exporting(env, is_exporting));
+    let r = x(m);
+    m.modify_env(|env| lc::environment::set_exporting(env, old));
+    r
+}
+
+/// `unfoldDeclsFrom biggerEnv e`: the definitions and theorems of `e` missing from the current
+/// environment unfolded from `biggerEnv` (not exporting), under `withoutModifyingEnv`.
+pub fn unfold_decls_from(m: &mut CoreM<'_>, bigger_env: Environment, e: &Expr) -> CoreResult<Expr> {
+    let saved = m.env();
+    let r = unfold_decls_from_core(m, bigger_env, e);
+    m.modify_env(|_| saved);
+    r
+}
+
+fn unfold_decls_from_core(
+    m: &mut CoreM<'_>,
+    bigger_env: Environment,
+    e: &Expr,
+) -> CoreResult<Expr> {
+    let env = m.env();
+    let bigger_env = lc::environment::set_exporting(bigger_env, false);
+    let installed = bigger_env.clone();
+    m.modify_env(|_| installed);
+    let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
+        let ExprView::Const { decl_name, us } = e.view() else {
+            return Ok(Step::Continue(None));
+        };
+        if lc::environment::contains(env.clone(), decl_name.clone(), true) {
+            return Ok(Step::Done(e.clone()));
+        }
+        let Some(info) = crate::imports::environment_find_q(&bigger_env, decl_name) else {
+            return Ok(Step::Done(e.clone()));
+        };
+        if lc::declaration::has_value(&info, true) {
+            let v = lc::core_m::instantiate_value_level_params(m, &info, us.clone(), true)?;
+            Ok(Step::Visit(v))
+        } else {
+            Ok(Step::Done(e.clone()))
+        }
+    };
+    core_transform(m, e, &mut pre, &mut core_done)
+}
+
+/// `unfoldIfArgIsAppOf.isInterestingArg fnNames numSectionVars a`: an application of one of
+/// `fnNames` to at most `numSectionVars` arguments.
+pub fn is_interesting_arg(fn_names: &LArray<Name>, num_section_vars: &Nat, a: &Expr) -> bool {
+    let ExprView::Const { decl_name, .. } = a.get_app_fn().view() else {
+        return false;
+    };
+    fn_names.iter().any(|f| decl_name == f) && Nat::small(a.get_app_num_args()) <= *num_section_vars
+}
+
+/// `unfoldIfArgIsAppOf fnNames numSectionVars e`, not exporting: each theorem applied to an
+/// interesting argument is unfolded and beta-reduced against its arguments.
+pub fn unfold_if_arg_is_app_of(
+    m: &mut CoreM<'_>,
+    fn_names: &LArray<Name>,
+    num_section_vars: &Nat,
+    e: &Expr,
+) -> CoreResult<Expr> {
+    core_with_exporting(m, false, |m| {
+        let env = m.env();
+        let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
+            if let ExprView::Const { decl_name, us } = e.get_app_fn().view() {
+                let args = e.get_app_args();
+                if args
+                    .iter()
+                    .any(|a| is_interesting_arg(fn_names, num_section_vars, a))
+                {
+                    if let Some(info) = crate::imports::environment_find_q(&env, decl_name) {
+                        if matches!(
+                            info.view(),
+                            lean_types::lean::declaration::ConstantInfoView::ThmInfo { .. }
+                        ) {
+                            let v = lc::core_m::instantiate_value_level_params(
+                                m,
+                                &info,
+                                us.clone(),
+                                true,
+                            )?;
+                            let rev_args: LArray<Expr> = args.iter().rev().cloned().collect();
+                            return Ok(Step::Visit(lc::expr::beta_rev(v, &rev_args, false, false)));
+                        }
+                    }
+                }
+            }
+            Ok(Step::Continue(None))
+        };
+        core_transform(m, e, &mut pre, &mut core_done)
+    })
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    /// `Lean.Meta.unfoldDeclsFrom`.
+    pub fn unfold_decls_from(
+        m: &mut CoreM<'_>,
+        bigger_env: Environment,
+        e: Expr,
+    ) -> CoreResult<Expr> {
+        super::unfold_decls_from(m, bigger_env, &e)
+    }
+    /// `Lean.Meta.unfoldIfArgIsAppOf`.
+    pub fn unfold_if_arg_is_app_of(
+        m: &mut CoreM<'_>,
+        fn_names: LArray<Name>,
+        num_section_vars: Nat,
+        e: Expr,
+    ) -> CoreResult<Expr> {
+        super::unfold_if_arg_is_app_of(m, &fn_names, &num_section_vars, &e)
+    }
+    /// `unfoldIfArgIsAppOf.isInterestingArg`.
+    pub fn is_interesting_arg(fn_names: &LArray<Name>, num_section_vars: &Nat, a: Expr) -> bool {
+        super::is_interesting_arg(fn_names, num_section_vars, &a)
+    }
     use super::*;
 
     /// `Lean.Core.betaReduce`.
