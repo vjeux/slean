@@ -3996,3 +3996,238 @@ pub fn expand_struct_inst_field(
     }
     unsupported(st)
 }
+
+// ---- the `ToMessageData` instances of the views and the expanded fields (trace messages) ----
+
+fn fmt_text(s: &str) -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+}
+
+fn fmt_line() -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_calls::lean::message::of_format(Format::line())
+}
+
+/// `m!",{Format.line}"`.
+fn comma_line() -> MessageData {
+    MessageData::compose(text(","), fmt_line())
+}
+
+/// `toMessageData` of a `FieldLHS` (`instToMessageDataFieldLHS`).
+pub fn field_lhs_message(lhs: &lean_types::lean::elab::struct_inst::FieldLHS) -> MessageData {
+    use lean_types::lean::elab::struct_inst::FieldLHSView;
+    match lhs.view() {
+        FieldLHSView::FieldName { ident } => {
+            lean_calls::lean::message::of_name(lean_calls::init::prelude::get_id(ident))
+        }
+        FieldLHSView::ParentFieldName { name, .. } => {
+            lean_calls::lean::message::of_name(name.clone())
+        }
+        FieldLHSView::FieldIndex { idx, .. } => fmt_text(&idx.to_string()),
+        FieldLHSView::ModifyOp { index, .. } => MessageData::compose(
+            MessageData::compose(
+                text("["),
+                lean_calls::lean::message::of_syntax(index.clone()),
+            ),
+            text("]"),
+        ),
+        _ => unreachable!(),
+    }
+}
+
+/// `instToMessageDataFieldLHS`'s method.
+pub fn inst_to_message_data_field_lhs_lam_0(lhs: Obj) -> Obj {
+    field_lhs_message(&lean_types::lean::elab::struct_inst::FieldLHS::from_obj(
+        lhs,
+    ))
+    .into_obj()
+}
+
+/// `instToMessageDataFieldView`'s method: `formatField`.
+pub fn inst_to_message_data_field_view_private_1(
+    field: lean_types::lean::elab::struct_inst::FieldView,
+) -> MessageData {
+    format_field(field)
+}
+
+/// `instToMessageDataStructInstView`'s method: `formatStruct`.
+pub fn inst_to_message_data_struct_inst_view_private_1(
+    view: lean_types::lean::elab::struct_inst::StructInstView,
+) -> MessageData {
+    format_struct(view)
+}
+
+/// `formatField field`: `lhs₁ . lhs₂ :=⏎val`, nested.
+pub fn format_field(field: lean_types::lean::elab::struct_inst::FieldView) -> MessageData {
+    use lean_types::lean::elab::struct_inst::FieldViewApi as _;
+    let lhs: Vec<MessageData> = field.lhs().iter().map(field_lhs_message).collect();
+    let m = lean_calls::lean::message::join_sep(lean_types::List::from_vec(lhs), fmt_text(" . "));
+    let m = MessageData::compose(MessageData::compose(m, fmt_text(" :=")), fmt_line());
+    let m = MessageData::compose(
+        m,
+        lean_calls::lean::message::of_syntax(Syntax::from_obj(field.val().clone().into_obj())),
+    );
+    lean_calls::lean::message::nest_d(m)
+}
+
+/// The explicit sources `s₁,⏎s₂ with⏎`, grouped and nested (`m!""` when there are none).
+fn explicit_sources_message(
+    sources: &lean_obj::LArray<lean_types::lean::elab::struct_inst::ExplicitSourceView>,
+) -> MessageData {
+    use lean_types::lean::elab::struct_inst::ExplicitSourceViewApi as _;
+    if sources.is_empty() {
+        return text("");
+    }
+    let srcs: Vec<MessageData> = sources
+        .iter()
+        .map(|s| lean_calls::lean::message::of_expr(s.fvar().clone()))
+        .collect();
+    let m = lean_calls::lean::message::join_sep(lean_types::List::from_vec(srcs), comma_line());
+    let m = MessageData::compose(MessageData::compose(m, fmt_text(" with")), fmt_line());
+    lean_calls::lean::message::nest_d(MessageData::group(m))
+}
+
+/// `formatStruct view`: `{ sources with fields .. }`.
+pub fn format_struct(view: lean_types::lean::elab::struct_inst::StructInstView) -> MessageData {
+    use lean_types::lean::elab::struct_inst::{SourcesViewApi as _, StructInstViewApi as _};
+    let fields: Vec<MessageData> = view
+        .fields()
+        .iter()
+        .map(|f| format_field(f.clone()))
+        .collect();
+    let fields_fmt =
+        lean_calls::lean::message::join_sep(lean_types::List::from_vec(fields), comma_line());
+    let implicit_fmt = if view.sources().implicit().get().is_some() {
+        MessageData::compose(fmt_line(), text(".."))
+    } else {
+        fmt_text("")
+    };
+    let explicit = explicit_sources_message(view.sources().explicit());
+    lean_calls::lean::message::bracket(
+        lean_obj::LString::new("{ "),
+        MessageData::compose(MessageData::compose(explicit, fields_fmt), implicit_fmt),
+        lean_obj::LString::new(" }"),
+    )
+}
+
+/// `toMessageData` of an `ExpandedFieldVal`.
+fn expanded_field_val_message(
+    val: &lean_types::lean::elab::struct_inst::ExpandedFieldVal,
+) -> MessageData {
+    use lean_types::lean::elab::struct_inst::ExpandedFieldValView;
+    let stx_msg = |s: &lean_types::init::prelude::TSyntax| {
+        lean_calls::lean::message::of_syntax(Syntax::from_obj(s.clone().into_obj()))
+    };
+    match val.view() {
+        ExpandedFieldValView::Term { stx } => MessageData::compose(text("term: "), stx_msg(stx)),
+        ExpandedFieldValView::Proj {
+            stx,
+            parent_struct_name,
+            parent_field_name,
+            ..
+        } => {
+            let m = MessageData::compose(
+                text("proj `"),
+                lean_calls::lean::message::of_name(parent_field_name.clone()),
+            );
+            let m = MessageData::compose(m, text("` of `"));
+            let m = MessageData::compose(
+                m,
+                lean_calls::lean::message::of_const_name(parent_struct_name.clone(), false),
+            );
+            let m = MessageData::compose(m, text("`: "));
+            MessageData::compose(m, stx_msg(stx))
+        }
+        ExpandedFieldValView::Source { fvar } => MessageData::compose(
+            text("source: "),
+            lean_calls::lean::message::of_expr(fvar.clone()),
+        ),
+        ExpandedFieldValView::Nested {
+            field_views,
+            sources,
+            ..
+        } => {
+            let fields: Vec<MessageData> = field_views
+                .iter()
+                .map(|f| format_field(f.clone()))
+                .collect();
+            let fields_fmt = lean_calls::lean::message::join_sep(
+                lean_types::List::from_vec(fields),
+                comma_line(),
+            );
+            let explicit = explicit_sources_message(sources);
+            let body = lean_calls::lean::message::bracket(
+                lean_obj::LString::new("{ "),
+                MessageData::compose(explicit, fields_fmt),
+                lean_obj::LString::new(" }"),
+            );
+            MessageData::compose(MessageData::compose(text("nested"), fmt_line()), body)
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `instToMessageDataExpandedFieldVal`'s source projection (`(·.fvar)`).
+pub fn inst_to_message_data_expanded_field_val_lam_0(s: Obj) -> Obj {
+    use lean_types::lean::elab::struct_inst::ExplicitSourceViewApi as _;
+    let s = lean_types::lean::elab::struct_inst::ExplicitSourceView::from_obj(s);
+    lean_calls::lean::message::of_expr(s.fvar().clone()).into_obj()
+}
+
+/// `instToMessageDataExpandedFieldVal`'s method (its first argument the source projection).
+pub fn inst_to_message_data_expanded_field_val_lam_1(_fvar_of: Obj, val: Obj) -> Obj {
+    expanded_field_val_message(
+        &lean_types::lean::elab::struct_inst::ExpandedFieldVal::from_obj(val),
+    )
+    .into_obj()
+}
+
+/// `instToMessageDataExpandedField`'s method: ``field `x` is val``.
+pub fn inst_to_message_data_expanded_field_lam_1(_fvar_of: Obj, field: Obj) -> Obj {
+    use lean_types::lean::elab::struct_inst::ExpandedFieldApi as _;
+    let field = lean_types::lean::elab::struct_inst::ExpandedField::from_obj(field);
+    let m = MessageData::compose(
+        text("field `"),
+        lean_calls::lean::message::of_name(field.name().clone()),
+    );
+    let m = MessageData::compose(m, text("` is "));
+    MessageData::compose(m, expanded_field_val_message(field.val())).into_obj()
+}
+
+/// The instance objects (spec 002 FR16): each class has one method, so an instance is its
+/// method's closure.
+pub mod message_data_instances {
+    mod paps {
+        lean_obj::import! {
+            pub pap fn field_lhs() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_StructInst_instToMessageDataFieldLHS___lam__0" / 1;
+            pub pap fn field_view() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_StructInst_instToMessageDataFieldView___private__1" / 1;
+            pub pap fn struct_inst_view() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_StructInst_instToMessageDataStructInstView___private__1" / 1;
+            pub pap fn expanded_field_val_lam_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instToMessageDataExpandedFieldVal___lam__0" / 1;
+            pub pap fn expanded_field_val_lam_1(fvar_of: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instToMessageDataExpandedFieldVal___lam__1" / 2;
+            pub pap fn expanded_field_lam_1(fvar_of: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instToMessageDataExpandedField___lam__1" / 2;
+        }
+    }
+    use lean_obj::Value as _;
+
+    /// `instToMessageDataFieldLHS`.
+    pub fn inst_to_message_data_field_lhs() -> lean_obj::Obj {
+        paps::field_lhs().into_obj()
+    }
+    /// `instToMessageDataFieldView`.
+    pub fn inst_to_message_data_field_view() -> lean_obj::Obj {
+        paps::field_view().into_obj()
+    }
+    /// `instToMessageDataStructInstView`.
+    pub fn inst_to_message_data_struct_inst_view() -> lean_obj::Obj {
+        paps::struct_inst_view().into_obj()
+    }
+    /// `instToMessageDataExpandedFieldVal`.
+    pub fn inst_to_message_data_expanded_field_val() -> lean_obj::Obj {
+        paps::expanded_field_val_lam_1(paps::expanded_field_val_lam_0().into_obj()).into_obj()
+    }
+    /// `instToMessageDataExpandedField`.
+    pub fn inst_to_message_data_expanded_field() -> lean_obj::Obj {
+        paps::expanded_field_lam_1(paps::expanded_field_val_lam_0().into_obj()).into_obj()
+    }
+}
