@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0ecc5e8b5d46923b
+//! ports.txt fingerprint: c8688882905daf4a
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -447,10 +447,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Try_evalSuggest___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Try.evalSuggest (boxed)
         l_Lean_Elab_Tactic_Try_withUnlimitedHeartbeats(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Try.withUnlimitedHeartbeats def (Erased, Erased, Object, TObject, Object, TObject) : TObject
         l_Lean_Elab_Tactic_Try_withUnlimitedHeartbeats___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.Try.withUnlimitedHeartbeats._redArg def (Object, TObject, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_elabTryConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabTryConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabTryConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabTryConfig (boxed)
-        l_Lean_Elab_Tactic_elabTryConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabTryConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabTryConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabTryConfig._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Tactic_Try_instInhabitedTrySuggestionEntry, l_Lean_Elab_Tactic_Try_instInhabitedTrySuggestionEntry_default];
     globals [l_Lean_Elab_Tactic_Try_trySuggestionExtension, l_Lean_Elab_Tactic_Try_tryTacticElabAttribute, l_Lean_Elab_Tactic_debug_tactic_try_onlyUserSuggestions, l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_instEvalExprConfig];
@@ -808,6 +804,11 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Try.evalTryTraceWith" = crate::elab::tactic::r#try::exports::eval_try_trace_with {
         fn l_Lean_Elab_Tactic_Try_evalTryTraceWith(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Try_evalTryTraceWith___boxed;
+    }
+    port "Lean.Elab.Tactic.elabTryConfig" = crate::elab::tactic::r#try::exports::elab_try_config {
+        fn l_Lean_Elab_Tactic_elabTryConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::r#try::Config, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::r#try::Config via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabTryConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_elabTryConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabTryConfig___redArg___boxed;
     }
 }
 
@@ -1785,15 +1786,6 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.TryThis.addHaveSuggestion" = crate::meta::tactic::try_this::exports::add_have_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_addHaveSuggestion(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Name>, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Meta_Tactic_TryThis_addHaveSuggestion___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_try_pending;
-    port "Lean.Elab.Tactic.elabTryConfig" = crate::elab::tactic::r#try::exports::elab_try_config {
-        fn l_Lean_Elab_Tactic_elabTryConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::r#try::Config, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::r#try::Config via lean_types::monad::TacticM<'_>;
-        boxed l_Lean_Elab_Tactic_elabTryConfig___boxed;
-        red_arg l_Lean_Elab_Tactic_elabTryConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_elabTryConfig___redArg___boxed;
     }
 }
 

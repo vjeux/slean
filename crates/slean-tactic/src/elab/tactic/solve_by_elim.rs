@@ -189,7 +189,7 @@ pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
     }
     let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
     let use_ = parse_using(opt(stx, 4).as_ref());
-    let cfg: SolveByElimConfig = elab_config(
+    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
         t,
         syntax::arg(stx, 1),
         crate::meta::tactic::solve_by_elim::default_config(),
@@ -226,12 +226,13 @@ pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
     let use_ = parse_using(opt(stx, 4).as_ref());
-    let arc: ApplyRulesConfig = elab_apply_rules_config(
-        t,
-        syntax::arg(stx, 1),
-        crate::meta::tactic::solve_by_elim::default_apply_rules_config(),
-        true,
-    )?;
+    let arc: ApplyRulesConfig =
+        lean_calls::lean::elab::tactic::solve_by_elim::elab_apply_rules_config(
+            t,
+            syntax::arg(stx, 1),
+            crate::meta::tactic::solve_by_elim::default_apply_rules_config(),
+            true,
+        )?;
     // `{ cfg with backtracking := false }`: the `SolveByElimConfig` defaults around it.
     // (`intro`, `constructor` and `suggestions` at their defaults.)
     let cfg = SolveByElimConfig::mk(arc, false, true, true, false);
@@ -263,7 +264,7 @@ pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
     } else {
         List::cons(get_main_goal(t)?, List::nil())
     };
-    let cfg: SolveByElimConfig = elab_config(
+    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
         t,
         syntax::arg(stx, 2),
         crate::meta::tactic::solve_by_elim::default_config(),

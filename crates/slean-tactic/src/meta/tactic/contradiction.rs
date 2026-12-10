@@ -441,9 +441,10 @@ pub fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId, config: &Config) -> Me
 pub mod exports {
     use super::*;
 
-    pub fn mk_gen_diseq_mask(e: &Expr) -> LArray<lean_types::Boxed<bool>> {
+    /// `mkGenDiseqMask e`.
+    pub fn mk_gen_diseq_mask(e: &Expr) -> lean_obj::LArray<lean_types::Boxed<bool>> {
         crate::init_ports();
-        LArray::from_vec(
+        lean_obj::LArray::from_vec(
             super::mk_gen_diseq_mask(e)
                 .into_iter()
                 .map(lean_types::Boxed::new)

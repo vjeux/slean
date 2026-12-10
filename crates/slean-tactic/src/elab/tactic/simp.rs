@@ -621,16 +621,16 @@ pub fn elab_simp_config(
     let empty = lean_calls::lean::data::options::EMPTY.get().clone();
     match kind {
         SimpKind::Simp => {
-            elab_simp_config_core(t, opt_config.clone(), default_simp_config(false), empty)
+            orig::elab_simp_config_core(t, opt_config.clone(), default_simp_config(false), empty)
         }
-        SimpKind::SimpAll => elab_simp_config_ctx_core(
+        SimpKind::SimpAll => orig::elab_simp_config_ctx_core(
             t,
             opt_config.clone(),
             lean_types::init::meta_types::ConfigCtx::from_obj(default_simp_config(true).into_obj()),
             empty,
         ),
         SimpKind::Dsimp => {
-            let r = elab_d_simp_config_core(
+            let r = orig::elab_d_simp_config_core(
                 t,
                 opt_config.clone(),
                 DSimpConfigWithOptions::mk(default_dsimp_config(), empty),
