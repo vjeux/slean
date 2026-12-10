@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PatternVar.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0): collecting the pattern variables of `match` alternatives. Stay compiled for now: the
-//! hint-building errors `throwCtorExpected`, `throwInvalidPattern` and `throwInvalidNamedArgs`,
-//! which the ported code calls.
+//! 2.0): collecting the pattern variables of `match` alternatives, and their errors (the
+//! constructor suggestions of `throwCtorExpected`, the parameter-name hints of
+//! `throwInvalidNamedArgs`). All of it is ported.
 
 use crate::util::*;
 use lean_calls::lean::elab::pattern_var as compiled;
@@ -114,7 +114,7 @@ pub fn check_named_args(m: &mut M<'_>, ctx: Context) -> R<lean_obj::Obj> {
         }
     }
     if !ctx.named_args().is_empty() {
-        return compiled::throw_invalid_named_args(m.inner_mut().inner_mut(), ctx);
+        return throw_invalid_named_args_t(m.inner_mut().inner_mut(), ctx);
     }
     Ok(unit())
 }
@@ -234,7 +234,7 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
                         process_var(m, stx)
                     }
                 }
-                None => compiled::throw_ctor_expected(m, LOption::some(stx)),
+                None => throw_ctor_expected_t(m, LOption::some(stx)),
             }
         }
         _ => process_var(m, stx),
@@ -339,7 +339,7 @@ pub fn process_ctor_app_core(
     )?;
     let f_name = match r.get().map(|e| e.view()) {
         Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
-        _ => return compiled::throw_ctor_expected(m, LOption::some(f_id)),
+        _ => return throw_ctor_expected_t(m, LOption::some(f_id)),
     };
     let f_info = lean_calls::lean::meta::basic::get_const_info_at_mk_const_with_fresh_mvar_levels(
         m.inner_mut().inner_mut(),
@@ -374,7 +374,7 @@ pub fn process_ctor_app_core(
                 let ctx = mk(LOption::none());
                 process_ctor_app_context(m, ctx)
             } else {
-                compiled::throw_ctor_expected(m, LOption::some(f_id))
+                throw_ctor_expected_t(m, LOption::some(f_id))
             }
         }
     }
@@ -679,7 +679,7 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         )?;
         let f_name = match f.get().map(|e| e.view()) {
             Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
-            _ => return compiled::throw_ctor_expected(m, LOption::none()),
+            _ => return throw_ctor_expected_t(m, LOption::none()),
         };
         let env = {
             use slean_core::rt::CoreOps;
@@ -688,7 +688,7 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         if !lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
             env, f_name,
         ) {
-            return compiled::throw_ctor_expected(m, LOption::none());
+            return throw_ctor_expected_t(m, LOption::none());
         }
         let lhs = collect(m, arg(&stx, 2))?;
         let rhs = collect(m, arg(&stx, 3))?;
@@ -759,7 +759,7 @@ fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 /// `collect` on `{ $[$srcs?,* with]? $fields,* $[..]? $[: $ty?]? }`: each field's value collected.
 fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     if !is_of_kind(&stx, K_STRUCT_INST.get()) {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let srcs_opt = arg(&stx, 1);
     let srcs: Option<LArray<Syntax>> = if is_none(&srcs_opt) {
@@ -767,15 +767,15 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     } else if is_node_of_null(&srcs_opt, 2) {
         Some(args(&arg(&srcs_opt, 0)))
     } else {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     };
     let fields_stx = arg(&stx, 2);
     if !is_of_kind(&fields_stx, K_STRUCT_INST_FIELDS.get()) {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let ell_stx = arg(&stx, 3);
     if !is_of_kind(&ell_stx, K_OPT_ELLIPSIS.get()) {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let fields = arg(&fields_stx, 0);
     let ell_opt = arg(&ell_stx, 0);
@@ -784,7 +784,7 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     } else if is_node_of_null(&ell_opt, 1) {
         Some(arg(&ell_opt, 0))
     } else {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     };
     let ty_opt = arg(&stx, 4);
     let ty: Option<Syntax> = if is_none(&ty_opt) {
@@ -792,7 +792,7 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     } else if is_node_of_null(&ty_opt, 2) {
         Some(arg(&ty_opt, 1))
     } else {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     };
     if let Some(srcs) = &srcs {
         let elems: Vec<Syntax> = srcs.iter().step_by(2).cloned().collect();
@@ -867,22 +867,22 @@ fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 /// One `$lval:structInstLVal := $val` field of a structure instance pattern, its value collected.
 fn collect_struct_inst_field(m: &mut M<'_>, field: Syntax) -> R<Syntax> {
     if !is_of_kind(&field, K_STRUCT_INST_FIELD.get()) {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let lval = arg(&field, 0);
     if !is_of_kind(&lval, K_STRUCT_INST_LVAL.get()) {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let rest = arg(&field, 1);
     if !is_node_of_null(&rest, 3)
         || !is_node_of_null(&arg(&rest, 0), 0)
         || !is_node_of_null(&arg(&rest, 1), 0)
     {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let def = arg(&rest, 2);
     if !is_of_kind(&def, K_STRUCT_INST_FIELD_DEF.get()) || !is_node_of_null(&arg(&def, 1), 0) {
-        return compiled::throw_invalid_pattern(m);
+        return throw_invalid_pattern_t(m);
     }
     let new_val = collect(m, arg(&def, 2))?;
     // `(Parser.Term.structInstField| $lval:structInstLVal := $newVal)
@@ -1019,7 +1019,7 @@ pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
         return throw_wrong_arg_count(m, ctx, true).map(Syntax::from_obj);
     }
     if !ctx.named_args().is_empty() {
-        return compiled::throw_invalid_named_args(m.inner_mut().inner_mut(), ctx);
+        return throw_invalid_named_args_t(m.inner_mut().inner_mut(), ctx);
     }
     // `(@$(ctx.funId):ident)
     let info = quote_info(m);
@@ -1033,4 +1033,231 @@ pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
     let r =
         lean_calls::init::meta::defs::mk_app(TSyntax::mk(f), LArray::from_vec(new_args).into_obj());
     Ok(r.raw().clone())
+}
+
+/// `throwCtorExpected ident`: the pattern head is neither a constructor nor a `[match_pattern]`
+/// constant; with an identifier, the public constructors and `[match_pattern]` constants it is a
+/// suffix of are suggested.
+pub fn throw_ctor_expected(m: &mut M<'_>, ident: LOption<Syntax>) -> R<lean_obj::Obj> {
+    throw_ctor_expected_t(m, ident)
+}
+
+pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) -> R<T> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_containers::phash_map::PersistentHashMapExt;
+    use lean_obj::closure::Closure;
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::data::s_map::SMapApi;
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
+    };
+    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
+    let message = || {
+        lean_calls::lean::message::of_format(Format::text(LString::new(
+            "Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`",
+        )))
+    };
+    let Some(id_stx) = ident.get().cloned() else {
+        return throw_error(m, message());
+    };
+    let name = lean_calls::init::prelude::get_id(&id_stx);
+    if lean_calls::init::prelude::name_beq(&name, &Name::anonymous()) {
+        return throw_error(m, message());
+    }
+    let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+    let consts = lean_calls::lean::environment::constants(env.clone());
+    let mut candidates: Vec<Name> = Vec::new();
+    let mut visit = |c: &Name| {
+        if lean_calls::lean::private_name::is_private_name(c) {
+            return;
+        }
+        if !lean_calls::lean::data::name::is_suffix_of(&name, c) {
+            return;
+        }
+        if lean_calls::lean::environment::is_constructor(env.clone(), c.clone())
+            || lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
+                env.clone(),
+                c.clone(),
+            )
+        {
+            candidates.push(c.clone());
+        }
+    };
+    consts.map1().fold((), |(), c, _| visit(c));
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        Name,
+        lean_types::lean::declaration::ConstantInfo,
+    >::from_obj(consts.map2().clone())
+    .foldl((), |(), c, _| visit(c));
+    if candidates.is_empty() {
+        return throw_error(m, message());
+    }
+    // `qsort Name.lt` (the names are distinct, so any sort gives the same order).
+    candidates.sort_by(|a, b| match lean_calls::lean::data::name::cmp(a, b) {
+        0 => std::cmp::Ordering::Less,
+        1 => std::cmp::Ordering::Equal,
+        _ => std::cmp::Ordering::Greater,
+    });
+    let one_of_these = if candidates.len() == 1 {
+        slean_core::m!("`", candidates[0].clone(), "`")
+    } else {
+        text("one of these")
+    };
+    let suggestions: Vec<Suggestion> = candidates
+        .iter()
+        .map(|c| {
+            let title = Closure::from_fn(1, |args| {
+                let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
+                LString::new(&format!("Change to {}", s.as_str())).into_obj()
+            });
+            let s = TrySuggestion::mk(
+                SuggestionText::tsyntax(
+                    name_of("ident"),
+                    lean_calls::init::meta::defs::lean_mk_ident(c.clone()),
+                ),
+                LOption::none(),
+                LOption::none(),
+                LOption::none(),
+                LOption::some(slean_core::m!(
+                    "`",
+                    lean_calls::lean::message::of_const_name(c.clone(), false),
+                    "`"
+                )),
+                LOption::some(title.into_obj()),
+            );
+            Suggestion::mk(s, LOption::none(), LOption::none(), DiffGranularity::Auto)
+        })
+        .collect();
+    let hint = lean_calls::lean::meta::hint::hint(
+        m.inner_mut().inner_mut().inner_mut(),
+        slean_core::m!("Using ", one_of_these, " would be valid:"),
+        &LArray::from_vec(suggestions),
+        LOption::some(id_stx),
+        LOption::none(),
+        false,
+    )?;
+    throw_error(m, cat(message(), hint))
+}
+
+/// `throwInvalidPattern`.
+pub fn throw_invalid_pattern(m: &mut M<'_>) -> R<lean_obj::Obj> {
+    throw_invalid_pattern_t(m)
+}
+
+pub(crate) fn throw_invalid_pattern_t<T>(m: &mut M<'_>) -> R<T> {
+    throw_error(m, text("Invalid pattern"))
+}
+
+/// `throwInvalidNamedArgs ctx h`: named arguments that match no parameter, with the unused
+/// parameter names suggested for the first one.
+pub fn throw_invalid_named_args(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ctx: Context,
+) -> R<lean_obj::Obj> {
+    throw_invalid_named_args_t(m, ctx)
+}
+
+pub(crate) fn throw_invalid_named_args_t<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ctx: Context,
+) -> R<T> {
+    use lean_containers::hash_set::HashSetExt;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::message::MessageData;
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
+    };
+    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
+    let names: Vec<MessageData> = ctx
+        .named_args()
+        .iter()
+        .map(|narg| slean_core::m!("`", narg.name().clone(), "`"))
+        .collect();
+    let name_str = if names.len() == 1 { "name" } else { "names" };
+    let valid_names: Vec<Name> = ctx
+        .param_decls()
+        .iter()
+        .filter(|d| !lean_calls::init::prelude::has_macro_scopes(d.fst()))
+        .map(|d| d.fst().clone())
+        .collect();
+    let first = ctx.named_args().get(0).cloned().expect("a named argument");
+    let replacement_span = arg(first.r#ref(), 1);
+    let unused: Vec<Name> = valid_names
+        .into_iter()
+        .filter(|n| !ctx.used_names().contains(n))
+        .collect();
+    let hint = if matches!(
+        lean_calls::init::prelude::get_head_info(&replacement_span).view(),
+        SourceInfoView::Original { .. }
+    ) {
+        let suggestions: Vec<Suggestion> = unused
+            .iter()
+            .map(|valid_name| {
+                let first_name =
+                    lean_calls::init::data::to_string::name::to_string(first.name().clone(), true);
+                let title = Closure::from_fn(1, move |args| {
+                    let s = LString::from_obj(args.into_iter().next().expect("a suggestion"));
+                    LString::new(&format!(
+                        "Change argument name `{}` to `{}`",
+                        first_name.as_str(),
+                        s.as_str()
+                    ))
+                    .into_obj()
+                });
+                let vn =
+                    lean_calls::init::data::to_string::name::to_string(valid_name.clone(), true);
+                let s = TrySuggestion::mk(
+                    SuggestionText::string(vn.clone()),
+                    LOption::some(LString::new(&format!("`{}`: ", vn.as_str()))),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::none(),
+                    LOption::some(title.into_obj()),
+                );
+                Suggestion::mk(
+                    s,
+                    LOption::some(replacement_span.clone()),
+                    LOption::none(),
+                    DiffGranularity::Auto,
+                )
+            })
+            .collect();
+        let hint_msg = slean_core::m!(
+            "Replace `",
+            first.name().clone(),
+            "` with one of the following parameter names:"
+        );
+        lean_calls::lean::meta::hint::hint(
+            m.inner_mut(),
+            hint_msg,
+            &LArray::from_vec(suggestions),
+            LOption::none(),
+            LOption::none(),
+            true,
+        )?
+    } else {
+        let msgs: Vec<MessageData> = unused
+            .iter()
+            .map(|n| slean_core::m!("`", n.clone(), "`"))
+            .collect();
+        let valid_names_msg =
+            lean_calls::lean::message::or_list(lean_types::ListApi::from_vec(msgs));
+        lean_calls::lean::message::hint_prime(slean_core::m!(
+            "Perhaps you meant one of the following parameter names: ",
+            valid_names_msg
+        ))
+    };
+    let msg = slean_core::m!(
+        "Invalid argument ",
+        text(name_str),
+        " ",
+        lean_calls::lean::message::and_list(lean_types::ListApi::from_vec(names)),
+        " for function `",
+        lean_calls::lean::message::of_syntax(ctx.fun_id().raw().clone()),
+        "`"
+    );
+    throw_error(m, cat(msg, hint))
 }

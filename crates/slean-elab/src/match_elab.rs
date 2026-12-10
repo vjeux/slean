@@ -103,8 +103,7 @@ pub fn with_pattern_elab_config(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
 // The rest of `Lean/Elab/Match.lean` (elab-decl track): discriminants and the match type,
 // alternatives, pattern variables, the discriminant refinement, pattern normalization and the
 // conversion to dependent-elimination patterns, generalization, and the `match` elaborator.
-// Stay compiled for now: `precheckMatch` and `mkPatternRefMap` (an `ST` traversal), which the
-// ported code calls.
+// All of it is ported (`precheckMatch` included).
 
 use lean_calls::lean::elab::r#match as compiled;
 use lean_obj::{LArray, LString};
@@ -4184,4 +4183,161 @@ pub fn main_pack(
     })();
     lean_calls::lean::meta::for_each_expr::reset_m_var_user_names(m, &LArray::from_vec(mvar_ids))?;
     r
+}
+
+/// `ToDepElimPattern.mkPatternRefMap e`: `b ↦ e'` for each `patternWithRef` subterm `e'` of `e`
+/// annotating `b` (an `Expr.forEachWhere` traversal with the original's pointer cache of 8191
+/// slots; a later annotation of the same term wins).
+pub fn mk_pattern_ref_map(e: Expr) -> Obj {
+    use lean_containers::hash_map::HashMapExt;
+    type ExprMap = lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr>;
+    const CACHE_SIZE: usize = 8192 - 1;
+    struct State {
+        visited: Vec<Option<Expr>>,
+        checked: std::collections::HashMap<u64, Vec<Expr>>,
+        map: ExprMap,
+    }
+    fn go(st: &mut State, e: &Expr) {
+        let h = e.as_obj().addr();
+        let i = h % CACHE_SIZE;
+        if st.visited[i]
+            .as_ref()
+            .is_some_and(|k| k.as_obj().addr() == h)
+        {
+            return;
+        }
+        st.visited[i] = Some(e.clone());
+        if lean_calls::lean::expr::is_pattern_with_ref(e) {
+            let bucket = st
+                .checked
+                .entry(lean_calls::lean::expr::expr_hash(e))
+                .or_default();
+            if !bucket.iter().any(|x| lean_calls::lean::expr::eqv(x, e)) {
+                bucket.push(e.clone());
+                if let Some(p) = lean_calls::lean::expr::pattern_with_ref_q(e).get() {
+                    let map = std::mem::replace(&mut st.map, ExprMap::empty());
+                    st.map = map.insert(p.snd().clone(), e.clone());
+                }
+            }
+        }
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                let (d, b) = (binder_type.clone(), body.clone());
+                go(st, &d);
+                go(st, &b);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
+                go(st, &t);
+                go(st, &v);
+                go(st, &b);
+            }
+            ExprView::App { r#fn, arg } => {
+                let (g, a) = (r#fn.clone(), arg.clone());
+                go(st, &g);
+                go(st, &a);
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = expr.clone();
+                go(st, &b);
+            }
+            ExprView::Proj { r#struct, .. } => {
+                let b = r#struct.clone();
+                go(st, &b);
+            }
+            _ => {}
+        }
+    }
+    let mut st = State {
+        visited: vec![None; CACHE_SIZE],
+        checked: std::collections::HashMap::new(),
+        map: ExprMap::empty(),
+    };
+    go(&mut st, &e);
+    st.map.into_obj()
+}
+
+/// `Array.getEvenElems`: the elements at even positions (a separated list without separators).
+fn get_even_elems(xs: &LArray<Syntax>) -> Vec<Syntax> {
+    xs.iter().step_by(2).cloned().collect()
+}
+
+/// `precheckMatch` (`@[builtin_quot_precheck Lean.Parser.Term.match]`): a `match` without
+/// `generalizing`, motive or discriminant names, whose alternatives have one pattern list each:
+/// the discriminants are prechecked, then each right-hand side with its pattern variables in scope
+/// (stopping at the first alternative whose patterns cannot be read, such as antiquotations).
+pub fn precheck_match(
+    m: &mut lean_types::monad::PrecheckM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), Exception> {
+    use lean_calls::lean::elab::quotation::precheck as qp;
+    let unsupported = || Err(crate::exception::unsupported_syntax_exception());
+    if !is_of_kind(&stx, &name_of(&["Lean", "Parser", "Term", "match"])) {
+        return unsupported();
+    }
+    if !is_node_of_null(&arg(&stx, 1), 0) || !is_node_of_null(&arg(&stx, 2), 0) {
+        return unsupported();
+    }
+    let mut discrs: Vec<Syntax> = Vec::new();
+    for d in get_even_elems(&get_args(&arg(&stx, 3))) {
+        if !is_of_kind(&d, &name_of(&["Lean", "Parser", "Term", "matchDiscr"]))
+            || !is_node_of_null(&arg(&d, 0), 0)
+        {
+            return unsupported();
+        }
+        discrs.push(arg(&d, 1));
+    }
+    let alts_stx = arg(&stx, 5);
+    if !is_of_kind(
+        &alts_stx,
+        &name_of(&["Lean", "Parser", "Term", "matchAlts"]),
+    ) {
+        return unsupported();
+    }
+    let mut alts: Vec<(Vec<Syntax>, Syntax)> = Vec::new();
+    for alt in get_args(&arg(&alts_stx, 0)).iter() {
+        if !is_of_kind(alt, &name_of(&["Lean", "Parser", "Term", "matchAlt"])) {
+            return unsupported();
+        }
+        let pats = arg(alt, 1);
+        if !is_node_of_null(&pats, 1) {
+            return unsupported();
+        }
+        alts.push((get_even_elems(&get_args(&arg(&pats, 0))), arg(alt, 3)));
+    }
+    for d in discrs {
+        qp::precheck(m, d)?;
+    }
+    for (pats, rhs) in alts {
+        let vars = match lean_calls::lean::elab::pattern_var::get_patterns_vars(
+            m.inner_mut(),
+            &LArray::from_vec(pats),
+        ) {
+            Ok(v) => v,
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                return Ok(());
+            }
+        };
+        let names = lean_calls::lean::elab::pattern_var::get_pattern_var_names(vars);
+        let k = Closure::from_monadic_fn::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
+            qp::precheck(m, rhs.clone()).map_err(|e| e.into_obj())
+        });
+        qp::with_new_locals::<Obj>(m, &names, k.into_obj())?;
+    }
+    Ok(())
 }
