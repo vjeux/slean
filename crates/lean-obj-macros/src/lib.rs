@@ -522,6 +522,7 @@ pub fn import(input: TokenStream) -> TokenStream {
     out.into()
 }
 
+mod builtin;
 mod export;
 
 /// The C entries of a swapped module (tier-2 glue; spec 016 FR1, FR5; plan.md): forwarders of its
@@ -536,4 +537,41 @@ pub fn export(input: TokenStream) -> TokenStream {
         Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }
+}
+
+/// spec 002 FR19: `#[builtin_term_elab("<syntax kind>", decl = "<Lean name>", lean_src = "File.lean:line",
+/// [range = "l:c-l:c", selection = "l:c-l:c"])]` on a ported term elaborator registers it as Lean's
+/// `@[builtin_term_elab]` does (with its `///` doc string and declaration ranges).
+#[proc_macro_attribute]
+pub fn builtin_term_elab(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_term_elab", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_tactic(..)]`, as [`builtin_term_elab`], for a ported tactic.
+#[proc_macro_attribute]
+pub fn builtin_tactic(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_tactic", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_command_elab(..)]`, as [`builtin_term_elab`], for a ported command
+/// elaborator.
+#[proc_macro_attribute]
+pub fn builtin_command_elab(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_command_elab", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 002 FR19: `#[builtin_doc(decl = "<Lean name>", lean_src = "File.lean:line", doc, range = "…",
+/// selection = "…")]` registers what Lean's `@[builtin_doc]` does for a declaration (its doc string,
+/// the function's `///` lines, and its declaration ranges), with no attribute table.
+#[proc_macro_attribute]
+pub fn builtin_doc(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_doc", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
 }

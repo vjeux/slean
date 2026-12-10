@@ -1190,6 +1190,7 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
+ "slean-core",
  "slean-leanobj",
  "slean-parser",
  "slean-pp",
@@ -1352,6 +1353,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-core",
  "slean-leanobj",
  "slean-rt",
 ]
@@ -1442,6 +1444,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-core",
  "slean-leanobj",
  "slean-record",
  "slean-rt",

@@ -797,6 +797,14 @@ pub(crate) enum InitStep {
         global: Option<Ident>,
         scalar: Option<CTy>,
     },
+    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`, an `IO Unit` init entry):
+    /// the registry's entry for the declaration and kind (lean-obj's `builtin`) when a port carries
+    /// its attribute, else the init entry's function.
+    Builtin {
+        sym: Ident,
+        decl: LitStr,
+        kind: Ident,
+    },
     /// An eager constant: its Rust value if it is a `global` port, else computed by the
     /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant), or
     /// boxed natively from the integer literal its body boxes (`boxed`).
@@ -832,6 +840,12 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
                 global,
                 scalar,
             });
+        } else if peek_kw(&inner, "builtin") {
+            inner.parse::<Ident>()?;
+            let sym: Ident = inner.parse()?;
+            let decl: LitStr = inner.parse()?;
+            let kind: Ident = inner.parse()?;
+            out.push(InitStep::Builtin { sym, decl, kind });
         } else {
             kw(&inner, "constant")?;
             let sym: Ident = inner.parse()?;
@@ -1973,6 +1987,42 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         }
                     }
                 }
+                InitStep::Builtin { sym, decl, kind } => {
+                    let sym_s = sym.to_string();
+                    quote! {
+                        match ::lean_obj::builtin::find(
+                            MODULE,
+                            #decl,
+                            ::lean_obj::builtin::BuiltinKind::#kind,
+                        ) {
+                            Some(e) => {
+                                // Check mode: the original's registration first, which the entry compares
+                                // with its own (the attribute's own registration is not compared).
+                                if ::lean_obj::builtin::checking()
+                                    && e.kind() != ::lean_obj::builtin::BuiltinKind::Declare
+                                {
+                                    type F = unsafe extern "C" fn() -> O;
+                                    let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
+                                    if lean_io_result_is_error(res) {
+                                        return Some(res);
+                                    }
+                                    lean_dec_ref(res);
+                                }
+                                if let Err(err) = ::slean_core::rt::builtin::run(e) {
+                                    return Some(lean_io_result_mk_error(::lean_obj::ffi::into_raw(err)));
+                                }
+                            }
+                            None => {
+                                type F = unsafe extern "C" fn() -> O;
+                                let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
+                                if lean_io_result_is_error(res) {
+                                    return Some(res);
+                                }
+                                lean_dec_ref(res);
+                            }
+                        }
+                    }
+                }
                 InitStep::Constant {
                     sym,
                     boxed: Some((c, n)),
@@ -2050,7 +2100,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 .chain(ms)
                 .filter_map(|s| match s {
                     InitStep::Constant { sym, .. } => Some(sym),
-                    InitStep::Init { .. } => None,
+                    InitStep::Init { .. } | InitStep::Builtin { .. } => None,
                 })
                 .collect();
             let rest: Vec<(&Ident, &Path)> = m

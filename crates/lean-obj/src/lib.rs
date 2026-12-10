@@ -34,7 +34,9 @@ extern crate self as lean_obj;
 pub use lean_obj_macros::export;
 /// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
 pub use lean_obj_macros::import;
+pub use lean_obj_macros::{builtin_command_elab, builtin_doc, builtin_tactic, builtin_term_elab};
 
+pub mod builtin;
 pub mod closure;
 pub mod containers;
 pub mod except;

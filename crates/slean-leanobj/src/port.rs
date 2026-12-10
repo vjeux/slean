@@ -239,6 +239,19 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     }
 }
 
+/// spec 002 FR19: the closure of a function declaration, as `mkConst` of it compiles: its boxed
+/// entry `boxed` (the running executable's function, the port's export or the original) of
+/// `arity` arguments, none fixed. Aborts when the binary lacks it.
+pub fn decl_closure(boxed: &str, arity: u32) -> lean_obj::closure::Closure {
+    // SAFETY: `resolve` finds the function by its exact symbol (any function pointer type has the
+    // address's size); a boxed entry takes `arity` boxed arguments, which is what `Closure::pap`
+    // with no fixed argument requires of `fun`.
+    unsafe {
+        let f: unsafe extern "C" fn() = resolve(boxed);
+        lean_obj::closure::Closure::pap(f as *const c_void, arity, Vec::new())
+    }
+}
+
 /// The address of the compiled Lean original `slean_lean_<symbol>` (a function or a global).
 /// Aborts when the binary lacks it.
 ///

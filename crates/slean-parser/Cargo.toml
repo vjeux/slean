@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+# spec 002 FR19: the builtin registry's runner, which the generated init! steps call.
+slean-core = { path = "../slean-core" }
 slean-rt = { path = "../slean-rt" }
 # export!'s module glue (module_init!).
 slean-leanobj = { path = "../slean-leanobj" }
