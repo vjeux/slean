@@ -630,6 +630,8 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.ToExpr", "meta-match"),
     ("Lean.Data.Lsp", "server"),
     ("Lean.Data.JsonRpc", "server"),
+    // 12:07 (runtime): Lean.Data.Json and its submodules to elab-decl (JsonRpc stays server's).
+    ("Lean.Data.Json", "elab-decl"),
     ("Lean.Expr", "runtime"),
     ("Lean.Level", "runtime"),
     ("Lean.Declaration", "runtime"),
