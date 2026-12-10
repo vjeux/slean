@@ -176,14 +176,14 @@ pub mod exports {
     pub fn as_node(t: T) -> Prod<LArray<Obj>, Children> {
         super::as_node(&t)
     }
-    pub fn node_values(t: T) -> LArray<Obj> {
-        super::node_values(&t)
+    pub fn node_values(t: &T) -> LArray<Obj> {
+        super::node_values(t)
     }
     pub fn node_children(t: T) -> Children {
         super::node_children(&t)
     }
-    pub fn is_empty_node(t: T) -> bool {
-        super::is_empty_node(&t)
+    pub fn is_empty_node(t: &T) -> bool {
+        super::is_empty_node(t)
     }
     pub fn trie_fold(keys: LArray<Key>, f: Obj, init: Obj, t: T) -> Obj {
         super::trie_fold(

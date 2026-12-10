@@ -657,11 +657,11 @@ pub mod exports {
     pub fn get_parent_struct_type_q(
         m: &mut MetaM<'_>,
         struct_name: Name,
-        parent: Name,
+        parent: &Name,
         struct_type: Expr,
     ) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(
-            super::get_parent_struct_type_q(m, &struct_name, &parent, &struct_type)?,
+            super::get_parent_struct_type_q(m, &struct_name, parent, &struct_type)?,
         ))
     }
     pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {

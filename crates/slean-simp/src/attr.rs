@@ -109,8 +109,9 @@ pub mod exports {
         post: bool,
         inv: bool,
         prio: Nat,
-        attr_kind: u8,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
     ) -> R<bool> {
+        let attr_kind = attr_kind as u8;
         super::add_decl_to_unfold(m, &ext, &decl_name, post, inv, &prio, attr_kind)
     }
 }

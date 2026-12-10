@@ -166,6 +166,7 @@ Lean.Meta.Eval
 Lean.Meta.GeneralizeTelescope
 Lean.Meta.Tactic.Simp.LoopProtection
 Lean.Meta.TryThis
+Lean.Data.Lsp.Utf16
 Lean.Meta.LazyDiscrTree
 Lean.Meta.MkIffOfInductiveProp
 Lean.Meta.Tactic.Revert

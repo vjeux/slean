@@ -134,7 +134,7 @@ pub mod exports {
     pub fn update_types(
         m: &mut MetaM<'_>,
         e: Expr,
-        e_new: Expr,
+        e_new: &Expr,
         entries: LArray<LEntry>,
         i: Nat,
     ) -> R<LArray<LEntry>> {
@@ -151,7 +151,7 @@ pub mod exports {
             .map(|i| i as usize)
             .unwrap_or(usize::MAX)
             .min(es.len());
-        super::update_types(m, &e, &e_new, &mut es, i)?;
+        super::update_types(m, &e, e_new, &mut es, i)?;
         Ok(LArray::from_vec(
             es.into_iter()
                 .map(|x| LEntry::mk(x.expr, x.ty, x.modified))
