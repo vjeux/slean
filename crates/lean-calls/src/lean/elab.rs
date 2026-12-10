@@ -21,6 +21,7 @@ pub mod deprecated_syntax;
 pub mod deriving;
 pub mod r#do;
 pub mod doc_string;
+pub mod error_utils;
 pub mod eval;
 pub mod exception;
 pub mod extra;

@@ -5022,3 +5022,100 @@ pub fn find_deprecated_binder_name_q(
     let r = lean_types::Prod::<LOption<LOption<NamedArg>>, Obj>::from_obj(r);
     Ok(r.fst().get().cloned().unwrap_or_else(LOption::none))
 }
+
+/// `mkTupleHint`'s code-action title `s!"Change projection `{idx}` to `{s}`"`.
+pub fn mk_tuple_hint_code_action_title(idx: Obj, s: &Obj) -> Obj {
+    let idx = Nat::from_obj(idx);
+    let s = LString::cast_ref(s);
+    LString::new(&format!("Change projection `{}` to `{}`", idx, s.as_str())).into_obj()
+}
+
+mod tuple_hint_paps {
+    lean_obj::import! {
+        pub pap fn code_action_title(idx: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_App_0__Lean_Elab_Term_mkTupleHint___redArg___lam__0___boxed" / 2;
+    }
+}
+
+/// `mkTupleHint eType idx ref` (private in Lean), in `CoreM`: for a projection `.idx` past the
+/// components of an n-tuple, the hint (with a code action when `ref` has a source position) that
+/// n-tuples are nested pairs.
+fn mk_tuple_hint_core(
+    m: &mut lean_types::monad::CoreM<'_>,
+    e_type: &Expr,
+    idx: Nat,
+    r#ref: lean_types::init::prelude::Syntax,
+) -> core::result::Result<MessageData, Exception> {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::meta::hint::{
+        DiffGranularity, Suggestion as HintSuggestion, SuggestionApi as _,
+    };
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let arity = mk_tuple_hint_prod_arity(e_type)
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    if arity <= 1 {
+        return Ok(lean_calls::lean::message::NIL.get().clone());
+    }
+    let num_comps = arity.saturating_add(1);
+    let idx_n = idx.to_u64().unwrap_or(u64::MAX);
+    let original = matches!(
+        lean_calls::init::prelude::get_head_info(&r#ref).view(),
+        SourceInfoView::Original { .. }
+    );
+    if !(idx_n <= num_comps && original) {
+        return Ok(lean_calls::lean::message::hint_prime(text(
+            "n-tuples in Lean are actually nested pairs. For example, to access the \"third\" component of `(a, b, c)`, write `(a, b, c).2.2` instead of `(a, b, c).3`.",
+        )));
+    }
+    let mut comps: Vec<&str> = vec!["2"; (idx_n - 1) as usize];
+    if idx_n < num_comps {
+        comps.push("1");
+    }
+    let proj = comps.join(".");
+    let sug = Suggestion::mk(
+        SuggestionText::string(LString::new(&proj)),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::some(tuple_hint_paps::code_action_title(idx.clone().into_obj()).into_obj()),
+    );
+    let sug = HintSuggestion::mk(
+        sug,
+        LOption::some(r#ref),
+        LOption::none(),
+        DiffGranularity::Auto,
+    );
+    let ordinal = lean_calls::lean::elab::error_utils::nat_to_ordinal(idx);
+    let msg = [
+        text("n-tuples in Lean are actually nested pairs. To access the "),
+        string_to_message_data(ordinal),
+        text(" component of this tuple, use the projection `."),
+        string_to_message_data(LString::new(&proj)),
+        text("` instead:"),
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    lean_calls::lean::meta::hint::hint(
+        m,
+        msg,
+        &LArray::from_vec(vec![sug]),
+        LOption::none(),
+        LOption::none(),
+        false,
+    )
+}
+
+/// `mkTupleHint eType idx ref` (private in Lean).
+pub fn mk_tuple_hint(
+    m: &mut TermM<'_>,
+    e_type: &Expr,
+    idx: Nat,
+    r#ref: lean_types::init::prelude::Syntax,
+) -> Result<MessageData> {
+    mk_tuple_hint_core(m.inner_mut().inner_mut(), e_type, idx, r#ref)
+}

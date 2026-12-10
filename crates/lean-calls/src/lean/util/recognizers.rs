@@ -74,3 +74,8 @@ lean_obj::import! {
     #[slot]
     pub fn heq_q(p0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>>> = "l_Lean_Expr_heq_x3f";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Expr.prod?` (calls-aux.txt)
+    pub fn expr_prod_q(e: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> = "l_Lean_Expr_prod_x3f"(e);
+}
