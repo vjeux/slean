@@ -596,3 +596,25 @@ pub fn extension_add_e_match_eq_theorem(
         lean_types::lean::attributes::AttributeKind::Global,
     )
 }
+
+/// `logPatternWhen showInfo origin patterns` (tactic-meta track): with `showInfo`, the
+/// theorem's patterns as an info message.
+pub fn log_pattern_when(
+    m: &mut lean_types::monad::MetaM<'_>,
+    show_info: bool,
+    origin: lean_types::lean::meta::tactic::grind::theorems::Origin,
+    patterns: List<Expr>,
+) -> crate::handles::Res<()> {
+    if !show_info {
+        return Ok(());
+    }
+    let pats: Vec<lean_types::lean::message::MessageData> =
+        patterns.iter().map(crate::emt_misc::pp_pattern).collect();
+    let msg = slean_core::m!(
+        crate::theorems::pp(origin),
+        ": ",
+        lean_calls::lean::message::of_list(List::from_vec(pats))
+    );
+    lean_calls::lean::meta::tactic::grind::e_match_theorem::log_info_at_log_pattern_when(m, msg)
+        .map(|_| ())
+}
