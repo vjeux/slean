@@ -1634,3 +1634,8 @@ Lean.Meta.Grind.registerNormTheorems = simp_util::register_norm_theorems
 Lean.Meta.Grind.addHomoPredAttr = homomorphism::add_homo_pred_attr
 Lean.Meta.Grind.addHomoAttr = homomorphism::add_homo_attr
 Lean.Meta.Grind.mkMethods = main_driver::mk_methods
+
+# kernel batch 17 (pending until the batch's landing gate)
+# pending: Lean.Meta.Grind.Arith.Linear.checkInvariants = arith::linear::inv::check_invariants
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.isSorted = arith::linear::inv::poly_is_sorted
+# pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.Lean.Grind.Linarith.Poly.checkCoeffs = arith::linear::inv::poly_check_coeffs

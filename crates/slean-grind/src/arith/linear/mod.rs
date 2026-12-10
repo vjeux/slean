@@ -2,6 +2,7 @@
 
 pub mod den;
 pub mod ineq_cnstr;
+pub mod inv;
 pub mod linear_m;
 pub mod mbtc;
 pub mod model;
