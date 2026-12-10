@@ -864,3 +864,8 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.Simp.simpOverApplied = simp::app::entry_simp_over_applied
 # pending: Lean.Meta.Sym.Simp.propagateOverApplied = simp::app::entry_propagate_over_applied
 # pending: Lean.Meta.Sym.Simp.mkDischargerFromSimproc = simp::discharger::entry_mk_discharger_from_simproc
+# Batch T (kernel-perf): unfoldReducible and foldProjs over the Rust Meta.transform.
+# pending: Lean.Meta.Sym.unfoldReducible = sym_m::entry_unfold_reducible
+# pending: Lean.Meta.Sym.foldProjs = sym_m::entry_fold_projs
+# Batch T (kernel-perf): Sym.Util's normalizeLevels over the Rust Core.transform.
+# pending: Lean.Meta.Sym.normalizeLevels = util::entry_normalize_levels

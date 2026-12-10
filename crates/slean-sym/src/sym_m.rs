@@ -15,7 +15,6 @@ use crate::alpha_share_common_safe::{
 };
 use crate::name;
 use lean_calls::lean::meta::basic::is_def_eq_i as meta_is_def_eq_i;
-use lean_calls::lean::meta::sym::sym_m::{fold_projs, unfold_reducible};
 use lean_calls::lean::meta::whnf::unfold_definition_q;
 use lean_containers::{HashMapExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
@@ -790,4 +789,115 @@ pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj
 pub fn entry_sym_extensions_mk_initial_states()
 -> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
     sym_extensions_mk_initial_states()
+}
+
+// ----- `unfoldReducible` and `foldProjs`: `Meta.transform` with Rust steps.
+
+/// A `TransformStep` as slean-meta's transform step.
+fn transform_step(t: TransformStep) -> slean_meta::transform::Step {
+    use lean_types::lean::meta::transform::TransformStepView;
+    use slean_meta::transform::Step;
+    match t.view() {
+        TransformStepView::Done { e } => Step::Done(e.clone()),
+        TransformStepView::Visit { e } => Step::Visit(e.clone()),
+        TransformStepView::Continue { e_q } => Step::Continue(e_q.get().cloned()),
+        TransformStepView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `unfoldReducible e`: every unfold-reducible constant of `e` unfolded (`Meta.transform` with
+/// `unfoldReducibleStep` before visiting each subterm).
+pub fn unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    if !is_unfold_reducible_target(m.inner_mut(), &e)? {
+        return Ok(e);
+    }
+    slean_meta::transform::transform(
+        m,
+        &e,
+        &mut |m, e| unfold_reducible_step(m, e.clone()).map(transform_step),
+        &mut slean_meta::transform::meta_done,
+        false,
+        false,
+    )
+}
+
+/// `foldProjs e`: every kernel projection of `e` folded into an application of its projection
+/// function (`mkProjection` at default transparency, visited again since it may build new kernel
+/// projections); one of a non-structure, or with an invalid field index, is left as is and
+/// traced under `sym.issues`.
+pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    use lean_types::lean::structure::StructureInfoApi;
+    use slean_core::rt::message::{indent_expr, of_name, of_text};
+    use slean_meta::basic::MetaOps;
+    use slean_meta::transform::Step;
+    if !exists_subterm(&e, &mut |e| matches!(e.view(), ExprView::Proj { .. })) {
+        return Ok(e);
+    }
+    let mut post = |m: &mut MetaM<'_>, e: &Expr| -> Res<Step> {
+        let ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } = e.view()
+        else {
+            return Ok(Step::Done(e.clone()));
+        };
+        let env = m.inner().env();
+        let Some(info) = lean_calls::lean::structure::get_structure_info_q(env, type_name.clone())
+            .get()
+            .cloned()
+        else {
+            slean_core::rt::trace::trace(m, CLS_SYM_ISSUES.get(), || {
+                slean_core::m!(
+                    "found `Expr.proj` but `",
+                    of_name(type_name),
+                    "` is not marked as structure",
+                    indent_expr(e)
+                )
+            })?;
+            return Ok(Step::Done(e.clone()));
+        };
+        let field = idx
+            .to_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| info.field_names().iter().nth(i).cloned());
+        match field {
+            Some(field_name) => {
+                let p = m.with_transparency(
+                    lean_types::init::meta_types::TransparencyMode::Default,
+                    |m| slean_meta::app_builder::mk_projection(m, r#struct.clone(), &field_name),
+                )?;
+                Ok(Step::Visit(p))
+            }
+            None => {
+                slean_core::rt::trace::trace(m, CLS_SYM_ISSUES.get(), || {
+                    slean_core::m!(
+                        "found `Expr.proj` with invalid field index `",
+                        of_text(&idx.to_string()),
+                        "`",
+                        indent_expr(e)
+                    )
+                })?;
+                Ok(Step::Done(e.clone()))
+            }
+        }
+    };
+    slean_meta::transform::transform(
+        m,
+        &e,
+        &mut slean_meta::transform::meta_continue,
+        &mut post,
+        false,
+        false,
+    )
+}
+
+/// `unfoldReducible e`.
+pub fn entry_unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    unfold_reducible(m, e)
+}
+
+/// `foldProjs e`.
+pub fn entry_fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    fold_projs(m, e)
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0d4809c6273de726
+//! ports.txt fingerprint: df90fb1a0958b01d
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6217,6 +6217,22 @@ lean_obj::export! {
     port "Lean.Meta.Sym.SymExtensions.mkInitialStates" = crate::sym_m::entry_sym_extensions_mk_initial_states {
         fn l_Lean_Meta_Sym_SymExtensions_mkInitialStates(x0: void) -> eio lean_obj::LArray<lean_obj::Obj>;
         boxed l_Lean_Meta_Sym_SymExtensions_mkInitialStates___boxed;
+    }
+    port "Lean.Meta.Sym.unfoldReducible" = crate::sym_m::entry_unfold_reducible {
+        fn l_Lean_Meta_Sym_unfoldReducible(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_unfoldReducible___boxed;
+    }
+    port "Lean.Meta.Sym.foldProjs" = crate::sym_m::entry_fold_projs {
+        fn l_Lean_Meta_Sym_foldProjs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_foldProjs___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_util_pending;
+    port "Lean.Meta.Sym.normalizeLevels" = crate::util::entry_normalize_levels {
+        fn l_Lean_Meta_Sym_normalizeLevels(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_normalizeLevels___boxed;
     }
 }
 
