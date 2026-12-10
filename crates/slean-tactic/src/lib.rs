@@ -66,6 +66,7 @@ pub fn init_ports() {
         elab::tactic::conv::pattern::init();
         elab::tactic::omega::omega_m::init();
         elab::tactic::omega::core::init();
+        elab::tactic::omega::frontend::init();
         meta::tactic::ac::init();
         meta::tactic::solve_by_elim::init();
         elab::tactic::solve_by_elim::init();
