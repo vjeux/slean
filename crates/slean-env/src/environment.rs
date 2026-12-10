@@ -372,7 +372,20 @@ pub fn add_entry(
             ENTRY_WRITE.with(|e| e.set(Some(fp)));
         }
     }
-    orig::add_entry(ext, env, b, async_mode, async_decl, log)
+    // `ext.toEnvExtension.modifyState env fun s => { s with state := ext.addEntryFn s.state b }`
+    let add = ext.add_entry_fn().clone();
+    let f = Closure::from_fn(1, move |args| {
+        use lean_types::lean::environment::{
+            PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+        };
+        let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(
+            args.into_iter().next().expect("one argument"),
+        );
+        let st = Closure::cast_ref(&add).apply2(s.state().clone(), b.clone());
+        s.with_state(st).into_obj()
+    });
+    let e = EnvExtension::<Obj>::from_obj(ext.to_env_extension().clone().into_obj());
+    env_ext_modify_state(e, env, f.into_obj(), async_mode, async_decl, true, log)
 }
 
 /// The node budget of an entry's fingerprint, slean-record's.
