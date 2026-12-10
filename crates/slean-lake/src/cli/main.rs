@@ -934,8 +934,6 @@ lean_obj::import! {
     fn ws_clean(ws: &Obj) -> Result<Obj, IoError> = "l_Lake_Workspace_clean";
     /// `Lake.Package.clean` (IO)
     fn package_clean(pkg: Obj) -> Result<Obj, IoError> = "l_Lake_Package_clean";
-    /// `Lake.Shake.run` (IO UInt32)
-    fn shake_run(args: Obj, src_path: Obj) -> Result<u32, IoError> = "l_Lake_Shake_run";
     /// `Lake.Check.runComparator` (IO UInt32)
     fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
     /// `Lake.Check.runCheck` (IO UInt32)
@@ -1627,7 +1625,10 @@ fn lake_shake_cmd(c: &mut Cli) -> R<()> {
         SEARCH_PATH_REF.get(),
         ws_augmented_lean_path(&ws),
     ));
-    let rc = io(shake_run(args, ws_augmented_lean_src_path(&ws)))?;
+    let rc = io(crate::cli::shake::run(
+        args,
+        ws_augmented_lean_src_path(&ws),
+    ))?;
     if rc != 0 {
         return exit(rc);
     }

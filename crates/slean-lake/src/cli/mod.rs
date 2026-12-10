@@ -10,6 +10,7 @@ pub mod init;
 pub mod main;
 pub mod samply;
 pub mod serve;
+pub mod shake;
 pub mod translate;
 pub mod translate_lean;
 pub mod translate_toml;

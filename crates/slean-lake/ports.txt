@@ -2247,3 +2247,15 @@ _private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runTextLinters = cli::builtin_l
 _private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runEnvironmentLinters = cli::builtin_lint::run_environment_linters_port
 _private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runPackageCodeQualityChecks = cli::builtin_lint::run_package_code_quality_checks_port
 Lake.BuiltinLint.run = cli::builtin_lint::run
+# Lake.CLI.Shake (lake-config): `lake shake`, the import minimizer.
+# pending (batch off until the landing gate): Lake.Shake.run = cli::shake::run_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.addTransitiveImps = cli::shake::add_transitive_imps_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.isDeclMeta' = cli::shake::is_decl_meta_prime_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.ofImport = cli::shake::needs_kind_of_import_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.Bitset.has = cli::shake::bitset_has_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.Needs.get = cli::shake::needs_get_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.Needs.has = cli::shake::needs_has_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.Needs.set = cli::shake::needs_set_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.Needs.union = cli::shake::needs_union_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.Needs.sub = cli::shake::needs_sub_port
+# pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.decodeImport = cli::shake::decode_import_port
