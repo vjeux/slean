@@ -986,3 +986,20 @@ pub fn sanitize_names(
     }
     Prod::new(l, st)
 }
+
+/// `LocalContext.sortFVarsByContextOrder lctx hyps` (src/Lean/LocalContext.lean): the free
+/// variables by their declaration index (0 when absent), sorted with `Array.qsort`'s exact steps.
+pub fn sort_fvars_by_context_order(
+    l: &LocalContext,
+    hyps: lean_obj::LArray<FVarId>,
+) -> lean_obj::LArray<FVarId> {
+    let mut v: Vec<(Nat, FVarId)> = hyps
+        .iter()
+        .map(|f| match map(l).find(f) {
+            None => (Nat::small(0), f.clone()),
+            Some(d) => (index(d), f.clone()),
+        })
+        .collect();
+    crate::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
+    lean_obj::LArray::from_vec(v.into_iter().map(|p| p.1).collect())
+}
