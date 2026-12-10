@@ -33,29 +33,9 @@ pub fn lean_cadical_internal_inst_repr_status_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
-/// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq`.
-pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq(
-    a: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
-    b: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
-) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Compiler.LCNF.FixedParams.instHashableAbsValue.hash`.
-pub fn lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_hash(
-    x: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue,
-) -> u64 {
-    Hashable::hash(x)
-}
 /// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
 pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
     x: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-/// `Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr`.
-pub fn lean_compiler_lcnf_inst_repr_trivial_structure_info_repr(
-    x: lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -153,13 +133,6 @@ pub fn lean_elab_command_structure_inst_repr_struct_field_kind_repr(
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-/// `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq`.
-pub fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_beq(
-    a: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
-    b: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
-) -> bool {
-    BEq::beq(&a, &b)
 }
 /// `Lean.Elab.instReprDocElabKind.repr`.
 pub fn lean_elab_inst_repr_doc_elab_kind_repr(
@@ -1523,33 +1496,6 @@ pub fn lean_inst_to_json_message_severity_to_json(
     x: lean_types::lean::message::MessageSeverity,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
-}
-/// `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`.
-pub fn lean_meta_grind_inst_beq_ematch_theorem_kind_beq(
-    a: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
-    b: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
-) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Meta.Grind.instHashableEMatchTheoremKind.hash`.
-pub fn lean_meta_grind_inst_hashable_ematch_theorem_kind_hash(
-    x: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
-) -> u64 {
-    Hashable::hash(x)
-}
-/// `Lean.Meta.Grind.instReprEMatchTheoremKind.repr`.
-pub fn lean_meta_grind_inst_repr_ematch_theorem_kind_repr(
-    x: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
-}
-/// `Lean.Meta.Grind.instBEqHomoPredTheorem.beq`.
-pub fn lean_meta_grind_inst_beq_homo_pred_theorem_beq(
-    a: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
-    b: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
-) -> bool {
-    BEq::beq(a, b)
 }
 /// `Lean.instReprMetavarKind.repr`.
 pub fn lean_inst_repr_metavar_kind_repr(

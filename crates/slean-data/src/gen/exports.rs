@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1b1c5cfb8435c751
+//! ports.txt fingerprint: f390dadad446f20e
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -94,84 +94,6 @@ lean_obj::export! {
     port "Lean.Cadical.Internal.instReprStatus.repr" = crate::derived::lean_cadical_internal_inst_repr_status_repr {
         fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_compiler_lcnf_fixedparams = "Lean.Compiler.LCNF.FixedParams";
-    initializers runtime_initialize_Lean_Compiler_LCNF_FixedParams, meta_initialize_Lean_Compiler_LCNF_FixedParams, initialize_Lean_Compiler_LCNF_FixedParams;
-    imports [
-        Lean_Compiler_LCNF_Basic: runtime_initialize_Lean_Compiler_LCNF_Basic, initialize_Lean_Compiler_LCNF_Basic;
-    ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
-    forward [
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_erased_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.erased.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_top_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.top.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_top_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.top.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_val_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.val.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_AbsValue_val_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.AbsValue.val.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_abort(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.abort def (Erased, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_abort___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.abort (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_abort___redArg(O) -> O; // Lean.Compiler.LCNF.FixedParams.abort._redArg def (Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_evalApp(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalApp def (TObject, @& Object, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_evalApp___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalApp (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_evalArg(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalArg def (@& TObject, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_evalArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalArg (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_evalCode(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalCode def (Object, Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_evalFVar(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalFVar def (@& TObject, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_evalFVar___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalFVar (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_evalLetValue(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalLetValue def (TObject, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_evalLetValue___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.evalLetValue (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_inMutualBlock(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.inMutualBlock def (@& TObject, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_inMutualBlock___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.inMutualBlock (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_isEquivalentFunDecl_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl? def (Object, @& Object, Object) : Object
-        l_Lean_Compiler_LCNF_FixedParams_isEquivalentFunDecl_x3f___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl? (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_mkAssignment(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.mkAssignment def (@& Object, Object) : TObject
-        l_Lean_Compiler_LCNF_FixedParams_mkAssignment___boxed(O, O) -> O; // Lean.Compiler.LCNF.FixedParams.mkAssignment (boxed)
-        l_Lean_Compiler_LCNF_FixedParams_mkInitialValues(O) -> O; // Lean.Compiler.LCNF.FixedParams.mkInitialValues def (@& TObject) : Object
-        l_Lean_Compiler_LCNF_FixedParams_mkInitialValues___boxed(O) -> O; // Lean.Compiler.LCNF.FixedParams.mkInitialValues (boxed)
-        l_Lean_Compiler_LCNF_mkFixedParamsMap(O) -> O; // Lean.Compiler.LCNF.mkFixedParamsMap def (Object) : TObject
-    ];
-    aliases [l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue, l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue];
-    globals [l_Lean_Compiler_LCNF_FixedParams_instInhabitedAbsValue, l_Lean_Compiler_LCNF_FixedParams_instInhabitedAbsValue_default];
-    scalar_globals [];
-    port "Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq" = crate::derived::lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq {
-        fn l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq(x0: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue, x1: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue) -> bool;
-        boxed l_Lean_Compiler_LCNF_FixedParams_instBEqAbsValue_beq___boxed;
-    }
-    port "Lean.Compiler.LCNF.FixedParams.instHashableAbsValue.hash" = crate::derived::lean_compiler_lcnf_fixed_params_inst_hashable_abs_value_hash {
-        fn l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash(x0: &lean_types::lean::compiler::lcnf::fixed_params::AbsValue) -> u64;
-        boxed l_Lean_Compiler_LCNF_FixedParams_instHashableAbsValue_hash___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_compiler_lcnf_irrelevant = "Lean.Compiler.LCNF.Irrelevant";
-    initializers runtime_initialize_Lean_Compiler_LCNF_Irrelevant, meta_initialize_Lean_Compiler_LCNF_Irrelevant, initialize_Lean_Compiler_LCNF_Irrelevant;
-    imports [
-        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
-        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
-        Lean_Compiler_LCNF_BaseTypes: runtime_initialize_Lean_Compiler_LCNF_BaseTypes, initialize_Lean_Compiler_LCNF_BaseTypes;
-        Lean_Compiler_LCNF_Util: runtime_initialize_Lean_Compiler_LCNF_Util, initialize_Lean_Compiler_LCNF_Util;
-    ];
-    phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_BaseTypes, runtime_initialize_Lean_Compiler_LCNF_Util] meta [];
-    forward [
-        l_Lean_Compiler_LCNF_Irrelevant_hasTrivialStructure_x3f(O, O, O, O) -> O; // Lean.Compiler.LCNF.Irrelevant.hasTrivialStructure? def (@& Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Irrelevant_hasTrivialStructure_x3f___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Irrelevant.hasTrivialStructure? (boxed)
-        l_Lean_Compiler_LCNF_Irrelevant_setHasTrivialStructure_x3f(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Irrelevant.setHasTrivialStructure? def (Object, Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Irrelevant_setHasTrivialStructure_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Irrelevant.setHasTrivialStructure? (boxed)
-    ];
-    aliases [l_Lean_Compiler_LCNF_instInhabitedTrivialStructureInfo, l_Lean_Compiler_LCNF_instInhabitedTrivialStructureInfo_default, l_Lean_Compiler_LCNF_instReprTrivialStructureInfo];
-    globals [];
-    scalar_globals [];
-    port "Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr" = crate::derived::lean_compiler_lcnf_inst_repr_trivial_structure_info_repr {
-        fn l_Lean_Compiler_LCNF_instReprTrivialStructureInfo_repr(x0: lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Compiler_LCNF_instReprTrivialStructureInfo_repr___boxed;
-        red_arg l_Lean_Compiler_LCNF_instReprTrivialStructureInfo_repr___redArg(x0);
     }
 }
 
@@ -6090,46 +6012,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_elab_configeval_deriveevalconfigitem = "Lean.Elab.ConfigEval.DeriveEvalConfigItem";
-    initializers runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem, meta_initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem, initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem;
-    imports [
-        Lean_Elab_ConfigEval_DeriveEvalTerm: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, initialize_Lean_Elab_ConfigEval_DeriveEvalTerm;
-        Lean_Elab_ConfigEval_DeriveEvalExpr: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, initialize_Lean_Elab_ConfigEval_DeriveEvalExpr;
-        Lean_Elab_ConfigEval_Util: runtime_initialize_Lean_Elab_ConfigEval_Util, initialize_Lean_Elab_ConfigEval_Util;
-        Lean_Elab_ConfigEval_Basic: runtime_initialize_Lean_Elab_ConfigEval_Basic, initialize_Lean_Elab_ConfigEval_Basic;
-        Lean_Elab_ConfigEval_Instances: runtime_initialize_Lean_Elab_ConfigEval_Instances, initialize_Lean_Elab_ConfigEval_Instances;
-    ];
-    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, runtime_initialize_Lean_Elab_ConfigEval_Util, runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Instances] meta [];
-    forward [
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.ctorElim (boxed)
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_ctorElim___redArg(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_ctorElim___redArg___boxed(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.ctorElim._redArg (boxed)
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_exact_elim(O, u8, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.exact.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_exact_elim___boxed(O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.exact.elim (boxed)
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_exact_elim___redArg(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.exact.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_exact_elim___redArg___boxed(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.exact.elim._redArg (boxed)
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim(O, u8, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___boxed(O, O, O, O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim (boxed)
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___redArg(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim._redArg def (@& TObject) : TObject
-        l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___redArg___boxed(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim._redArg (boxed)
-        l_Lean_Elab_ConfigEval_addConstInfo_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.addConstInfo' def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ConfigEval_addConstInfo_x27___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.addConstInfo' (boxed)
-        l_Lean_Elab_ConfigEval_defEvalConfigItem(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.defEvalConfigItem def (TObject, TObject, TObject, TObject, TObject, TObject, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ConfigEval_defEvalConfigItem___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.defEvalConfigItem (boxed)
-        l_Lean_Elab_ConfigEval_evalBoolItem(O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.evalBoolItem def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ConfigEval_evalBoolItem___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.ConfigEval.evalBoolItem (boxed)
-    ];
-    aliases [l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind, l_Lean_Elab_ConfigEval_instInhabitedHandlerTrie_default];
-    globals [];
-    scalar_globals [];
-    port "Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq" = crate::derived::lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_beq {
-        fn l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq(x0: u8 as lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind, x1: u8 as lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind) -> bool;
-        boxed l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq___boxed;
-    }
-}
-
-lean_obj::export! {
     module lean_elab_infotree_types = "Lean.Elab.InfoTree.Types";
     initializers runtime_initialize_Lean_Elab_InfoTree_Types, meta_initialize_Lean_Elab_InfoTree_Types, initialize_Lean_Elab_InfoTree_Types;
     imports [
@@ -8122,173 +8004,6 @@ lean_obj::export! {
     port "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash" = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash {
         fn l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> u64;
         boxed l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_meta_tactic_grind_extension = "Lean.Meta.Tactic.Grind.Extension";
-    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Extension, meta_initialize_Lean_Meta_Tactic_Grind_Extension, initialize_Lean_Meta_Tactic_Grind_Extension;
-    imports [
-        Lean_Meta_Tactic_Grind_Theorems: runtime_initialize_Lean_Meta_Tactic_Grind_Theorems, initialize_Lean_Meta_Tactic_Grind_Theorems;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Theorems] meta [];
-    forward [
-        l_Lean_Meta_Grind_CasesTypes_insert(O, O, u8) -> O; // Lean.Meta.Grind.CasesTypes.insert def (Object, TObject, UInt8) : Object
-        l_Lean_Meta_Grind_CasesTypes_insert___boxed(O, O, O) -> O; // Lean.Meta.Grind.CasesTypes.insert (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_check_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.check.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_check_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.check.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_defEq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.defEq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_defEq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.defEq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_depthLt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.depthLt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_depthLt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.depthLt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_genLt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.genLt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_genLt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.genLt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_guard_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.guard.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_guard_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.guard.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_isGround_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.isGround.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_isGround_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.isGround.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_isValue_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.isValue.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_isValue_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.isValue.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_maxInsts_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_maxInsts_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_notValue_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.notValue.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_notValue_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.notValue.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_sizeLt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremConstraint_sizeLt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.bwd.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.bwd.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.bwd.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.bwd.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.ctorElim def (Erased, @& TObject, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.ctorElim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.ctorElim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.ctorElim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_default_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.default.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_default_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.default.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_default_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.default.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_default_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.default.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.fwd.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.fwd.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.fwd.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.fwd.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim._redArg (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_user_elim(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.user.elim def (Erased, @& TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_user_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.user.elim (boxed)
-        l_Lean_Meta_Grind_EMatchTheoremKind_user_elim___redArg(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.user.elim._redArg def (@& TObject, TObject) : TObject
-        l_Lean_Meta_Grind_EMatchTheoremKind_user_elim___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.EMatchTheoremKind.user.elim._redArg (boxed)
-        l_Lean_Meta_Grind_Entry_cases_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.cases.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_cases_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.cases.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Entry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Entry.ctorElim (boxed)
-        l_Lean_Meta_Grind_Entry_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_ematch_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.ematch.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_ematch_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.ematch.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_ext_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.ext.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_ext_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.ext.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_funCC_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.funCC.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_funCC_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.funCC.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_inj_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Entry_inj_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_ExtensionState_addEntry(O, O) -> O; // Lean.Meta.Grind.ExtensionState.addEntry def (Object, Object) : Object
-        l_Lean_Meta_Grind_SymbolPriorities_insert(O, O, O) -> O; // Lean.Meta.Grind.SymbolPriorities.insert def (Object, TObject, TObject) : Object
-        l_Lean_Meta_Grind_instBEqCnstrRHS_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqCnstrRHS.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Grind_instBEqCnstrRHS_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqCnstrRHS.beq (boxed)
-        l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq (boxed)
-        l_Lean_Meta_Grind_instReprCnstrRHS_repr(O, O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr (boxed)
-        l_Lean_Meta_Grind_instReprCnstrRHS_repr___redArg(O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr._redArg def (Object) : TObject
-        l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr(O, O) -> O; // Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr (boxed)
-        l_Lean_Meta_Grind_mkExtension(O) -> O; // Lean.Meta.Grind.mkExtension def (TObject, Void) : Object
-        l_Lean_Meta_Grind_mkExtension___boxed(O, O) -> O; // Lean.Meta.Grind.mkExtension (boxed)
-        l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute(O, O, O, O) -> O; // Lean.Meta.Grind.throwNotMarkedWithGrindAttribute def (Erased, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.throwNotMarkedWithGrindAttribute (boxed)
-        l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___redArg(O, O, O) -> O; // Lean.Meta.Grind.throwNotMarkedWithGrindAttribute._redArg def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.throwNotMarkedWithGrindAttribute._redArg (boxed)
-    ];
-    aliases [l_Lean_Meta_Grind_instBEqCnstrRHS, l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint, l_Lean_Meta_Grind_instBEqEMatchTheoremKind, l_Lean_Meta_Grind_instHashableEMatchTheoremKind, l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind, l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind_default, l_Lean_Meta_Grind_instInhabitedEntry, l_Lean_Meta_Grind_instInhabitedEntry_default, l_Lean_Meta_Grind_instReprCnstrRHS, l_Lean_Meta_Grind_instReprEMatchTheoremConstraint, l_Lean_Meta_Grind_instReprEMatchTheoremKind, l_Lean_Meta_Grind_instTheoremLikeEMatchTheorem, l_Lean_Meta_Grind_instTheoremLikeInjectiveTheorem];
-    globals [l_Lean_Meta_Grind_instInhabitedCasesTypes, l_Lean_Meta_Grind_instInhabitedCasesTypes_default, l_Lean_Meta_Grind_instInhabitedCnstrRHS, l_Lean_Meta_Grind_instInhabitedCnstrRHS_default, l_Lean_Meta_Grind_instInhabitedEMatchTheorem, l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint, l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint_default, l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default, l_Lean_Meta_Grind_instInhabitedExtensionState, l_Lean_Meta_Grind_instInhabitedExtensionState_default, l_Lean_Meta_Grind_instInhabitedInjectiveTheorem, l_Lean_Meta_Grind_instInhabitedInjectiveTheorem_default, l_Lean_Meta_Grind_instInhabitedSymbolPriorities, l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default, l_Lean_Meta_Grind_mkExtension___auto__1];
-    scalar_globals [];
-    port "Lean.Meta.Grind.instBEqEMatchTheoremKind.beq" = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_kind_beq {
-        fn l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> bool;
-        boxed l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq___boxed;
-    }
-    port "Lean.Meta.Grind.instHashableEMatchTheoremKind.hash" = crate::derived::lean_meta_grind_inst_hashable_ematch_theorem_kind_hash {
-        fn l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> u64;
-        boxed l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash___boxed;
-    }
-    port "Lean.Meta.Grind.instReprEMatchTheoremKind.repr" = crate::derived::lean_meta_grind_inst_repr_ematch_theorem_kind_repr {
-        fn l_Lean_Meta_Grind_instReprEMatchTheoremKind_repr(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Meta_Grind_instReprEMatchTheoremKind_repr___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_meta_tactic_grind_homo = "Lean.Meta.Tactic.Grind.Homo";
-    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Homo, meta_initialize_Lean_Meta_Tactic_Grind_Homo, initialize_Lean_Meta_Tactic_Grind_Homo;
-    imports [
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
-        Lean_Meta_Sym_Simp_Attr: runtime_initialize_Lean_Meta_Sym_Simp_Attr, initialize_Lean_Meta_Sym_Simp_Attr;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Attr, runtime_initialize_Lean_Meta_AppBuilder] meta [];
-    forward [
-        l_Lean_Meta_Grind_addHomoAttr(O, u8, u8, O, O, O, O) -> O; // Lean.Meta.Grind.addHomoAttr def (TObject, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_addHomoAttr___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.addHomoAttr (boxed)
-        l_Lean_Meta_Grind_addHomoPredAttr(O, u8, O, O, O, O) -> O; // Lean.Meta.Grind.addHomoPredAttr def (TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_addHomoPredAttr___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.addHomoPredAttr (boxed)
-        l_Lean_Meta_Grind_getHomoPredTheorems(O, O) -> O; // Lean.Meta.Grind.getHomoPredTheorems def (@& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_getHomoPredTheorems___boxed(O, O, O) -> O; // Lean.Meta.Grind.getHomoPredTheorems (boxed)
-        l_Lean_Meta_Grind_getHomoPredTheorems___redArg(O) -> O; // Lean.Meta.Grind.getHomoPredTheorems._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Grind_getHomoPredTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.getHomoPredTheorems._redArg (boxed)
-        l_Lean_Meta_Grind_getHomoSourceTypes(O, O) -> O; // Lean.Meta.Grind.getHomoSourceTypes def (@& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_getHomoSourceTypes___boxed(O, O, O) -> O; // Lean.Meta.Grind.getHomoSourceTypes (boxed)
-        l_Lean_Meta_Grind_getHomoSourceTypes___redArg(O) -> O; // Lean.Meta.Grind.getHomoSourceTypes._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Grind_getHomoSourceTypes___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.getHomoSourceTypes._redArg (boxed)
-        l_Lean_Meta_Grind_getHomoTheorems(O, O) -> O; // Lean.Meta.Grind.getHomoTheorems def (@& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_getHomoTheorems___boxed(O, O, O) -> O; // Lean.Meta.Grind.getHomoTheorems (boxed)
-        l_Lean_Meta_Grind_getHomoTheorems___redArg(O) -> O; // Lean.Meta.Grind.getHomoTheorems._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Grind_getHomoTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.getHomoTheorems._redArg (boxed)
-        l_Lean_Meta_Grind_mkHomoPredInstances(O, O, O, O, O) -> O; // Lean.Meta.Grind.mkHomoPredInstances def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_mkHomoPredInstances___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkHomoPredInstances (boxed)
-        l_Lean_Meta_Grind_validateHomoTheorem(O, O, O, O, O) -> O; // Lean.Meta.Grind.validateHomoTheorem def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_validateHomoTheorem___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.validateHomoTheorem (boxed)
-    ];
-    aliases [l_Lean_Meta_Grind_instBEqHomoPredTheorem, l_Lean_Meta_Grind_instInhabitedHomoPredTheorem, l_Lean_Meta_Grind_instInhabitedHomoPredTheorem_default];
-    globals [l_Lean_Meta_Grind_homoExt, l_Lean_Meta_Grind_homoPredExt, l_Lean_Meta_Grind_homoSourceTypesExt];
-    scalar_globals [];
-    port "Lean.Meta.Grind.instBEqHomoPredTheorem.beq" = crate::derived::lean_meta_grind_inst_beq_homo_pred_theorem_beq {
-        fn l_Lean_Meta_Grind_instBEqHomoPredTheorem_beq(x0: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem, x1: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem) -> bool;
-        boxed l_Lean_Meta_Grind_instBEqHomoPredTheorem_beq___boxed;
     }
 }
 
@@ -10457,5 +10172,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_internal, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_utf16, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_configeval_deriveevalconfigitem, lean_elab_infotree_types, lean_elab_structure, lean_expr, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_meta_constructions_sparsecaseson, lean_meta_tactic_grind_extension, lean_meta_tactic_grind_homo, lean_metavarcontext, lean_server_completion_completionutils, lean_server_test_runner, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders, lean_widget_userwidget];
+    entry_points [lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_utf16, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_elab_structure, lean_expr, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_meta_constructions_sparsecaseson, lean_metavarcontext, lean_server_completion_completionutils, lean_server_test_runner, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders, lean_widget_userwidget];
 }

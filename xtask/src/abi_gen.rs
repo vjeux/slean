@@ -1673,6 +1673,29 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
         }
         ports_text.insert(crate_name, text);
     }
+    // A module a crate's exports already define is that crate's (another crate defining it too
+    // would duplicate its forwards); slean-data's own exports count last, as derived instances
+    // land there by default.
+    let mut exported: Vec<(String, String)> = Vec::new();
+    for (crate_name, _) in &ports_text {
+        let Ok(text) = std::fs::read_to_string(format!("crates/{crate_name}/src/gen/exports.rs"))
+        else {
+            continue;
+        };
+        for line in text.lines() {
+            let Some(rest) = line.trim_start().strip_prefix("module ") else {
+                continue;
+            };
+            if let Some((_, m)) = rest.split_once(" = \"") {
+                let m = m.trim_end_matches(';').trim_end_matches('"');
+                exported.push((crate_name.clone(), m.to_string()));
+            }
+        }
+    }
+    exported.sort_by_key(|(c, _)| c == "slean-data");
+    for (c, m) in exported {
+        owners.entry(m).or_insert(c);
+    }
     let mut code: std::collections::BTreeMap<&str, String> = Default::default();
     let mut entries: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
     for c in DERIVED_CRATES {
