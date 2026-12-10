@@ -83,19 +83,23 @@ pub fn dbg_trace_state_parenthesizer(
         m,
         &{
             let a0 = label.clone();
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
-                lean_calls::lean::parser::basic::dbg_trace_state_fn(
-                    a0.clone(),
-                    <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
-                    <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
-                        xs[1].clone(),
-                    ),
-                    <lean_types::lean::parser::types::ParserState as Value>::from_obj(
-                        xs[2].clone(),
-                    ),
-                )
-                .into_obj()
-            })
+            Closure::from_fn_with(
+                vec![Value::into_obj(a0)],
+                3,
+                |caps: &[Obj], xs: Vec<Obj>| {
+                    lean_calls::lean::parser::basic::dbg_trace_state_fn(
+                        <lean_obj::LString as Value>::from_obj(caps[0].clone()),
+                        <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
+                        <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
+                            xs[1].clone(),
+                        ),
+                        <lean_types::lean::parser::types::ParserState as Value>::from_obj(
+                            xs[2].clone(),
+                        ),
+                    )
+                    .into_obj()
+                },
+            )
             .into_obj()
         },
         p1.clone(),
@@ -117,7 +121,7 @@ pub fn with_set_option_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Res
     lean_calls::lean::pretty_printer::parenthesizer::with_fn_parenthesizer(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_set_option_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -146,19 +150,23 @@ pub fn adapt_cacheable_context_formatter(
         m,
         &{
             let a0 = f.clone();
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
-                lean_calls::lean::parser::types::adapt_cacheable_context_fn(
-                    a0.clone(),
-                    <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
-                    <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
-                        xs[1].clone(),
-                    ),
-                    <lean_types::lean::parser::types::ParserState as Value>::from_obj(
-                        xs[2].clone(),
-                    ),
-                )
-                .into_obj()
-            })
+            Closure::from_fn_with(
+                vec![Value::into_obj(a0)],
+                3,
+                |caps: &[Obj], xs: Vec<Obj>| {
+                    lean_calls::lean::parser::types::adapt_cacheable_context_fn(
+                        <lean_obj::Obj as Value>::from_obj(caps[0].clone()),
+                        <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
+                        <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
+                            xs[1].clone(),
+                        ),
+                        <lean_types::lean::parser::types::ParserState as Value>::from_obj(
+                            xs[2].clone(),
+                        ),
+                    )
+                    .into_obj()
+                },
+            )
             .into_obj()
         },
         p1.clone(),
@@ -195,7 +203,7 @@ pub fn with_set_option_value_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Resul
     lean_calls::lean::pretty_printer::formatter::with_fn_formatter(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_set_option_value_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -269,7 +277,7 @@ pub fn with_open_decl_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Resu
     lean_calls::lean::pretty_printer::parenthesizer::with_fn_parenthesizer(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_open_decl_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -320,7 +328,7 @@ pub fn with_open_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), Except
     lean_calls::lean::pretty_printer::formatter::with_fn_formatter(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_open_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -446,19 +454,23 @@ pub fn adapt_cacheable_context_parenthesizer(
         m,
         &{
             let a0 = f.clone();
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
-                lean_calls::lean::parser::types::adapt_cacheable_context_fn(
-                    a0.clone(),
-                    <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
-                    <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
-                        xs[1].clone(),
-                    ),
-                    <lean_types::lean::parser::types::ParserState as Value>::from_obj(
-                        xs[2].clone(),
-                    ),
-                )
-                .into_obj()
-            })
+            Closure::from_fn_with(
+                vec![Value::into_obj(a0)],
+                3,
+                |caps: &[Obj], xs: Vec<Obj>| {
+                    lean_calls::lean::parser::types::adapt_cacheable_context_fn(
+                        <lean_obj::Obj as Value>::from_obj(caps[0].clone()),
+                        <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
+                        <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
+                            xs[1].clone(),
+                        ),
+                        <lean_types::lean::parser::types::ParserState as Value>::from_obj(
+                            xs[2].clone(),
+                        ),
+                    )
+                    .into_obj()
+                },
+            )
             .into_obj()
         },
         p1.clone(),
@@ -483,7 +495,7 @@ pub fn with_set_option_value_parenthesizer(
     lean_calls::lean::pretty_printer::parenthesizer::with_fn_parenthesizer(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_set_option_value_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -688,19 +700,23 @@ pub fn with_cache_parenthesizer(
         m,
         &{
             let a0 = parser_name.clone();
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
-                lean_calls::lean::parser::types::with_cache_fn(
-                    a0.clone(),
-                    <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
-                    <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
-                        xs[1].clone(),
-                    ),
-                    <lean_types::lean::parser::types::ParserState as Value>::from_obj(
-                        xs[2].clone(),
-                    ),
-                )
-                .into_obj()
-            })
+            Closure::from_fn_with(
+                vec![Value::into_obj(a0)],
+                3,
+                |caps: &[Obj], xs: Vec<Obj>| {
+                    lean_calls::lean::parser::types::with_cache_fn(
+                        <lean_types::init::prelude::Name as Value>::from_obj(caps[0].clone()),
+                        <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
+                        <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
+                            xs[1].clone(),
+                        ),
+                        <lean_types::lean::parser::types::ParserState as Value>::from_obj(
+                            xs[2].clone(),
+                        ),
+                    )
+                    .into_obj()
+                },
+            )
             .into_obj()
         },
         p1.clone(),
@@ -1419,19 +1435,23 @@ pub fn with_cache_formatter(
         m,
         &{
             let a0 = parser_name.clone();
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
-                lean_calls::lean::parser::types::with_cache_fn(
-                    a0.clone(),
-                    <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
-                    <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
-                        xs[1].clone(),
-                    ),
-                    <lean_types::lean::parser::types::ParserState as Value>::from_obj(
-                        xs[2].clone(),
-                    ),
-                )
-                .into_obj()
-            })
+            Closure::from_fn_with(
+                vec![Value::into_obj(a0)],
+                3,
+                |caps: &[Obj], xs: Vec<Obj>| {
+                    lean_calls::lean::parser::types::with_cache_fn(
+                        <lean_types::init::prelude::Name as Value>::from_obj(caps[0].clone()),
+                        <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
+                        <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
+                            xs[1].clone(),
+                        ),
+                        <lean_types::lean::parser::types::ParserState as Value>::from_obj(
+                            xs[2].clone(),
+                        ),
+                    )
+                    .into_obj()
+                },
+            )
             .into_obj()
         },
         p1.clone(),
@@ -1482,7 +1502,7 @@ pub fn with_reset_cache_parenthesizer(
     lean_calls::lean::pretty_printer::parenthesizer::with_fn_parenthesizer(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::types::with_reset_cache_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -1529,7 +1549,7 @@ pub fn with_open_decl_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), E
     lean_calls::lean::pretty_printer::formatter::with_fn_formatter(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_open_decl_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -1572,7 +1592,7 @@ pub fn with_open_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Result<()
     lean_calls::lean::pretty_printer::parenthesizer::with_fn_parenthesizer(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_open_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -1691,7 +1711,7 @@ pub fn with_reset_cache_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(),
     lean_calls::lean::pretty_printer::formatter::with_fn_formatter(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::types::with_reset_cache_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -1793,7 +1813,7 @@ pub fn with_set_option_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), 
     lean_calls::lean::pretty_printer::formatter::with_fn_formatter(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::extension::with_set_option_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
@@ -1828,19 +1848,23 @@ pub fn dbg_trace_state_formatter(
         m,
         &{
             let a0 = label.clone();
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
-                lean_calls::lean::parser::basic::dbg_trace_state_fn(
-                    a0.clone(),
-                    <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
-                    <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
-                        xs[1].clone(),
-                    ),
-                    <lean_types::lean::parser::types::ParserState as Value>::from_obj(
-                        xs[2].clone(),
-                    ),
-                )
-                .into_obj()
-            })
+            Closure::from_fn_with(
+                vec![Value::into_obj(a0)],
+                3,
+                |caps: &[Obj], xs: Vec<Obj>| {
+                    lean_calls::lean::parser::basic::dbg_trace_state_fn(
+                        <lean_obj::LString as Value>::from_obj(caps[0].clone()),
+                        <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
+                        <lean_types::lean::parser::types::ParserContext as Value>::from_obj(
+                            xs[1].clone(),
+                        ),
+                        <lean_types::lean::parser::types::ParserState as Value>::from_obj(
+                            xs[2].clone(),
+                        ),
+                    )
+                    .into_obj()
+                },
+            )
             .into_obj()
         },
         p1.clone(),
@@ -1867,7 +1891,7 @@ pub fn atomic_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), Exception
     lean_calls::lean::pretty_printer::formatter::with_fn_formatter(
         m,
         &{
-            Closure::from_fn(3, move |xs: Vec<Obj>| {
+            Closure::from_fn_with(vec![], 3, |caps: &[Obj], xs: Vec<Obj>| {
                 lean_calls::lean::parser::basic::atomic_fn(
                     <lean_obj::Obj as Value>::from_obj(xs[0].clone()),
                     <lean_types::lean::parser::types::ParserContext as Value>::from_obj(

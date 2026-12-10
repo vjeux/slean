@@ -304,13 +304,18 @@ impl Ctx<'_> {
                 format!("let a{i} = {v};")
             })
             .collect();
+        // The given arguments (objects: scalar parameters are left out above) are the closure's
+        // captures, its own fixed arguments (spec 003 FR13), read back by type.
+        let caps: Vec<String> = (0..args.len())
+            .map(|i| format!("Value::into_obj(a{i})"))
+            .collect();
         let rest = c.borrowed.len() - args.len();
         let call_args: Vec<String> = (0..c.borrowed.len())
             .map(|i| {
                 let ty = c.types.get(i).cloned().unwrap_or_default();
                 let base = ty.trim_start_matches('&').to_string();
                 let v = if i < args.len() {
-                    format!("a{i}.clone()")
+                    format!("<{base} as Value>::from_obj(caps[{i}].clone())")
                 } else {
                     format!(
                         "<{base} as Value>::from_obj(xs[{}].clone())",
@@ -325,8 +330,9 @@ impl Ctx<'_> {
             })
             .collect();
         Some(format!(
-            "{{ {} Closure::from_fn({rest}, move |xs: Vec<Obj>| {}({}).into_obj()).into_obj() }}",
+            "{{ {} Closure::from_fn_with(vec![{}], {rest}, |caps: &[Obj], xs: Vec<Obj>| {}({}).into_obj()).into_obj() }}",
             given.join(" "),
+            caps.join(", "),
             c.path,
             call_args.join(", ")
         ))
