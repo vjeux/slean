@@ -1,8 +1,7 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Tactic.Simp` (Lean/Elab/Tactic/Simp.lean): the `simp`,
 //! `simp_all` and `dsimp` tactics.
 //!
-//! Not ported yet (the compiled original runs, called from here): `elabSimpConfig` (with the
-//! generated config elaborators).
+//! The generated config elaborators (`declare_config_elab`) stay compiled;
 //! `pushUnusedSimpArgsInfo` and `withLoopChecking.go` run as the module's compiled
 //! specializations. The functions from `tacticToDischarge` on are the tactic-meta track's.
 
@@ -502,6 +501,147 @@ fn mk_discharge_wrapper(
     let code = syntax::arg(&syntax::arg(opt_discharge_syntax, 0), 3);
     let (r, d) = tactic_to_discharge(t, &code)?;
     Ok(DischargeWrapper::custom(r, d))
+}
+
+/// `({} : Simp.Config)`, and `({} : Simp.ConfigCtx)` with `contextual := true` (the closed terms
+/// `elabSimpConfig` passes as the initial configurations).
+fn default_simp_config(contextual: bool) -> lean_types::init::meta_types::SimpConfig {
+    use lean_types::init::meta_types::{EtaStructMode, SimpConfig, SimpConfigApi as _};
+    SimpConfig::mk(
+        lean_obj::Nat::small(100000),
+        lean_obj::Nat::small(2),
+        contextual,
+        true,  // memoize
+        false, // singlePass
+        true,  // zeta
+        true,  // beta
+        true,  // eta
+        EtaStructMode::All,
+        true,  // iota
+        true,  // proj
+        false, // decide
+        false, // arith
+        false, // autoUnfold
+        true,  // dsimp
+        true,  // failIfUnchanged
+        false, // ground
+        false, // unfoldPartialApp
+        false, // zetaDelta
+        true,  // index
+        true,  // implicitDefEqProofs
+        true,  // zetaUnused
+        true,  // catchRuntime
+        true,  // zetaHave
+        true,  // letToHave
+        true,  // congrConsts
+        true,  // bitVecOfNat
+        true,  // warnExponents
+        false, // suggestions
+        lean_types::Option::none(),
+        false, // locals
+        false, // instances
+    )
+}
+
+/// `({} : DSimp.Config)`.
+fn default_dsimp_config() -> lean_types::init::meta_types::DSimpConfig {
+    use lean_types::init::meta_types::{DSimpConfig, DSimpConfigApi as _, EtaStructMode};
+    DSimpConfig::mk(
+        true, // zeta
+        true, // beta
+        true, // eta
+        EtaStructMode::All,
+        true,  // iota
+        true,  // proj
+        false, // decide
+        false, // autoUnfold
+        true,  // failIfUnchanged
+        false, // unfoldPartialApp
+        false, // zetaDelta
+        true,  // index
+        true,  // zetaUnused
+        true,  // zetaHave
+        false, // locals
+        false, // instances
+    )
+}
+
+/// `{ (c : DSimp.Config) with } : Simp.Config`: the shared fields from `c`, the defaults for the
+/// rest.
+fn simp_config_of_dsimp(
+    c: &lean_types::init::meta_types::DSimpConfig,
+) -> lean_types::init::meta_types::SimpConfig {
+    use lean_types::init::meta_types::{DSimpConfigApi as _, SimpConfig, SimpConfigApi as _};
+    SimpConfig::mk(
+        lean_obj::Nat::small(100000),
+        lean_obj::Nat::small(2),
+        false, // contextual
+        true,  // memoize
+        false, // singlePass
+        c.zeta(),
+        c.beta(),
+        c.eta(),
+        c.eta_struct(),
+        c.iota(),
+        c.proj(),
+        c.decide(),
+        false, // arith
+        c.auto_unfold(),
+        true, // dsimp
+        c.fail_if_unchanged(),
+        false, // ground
+        c.unfold_partial_app(),
+        c.zeta_delta(),
+        c.index(),
+        true, // implicitDefEqProofs
+        c.zeta_unused(),
+        true, // catchRuntime
+        c.zeta_have(),
+        true,  // letToHave
+        true,  // congrConsts
+        true,  // bitVecOfNat
+        true,  // warnExponents
+        false, // suggestions
+        lean_types::Option::none(),
+        c.locals(),
+        c.instances(),
+    )
+}
+
+/// `elabSimpConfig optConfig kind`: the configuration of a `simp`, `simp_all` or `dsimp` call.
+pub fn elab_simp_config(
+    t: &mut TacticM<'_>,
+    opt_config: &Syntax,
+    kind: SimpKind,
+) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
+    use lean_types::lean::elab::tactic::simp::{
+        DSimpConfigWithOptions, DSimpConfigWithOptionsApi as _, SimpConfigWithOptions,
+        SimpConfigWithOptionsApi as _,
+    };
+    let empty = lean_calls::lean::data::options::EMPTY.get().clone();
+    match kind {
+        SimpKind::Simp => {
+            orig::elab_simp_config_core(t, opt_config.clone(), default_simp_config(false), empty)
+        }
+        SimpKind::SimpAll => orig::elab_simp_config_ctx_core(
+            t,
+            opt_config.clone(),
+            lean_types::init::meta_types::ConfigCtx::from_obj(default_simp_config(true).into_obj()),
+            empty,
+        ),
+        SimpKind::Dsimp => {
+            let r = orig::elab_d_simp_config_core(
+                t,
+                opt_config.clone(),
+                DSimpConfigWithOptions::mk(default_dsimp_config(), empty),
+                true,
+            )?;
+            Ok(SimpConfigWithOptions::mk(
+                simp_config_of_dsimp(r.config()),
+                r.user_config().clone(),
+            ))
+        }
+    }
 }
 
 /// `resolveSimpIdTheorem? simpArgTerm`: what a `simp` argument names: a term, a simproc, a simp
@@ -1275,7 +1415,7 @@ pub fn mk_simp_context_full(
         lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
             meta(t).inner_mut(),
         )?;
-    let cfg = orig::elab_simp_config(t, syntax::arg(stx, 1), kind as u8)?;
+    let cfg = elab_simp_config(t, &syntax::arg(stx, 1), kind)?;
     let (config, user_config) = (cfg.config().clone(), cfg.user_config().clone());
     if config.locals() {
         simp_theorems = elab_simp_locals(meta(t), simp_theorems, kind)?;
