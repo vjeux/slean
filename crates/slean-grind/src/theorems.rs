@@ -256,3 +256,47 @@ pub fn get_proof_for_decl(
 pub fn inst_empty_collection_theorems() -> Theorems<Obj> {
     mk_empty()
 }
+
+/// `Theorems.eraseDecl s declName` (`Theorems.lean`): `s` without `declName`'s theorem, or
+/// without its equation theorems when it is a definition; an error when it was not there.
+pub fn erase_decl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    s: Theorems<Obj>,
+    decl_name: Name,
+) -> crate::handles::Res<Theorems<Obj>> {
+    use lean_types::lean::meta::tactic::grind::theorems::OriginApi;
+    use slean_core::rt::core_m::CoreOps;
+    let throw_err = |m: &mut lean_types::monad::MetaM<'_>| -> crate::handles::Res<Theorems<Obj>> {
+        use slean_core::rt::trace::TraceM;
+        let r = m.inner_mut().ref_();
+        let msg = slean_core::m!(
+            "`",
+            of_const_name(decl_name.clone(), false),
+            "` is not marked with the `[grind]` attribute"
+        );
+        let msg = m.add_message_context(msg)?;
+        Err(lean_types::lean::exception::Exception::error(r, msg))
+    };
+    let env = m.inner_mut().env();
+    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+        let Some(eqns) = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?
+            .get()
+            .cloned()
+        else {
+            return throw_err(m);
+        };
+        if !eqns
+            .iter()
+            .all(|eqn| contains(&s, &Origin::decl(eqn.clone())))
+        {
+            return throw_err(m);
+        }
+        return Ok(eqns
+            .iter()
+            .fold(s, |s, eqn| erase(s, Origin::decl(eqn.clone()))));
+    }
+    if !contains(&s, &Origin::decl(decl_name.clone())) {
+        return throw_err(m);
+    }
+    Ok(erase(s, Origin::decl(decl_name)))
+}
