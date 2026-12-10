@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4af4223d8f24061c
+//! ports.txt fingerprint: 36494049fc52c8e1
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6392,6 +6392,18 @@ lean_obj::export! {
         fn l_Lean_Elab_WF_mkBinaryUnfoldEq(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_mkBinaryUnfoldEq___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_alphasharebuilder_pending;
+    global l___private_Lean_Meta_Sym_AlphaShareBuilder_0__Lean_Meta_Sym_Internal_dummy = crate::alpha_share_builder::dummy;
+    global l_Lean_Meta_Sym_Internal_instMonadShareCommonSymM = crate::alpha_share_builder::inst_monad_share_common_sym_m;
+    global l_Lean_Meta_Sym_Internal_instMonadShareCommonAlphaShareBuilderM = crate::alpha_share_builder::inst_monad_share_common_alpha_share_builder_m;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_alphasharecommon_pending;
+    global l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_dummy = crate::alpha_share_common_safe::dummy;
 }
 
 lean_obj::export! {

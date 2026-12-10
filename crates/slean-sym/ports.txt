@@ -934,3 +934,8 @@ Lean.Meta.Sym.DSimp.Decls.ofNames = d_simp::rewrite::entry_decls_of_names
 Lean.Meta.Sym.DSimp.Decls.toDSimproc = d_simp::rewrite::entry_decls_to_dsimproc
 # Batch T (kernel-perf): Sym.SynthInstance's builtinInsts.
 _private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instance::builtin_insts
+# Batch U (kernel-perf): AlphaShareBuilder's and AlphaShareCommon's dummy keys and the MonadShareCommon instances.
+# pending: _private.Lean.Meta.Sym.AlphaShareBuilder.0.Lean.Meta.Sym.Internal.dummy = alpha_share_builder::dummy
+# pending: _private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy = alpha_share_common_safe::dummy
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonSymM = alpha_share_builder::inst_monad_share_common_sym_m
+# pending: Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM = alpha_share_builder::inst_monad_share_common_alpha_share_builder_m
