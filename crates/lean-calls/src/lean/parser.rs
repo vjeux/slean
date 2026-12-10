@@ -2,11 +2,11 @@
 pub mod attr;
 pub mod basic;
 pub mod command;
-pub mod r#do;
 pub mod extension;
 pub mod extra;
 pub mod level;
 pub mod module;
+pub mod r#do;
 pub mod str_interpolation;
 pub mod syntax;
 pub mod tactic;
