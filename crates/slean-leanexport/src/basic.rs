@@ -139,8 +139,14 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
         }
         ExprView::_Phantom(..) => unreachable!(),
     };
-    let map = s.no_m_data_exprs().clone().insert(e.clone(), e2.clone());
-    (e2, s.with_no_m_data_exprs(map))
+    let s = modify_field(
+        s,
+        NO_M_DATA_EXPRS,
+        |m: lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr>| {
+            m.insert(e.clone(), e2.clone())
+        },
+    );
+    (e2, s)
 }
 
 /// `removeMData e`.
@@ -196,7 +202,7 @@ fn get_idx<K: lean_containers::Key + Clone>(
     x: &K,
     namespaced: &str,
     get_m: fn(&State) -> &lean_types::lean_std::data::hash_map::basic::HashMap<K, Nat>,
-    set_m: fn(State, lean_types::lean_std::data::hash_map::basic::HashMap<K, Nat>) -> State,
+    field: usize,
     s: State,
     rec: impl FnOnce(State) -> Result<(Json, State), IoError>,
 ) -> Result<(Nat, State), IoError> {
@@ -208,8 +214,14 @@ fn get_idx<K: lean_containers::Key + Clone>(
     let (j, s) = rec(s)?;
     let idx = Nat::from_u64(get_m(&s).size() as u64);
     print_entry(j, namespaced, &idx)?;
-    let m = get_m(&s).clone().insert(x.clone(), idx.clone());
-    Ok((idx, set_m(s, m)))
+    let s = modify_field(
+        s,
+        field,
+        |m: lean_types::lean_std::data::hash_map::basic::HashMap<K, Nat>| {
+            m.insert(x.clone(), idx.clone())
+        },
+    );
+    Ok((idx, s))
 }
 
 /// `dumpName n`.
@@ -222,7 +234,7 @@ pub(crate) fn dump_name_go(
         n,
         "in",
         |s| s.visited_names(),
-        |s, m| s.with_visited_names(m),
+        VISITED_NAMES,
         s,
         |s| match n.view() {
             NameView::Anonymous => {
@@ -256,7 +268,7 @@ pub(crate) fn dump_level_go(
         l,
         "il",
         |s| s.visited_levels(),
-        |s, m| s.with_visited_levels(m),
+        VISITED_LEVELS,
         s,
         |s| match l.view() {
             LevelView::Zero | LevelView::Mvar { .. } => {
@@ -325,7 +337,7 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
         e,
         "ie",
         |s| s.visited_exprs(),
-        |s, m| s.with_visited_exprs(m),
+        VISITED_EXPRS,
         s,
         |s| match e.view() {
             ExprView::Fvar { .. } | ExprView::Mvar { .. } => {
@@ -623,4 +635,29 @@ pub fn export_metadata() -> Json {
 pub fn dump_metadata(_ctx: &Context, s: State) -> M<lean_obj::Obj> {
     print_json(export_metadata())?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
+}
+
+// The object fields of `State` (`visitedNames`, `visitedLevels`, `visitedExprs`,
+// `visitedConstants`, `noMDataExprs`, `recursorMap`, then the three flags as scalars).
+pub(crate) const VISITED_NAMES: usize = 0;
+pub(crate) const VISITED_LEVELS: usize = 1;
+pub(crate) const VISITED_EXPRS: usize = 2;
+pub(crate) const VISITED_CONSTANTS: usize = 3;
+pub(crate) const NO_M_DATA_EXPRS: usize = 4;
+
+/// `{ s with field := f s.field }`, the field taken out of the (unshared) state while `f` runs,
+/// so a map `f` inserts into is updated in place, as in Lean's compiled `modify`: a copy of the
+/// field would share the map and make every insertion copy it.
+pub(crate) fn modify_field<V: lean_obj::Value>(
+    s: State,
+    field: usize,
+    f: impl FnOnce(V) -> V,
+) -> State {
+    let mut o = s.into_obj();
+    {
+        let mut c = o.make_mut().expect("a State");
+        let v = V::from_obj(c.take(field));
+        c.set(field, f(v).into_obj());
+    }
+    State::from_obj(o)
 }
