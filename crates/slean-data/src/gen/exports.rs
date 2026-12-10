@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5268259412c2a732
+//! ports.txt fingerprint: 5f81328a79fb9351
 
 lean_obj::export! {
     module lean = "Lean";
@@ -11354,6 +11354,148 @@ lean_obj::export! {
     }
     port "Lean.MonadStateCacheT.run._redArg" = crate::util::monad_cache::monad_state_cache_t_run_red_arg {
         fn l_Lean_MonadStateCacheT_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_sharecommon_pending;
+    port "Lean.ShareCommon.objectFactory._elam_0" = crate::util::share_common::of_mk_map {
+        fn l_Lean_ShareCommon_objectFactory___elam__0(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__0___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_1" = crate::util::share_common::of_map_find_q {
+        fn l_Lean_ShareCommon_objectFactory___elam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__1___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_2" = crate::util::share_common::of_map_insert {
+        fn l_Lean_ShareCommon_objectFactory___elam__2(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_3" = crate::util::share_common::of_mk_set {
+        fn l_Lean_ShareCommon_objectFactory___elam__3(x0: _ O, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__3___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_4" = crate::util::share_common::of_set_find_q {
+        fn l_Lean_ShareCommon_objectFactory___elam__4(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__4___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_5" = crate::util::share_common::of_set_insert {
+        fn l_Lean_ShareCommon_objectFactory___elam__5(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_0" = crate::util::share_common::pof_mk_map {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__0(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__0___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_1" = crate::util::share_common::pof_map_find_q {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__1___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_2" = crate::util::share_common::pof_map_insert {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__2(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_3" = crate::util::share_common::pof_mk_set {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__3(x0: _ O, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__3___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_4" = crate::util::share_common::pof_set_find_q {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__4(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__4___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_5" = crate::util::share_common::pof_set_insert {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__5(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_ShareCommon_objectFactory = crate::util::share_common::object_factory;
+    global l_Lean_ShareCommon_persistentObjectFactory = crate::util::share_common::persistent_object_factory;
+    port "Lean.ShareCommon.ShareCommonT.withShareCommon" = crate::util::share_common::share_common_t_with_share_common {
+        fn l_Lean_ShareCommon_ShareCommonT_withShareCommon(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ShareCommon_ShareCommonT_withShareCommon___redArg(x2, x3, x4);
+    }
+    port "Lean.ShareCommon.PShareCommonT.withShareCommon" = crate::util::share_common::p_share_common_t_with_share_common {
+        fn l_Lean_ShareCommon_PShareCommonT_withShareCommon(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ShareCommon_PShareCommonT_withShareCommon___redArg(x2, x3, x4);
+    }
+    port "Lean.ShareCommon.ShareCommonT.monadShareCommon" = crate::util::share_common::share_common_t_monad_share_common {
+        fn l_Lean_ShareCommon_ShareCommonT_monadShareCommon(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::share_common::MonadShareCommon<lean_obj::Obj>;
+    }
+    port "Lean.ShareCommon.PShareCommonT.monadShareCommon" = crate::util::share_common::p_share_common_t_monad_share_common {
+        fn l_Lean_ShareCommon_PShareCommonT_monadShareCommon(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::share_common::MonadShareCommon<lean_obj::Obj>;
+    }
+    port "Lean.ShareCommon.ShareCommonT.run" = crate::util::share_common::share_common_t_run {
+        fn l_Lean_ShareCommon_ShareCommonT_run(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.PShareCommonT.run" = crate::util::share_common::p_share_common_t_run {
+        fn l_Lean_ShareCommon_PShareCommonT_run(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.ShareCommonM.run" = crate::util::share_common::share_common_m_run {
+        fn l_Lean_ShareCommon_ShareCommonM_run(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.PShareCommonM.run" = crate::util::share_common::p_share_common_m_run {
+        fn l_Lean_ShareCommon_PShareCommonM_run(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.shareCommon" = crate::util::share_common::share_common {
+        fn l_Lean_ShareCommon_shareCommon(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_ShareCommon_shareCommon___redArg(x1);
+    }
+    port "Lean.ShareCommon.objectFactory._elam_0._redArg" = crate::util::share_common::of_mk_map_red_arg {
+        fn l_Lean_ShareCommon_objectFactory___elam__0___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__0___redArg___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_1._redArg" = crate::util::share_common::of_map_find_q_red_arg {
+        fn l_Lean_ShareCommon_objectFactory___elam__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__1___redArg___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_2._redArg" = crate::util::share_common::of_map_insert_red_arg {
+        fn l_Lean_ShareCommon_objectFactory___elam__2___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_3._redArg" = crate::util::share_common::of_mk_set_red_arg {
+        fn l_Lean_ShareCommon_objectFactory___elam__3___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__3___redArg___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_4._redArg" = crate::util::share_common::of_set_find_q_red_arg {
+        fn l_Lean_ShareCommon_objectFactory___elam__4___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_objectFactory___elam__4___redArg___boxed;
+    }
+    port "Lean.ShareCommon.objectFactory._elam_5._redArg" = crate::util::share_common::of_set_insert_red_arg {
+        fn l_Lean_ShareCommon_objectFactory___elam__5___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_0._redArg" = crate::util::share_common::pof_mk_map_red_arg {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__0___redArg___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_1._redArg" = crate::util::share_common::pof_map_find_q_red_arg {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__1___redArg___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_2._redArg" = crate::util::share_common::pof_map_insert_red_arg {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__2___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_3._redArg" = crate::util::share_common::pof_mk_set_red_arg {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__3___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__3___redArg___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_4._redArg" = crate::util::share_common::pof_set_find_q_red_arg {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__4___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ShareCommon_persistentObjectFactory___elam__4___redArg___boxed;
+    }
+    port "Lean.ShareCommon.persistentObjectFactory._elam_5._redArg" = crate::util::share_common::pof_set_insert_red_arg {
+        fn l_Lean_ShareCommon_persistentObjectFactory___elam__5___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.ShareCommonM.run._redArg" = crate::util::share_common::share_common_m_run_red_arg {
+        fn l_Lean_ShareCommon_ShareCommonM_run___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.PShareCommonM.run._redArg" = crate::util::share_common::p_share_common_m_run_red_arg {
+        fn l_Lean_ShareCommon_PShareCommonM_run___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.ShareCommonT.monadShareCommon._redArg" = crate::util::share_common::share_common_t_monad_share_common_red_arg {
+        fn l_Lean_ShareCommon_ShareCommonT_monadShareCommon___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.PShareCommonT.monadShareCommon._redArg" = crate::util::share_common::p_share_common_t_monad_share_common_red_arg {
+        fn l_Lean_ShareCommon_PShareCommonT_monadShareCommon___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.ShareCommonT.run._redArg" = crate::util::share_common::share_common_t_run_red_arg {
+        fn l_Lean_ShareCommon_ShareCommonT_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.ShareCommon.PShareCommonT.run._redArg" = crate::util::share_common::p_share_common_t_run_red_arg {
+        fn l_Lean_ShareCommon_PShareCommonT_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
