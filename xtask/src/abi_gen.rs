@@ -267,6 +267,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             args.get(i + 1).map(|s| s.as_str()),
         );
     }
+    if let Some(i) = args.iter().position(|a| a == "--ir-resolve") {
+        return dump_ir_resolved(
+            &sysroot.join("lib").join("lean"),
+            &args[i + 1],
+            &args[i + 2],
+            args.iter().any(|a| a == "--rust"),
+        );
+    }
     if let Some(i) = args.iter().position(|a| a == "--ir") {
         return dump_ir(
             &sysroot.join("lib").join("lean"),
@@ -1662,4 +1670,277 @@ fn derived_hash_eq(
         ));
     }
     Ok(glue)
+}
+
+/// A closed constant's value as far as `dump_ir --resolve` decodes it: the strings, numbers and
+/// names quotations and parser descriptions are built from, constructor applications of them,
+/// and other calls left symbolic. A constructor's scalar fields follow its object fields.
+#[derive(Clone)]
+enum ClosedVal {
+    Str(String),
+    Num(String),
+    Name(Vec<String>),
+    Ctor(String, Vec<ClosedVal>),
+    Call(String, Vec<ClosedVal>),
+    Opaque(String),
+}
+
+impl std::fmt::Display for ClosedVal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let list = |f: &mut std::fmt::Formatter<'_>, h: &str, xs: &[ClosedVal]| {
+            write!(f, "{h}(")?;
+            for (i, x) in xs.iter().enumerate() {
+                if i > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "{x}")?;
+            }
+            write!(f, ")")
+        };
+        match self {
+            ClosedVal::Str(s) => write!(f, "{s:?}"),
+            ClosedVal::Num(n) => write!(f, "{n}"),
+            ClosedVal::Name(cs) if cs.is_empty() => write!(f, "`[anonymous]"),
+            ClosedVal::Name(cs) => write!(f, "`{}", cs.join(".")),
+            ClosedVal::Ctor(c, xs) => list(f, c, xs),
+            ClosedVal::Call(c, xs) => list(f, c, xs),
+            ClosedVal::Opaque(s) => write!(f, "{s}"),
+        }
+    }
+}
+
+/// The value of the closed constant `name` (a parameterless declaration of `decls`).
+fn eval_closed(
+    name: &str,
+    decls: &std::collections::HashMap<String, &slean_ir::types::Decl>,
+    depth: usize,
+) -> ClosedVal {
+    use slean_ir::types::{Arg, Decl, Expr, Instr, LitVal, Terminal};
+    let Some(Decl::Fdecl { params, body, .. }) = decls.get(name).copied() else {
+        return ClosedVal::Opaque(name.to_string());
+    };
+    if !params.is_empty() || depth > 64 {
+        return ClosedVal::Opaque(name.to_string());
+    }
+    let mut env: std::collections::HashMap<u32, ClosedVal> = std::collections::HashMap::new();
+    let arg = |env: &mut std::collections::HashMap<u32, ClosedVal>, a: &Arg| match a {
+        Arg::Var(x) => env
+            .get(x)
+            .cloned()
+            .unwrap_or(ClosedVal::Opaque(format!("x_{x}"))),
+        Arg::Erased => ClosedVal::Opaque("◾".into()),
+    };
+    for i in &body.instrs {
+        if let Instr::SSet(x, _, _, y, _) = i {
+            let v = env.get(y).cloned();
+            if let (Some(ClosedVal::Ctor(_, args)), Some(v)) = (env.get_mut(x), v) {
+                args.push(v);
+            }
+            continue;
+        }
+        let Instr::Vdecl(x, _, e) = i else { continue };
+        let v = match e {
+            Expr::Lit(LitVal::Str(s), _) => ClosedVal::Str(s.clone()),
+            Expr::Lit(LitVal::Num(n), _) => ClosedVal::Num(n.to_string()),
+            Expr::Fap(f, args) => {
+                let f = f.to_string();
+                let mut vs: Vec<ClosedVal> = args.iter().map(|a| arg(&mut env, a)).collect();
+                let comp = |v: &ClosedVal| match v {
+                    ClosedVal::Str(s) | ClosedVal::Num(s) => s.clone(),
+                    other => other.to_string(),
+                };
+                if args.is_empty() {
+                    eval_closed(&f, decls, depth + 1)
+                } else if f.starts_with("Lean.Name.mkStr") && f.len() == "Lean.Name.mkStr".len() + 1
+                {
+                    ClosedVal::Name(vs.iter().map(comp).collect())
+                } else if (f == "Lean.Name.str._override"
+                    || f == "Lean.Name.mkStr"
+                    || f == "Lean.Name.num._override"
+                    || f == "Lean.Name.mkNum")
+                    && vs.len() == 2
+                {
+                    let s = comp(&vs[1]);
+                    match vs.swap_remove(0) {
+                        ClosedVal::Name(mut cs) => {
+                            cs.push(s);
+                            ClosedVal::Name(cs)
+                        }
+                        p => ClosedVal::Call(f, vec![p, ClosedVal::Str(s)]),
+                    }
+                } else {
+                    ClosedVal::Call(f, vs)
+                }
+            }
+            Expr::Ctor(info, args) => {
+                let c = info.name.to_string();
+                if c.starts_with("Lean.Name.anonymous") {
+                    ClosedVal::Name(Vec::new())
+                } else {
+                    let vs = args.iter().map(|a| arg(&mut env, a)).collect();
+                    ClosedVal::Ctor(c, vs)
+                }
+            }
+            other => ClosedVal::Opaque(format!("{other:?}").chars().take(60).collect()),
+        };
+        env.insert(*x, v);
+    }
+    match &body.term {
+        Terminal::Ret(Arg::Var(x)) => env.remove(x).unwrap_or(ClosedVal::Opaque(format!("x_{x}"))),
+        _ => ClosedVal::Opaque(name.to_string()),
+    }
+}
+
+/// `abi-gen --ir-resolve <module> <pattern>`: the IR of the matching declarations, each
+/// followed by the values of the closed constants it reads (names, strings, parser
+/// descriptions), to port quotations and syntax definitions against their compiled kinds.
+pub fn dump_ir_resolved(
+    lib: &std::path::Path,
+    module: &str,
+    pat: &str,
+    rust: bool,
+) -> Result<(), String> {
+    use slean_ir::types::{Decl, Expr, FnBody, Instr, Terminal};
+    let rel: PathBuf = module.split('.').collect();
+    let ir = slean_ir::load::read_ir_file(&lib.join(rel).with_extension("ir"))
+        .map_err(|e| e.to_string())?;
+    let decls: std::collections::HashMap<String, &Decl> =
+        ir.decls.iter().map(|d| (d.name().to_string(), d)).collect();
+    fn closed_refs(b: &FnBody, out: &mut Vec<String>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, args)) if args.is_empty() => {
+                    let f = f.to_string();
+                    if f.contains("._closed_") && !out.contains(&f) {
+                        out.push(f);
+                    }
+                }
+                Instr::Jdecl(_, _, b) => closed_refs(b, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                closed_refs(a.body(), out);
+            }
+        }
+    }
+    for d in &ir.decls {
+        if let Decl::Fdecl {
+            name, params, body, ..
+        } = d
+        {
+            let n = name.to_string();
+            if !n.contains(pat) || n.contains("._closed_") {
+                continue;
+            }
+            println!(
+                "def {name} {}:\n{body}",
+                params
+                    .iter()
+                    .map(|p| p.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+            let mut refs = Vec::new();
+            closed_refs(body, &mut refs);
+            for r in refs {
+                let v = eval_closed(&r, &decls, 0);
+                println!("  -- {r} = {v}");
+                if rust {
+                    println!("  -- rust: {}", closed_rust(&v));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A closed parser description as the builder calls of a Rust port (`pd::…`, see slean-lake's
+/// `dsl::decl_util::pd`); other values as they print.
+fn closed_rust(v: &ClosedVal) -> String {
+    let name = |v: &ClosedVal| match v {
+        ClosedVal::Name(cs) => format!("{:?}", cs.join(".")),
+        other => format!("/* {other} */"),
+    };
+    let s = |v: &ClosedVal| match v {
+        ClosedVal::Str(s) => format!("{s:?}"),
+        other => format!("/* {other} */"),
+    };
+    let n = |v: &ClosedVal| match v {
+        ClosedVal::Num(n) => n.clone(),
+        other => format!("/* {other} */"),
+    };
+    let b = |v: &ClosedVal| match v {
+        ClosedVal::Num(n) => (n != "0").to_string(),
+        other => format!("/* {other} */"),
+    };
+    let r = closed_rust;
+    match v {
+        ClosedVal::Ctor(c, xs) => {
+            let c = c.strip_prefix("Lean.ParserDescr.").unwrap_or(c);
+            match (c, xs.as_slice()) {
+                ("const", [a]) => format!("pd::constant({})", name(a)),
+                ("unary", [f, p]) => match f {
+                    ClosedVal::Name(cs) if cs.join(".") == "optional" => {
+                        format!("pd::optional({})", r(p))
+                    }
+                    _ => format!("pd::unary({}, {})", name(f), r(p)),
+                },
+                ("binary", [f, p, q]) => match f {
+                    ClosedVal::Name(cs) if cs.join(".") == "andthen" => {
+                        format!("pd::and_then({}, {})", r(p), r(q))
+                    }
+                    ClosedVal::Name(cs) if cs.join(".") == "orelse" => {
+                        format!("pd::or_else({}, {})", r(p), r(q))
+                    }
+                    _ => format!("pd::binary({}, {}, {})", name(f), r(p), r(q)),
+                },
+                ("node", [k, prec, p]) => format!("pd::node({}, {}, {})", name(k), n(prec), r(p)),
+                ("trailingNode", [k, prec, lhs, p]) => format!(
+                    "pd::trailing_node({}, {}, {}, {})",
+                    name(k),
+                    n(prec),
+                    n(lhs),
+                    r(p)
+                ),
+                ("symbol", [a]) => format!("pd::symbol({})", s(a)),
+                ("nonReservedSymbol", [a, i]) => {
+                    format!("pd::non_reserved_symbol({}, {})", s(a), b(i))
+                }
+                ("cat", [c, prec]) => format!("pd::cat({}, {})", name(c), n(prec)),
+                ("parser", [d]) => format!("pd::parser({})", name(d)),
+                ("nodeWithAntiquot", [a, k, p]) => {
+                    format!("pd::node_aq({}, {}, {})", s(a), name(k), r(p))
+                }
+                ("sepBy", [p, sep, psep, t]) => {
+                    format!("pd::sep_by({}, {}, {}, {})", r(p), s(sep), r(psep), b(t))
+                }
+                ("sepBy1", [p, sep, psep, t]) => {
+                    format!("pd::sep_by1({}, {}, {}, {})", r(p), s(sep), r(psep), b(t))
+                }
+                ("unicodeSymbol", [a, ascii, pa]) => {
+                    format!("pd::unicode_symbol({}, {}, {})", s(a), s(ascii), b(pa))
+                }
+                _ => format!("/* {v} */"),
+            }
+        }
+        ClosedVal::Opaque(o) => {
+            // Another parser description: the port's function of the same (last) name.
+            let last = o.rsplit('.').next().unwrap_or(o);
+            let mut snake = String::new();
+            for (i, ch) in last.chars().enumerate() {
+                if ch.is_uppercase() {
+                    if i > 0 {
+                        snake.push('_');
+                    }
+                    snake.extend(ch.to_lowercase());
+                } else {
+                    snake.push(ch);
+                }
+            }
+            format!("{snake}() /* {o} */")
+        }
+        other => format!("/* {other} */"),
+    }
 }
