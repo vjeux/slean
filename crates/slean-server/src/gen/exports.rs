@@ -4,5 +4,930 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
-    entry_points [];
+    module lean_server_asynclist = "Lean.Server.AsyncList";
+    initializers runtime_initialize_Lean_Server_AsyncList, meta_initialize_Lean_Server_AsyncList, initialize_Lean_Server_AsyncList;
+    imports [
+        Lean_Server_ServerTask: runtime_initialize_Lean_Server_ServerTask, initialize_Lean_Server_ServerTask;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_ServerTask] meta [];
+    forward [
+        l_Lean_AsyncList_cons_elim(O, O, O, O, O, O) -> O; // Lean.AsyncList.cons.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Lean_AsyncList_cons_elim___redArg(O, O) -> O; // Lean.AsyncList.cons.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_AsyncList_ctorElim(O, O, O, O, O, O, O) -> O; // Lean.AsyncList.ctorElim def (Erased, Erased, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_AsyncList_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Lean.AsyncList.ctorElim (boxed)
+        l_Lean_AsyncList_ctorElim___redArg(O, O) -> O; // Lean.AsyncList.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_AsyncList_delayed_elim(O, O, O, O, O, O) -> O; // Lean.AsyncList.delayed.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Lean_AsyncList_delayed_elim___redArg(O, O) -> O; // Lean.AsyncList.delayed.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_AsyncList_instCoeList(O, O) -> O; // Lean.AsyncList.instCoeList def (Erased, Erased) : Object
+        l_Lean_AsyncList_instCoeList___redArg() -> O; // Lean.AsyncList.instCoeList._redArg def (Void) : Object
+        l_Lean_AsyncList_instCoeList___redArg___boxed(O) -> O; // Lean.AsyncList.instCoeList._redArg (boxed)
+        l_Lean_AsyncList_instInhabited(O, O) -> O; // Lean.AsyncList.instInhabited def (Erased, Erased) : TObject
+        l_Lean_AsyncList_instInhabited___redArg() -> O; // Lean.AsyncList.instInhabited._redArg def (Void) : TObject
+        l_Lean_AsyncList_instInhabited___redArg___boxed(O) -> O; // Lean.AsyncList.instInhabited._redArg (boxed)
+        l_Lean_AsyncList_nil_elim(O, O, O, O, O, O) -> O; // Lean.AsyncList.nil.elim def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Lean_AsyncList_nil_elim___redArg(O, O) -> O; // Lean.AsyncList.nil.elim._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.AsyncList.ofList" = crate::server::async_list::of_list {
+        fn l_Lean_AsyncList_ofList(x0: _ O, x1: _ O, x2: lean_types::List<lean_obj::Obj>) -> lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_AsyncList_ofList___redArg(x2);
+    }
+    port "Lean.AsyncList.waitUntil" = crate::server::async_list::wait_until {
+        fn l_Lean_AsyncList_waitUntil(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_types::Option<lean_obj::Obj>>>;
+        red_arg l_Lean_AsyncList_waitUntil___redArg(x2, x3);
+    }
+    port "Lean.AsyncList.waitAll" = crate::server::async_list::wait_all {
+        fn l_Lean_AsyncList_waitAll(x0: _ O, x1: _ O, x2: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_types::Option<lean_obj::Obj>>>;
+        red_arg l_Lean_AsyncList_waitAll___redArg(x2);
+    }
+    port "Lean.AsyncList.waitFind?" = crate::server::async_list::wait_find_q {
+        fn l_Lean_AsyncList_waitFind_x3f(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_obj::Obj, lean_types::Option<lean_obj::Obj>>>;
+        red_arg l_Lean_AsyncList_waitFind_x3f___redArg(x2, x3);
+    }
+    port "Lean.AsyncList.getFinishedPrefix" = crate::server::async_list::get_finished_prefix {
+        fn l_Lean_AsyncList_getFinishedPrefix(x0: _ O, x1: _ O, x2: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x3: void) -> lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_types::Prod<lean_types::Option<lean_obj::Obj>, lean_types::Boxed<bool>>>;
+        boxed l_Lean_AsyncList_getFinishedPrefix___boxed;
+        red_arg l_Lean_AsyncList_getFinishedPrefix___redArg(x2, void) boxed l_Lean_AsyncList_getFinishedPrefix___redArg___boxed;
+    }
+    port "Lean.AsyncList.getFinishedPrefixWithTimeout" = crate::server::async_list::get_finished_prefix_with_timeout {
+        fn l_Lean_AsyncList_getFinishedPrefixWithTimeout(x0: _ O, x1: _ O, x2: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x3: u32, x4: lean_types::List<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>, x5: void) -> lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_types::Prod<lean_types::Option<lean_obj::Obj>, lean_types::Boxed<bool>>>;
+        boxed l_Lean_AsyncList_getFinishedPrefixWithTimeout___boxed;
+        red_arg l_Lean_AsyncList_getFinishedPrefixWithTimeout___redArg(x2, x3, x4, void) boxed l_Lean_AsyncList_getFinishedPrefixWithTimeout___redArg___boxed;
+    }
+    port "_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithTimeout.go" = crate::server::async_list::get_finished_prefix_with_timeout_go {
+        fn l___private_Lean_Server_AsyncList_0__Lean_AsyncList_getFinishedPrefixWithTimeout_go(x0: _ O, x1: _ O, x2: lean_types::List<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>, x3: lean_types::lean::server::server_task::ServerTask<lean_types::init::core::Sum<lean_obj::Obj, lean_types::init::prelude::Except<lean_obj::Obj, lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>>>>, x4: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x5: void) -> lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_types::Prod<lean_types::Option<lean_obj::Obj>, lean_types::Boxed<bool>>>;
+        boxed l___private_Lean_Server_AsyncList_0__Lean_AsyncList_getFinishedPrefixWithTimeout_go___boxed;
+        red_arg l___private_Lean_Server_AsyncList_0__Lean_AsyncList_getFinishedPrefixWithTimeout_go___redArg(x2, x3, x4, void) boxed l___private_Lean_Server_AsyncList_0__Lean_AsyncList_getFinishedPrefixWithTimeout_go___redArg___boxed;
+    }
+    port "Lean.AsyncList.getFinishedPrefixWithConsistentLatency" = crate::server::async_list::get_finished_prefix_with_consistent_latency {
+        fn l_Lean_AsyncList_getFinishedPrefixWithConsistentLatency(x0: _ O, x1: _ O, x2: lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>, x3: u32, x4: lean_types::List<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>, x5: void) -> lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_types::Prod<lean_types::Option<lean_obj::Obj>, lean_types::Boxed<bool>>>;
+        boxed l_Lean_AsyncList_getFinishedPrefixWithConsistentLatency___boxed;
+        red_arg l_Lean_AsyncList_getFinishedPrefixWithConsistentLatency___redArg(x2, x3, x4, void) boxed l_Lean_AsyncList_getFinishedPrefixWithConsistentLatency___redArg___boxed;
+    }
+    port "_private.Lean.Server.AsyncList.0.Lean.AsyncList.getFinishedPrefixWithConsistentLatency.sleepWithCancellation" = crate::server::async_list::get_finished_prefix_with_consistent_latency_sleep_with_cancellation {
+        fn l___private_Lean_Server_AsyncList_0__Lean_AsyncList_getFinishedPrefixWithConsistentLatency_sleepWithCancellation(x0: lean_types::List<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>, x1: u32, x2: void) -> ();
+        boxed l___private_Lean_Server_AsyncList_0__Lean_AsyncList_getFinishedPrefixWithConsistentLatency_sleepWithCancellation___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_filesource = "Lean.Server.FileSource";
+    initializers runtime_initialize_Lean_Server_FileSource, meta_initialize_Lean_Server_FileSource, initialize_Lean_Server_FileSource;
+    imports [
+        Lean_Data_Lsp: runtime_initialize_Lean_Data_Lsp, initialize_Lean_Data_Lsp;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Lsp] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Lsp_instFileSourceCodeActionParams, l_Lean_Lsp_instFileSourceCompletionItem, l_Lean_Lsp_instFileSourceCompletionParams, l_Lean_Lsp_instFileSourceDeclarationParams, l_Lean_Lsp_instFileSourceDefinitionParams, l_Lean_Lsp_instFileSourceDidChangeTextDocumentParams, l_Lean_Lsp_instFileSourceDidCloseTextDocumentParams, l_Lean_Lsp_instFileSourceDidOpenTextDocumentParams, l_Lean_Lsp_instFileSourceDidSaveTextDocumentParams, l_Lean_Lsp_instFileSourceDocumentColorParams, l_Lean_Lsp_instFileSourceDocumentHighlightParams, l_Lean_Lsp_instFileSourceDocumentSymbolParams, l_Lean_Lsp_instFileSourceFoldingRangeParams, l_Lean_Lsp_instFileSourceHoverParams, l_Lean_Lsp_instFileSourceInlayHintParams, l_Lean_Lsp_instFileSourceLocation, l_Lean_Lsp_instFileSourcePlainGoalParams, l_Lean_Lsp_instFileSourcePlainTermGoalParams, l_Lean_Lsp_instFileSourceReferenceParams, l_Lean_Lsp_instFileSourceRpcCallParams, l_Lean_Lsp_instFileSourceRpcConnectParams, l_Lean_Lsp_instFileSourceRpcKeepAliveParams, l_Lean_Lsp_instFileSourceRpcReleaseParams, l_Lean_Lsp_instFileSourceSemanticTokensParams, l_Lean_Lsp_instFileSourceSemanticTokensRangeParams, l_Lean_Lsp_instFileSourceSignatureHelpParams, l_Lean_Lsp_instFileSourceTextDocumentEdit, l_Lean_Lsp_instFileSourceTextDocumentIdentifier, l_Lean_Lsp_instFileSourceTextDocumentItem, l_Lean_Lsp_instFileSourceTextDocumentPositionParams, l_Lean_Lsp_instFileSourceTypeDefinitionParams, l_Lean_Lsp_instFileSourceVersionedTextDocumentIdentifier, l_Lean_Lsp_instFileSourceWaitForDiagnosticsParams];
+    globals [];
+    scalar_globals [];
+    port "Lean.Lsp.CompletionItem.getFileSource!" = crate::server::file_source::completion_item_get_file_source_bang {
+        fn l_Lean_Lsp_CompletionItem_getFileSource_x21(x0: lean_types::lean::data::lsp::language_features::CompletionItem) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_requestcancellation = "Lean.Server.RequestCancellation";
+    initializers runtime_initialize_Lean_Server_RequestCancellation, meta_initialize_Lean_Server_RequestCancellation, initialize_Lean_Server_RequestCancellation;
+    imports [
+        Lean_Server_ServerTask: runtime_initialize_Lean_Server_ServerTask, initialize_Lean_Server_ServerTask;
+        Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
+        Init_System_CancelToken: runtime_initialize_Init_System_CancelToken, initialize_Init_System_CancelToken;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_ServerTask, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken] meta [];
+    forward [
+        l_Lean_Server_CancellableM_run___redArg(O, O) -> O; // Lean.Server.CancellableM.run._redArg def (Object, Object, Void) : Object
+        l_Lean_Server_CancellableM_run___redArg___boxed(O, O, O) -> O; // Lean.Server.CancellableM.run._redArg (boxed)
+        l_Lean_Server_CancellableT_checkCancelled(O, O, O, O) -> O; // Lean.Server.CancellableT.checkCancelled def (Erased, Object, TObject, @& Object) : TObject
+        l_Lean_Server_CancellableT_checkCancelled___boxed(O, O, O, O) -> O; // Lean.Server.CancellableT.checkCancelled (boxed)
+        l_Lean_Server_CancellableT_checkCancelled___redArg(O, O, O) -> O; // Lean.Server.CancellableT.checkCancelled._redArg def (Object, TObject, @& Object) : TObject
+        l_Lean_Server_CancellableT_checkCancelled___redArg___boxed(O, O, O) -> O; // Lean.Server.CancellableT.checkCancelled._redArg (boxed)
+        l_Lean_Server_CancellableT_run(O, O, O, O) -> O; // Lean.Server.CancellableT.run def (Erased, Erased, Object, TObject) : TObject
+        l_Lean_Server_CancellableT_run___redArg(O, O) -> O; // Lean.Server.CancellableT.run._redArg def (Object, TObject) : TObject
+        l_Lean_Server_RequestCancellation_check(O, O) -> O; // Lean.Server.RequestCancellation.check def (Erased, @& TObject) : TObject
+        l_Lean_Server_RequestCancellation_check___boxed(O, O) -> O; // Lean.Server.RequestCancellation.check (boxed)
+        l_Lean_Server_RequestCancellation_check___redArg(O) -> O; // Lean.Server.RequestCancellation.check._redArg def (@& TObject) : TObject
+        l_Lean_Server_RequestCancellation_check___redArg___boxed(O) -> O; // Lean.Server.RequestCancellation.check._redArg (boxed)
+        l_Lean_Server_instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO(O, O, O) -> O; // Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO def (Erased, Object, TObject) : TObject
+        l_Lean_Server_instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO___redArg(O, O) -> O; // Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO._redArg def (Object, TObject) : TObject
+        l_Lean_Server_instMonadCancellableOfMonadLift(O, O, O, O) -> O; // Lean.Server.instMonadCancellableOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Server_instMonadCancellableOfMonadLift___redArg(O, O) -> O; // Lean.Server.instMonadCancellableOfMonadLift._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Server_RequestCancellation_requestCancelled "Lean.Server.RequestCancellation.requestCancelled"] meta [];
+    port "Lean.Server.RequestCancellationToken.new" = crate::server::request_cancellation::request_cancellation_token_new {
+        fn l_Lean_Server_RequestCancellationToken_new(x0: void) -> lean_types::lean::server::request_cancellation::RequestCancellationToken;
+        boxed l_Lean_Server_RequestCancellationToken_new___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.cancelByCancelRequest" = crate::server::request_cancellation::request_cancellation_token_cancel_by_cancel_request {
+        fn l_Lean_Server_RequestCancellationToken_cancelByCancelRequest(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x1: void) -> ();
+        boxed l_Lean_Server_RequestCancellationToken_cancelByCancelRequest___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.cancelByEdit" = crate::server::request_cancellation::request_cancellation_token_cancel_by_edit {
+        fn l_Lean_Server_RequestCancellationToken_cancelByEdit(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x1: void) -> ();
+        boxed l_Lean_Server_RequestCancellationToken_cancelByEdit___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.requestCancellationTask" = crate::server::request_cancellation::request_cancellation_token_request_cancellation_task {
+        fn l_Lean_Server_RequestCancellationToken_requestCancellationTask(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_RequestCancellationToken_requestCancellationTask___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.editCancellationTask" = crate::server::request_cancellation::request_cancellation_token_edit_cancellation_task {
+        fn l_Lean_Server_RequestCancellationToken_editCancellationTask(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_RequestCancellationToken_editCancellationTask___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.cancellationTasks" = crate::server::request_cancellation::request_cancellation_token_cancellation_tasks {
+        fn l_Lean_Server_RequestCancellationToken_cancellationTasks(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken) -> lean_types::List<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>;
+        boxed l_Lean_Server_RequestCancellationToken_cancellationTasks___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.wasCancelledByCancelRequest" = crate::server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request {
+        fn l_Lean_Server_RequestCancellationToken_wasCancelledByCancelRequest(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x1: void) -> bool;
+        boxed l_Lean_Server_RequestCancellationToken_wasCancelledByCancelRequest___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.wasCancelledByEdit" = crate::server::request_cancellation::request_cancellation_token_was_cancelled_by_edit {
+        fn l_Lean_Server_RequestCancellationToken_wasCancelledByEdit(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x1: void) -> bool;
+        boxed l_Lean_Server_RequestCancellationToken_wasCancelledByEdit___boxed;
+    }
+    port "Lean.Server.RequestCancellationToken.wasCancelled" = crate::server::request_cancellation::request_cancellation_token_was_cancelled {
+        fn l_Lean_Server_RequestCancellationToken_wasCancelled(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x1: void) -> bool;
+        boxed l_Lean_Server_RequestCancellationToken_wasCancelled___boxed;
+    }
+    global l_Lean_Server_RequestCancellation_requestCancelled = crate::server::request_cancellation::request_cancellation_request_cancelled;
+    port "Lean.Server.CancellableM.run" = crate::server::request_cancellation::cancellable_m_run {
+        fn l_Lean_Server_CancellableM_run(x0: _ O, x1: lean_types::lean::server::request_cancellation::RequestCancellationToken, x2: lean_obj::Obj, x3: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj>;
+        boxed l_Lean_Server_CancellableM_run___boxed;
+    }
+    port "Lean.Server.CancellableM.checkCancelled" = crate::server::request_cancellation::cancellable_m_check_cancelled {
+        fn l_Lean_Server_CancellableM_checkCancelled(x0: &lean_types::lean::server::request_cancellation::RequestCancellationToken, x1: void) -> eio lean_types::init::prelude::Except<lean_types::lean::server::request_cancellation::RequestCancellation, lean_obj::Obj>;
+        boxed l_Lean_Server_CancellableM_checkCancelled___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_rpc_basic = "Lean.Server.Rpc.Basic";
+    initializers runtime_initialize_Lean_Server_Rpc_Basic, meta_initialize_Lean_Server_Rpc_Basic, initialize_Lean_Server_Rpc_Basic;
+    imports [
+        Init_Dynamic: runtime_initialize_Init_Dynamic, initialize_Init_Dynamic;
+        Lean_Data_Json_FromToJson_Basic: runtime_initialize_Lean_Data_Json_FromToJson_Basic, initialize_Lean_Data_Json_FromToJson_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Data_Json_FromToJson_Basic] meta [];
+    forward [
+        l_Lean_Lsp_RpcWireFormat_ctorElim(O, O, u8, O, O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Lsp_RpcWireFormat_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim (boxed)
+        l_Lean_Lsp_RpcWireFormat_ctorElim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Lsp_RpcWireFormat_ctorElim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.ctorElim._redArg (boxed)
+        l_Lean_Lsp_RpcWireFormat_v0_elim(O, u8, O, O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Lsp_RpcWireFormat_v0_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim (boxed)
+        l_Lean_Lsp_RpcWireFormat_v0_elim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim._redArg def (@& TObject) : TObject
+        l_Lean_Lsp_RpcWireFormat_v0_elim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.v0.elim._redArg (boxed)
+        l_Lean_Lsp_RpcWireFormat_v1_elim(O, u8, O, O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Lsp_RpcWireFormat_v1_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim (boxed)
+        l_Lean_Lsp_RpcWireFormat_v1_elim___redArg(O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim._redArg def (@& TObject) : TObject
+        l_Lean_Lsp_RpcWireFormat_v1_elim___redArg___boxed(O) -> O; // Lean.Lsp.RpcWireFormat.v1.elim._redArg (boxed)
+        l_Lean_Lsp_instBEqRpcRef_beq(usize, usize) -> u8; // Lean.Lsp.instBEqRpcRef.beq def (USize, USize) : UInt8
+        l_Lean_Lsp_instBEqRpcRef_beq___boxed(O, O) -> O; // Lean.Lsp.instBEqRpcRef.beq (boxed)
+        l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson(O) -> O; // Lean.Lsp.instFromJsonRpcWireFormat.fromJson def (TObject) : Object
+        l_Lean_Lsp_instHashableRpcRef_hash(usize) -> u64; // Lean.Lsp.instHashableRpcRef.hash def (USize) : UInt64
+        l_Lean_Lsp_instHashableRpcRef_hash___boxed(O) -> O; // Lean.Lsp.instHashableRpcRef.hash (boxed)
+        l_Lean_Lsp_instToJsonRpcWireFormat_toJson(u8) -> O; // Lean.Lsp.instToJsonRpcWireFormat.toJson def (UInt8) : TObject
+        l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonRpcWireFormat.toJson (boxed)
+        l_Lean_Server_instInhabitedWithRpcRef(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef def (Erased, TObject) : Object
+        l_Lean_Server_instInhabitedWithRpcRef___redArg(O) -> O; // Lean.Server.instInhabitedWithRpcRef._redArg def (TObject) : Object
+        l_Lean_Server_instInhabitedWithRpcRef_default(O, O) -> O; // Lean.Server.instInhabitedWithRpcRef.default def (Erased, TObject) : Object
+        l_Lean_Server_instInhabitedWithRpcRef_default___redArg(O) -> O; // Lean.Server.instInhabitedWithRpcRef.default._redArg def (TObject) : Object
+        l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName(O, O) -> O; // Lean.Server.instRpcEncodableWithRpcRefOfTypeName def (Erased, TObject) : Object
+        l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName___redArg(O) -> O; // Lean.Server.instRpcEncodableWithRpcRefOfTypeName._redArg def (TObject) : Object
+    ];
+    aliases [l_Lean_Lsp_instBEqRpcRef, l_Lean_Lsp_instFromJsonRpcWireFormat, l_Lean_Lsp_instHashableRpcRef, l_Lean_Lsp_instToJsonRpcWireFormat, l_Lean_Lsp_instToStringRpcRef];
+    globals [l_Lean_Server_freshWithRpcRefId, l_Lean_Server_rpcStoreRef___redArg___boxed__const__1];
+    scalar_globals [l_Lean_Lsp_instInhabitedRpcRef: usize, l_Lean_Lsp_instInhabitedRpcRef_default: usize];
+    port "Lean.Lsp.RpcWireFormat.refFieldName" = crate::server::rpc::basic::rpc_wire_format_ref_field_name {
+        fn l_Lean_Lsp_RpcWireFormat_refFieldName(x0: u8 as lean_types::lean::server::rpc::basic::RpcWireFormat) -> lean_obj::LString;
+        boxed l_Lean_Lsp_RpcWireFormat_refFieldName___boxed;
+    }
+    port "Lean.Server.WithRpcRef.mk" = crate::server::rpc::basic::with_rpc_ref_mk {
+        fn l_Lean_Server_WithRpcRef_mk(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>;
+        boxed l_Lean_Server_WithRpcRef_mk___boxed;
+        red_arg l_Lean_Server_WithRpcRef_mk___redArg(x1, void) boxed l_Lean_Server_WithRpcRef_mk___redArg___boxed;
+    }
+    port "Lean.Server.rpcStoreRef" = crate::server::rpc::basic::rpc_store_ref {
+        fn l_Lean_Server_rpcStoreRef(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: &lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>, x3: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Server_rpcStoreRef___boxed;
+        red_arg l_Lean_Server_rpcStoreRef___redArg(x1, x2 borrowed, x3) boxed l_Lean_Server_rpcStoreRef___redArg___boxed;
+    }
+    port "Lean.Server.rpcGetRef" = crate::server::rpc::basic::rpc_get_ref {
+        fn l_Lean_Server_rpcGetRef(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: usize, x3: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Server_rpcGetRef___boxed;
+        red_arg l_Lean_Server_rpcGetRef___redArg(x1, x2, x3 borrowed) boxed l_Lean_Server_rpcGetRef___redArg___boxed;
+    }
+    port "Lean.Server.rpcReleaseRef" = crate::server::rpc::basic::rpc_release_ref {
+        fn l_Lean_Server_rpcReleaseRef(x0: usize, x1: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Server_rpcReleaseRef___boxed;
+    }
+    port "Lean.Server.instRpcEncodableOfFromJsonOfToJson" = crate::server::rpc::basic::inst_rpc_encodable_of_from_json_of_to_json {
+        fn l_Lean_Server_instRpcEncodableOfFromJsonOfToJson(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>;
+        red_arg l_Lean_Server_instRpcEncodableOfFromJsonOfToJson___redArg(x1, x2);
+    }
+    port "Lean.Server.instRpcEncodableOption" = crate::server::rpc::basic::inst_rpc_encodable_option {
+        fn l_Lean_Server_instRpcEncodableOption(x0: _ O, x1: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::Option<lean_obj::Obj>>;
+        red_arg l_Lean_Server_instRpcEncodableOption___redArg(x1);
+    }
+    port "Lean.Server.instRpcEncodableArray" = crate::server::rpc::basic::inst_rpc_encodable_array {
+        fn l_Lean_Server_instRpcEncodableArray(x0: _ O, x1: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::LArray<lean_obj::Obj>>;
+        red_arg l_Lean_Server_instRpcEncodableArray___redArg(x1);
+    }
+    port "Lean.Server.instRpcEncodableProd" = crate::server::rpc::basic::inst_rpc_encodable_prod {
+        fn l_Lean_Server_instRpcEncodableProd(x0: _ O, x1: _ O, x2: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>, x3: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Server_instRpcEncodableProd___redArg(x2, x3);
+    }
+    port "Lean.Server.instRpcEncodableStateMRpcObjectStore" = crate::server::rpc::basic::inst_rpc_encodable_state_m_rpc_object_store {
+        fn l_Lean_Server_instRpcEncodableStateMRpcObjectStore(x0: _ O, x1: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>;
+        red_arg l_Lean_Server_instRpcEncodableStateMRpcObjectStore___redArg(x1);
+    }
+    port "Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcEncode" = crate::server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode {
+        fn l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: &lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>, x3: lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode___boxed;
+        red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode___redArg(x1, x2 borrowed, x3) boxed l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode___redArg___boxed;
+    }
+    port "Lean.Server.instRpcEncodableWithRpcRefOfTypeName.rpcDecode" = crate::server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode {
+        fn l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json, x3: &lean_types::lean::server::rpc::basic::RpcObjectStore) -> lean_obj::Obj;
+        boxed l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___boxed;
+        red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___redArg(x1, x2, x3 borrowed) boxed l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_servertask = "Lean.Server.ServerTask";
+    initializers runtime_initialize_Lean_Server_ServerTask, meta_initialize_Lean_Server_ServerTask, initialize_Lean_Server_ServerTask;
+    imports [
+        Init_Task: runtime_initialize_Init_Task, initialize_Init_Task;
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+    ];
+    phases runtime [runtime_initialize_Init_Task, runtime_initialize_Init_System_IO] meta [];
+    forward [
+        l_Lean_Server_ServerTask_cancel___redArg(O) -> O; // Lean.Server.ServerTask.cancel._redArg def (@& Object, Void) : Tagged
+        l_Lean_Server_ServerTask_cancel___redArg___boxed(O, O) -> O; // Lean.Server.ServerTask.cancel._redArg (boxed)
+        l_Lean_Server_ServerTask_get___redArg(O) -> O; // Lean.Server.ServerTask.get._redArg def (Object) : TObject
+        l_Lean_Server_ServerTask_pure___redArg(O) -> O; // Lean.Server.ServerTask.pure._redArg def (TObject) : Object
+        l_Lean_Server_ServerTask_wait___redArg(O) -> O; // Lean.Server.ServerTask.wait._redArg def (Object, Void) : TObject
+        l_Lean_Server_ServerTask_wait___redArg___boxed(O, O) -> O; // Lean.Server.ServerTask.wait._redArg (boxed)
+        l_Lean_Server_instCoeTaskServerTask(O) -> O; // Lean.Server.instCoeTaskServerTask def (Erased) : Object
+        l_Lean_Server_instCoeTaskServerTask___redArg() -> O; // Lean.Server.instCoeTaskServerTask._redArg def (Void) : Object
+        l_Lean_Server_instCoeTaskServerTask___redArg___boxed(O) -> O; // Lean.Server.instCoeTaskServerTask._redArg (boxed)
+        l_Lean_Server_instInhabitedServerTask(O, O) -> O; // Lean.Server.instInhabitedServerTask def (Erased, TObject) : Object
+        l_Lean_Server_instInhabitedServerTask___redArg(O) -> O; // Lean.Server.instInhabitedServerTask._redArg def (TObject) : Object
+        l_Lean_Server_instInhabitedServerTask_default(O, O) -> O; // Lean.Server.instInhabitedServerTask.default def (Erased, TObject) : Object
+        l_Lean_Server_instInhabitedServerTask_default___redArg(O) -> O; // Lean.Server.instInhabitedServerTask.default._redArg def (TObject) : Object
+        l_Lean_Task_asServerTask___redArg(O) -> O; // Lean.Task.asServerTask._redArg def (@& Object) : Object
+        l_Lean_Task_asServerTask___redArg___boxed(O) -> O; // Lean.Task.asServerTask._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Server_ServerTask_waitAny___auto__1];
+    scalar_globals [];
+    port "Lean.Server.ServerTask.pure" = crate::server::server_task::pure {
+        fn l_Lean_Server_ServerTask_pure(x0: _ O, x1: lean_obj::Obj) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+    }
+    port "Lean.Server.ServerTask.get" = crate::server::server_task::get {
+        fn l_Lean_Server_ServerTask_get(x0: _ O, x1: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>) -> lean_obj::Obj;
+    }
+    port "Lean.Server.ServerTask.wait" = crate::server::server_task::wait {
+        fn l_Lean_Server_ServerTask_wait(x0: _ O, x1: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_ServerTask_wait___boxed;
+    }
+    port "Lean.Server.ServerTask.mapCheap" = crate::server::server_task::map_cheap {
+        fn l_Lean_Server_ServerTask_mapCheap(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        red_arg l_Lean_Server_ServerTask_mapCheap___redArg(x2, x3);
+    }
+    port "Lean.Server.ServerTask.mapCostly" = crate::server::server_task::map_costly {
+        fn l_Lean_Server_ServerTask_mapCostly(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        red_arg l_Lean_Server_ServerTask_mapCostly___redArg(x2, x3);
+    }
+    port "Lean.Server.ServerTask.bindCheap" = crate::server::server_task::bind_cheap {
+        fn l_Lean_Server_ServerTask_bindCheap(x0: _ O, x1: _ O, x2: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        red_arg l_Lean_Server_ServerTask_bindCheap___redArg(x2, x3);
+    }
+    port "Lean.Server.ServerTask.bindCostly" = crate::server::server_task::bind_costly {
+        fn l_Lean_Server_ServerTask_bindCostly(x0: _ O, x1: _ O, x2: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        red_arg l_Lean_Server_ServerTask_bindCostly___redArg(x2, x3);
+    }
+    port "Lean.Server.ServerTask.join" = crate::server::server_task::join {
+        fn l_Lean_Server_ServerTask_join(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>) -> lean_types::lean::server::server_task::ServerTask<lean_obj::LArray<lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_join___boxed;
+        red_arg l_Lean_Server_ServerTask_join___redArg(x1 borrowed) boxed l_Lean_Server_ServerTask_join___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.BaseIO.asTask" = crate::server::server_task::base_io_as_task {
+        fn l_Lean_Server_ServerTask_BaseIO_asTask(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_ServerTask_BaseIO_asTask___boxed;
+        red_arg l_Lean_Server_ServerTask_BaseIO_asTask___redArg(x1, void) boxed l_Lean_Server_ServerTask_BaseIO_asTask___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.BaseIO.mapTaskCheap" = crate::server::server_task::base_io_map_task_cheap {
+        fn l_Lean_Server_ServerTask_BaseIO_mapTaskCheap(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_ServerTask_BaseIO_mapTaskCheap___boxed;
+        red_arg l_Lean_Server_ServerTask_BaseIO_mapTaskCheap___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_BaseIO_mapTaskCheap___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.BaseIO.mapTaskCostly" = crate::server::server_task::base_io_map_task_costly {
+        fn l_Lean_Server_ServerTask_BaseIO_mapTaskCostly(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_ServerTask_BaseIO_mapTaskCostly___boxed;
+        red_arg l_Lean_Server_ServerTask_BaseIO_mapTaskCostly___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_BaseIO_mapTaskCostly___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.BaseIO.bindTaskCheap" = crate::server::server_task::base_io_bind_task_cheap {
+        fn l_Lean_Server_ServerTask_BaseIO_bindTaskCheap(x0: _ O, x1: _ O, x2: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x3: lean_obj::Obj, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_ServerTask_BaseIO_bindTaskCheap___boxed;
+        red_arg l_Lean_Server_ServerTask_BaseIO_bindTaskCheap___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_BaseIO_bindTaskCheap___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.BaseIO.bindTaskCostly" = crate::server::server_task::base_io_bind_task_costly {
+        fn l_Lean_Server_ServerTask_BaseIO_bindTaskCostly(x0: _ O, x1: _ O, x2: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x3: lean_obj::Obj, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Server_ServerTask_BaseIO_bindTaskCostly___boxed;
+        red_arg l_Lean_Server_ServerTask_BaseIO_bindTaskCostly___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_BaseIO_bindTaskCostly___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.EIO.asTask" = crate::server::server_task::eio_as_task {
+        fn l_Lean_Server_ServerTask_EIO_asTask(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_EIO_asTask___boxed;
+        red_arg l_Lean_Server_ServerTask_EIO_asTask___redArg(x2, void) boxed l_Lean_Server_ServerTask_EIO_asTask___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.EIO.mapTaskCheap" = crate::server::server_task::eio_map_task_cheap {
+        fn l_Lean_Server_ServerTask_EIO_mapTaskCheap(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x5: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_EIO_mapTaskCheap___boxed;
+        red_arg l_Lean_Server_ServerTask_EIO_mapTaskCheap___redArg(x3, x4, void) boxed l_Lean_Server_ServerTask_EIO_mapTaskCheap___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.EIO.mapTaskCostly" = crate::server::server_task::eio_map_task_costly {
+        fn l_Lean_Server_ServerTask_EIO_mapTaskCostly(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x5: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_EIO_mapTaskCostly___boxed;
+        red_arg l_Lean_Server_ServerTask_EIO_mapTaskCostly___redArg(x3, x4, void) boxed l_Lean_Server_ServerTask_EIO_mapTaskCostly___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.EIO.bindTaskCheap" = crate::server::server_task::eio_bind_task_cheap {
+        fn l_Lean_Server_ServerTask_EIO_bindTaskCheap(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x4: lean_obj::Obj, x5: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_EIO_bindTaskCheap___boxed;
+        red_arg l_Lean_Server_ServerTask_EIO_bindTaskCheap___redArg(x3, x4, void) boxed l_Lean_Server_ServerTask_EIO_bindTaskCheap___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.EIO.bindTaskCostly" = crate::server::server_task::eio_bind_task_costly {
+        fn l_Lean_Server_ServerTask_EIO_bindTaskCostly(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x4: lean_obj::Obj, x5: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_EIO_bindTaskCostly___boxed;
+        red_arg l_Lean_Server_ServerTask_EIO_bindTaskCostly___redArg(x3, x4, void) boxed l_Lean_Server_ServerTask_EIO_bindTaskCostly___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.IO.asTask" = crate::server::server_task::io_as_task {
+        fn l_Lean_Server_ServerTask_IO_asTask(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_IO_asTask___boxed;
+        red_arg l_Lean_Server_ServerTask_IO_asTask___redArg(x1, void) boxed l_Lean_Server_ServerTask_IO_asTask___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.IO.mapTaskCheap" = crate::server::server_task::io_map_task_cheap {
+        fn l_Lean_Server_ServerTask_IO_mapTaskCheap(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_IO_mapTaskCheap___boxed;
+        red_arg l_Lean_Server_ServerTask_IO_mapTaskCheap___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_IO_mapTaskCheap___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.IO.mapTaskCostly" = crate::server::server_task::io_map_task_costly {
+        fn l_Lean_Server_ServerTask_IO_mapTaskCostly(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_IO_mapTaskCostly___boxed;
+        red_arg l_Lean_Server_ServerTask_IO_mapTaskCostly___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_IO_mapTaskCostly___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.IO.bindTaskCheap" = crate::server::server_task::io_bind_task_cheap {
+        fn l_Lean_Server_ServerTask_IO_bindTaskCheap(x0: _ O, x1: _ O, x2: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x3: lean_obj::Obj, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_IO_bindTaskCheap___boxed;
+        red_arg l_Lean_Server_ServerTask_IO_bindTaskCheap___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_IO_bindTaskCheap___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.IO.bindTaskCostly" = crate::server::server_task::io_bind_task_costly {
+        fn l_Lean_Server_ServerTask_IO_bindTaskCostly(x0: _ O, x1: _ O, x2: lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x3: lean_obj::Obj, x4: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_obj::Obj>>;
+        boxed l_Lean_Server_ServerTask_IO_bindTaskCostly___boxed;
+        red_arg l_Lean_Server_ServerTask_IO_bindTaskCostly___redArg(x2, x3, void) boxed l_Lean_Server_ServerTask_IO_bindTaskCostly___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.hasFinished" = crate::server::server_task::has_finished {
+        fn l_Lean_Server_ServerTask_hasFinished(x0: _ O, x1: &lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x2: void) -> bool;
+        boxed l_Lean_Server_ServerTask_hasFinished___boxed;
+        red_arg l_Lean_Server_ServerTask_hasFinished___redArg(x1 borrowed, void) boxed l_Lean_Server_ServerTask_hasFinished___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.waitAny" = crate::server::server_task::wait_any {
+        fn l_Lean_Server_ServerTask_waitAny(x0: _ O, x1: lean_types::List<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>, x2: _ O, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_ServerTask_waitAny___boxed;
+        red_arg l_Lean_Server_ServerTask_waitAny___redArg(x1, void) boxed l_Lean_Server_ServerTask_waitAny___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.cancel" = crate::server::server_task::cancel {
+        fn l_Lean_Server_ServerTask_cancel(x0: _ O, x1: &lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, x2: void) -> ();
+        boxed l_Lean_Server_ServerTask_cancel___boxed;
+    }
+    port "Lean.Task.asServerTask" = crate::server::server_task::as_server_task {
+        fn l_Lean_Task_asServerTask(x0: _ O, x1: &lean_types::Task<lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l_Lean_Task_asServerTask___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_snapshots = "Lean.Server.Snapshots";
+    initializers runtime_initialize_Lean_Server_Snapshots, meta_initialize_Lean_Server_Snapshots, initialize_Lean_Server_Snapshots;
+    imports [
+        Lean_Elab_Import: runtime_initialize_Lean_Elab_Import, initialize_Lean_Elab_Import;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Lean_Widget_InteractiveDiagnostic: runtime_initialize_Lean_Widget_InteractiveDiagnostic, initialize_Lean_Widget_InteractiveDiagnostic;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Import, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Widget_InteractiveDiagnostic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Server.Snapshots.Snapshot.endPos" = crate::server::snapshots::snapshot_end_pos {
+        fn l_Lean_Server_Snapshots_Snapshot_endPos(x0: &lean_types::lean::server::snapshots::Snapshot) -> lean_types::init::prelude::PosRaw;
+        boxed l_Lean_Server_Snapshots_Snapshot_endPos___boxed;
+    }
+    port "Lean.Server.Snapshots.Snapshot.env" = crate::server::snapshots::snapshot_env {
+        fn l_Lean_Server_Snapshots_Snapshot_env(x0: &lean_types::lean::server::snapshots::Snapshot) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_Server_Snapshots_Snapshot_env___boxed;
+    }
+    port "Lean.Server.Snapshots.Snapshot.msgLog" = crate::server::snapshots::snapshot_msg_log {
+        fn l_Lean_Server_Snapshots_Snapshot_msgLog(x0: &lean_types::lean::server::snapshots::Snapshot) -> lean_types::lean::message::MessageLog;
+        boxed l_Lean_Server_Snapshots_Snapshot_msgLog___boxed;
+    }
+    port "Lean.Server.Snapshots.Snapshot.infoTree" = crate::server::snapshots::snapshot_info_tree {
+        fn l_Lean_Server_Snapshots_Snapshot_infoTree(x0: lean_types::lean::server::snapshots::Snapshot) -> lean_types::lean::elab::info_tree::types::InfoTree;
+    }
+    port "Lean.Server.Snapshots.Snapshot.isAtEnd" = crate::server::snapshots::snapshot_is_at_end {
+        fn l_Lean_Server_Snapshots_Snapshot_isAtEnd(x0: lean_types::lean::server::snapshots::Snapshot) -> bool;
+        boxed l_Lean_Server_Snapshots_Snapshot_isAtEnd___boxed;
+    }
+    port "Lean.Server.Snapshots.Snapshot.runCommandElabM" = crate::server::snapshots::snapshot_run_command_elab_m {
+        fn l_Lean_Server_Snapshots_Snapshot_runCommandElabM(x0: _ O, x1: lean_types::lean::server::snapshots::Snapshot, x2: &lean_types::lean::server::utils::DocumentMeta, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_Snapshots_Snapshot_runCommandElabM___boxed;
+        red_arg l_Lean_Server_Snapshots_Snapshot_runCommandElabM___redArg(x1, x2 borrowed, x3, void) boxed l_Lean_Server_Snapshots_Snapshot_runCommandElabM___redArg___boxed;
+    }
+    port "Lean.Server.Snapshots.Snapshot.runCoreM" = crate::server::snapshots::snapshot_run_core_m {
+        fn l_Lean_Server_Snapshots_Snapshot_runCoreM(x0: _ O, x1: lean_types::lean::server::snapshots::Snapshot, x2: &lean_types::lean::server::utils::DocumentMeta, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_Snapshots_Snapshot_runCoreM___boxed;
+        red_arg l_Lean_Server_Snapshots_Snapshot_runCoreM___redArg(x1, x2 borrowed, x3, void) boxed l_Lean_Server_Snapshots_Snapshot_runCoreM___redArg___boxed;
+    }
+    port "Lean.Server.Snapshots.Snapshot.runTermElabM" = crate::server::snapshots::snapshot_run_term_elab_m {
+        fn l_Lean_Server_Snapshots_Snapshot_runTermElabM(x0: _ O, x1: lean_types::lean::server::snapshots::Snapshot, x2: &lean_types::lean::server::utils::DocumentMeta, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_Snapshots_Snapshot_runTermElabM___boxed;
+        red_arg l_Lean_Server_Snapshots_Snapshot_runTermElabM___redArg(x1, x2 borrowed, x3, void) boxed l_Lean_Server_Snapshots_Snapshot_runTermElabM___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_utils = "Lean.Server.Utils";
+    initializers runtime_initialize_Lean_Server_Utils, meta_initialize_Lean_Server_Utils, initialize_Lean_Server_Utils;
+    imports [
+        Init_System_Uri: runtime_initialize_Init_System_Uri, initialize_Init_System_Uri;
+        Lean_Data_Lsp_Communication: runtime_initialize_Lean_Data_Lsp_Communication, initialize_Lean_Data_Lsp_Communication;
+        Lean_Data_Lsp_Diagnostics: runtime_initialize_Lean_Data_Lsp_Diagnostics, initialize_Lean_Data_Lsp_Diagnostics;
+        Lean_Data_Lsp_Extra: runtime_initialize_Lean_Data_Lsp_Extra, initialize_Lean_Data_Lsp_Extra;
+        Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
+    ];
+    phases runtime [runtime_initialize_Init_System_Uri, runtime_initialize_Lean_Data_Lsp_Communication, runtime_initialize_Lean_Data_Lsp_Diagnostics, runtime_initialize_Lean_Data_Lsp_Extra, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Server_instInhabitedDocumentMeta, l_Lean_Server_instInhabitedDocumentMeta_default];
+    scalar_globals [];
+    port "Lean.IO.throwServerError" = crate::server::utils::throw_server_error {
+        fn l_Lean_IO_throwServerError(x0: _ O, x1: lean_obj::LString, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_IO_throwServerError___boxed;
+        red_arg l_Lean_IO_throwServerError___redArg(x1, void) boxed l_Lean_IO_throwServerError___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.chainRight" = crate::server::utils::chain_right {
+        fn l_Lean_IO_FS_Stream_chainRight(x0: lean_types::init::system::io::Stream, x1: lean_types::init::system::io::Stream, x2: bool) -> lean_types::init::system::io::Stream;
+        boxed l_Lean_IO_FS_Stream_chainRight___boxed;
+    }
+    port "Lean.IO.FS.Stream.chainLeft" = crate::server::utils::chain_left {
+        fn l_Lean_IO_FS_Stream_chainLeft(x0: lean_types::init::system::io::Stream, x1: lean_types::init::system::io::Stream, x2: bool) -> lean_types::init::system::io::Stream;
+        boxed l_Lean_IO_FS_Stream_chainLeft___boxed;
+    }
+    port "Lean.IO.FS.Stream.withPrefix" = crate::server::utils::with_prefix {
+        fn l_Lean_IO_FS_Stream_withPrefix(x0: lean_types::init::system::io::Stream, x1: lean_obj::LString) -> lean_types::init::system::io::Stream;
+    }
+    port "Lean.Server.DocumentMeta.mkInputContext" = crate::server::utils::document_meta_mk_input_context {
+        fn l_Lean_Server_DocumentMeta_mkInputContext(x0: lean_types::lean::server::utils::DocumentMeta) -> lean_types::lean::parser::types::InputContext;
+    }
+    port "Lean.Server.replaceLspRange" = crate::server::utils::replace_lsp_range {
+        fn l_Lean_Server_replaceLspRange(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::lsp::basic_aux::Range, x2: &lean_obj::LString) -> lean_types::lean::data::position::FileMap;
+        boxed l_Lean_Server_replaceLspRange___boxed;
+    }
+    port "Lean.Server.applyDocumentChange" = crate::server::utils::apply_document_change {
+        fn l_Lean_Server_applyDocumentChange(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::lsp::text_sync::TextDocumentContentChangeEvent) -> lean_types::lean::data::position::FileMap;
+        boxed l_Lean_Server_applyDocumentChange___boxed;
+    }
+    port "Lean.Server.foldDocumentChanges" = crate::server::utils::fold_document_changes {
+        fn l_Lean_Server_foldDocumentChanges(x0: &lean_obj::LArray<lean_types::lean::data::lsp::text_sync::TextDocumentContentChangeEvent>, x1: lean_types::lean::data::position::FileMap) -> lean_types::lean::data::position::FileMap;
+        boxed l_Lean_Server_foldDocumentChanges___boxed;
+    }
+    port "Lean.Server.mkPublishDiagnosticsNotification" = crate::server::utils::mk_publish_diagnostics_notification {
+        fn l_Lean_Server_mkPublishDiagnosticsNotification(x0: lean_types::lean::server::utils::DocumentMeta, x1: lean_obj::LArray<lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>>, x2: lean_types::Option<lean_types::Boxed<bool>>) -> lean_types::lean::data::json_rpc::Notification<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams>;
+    }
+    port "Lean.Server.mkFileProgressNotification" = crate::server::utils::mk_file_progress_notification {
+        fn l_Lean_Server_mkFileProgressNotification(x0: &lean_types::lean::server::utils::DocumentMeta, x1: lean_obj::LArray<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo>) -> lean_types::lean::data::json_rpc::Notification<lean_types::lean::data::lsp::extra::LeanFileProgressParams>;
+        boxed l_Lean_Server_mkFileProgressNotification___boxed;
+    }
+    port "Lean.Server.mkFileProgressAtPosNotification" = crate::server::utils::mk_file_progress_at_pos_notification {
+        fn l_Lean_Server_mkFileProgressAtPosNotification(x0: lean_types::lean::server::utils::DocumentMeta, x1: &lean_types::init::prelude::PosRaw, x2: u8 as lean_types::lean::data::lsp::extra::LeanFileProgressKind) -> lean_types::lean::data::json_rpc::Notification<lean_types::lean::data::lsp::extra::LeanFileProgressParams>;
+        boxed l_Lean_Server_mkFileProgressAtPosNotification___boxed;
+    }
+    port "Lean.Server.mkFileProgressDoneNotification" = crate::server::utils::mk_file_progress_done_notification {
+        fn l_Lean_Server_mkFileProgressDoneNotification(x0: &lean_types::lean::server::utils::DocumentMeta) -> lean_types::lean::data::json_rpc::Notification<lean_types::lean::data::lsp::extra::LeanFileProgressParams>;
+        boxed l_Lean_Server_mkFileProgressDoneNotification___boxed;
+    }
+    port "Lean.Server.mkApplyWorkspaceEditRequest" = crate::server::utils::mk_apply_workspace_edit_request {
+        fn l_Lean_Server_mkApplyWorkspaceEditRequest(x0: lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams) -> lean_types::lean::data::json_rpc::Request<lean_types::lean::data::lsp::basic::ApplyWorkspaceEditParams>;
+    }
+    port "_private.Lean.Server.Utils.0.Lean.Server.externalUriToName" = crate::server::utils::external_uri_to_name {
+        fn l___private_Lean_Server_Utils_0__Lean_Server_externalUriToName(x0: &lean_obj::LString) -> lean_types::init::prelude::Name;
+        boxed l___private_Lean_Server_Utils_0__Lean_Server_externalUriToName___boxed;
+    }
+    port "_private.Lean.Server.Utils.0.Lean.Server.externalNameToUri?" = crate::server::utils::external_name_to_uri_q {
+        fn l___private_Lean_Server_Utils_0__Lean_Server_externalNameToUri_x3f(x0: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Server.documentUriFromModule?" = crate::server::utils::document_uri_from_module_q {
+        fn l_Lean_Server_documentUriFromModule_x3f(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_Server_documentUriFromModule_x3f___boxed;
+    }
+    port "Lean.Server.moduleFromDocumentUri" = crate::server::utils::module_from_document_uri {
+        fn l_Lean_Server_moduleFromDocumentUri(x0: lean_obj::LString, x1: void) -> eio lean_types::init::prelude::Name;
+        boxed l_Lean_Server_moduleFromDocumentUri___boxed;
+    }
+    port "Lean.Syntax.Range.toLspRange" = crate::server::utils::syntax_range_to_lsp_range {
+        fn l_Lean_Syntax_Range_toLspRange(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::syntax::Range) -> lean_types::lean::data::lsp::basic_aux::Range;
+    }
+}
+
+lean_obj::export! {
+    module lean_widget_diff = "Lean.Widget.Diff";
+    initializers runtime_initialize_Lean_Widget_Diff, meta_initialize_Lean_Widget_Diff, initialize_Lean_Widget_Diff;
+    imports [
+        Lean_Widget_InteractiveGoal: runtime_initialize_Lean_Widget_InteractiveGoal, initialize_Lean_Widget_InteractiveGoal;
+    ];
+    phases runtime [runtime_initialize_Lean_Widget_InteractiveGoal] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Widget_Diff_0__Lean_Widget_showTacticDiff];
+    scalar_globals [];
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toDiffTag" = crate::widget::diff::expr_diff_tag_to_diff_tag {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toDiffTag(x0: bool, x1: u8 as lean_types::lean::widget::diff::ExprDiffTag) -> u8 as lean_types::lean::widget::interactive_code::DiffTag;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toDiffTag___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.toString" = crate::widget::diff::expr_diff_tag_to_string {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toString(x0: u8 as lean_types::lean::widget::diff::ExprDiffTag) -> lean_obj::LString;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiffTag_toString___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertBeforeChange" = crate::widget::diff::expr_diff_insert_before_change {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_insertBeforeChange(x0: lean_obj::Nat, x1: u8 as lean_types::lean::widget::diff::ExprDiffTag, x2: lean_types::lean::widget::diff::ExprDiff) -> lean_types::lean::widget::diff::ExprDiff;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_insertBeforeChange___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.insertAfterChange" = crate::widget::diff::expr_diff_insert_after_change {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_insertAfterChange(x0: lean_obj::Nat, x1: u8 as lean_types::lean::widget::diff::ExprDiffTag, x2: lean_types::lean::widget::diff::ExprDiff) -> lean_types::lean::widget::diff::ExprDiff;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_insertAfterChange___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.withChangePos" = crate::widget::diff::expr_diff_with_change_pos {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_withChangePos(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: u8 as lean_types::lean::widget::diff::ExprDiffTag) -> lean_types::lean::widget::diff::ExprDiff;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_withChangePos___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.withChange" = crate::widget::diff::expr_diff_with_change {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_withChange(x0: lean_types::lean::sub_expr::SubExpr, x1: lean_types::lean::sub_expr::SubExpr, x2: u8 as lean_types::lean::widget::diff::ExprDiffTag) -> lean_types::lean::widget::diff::ExprDiff;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_withChange___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.isEmpty" = crate::widget::diff::expr_diff_is_empty {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_isEmpty(x0: &lean_types::lean::widget::diff::ExprDiff) -> bool;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_ExprDiff_isEmpty___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.exprDiffCore" = crate::widget::diff::expr_diff_core {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_exprDiffCore(x0: lean_types::lean::sub_expr::SubExpr, x1: lean_types::lean::sub_expr::SubExpr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::diff::ExprDiff via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_exprDiffCore___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.exprDiffCore.piDiff" = crate::widget::diff::expr_diff_core_pi_diff {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_exprDiffCore_piDiff(x0: lean_types::lean::sub_expr::SubExpr, x1: lean_types::lean::sub_expr::SubExpr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::diff::ExprDiff via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_exprDiffCore_piDiff___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.exprDiff" = crate::widget::diff::expr_diff {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_exprDiff(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::widget::diff::ExprDiff via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_exprDiff___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.addDiffTags" = crate::widget::diff::add_diff_tags {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_addDiffTags(x0: bool, x1: lean_types::lean::widget::diff::ExprDiff, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_addDiffTags___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.diffHypothesesBundle" = crate::widget::diff::diff_hypotheses_bundle {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_diffHypothesesBundle(x0: bool, x1: &lean_types::lean::local_context::LocalContext, x2: lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_diffHypothesesBundle___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.diffHypothesesBundle.withTypeDiff" = crate::widget::diff::diff_hypotheses_bundle_with_type_diff {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_diffHypothesesBundle_withTypeDiff(x0: bool, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_diffHypothesesBundle_withTypeDiff___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.diffHypotheses" = crate::widget::diff::diff_hypotheses {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_diffHypotheses(x0: bool, x1: &lean_types::lean::local_context::LocalContext, x2: lean_obj::LArray<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_diffHypotheses___boxed;
+    }
+    port "_private.Lean.Widget.Diff.0.Lean.Widget.diffInteractiveGoal" = crate::widget::diff::diff_interactive_goal {
+        fn l___private_Lean_Widget_Diff_0__Lean_Widget_diffInteractiveGoal(x0: bool, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::widget::interactive_goal::InteractiveGoal, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::widget::interactive_goal::InteractiveGoal via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_Diff_0__Lean_Widget_diffInteractiveGoal___boxed;
+    }
+    port "Lean.Widget.diffInteractiveGoals" = crate::widget::diff::diff_interactive_goals {
+        fn l_Lean_Widget_diffInteractiveGoals(x0: bool, x1: lean_types::lean::elab::info_tree::types::TacticInfo, x2: lean_types::lean::widget::interactive_goal::InteractiveGoals, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::widget::interactive_goal::InteractiveGoals via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Widget_diffInteractiveGoals___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_widget_interactivecode = "Lean.Widget.InteractiveCode";
+    initializers runtime_initialize_Lean_Widget_InteractiveCode, meta_initialize_Lean_Widget_InteractiveCode, initialize_Lean_Widget_InteractiveCode;
+    imports [
+        Lean_Widget_TaggedText: runtime_initialize_Lean_Widget_TaggedText, initialize_Lean_Widget_TaggedText;
+        Lean_Widget_Basic: runtime_initialize_Lean_Widget_Basic, initialize_Lean_Widget_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Widget_TaggedText, runtime_initialize_Lean_Widget_Basic] meta [];
+    forward [
+        l_Lean_Widget_CodeWithInfos_mergePosMap(O, O, O, O, O, O) -> O; // Lean.Widget.CodeWithInfos.mergePosMap def (Erased, Erased, Object, TObject, TObject, Object) : TObject
+        l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(O, O, O, O) -> O; // Lean.Widget.CodeWithInfos.mergePosMap._redArg def (Object, TObject, TObject, Object) : TObject
+        l_Lean_Widget_DiffTag_ctorElim(O, O, u8, O, O) -> O; // Lean.Widget.DiffTag.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.DiffTag.ctorElim (boxed)
+        l_Lean_Widget_DiffTag_ctorElim___redArg(O) -> O; // Lean.Widget.DiffTag.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_ctorElim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.ctorElim._redArg (boxed)
+        l_Lean_Widget_DiffTag_wasChanged_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.wasChanged.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_wasChanged_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.wasChanged.elim (boxed)
+        l_Lean_Widget_DiffTag_wasChanged_elim___redArg(O) -> O; // Lean.Widget.DiffTag.wasChanged.elim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_wasChanged_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.wasChanged.elim._redArg (boxed)
+        l_Lean_Widget_DiffTag_wasDeleted_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_wasDeleted_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim (boxed)
+        l_Lean_Widget_DiffTag_wasDeleted_elim___redArg(O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_wasDeleted_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.wasDeleted.elim._redArg (boxed)
+        l_Lean_Widget_DiffTag_wasInserted_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.wasInserted.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_wasInserted_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.wasInserted.elim (boxed)
+        l_Lean_Widget_DiffTag_wasInserted_elim___redArg(O) -> O; // Lean.Widget.DiffTag.wasInserted.elim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_wasInserted_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.wasInserted.elim._redArg (boxed)
+        l_Lean_Widget_DiffTag_willChange_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.willChange.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_willChange_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.willChange.elim (boxed)
+        l_Lean_Widget_DiffTag_willChange_elim___redArg(O) -> O; // Lean.Widget.DiffTag.willChange.elim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_willChange_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.willChange.elim._redArg (boxed)
+        l_Lean_Widget_DiffTag_willDelete_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.willDelete.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_willDelete_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.willDelete.elim (boxed)
+        l_Lean_Widget_DiffTag_willDelete_elim___redArg(O) -> O; // Lean.Widget.DiffTag.willDelete.elim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_willDelete_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.willDelete.elim._redArg (boxed)
+        l_Lean_Widget_DiffTag_willInsert_elim(O, u8, O, O) -> O; // Lean.Widget.DiffTag.willInsert.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Widget_DiffTag_willInsert_elim___boxed(O, O, O, O) -> O; // Lean.Widget.DiffTag.willInsert.elim (boxed)
+        l_Lean_Widget_DiffTag_willInsert_elim___redArg(O) -> O; // Lean.Widget.DiffTag.willInsert.elim._redArg def (@& TObject) : TObject
+        l_Lean_Widget_DiffTag_willInsert_elim___redArg___boxed(O) -> O; // Lean.Widget.DiffTag.willInsert.elim._redArg (boxed)
+        l_Lean_Widget_instFromJsonDiffTag_fromJson(O) -> O; // Lean.Widget.instFromJsonDiffTag.fromJson def (TObject) : Object
+        l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (TObject, @& Object) : Object
+        l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.dec._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 (boxed)
+        l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1 def (Object, Object) : Object
+        l_Lean_Widget_instToJsonDiffTag_toJson(u8) -> O; // Lean.Widget.instToJsonDiffTag.toJson def (UInt8) : TObject
+        l_Lean_Widget_instToJsonDiffTag_toJson___boxed(O) -> O; // Lean.Widget.instToJsonDiffTag.toJson (boxed)
+    ];
+    aliases [l_Lean_Widget_instFromJsonDiffTag, l_Lean_Widget_instRpcEncodableSubexprInfo, l_Lean_Widget_instToJsonDiffTag];
+    globals [];
+    scalar_globals [];
+    port "Lean.Widget.CodeWithInfos.pretty" = crate::widget::interactive_code::code_with_infos_pretty {
+        fn l_Lean_Widget_CodeWithInfos_pretty(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::LString;
+    }
+    port "Lean.Widget.SubexprInfo.withDiffTag" = crate::widget::interactive_code::subexpr_info_with_diff_tag {
+        fn l_Lean_Widget_SubexprInfo_withDiffTag(x0: u8 as lean_types::lean::widget::interactive_code::DiffTag, x1: lean_types::lean::widget::interactive_code::SubexprInfo) -> lean_types::lean::widget::interactive_code::SubexprInfo;
+        boxed l_Lean_Widget_SubexprInfo_withDiffTag___boxed;
+    }
+    port "Lean.Widget.tagCodeInfos" = crate::widget::interactive_code::tag_code_infos {
+        fn l_Lean_Widget_tagCodeInfos(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_obj::Obj, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>, x3: void) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>;
+        boxed l_Lean_Widget_tagCodeInfos___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveCode.0.Lean.Widget.tagCodeInfos.go" = crate::widget::interactive_code::tag_code_infos_go {
+        fn l___private_Lean_Widget_InteractiveCode_0__Lean_Widget_tagCodeInfos_go(x0: lean_types::lean::elab::info_tree::types::ContextInfo, x1: lean_obj::Obj, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>, x3: void) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>;
+        boxed l___private_Lean_Widget_InteractiveCode_0__Lean_Widget_tagCodeInfos_go___boxed;
+    }
+    port "Lean.Widget.ppExprTagged" = crate::widget::interactive_code::pp_expr_tagged {
+        fn l_Lean_Widget_ppExprTagged(x0: lean_types::lean::expr::Expr, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Widget_ppExprTagged___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_widget_interactivediagnostic = "Lean.Widget.InteractiveDiagnostic";
+    initializers runtime_initialize_Lean_Widget_InteractiveDiagnostic, meta_initialize_Lean_Widget_InteractiveDiagnostic, initialize_Lean_Widget_InteractiveDiagnostic;
+    imports [
+        Lean_Server_Utils: runtime_initialize_Lean_Server_Utils, initialize_Lean_Server_Utils;
+        Lean_Widget_InteractiveGoal: runtime_initialize_Lean_Widget_InteractiveGoal, initialize_Lean_Widget_InteractiveGoal;
+        Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
+        Lean_Linter_UnusedVariables: runtime_initialize_Lean_Linter_UnusedVariables, initialize_Lean_Linter_UnusedVariables;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Widget_InteractiveGoal, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Lean_Linter_UnusedVariables] meta [];
+    forward [
+        l_Lean_Widget_MsgEmbed_ctorElim(O, O, O, O, O) -> O; // Lean.Widget.MsgEmbed.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Widget.MsgEmbed.ctorElim (boxed)
+        l_Lean_Widget_MsgEmbed_ctorElim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_expr_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.expr.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_expr_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.expr.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_goal_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.goal.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_goal_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.goal.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_trace_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.trace.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_trace_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.trace.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_widget_elim(O, O, O, O) -> O; // Lean.Widget.MsgEmbed.widget.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_MsgEmbed_widget_elim___redArg(O, O) -> O; // Lean.Widget.MsgEmbed.widget.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_StrictOrLazy_ctorElim(O, O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Widget_StrictOrLazy_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.ctorElim (boxed)
+        l_Lean_Widget_StrictOrLazy_ctorElim___redArg(O, O) -> O; // Lean.Widget.StrictOrLazy.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_StrictOrLazy_lazy_elim(O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.lazy.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_StrictOrLazy_lazy_elim___redArg(O, O) -> O; // Lean.Widget.StrictOrLazy.lazy.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_StrictOrLazy_strict_elim(O, O, O, O, O, O) -> O; // Lean.Widget.StrictOrLazy.strict.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_StrictOrLazy_strict_elim___redArg(O, O) -> O; // Lean.Widget.StrictOrLazy.strict.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_instFromJsonRpcEncodablePacket_fromJson_00___x40_Lean_Widget_InteractiveDiagnostic_29703178____hygCtx___hyg_17_(O) -> O; // Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.17 def (TObject) : Object
+        l_Lean_Widget_instInhabitedStrictOrLazy(O, O, O) -> O; // Lean.Widget.instInhabitedStrictOrLazy def (Erased, TObject, Erased) : Object
+        l_Lean_Widget_instInhabitedStrictOrLazy___redArg(O) -> O; // Lean.Widget.instInhabitedStrictOrLazy._redArg def (TObject) : Object
+        l_Lean_Widget_instInhabitedStrictOrLazy_default(O, O, O) -> O; // Lean.Widget.instInhabitedStrictOrLazy.default def (Erased, Erased, TObject) : Object
+        l_Lean_Widget_instInhabitedStrictOrLazy_default___redArg(O) -> O; // Lean.Widget.instInhabitedStrictOrLazy.default._redArg def (TObject) : Object
+        l_Lean_Widget_instRpcEncodableDiagnosticWith(O, O) -> O; // Lean.Widget.instRpcEncodableDiagnosticWith def (Erased, Object) : Object
+        l_Lean_Widget_instRpcEncodableDiagnosticWith___redArg(O) -> O; // Lean.Widget.instRpcEncodableDiagnosticWith._redArg def (Object) : Object
+        l_Lean_Widget_instRpcEncodableMsgEmbed_dec_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableMsgEmbed.dec._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1 (boxed)
+        l_Lean_Widget_instRpcEncodableMsgEmbed_enc_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableMsgEmbed.enc._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1 def (Object, Object) : Object
+        l_Lean_Widget_instRpcEncodableStrictOrLazy(O, O, O, O) -> O; // Lean.Widget.instRpcEncodableStrictOrLazy def (Erased, Erased, Object, Object) : Object
+        l_Lean_Widget_instRpcEncodableStrictOrLazy___redArg(O, O) -> O; // Lean.Widget.instRpcEncodableStrictOrLazy._redArg def (Object, Object) : Object
+        l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_29703178____hygCtx___hyg_38_(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38 def (@& Object) : TObject
+        l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_29703178____hygCtx___hyg_38____boxed(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38 (boxed)
+        l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58_(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 def (@& Object) : TObject
+        l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58____boxed(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 (boxed)
+    ];
+    aliases [l_Lean_Widget_instImpl_00___x40_Lean_Widget_InteractiveDiagnostic_72002168____hygCtx___hyg_14_, l_Lean_Widget_instRpcEncodableMsgEmbed, l_Lean_Widget_instTypeNameInteractiveMessage, l_Lean_Widget_instTypeNameInteractiveMessage_unsafe__1, l_Lean_Widget_instTypeNameLazyTraceChildren];
+    globals [l_Lean_Widget_instInhabitedEmbedFmt_default, l_Lean_Widget_instInhabitedMsgEmbed, l_Lean_Widget_instInhabitedMsgEmbed_default, l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt];
+    scalar_globals [];
+    port "Lean.Widget.InteractiveDiagnostic.toDiagnostic" = crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic {
+        fn l_Lean_Widget_InteractiveDiagnostic_toDiagnostic(x0: lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.InteractiveDiagnostic.toDiagnostic.prettyTt" = crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic_pretty_tt {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_InteractiveDiagnostic_toDiagnostic_prettyTt(x0: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>) -> lean_obj::LString;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.mkPPContext" = crate::widget::interactive_diagnostic::mk_pp_context {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_mkPPContext(x0: &lean_types::lean::message::NamingContext, x1: &lean_types::lean::message::MessageDataContext) -> lean_types::lean::data::pp_context::PPContext;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_mkPPContext___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux" = crate::widget::interactive_diagnostic::msg_to_interactive_aux {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux(x0: lean_types::lean::message::MessageData, x1: void) -> eio lean_types::Prod<lean_types::init::data::format::basic::Format, lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.mkContextInfo" = crate::widget::interactive_diagnostic::msg_to_interactive_aux_mk_context_info {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_mkContextInfo(x0: &lean_types::lean::message::NamingContext, x1: &lean_types::lean::message::MessageDataContext) -> lean_types::lean::elab::info_tree::types::ContextInfo;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_mkContextInfo___boxed;
+    }
+    port "Lean.Widget.msgToInteractive" = crate::widget::interactive_diagnostic::msg_to_interactive {
+        fn l_Lean_Widget_msgToInteractive(x0: lean_types::lean::message::MessageData, x1: bool, x2: lean_obj::Nat, x3: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>;
+        boxed l_Lean_Widget_msgToInteractive___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractive.fmtToTT" = crate::widget::interactive_diagnostic::msg_to_interactive_fmt_to_tt {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractive_fmtToTT(x0: lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>, x1: lean_types::init::data::format::basic::Format, x2: lean_obj::Nat, x3: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractive_fmtToTT___boxed;
+    }
+    port "Lean.Widget.msgToInteractiveDiagnostic" = crate::widget::interactive_diagnostic::msg_to_interactive_diagnostic {
+        fn l_Lean_Widget_msgToInteractiveDiagnostic(x0: lean_types::lean::data::position::FileMap, x1: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, x2: bool, x3: void) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>;
+        boxed l_Lean_Widget_msgToInteractiveDiagnostic___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.go" = crate::widget::interactive_diagnostic::msg_to_interactive_aux_go_export {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_go(x0: lean_types::lean::message::NamingContext, x1: lean_types::Option<lean_types::lean::message::MessageDataContext>, x2: lean_types::lean::message::MessageData, x3: lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>, x4: void) -> eio lean_types::Prod<lean_types::init::data::format::basic::Format, lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_go___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.pushEmbed" = crate::widget::interactive_diagnostic::msg_to_interactive_aux_push_embed {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_pushEmbed(x0: lean_types::lean::widget::interactive_diagnostic::EmbedFmt, x1: lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>, x2: void) -> eio lean_types::Prod<lean_obj::Nat, lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_pushEmbed___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.withIgnoreTags" = crate::widget::interactive_diagnostic::msg_to_interactive_aux_with_ignore_tags {
+        fn l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_withIgnoreTags(x0: lean_types::init::data::format::basic::Format, x1: lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>, x2: void) -> eio lean_types::Prod<lean_types::init::data::format::basic::Format, lean_obj::LArray<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>;
+        boxed l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_msgToInteractiveAux_withIgnoreTags___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_widget_interactivegoal = "Lean.Widget.InteractiveGoal";
+    initializers runtime_initialize_Lean_Widget_InteractiveGoal, meta_initialize_Lean_Widget_InteractiveGoal, initialize_Lean_Widget_InteractiveGoal;
+    imports [
+        Lean_Widget_InteractiveCode: runtime_initialize_Lean_Widget_InteractiveCode, initialize_Lean_Widget_InteractiveCode;
+        Lean_Data_Lsp_Extra: runtime_initialize_Lean_Data_Lsp_Extra, initialize_Lean_Data_Lsp_Extra;
+    ];
+    phases runtime [runtime_initialize_Lean_Widget_InteractiveCode, runtime_initialize_Lean_Data_Lsp_Extra] meta [];
+    forward [
+        l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1 def (TObject, @& Object) : Object
+        l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoal.dec._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1 (boxed)
+        l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoal.enc._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1 def (Object, Object) : Object
+        l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveGoals.enc._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1 def (Object, Object) : Object
+        l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableInteractiveTermGoal.enc._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1 def (Object, Object) : Object
+        l_Lean_Widget_withGoalCtx(O, O, O, O, O, O, O, O, O) -> O; // Lean.Widget.withGoalCtx def (Erased, Object, Object, Object, Object, Object, Erased, TObject, TObject) : TObject
+        l_Lean_Widget_withGoalCtx___redArg(O, O, O, O, O, O, O) -> O; // Lean.Widget.withGoalCtx._redArg def (Object, Object, Object, Object, Object, TObject, TObject) : TObject
+    ];
+    aliases [l_Lean_Widget_instAppendInteractiveGoals, l_Lean_Widget_instEmptyCollectionInteractiveGoals, l_Lean_Widget_instRpcEncodableInteractiveGoal, l_Lean_Widget_instRpcEncodableInteractiveGoals, l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle, l_Lean_Widget_instRpcEncodableInteractiveTermGoal];
+    globals [l_Lean_Widget_instInhabitedInteractiveHypothesisBundle, l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default];
+    scalar_globals [];
+    port "Lean.Widget.InteractiveGoalCore.pretty" = crate::widget::interactive_goal::interactive_goal_core_pretty {
+        fn l_Lean_Widget_InteractiveGoalCore_pretty(x0: lean_types::lean::widget::interactive_goal::InteractiveGoalCore, x1: lean_types::Option<lean_obj::LString>, x2: lean_obj::LString) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.InteractiveGoalCore.pretty.addLine" = crate::widget::interactive_goal::interactive_goal_core_pretty_add_line {
+        fn l___private_Lean_Widget_InteractiveGoal_0__Lean_Widget_InteractiveGoalCore_pretty_addLine(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.Widget.InteractiveGoal.pretty" = crate::widget::interactive_goal::interactive_goal_pretty {
+        fn l_Lean_Widget_InteractiveGoal_pretty(x0: lean_types::lean::widget::interactive_goal::InteractiveGoal) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.Widget.InteractiveTermGoal.pretty" = crate::widget::interactive_goal::interactive_term_goal_pretty {
+        fn l_Lean_Widget_InteractiveTermGoal_pretty(x0: lean_types::lean::widget::interactive_goal::InteractiveTermGoal) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.Widget.InteractiveGoals.append" = crate::widget::interactive_goal::interactive_goals_append {
+        fn l_Lean_Widget_InteractiveGoals_append(x0: lean_types::lean::widget::interactive_goal::InteractiveGoals, x1: &lean_types::lean::widget::interactive_goal::InteractiveGoals) -> lean_types::lean::widget::interactive_goal::InteractiveGoals;
+        boxed l_Lean_Widget_InteractiveGoals_append___boxed;
+    }
+    port "Lean.Widget.addInteractiveHypothesisBundle" = crate::widget::interactive_goal::add_interactive_hypothesis_bundle {
+        fn l_Lean_Widget_addInteractiveHypothesisBundle(x0: lean_obj::LArray<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle>, x1: lean_obj::LArray<lean_types::Prod<lean_obj::LString, lean_types::lean::expr::FVarId>>, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Widget_addInteractiveHypothesisBundle___boxed;
+    }
+    port "_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.addInteractiveHypothesisBundle.ppLetValueExprTagged" = crate::widget::interactive_goal::add_interactive_hypothesis_bundle_pp_let_value_expr_tagged {
+        fn l___private_Lean_Widget_InteractiveGoal_0__Lean_Widget_addInteractiveHypothesisBundle_ppLetValueExprTagged(x0: bool, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_InteractiveGoal_0__Lean_Widget_addInteractiveHypothesisBundle_ppLetValueExprTagged___boxed;
+    }
+    port "Lean.Widget.goalToInteractive" = crate::widget::interactive_goal::goal_to_interactive {
+        fn l_Lean_Widget_goalToInteractive(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::widget::interactive_goal::InteractiveGoal via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Widget_goalToInteractive___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_widget_taggedtext = "Lean.Widget.TaggedText";
+    initializers runtime_initialize_Lean_Widget_TaggedText, meta_initialize_Lean_Widget_TaggedText, initialize_Lean_Widget_TaggedText;
+    imports [
+        Lean_Server_Rpc_Basic: runtime_initialize_Lean_Server_Rpc_Basic, initialize_Lean_Server_Rpc_Basic;
+        Init_Data_Array_GetLit: runtime_initialize_Init_Data_Array_GetLit, initialize_Init_Data_Array_GetLit;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_Rpc_Basic, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_String_Length] meta [];
+    forward [
+        l_Lean_Widget_TaggedText_append_elim(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.append.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_TaggedText_append_elim___redArg(O, O) -> O; // Lean.Widget.TaggedText.append.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_TaggedText_ctorElim(O, O, O, O, O, O) -> O; // Lean.Widget.TaggedText.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Widget_TaggedText_ctorElim___boxed(O, O, O, O, O, O) -> O; // Lean.Widget.TaggedText.ctorElim (boxed)
+        l_Lean_Widget_TaggedText_ctorElim___redArg(O, O) -> O; // Lean.Widget.TaggedText.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_TaggedText_forM(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.forM def (Erased, Erased, Object, TObject, Object) : TObject
+        l_Lean_Widget_TaggedText_forM___redArg(O, O, O) -> O; // Lean.Widget.TaggedText.forM._redArg def (Object, TObject, Object) : TObject
+        l_Lean_Widget_TaggedText_mapM(O, O, O, O, O, O) -> O; // Lean.Widget.TaggedText.mapM def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Lean_Widget_TaggedText_mapM___redArg(O, O, O) -> O; // Lean.Widget.TaggedText.mapM._redArg def (Object, TObject, Object) : TObject
+        l_Lean_Widget_TaggedText_rewriteM(O, O, O, O, O, O) -> O; // Lean.Widget.TaggedText.rewriteM def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Lean_Widget_TaggedText_rewriteM___redArg(O, O, O) -> O; // Lean.Widget.TaggedText.rewriteM._redArg def (Object, TObject, Object) : TObject
+        l_Lean_Widget_TaggedText_tag_elim(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.tag.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_TaggedText_tag_elim___redArg(O, O) -> O; // Lean.Widget.TaggedText.tag.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_TaggedText_text_elim(O, O, O, O, O) -> O; // Lean.Widget.TaggedText.text.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Lean_Widget_TaggedText_text_elim___redArg(O, O) -> O; // Lean.Widget.TaggedText.text.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Widget_instBEqTaggedText(O, O) -> O; // Lean.Widget.instBEqTaggedText def (Erased, Object) : Object
+        l_Lean_Widget_instBEqTaggedText___redArg(O) -> O; // Lean.Widget.instBEqTaggedText._redArg def (Object) : Object
+        l_Lean_Widget_instBEqTaggedText_beq(O, O, O, O) -> u8; // Lean.Widget.instBEqTaggedText.beq def (Erased, Object, Object, Object) : UInt8
+        l_Lean_Widget_instBEqTaggedText_beq___boxed(O, O, O, O) -> O; // Lean.Widget.instBEqTaggedText.beq (boxed)
+        l_Lean_Widget_instBEqTaggedText_beq___redArg(O, O, O) -> u8; // Lean.Widget.instBEqTaggedText.beq._redArg def (Object, Object, Object) : UInt8
+        l_Lean_Widget_instBEqTaggedText_beq___redArg___boxed(O, O, O) -> O; // Lean.Widget.instBEqTaggedText.beq._redArg (boxed)
+        l_Lean_Widget_instFromJsonTaggedText(O, O) -> O; // Lean.Widget.instFromJsonTaggedText def (Erased, Object) : Object
+        l_Lean_Widget_instFromJsonTaggedText___redArg(O) -> O; // Lean.Widget.instFromJsonTaggedText._redArg def (Object) : Object
+        l_Lean_Widget_instFromJsonTaggedText_fromJson(O, O, O) -> O; // Lean.Widget.instFromJsonTaggedText.fromJson def (Erased, Object, TObject) : Object
+        l_Lean_Widget_instFromJsonTaggedText_fromJson___redArg(O, O) -> O; // Lean.Widget.instFromJsonTaggedText.fromJson._redArg def (Object, TObject) : Object
+        l_Lean_Widget_instInhabitedTaggedText(O) -> O; // Lean.Widget.instInhabitedTaggedText def (Erased) : Object
+        l_Lean_Widget_instInhabitedTaggedText___redArg() -> O; // Lean.Widget.instInhabitedTaggedText._redArg def (Void) : Object
+        l_Lean_Widget_instInhabitedTaggedText___redArg___boxed(O) -> O; // Lean.Widget.instInhabitedTaggedText._redArg (boxed)
+        l_Lean_Widget_instInhabitedTaggedText_default(O) -> O; // Lean.Widget.instInhabitedTaggedText.default def (Erased) : Object
+        l_Lean_Widget_instInhabitedTaggedText_default___redArg() -> O; // Lean.Widget.instInhabitedTaggedText.default._redArg def (Void) : Object
+        l_Lean_Widget_instInhabitedTaggedText_default___redArg___boxed(O) -> O; // Lean.Widget.instInhabitedTaggedText.default._redArg (boxed)
+        l_Lean_Widget_instReprTaggedText(O, O) -> O; // Lean.Widget.instReprTaggedText def (Erased, Object) : Object
+        l_Lean_Widget_instReprTaggedText___redArg(O) -> O; // Lean.Widget.instReprTaggedText._redArg def (Object) : Object
+        l_Lean_Widget_instReprTaggedText_repr(O, O, O, O) -> O; // Lean.Widget.instReprTaggedText.repr def (Erased, Object, Object, @& TObject) : TObject
+        l_Lean_Widget_instReprTaggedText_repr___boxed(O, O, O, O) -> O; // Lean.Widget.instReprTaggedText.repr (boxed)
+        l_Lean_Widget_instReprTaggedText_repr___redArg(O, O, O) -> O; // Lean.Widget.instReprTaggedText.repr._redArg def (Object, Object, @& TObject) : TObject
+        l_Lean_Widget_instReprTaggedText_repr___redArg___boxed(O, O, O) -> O; // Lean.Widget.instReprTaggedText.repr._redArg (boxed)
+        l_Lean_Widget_instToJsonTaggedText(O, O) -> O; // Lean.Widget.instToJsonTaggedText def (Erased, Object) : Object
+        l_Lean_Widget_instToJsonTaggedText___redArg(O) -> O; // Lean.Widget.instToJsonTaggedText._redArg def (Object) : Object
+        l_Lean_Widget_instToJsonTaggedText_toJson(O, O, O) -> O; // Lean.Widget.instToJsonTaggedText.toJson def (Erased, Object, Object) : TObject
+        l_Lean_Widget_instToJsonTaggedText_toJson___redArg(O, O) -> O; // Lean.Widget.instToJsonTaggedText.toJson._redArg def (Object, Object) : TObject
+    ];
+    aliases [l_Lean_Widget_TaggedText_instInhabitedTaggedState_default];
+    globals [l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1];
+    scalar_globals [];
+    port "Lean.Widget.TaggedText.appendText" = crate::widget::tagged_text::append_text {
+        fn l_Lean_Widget_TaggedText_appendText(x0: _ O, x1: lean_obj::LString, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
+        red_arg l_Lean_Widget_TaggedText_appendText___redArg(x1, x2);
+    }
+    port "Lean.Widget.TaggedText.appendTag" = crate::widget::tagged_text::append_tag {
+        fn l_Lean_Widget_TaggedText_appendTag(x0: _ O, x1: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
+        red_arg l_Lean_Widget_TaggedText_appendTag___redArg(x1, x2, x3);
+    }
+    port "Lean.Widget.TaggedText.map" = crate::widget::tagged_text::map {
+        fn l_Lean_Widget_TaggedText_map(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
+        red_arg l_Lean_Widget_TaggedText_map___redArg(x2, x3);
+    }
+    port "Lean.Widget.TaggedText.rewrite" = crate::widget::tagged_text::rewrite {
+        fn l_Lean_Widget_TaggedText_rewrite(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
+        red_arg l_Lean_Widget_TaggedText_rewrite___redArg(x2, x3);
+    }
+    port "Lean.Widget.TaggedText.instRpcEncodable" = crate::widget::tagged_text::inst_rpc_encodable {
+        fn l_Lean_Widget_TaggedText_instRpcEncodable(x0: _ O, x1: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>;
+        red_arg l_Lean_Widget_TaggedText_instRpcEncodable___redArg(x1);
+    }
+    port "Lean.Widget.TaggedText.prettyTagged" = crate::widget::tagged_text::pretty_tagged {
+        fn l_Lean_Widget_TaggedText_prettyTagged(x0: lean_types::init::data::format::basic::Format, x1: lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::widget::tagged_text::TaggedText<lean_types::Prod<lean_obj::Nat, lean_obj::Nat>>;
+        boxed l_Lean_Widget_TaggedText_prettyTagged___boxed;
+    }
+    port "Lean.Widget.TaggedText.stripTags" = crate::widget::tagged_text::strip_tags {
+        fn l_Lean_Widget_TaggedText_stripTags(x0: _ O, x1: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_obj::LString;
+        red_arg l_Lean_Widget_TaggedText_stripTags___redArg(x1);
+    }
+    port "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.stripTags.go" = crate::widget::tagged_text::strip_tags_go {
+        fn l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_stripTags_go(x0: _ O, x1: lean_obj::LString, x2: lean_obj::LArray<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>) -> lean_obj::LString;
+        red_arg l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_stripTags_go___redArg(x1, x2);
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_server_asynclist, lean_server_filesource, lean_server_requestcancellation, lean_server_rpc_basic, lean_server_servertask, lean_server_snapshots, lean_server_utils, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext];
 }
