@@ -138,6 +138,28 @@ pub fn find(module: &str, decl: &str, kind: BuiltinKind) -> Option<&'static Buil
     Some(&entries()[i])
 }
 
+/// spec 002 FR19: the closure of a function declaration, as `mkConst` of it compiles: its boxed
+/// entry `boxed` (the running executable's function: the port's export or the original) of
+/// `arity` arguments, none fixed. Aborts when the executable lacks it.
+pub fn decl_closure(boxed: &str, arity: u32) -> crate::closure::Closure {
+    use std::ffi::{CString, c_char, c_void};
+    unsafe extern "C" {
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    }
+    let name = CString::new(boxed).expect("a C symbol");
+    // SAFETY: dlsym with RTLD_DEFAULT (null) searches the executable, linked with -rdynamic, and
+    // only reads the NUL-terminated name; a found boxed entry takes `arity` boxed arguments,
+    // which is what `Closure::pap` with no fixed argument requires of its function.
+    unsafe {
+        let f = dlsym(std::ptr::null_mut(), name.as_ptr());
+        if f.is_null() {
+            eprintln!("slean: {boxed} is not linked");
+            std::process::abort();
+        }
+        crate::closure::Closure::pap(f.cast_const(), arity, Vec::new())
+    }
+}
+
 /// spec 002 FR19: whether registrations are checked against the originals' (`SLEAN_BUILTIN_CHECK=1`): a
 /// module's `init!` step then runs the original's registration first, and the entry compares the
 /// value it registers with what the original registered.
