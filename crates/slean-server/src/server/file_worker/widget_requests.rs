@@ -881,3 +881,75 @@ pub mod popups {
         Ok(requests::request_task_pure(r.msg().clone().into_obj()))
     }
 }
+
+/// `instRpcEncodableHighlightedSubexprInfo`'s `rpcEncode` (`_lam_0`): a subexpression's info as
+/// itself, `.highlighted` as `"highlighted"`.
+pub fn rpc_encode_highlighted_subexpr_info(
+    v: lean_obj::Obj,
+    store: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    match v.ctor() {
+        // `.subexpr info`: `rpcEncode info`.
+        Some(c) => {
+            let info = c.field(0).clone();
+            let inst = lean_calls::lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
+                .get()
+                .clone()
+                .into_obj();
+            let enc = lean_obj::closure::Closure::from_obj(
+                inst.ctor().expect("RpcEncodable").field(0).clone(),
+            );
+            enc.apply2(info, store)
+        }
+        // `.highlighted`.
+        None => lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(
+            Json::str(lean_obj::LString::new("highlighted")).into_obj(),
+            store,
+        )
+        .into_obj(),
+    }
+}
+
+/// `instRpcEncodableHighlightedSubexprInfo`'s `rpcDecode` (`_lam_1`): `"highlighted"`, else a
+/// subexpression's info.
+pub fn rpc_decode_highlighted_subexpr_info(
+    j: lean_obj::Obj,
+    store: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    if let JsonView::Str { s } = Json::cast_ref(&j).view()
+        && s.as_str() == "highlighted"
+    {
+        return Except::<lean_obj::LString, lean_obj::Obj>::ok(lean_obj::Obj::boxed(1)).into_obj();
+    }
+    let inst = lean_calls::lean::widget::interactive_code::INST_RPC_ENCODABLE_SUBEXPR_INFO
+        .get()
+        .clone()
+        .into_obj();
+    let dec =
+        lean_obj::closure::Closure::from_obj(inst.ctor().expect("RpcEncodable").field(1).clone());
+    let r = Except::<lean_obj::LString, lean_obj::Obj>::from_obj(dec.apply2(j, store.clone()));
+    match r.view() {
+        ExceptView::Ok { a0 } => Except::<lean_obj::LString, lean_obj::Obj>::ok(
+            lean_obj::Obj::new_ctor(0, [a0.clone()], 0).finish(),
+        )
+        .into_obj(),
+        ExceptView::Error { a0 } => {
+            Except::<lean_obj::LString, lean_obj::Obj>::error(a0.clone()).into_obj()
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo`: `RpcEncodable.mk` of the two.
+pub fn inst_rpc_encodable_highlighted_subexpr_info() -> lean_obj::Obj {
+    let enc = lean_obj::closure::Closure::from_fn(2, |a| {
+        rpc_encode_highlighted_subexpr_info(a[0].clone(), a[1].clone())
+    });
+    let dec = lean_obj::closure::Closure::from_fn(2, |a| {
+        rpc_decode_highlighted_subexpr_info(a[0].clone(), &a[1])
+    });
+    lean_obj::Obj::new_ctor(0, [enc.into_obj(), dec.into_obj()], 0).finish()
+}

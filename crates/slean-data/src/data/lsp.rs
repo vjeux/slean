@@ -1788,3 +1788,72 @@ pub fn inst_for_in_module_refs(
     })
     .into_obj()
 }
+
+lean_obj::import! {
+    pap fn json_get_int_pap() -> lean_obj::closure::Closure = "l_Lean_Json_getInt_x3f" / 1;
+}
+
+/// `Lean.Lsp.instFromJsonInitializeParams`: its function closed over its field decoders (`Int`,
+/// `ClientInfo`, `String`, `InitializationOptions`, `ClientCapabilities`, `Array WorkspaceFolder`,
+/// `Trace`).
+pub fn inst_from_json_initialize_params() -> lean_obj::Obj {
+    use lean_calls::lean::data::lsp as l;
+    let int = json_get_int_pap().into_obj();
+    let client_info = l::init_shutdown::INST_FROM_JSON_CLIENT_INFO
+        .get()
+        .clone()
+        .into_obj();
+    let string = json_get_str_pap().into_obj();
+    let init_options = l::init_shutdown::INST_FROM_JSON_INITIALIZATION_OPTIONS
+        .get()
+        .clone()
+        .into_obj();
+    let capabilities = l::capabilities::INST_FROM_JSON_CLIENT_CAPABILITIES
+        .get()
+        .clone()
+        .into_obj();
+    let folder = l::workspace::INST_FROM_JSON_WORKSPACE_FOLDER
+        .get()
+        .clone()
+        .into_obj();
+    let folders = closure1(move |j| array_from_json(&folder, j));
+    let trace = inst_from_json_trace();
+    closure1(move |j| {
+        from_json_initialize_params(
+            int.clone(),
+            client_info.clone(),
+            string.clone(),
+            init_options.clone(),
+            capabilities.clone(),
+            folders.clone(),
+            trace.clone(),
+            j,
+        )
+    })
+}
+
+/// `Lean.Lsp.RefIdent.instFromJson`: `⟨fromJson?⟩`.
+pub fn ref_ident_inst_from_json() -> lean_obj::Obj {
+    closure1(|j| ref_ident_from_json_q(Value::from_obj(j)).into_obj())
+}
+/// `Lean.Lsp.RefIdent.instToJson`: `⟨toJson⟩`.
+pub fn ref_ident_inst_to_json() -> lean_obj::Obj {
+    closure1(|i| ref_ident_to_json(Value::from_obj(i)).into_obj())
+}
+
+/// `Lean.Lsp.instLTPosition`: `ltOfOrd` (a proposition: erased).
+pub fn inst_lt_position() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+/// `Lean.Lsp.instLEPosition`: `leOfOrd` (erased).
+pub fn inst_le_position() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+/// `Lean.Lsp.instLTRange`: `ltOfOrd` (erased).
+pub fn inst_lt_range() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+/// `Lean.Lsp.instLERange`: `leOfOrd` (erased).
+pub fn inst_le_range() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}

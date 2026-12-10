@@ -631,3 +631,100 @@ lean_obj::import! {
 pub fn inst_to_json_symbol_tag() -> lean_obj::Obj {
     inst_to_json_symbol_tag_pap().into_obj()
 }
+
+// ### Instance constants closed over other values, and the token name arrays.
+
+fn closure1(f: impl Fn(Obj) -> Obj + 'static) -> Obj {
+    lean_obj::closure::Closure::from_fn(1, move |a| f(a[0].clone())).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonResolvableCompletionItemData`: its function's closure (the `Inhabited
+/// Json` default it is closed over is only for `xs[i]!`).
+pub fn inst_from_json_resolvable_completion_item_data() -> Obj {
+    closure1(|j| from_json_resolvable_completion_item_data(&Json::null().into_obj(), j))
+}
+
+/// `Lean.Lsp.instToJsonDocumentSymbol`: `⟨go⟩`.
+pub fn inst_to_json_document_symbol() -> Obj {
+    closure1(|s| to_json_document_symbol_go(Value::from_obj(s)).into_obj())
+}
+
+/// `Lean.Lsp.instToJsonDocumentSymbolResult`: its function closed over `ToJson DocumentSymbol`.
+pub fn inst_to_json_document_symbol_result() -> Obj {
+    let inst = inst_to_json_document_symbol();
+    closure1(move |dsr| to_json_document_symbol_result(inst.clone(), dsr))
+}
+
+/// `Lean.Lsp.instFromJsonInlayHintLabel`: its function closed over `FromJson InlayHintLabelPart`.
+pub fn inst_from_json_inlay_hint_label() -> Obj {
+    let inst = lean_calls::lean::data::lsp::language_features::INST_FROM_JSON_INLAY_HINT_LABEL_PART
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |j| from_json_inlay_hint_label(inst.clone(), j))
+}
+
+/// `Lean.Lsp.instToJsonInlayHintLabel`: its function closed over `ToJson InlayHintLabelPart`.
+pub fn inst_to_json_inlay_hint_label() -> Obj {
+    let inst = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_LABEL_PART
+        .get()
+        .clone()
+        .into_obj();
+    closure1(move |l| to_json_inlay_hint_label(inst.clone(), l))
+}
+
+/// `Lean.Lsp.SemanticTokenType.names`.
+pub fn semantic_token_type_names() -> LArray<LString> {
+    LArray::from_vec(
+        [
+            "keyword",
+            "variable",
+            "property",
+            "function",
+            "namespace",
+            "type",
+            "class",
+            "enum",
+            "interface",
+            "struct",
+            "typeParameter",
+            "parameter",
+            "enumMember",
+            "event",
+            "method",
+            "macro",
+            "modifier",
+            "comment",
+            "string",
+            "number",
+            "regexp",
+            "operator",
+            "decorator",
+            "leanSorryLike",
+        ]
+        .iter()
+        .map(|s| LString::new(s))
+        .collect(),
+    )
+}
+
+/// `Lean.Lsp.SemanticTokenModifier.names`.
+pub fn semantic_token_modifier_names() -> LArray<LString> {
+    LArray::from_vec(
+        [
+            "declaration",
+            "definition",
+            "readonly",
+            "static",
+            "deprecated",
+            "abstract",
+            "async",
+            "modification",
+            "documentation",
+            "defaultLibrary",
+        ]
+        .iter()
+        .map(|s| LString::new(s))
+        .collect(),
+    )
+}

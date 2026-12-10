@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0811068289e2df6e
+//! ports.txt fingerprint: 1119228e8c2e65c1
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -1670,7 +1670,7 @@ lean_obj::export! {
         l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams_fromJson(O) -> O; // Lean.Widget.instFromJsonGetInteractiveDiagnosticsParams.fromJson def (TObject) : Object
         l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams_toJson(O) -> O; // Lean.Widget.instToJsonGetInteractiveDiagnosticsParams.toJson def (TObject) : TObject
     ];
-    aliases [l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams, l_Lean_Widget_instInhabitedInfoPopup, l_Lean_Widget_instInhabitedInfoPopup_default, l_Lean_Widget_instRpcEncodableGetGoToLocationParams, l_Lean_Widget_instRpcEncodableHighlightMatchesParams, l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed, l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo, l_Lean_Widget_instRpcEncodableInfoPopup, l_Lean_Widget_instRpcEncodableMsgToInteractive, l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams];
+    aliases [l_Lean_Widget_instFromJsonGetInteractiveDiagnosticsParams, l_Lean_Widget_instInhabitedInfoPopup, l_Lean_Widget_instInhabitedInfoPopup_default, l_Lean_Widget_instRpcEncodableGetGoToLocationParams, l_Lean_Widget_instRpcEncodableHighlightMatchesParams, l_Lean_Widget_instRpcEncodableHighlightedMsgEmbed, l_Lean_Widget_instRpcEncodableInfoPopup, l_Lean_Widget_instRpcEncodableMsgToInteractive, l_Lean_Widget_instToJsonGetInteractiveDiagnosticsParams];
     globals [l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams, l_Lean_Widget_instInhabitedGetInteractiveDiagnosticsParams_default, l_Lean_Widget_instInhabitedHighlightedMsgEmbed, l_Lean_Widget_instInhabitedHighlightedMsgEmbed_default, l_Lean_Widget_instInhabitedMsgToInteractive, l_Lean_Widget_instInhabitedMsgToInteractive_default];
     scalar_globals [];
     port "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch" = crate::server::file_worker::widget_requests::kmp_search {
@@ -1724,6 +1724,14 @@ lean_obj::export! {
         fn l_Lean_Widget_highlightMatches(x0: lean_types::lean::server::file_worker::widget_requests::HighlightMatchesParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
         boxed l_Lean_Widget_highlightMatches___boxed;
     }
+    port "Lean.Widget.instRpcEncodableHighlightedSubexprInfo._lam_0" = crate::server::file_worker::widget_requests::rpc_encode_highlighted_subexpr_info {
+        fn l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instRpcEncodableHighlightedSubexprInfo._lam_1" = crate::server::file_worker::widget_requests::rpc_decode_highlighted_subexpr_info {
+        fn l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo___lam__1___boxed;
+    }
+    global l_Lean_Widget_instRpcEncodableHighlightedSubexprInfo = crate::server::file_worker::widget_requests::inst_rpc_encodable_highlighted_subexpr_info;
 }
 
 lean_obj::export! {
@@ -2592,6 +2600,11 @@ lean_obj::export! {
         boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance___boxed;
     }
     global l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_matchAltTerm = crate::server::rpc::deriving::match_alt_term;
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4._lam_0" = crate::server::rpc::deriving::coe_match_alt_term {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4___lam__0___boxed;
+    }
+    global l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4 = crate::server::rpc::deriving::inst_coe_match_alt_term;
 }
 
 lean_obj::export! {

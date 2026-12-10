@@ -1339,3 +1339,14 @@ pub fn match_alt_term() -> lean_types::lean::parser::types::Parser {
         lean_obj::Nat::small(0),
     ))
 }
+
+/// The `Coe (TSyntax ``matchAltTerm) (TSyntax ``Parser.Term.matchAlt)` instance's function
+/// (`coe s := ⟨s⟩`, `_lam_0`): the same syntax.
+pub fn coe_match_alt_term(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// The `Coe (TSyntax ``matchAltTerm) (TSyntax ``Parser.Term.matchAlt)` instance.
+pub fn inst_coe_match_alt_term() -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_fn(1, |a| coe_match_alt_term(&a[0])).into_obj()
+}

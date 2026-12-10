@@ -539,6 +539,8 @@ _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInst
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance = server::rpc::deriving::derive_inductive_instance
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance = server::rpc::deriving::derive_instance
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm = server::rpc::deriving::match_alt_term
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4._lam_0 = server::rpc::deriving::coe_match_alt_term
+_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4 = server::rpc::deriving::inst_coe_match_alt_term
 _private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview = server::protocol_overview::protocol_overview
 Lean.Server.Watchdog.readMessage = server::watchdog::read_message
 Lean.Server.Watchdog.writeMessage = server::watchdog::write_message
@@ -733,6 +735,9 @@ _private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayH
 Lean.Widget.makePopup = server::file_worker::widget_requests::popups::make_popup
 Lean.Widget.lazyTraceChildrenToInteractive = server::file_worker::widget_requests::popups::lazy_trace_children_to_interactive
 Lean.Widget.highlightMatches = server::file_worker::widget_requests::popups::highlight_matches
+Lean.Widget.instRpcEncodableHighlightedSubexprInfo._lam_0 = server::file_worker::widget_requests::rpc_encode_highlighted_subexpr_info
+Lean.Widget.instRpcEncodableHighlightedSubexprInfo._lam_1 = server::file_worker::widget_requests::rpc_decode_highlighted_subexpr_info
+Lean.Widget.instRpcEncodableHighlightedSubexprInfo = server::file_worker::widget_requests::inst_rpc_encodable_highlighted_subexpr_info
 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens = server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry
 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go = server::file_worker::semantic_highlighting::verso::collect_verso_tokens_go
 _private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok = server::file_worker::semantic_highlighting::verso::tok

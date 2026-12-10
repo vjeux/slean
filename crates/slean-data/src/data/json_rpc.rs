@@ -759,3 +759,12 @@ pub fn inst_from_json_message() -> lean_obj::Obj {
     })
     .into_obj()
 }
+
+/// `Lean.JsonRpc.RequestID.ltProp`: `⟨fun a b => RequestID.lt a b = true⟩` (a proposition: erased).
+pub fn request_id_lt_prop() -> lean_obj::Obj {
+    Obj::boxed(0)
+}
+/// `Lean.JsonRpc.instLTRequestID`: `RequestID.ltProp` (erased).
+pub fn inst_lt_request_id() -> lean_obj::Obj {
+    Obj::boxed(0)
+}
