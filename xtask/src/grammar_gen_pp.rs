@@ -590,3 +590,89 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
     }
     Ok((out, left_out, emitted))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn monadic(path: &str, monad: &str, borrowed: &[bool]) -> Callee {
+        Callee {
+            path: path.into(),
+            is_static: false,
+            monad: Some(monad.into()),
+            types: Vec::new(),
+            borrowed: borrowed.to_vec(),
+        }
+    }
+
+    /// spec 024 FR4: a formatter definition becomes a call of its head combinator with the
+    /// monad handle, a formatter argument a boxed closure over its own code, a definition of the
+    /// module a direct call; a lambda passed to `withFn.formatter` (never run) is any object.
+    #[test]
+    fn formatters_become_handle_calls_and_closures() {
+        let mut calls = BTreeMap::new();
+        calls.insert(
+            "Lean.PrettyPrinter.Formatter.andthen.formatter".to_string(),
+            monadic(
+                "lean_calls::lean::pretty_printer::formatter::andthen_formatter",
+                "FormatterM",
+                &[true, false, false],
+            ),
+        );
+        calls.insert(
+            "Lean.PrettyPrinter.Formatter.withFn.formatter".to_string(),
+            monadic(
+                "lean_calls::lean::pretty_printer::formatter::with_fn_formatter",
+                "FormatterM",
+                &[true, false, false],
+            ),
+        );
+        let mut local = BTreeMap::new();
+        local.insert(
+            "Lean.Parser.Term.argument.formatter".to_string(),
+            Local {
+                rust: "term_argument_formatter".into(),
+                arity: 0,
+            },
+        );
+        let t = Term::Call(
+            "Lean.PrettyPrinter.Formatter.andthen.formatter".into(),
+            vec![
+                Term::Ref("Lean.Parser.Term.argument.formatter".into()),
+                Term::Call(
+                    "Lean.PrettyPrinter.Formatter.withFn.formatter".into(),
+                    vec![
+                        Term::Unsupported("a lambda".into()),
+                        Term::Ref("Lean.Parser.Term.argument.formatter".into()),
+                    ],
+                ),
+            ],
+        );
+        assert!(pp_supported(&t));
+        let mut missing = BTreeSet::new();
+        let mut c = Ctx {
+            kind: GrammarKind::Formatter,
+            params: &[],
+            ptypes: &[],
+            calls: &calls,
+            local: &local,
+            missing: &mut missing,
+        };
+        let out = c.run(&t);
+        assert!(missing.is_empty(), "{missing:?}");
+        assert_eq!(
+            out,
+            "lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, \
+             fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m))), \
+             fclo(Box::new(move |m: &mut FormatterM<'_>| \
+             lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, Obj::boxed(0), \
+             fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m)))).map(drop)))).map(drop)"
+        );
+        // a lambda anywhere else leaves the definition compiled
+        let bad = Term::Call(
+            "Lean.PrettyPrinter.Formatter.andthen.formatter".into(),
+            vec![Term::Unsupported("a lambda".into()), Term::Ref("x".into())],
+        );
+        assert!(!pp_supported(&bad));
+    }
+}
