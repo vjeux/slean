@@ -1639,16 +1639,12 @@ pub mod exports {
         m: &mut CompletionM<'_>,
         label: Name,
         id: CompletionIdentifier,
-        kind: u8,
+        kind: CompletionItemKind,
         tags: LArray<CompletionItemTag>,
     ) -> Result<Except<RequestCancellation, lean_obj::Obj>, lean_types::lean::exception::Exception>
     {
         unit_except(super::add_unresolved_completion_item(
-            m,
-            &label,
-            id,
-            completion_item_kind_of(kind),
-            tags,
+            m, &label, id, kind, tags,
         ))
     }
     pub fn add_unresolved_completion_item_for_decl(
