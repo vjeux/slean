@@ -3464,3 +3464,6 @@ _private.Lake.Util.Log.0.Lake.instToStringLogLevel = util::log::inst_to_string_l
 # pending (batch off until the landing gate): Lake.instFormatQueryOfQueryTextOfQueryJson = config::out_format::inst_format_query
 # pending (batch off until the landing gate): Lake.formatQuery = config::out_format::format_query
 # pending (batch off until the landing gate): _private.Lake.Config.OutFormat.0.Lake.instQueryTextModuleHeader = config::out_format::inst_query_text_module_header
+# pending (batch off until the landing gate): _private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat = toml::elab_value::decode_float
+# pending (batch off until the landing gate): _private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable = toml::elab_value::elab_inline_table
+# pending (batch off until the landing gate): Lake.Toml.elabVal = toml::elab_value::elab_val

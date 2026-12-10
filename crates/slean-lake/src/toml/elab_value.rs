@@ -487,3 +487,188 @@ pub fn elab_array(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreResult<LA
     }
     Ok(LArray::from_vec(out))
 }
+
+// ----- `decodeFloat`, `elabInlineTable`, `elabVal`
+
+lean_obj::import! {
+    fn float_of_scientific(m: Nat, s: u8, e: Nat) -> f64 = "l_Float_ofScientific";
+    pap fn name_quick_cmp_pap() -> lean_obj::closure::Closure = "l_Lean_Name_quickCmp___boxed" / 2;
+    pap fn elab_val_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_elabVal___boxed" / 4;
+}
+
+/// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeFloat s`: `±inf`, `±nan`, or the decimal
+/// (`Float.ofScientific` of its mantissa and exponent), negated after a `-`.
+pub fn decode_float(s: LString) -> f64 {
+    use std::hint::black_box;
+    let (neg, rest) = sign(s.as_str());
+    // `0 : Float`, the divisor of the special values (computed at run time, as compiled).
+    let zero = black_box(0.0_f64);
+    if rest == "inf" {
+        let one = float_of_scientific(Nat::from_u64(10), 1, Nat::from_u64(1));
+        return if neg { -one / zero } else { one / zero };
+    }
+    if rest == "nan" {
+        let z = float_of_scientific(Nat::from_u64(0), 1, Nat::from_u64(1));
+        return if neg { -(z / zero) } else { z / zero };
+    }
+    let p = decode_fr_exp(LString::new(rest));
+    let (m, e) = (p.fst().clone(), p.snd().clone());
+    // `e < 0` and `e.natAbs`.
+    let (negative_exp, abs) = match e.to_i64() {
+        Some(v) => (v < 0, Nat::from_u64(v.unsigned_abs())),
+        None => {
+            let (n, mag) = e.parts().expect("a big integer");
+            (n, Nat::from_limbs(mag))
+        }
+    };
+    let flt = float_of_scientific(m, negative_exp as u8, abs);
+    if neg { -flt } else { flt }
+}
+
+/// `m!"cannot redefine key `{k}`"`.
+fn redefine_msg(k: &Name) -> MessageData {
+    let parts = vec![
+        msg("cannot redefine key `"),
+        lean_calls::lean::message::of_name(k.clone()),
+        msg("`"),
+    ];
+    use lean_types::prelude::*;
+    parts
+        .into_iter()
+        .reduce(lean_types::lean::message::MessageData::compose)
+        .unwrap()
+}
+
+/// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.elabInlineTable x elabVal`: the table of
+/// `{k = v, …}` (dotted keys define their intermediate tables, which cannot be redefined).
+pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreResult<Obj> {
+    let x = raw(&x).clone();
+    if !is_of_kind(&x, "inlineTable") {
+        return throw_error_at(m, &x, msg("ill-formed inline table syntax"));
+    }
+    let cmp = || name_quick_cmp_pap().into_obj();
+    let kvs = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+        &x,
+        &Nat::from_u64(1),
+    ));
+    let f = lean_obj::closure::Closure::cast_ref(&elab_val);
+    // `NameDict (Option Value)`: `some` for a static value, `none` for a partial table.
+    let mut t = super::dict::empty_red_arg();
+    for (i, kv) in kvs.iter().enumerate() {
+        if i % 2 != 0 {
+            continue;
+        }
+        if !is_of_kind(kv, "keyval") {
+            return throw_error_at(m, kv, msg("ill-formed key-value pair syntax"));
+        }
+        let (k, v) = (
+            arg0(kv),
+            lean_calls::init::prelude::get_arg(kv, &Nat::from_u64(2)),
+        );
+        if !is_of_kind(&k, "key") {
+            return throw_error_at(m, &k, msg("ill-formed key syntax"));
+        }
+        let ks = lean_calls::init::meta::defs::get_sep_args(&arg0(&k));
+        let ks: Vec<Syntax> = ks.iter().cloned().collect();
+        let (tail_key, prefix) = ks.split_last().expect("a key has a simple key");
+        let before = t.clone();
+        let mut state = t;
+        let mut key = Name::anonymous();
+        for p in prefix {
+            let s = elab_simple_key(m, TSyntax::from_obj(p.clone().into_obj()))?;
+            key = Name::str(key, s);
+            match super::dict::find_q(cmp(), key.clone().into_obj(), before.clone()).get() {
+                Some(v) => {
+                    if v.as_obj().ctor().is_some() {
+                        return throw_error_at(m, p, redefine_msg(&key));
+                    }
+                }
+                None => {
+                    state = super::dict::push(cmp(), key.clone().into_obj(), Obj::boxed(0), state);
+                }
+            }
+        }
+        t = state;
+        let s = elab_simple_key(m, TSyntax::from_obj(tail_key.clone().into_obj()))?;
+        let key = Name::str(key, s);
+        if super::dict::contains(cmp(), key.clone().into_obj(), t.clone()) {
+            return throw_error_at(m, tail_key, redefine_msg(&key));
+        }
+        let val = f.call(m, vec![v.into_obj()]).map_err(Exception::from_obj)?;
+        t = super::dict::push(
+            cmp(),
+            key.into_obj(),
+            Obj::new_ctor(1, [val], 0).finish(),
+            t,
+        );
+    }
+    // `t.filterMap fun _ v => v`: the static values, in order.
+    let items = t.ctor().expect("an RBDict").field(0).clone();
+    let items = LArray::<Obj>::from_obj(items);
+    let mut out = super::dict::empty_red_arg();
+    for e in items.iter() {
+        let c = e.ctor().expect("a pair");
+        if let Some(v) = c.field(1).ctor() {
+            out = super::dict::push(cmp(), c.field(0).clone(), v.field(0).clone(), out);
+        }
+    }
+    Ok(out)
+}
+
+/// `Lake.Toml.elabVal x`: the TOML value of `x` (its syntax kept as the value's reference).
+pub fn elab_val(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
+    let r = raw(&x).clone();
+    let mk = |tag: u8, v: Obj| Obj::new_ctor(tag, [r.clone().into_obj(), v], 0).finish();
+    if is_of_kind(&r, "float") {
+        let f = elab_float(m, &x)?;
+        return Ok(Obj::new_ctor(2, [r.clone().into_obj()], 8)
+            .f64(0, f)
+            .finish());
+    }
+    if is_of_kind(&r, "decInt") {
+        return Ok(mk(1, elab_dec_int(m, &x)?.into_obj()));
+    }
+    if is_of_kind(&r, "binNum") {
+        return Ok(mk(
+            1,
+            lean_obj::Int::of_nat(&elab_bin_num(m, &x)?).into_obj(),
+        ));
+    }
+    if is_of_kind(&r, "octNum") {
+        return Ok(mk(
+            1,
+            lean_obj::Int::of_nat(&elab_oct_num(m, &x)?).into_obj(),
+        ));
+    }
+    if is_of_kind(&r, "hexNum") {
+        return Ok(mk(
+            1,
+            lean_obj::Int::of_nat(&elab_hex_num(m, &x)?).into_obj(),
+        ));
+    }
+    if is_of_kind(&r, "dateTime") {
+        return Ok(mk(4, elab_date_time(m, &x)?));
+    }
+    if is_of_kind(&r, "string") {
+        return Ok(mk(0, elab_string(m, x.clone())?.into_obj()));
+    }
+    if is_of_kind(&r, "boolean") {
+        let b = elab_boolean(m, x.clone())?;
+        return Ok(Obj::new_ctor(3, [r.clone().into_obj()], 1)
+            .u8(0, b as u8)
+            .finish());
+    }
+    if is_of_kind(&r, "array") {
+        return Ok(mk(
+            5,
+            elab_array(m, x.clone(), elab_val_pap().into_obj())?.into_obj(),
+        ));
+    }
+    if is_of_kind(&r, "inlineTable") {
+        return Ok(mk(
+            6,
+            elab_inline_table(m, x.clone(), elab_val_pap().into_obj())?,
+        ));
+    }
+    throw_error_at(m, &r, msg("ill-formed value syntax"))
+}
