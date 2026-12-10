@@ -28,7 +28,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 - **FR10 — Memory errors are caught.** Every landed batch MUST pass Lean's smoke tests under the runtime's debug mode, which poisons freed memory and checks every reference-count operation.
 - **FR11 — Lean's catch rules.** Ported code MUST catch exceptions only through Lean's named combinators (`try_catch`, `try_catch_runtime`, `catch_internal_id`), never by matching every error, which would catch interrupts and heartbeat errors that Lean's `tryCatch` lets through.
 - **FR12 — Tier 1 honors the runtime's ownership.** A tier-1 wrapper MUST pass each runtime function its object arguments with the ownership the function declares: a borrowed pointer for `b_lean_obj_arg`, an owned reference of its own for `lean_obj_arg`.
-- **FR13 — Closure captures are traversable.** A Rust closure handed to Lean MUST hold its captured Lean values as the Lean closure's fixed arguments, where `lean_mark_mt` and `lean_mark_persistent` reach them, and its Rust function MUST be `Send + Sync`, so it cannot hold a Lean value of its own. A value captured inside the boxed function keeps a non-atomic count when the closure crosses threads.
+- **FR13 — Closure captures are traversable.** A Rust closure handed to Lean MUST hold its captured Lean values as the Lean closure's fixed arguments, where `lean_mark_mt` and `lean_mark_persistent` reach them, and its Rust function MUST be `Send + Sync`, so it cannot hold a Lean value of its own. A value captured inside the boxed function keeps a non-atomic count when the closure crosses threads. A thread-local closure (`from_fn_local`) MAY hold Lean values of its own; marking it multi-threaded or persistent MUST abort.
 
 ## Verification plan
 
@@ -46,7 +46,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR10 | `xtask batch-check`; `memory_reports_are_recognized`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | CI, integration, unit |
 | FR11 | `review: cargo xtask lint-exceptions (joins CI once its findings reach zero)` | review |
 | FR12 | `conversions_give_consuming_runtime_functions_their_own_reference` | unit |
-| FR13 | `closure_captures_are_marked_with_the_closure`; `closure_captures_cross_threads_with_balanced_counts`; `Closure::from_fn_with` (its `compile_fail` doctest captures an `Obj` outside `captures`); TODO: `from_fn`'s own `Send + Sync` bound once every capturing site moved | unit |
+| FR13 | `closure_captures_are_marked_with_the_closure`; `closure_captures_cross_threads_with_balanced_counts`; `Closure::from_fn_with` (its `compile_fail` doctest captures an `Obj` outside `captures`); `local_closures_apply_on_their_thread`; `local_closures_abort_when_marked_multi_threaded`; TODO: `from_fn`'s own `Send + Sync` bound once every capturing site moved | unit |
 
 ## Decision log
 
