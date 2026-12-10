@@ -1037,5 +1037,32 @@ pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandRes
 
 /// `liftAttrM x` (private in Lean): the `AttrM` (`CoreM`) action lifted with `liftCoreM`.
 pub fn lift_attr_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
-    lean_calls::lean::elab::command::lift_core_m::<Obj>(m, x)
+    lift_core_m(m, x)
+}
+
+/// `liftCoreM x`: `x` run by `runCore` under `observing` (interrupts and runtime exceptions pass
+/// through), its exception rethrown in `CommandElabM`.
+pub fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
+    let obs = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, move |cm, _| {
+        match Closure::cast_ref(&x).call(cm, vec![]) {
+            Ok(a) => Ok(Except::<Exception, Obj>::ok(a).into_obj()),
+            Err(e) => {
+                let ex = Exception::from_obj(e.clone());
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    Err(e)
+                } else {
+                    Ok(Except::<Exception, Obj>::error(ex).into_obj())
+                }
+            }
+        }
+    });
+    let r = lean_calls::lean::elab::command::run_core::<Except<Exception, Obj>>(m, obs.into_obj())?;
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!("Except has two constructors"),
+    }
 }
