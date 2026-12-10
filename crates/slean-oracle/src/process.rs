@@ -60,7 +60,7 @@ pub fn deadline() -> Option<Instant> {
 }
 
 /// Kills a process group (the group a child leads: `process_group(0)`).
-fn kill_group(pgid: i32) {
+pub fn kill_group(pgid: i32) {
     let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
 }
 

@@ -199,7 +199,7 @@ fn apply_with(
     git_out(dir, &["checkout", "-q", "--detach", &head])?;
     if !pending.is_empty() {
         let owners: Vec<&crate::gen_check::Generator> = pending.iter().collect();
-        if let Err(e) = crate::push::regenerate(dir, &owners) {
+        if let Err(e) = crate::push::regenerate(dir, &owners, &[]) {
             eprintln!("merge-queue: {e} over the batch; regenerating at each conflict instead");
             return apply_with(dir, base, entries, true);
         }

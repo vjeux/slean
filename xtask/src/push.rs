@@ -116,6 +116,32 @@ fn base64(bytes: &[u8]) -> String {
 type Held = (std::path::PathBuf, String, Vec<String>, String);
 static HELD: std::sync::Mutex<Vec<Held>> = std::sync::Mutex::new(Vec::new());
 
+/// What a push holding the lock is doing (`rebase`, `retry check`, `push`): shown in the lock
+/// commit (`push-lock: <holder> (step: <step>) until <t>`), so a long hold says what runs in it.
+static STEP: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Whether this process holds the lock while a check runs: an in-lock check is capped
+/// ([`IN_LOCK_CHECK_SECS`]).
+static IN_LOCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The longest a check may run while the lock is held; past it the check is stopped, the lock
+/// released and the check rerun outside it.
+pub const IN_LOCK_CHECK_SECS: u64 = 120;
+/// The error a check stopped at [`IN_LOCK_CHECK_SECS`] returns.
+pub const IN_LOCK_TIMEOUT: &str = "the in-lock check ran past its cap";
+
+fn set_step(step: &str) {
+    if let Ok(mut s) = STEP.lock() {
+        *s = step.to_string();
+    }
+}
+
+/// ` (step: <step>)` for the lock commit, or nothing.
+fn step_note() -> String {
+    match STEP.lock() {
+        Ok(s) if !s.is_empty() => format!(" (step: {s})"),
+        _ => String::new(),
+    }
+}
+
 /// Releases every lock this process holds (the signal handler).
 fn release_held() {
     let held = HELD
@@ -271,8 +297,18 @@ pub fn rebase_with_regen(
     start: &[&str],
     regen: bool,
 ) -> Result<Vec<crate::gen_check::Generator>, String> {
+    rebase_collect(dir, start, regen).map(|(g, _)| g)
+}
+
+/// [`rebase_with_regen`], also returning the generated files that conflicted (every round).
+pub fn rebase_collect(
+    dir: &Path,
+    start: &[&str],
+    regen: bool,
+) -> Result<(Vec<crate::gen_check::Generator>, Vec<String>), String> {
     let (mut ok, mut out) = git(dir, start)?;
     let mut pending: Vec<crate::gen_check::Generator> = vec![];
+    let mut all_files: Vec<String> = vec![];
     let mut rounds = 0;
     while !ok && rounds < 100 {
         rounds += 1;
@@ -292,6 +328,7 @@ pub fn rebase_with_regen(
             break;
         };
         let files: Vec<&str> = conflicted.iter().map(|(p, _)| p.as_str()).collect();
+        all_files.extend(files.iter().map(|f| f.to_string()));
         println!(
             "push: rebase conflict in generated files only ({}): main's side, {} {}",
             files.join(", "),
@@ -310,7 +347,8 @@ pub fn rebase_with_regen(
         args.extend(&files);
         git(dir, &args)?;
         if regen {
-            if let Err(e) = regenerate(dir, &owners) {
+            let fs: Vec<String> = files.iter().map(|f| f.to_string()).collect();
+            if let Err(e) = regenerate(dir, &owners, &fs) {
                 let _ = git(dir, &["rebase", "--abort"]);
                 return Err(e);
             }
@@ -330,19 +368,46 @@ pub fn rebase_with_regen(
         let _ = git(dir, &["rebase", "--abort"]);
         return Err(out);
     }
-    Ok(pending)
+    Ok((pending, all_files))
+}
+
+/// A generator's arguments for a regeneration after `files` conflicted: the port-exports
+/// generator (`abi-gen --exports --force`) regenerates only the crates whose
+/// `src/gen/exports.rs` conflicted, with IR's incremental `--crate <crate>` (~20 s each)
+/// instead of every crate (lake-config's push looped on `--force` inside the lock, Dec 10).
+pub fn regen_args(args: &[String], files: &[String]) -> Vec<String> {
+    let crates: Vec<&str> = files
+        .iter()
+        .filter_map(|f| {
+            f.strip_prefix("crates/")?
+                .strip_suffix("/src/gen/exports.rs")
+        })
+        .collect();
+    if !args.iter().any(|a| a == "--exports") || crates.is_empty() {
+        return args.to_vec();
+    }
+    let mut out: Vec<String> = args.iter().filter(|a| *a != "--force").cloned().collect();
+    for c in crates {
+        out.push("--crate".into());
+        out.push(c.to_string());
+    }
+    out
 }
 
 /// Reruns `owners` over the tree in `dir` through its own `cargo xtask` (this binary may predate a
 /// generator change the tree brought in: the merger's did, 21:30), then `cargo fmt --all`, and
 /// stages whatever they rewrote.
-pub fn regenerate(dir: &Path, owners: &[&crate::gen_check::Generator]) -> Result<(), String> {
+pub fn regenerate(
+    dir: &Path,
+    owners: &[&crate::gen_check::Generator],
+    files: &[String],
+) -> Result<(), String> {
     // The generators read Lean's toolchain from LEAN_SYSROOT (elan's when unset, as gen-check).
     let sysroot = crate::gen_check::lean_sysroot()?;
     for g in owners {
         let st = Command::new("cargo")
             .arg("xtask")
-            .args(&g.args)
+            .args(regen_args(&g.args, files))
             .current_dir(dir)
             .env("LEAN_SYSROOT", &sysroot)
             .status()
@@ -382,6 +447,7 @@ pub fn push_until_landed(
     tries: usize,
     auth: &[String],
     check: &dyn Fn(Option<&str>) -> Result<(), String>,
+    regen: &dyn Fn(&Path, &[crate::gen_check::Generator], &[String]) -> Result<(), String>,
 ) -> Result<String, String> {
     // The full checks, outside the lock.
     let mut checked_on = rebase(dir, remote)?;
@@ -438,14 +504,72 @@ pub fn push_until_landed(
     let mut held = true;
     // Retries that build, each run outside the lock (bounded: main can keep moving).
     let mut outside = 0;
+    // Retry checks run under the lock since it was last taken: past 2, the lock is released
+    // and the next retry runs outside it (spec 004 FR13).
+    let mut in_lock_retries = 0;
     let mut attempt = 0;
+    // Runs a retry check outside the lock (releasing it first when held).
+    let run_outside = |held: &mut bool, range: &str, why: &str| -> Result<(), String> {
+        eprintln!("push: {why}: releasing the push lock while the retry check runs");
+        if *held {
+            release_held_for(dir);
+            *held = false;
+        }
+        set_step("");
+        check(Some(range))
+    };
     while attempt < tries {
         if !held {
             waited += take()?;
             held_since = std::time::Instant::now();
             held = true;
+            in_lock_retries = 0;
         }
-        let base = rebase(dir, remote)?;
+        set_step("rebase");
+        // A conflict in generated files only is resolved to main's side here and regenerated
+        // below, outside the lock: never a generator run (let alone `abi-gen --exports --force`)
+        // while others wait (Dec 10: lake-config's push looped on it inside the lock for 20+
+        // minutes after build's batch landed in the same crate).
+        let (pending, files) = rebase_collect(dir, &["pull", "--rebase", remote, "main"], false)
+            .map_err(|out| {
+                format!(
+                    "push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}"
+                )
+            })?;
+        let base = git(dir, &["rev-parse", &format!("{remote}/main")])?
+            .1
+            .trim()
+            .to_string();
+        if !pending.is_empty() {
+            eprintln!(
+                "push: generated files conflicted with main ({}): releasing the push lock to regenerate them",
+                files.join(", ")
+            );
+            release_held_for(dir);
+            held = false;
+            set_step("");
+            regen(dir, &pending, &files)?;
+            let (_, status) = git(dir, &["status", "--porcelain", "--untracked-files=no"])?;
+            if !status.trim().is_empty() {
+                git(dir, &["add", "-u"])?;
+                let names: Vec<&str> = pending.iter().map(|g| g.name.as_str()).collect();
+                git(
+                    dir,
+                    &[
+                        "commit",
+                        "-q",
+                        "-m",
+                        &format!(
+                            "{}: regenerated after rebasing onto main (generated)",
+                            names.join(", ")
+                        ),
+                    ],
+                )?;
+            }
+            // The next round takes the lock again; its retry check covers what came in and the
+            // regeneration (checked_on stays).
+            continue;
+        }
         if base != checked_on {
             let range = format!("{checked_on}..{base}");
             // spec 004 FR13: a retry that builds (a global file such as Cargo.lock, or related
@@ -455,18 +579,39 @@ pub fn push_until_landed(
             if outside < 6
                 && let Some(why) = retry_builds(dir, &checked_on, &base)
             {
-                eprintln!("push: the retry builds ({why}): releasing the push lock while it runs");
-                release_held_for(dir);
-                held = false;
                 outside += 1;
-                check(Some(&range))?;
+                run_outside(&mut held, &range, &format!("the retry builds ({why})"))?;
                 checked_on = base;
                 continue;
             }
-            check(Some(&range))?;
+            if in_lock_retries >= 2 {
+                run_outside(
+                    &mut held,
+                    &range,
+                    "a third retry check under the same hold of the lock",
+                )?;
+                checked_on = base;
+                continue;
+            }
+            in_lock_retries += 1;
+            set_step("retry check");
+            IN_LOCK.store(true, std::sync::atomic::Ordering::SeqCst);
+            let r = check(Some(&range));
+            IN_LOCK.store(false, std::sync::atomic::Ordering::SeqCst);
+            match r {
+                Ok(()) => {}
+                // Stopped at its cap: rerun outside the lock.
+                Err(e) if e.contains(IN_LOCK_TIMEOUT) => {
+                    run_outside(&mut held, &range, &e)?;
+                    checked_on = base;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
             checked_on = base;
         }
         attempt += 1;
+        set_step("push");
         let mut args: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         args.extend(["push", remote, "HEAD:main"]);
         let (_, out) = git(dir, &args)?;
@@ -482,6 +627,7 @@ pub fn push_until_landed(
         )?;
         match classify(&out, on_main) {
             Attempt::Landed => {
+                set_step("");
                 let (_, head) = git(dir, &["rev-parse", "--short=12", "HEAD"])?;
                 let held = held_since.elapsed().as_secs_f64();
                 eprintln!("push: waited {waited:.0} s for the push lock, held it {held:.0} s");
@@ -498,6 +644,16 @@ pub fn push_until_landed(
     Err(format!(
         "push: NOTHING LANDED: not on {remote}/main after {tries} attempts (main kept moving)"
     ))
+}
+
+/// [`push_until_landed`] on `origin` with no credentials and generators that change nothing (tests).
+#[cfg(test)]
+pub(crate) fn landed_for_tests(
+    dir: &Path,
+    tries: usize,
+    check: &dyn Fn(Option<&str>) -> Result<(), String>,
+) -> Result<String, String> {
+    push_until_landed(dir, "origin", tries, &[], check, &|_, _, _| Ok(()))
 }
 
 /// Why a retry after a rebase from `old` to `new` builds (the reasons of
@@ -549,7 +705,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
         let pgid = child.id() as i32;
         slean_oracle::process::track_group(pgid);
-        let status = child.wait();
+        // A check under the lock is capped (IN_LOCK_CHECK_SECS): past it its process group is
+        // stopped and the caller reruns it outside the lock.
+        let capped = IN_LOCK.load(std::sync::atomic::Ordering::SeqCst);
+        let started = std::time::Instant::now();
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(s)) => break Ok(s),
+                Ok(None) if capped && started.elapsed().as_secs() >= IN_LOCK_CHECK_SECS => {
+                    slean_oracle::process::kill_group(pgid);
+                    let _ = child.wait();
+                    slean_oracle::process::untrack_group(pgid);
+                    return Err(format!("push: {IN_LOCK_TIMEOUT} ({IN_LOCK_CHECK_SECS} s)"));
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(200)),
+                Err(e) => break Err(e),
+            }
+        };
         slean_oracle::process::untrack_group(pgid);
         let status = status.map_err(|e| format!("cargo xtask pre-push: {e}"))?;
         if status.success() {
@@ -596,7 +768,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
-    let head = push_until_landed(&root, "origin", tries, &auth, &check)?;
+    let regen = |d: &Path, g: &[crate::gen_check::Generator], f: &[String]| {
+        let refs: Vec<&crate::gen_check::Generator> = g.iter().collect();
+        regenerate(d, &refs, f)
+    };
+    let head = push_until_landed(&root, "origin", tries, &auth, &check, &regen)?;
     println!("push: {head} is on origin/main");
     // After the lock is released: the shared record of every push's wait and hold.
     if let Some((holder, waited, held)) = LAST_TIMES.lock().ok().and_then(|mut t| t.take()) {
@@ -762,7 +938,7 @@ mod tests {
         let p1 = {
             let b1 = b1.clone();
             std::thread::spawn(move || {
-                push_until_landed(&b1, "origin", 3, &[], &|incoming| {
+                landed_for_tests(&b1, 3, &|incoming| {
                     if incoming.is_none() {
                         std::fs::write(a1.join("h"), "3").unwrap();
                         let ok = |args: &[&str]| assert!(git(&a1, args).unwrap().0, "{args:?}");
@@ -782,7 +958,7 @@ mod tests {
             assert!(t0.elapsed().as_secs() < 60, "push 1 never took its lock");
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        push_until_landed(&b2, "origin", 3, &[], &|_| Ok(())).unwrap();
+        landed_for_tests(&b2, 3, &|_| Ok(())).unwrap();
         tx.send(()).unwrap();
         p1.join().unwrap().unwrap();
         assert!(
@@ -793,6 +969,129 @@ mod tests {
             read_lock(&b2, "origin", &[]).unwrap().is_none(),
             "push 2's lock is released"
         );
+    }
+
+    /// spec 004 FR13: a regeneration after a generated-only conflict regenerates only the
+    /// conflicting crates' exports (`--crate`, never `--force`); other generators keep their
+    /// arguments.
+    #[test]
+    fn a_generated_conflict_regenerates_only_its_crates() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<String>>();
+        let exports = s(&[
+            "abi-gen",
+            "--exports",
+            "--force",
+            "--lean-build",
+            "target/lean4/build/release/stage1",
+        ]);
+        assert_eq!(
+            regen_args(
+                &exports,
+                &s(&[
+                    "crates/slean-lake/src/gen/exports.rs",
+                    "crates/lean-calls/src/lean.rs"
+                ])
+            ),
+            s(&[
+                "abi-gen",
+                "--exports",
+                "--lean-build",
+                "target/lean4/build/release/stage1",
+                "--crate",
+                "slean-lake"
+            ])
+        );
+        assert_eq!(
+            regen_args(&exports, &s(&["crates/lean-calls/src/lean.rs"])),
+            exports
+        );
+        let calls = s(&["abi-gen", "--calls"]);
+        assert_eq!(
+            regen_args(&calls, &s(&["crates/slean-lake/src/gen/exports.rs"])),
+            calls
+        );
+    }
+
+    /// spec 004 FR13: a conflict in generated files only, met by the rebase under the lock, is
+    /// regenerated with the lock released; the push then takes the lock again and lands.
+    #[test]
+    fn a_generated_conflict_under_the_lock_regenerates_outside_it() {
+        let base = std::env::temp_dir().join(format!("slean-push-genfile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let header = "//! Generated by `cargo xtask abi-gen --exports` from this crate's `ports.txt`; do not edit.\n";
+        let genfile = "crates/x/src/gen/exports.rs";
+        let a = clone("a");
+        std::fs::create_dir_all(a.join("crates/x/src/gen")).unwrap();
+        std::fs::write(a.join(genfile), format!("{header}one\n")).unwrap();
+        run(&a, &["add", "-A"]);
+        run(&a, &["commit", "-q", "-m", "one"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let b = clone("b");
+        std::fs::write(b.join(genfile), format!("{header}b\n")).unwrap();
+        run(&b, &["commit", "-q", "-am", "b"]);
+        let lock_free_in_regen: std::cell::RefCell<Vec<bool>> = Default::default();
+        let head = push_until_landed(
+            &b,
+            "origin",
+            3,
+            &[],
+            &|incoming| {
+                // While the full pre-push runs, a lands a conflicting change of the same file.
+                if incoming.is_none() {
+                    std::fs::write(a.join(genfile), format!("{header}a\n")).unwrap();
+                    run(&a, &["commit", "-q", "-am", "a"]);
+                    run(&a, &["push", "-q", "origin", "HEAD:main"]);
+                }
+                Ok(())
+            },
+            &|dir, gens, files| {
+                assert!(gens.iter().any(|g| g.name == "port exports"), "{gens:?}");
+                assert_eq!(files, [genfile.to_string()]);
+                lock_free_in_regen
+                    .borrow_mut()
+                    .push(read_lock(dir, "origin", &[]).unwrap().is_none());
+                std::fs::write(dir.join(genfile), format!("{header}regenerated\n")).unwrap();
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(!head.is_empty());
+        assert_eq!(
+            lock_free_in_regen.into_inner(),
+            vec![true],
+            "regenerated once, without the lock"
+        );
+        let (_, landed) = git(&b, &["show", &format!("origin/main:{genfile}")]).unwrap();
+        assert!(landed.ends_with("regenerated\n"), "{landed}");
+        assert!(read_lock(&b, "origin", &[]).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 004 FR13: a retry that builds (here Cargo.lock came in) runs outside the push lock,
@@ -838,7 +1137,7 @@ mod tests {
         run(&b, &["add", "h"]);
         run(&b, &["commit", "-q", "-m", "three"]);
         let lock_free_in_retry: std::cell::RefCell<Vec<bool>> = Default::default();
-        let head = push_until_landed(&b, "origin", 3, &[], &|incoming| {
+        let head = landed_for_tests(&b, 3, &|incoming| {
             match incoming {
                 // While the full pre-push runs, a lands a Cargo.lock change.
                 None => {
@@ -916,7 +1215,7 @@ mod tests {
         // The full pre-push runs (without the lock) while a moves main again; holding the lock,
         // the push rebases and checks only what came in since (Some(range)), then lands.
         let calls: std::cell::RefCell<Vec<Option<String>>> = Default::default();
-        let head = push_until_landed(&b, "origin", 3, &[], &|incoming| {
+        let head = landed_for_tests(&b, 3, &|incoming| {
             if calls.borrow().is_empty() {
                 std::fs::write(a.join("j"), "5").unwrap();
                 run(&a, &["add", "j"]);
@@ -947,7 +1246,7 @@ mod tests {
         std::fs::write(b.join("i"), "4").unwrap();
         run(&b, &["add", "i"]);
         run(&b, &["commit", "-q", "-m", "four"]);
-        assert!(push_until_landed(&b, "origin", 3, &[], &|_| Err("no".into())).is_err());
+        assert!(landed_for_tests(&b, 3, &|_| Err("no".into())).is_err());
         let (on, _) = git(&b, &["merge-base", "--is-ancestor", "HEAD", "origin/main"]).unwrap();
         assert!(!on);
         let _ = std::fs::remove_dir_all(&base);
@@ -1013,12 +1312,25 @@ pub fn read_lock(
 }
 
 /// The holder and lease end a lock commit's message names ("push-lock: <holder> until <unix>");
+/// The step a lock commit `sha` names (`push-lock: <holder> (step: <step>) until <t>`), read
+/// from the local object store (after [`read_lock`] fetched it).
+pub fn lock_step(dir: &Path, sha: &str) -> Option<String> {
+    let msg = git_out(dir, &["log", "-1", "--format=%B", sha]).ok()?;
+    let (_, rest) = msg.split_once(" (step: ")?;
+    let (step, _) = rest.split_once(") until ")?;
+    Some(step.to_string())
+}
+
 /// an unreadable one counts as expired.
 pub fn parse_lock_message(msg: &str, sha: &str) -> (String, u64, String) {
     let body = msg.trim().strip_prefix("push-lock: ").unwrap_or("");
     match body.rsplit_once(" until ") {
         Some((holder, until)) => (
-            holder.to_string(),
+            // The holder without its current step (` (step: ...)`, [`lock_step`]).
+            holder
+                .rsplit_once(" (step: ")
+                .map_or(holder, |(h, _)| h)
+                .to_string(),
             until.trim().parse().unwrap_or(0),
             sha.to_string(),
         ),
@@ -1041,7 +1353,7 @@ pub fn try_acquire(
         Some((_, until, sha)) if until < now => sha,
         Some((who, until, _)) => return Ok(Err((who, until))),
     };
-    let msg = format!("push-lock: {holder} until {}", now + lease);
+    let msg = format!("push-lock: {holder}{} until {}", step_note(), now + lease);
     let commit = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg])?;
     let lease_arg = format!("--force-with-lease={LOCK_REF}:{expected}");
     let refspec = format!("{commit}:{LOCK_REF}");
@@ -1070,7 +1382,7 @@ pub fn renew(
     lease: u64,
     now: u64,
 ) -> Result<String, String> {
-    let msg = format!("push-lock: {holder} until {}", now + lease);
+    let msg = format!("push-lock: {holder}{} until {}", step_note(), now + lease);
     let commit = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg])?;
     let lease_arg = format!("--force-with-lease={LOCK_REF}:{ours}");
     let refspec = format!("{commit}:{LOCK_REF}");
@@ -1375,7 +1687,7 @@ mod union_tests {
         append(&a, "2026-12-09\tkernel\n");
         run(&a, &["push", "-q", "origin", "HEAD:main"]);
         append(&b, "2026-12-09\ttactics\n");
-        push_until_landed(&b, "origin", 3, &[], &|_| Ok(())).unwrap();
+        landed_for_tests(&b, 3, &|_| Ok(())).unwrap();
         let t = std::fs::read_to_string(b.join("porting/batches.tsv")).unwrap();
         assert!(t.contains("kernel") && t.contains("tactics"), "{t}");
         let _ = std::fs::remove_dir_all(&base);

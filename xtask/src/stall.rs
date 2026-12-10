@@ -46,7 +46,13 @@ fn read(dir: &Path, auth: &[String]) -> Result<State, String> {
         .and_then(|s| s.trim().parse().ok())
         .unwrap_or(0);
     let main_secs = commit_secs.max(landed_secs);
-    let lock = crate::push::read_lock(dir, "origin", auth)?.map(|(who, until, _)| (who, until));
+    // The holder with its current step (`lake-config (step: retry check)`), when it says one.
+    let lock = crate::push::read_lock(dir, "origin", auth)?.map(|(who, until, sha)| {
+        match crate::push::lock_step(dir, &sha) {
+            Some(s) => (format!("{who} (step: {s})"), until),
+            None => (who, until),
+        }
+    });
     let mut q: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
     q.extend(["ls-remote", "origin", "refs/heads/queue/*"]);
     // Queue refs wait only while a merger runs (its heartbeat ref exists): with none, they are
