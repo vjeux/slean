@@ -57,8 +57,6 @@ lean_obj::export! {
         l_Lean_addVersoModDocStringCore(O, O, O, O, O, O, O) -> O; // Lean.addVersoModDocStringCore def (Erased, Object, Object, @& TObject, Object, Object, Object) : TObject
         l_Lean_addVersoModDocStringCore___boxed(O, O, O, O, O, O, O) -> O; // Lean.addVersoModDocStringCore (boxed)
         l_Lean_addVersoModDocStringCore___redArg(O, O, O, O, O) -> O; // Lean.addVersoModDocStringCore._redArg def (Object, Object, Object, Object, Object) : TObject
-        l_Lean_makeDocStringVerso(O, O, O, O, O, O, O) -> O; // Lean.makeDocStringVerso def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_makeDocStringVerso___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.makeDocStringVerso (boxed)
         l_Lean_validateDocComment(O, O, O, O, O, O, O) -> O; // Lean.validateDocComment def (Erased, Object, TObject, Object, TObject, Object, @& TObject) : TObject
         l_Lean_validateDocComment___boxed(O, O, O, O, O, O, O) -> O; // Lean.validateDocComment (boxed)
         l_Lean_validateDocComment___redArg(O, O, O, O, O, O) -> O; // Lean.validateDocComment._redArg def (Object, TObject, Object, TObject, Object, @& TObject) : TObject
@@ -144,6 +142,10 @@ lean_obj::export! {
     port "Lean.addVersoModDocString" = crate::doc_string::add::add_verso_mod_doc_string {
         fn l_Lean_addVersoModDocString(x0: lean_types::lean::data::declaration_range::DeclarationRange, x1: &lean_types::init::prelude::TSyntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_addVersoModDocString___boxed;
+    }
+    port "Lean.makeDocStringVerso" = crate::doc_string::add::make_doc_string_verso {
+        fn l_Lean_makeDocStringVerso(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_makeDocStringVerso___boxed;
     }
 }
 
@@ -412,8 +414,626 @@ lean_obj::export! {
         fn l_Lean_Doc_registerDocMVar(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::Syntax, x3: lean_types::lean::message::MessageData, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_Doc_registerDocMVar___boxed;
     }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.mkArg" = crate::elab::doc_string::mk_arg {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_mkArg(x0: lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_mkArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.checkDocExtMeta" = crate::elab::doc_string::check_doc_ext_meta {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_checkDocExtMeta(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_checkDocExtMeta___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.checkContentParamType" = crate::elab::doc_string::check_content_param_type {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_checkContentParamType(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_checkContentParamType___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.checkSuggester" = crate::elab::doc_string::check_suggester {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_checkSuggester(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Name via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_checkSuggester___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.genWrapper" = crate::elab::doc_string::gen_wrapper {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_genWrapper(x0: lean_types::init::prelude::Name, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::init::prelude::Name via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_genWrapper___boxed;
+    }
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.genWrapper.build" = crate::elab::doc_string::gen_wrapper_build_entry {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_genWrapper_build(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::lean::elab::doc_string::ArgSpec>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::Option<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_genWrapper_build___boxed;
+    }
+    port "Lean.Doc.instFromDocArgIdent._private_1" = crate::elab::doc_string::from_doc_arg_ident {
+        fn l_Lean_Doc_instFromDocArgIdent___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgIdent___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgString._private_1" = crate::elab::doc_string::from_doc_arg_string {
+        fn l_Lean_Doc_instFromDocArgString___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LString via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgString___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgStrLit._private_1" = crate::elab::doc_string::from_doc_arg_str_lit {
+        fn l_Lean_Doc_instFromDocArgStrLit___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgStrLit___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgNat._private_1" = crate::elab::doc_string::from_doc_arg_nat {
+        fn l_Lean_Doc_instFromDocArgNat___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Nat via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgNat___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgNumLit._private_1" = crate::elab::doc_string::from_doc_arg_num_lit {
+        fn l_Lean_Doc_instFromDocArgNumLit___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgNumLit___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgDataValue._private_1" = crate::elab::doc_string::from_doc_arg_data_value {
+        fn l_Lean_Doc_instFromDocArgDataValue___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::data::kv_map::DataValue via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgDataValue___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgBool._private_1" = crate::elab::doc_string::from_doc_arg_bool {
+        fn l_Lean_Doc_instFromDocArgBool___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgBool___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgMessageSeverity._private_1" = crate::elab::doc_string::from_doc_arg_message_severity {
+        fn l_Lean_Doc_instFromDocArgMessageSeverity___private__1(x0: lean_types::lean::elab::doc_string::DocArg, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio u8 as lean_types::lean::message::MessageSeverity via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgMessageSeverity___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgOption._private_1" = crate::elab::doc_string::from_doc_arg_option {
+        fn l_Lean_Doc_instFromDocArgOption___private__1(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: lean_types::lean::elab::doc_string::DocArg, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgOption___private__1___boxed;
+    }
+    port "Lean.Doc.instFromDocArgWithSyntax._private_1" = crate::elab::doc_string::from_doc_arg_with_syntax {
+        fn l_Lean_Doc_instFromDocArgWithSyntax___private__1(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: lean_types::lean::elab::doc_string::DocArg, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::elab::doc_string::WithSyntax<lean_obj::Obj> via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___boxed;
+    }
 }
 
 lean_obj::export! {
-    entry_points [lean_docstring, lean_docstring_add, lean_elab_docstring];
+    module lean_elab_docstring_builtin = "Lean.Elab.DocString.Builtin";
+    initializers runtime_initialize_Lean_Elab_DocString_Builtin, meta_initialize_Lean_Elab_DocString_Builtin, initialize_Lean_Elab_DocString_Builtin;
+    imports [
+        Lean_Elab_DocString_Builtin_Parsing: runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, initialize_Lean_Elab_DocString_Builtin_Parsing;
+        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
+        Lean_Elab_DocString_Builtin_Scopes: runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, initialize_Lean_Elab_DocString_Builtin_Scopes;
+        Lean_Elab_DocString_Builtin_Postponed: runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, initialize_Lean_Elab_DocString_Builtin_Postponed;
+        Lean_Elab_Open: runtime_initialize_Lean_Elab_Open, initialize_Lean_Elab_Open;
+        Lean_Meta_Reduce: runtime_initialize_Lean_Meta_Reduce, initialize_Lean_Meta_Reduce;
+        Lean_Elab_Tactic_Doc: runtime_initialize_Lean_Elab_Tactic_Doc, initialize_Lean_Elab_Tactic_Doc;
+        Lean_Data_EditDistance: runtime_initialize_Lean_Data_EditDistance, initialize_Lean_Data_EditDistance;
+        Lean_Elab_DocString_Builtin_Keywords: runtime_initialize_Lean_Elab_DocString_Builtin_Keywords, initialize_Lean_Elab_DocString_Builtin_Keywords;
+        Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, runtime_initialize_Lean_DocString_View, runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_Tactic_Doc, runtime_initialize_Lean_Data_EditDistance, runtime_initialize_Lean_Elab_DocString_Builtin_Keywords, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Doc_Data_instReprAttribute_repr(O, O) -> O; // Lean.Doc.Data.instReprAttribute.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprAttribute_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprAttribute.repr (boxed)
+        l_Lean_Doc_Data_instReprAttribute_repr___redArg(O) -> O; // Lean.Doc.Data.instReprAttribute.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_Data_instReprAttributes_repr(O, O) -> O; // Lean.Doc.Data.instReprAttributes.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprAttributes_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprAttributes.repr (boxed)
+        l_Lean_Doc_Data_instReprAttributes_repr___redArg(O) -> O; // Lean.Doc.Data.instReprAttributes.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_Data_instReprConst_repr(O, O) -> O; // Lean.Doc.Data.instReprConst.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprConst_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprConst.repr (boxed)
+        l_Lean_Doc_Data_instReprConst_repr___redArg(O) -> O; // Lean.Doc.Data.instReprConst.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_Data_instReprConvTactic_repr(O, O) -> O; // Lean.Doc.Data.instReprConvTactic.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprConvTactic_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprConvTactic.repr (boxed)
+        l_Lean_Doc_Data_instReprConvTactic_repr___redArg(O) -> O; // Lean.Doc.Data.instReprConvTactic.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_Data_instReprModuleName_repr(O, O) -> O; // Lean.Doc.Data.instReprModuleName.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprModuleName_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprModuleName.repr (boxed)
+        l_Lean_Doc_Data_instReprModuleName_repr___redArg(O) -> O; // Lean.Doc.Data.instReprModuleName.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_Data_instReprOption_repr(O, O) -> O; // Lean.Doc.Data.instReprOption.repr def (Object, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprOption_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprOption.repr (boxed)
+        l_Lean_Doc_Data_instReprOption_repr___redArg(O) -> O; // Lean.Doc.Data.instReprOption.repr._redArg def (Object) : TObject
+        l_Lean_Doc_Data_instReprSyntaxCat_repr(O, O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr (boxed)
+        l_Lean_Doc_Data_instReprSyntaxCat_repr___redArg(O) -> O; // Lean.Doc.Data.instReprSyntaxCat.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_Data_instReprSyntax_repr(O, O) -> O; // Lean.Doc.Data.instReprSyntax.repr def (Object, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprSyntax_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprSyntax.repr (boxed)
+        l_Lean_Doc_Data_instReprSyntax_repr___redArg(O) -> O; // Lean.Doc.Data.instReprSyntax.repr._redArg def (Object) : TObject
+        l_Lean_Doc_Data_instReprTactic_repr(O, O) -> O; // Lean.Doc.Data.instReprTactic.repr def (TObject, @& TObject) : TObject
+        l_Lean_Doc_Data_instReprTactic_repr___boxed(O, O) -> O; // Lean.Doc.Data.instReprTactic.repr (boxed)
+        l_Lean_Doc_Data_instReprTactic_repr___redArg(O) -> O; // Lean.Doc.Data.instReprTactic.repr._redArg def (TObject) : TObject
+        l_Lean_Doc_DocHighlight_const_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.const.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_const_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.const.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocHighlight_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.DocHighlight.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.DocHighlight.ctorElim (boxed)
+        l_Lean_Doc_DocHighlight_ctorElim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocHighlight_field_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.field.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_field_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.field.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocHighlight_keyword_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.keyword.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_keyword_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.keyword.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocHighlight_literal_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.literal.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_literal_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.literal.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocHighlight_option_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.option.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_option_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.option.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_DocHighlight_var_elim(O, O, O, O) -> O; // Lean.Doc.DocHighlight.var.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Doc_DocHighlight_var_elim___redArg(O, O) -> O; // Lean.Doc.DocHighlight.var.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Doc_assert_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.assert.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_assert_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.assert.getArgs (boxed)
+        l_Lean_Doc_assert_x27_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.assert'.getArgs def (@& Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_assert_x27_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.assert'.getArgs (boxed)
+        l_Lean_Doc_attr_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.attr.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_attr_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.attr.getArgs (boxed)
+        l_Lean_Doc_conv_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.conv.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_conv_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.conv.getArgs (boxed)
+        l_Lean_Doc_givenInstance_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.givenInstance.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_givenInstance_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.givenInstance.getArgs (boxed)
+        l_Lean_Doc_given_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.given.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_given_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.given.getArgs (boxed)
+        l_Lean_Doc_lean(O, u8, u8, u8, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean def (TObject, UInt8, UInt8, UInt8, @& TObject, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_leanRole_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanRole.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_leanRole_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanRole.getArgs (boxed)
+        l_Lean_Doc_leanTerm_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanTerm.getArgs def (@& TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_leanTerm_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanTerm.getArgs (boxed)
+        l_Lean_Doc_lean___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean (boxed)
+        l_Lean_Doc_lean_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean.getArgs def (@& TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_lean_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean.getArgs (boxed)
+        l_Lean_Doc_lit_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lit.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_lit_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lit.getArgs (boxed)
+        l_Lean_Doc_manual_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.manual.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_manual_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.manual.getArgs (boxed)
+        l_Lean_Doc_module_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.module.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_module_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.module.getArgs (boxed)
+        l_Lean_Doc_name_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.name.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_name_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.name.getArgs (boxed)
+        l_Lean_Doc_open_getArgs(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.open.getArgs def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_open_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.open.getArgs (boxed)
+        l_Lean_Doc_option_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.option.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_option_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.option.getArgs (boxed)
+        l_Lean_Doc_output_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.output.getArgs def (TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_output_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.output.getArgs (boxed)
+        l_Lean_Doc_set__option_getArgs(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.set_option.getArgs def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_set__option_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.set_option.getArgs (boxed)
+        l_Lean_Doc_syntaxCat_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.syntaxCat.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_syntaxCat_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.syntaxCat.getArgs (boxed)
+        l_Lean_Doc_syntax_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.syntax.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_syntax_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.syntax.getArgs (boxed)
+        l_Lean_Doc_tactic_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.tactic.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_tactic_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.tactic.getArgs (boxed)
+        l_Lean_Doc_withHighlightingInfoTrees(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees def (Erased, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_withHighlightingInfoTrees___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees (boxed)
+        l_Lean_Doc_withHighlightingInfoTrees___redArg(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees._redArg def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_withHighlightingInfoTrees___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees._redArg (boxed)
+    ];
+    aliases [l_Lean_Doc_Data_instReprAttribute, l_Lean_Doc_Data_instReprAttributes, l_Lean_Doc_Data_instReprConst, l_Lean_Doc_Data_instReprConvTactic, l_Lean_Doc_Data_instReprModuleName, l_Lean_Doc_Data_instReprOption, l_Lean_Doc_Data_instReprSyntax, l_Lean_Doc_Data_instReprSyntaxCat, l_Lean_Doc_Data_instReprTactic, l_Lean_Doc_Data_instTypeNameAttribute, l_Lean_Doc_Data_instTypeNameAttributes, l_Lean_Doc_Data_instTypeNameConst, l_Lean_Doc_Data_instTypeNameConvTactic, l_Lean_Doc_Data_instTypeNameLeanBlock, l_Lean_Doc_Data_instTypeNameLeanTerm, l_Lean_Doc_Data_instTypeNameLocal, l_Lean_Doc_Data_instTypeNameModuleName, l_Lean_Doc_Data_instTypeNameOption, l_Lean_Doc_Data_instTypeNameSetOption, l_Lean_Doc_Data_instTypeNameSyntax, l_Lean_Doc_Data_instTypeNameSyntaxCat, l_Lean_Doc_Data_instTypeNameTactic, l_Lean_Doc_instAppendDocCode, l_Lean_Doc_instHAppendDocCodeString];
+    globals [l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanOutputExt];
+    scalar_globals [];
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm" = crate::elab::doc_string::builtin::elab_extra_term {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_elabExtraTerm(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_elabExtraTerm___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.mkIdentFrom'" = crate::elab::doc_string::builtin::mk_ident_from_prime {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_mkIdentFrom_x27(x0: &lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::TSyntax;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_mkIdentFrom_x27___boxed;
+    }
+    port "Lean.Doc.checkNameExists" = crate::elab::doc_string::builtin::check_name_exists {
+        fn l_Lean_Doc_checkNameExists(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Doc_checkNameExists___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getQualified" = crate::elab::doc_string::builtin::get_qualified {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getQualified(x0: &lean_types::init::prelude::Name, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getQualified___boxed;
+    }
+    port "Lean.Doc.name" = crate::elab::doc_string::builtin::name {
+        fn l_Lean_Doc_name(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::lean::elab::doc_string::builtin::scopes::DocScope, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_name___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.similarNames" = crate::elab::doc_string::builtin::similar_names {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_similarNames(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_similarNames___boxed;
+    }
+    port "Lean.Doc.module" = crate::elab::doc_string::builtin::module {
+        fn l_Lean_Doc_module(x0: u8, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_module___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.introduceAntiquotes" = crate::elab::doc_string::builtin::introduce_antiquotes {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_introduceAntiquotes(x0: lean_types::init::prelude::Syntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_introduceAntiquotes___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?" = crate::elab::doc_string::builtin::first_token_q {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_firstToken_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.firstToken?.usable" = crate::elab::doc_string::builtin::first_token_q_usable {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_firstToken_x3f_usable(x0: &lean_types::init::prelude::SourceInfo) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_firstToken_x3f_usable___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent" = crate::elab::doc_string::builtin::only_ident {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.onlyIdent.isEmpty" = crate::elab::doc_string::builtin::only_ident_is_empty {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent_isEmpty(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_onlyIdent_isEmpty___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.validateCat" = crate::elab::doc_string::builtin::validate_cat {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat(x0: lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_validateCat___redArg___boxed;
+    }
+    port "Lean.Doc.syntaxCat" = crate::elab::doc_string::builtin::syntax_cat {
+        fn l_Lean_Doc_syntaxCat(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_syntaxCat___boxed;
+    }
+    port "Lean.Doc.syntax" = crate::elab::doc_string::builtin::syntax {
+        fn l_Lean_Doc_syntax(x0: lean_types::init::prelude::TSyntax, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_syntax___boxed;
+    }
+    port "Lean.Doc.given" = crate::elab::doc_string::builtin::given {
+        fn l_Lean_Doc_given(x0: &lean_types::Option<lean_types::init::prelude::TSyntax>, x1: u8, x2: u8, x3: lean_obj::Obj, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_given___boxed;
+    }
+    port "Lean.Doc.givenInstance" = crate::elab::doc_string::builtin::given_instance {
+        fn l_Lean_Doc_givenInstance(x0: u8, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_givenInstance___boxed;
+    }
+    port "Lean.Doc.lit" = crate::elab::doc_string::builtin::lit {
+        fn l_Lean_Doc_lit(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_lit___boxed;
+    }
+    port "Lean.Doc.suggestName" = crate::elab::doc_string::builtin::suggest_name {
+        fn l_Lean_Doc_suggestName(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestName___boxed;
+    }
+    port "Lean.Doc.suggestTactic" = crate::elab::doc_string::builtin::suggest_tactic {
+        fn l_Lean_Doc_suggestTactic(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestTactic___boxed;
+    }
+    port "Lean.Doc.suggestCat" = crate::elab::doc_string::builtin::suggest_cat {
+        fn l_Lean_Doc_suggestCat(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestCat___boxed;
+        red_arg l_Lean_Doc_suggestCat___redArg(x0 borrowed, x3 borrowed, x9 borrowed, void) boxed l_Lean_Doc_suggestCat___redArg___boxed;
+    }
+    port "Lean.Doc.suggestSyntax" = crate::elab::doc_string::builtin::suggest_syntax {
+        fn l_Lean_Doc_suggestSyntax(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestSyntax___boxed;
+    }
+    port "Lean.Doc.suggestModule" = crate::elab::doc_string::builtin::suggest_module {
+        fn l_Lean_Doc_suggestModule(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestModule___boxed;
+        red_arg l_Lean_Doc_suggestModule___redArg(x0 borrowed, x3 borrowed, x9 borrowed, void) boxed l_Lean_Doc_suggestModule___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.getConvTactic" = crate::elab::doc_string::builtin::get_conv_tactic {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getConvTactic(x0: &lean_types::init::prelude::Syntax, x1: lean_obj::LString, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::prelude::Name via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_getConvTactic___boxed;
+    }
+    port "Lean.Doc.conv" = crate::elab::doc_string::builtin::conv {
+        fn l_Lean_Doc_conv(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_conv___boxed;
+    }
+    port "Lean.Doc.suggestConvTactic" = crate::elab::doc_string::builtin::suggest_conv_tactic {
+        fn l_Lean_Doc_suggestConvTactic(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestConvTactic___boxed;
+    }
+    port "Lean.Doc.DocCode.push" = crate::elab::doc_string::builtin::doc_code_push {
+        fn l_Lean_Doc_DocCode_push(x0: lean_types::lean::elab::doc_string::builtin::DocCode, x1: lean_obj::LString, x2: lean_types::Option<lean_types::lean::elab::doc_string::builtin::DocHighlight>) -> lean_types::lean::elab::doc_string::builtin::DocCode;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.withNl" = crate::elab::doc_string::builtin::output_with_nl {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_withNl(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Lean.Doc.attr" = crate::elab::doc_string::builtin::attr {
+        fn l_Lean_Doc_attr(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_attr___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.attr.validateAttr" = crate::elab::doc_string::builtin::attr_validate_attr {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr(x0: lean_types::init::prelude::Syntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr_validateAttr___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.optionNameAndVal" = crate::elab::doc_string::builtin::option_name_and_val {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_optionNameAndVal(x0: &lean_types::init::prelude::Syntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::data::kv_map::DataValue> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_optionNameAndVal___boxed;
+    }
+    port "Lean.Doc.open" = crate::elab::doc_string::builtin::open {
+        fn l_Lean_Doc_open(x0: lean_types::init::prelude::TSyntax, x1: u8, x2: &lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_open___boxed;
+    }
+    port "Lean.Doc.set_option" = crate::elab::doc_string::builtin::set_option {
+        fn l_Lean_Doc_set__option(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::data::kv_map::DataValue, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_set__option___boxed;
+    }
+    port "Lean.Doc.manual" = crate::elab::doc_string::builtin::manual {
+        fn l_Lean_Doc_manual(x0: lean_types::init::prelude::TSyntax, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_manual___boxed;
+    }
+    port "Lean.Doc.suggestGiven" = crate::elab::doc_string::builtin::suggest_given {
+        fn l_Lean_Doc_suggestGiven(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestGiven___boxed;
+    }
+    port "Lean.Doc.suggestAttr" = crate::elab::doc_string::builtin::suggest_attr {
+        fn l_Lean_Doc_suggestAttr(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestAttr___boxed;
+    }
+    port "Lean.Doc.suggestOption" = crate::elab::doc_string::builtin::suggest_option {
+        fn l_Lean_Doc_suggestOption(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestOption___boxed;
+    }
+    port "Lean.Doc.tactic" = crate::elab::doc_string::builtin::tactic {
+        fn l_Lean_Doc_tactic(x0: u8, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_tactic___boxed;
+    }
+    port "Lean.Doc.suggestLean" = crate::elab::doc_string::builtin::suggest_lean {
+        fn l_Lean_Doc_suggestLean(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestLean___boxed;
+    }
+    port "Lean.Doc.suggestLeanTermBlock" = crate::elab::doc_string::builtin::suggest_lean_term_block {
+        fn l_Lean_Doc_suggestLeanTermBlock(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeBlockSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestLeanTermBlock___boxed;
+    }
+    port "Lean.Doc.suggestLeanBlock" = crate::elab::doc_string::builtin::suggest_lean_block {
+        fn l_Lean_Doc_suggestLeanBlock(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeBlockSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestLeanBlock___boxed;
+    }
+    port "Lean.Doc.leanRole" = crate::elab::doc_string::builtin::lean_role {
+        fn l_Lean_Doc_leanRole(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_leanRole___boxed;
+    }
+    port "Lean.Doc.leanTerm" = crate::elab::doc_string::builtin::lean_term {
+        fn l_Lean_Doc_leanTerm(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_leanTerm___boxed;
+    }
+    port "Lean.Doc.option" = crate::elab::doc_string::builtin::option {
+        fn l_Lean_Doc_option(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_option___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.output.sortByDistance" = crate::elab::doc_string::builtin::output_sort_by_distance {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance(x0: _ O, x1: &lean_obj::LString, x2: lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::LString>>) -> lean_obj::LArray<lean_types::Prod<lean_obj::Obj, lean_obj::LString>>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance___redArg(x1 borrowed, x2) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output_sortByDistance___redArg___boxed;
+    }
+    port "Lean.Doc.output" = crate::elab::doc_string::builtin::output {
+        fn l_Lean_Doc_output(x0: lean_types::init::prelude::TSyntax, x1: lean_types::Option<lean_types::lean::elab::doc_string::WithSyntax<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>, x2: lean_types::init::prelude::TSyntax, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_output___boxed;
+    }
+    port "Lean.Doc.assert" = crate::elab::doc_string::builtin::assert {
+        fn l_Lean_Doc_assert(x0: lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_assert___boxed;
+    }
+    port "Lean.Doc.assert'" = crate::elab::doc_string::builtin::assert_prime {
+        fn l_Lean_Doc_assert_x27(x0: &lean_obj::Obj, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_assert_x27___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.flagHint" = crate::elab::doc_string::builtin::lean_flag_hint {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint(x0: lean_types::lean::message::MessageData, x1: lean_obj::LArray<lean_obj::LString>, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint___redArg(x0, x1, x4 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_flagHint___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_docstring_builtin_keywords = "Lean.Elab.DocString.Builtin.Keywords";
+    initializers runtime_initialize_Lean_Elab_DocString_Builtin_Keywords, meta_initialize_Lean_Elab_DocString_Builtin_Keywords, initialize_Lean_Elab_DocString_Builtin_Keywords;
+    imports [
+        Lean_Elab_DocString_Builtin_Parsing: runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, initialize_Lean_Elab_DocString_Builtin_Parsing;
+        Lean_Elab_DocString_Builtin_Scopes: runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, initialize_Lean_Elab_DocString_Builtin_Scopes;
+        Lean_Elab_DocString_Builtin_Postponed: runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, initialize_Lean_Elab_DocString_Builtin_Postponed;
+        Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
+        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
+        Lean_Elab_InfoTree: runtime_initialize_Lean_Elab_InfoTree, initialize_Lean_Elab_InfoTree;
+        Lean_Parser: runtime_initialize_Lean_Parser, initialize_Lean_Parser;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View, runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Lean_Parser, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Elab_DocString_Builtin_Postponed];
+    forward [
+        l_Lean_Doc_kw_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.kw.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_kw_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.kw.getArgs (boxed)
+        l_Lean_Doc_kw_x21_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.kw!.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_kw_x21_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.kw!.getArgs (boxed)
+        l_Lean_Doc_kw_x3f_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.kw?.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Doc_kw_x3f_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.kw?.getArgs (boxed)
+    ];
+    aliases [l_Lean_Doc_Data_instTypeNameAtom];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom" = crate::elab::doc_string::builtin::keywords::contains_atom {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom(x0: lean_types::lean::expr::Expr, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom.attempt" = crate::elab::doc_string::builtin::keywords::contains_atom_attempt {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom_attempt(x0: lean_obj::LString, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom_attempt___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom'" = crate::elab::doc_string::builtin::keywords::contains_atom_prime {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom_x27(x0: lean_types::lean::expr::Expr, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom_x27___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.containsAtom'.attempt" = crate::elab::doc_string::builtin::keywords::contains_atom_prime_attempt {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom_x27_attempt(x0: lean_obj::LString, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_containsAtom_x27_attempt___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.canEpsilon" = crate::elab::doc_string::builtin::keywords::can_epsilon {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_canEpsilon(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_canEpsilon___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.canEpsilon.attempt" = crate::elab::doc_string::builtin::keywords::can_epsilon_attempt {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_canEpsilon_attempt(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_canEpsilon_attempt___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtom?" = crate::elab::doc_string::builtin::keywords::starts_with_atom_q {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_startsWithAtom_x3f(x0: lean_types::lean::expr::Expr, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_startsWithAtom_x3f___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtom?.attempt" = crate::elab::doc_string::builtin::keywords::starts_with_atom_q_attempt {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_startsWithAtom_x3f_attempt(x0: lean_obj::LString, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_startsWithAtom_x3f_attempt___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.startsWithAtoms?" = crate::elab::doc_string::builtin::keywords::starts_with_atoms_q {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_startsWithAtoms_x3f(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_obj::LString>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_startsWithAtoms_x3f___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.exprContainsAtoms" = crate::elab::doc_string::builtin::keywords::expr_contains_atoms {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_exprContainsAtoms(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_obj::LString>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_exprContainsAtoms___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.withAtom" = crate::elab::doc_string::builtin::keywords::with_atom {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_withAtom(x0: &lean_types::init::prelude::Name, x1: lean_obj::LString, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_withAtom___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.isAtoms" = crate::elab::doc_string::builtin::keywords::is_atoms {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_isAtoms(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_isAtoms___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserHasAtomPrefix" = crate::elab::doc_string::builtin::keywords::parser_has_atom_prefix {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserHasAtomPrefix(x0: lean_types::List<lean_obj::LString>, x1: lean_types::lean::parser::types::Parser, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserHasAtomPrefix___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserHasAtomPrefix___redArg(x0, x1, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserHasAtomPrefix___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrCanEps" = crate::elab::doc_string::builtin::keywords::parser_descr_can_eps {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrCanEps(x0: &lean_types::init::prelude::ParserDescr) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrCanEps___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrHasAtom" = crate::elab::doc_string::builtin::keywords::parser_descr_has_atom {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtom(x0: lean_obj::LString, x1: lean_types::init::prelude::ParserDescr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::init::prelude::ParserDescr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtom___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtom___redArg(x0, x1, void) boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtom___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrStartsWithAtom" = crate::elab::doc_string::builtin::keywords::parser_descr_starts_with_atom {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtom(x0: lean_obj::LString, x1: lean_types::init::prelude::ParserDescr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::init::prelude::ParserDescr> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtom___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtom___redArg(x0, x1, void) boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtom___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrStartsWithAtoms" = crate::elab::doc_string::builtin::keywords::parser_descr_starts_with_atoms {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtoms(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::prelude::ParserDescr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtoms___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtoms___redArg(x0, x1, void) boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrStartsWithAtoms___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.parserDescrHasAtoms" = crate::elab::doc_string::builtin::keywords::parser_descr_has_atoms {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtoms(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::prelude::ParserDescr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtoms___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtoms___redArg(x0, x1, void) boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_parserDescrHasAtoms___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kindHasAtoms" = crate::elab::doc_string::builtin::keywords::kind_has_atoms {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kindHasAtoms(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_obj::LString>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kindHasAtoms___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.withAtoms" = crate::elab::doc_string::builtin::keywords::with_atoms {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_withAtoms(x0: &lean_types::init::prelude::Name, x1: lean_types::List<lean_obj::LString>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_withAtoms___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl" = crate::elab::doc_string::builtin::keywords::kw_impl {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl(x0: &lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: bool, x3: lean_types::init::prelude::TSyntax, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.categorySuggestions" = crate::elab::doc_string::builtin::keywords::kw_impl_category_suggestions {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_categorySuggestions(x0: &lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_categorySuggestions___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.ofSuggestions" = crate::elab::doc_string::builtin::keywords::kw_impl_of_suggestions {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_ofSuggestions(x0: &lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_ofSuggestions___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.makeHint" = crate::elab::doc_string::builtin::keywords::kw_impl_make_hint {
+        fn l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_makeHint(x0: lean_types::lean::message::MessageData, x1: lean_obj::LArray<lean_obj::LString>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_makeHint___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_makeHint___redArg(x0, x1, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_makeHint___redArg___boxed;
+    }
+    port "Lean.Doc.kw" = crate::elab::doc_string::builtin::keywords::kw {
+        fn l_Lean_Doc_kw(x0: &lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_kw___boxed;
+    }
+    port "Lean.Doc.kw?" = crate::elab::doc_string::builtin::keywords::kw_q {
+        fn l_Lean_Doc_kw_x3f(x0: &lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_kw_x3f___boxed;
+    }
+    port "Lean.Doc.checkKindExists" = crate::elab::doc_string::builtin::keywords::check_kind_exists {
+        fn l_Lean_Doc_checkKindExists(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Doc_checkKindExists___boxed;
+    }
+    port "Lean.Doc.kw!" = crate::elab::doc_string::builtin::keywords::kw_bang {
+        fn l_Lean_Doc_kw_x21(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: lean_types::lean::elab::doc_string::builtin::scopes::DocScope, x2: lean_obj::Obj, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_kw_x21___boxed;
+    }
+    port "Lean.Doc.suggestKw" = crate::elab::doc_string::builtin::keywords::suggest_kw {
+        fn l_Lean_Doc_suggestKw(x0: &lean_types::init::prelude::TSyntax, x1: slot scalar u8, x2: slot cell, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::doc_string::CodeSuggestion> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_suggestKw___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_docstring_builtin_parsing = "Lean.Elab.DocString.Builtin.Parsing";
+    initializers runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, meta_initialize_Lean_Elab_DocString_Builtin_Parsing, initialize_Lean_Elab_DocString_Builtin_Parsing;
+    imports [
+        Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
+        Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
+        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Init_Data_Array_Attach: runtime_initialize_Init_Data_Array_Attach, initialize_Init_Data_Array_Attach;
+        Init_Data_Array_Mem: runtime_initialize_Init_Data_Array_Mem, initialize_Init_Data_Array_Mem;
+    ];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View, runtime_initialize_Init_While, runtime_initialize_Init_Data_Array_Attach, runtime_initialize_Init_Data_Array_Mem] meta [];
+    forward [
+        l_Lean_Doc_onlyCode(O, O, O, O) -> O; // Lean.Doc.onlyCode def (Erased, Object, Object, Object) : TObject
+        l_Lean_Doc_onlyCode___redArg(O, O, O) -> O; // Lean.Doc.onlyCode._redArg def (Object, Object, Object) : TObject
+        l_Lean_Doc_onlyCodes(O, O, O, O) -> O; // Lean.Doc.onlyCodes def (Erased, Object, Object, Object) : TObject
+        l_Lean_Doc_onlyCodes___redArg(O, O, O) -> O; // Lean.Doc.onlyCodes._redArg def (Object, Object, Object) : TObject
+        l_Lean_Doc_parseContent(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_Doc_parseContent___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_Doc_parseContent_x27(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent' def (Erased, Object, TObject, Object, TObject, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_Doc_parseContent_x27___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseContent'._redArg def (Object, TObject, Object, TObject, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_Doc_parseQuotedStrLit(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseQuotedStrLit def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseQuotedStrLit___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseQuotedStrLit._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseStrLit(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseStrLit___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseStrLit_x27(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit' def (Erased, Object, TObject, Object, TObject, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseStrLit_x27___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseStrLit'._redArg def (Object, TObject, Object, TObject, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseVersoCode(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseVersoCode def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseVersoCodeBlock(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseVersoCodeBlock def (Erased, Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseVersoCodeBlock___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseVersoCodeBlock._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseVersoCode___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseVersoCode._redArg def (Object, TObject, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseVersoCode_x27(O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseVersoCode' def (Erased, Object, TObject, Object, TObject, Object, Object, Object, TObject) : TObject
+        l_Lean_Doc_parseVersoCode_x27___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Doc.parseVersoCode'._redArg def (Object, TObject, Object, TObject, Object, Object, Object, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.reposition" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_reposition {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_reposition(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: &lean_obj::LString, x3: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_reposition___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionSyntax" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_reposition_syntax {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionSyntax(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: &lean_obj::LString, x3: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionSyntax___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.repositionInfo" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_reposition_info {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionInfo(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::PosRaw, x2: &lean_obj::LString, x3: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::SourceInfo;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_repositionInfo___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.nextn" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_nextn {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_nextn(x0: &lean_obj::LString, x1: lean_obj::Nat, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_nextn___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.parseQuotedStrLit.posIndex" = crate::elab::doc_string::builtin::parsing::parse_quoted_str_lit_pos_index {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_posIndex(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw) -> lean_obj::Nat;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_parseQuotedStrLit_posIndex___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank" = crate::elab::doc_string::builtin::parsing::argument_range_is_blank {
+        fn l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank(x0: lean_types::init::prelude::TSyntax) -> bool;
+        boxed l___private_Lean_Elab_DocString_Builtin_Parsing_0__Lean_Doc_argumentRange_isBlank___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_docstring_builtin_postponed = "Lean.Elab.DocString.Builtin.Postponed";
+    initializers runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, meta_initialize_Lean_Elab_DocString_Builtin_Postponed, initialize_Lean_Elab_DocString_Builtin_Postponed;
+    imports [
+        Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
+        Lean_DocString_DeferredCheck: runtime_initialize_Lean_DocString_DeferredCheck, initialize_Lean_DocString_DeferredCheck;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM, runtime_initialize_Lean_DocString_DeferredCheck] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_Postponed_1706582166____hygCtx___hyg_8_, l_Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_Postponed_1858815893____hygCtx___hyg_8_, l_Lean_Doc_instTypeNamePostponedKind, l_Lean_Doc_instTypeNamePostponedName];
+    globals [l_Lean_Doc_DeferredCheck_builtinHandlers, l_Lean_Doc_DeferredCheck_handlerExt, l_Lean_linter_doc_deferred];
+    scalar_globals [];
+    port "Lean.Doc.DeferredCheck.addBuiltinHandler" = crate::elab::doc_string::builtin::postponed::add_builtin_handler {
+        fn l_Lean_Doc_DeferredCheck_addBuiltinHandler(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
+        boxed l_Lean_Doc_DeferredCheck_addBuiltinHandler___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.withScope" = crate::elab::doc_string::builtin::postponed::with_scope_entry {
+        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_withScope(x0: _ O, x1: lean_types::lean::doc_string::deferred_check::DeferredCheck, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_withScope___boxed;
+        red_arg l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_withScope___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_withScope___redArg___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.collect" = crate::elab::doc_string::builtin::postponed::collect {
+        fn l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_collect(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::doc_string::deferred_check::DeferredCheck>>;
+    }
+    port "Lean.Doc.DeferredCheck.run" = crate::elab::doc_string::builtin::postponed::run {
+        fn l_Lean_Doc_DeferredCheck_run(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_types::lean::message::MessageData>>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Doc_DeferredCheck_run___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_docstring, lean_docstring_add, lean_elab_docstring, lean_elab_docstring_builtin, lean_elab_docstring_builtin_keywords, lean_elab_docstring_builtin_parsing, lean_elab_docstring_builtin_postponed];
 }

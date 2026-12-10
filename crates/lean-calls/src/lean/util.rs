@@ -3,6 +3,7 @@ pub mod collect_f_vars;
 pub mod collect_level_params;
 pub mod diff;
 pub mod find_expr;
+pub mod fold_consts;
 pub mod for_each_expr;
 pub mod heartbeats;
 pub mod instantiate_level_params;

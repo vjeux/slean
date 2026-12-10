@@ -149,3 +149,24 @@ lean_obj::global! {
     /// `Lean.Doc.Data.instTypeNameAtom`
     pub static INST_TYPE_NAME_ATOM: lean_types::init::dynamic::TypeName<lean_types::lean::elab::doc_string::builtin::keywords::Atom> = "l_Lean_Doc_Data_instTypeNameAtom";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Doc.onlyCode._at_.Lean.Doc.kw.spec_0` (calls-aux.txt)
+    pub fn doc_only_code_kw(m: &mut lean_types::monad::DocM<'_>, xs: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_Doc_onlyCode___at___00Lean_Doc_kw_spec__0"(xs, m..9 scalar(0));
+    /// `Lean.logErrorAt._at_.Lean.Doc.kw!.spec_0` (calls-aux.txt)
+    pub fn doc_log_error_at_kw_bang(m: &mut lean_types::monad::DocM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logErrorAt___at___00Lean_Doc_kw_x21_spec__0"(r, msg, m..9 scalar(0));
+    /// `Lean.unresolveNameGlobalAvoidingLocals._at_.Lean.Doc.kw!.spec_1` (calls-aux.txt)
+    pub fn doc_unresolve_name_global_avoiding_locals_kw_bang(m: &mut lean_types::monad::DocM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00Lean_Doc_kw_x21_spec__1"(n, full_names, m..9 scalar(0));
+    /// `Lean.throwError._at_.Lean.Doc.checkKindExists.spec_0` (calls-aux.txt)
+    pub fn core_throw_error_check_kind_exists(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Doc_checkKindExists_spec__0"(_, msg, m..2);
+    /// `Lean.logErrorAt._at_._private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.spec_8` (calls-aux.txt)
+    pub fn term_log_error_at_kw(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logErrorAt___at___00__private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_spec__8"(r, msg, m..6);
+    /// `Lean.logInfo._at_._private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.spec_6` (calls-aux.txt)
+    pub fn term_log_info_kw(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00__private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_spec__6"(msg, m..6);
+    /// `Lean.Elab.addConstInfo._at_._private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.spec_5` (calls-aux.txt)
+    pub fn term_add_const_info_kw(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax, n: lean_types::init::prelude::Name, expected_type: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_addConstInfo___at___00__private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_spec__5"(stx, n, expected_type, m..6);
+    /// `Lean.unresolveNameGlobalAvoidingLocals._at_._private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.ofSuggestions.spec_0` (calls-aux.txt)
+    pub fn term_unresolve_name_global_avoiding_locals_of_suggestions(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00__private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_kwImpl_ofSuggestions_spec__0"(n, full_names, m..6);
+    /// `Lean.throwError._at_.Lean.ofExcept._at_.Lean.evalConstCheck._at_._private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.namedParserHasAtomPrefixUnsafe.spec_0.spec_0.spec_1` (calls-aux.txt)
+    pub fn term_throw_error_kw(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_ofExcept___at___00Lean_evalConstCheck___at___00__private_Lean_Elab_DocString_Builtin_Keywords_0__Lean_Doc_namedParserHasAtomPrefixUnsafe_spec__0_spec__0_spec__1"(_, msg, m..6);
+}

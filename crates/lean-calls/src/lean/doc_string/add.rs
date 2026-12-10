@@ -103,4 +103,6 @@ lean_obj::import! {
     pub fn term_add_markdown_doc_string(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, doc_comment: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addMarkdownDocString___at___00Lean_addDocStringOf_spec__0"(decl_name, doc_comment, m..6);
     /// `Lean.addVersoModDocStringCore._at_.Lean.addVersoModDocString.spec_0` (calls-aux.txt)
     pub fn term_add_verso_mod_doc_string_core(m: &mut lean_types::monad::TermM<'_>, docs: lean_types::lean::doc_string::extension::Snippet, deferred: &lean_obj::LArray<lean_types::lean::doc_string::deferred_check::DeferredCheck>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addVersoModDocStringCore___at___00Lean_addVersoModDocString_spec__0"(docs, deferred, m..6);
+    /// `Lean.removeDocStringCore._at_.Lean.makeDocStringVerso.spec_0` (calls-aux.txt)
+    pub fn term_remove_doc_string_core(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_removeDocStringCore___at___00Lean_makeDocStringVerso_spec__0"(decl_name, m..6);
 }

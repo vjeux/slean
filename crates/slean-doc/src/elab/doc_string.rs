@@ -197,6 +197,52 @@ pub fn lift<T>(m: &mut DocM<'_>, act: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<
     )
 }
 
+/// The Core part of `instMonadLiftTermElabMDocM`: a `CoreM` action with the docstring state's options
+/// and open declarations in the Core context. It reads no Term or Meta slot, as the compiled
+/// `_redArg` callers of a port that only needs Core drop them.
+pub fn lift_core<T>(
+    m: &mut DocM<'_>,
+    act: impl FnOnce(&mut lean_types::monad::CoreM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::core_m::ColdApi as _;
+    let st = get_state(m);
+    let core_ctx = core(m).ctx().clone();
+    let core_ctx = lean_calls::lean::core_m::set_options(core_ctx, st.options().clone());
+    let cold = core_ctx
+        .to_cold()
+        .clone()
+        .with_open_decls(st.open_decls().clone());
+    let core_ctx = core_ctx.with_to_cold(cold);
+    let mut m2 = m.map_inner(|a| {
+        a.map_inner(|b| {
+            b.map_inner(|t| t.map_inner(|meta| meta.map_inner(|c| c.reborrow_with_ctx(&core_ctx))))
+        })
+    });
+    act(m2
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .inner_mut())
+}
+
+/// `MessageData.hint hint suggestions (ref? := ref?)` at `CoreM`.
+pub fn core_message_hint(
+    c: &mut lean_types::monad::CoreM<'_>,
+    hint: MessageData,
+    suggestions: Vec<HintSuggestion>,
+    ref_q: Option<Syntax>,
+) -> R<MessageData> {
+    lean_calls::lean::meta::hint::hint(
+        c,
+        hint,
+        &LArray::from_vec(suggestions),
+        LOption::from_option(ref_q),
+        LOption::none(),
+        false,
+    )
+}
+
 /// `instMonadLiftTermElabMDocM._private_1`: the lift's entry, `act` a `TermElabM` closure.
 pub fn inst_monad_lift_term_elab_m_doc_m_private_1(m: &mut DocM<'_>, act: Obj) -> R<Obj> {
     lift(m, |t| {
@@ -1221,6 +1267,70 @@ pub fn mk_arg_val(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
     }
 }
 
+/// `mkArg arg`: the document argument as an argument of a term application: a positional value,
+/// or `(x := v)` for a named argument or a flag (`true` and `false` quoted with the current macro
+/// scope, resolved to `Bool.true` and `Bool.false`).
+pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+    use lean_types::lean::core_m::ColdApi;
+    use lean_types::lean::doc_string::view::ArgViewView;
+    names! {
+        NAMED_ARGUMENT = "Lean.Parser.Term.namedArgument";
+        TRUE_ID = "true";
+        FALSE_ID = "false";
+        BOOL_TRUE = "Bool.true";
+        BOOL_FALSE = "Bool.false";
+    }
+    // `(Parser.Term.argument| ($x := $v))`, every token at `SourceInfo.fromRef ref`.
+    let named = |m: &mut DocM<'_>, x: &TSyntax, v: Syntax| -> TSyntax {
+        let r = get_ref(m);
+        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let atom = |s: &str| Syntax::atom(info.clone(), ls(s));
+        let args = vec![atom("("), x.raw().clone(), atom(":="), v, atom(")")];
+        TSyntax::mk(Syntax::node(
+            info.clone(),
+            NAMED_ARGUMENT.get().clone(),
+            LArray::from_vec(args),
+        ))
+    };
+    let Some(view) = slean_parser::safe::view::arg_view_of(arg.raw()) else {
+        return throw_error_at(m, arg.raw(), msg::of_str("Didn't understand as argument"));
+    };
+    match view.view() {
+        ArgViewView::Anon { val, .. } => mk_arg_val(m, val.clone()),
+        ArgViewView::Flag { name, is_on, .. } => {
+            let (text, id, decl) = if is_on {
+                ("true", TRUE_ID.get(), BOOL_TRUE.get())
+            } else {
+                ("false", FALSE_ID.get(), BOOL_FALSE.get())
+            };
+            let core = term(m).inner().inner();
+            let cold = core.ctx().to_cold();
+            let (main_module, scope) =
+                (cold.quot_context().clone(), cold.curr_macro_scope().clone());
+            let r = get_ref(m);
+            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let value = Syntax::ident(
+                info,
+                lean_calls::init::prelude::to_raw_substring_prime(ls(text)),
+                lean_calls::init::prelude::lean_add_macro_scope(main_module, id.clone(), scope),
+                List::from_vec(vec![Preresolved::decl(decl.clone(), List::nil())]),
+            );
+            Ok(named(m, name, value))
+        }
+        ArgViewView::Named {
+            parens, name, val, ..
+        } => {
+            if parens.get().is_none() {
+                log_warning_at(m, arg.raw(), msg::of_text_string(ls("Obsolete syntax")))?;
+            }
+            let v = mk_arg_val(m, val.clone())?;
+            Ok(named(m, name, v.raw().clone()))
+        }
+        ArgViewView::_Phantom(..) => unreachable!(),
+    }
+}
+
 /// `mkAppStx name args`: `name args...` as a term application.
 pub fn mk_app_stx(m: &mut DocM<'_>, name: TSyntax, args: Obj) -> R<TSyntax> {
     names! {
@@ -1229,7 +1339,7 @@ pub fn mk_app_stx(m: &mut DocM<'_>, name: TSyntax, args: Obj) -> R<TSyntax> {
     let args = LArray::<TSyntax>::from_obj(args);
     let mut out = Vec::with_capacity(args.len());
     for a in args.iter() {
-        out.push(c::mk_arg(m, a.clone())?.raw().clone());
+        out.push(mk_arg(m, a.clone())?.raw().clone());
     }
     let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(out));
     Ok(lean_calls::init::prelude::mk_node(
@@ -2457,4 +2567,1126 @@ pub fn throw_unknown_doc_elem_entry(
     kind: LString,
 ) -> R<Obj> {
     throw_unknown_doc_elem(m, env_entries, builtins, name, kind)
+}
+
+pub mod builtin;
+
+// ---------------------------------------------------------------------------------------------
+// The checks of documentation extensions and the generator of their wrappers (batch 3).
+
+names! {
+    ROLE_VIEW_NAME = "Lean.Doc.RoleView";
+    DIRECTIVE_VIEW_NAME = "Lean.Doc.DirectiveView";
+    CODE_BLOCK_VIEW_NAME = "Lean.Doc.CodeBlockView";
+    COMMAND_VIEW_NAME = "Lean.Doc.CommandView";
+    OPT_PARAM = "optParam";
+    MANY_NAME = "Lean.Doc.many";
+    FLAG_NAME = "Lean.Doc.flag";
+    DOC_M_NAME = "Lean.Doc.DocM";
+    ARRAY_NAME = "Array";
+    BOOL_NAME = "Bool";
+    UNIT_NAME = "Unit";
+    BOOL_TRUE_NAME = "Bool.true";
+    BOOL_FALSE_NAME = "Bool.false";
+    BIND_BIND = "Bind.bind";
+    STATE_T = "StateT";
+    LIFT_M = "liftM";
+    PARSER_ARG = "Lean.Doc.Parser.arg";
+    TAKE_POSITIONAL = "Lean.Doc.takePositional";
+    TAKE_NAMED = "Lean.Doc.takeNamed";
+    TAKE_MANY = "Lean.Doc.takeMany";
+    TAKE_FLAG = "Lean.Doc.takeFlag";
+    NO_MORE_ARGS = "Lean.Doc.noMoreArgs";
+    GET_ARGS = "getArgs";
+}
+
+/// `checkDocExtMeta decl kind`: in a module, the extension must be marked `meta`.
+pub fn check_doc_ext_meta(
+    core: &mut lean_types::monad::CoreM<'_>,
+    decl: Name,
+    kind: LString,
+) -> R<()> {
+    use lean_types::lean::environment::EnvironmentHeaderApi;
+    use slean_core::rt::CoreOps;
+    let env = core.env();
+    let header = lean_calls::lean::environment::header(&env);
+    if header.is_module()
+        && !lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl.clone())
+    {
+        let msg = m!(
+            "`",
+            lean_calls::lean::message::of_const_name(decl, false),
+            "` must be marked `meta` to be used as a docstring ",
+            msg::of_str(kind.as_str())
+        );
+        return lean_calls::lean::elab::doc_string::builtin::core_throw_error_check_name_exists(
+            core, msg,
+        )
+        .map(drop);
+    }
+    Ok(())
+}
+
+/// `throwError msg` at `MetaM`.
+fn meta_throw<T>(m: &mut lean_types::monad::MetaM<'_>, msg: MessageData) -> R<T> {
+    c::meta_throw_error_doc(m, msg).map(|_| unreachable!("throwError returns no value"))
+}
+
+/// The constant `declName` of the environment's constant map, if any.
+fn find_const(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+) -> Option<lean_types::lean::declaration::ConstantInfo> {
+    let consts = lean_calls::lean::environment::constants(env);
+    c::smap_find_q_at_exec(consts.as_obj(), decl_name)
+        .get()
+        .cloned()
+}
+
+/// `checkContentParamType declName expected`: the declaration's last parameter has type
+/// `expected`.
+pub fn check_content_param_type(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    expected: lean_types::lean::expr::Expr,
+) -> R<()> {
+    use slean_core::rt::CoreOps;
+    use slean_meta::basic::MetaOps;
+    let env = m.inner().env();
+    let Some(ci) = find_const(env, &decl_name) else {
+        let msg = m!(
+            "`",
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            "` not found"
+        );
+        return meta_throw(m, msg);
+    };
+    let ty = lean_calls::lean::declaration::r_type(&ci);
+    m.forall_telescope(ty, false, |m, args, _| {
+        let Some(fin) = args.len().checked_sub(1).and_then(|i| args.get(i)).cloned() else {
+            let msg = m!(
+                "Expected a content parameter on `",
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                "`"
+            );
+            return meta_throw(m, msg);
+        };
+        let fvar_id = lean_calls::lean::expr::fvar_id_bang(&fin);
+        let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id)?;
+        let ty = lean_calls::lean::local_context::r_type(&decl);
+        if !lean_calls::lean::meta::basic::is_expr_def_eq(m, ty.clone(), expected.clone())? {
+            let msg = m!(
+                "Expected type of last parameter to `",
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                "` to be `",
+                msg::of_expr(&expected),
+                "` but got `",
+                msg::of_expr(&ty),
+                "`"
+            );
+            return meta_throw(m, msg);
+        }
+        Ok(())
+    })
+}
+
+/// `checkSuggester declName contentType suggestionType`: the declaration takes one parameter of
+/// type `contentType` and returns `DocM (Array suggestionType)`; its name.
+pub fn check_suggester(
+    t: &mut TermM<'_>,
+    decl_name: Name,
+    content_type: lean_types::lean::expr::Expr,
+    suggestion_type: lean_types::lean::expr::Expr,
+) -> R<Name> {
+    use slean_core::rt::CoreOps;
+    let arr = lean_calls::lean::meta::app_builder::mk_app_m(
+        t.inner_mut(),
+        ARRAY_NAME.get().clone(),
+        LArray::from_vec(vec![suggestion_type]),
+    )?;
+    let ret_type = lean_calls::lean::meta::app_builder::mk_app_m(
+        t.inner_mut(),
+        DOC_M_NAME.get().clone(),
+        LArray::from_vec(vec![arr]),
+    )?;
+    let env = t.inner().inner().env();
+    let Some(ci) = find_const(env, &decl_name) else {
+        let msg = m!(
+            "`",
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            "` not found"
+        );
+        return term_throw(t, msg);
+    };
+    let ty = lean_calls::lean::declaration::r_type(&ci);
+    let dn = decl_name.clone();
+    term_forall_telescope(t, ty, move |t, args, ret| {
+        let decl_name = dn.clone();
+        if args.len() != 1 {
+            let msg = m!(
+                "Expected exactly one parameter to `",
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                "`"
+            );
+            return term_throw(t, msg);
+        }
+        if !lean_calls::lean::meta::basic::is_expr_def_eq(
+            t.inner_mut(),
+            ret.clone(),
+            ret_type.clone(),
+        )? {
+            let msg = m!(
+                "Expected return type of `",
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                "` to be `",
+                msg::of_expr(&ret_type),
+                "` but got `",
+                msg::of_expr(&ret),
+                "`"
+            );
+            return term_throw(t, msg);
+        }
+        Ok(Obj::boxed(0))
+    })?;
+    check_content_param_type(t.inner_mut(), decl_name.clone(), content_type)?;
+    Ok(decl_name)
+}
+
+/// `throwError msg` at `TermElabM`.
+fn term_throw<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
+    lean_calls::lean::doc_string::add::add_term_throw_error(t, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `forallTelescope type k` at `TermElabM`: the compiled specialization, with `k` as a closure.
+fn term_forall_telescope(
+    t: &mut TermM<'_>,
+    ty: lean_types::lean::expr::Expr,
+    k: impl Fn(
+        &mut TermM<'_>,
+        LArray<lean_types::lean::expr::Expr>,
+        lean_types::lean::expr::Expr,
+    ) -> R<Obj>
+    + 'static,
+) -> R<Obj> {
+    let clo = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        2,
+        move |t, args| {
+            let xs = LArray::<lean_types::lean::expr::Expr>::cast_ref(&args[0]).clone();
+            let b = lean_types::lean::expr::Expr::cast_ref(&args[1]).clone();
+            k(t, xs, b).map_err(|e| e.into_obj())
+        },
+    );
+    c::term_forall_telescope_gen_wrapper(t, ty, clo.into_obj(), false)
+}
+
+/// `elementViews`: the view of each kind of document element, with a description of the element.
+fn element_views() -> Vec<(Name, &'static str)> {
+    vec![
+        (ROLE_VIEW_NAME.get().clone(), "role"),
+        (DIRECTIVE_VIEW_NAME.get().clone(), "directive"),
+        (CODE_BLOCK_VIEW_NAME.get().clone(), "code block"),
+        (COMMAND_VIEW_NAME.get().clone(), "block-level command"),
+    ]
+}
+
+/// `mkLambdaFVars xs e` with the default options.
+fn lambda_fvars(
+    m: &mut lean_types::monad::MetaM<'_>,
+    xs: Vec<lean_types::lean::expr::Expr>,
+    e: lean_types::lean::expr::Expr,
+) -> R<lean_types::lean::expr::Expr> {
+    slean_meta::imports::mk_lambda_fvars(
+        m,
+        &LArray::from_vec(xs),
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit,
+    )
+}
+
+/// `genWrapper declName argType retType view?`: the `declName ++ getArgs` wrapper that reads the
+/// declaration's arguments (positional, named, `many`, `flag` and the element's view) from a
+/// document's argument syntax and then calls it; an existing wrapper is checked and reused.
+pub fn gen_wrapper(
+    t: &mut TermM<'_>,
+    decl_name: Name,
+    arg_type: LOption<lean_types::lean::expr::Expr>,
+    ret_type: lean_types::lean::expr::Expr,
+    view_q: LOption<Prod<lean_types::lean::expr::Expr, Name>>,
+) -> R<Name> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
+        DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
+    };
+    use lean_types::lean::elab::doc_string::{ArgSpec, ArgSpecApi, ArgSpecView};
+    use lean_types::lean::expr::{Expr, ExprApi};
+    use slean_core::rt::CoreOps;
+    use slean_meta::basic::MetaOps;
+    let env = t.inner().inner().env();
+    let Some(ci) = find_const(env, &decl_name) else {
+        let msg = m!(
+            "`",
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            "` not found"
+        );
+        return term_throw(t, msg);
+    };
+    let arg_spec = {
+        let (decl_name, arg_type, ret_type, view_q) = (
+            decl_name.clone(),
+            arg_type.clone(),
+            ret_type.clone(),
+            view_q.clone(),
+        );
+        let ty = lean_calls::lean::declaration::r_type(&ci);
+        term_forall_telescope(t, ty, move |t, args, ret| {
+            let ofc = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+            let mut arg_spec: Vec<ArgSpec> = Vec::new();
+            let params: Vec<Expr> = if arg_type.get().is_some() {
+                let n = args.len().saturating_sub(1);
+                args.iter().take(n).cloned().collect()
+            } else {
+                args.iter().cloned().collect()
+            };
+            for arg in params {
+                let fvar_id = lean_calls::lean::expr::fvar_id_bang(&arg);
+                let local_decl =
+                    lean_calls::lean::meta::basic::f_var_id_get_decl(t.inner_mut(), fvar_id)?;
+                let name = lean_calls::lean::local_context::user_name(&local_decl);
+                let arg_ty = lean_calls::lean::local_context::r_type(&local_decl);
+                let as_view = match view_q.get() {
+                    Some(p) => {
+                        let (view_ty, get) = (p.fst().clone(), p.snd().clone());
+                        let eq = lean_calls::lean::meta::basic::is_expr_def_eq(
+                            t.inner_mut(),
+                            arg_ty.clone(),
+                            view_ty.clone(),
+                        )?;
+                        if eq { Some((view_ty, get)) } else { None }
+                    }
+                    None => None,
+                };
+                let prev_view = arg_spec.iter().find_map(|s| match s.view() {
+                    ArgSpecView::View { name, .. } => Some(name.clone()),
+                    _ => None,
+                });
+                if let Some(prev) = prev_view {
+                    let msg = if as_view.is_some() {
+                        m!(
+                            "`",
+                            ofc(&decl_name),
+                            "` takes the view of the element twice, as `",
+                            msg::of_name(&prev),
+                            "` and as `",
+                            msg::of_name(&name),
+                            "`, but there can be at most one view."
+                        )
+                    } else {
+                        m!(
+                            "`",
+                            ofc(&decl_name),
+                            "` takes the argument `",
+                            msg::of_name(&name),
+                            "` after the view `",
+                            msg::of_name(&prev),
+                            "`. Arguments must precede a view."
+                        )
+                    };
+                    return term_throw(t, msg);
+                }
+                let mut other_view: Option<(Name, &str)> = None;
+                if as_view.is_none() {
+                    for (view_name, kind) in element_views() {
+                        let c0 = Expr::r#const(view_name.clone(), List::nil());
+                        if lean_calls::lean::meta::basic::is_expr_def_eq(
+                            t.inner_mut(),
+                            arg_ty.clone(),
+                            c0,
+                        )? {
+                            other_view = Some((view_name, kind));
+                        }
+                    }
+                }
+                if let Some((view_name, kind)) = other_view {
+                    let msg = match view_q.get() {
+                        Some(p) => m!(
+                            "`",
+                            ofc(&decl_name),
+                            "` takes `",
+                            msg::of_name(&name),
+                            " : ",
+                            ofc(&view_name),
+                            "`, which is the view of a ",
+                            msg::of_str(kind),
+                            ". Use `",
+                            msg::of_expr(p.fst()),
+                            "` instead."
+                        ),
+                        None => m!(
+                            "`",
+                            ofc(&decl_name),
+                            "` takes `",
+                            msg::of_name(&name),
+                            " : ",
+                            ofc(&view_name),
+                            "`, which is the view of a ",
+                            msg::of_str(kind),
+                            ". This extension has no view."
+                        ),
+                    };
+                    return term_throw(t, msg);
+                }
+                let arity = |n: &Name, k: usize| {
+                    lean_calls::lean::expr::is_app_of_arity_prime(&arg_ty, n, Nat::small(k))
+                };
+                if let Some((view_ty, get)) = as_view {
+                    arg_spec.push(ArgSpec::view_(name, view_ty, get));
+                } else if arity(OPT_PARAM.get(), 2) {
+                    let n2 = Nat::small(2);
+                    let ty0 = lean_calls::lean::expr::get_arg_bang(&arg_ty, &Nat::small(0), &n2);
+                    let def0 = lean_calls::lean::expr::get_arg_bang(&arg_ty, &Nat::small(1), &n2);
+                    arg_spec.push(ArgSpec::named(name, ty0, def0));
+                } else if arity(MANY_NAME.get(), 1) {
+                    let ty0 = lean_calls::lean::expr::get_arg_bang_prime(
+                        &arg_ty,
+                        &Nat::small(0),
+                        &Nat::small(1),
+                    );
+                    arg_spec.push(ArgSpec::many(name, ty0));
+                } else if arity(FLAG_NAME.get(), 1) {
+                    let d = lean_calls::lean::expr::get_arg_bang_prime(
+                        &arg_ty,
+                        &Nat::small(0),
+                        &Nat::small(1),
+                    );
+                    let e = lean_calls::lean::meta::basic::whnf(t.inner_mut(), d)?;
+                    // `match_expr e with | true | false`.
+                    let e2 = lean_calls::lean::meta::basic::instantiate_m_vars_if_m_var_app(
+                        t.inner_mut(),
+                        e.clone(),
+                    )?;
+                    let e2 = lean_calls::lean::expr::cleanup_annotations(e2);
+                    if lean_calls::lean::expr::is_const_of(&e2, BOOL_TRUE_NAME.get()) {
+                        arg_spec.push(ArgSpec::flag(name, true));
+                    } else if lean_calls::lean::expr::is_const_of(&e2, BOOL_FALSE_NAME.get()) {
+                        arg_spec.push(ArgSpec::flag(name, false));
+                    } else {
+                        let msg = m!(
+                            "Couldn't determine default flag value from ",
+                            msg::of_expr(&e)
+                        );
+                        return term_throw(t, msg);
+                    }
+                } else {
+                    arg_spec.push(ArgSpec::positional(name, arg_ty));
+                }
+            }
+            let expected = lean_calls::lean::meta::app_builder::mk_app_m(
+                t.inner_mut(),
+                DOC_M_NAME.get().clone(),
+                LArray::from_vec(vec![ret_type.clone()]),
+            )?;
+            if !lean_calls::lean::meta::basic::is_expr_def_eq(
+                t.inner_mut(),
+                ret.clone(),
+                expected.clone(),
+            )? {
+                let msg = m!(
+                    "Expected return type of `",
+                    ofc(&decl_name),
+                    "` to be `",
+                    msg::of_expr(&expected),
+                    "` but got `",
+                    msg::of_expr(&ret),
+                    "`"
+                );
+                return term_throw(t, msg);
+            }
+            Ok(LArray::from_vec(arg_spec).into_obj())
+        })?
+    };
+    let arg_spec: Vec<ArgSpec> = LArray::<ArgSpec>::from_obj(arg_spec)
+        .iter()
+        .cloned()
+        .collect();
+    let parser = match arg_type.get() {
+        Some(at) => {
+            check_content_param_type(t.inner_mut(), decl_name.clone(), at.clone())?;
+            let bn = c::term_mk_fresh_binder_name_gen_wrapper(t)?;
+            let dn = decl_name.clone();
+            t.inner_mut().with_local_decl(
+                bn,
+                lean_types::lean::expr::BinderInfo::Default,
+                at.clone(),
+                |m, i| {
+                    let body =
+                        gen_wrapper_build(m, &dn, 0, &arg_spec, Vec::new(), Some(i.clone()))?;
+                    lambda_fvars(m, vec![i], body)
+                },
+            )?
+        }
+        None => gen_wrapper_build(t.inner_mut(), &decl_name, 0, &arg_spec, Vec::new(), None)?,
+    };
+    let parser_ty = lean_calls::lean::meta::basic::infer_type(t.inner_mut(), parser.clone())?;
+    let name = name_append(&decl_name, GET_ARGS.get());
+    let env = t.inner().inner().env();
+    match lean_calls::lean::environment::environment_find_q_(env, name.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(existing) => {
+            let ty_eq = lean_calls::lean::meta::basic::is_expr_def_eq(
+                t.inner_mut(),
+                lean_calls::lean::declaration::r_type(&existing),
+                parser_ty,
+            )?;
+            let val_eq = match lean_calls::lean::declaration::value_q(existing, false)
+                .get()
+                .cloned()
+            {
+                Some(v) => lean_calls::lean::meta::basic::is_expr_def_eq(t.inner_mut(), v, parser)?,
+                None => false,
+            };
+            if !(ty_eq && val_eq) {
+                let msg = m!(
+                    "`",
+                    lean_calls::lean::message::of_const_name(name.clone(), false),
+                    "` is not the wrapper for `",
+                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    "`"
+                );
+                return term_throw(t, msg);
+            }
+        }
+        None => {
+            let env = t.inner().inner().env();
+            let is_meta =
+                lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl_name.clone());
+            let val = DefinitionVal::mk(
+                ConstantVal::mk(name.clone(), List::nil(), parser_ty),
+                parser,
+                ReducibilityHints::regular(0),
+                DefinitionSafety::Safe,
+                List::from_vec(vec![name.clone()]),
+            );
+            lean_calls::lean::add_decl::add_and_compile(
+                t.inner_mut().inner_mut(),
+                Declaration::defn_decl(val),
+                true,
+                is_meta,
+            )?;
+            let env = t.inner().inner().env();
+            let doc = slean_parser::safe::doc_extension::rest::find_internal_doc_string_q(
+                env,
+                decl_name.clone(),
+                true,
+            );
+            let doc = match doc {
+                Ok(d) => d,
+                Err(e) => {
+                    use lean_types::lean::exception::ExceptionApi;
+                    let r = t.inner().inner().ctx().r#ref().clone();
+                    let s = lean_calls::init::system::io_error::to_string(e);
+                    return Err(Exception::error(r, msg::of_text_string(s)));
+                }
+            };
+            if doc.get().is_some() {
+                c::term_add_inherited_doc_string_gen_wrapper(t, name.clone(), decl_name.clone())?;
+            }
+        }
+    }
+    Ok(name)
+}
+
+/// `genWrapper.build i argSpec args body`: the wrapper's body from the `i`th argument on.
+pub fn gen_wrapper_build(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: &Name,
+    i: usize,
+    arg_spec: &[lean_types::lean::elab::doc_string::ArgSpec],
+    args: Vec<lean_types::lean::expr::Expr>,
+    body: Option<lean_types::lean::expr::Expr>,
+) -> R<lean_types::lean::expr::Expr> {
+    use lean_types::lean::elab::doc_string::ArgSpecView;
+    use lean_types::lean::expr::{BinderInfo, Expr, ExprApi};
+    use slean_meta::basic::MetaOps;
+    let app_m = |m: &mut lean_types::monad::MetaM<'_>, n: &Name, xs: Vec<Expr>| {
+        lean_calls::lean::meta::app_builder::mk_app_m(m, n.clone(), LArray::from_vec(xs))
+    };
+    let app_opt_m = |m: &mut lean_types::monad::MetaM<'_>, n: &Name, xs: Vec<Option<Expr>>| {
+        let xs = xs.into_iter().map(LOption::from_option).collect();
+        lean_calls::lean::meta::app_builder::mk_app_opt_m(m, n.clone(), LArray::from_vec(xs))
+    };
+    let to_expr_name = |n: &Name| lean_calls::lean::to_expr::name_to_expr_aux(n.clone());
+    if i < arg_spec.len() {
+        let (arg, name, ty) = match arg_spec[i].view() {
+            ArgSpecView::Positional { name, r#type } => {
+                let a = app_opt_m(
+                    m,
+                    TAKE_POSITIONAL.get(),
+                    vec![Some(r#type.clone()), None, Some(to_expr_name(name))],
+                )?;
+                (a, name.clone(), r#type.clone())
+            }
+            ArgSpecView::Named {
+                name,
+                r#type,
+                default,
+            } => {
+                let xs = vec![
+                    Some(r#type.clone()),
+                    None,
+                    Some(to_expr_name(name)),
+                    Some(default.clone()),
+                ];
+                let a = app_opt_m(m, TAKE_NAMED.get(), xs)?;
+                (a, name.clone(), r#type.clone())
+            }
+            ArgSpecView::Many { name, r#type } => {
+                let a = app_opt_m(
+                    m,
+                    TAKE_MANY.get(),
+                    vec![Some(r#type.clone()), None, Some(to_expr_name(name))],
+                )?;
+                let arr = app_m(m, ARRAY_NAME.get(), vec![r#type.clone()])?;
+                (a, name.clone(), arr)
+            }
+            ArgSpecView::Flag { name, default } => {
+                let d = Expr::r#const(
+                    if default {
+                        BOOL_TRUE_NAME.get()
+                    } else {
+                        BOOL_FALSE_NAME.get()
+                    }
+                    .clone(),
+                    List::nil(),
+                );
+                let a = app_m(m, TAKE_FLAG.get(), vec![to_expr_name(name), d])?;
+                (
+                    a,
+                    name.clone(),
+                    Expr::r#const(BOOL_NAME.get().clone(), List::nil()),
+                )
+            }
+            ArgSpecView::View { name, r#type, get } => (
+                Expr::r#const(get.clone(), List::nil()),
+                name.clone(),
+                r#type.clone(),
+            ),
+            ArgSpecView::_Phantom(..) => unreachable!(),
+        };
+        let k = m.with_local_decl(name, BinderInfo::Default, ty, |m, v| {
+            let mut args2 = args.clone();
+            args2.push(v.clone());
+            let inner = gen_wrapper_build(m, decl_name, i + 1, arg_spec, args2, body.clone())?;
+            lambda_fvars(m, vec![v], inner)
+        })?;
+        app_m(m, BIND_BIND.get(), vec![arg, k])
+    } else {
+        let last = app_m(m, NO_MORE_ARGS.get(), Vec::new())?;
+        let arr = app_m(
+            m,
+            ARRAY_NAME.get(),
+            vec![t_syntax_of_cat(PARSER_ARG.get().clone())],
+        )?;
+        let doc_m = app_m(m, DOC_M_NAME.get(), Vec::new())?;
+        let st = app_m(m, STATE_T.get(), vec![arr, doc_m])?;
+        let bn = c::meta_mk_fresh_binder_name_build(m)?;
+        let unit = Expr::r#const(UNIT_NAME.get().clone(), List::nil());
+        let k = m.with_local_decl(bn, BinderInfo::Default, unit, |m, u| {
+            let mut all = args.clone();
+            if let Some(b) = &body {
+                all.push(b.clone());
+            }
+            let call = app_m(m, decl_name, all)?;
+            let lifted = app_opt_m(
+                m,
+                LIFT_M.get(),
+                vec![None, Some(st.clone()), None, None, Some(call)],
+            )?;
+            lambda_fvars(m, vec![u], lifted)
+        })?;
+        app_m(m, BIND_BIND.get(), vec![last, k])
+    }
+}
+
+/// `genWrapper.build declName i argSpec args body`, with abi-gen's signature.
+pub fn gen_wrapper_build_entry(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    i: Nat,
+    arg_spec: LArray<lean_types::lean::elab::doc_string::ArgSpec>,
+    args: LArray<lean_types::lean::expr::Expr>,
+    body: LOption<lean_types::lean::expr::Expr>,
+) -> R<lean_types::lean::expr::Expr> {
+    let specs: Vec<_> = arg_spec.iter().cloned().collect();
+    let i = i.to_small().map(|n| n as usize).unwrap_or(usize::MAX);
+    gen_wrapper_build(
+        m,
+        &decl_name,
+        i,
+        &specs,
+        args.iter().cloned().collect(),
+        body.get().cloned(),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// The `FromDocArg` instances' `fromDocArg` bodies (batch 3).
+
+/// `throwErrorAt ref msg` at `TermElabM`.
+fn term_throw_at<T>(t: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
+    c::term_throw_error_at(t, r, msg).map(|_| unreachable!("throwErrorAt returns no value"))
+}
+
+/// `instFromDocArgIdent`'s `fromDocArg`.
+pub fn from_doc_arg_ident(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<TSyntax> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Ident { val } => Ok(val.clone()),
+        _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a string")),
+    }
+}
+
+/// `instFromDocArgString`'s `fromDocArg`.
+pub fn from_doc_arg_string(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<LString> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Str { val } => Ok(lean_calls::init::meta::defs::get_string(val)),
+        _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a string")),
+    }
+}
+
+/// `instFromDocArgStrLit`'s `fromDocArg`.
+pub fn from_doc_arg_str_lit(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<TSyntax> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Str { val } => Ok(val.clone()),
+        _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a string")),
+    }
+}
+
+/// `instFromDocArgNat`'s `fromDocArg`.
+pub fn from_doc_arg_nat(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<Nat> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Num { val } => Ok(lean_calls::init::meta::defs::get_nat(val)),
+        _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a number")),
+    }
+}
+
+/// `instFromDocArgNumLit`'s `fromDocArg`.
+pub fn from_doc_arg_num_lit(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<TSyntax> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Num { val } => Ok(val.clone()),
+        _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a number")),
+    }
+}
+
+names! {
+    TRUE_CONST = "Bool.true";
+    FALSE_CONST = "Bool.false";
+    SEV_INFORMATION_CONST = "Lean.MessageSeverity.information";
+    SEV_WARNING_CONST = "Lean.MessageSeverity.warning";
+    SEV_ERROR_CONST = "Lean.MessageSeverity.error";
+}
+
+/// `realizeGlobalConstNoOverloadWithInfo x` at `TermElabM`.
+fn realize_with_info(t: &mut TermM<'_>, x: &TSyntax) -> R<Name> {
+    lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+        t.inner_mut().inner_mut(),
+        x.raw().clone(),
+        LOption::none(),
+    )
+}
+
+/// `instFromDocArgDataValue`'s `fromDocArg`: a number, a string, or `true`/`false`.
+pub fn from_doc_arg_data_value(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<lean_types::lean::data::kv_map::DataValue> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Num { val } => Ok(DataValue::of_nat(lean_calls::init::meta::defs::get_nat(
+            val,
+        ))),
+        DocArgView::Ident { val: x } => {
+            let y = realize_with_info(t, x)?;
+            if y == *TRUE_CONST.get() {
+                Ok(DataValue::of_bool(true))
+            } else if y == *FALSE_CONST.get() {
+                Ok(DataValue::of_bool(false))
+            } else {
+                let mut bools = Vec::new();
+                for n in [TRUE_CONST.get(), FALSE_CONST.get()] {
+                    bools.push(c::term_unresolve_name_global_avoiding_locals(
+                        t,
+                        n.clone(),
+                        false,
+                    )?);
+                }
+                let suggs = bools
+                    .iter()
+                    .map(|b| hint_suggestion(name_to_string(b)))
+                    .collect();
+                let h = message_hint(
+                    t,
+                    msg::of_str("Use a Boolean:"),
+                    suggs,
+                    Some(x.raw().clone()),
+                )?;
+                term_throw_at(t, x.raw(), m!("Expected a string, number, or Boolean.", h))
+            }
+        }
+        DocArgView::Str { val } => Ok(DataValue::of_string(
+            lean_calls::init::meta::defs::get_string(val),
+        )),
+        DocArgView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `instFromDocArgBool`'s `fromDocArg`: `true` or `false`.
+pub fn from_doc_arg_bool(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<bool> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Ident { val: x } => {
+            let x2 = realize_with_info(t, x)?;
+            if x2 == *TRUE_CONST.get() {
+                Ok(true)
+            } else if x2 == *FALSE_CONST.get() {
+                Ok(false)
+            } else {
+                let ofc = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+                let msg = m!(
+                    "Expected ",
+                    ofc(TRUE_CONST.get()),
+                    " or ",
+                    ofc(FALSE_CONST.get()),
+                    " but got ",
+                    ofc(&x2)
+                );
+                term_throw_at(t, x.raw(), msg)
+            }
+        }
+        _ => term_throw_at(t, &doc_arg_syntax(&v), msg::of_str("Expected a Boolean")),
+    }
+}
+
+/// `instFromDocArgMessageSeverity`'s `fromDocArg`: `information`, `warning` or `error`.
+pub fn from_doc_arg_message_severity(
+    t: &mut TermM<'_>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<u8> {
+    use lean_types::lean::elab::doc_string::DocArgView;
+    match v.view() {
+        DocArgView::Ident { val: x } => {
+            let x = x.clone();
+            let x2 = lean_obj::except::try_catch(
+                t,
+                |t| realize_with_info(t, &x),
+                |t, e: Exception| {
+                    let h = severity_hint(t, x.raw().clone())?;
+                    let msg = m!(lean_calls::lean::exception::to_message_data(e), h);
+                    term_throw_at(t, x.raw(), msg)
+                },
+            )?;
+            if x2 == *SEV_ERROR_CONST.get() {
+                Ok(2)
+            } else if x2 == *SEV_WARNING_CONST.get() {
+                Ok(1)
+            } else if x2 == *SEV_INFORMATION_CONST.get() {
+                Ok(0)
+            } else {
+                let expected = [
+                    SEV_INFORMATION_CONST.get(),
+                    SEV_WARNING_CONST.get(),
+                    SEV_ERROR_CONST.get(),
+                ]
+                .iter()
+                .map(|n| lean_calls::lean::message::of_const_name((*n).clone(), false))
+                .collect();
+                let list = lean_calls::lean::message::or_list(List::from_vec(expected));
+                let got = lean_calls::lean::message::of_const_name(x2, false);
+                let h = severity_hint(t, x.raw().clone())?;
+                term_throw_at(t, x.raw(), m!("Expected ", list, " but got ", got, h))
+            }
+        }
+        _ => {
+            let s = doc_arg_syntax(&v);
+            let h = severity_hint(t, s.clone())?;
+            term_throw_at(t, &s, m!("Expected a message severity", h))
+        }
+    }
+}
+
+/// `instFromDocArgOption`'s `fromDocArg`: `some` of the inner instance's value.
+pub fn from_doc_arg_option(
+    t: &mut TermM<'_>,
+    inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<LOption<Obj>> {
+    let a = {
+        use lean_types::lean::elab::doc_string::FromDocArgApi;
+        lean_obj::closure::Closure::cast_ref(inst.from_doc_arg())
+    }
+    .call(t, vec![v.into_obj()])
+    .map_err(Exception::from_obj)?;
+    Ok(LOption::some(a))
+}
+
+/// `instFromDocArgWithSyntax`'s `fromDocArg`: the inner instance's value with the argument's
+/// syntax.
+pub fn from_doc_arg_with_syntax(
+    t: &mut TermM<'_>,
+    inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
+    v: lean_types::lean::elab::doc_string::DocArg,
+) -> R<lean_types::lean::elab::doc_string::WithSyntax<Obj>> {
+    use lean_types::lean::elab::doc_string::{WithSyntax, WithSyntaxApi};
+    let stx = doc_arg_syntax(&v);
+    let a = {
+        use lean_types::lean::elab::doc_string::FromDocArgApi;
+        lean_obj::closure::Closure::cast_ref(inst.from_doc_arg())
+    }
+    .call(t, vec![v.into_obj()])
+    .map_err(Exception::from_obj)?;
+    Ok(WithSyntax::mk(a, stx))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading a documentation extension's arguments (`StateT (Array arg) DocM`, the state an explicit
+// argument and the result paired with the new state).
+
+type Args = LArray<TSyntax>;
+
+/// `args[:i] ++ args[i+1:]`.
+fn remove_arg(args: &Args, i: usize) -> Args {
+    LArray::from_vec(
+        args.iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, a)| a.clone())
+            .collect(),
+    )
+}
+
+/// `FromDocArg.fromDocArg v` lifted into `DocM`.
+fn from_doc_arg(
+    m: &mut DocM<'_>,
+    inst: &lean_types::lean::elab::doc_string::FromDocArg<Obj>,
+    v: Obj,
+) -> R<Obj> {
+    use lean_types::lean::elab::doc_string::FromDocArgApi;
+    let f = inst.from_doc_arg().clone();
+    lift(m, |t| {
+        lean_obj::closure::Closure::cast_ref(&f)
+            .call(t, vec![v])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `takePositional name`: the first positional argument, removed from the arguments.
+pub fn take_positional(
+    m: &mut DocM<'_>,
+    inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
+    name: Name,
+    args: Args,
+) -> R<Prod<Obj, Args>> {
+    use lean_types::lean::doc_string::view::ArgViewView;
+    for i in 0..args.len() {
+        let a = args.get(i).unwrap();
+        let Some(view) = slean_parser::safe::view::arg_view_of(a.raw()) else {
+            continue;
+        };
+        if let ArgViewView::Anon { val, .. } = view.view() {
+            let rest = remove_arg(&args, i);
+            let v = {
+                let val = val.clone();
+                lift(m, |t| doc_arg_of_syntax(t, val))?
+            };
+            let r = from_doc_arg(m, &inst, v.into_obj())?;
+            return Ok(Prod::new(r, rest));
+        }
+    }
+    throw_error(
+        m,
+        m!("Missing positional argument `", msg::of_name(&name), "`"),
+    )
+}
+
+/// `takeNamed name default`: the named argument `name`, removed from the arguments, or `default`.
+pub fn take_named(
+    m: &mut DocM<'_>,
+    inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
+    name: &Name,
+    default: Obj,
+    args: Args,
+) -> R<Prod<Obj, Args>> {
+    let name = lean_calls::init::prelude::erase_macro_scopes(name);
+    for i in 0..args.len() {
+        let a = args.get(i).unwrap().clone();
+        if let Some(p) = as_named(a).get() {
+            let (x, v) = (p.fst().clone(), p.snd().clone());
+            let xid = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(x.raw()),
+            );
+            if xid == name {
+                let rest = remove_arg(&args, i);
+                let d = lift(m, |t| doc_arg_of_syntax(t, v))?;
+                let r = from_doc_arg(m, &inst, d.into_obj())?;
+                return Ok(Prod::new(r, rest));
+            }
+        }
+    }
+    Ok(Prod::new(default, args))
+}
+
+/// `takeMany name`: every named argument `name`, removed from the arguments.
+pub fn take_many(
+    m: &mut DocM<'_>,
+    inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
+    name: &Name,
+    args: Args,
+) -> R<Prod<LArray<Obj>, Args>> {
+    let name = lean_calls::init::prelude::erase_macro_scopes(name);
+    let mut this_arg = Vec::new();
+    let mut others = Vec::new();
+    for a in args.iter() {
+        if let Some(p) = as_named(a.clone()).get() {
+            let (x, v) = (p.fst().clone(), p.snd().clone());
+            let xid = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(x.raw()),
+            );
+            if xid == name {
+                let d = lift(m, |t| doc_arg_of_syntax(t, v))?;
+                this_arg.push(d);
+                continue;
+            }
+        }
+        others.push(a.clone());
+    }
+    let mut out = Vec::with_capacity(this_arg.len());
+    for d in this_arg {
+        out.push(from_doc_arg(m, &inst, d.into_obj())?);
+    }
+    Ok(Prod::new(LArray::from_vec(out), LArray::from_vec(others)))
+}
+
+/// `takeFlag name default`: the flag `name`, removed from the arguments, or `default`.
+pub fn take_flag(
+    _m: &mut DocM<'_>,
+    name: &Name,
+    default: bool,
+    args: Args,
+) -> R<Prod<lean_types::Boxed<bool>, Args>> {
+    use lean_types::containers::BoxedApi;
+    let name = lean_calls::init::prelude::erase_macro_scopes(name);
+    for i in 0..args.len() {
+        let a = args.get(i).unwrap().clone();
+        if let Some(p) = take_flag_as_flag(a).get() {
+            let (x, v) = (p.fst().clone(), p.snd().get());
+            let xid = lean_calls::init::prelude::erase_macro_scopes(
+                &lean_calls::init::prelude::get_id(x.raw()),
+            );
+            if xid == name {
+                return Ok(Prod::new(lean_types::Boxed::new(v), remove_arg(&args, i)));
+            }
+        }
+    }
+    Ok(Prod::new(lean_types::Boxed::new(default), args))
+}
+
+/// `noMoreArgs`: an error at each remaining argument.
+pub fn no_more_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Obj, Args>> {
+    use lean_types::lean::doc_string::view::ArgViewView;
+    for a in args.iter() {
+        let view = slean_parser::safe::view::arg_view_of(a.raw());
+        let msg = match view.as_ref().map(|v| v.view()) {
+            Some(ArgViewView::Flag { name, .. }) => m!(
+                "Unexpected flag `",
+                msg::of_name(&lean_calls::init::prelude::get_id(name.raw())),
+                "`"
+            ),
+            Some(ArgViewView::Named { name, .. }) => m!(
+                "Unexpected named argument `",
+                msg::of_name(&lean_calls::init::prelude::get_id(name.raw())),
+                "`"
+            ),
+            Some(ArgViewView::Anon { .. }) => msg::of_str("Unexpected positional argument"),
+            _ => msg::of_str("Unexpected argument"),
+        };
+        log_error_at(m, a.raw(), msg)?;
+    }
+    Ok(Prod::new(Obj::boxed(0), args))
+}
+
+/// `roleView`: the view of the role being elaborated (the reference).
+pub fn role_view(
+    m: &mut DocM<'_>,
+    args: Args,
+) -> R<Prod<lean_types::lean::doc_string::view::RoleView, Args>> {
+    let r = get_ref(m);
+    match slean_parser::safe::view::role_view_of(&r) {
+        Some(v) => Ok(Prod::new(v, args)),
+        None => throw_error(m, msg::of_str("Expected a role")),
+    }
+}
+
+/// `directiveView`: the view of the directive being elaborated (the reference).
+pub fn directive_view(
+    m: &mut DocM<'_>,
+    args: Args,
+) -> R<Prod<lean_types::lean::doc_string::view::DirectiveView, Args>> {
+    let r = get_ref(m);
+    match slean_parser::safe::view::directive_view_of(&r) {
+        Some(v) => Ok(Prod::new(v, args)),
+        None => throw_error(m, msg::of_str("Expected a directive")),
+    }
+}
+
+/// `codeBlockView`: the view of the code block being elaborated (the reference).
+pub fn code_block_view(
+    m: &mut DocM<'_>,
+    args: Args,
+) -> R<Prod<lean_types::lean::doc_string::view::CodeBlockView, Args>> {
+    let r = get_ref(m);
+    match slean_parser::safe::view::code_block_view_of(&r) {
+        Some(v) => Ok(Prod::new(v, args)),
+        None => throw_error(m, msg::of_str("Expected a code block")),
+    }
+}
+
+/// `commandView`: the view of the block-level command being elaborated (the reference).
+pub fn command_view(
+    m: &mut DocM<'_>,
+    args: Args,
+) -> R<Prod<lean_types::lean::doc_string::view::CommandView, Args>> {
+    let r = get_ref(m);
+    match slean_parser::safe::view::command_view_of(&r) {
+        Some(v) => Ok(Prod::new(v, args)),
+        None => throw_error(m, msg::of_str("Expected a block-level command")),
+    }
 }

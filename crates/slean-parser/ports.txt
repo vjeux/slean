@@ -620,3 +620,25 @@ Lean.Parser.withSetOptionValue = safe::extension::wrap_entries::with_set_option_
 Lean.Parser.parserOfStack = safe::extension::wrap_entries::parser_of_stack
 Lean.Parser.addToken = safe::extension::token_entries::add_token
 Lean.Parser.registerParserCategory = safe::extension::token_entries::register_parser_category
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): _private.Lean.Parser.Extension.0.Lean.Parser.addBuiltinParserCategory = safe::extension::builtin_entries::add_builtin_parser_category
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): _private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial = safe::extension::builtin_entries::parser_extension_mk_initial
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): _private.Lean.Parser.Extension.0.Lean.Parser.updateBuiltinTokens = safe::extension::builtin_entries::update_builtin_tokens
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): Lean.Parser.addBuiltinParser = safe::extension::builtin_entries::add_builtin_parser
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): Lean.Parser.addBuiltinLeadingParser = safe::extension::builtin_entries::add_builtin_leading_parser
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): Lean.Parser.addBuiltinTrailingParser = safe::extension::builtin_entries::add_builtin_trailing_parser
+# pending (Mathlib regression: "aliases can only be registered during initialization" at import, kernel-perf canary 9 of 84, Dec 9): Lean.Parser.runParserAttributeHooks = safe::extension::builtin_entries::run_parser_attribute_hooks
+# DocString.Extension's rest (docstring track): builtin docstrings, findInternalDocString?, the
+# snippets' blocks and parts and the assembly of Verso module docs.
+Lean.addBuiltinDocString = safe::doc_extension::rest::add_builtin_doc_string
+Lean.removeBuiltinDocString = safe::doc_extension::rest::remove_builtin_doc_string
+Lean.getBuiltinVersoDocStrings = safe::doc_extension::rest::get_builtin_verso_doc_strings
+Lean.findInternalDocString? = safe::doc_extension::rest::find_internal_doc_string_q
+Lean.VersoModuleDocs.Snippet.addBlock = safe::doc_extension::rest::snippet_add_block
+Lean.VersoModuleDocs.Snippet.addPart = safe::doc_extension::rest::snippet_add_part
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.level = safe::doc_extension::rest::doc_context_level
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.close = safe::doc_extension::rest::doc_context_close
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.closeAll = safe::doc_extension::rest::doc_context_close_all
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart = safe::doc_extension::rest::doc_context_add_part
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addBlocks = safe::doc_extension::rest::doc_context_add_blocks
+_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addSnippet = safe::doc_extension::rest::doc_context_add_snippet
+Lean.VersoModuleDocs.assemble = safe::doc_extension::rest::assemble

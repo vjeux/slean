@@ -841,3 +841,4 @@ Lean.Util.Diff
 Lean.Parser.Tactic.Doc
 Lean.Elab.Tactic.Doc
 Lean.Data.EditDistance
+Lean.Util.FoldConsts

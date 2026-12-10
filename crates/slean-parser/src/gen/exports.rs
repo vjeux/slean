@@ -39,16 +39,10 @@ lean_obj::export! {
         l_Lean_ElabInline_custom_elim___redArg(O, O) -> O; // Lean.ElabInline.custom.elim._redArg def (Object, TObject) : TObject
         l_Lean_ElabInline_deferred_elim(O, O, O, O) -> O; // Lean.ElabInline.deferred.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_ElabInline_deferred_elim___redArg(O, O) -> O; // Lean.ElabInline.deferred.elim._redArg def (Object, TObject) : TObject
-        l_Lean_VersoModuleDocs_Snippet_addBlock(O, O) -> O; // Lean.VersoModuleDocs.Snippet.addBlock def (Object, Object) : Object
-        l_Lean_VersoModuleDocs_Snippet_addPart(O, O, O, O) -> O; // Lean.VersoModuleDocs.Snippet.addPart def (Object, TObject, Object, Object) : Object
         l_Lean_VersoModuleDocs_add_x21(O, O) -> O; // Lean.VersoModuleDocs.add! def (Object, Object) : Object
-        l_Lean_VersoModuleDocs_assemble(O) -> O; // Lean.VersoModuleDocs.assemble def (@& Object) : Object
-        l_Lean_VersoModuleDocs_assemble___boxed(O) -> O; // Lean.VersoModuleDocs.assemble (boxed)
         l_Lean_VersoModuleDocs_instReprSnippet_repr(O, O) -> O; // Lean.VersoModuleDocs.instReprSnippet.repr def (Object, @& TObject) : TObject
         l_Lean_VersoModuleDocs_instReprSnippet_repr___boxed(O, O) -> O; // Lean.VersoModuleDocs.instReprSnippet.repr (boxed)
         l_Lean_VersoModuleDocs_instReprSnippet_repr___redArg(O) -> O; // Lean.VersoModuleDocs.instReprSnippet.repr._redArg def (Object) : TObject
-        l_Lean_addBuiltinDocString(O, O) -> O; // Lean.addBuiltinDocString def (TObject, Object, Void) : Object
-        l_Lean_addBuiltinDocString___boxed(O, O, O) -> O; // Lean.addBuiltinDocString (boxed)
         l_Lean_addDocStringCore(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject, Object) : TObject
         l_Lean_addDocStringCore___boxed(O, O, O, O, O, O, O) -> O; // Lean.addDocStringCore (boxed)
         l_Lean_addDocStringCore___redArg(O, O, O, O, O) -> O; // Lean.addDocStringCore._redArg def (Object, Object, Object, TObject, Object) : TObject
@@ -59,10 +53,6 @@ lean_obj::export! {
         l_Lean_addInheritedDocString___redArg(O, O, O, O, O, O) -> O; // Lean.addInheritedDocString._redArg def (Object, Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_addMainModuleDoc(O, O) -> O; // Lean.addMainModuleDoc def (Object, Object) : Object
         l_Lean_addVersoModuleDocSnippet(O, O) -> O; // Lean.addVersoModuleDocSnippet def (Object, Object) : Object
-        l_Lean_findInternalDocString_x3f(O, O, u8) -> O; // Lean.findInternalDocString? def (Object, TObject, UInt8, Void) : Object
-        l_Lean_findInternalDocString_x3f___boxed(O, O, O, O) -> O; // Lean.findInternalDocString? (boxed)
-        l_Lean_getBuiltinVersoDocStrings() -> O; // Lean.getBuiltinVersoDocStrings def (Void) : Object
-        l_Lean_getBuiltinVersoDocStrings___boxed(O) -> O; // Lean.getBuiltinVersoDocStrings (boxed)
         l_Lean_getDocStringText(O, O, O, O) -> O; // Lean.getDocStringText def (Erased, Object, Object, TObject) : TObject
         l_Lean_getDocStringText___redArg(O, O, O) -> O; // Lean.getDocStringText._redArg def (Object, Object, TObject) : TObject
         l_Lean_getMainModuleDoc(O) -> O; // Lean.getMainModuleDoc def (Object) : Object
@@ -72,8 +62,6 @@ lean_obj::export! {
         l_Lean_getVersoModuleDoc_x3f(O, O) -> O; // Lean.getVersoModuleDoc? def (@& Object, @& TObject) : TObject
         l_Lean_getVersoModuleDoc_x3f___boxed(O, O) -> O; // Lean.getVersoModuleDoc? (boxed)
         l_Lean_getVersoModuleDocs(O) -> O; // Lean.getVersoModuleDocs def (Object) : Object
-        l_Lean_removeBuiltinDocString(O) -> O; // Lean.removeBuiltinDocString def (@& TObject, Void) : Object
-        l_Lean_removeBuiltinDocString___boxed(O, O) -> O; // Lean.removeBuiltinDocString (boxed)
         l_Lean_removeDocStringCore(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject) : TObject
         l_Lean_removeDocStringCore___boxed(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore (boxed)
         l_Lean_removeDocStringCore___redArg(O, O, O, O) -> O; // Lean.removeDocStringCore._redArg def (Object, Object, Object, TObject) : TObject
@@ -109,6 +97,53 @@ lean_obj::export! {
     }
     port "Lean.VersoModuleDocs.add" = crate::safe::doc_extension::entries::add {
         fn l_Lean_VersoModuleDocs_add(x0: lean_types::lean::doc_string::extension::VersoModuleDocs, x1: lean_types::lean::doc_string::extension::Snippet) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::VersoModuleDocs>;
+    }
+    port "Lean.addBuiltinDocString" = crate::safe::doc_extension::rest::add_builtin_doc_string {
+        fn l_Lean_addBuiltinDocString(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: void) -> eio ();
+        boxed l_Lean_addBuiltinDocString___boxed;
+    }
+    port "Lean.removeBuiltinDocString" = crate::safe::doc_extension::rest::remove_builtin_doc_string {
+        fn l_Lean_removeBuiltinDocString(x0: &lean_types::init::prelude::Name, x1: void) -> eio ();
+        boxed l_Lean_removeBuiltinDocString___boxed;
+    }
+    port "Lean.getBuiltinVersoDocStrings" = crate::safe::doc_extension::rest::get_builtin_verso_doc_strings {
+        fn l_Lean_getBuiltinVersoDocStrings(x0: void) -> eio lean_obj::Obj;
+        boxed l_Lean_getBuiltinVersoDocStrings___boxed;
+    }
+    port "Lean.findInternalDocString?" = crate::safe::doc_extension::rest::find_internal_doc_string_q {
+        fn l_Lean_findInternalDocString_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool, x3: void) -> eio lean_types::Option<lean_types::init::core::Sum<lean_obj::LString, lean_types::lean::doc_string::extension::VersoDocString>>;
+        boxed l_Lean_findInternalDocString_x3f___boxed;
+    }
+    port "Lean.VersoModuleDocs.Snippet.addBlock" = crate::safe::doc_extension::rest::snippet_add_block {
+        fn l_Lean_VersoModuleDocs_Snippet_addBlock(x0: lean_types::lean::doc_string::extension::Snippet, x1: lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>) -> lean_types::lean::doc_string::extension::Snippet;
+    }
+    port "Lean.VersoModuleDocs.Snippet.addPart" = crate::safe::doc_extension::rest::snippet_add_part {
+        fn l_Lean_VersoModuleDocs_Snippet_addPart(x0: lean_types::lean::doc_string::extension::Snippet, x1: lean_obj::Nat, x2: lean_types::lean::data::declaration_range::DeclarationRange, x3: lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>) -> lean_types::lean::doc_string::extension::Snippet;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.level" = crate::safe::doc_extension::rest::doc_context_level {
+        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_level(x0: &lean_types::lean::doc_string::extension::DocContext) -> lean_obj::Nat;
+        boxed l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_level___boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.close" = crate::safe::doc_extension::rest::doc_context_close {
+        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_close(x0: lean_types::lean::doc_string::extension::DocContext) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.closeAll" = crate::safe::doc_extension::rest::doc_context_close_all {
+        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_closeAll(x0: lean_types::lean::doc_string::extension::DocContext) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addPart" = crate::safe::doc_extension::rest::doc_context_add_part {
+        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addPart(x0: lean_types::lean::doc_string::extension::DocContext, x1: lean_obj::Nat, x2: lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addBlocks" = crate::safe::doc_extension::rest::doc_context_add_blocks {
+        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addBlocks(x0: lean_types::lean::doc_string::extension::DocContext, x1: &lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
+        boxed l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addBlocks___boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext.addSnippet" = crate::safe::doc_extension::rest::doc_context_add_snippet {
+        fn l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addSnippet(x0: lean_types::lean::doc_string::extension::DocContext, x1: &lean_types::lean::doc_string::extension::Snippet) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::DocContext>;
+        boxed l___private_Lean_DocString_Extension_0__Lean_VersoModuleDocs_DocContext_addSnippet___boxed;
+    }
+    port "Lean.VersoModuleDocs.assemble" = crate::safe::doc_extension::rest::assemble {
+        fn l_Lean_VersoModuleDocs_assemble(x0: &lean_types::lean::doc_string::extension::VersoModuleDocs) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::VersoDocString>;
+        boxed l_Lean_VersoModuleDocs_assemble___boxed;
     }
 }
 

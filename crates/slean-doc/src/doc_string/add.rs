@@ -601,3 +601,56 @@ pub fn add_verso_mod_doc_string(
     let r = verso_mod_doc_string(t, range, doc)?;
     c::term_add_verso_mod_doc_string_core(t, r.fst().clone(), r.snd()).map(drop)
 }
+
+/// An `IO` result lifted into `TermElabM`: an error becomes an error at the current reference.
+fn lift_io<T>(t: &mut TermM<'_>, r: Result<T, lean_types::init::system::io_error::Error>) -> R<T> {
+    use lean_types::lean::exception::ExceptionApi;
+    match r {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            let r = t.inner().inner().ctx().r#ref().clone();
+            let s = lean_calls::init::system::io_error::to_string(e);
+            Err(Exception::error(r, msg::of_text_string(s)))
+        }
+    }
+}
+
+/// `makeDocStringVerso declName`: the declaration's Markdown docstring (its own or builtin)
+/// replaced by its elaboration as Verso.
+pub fn make_doc_string_verso(
+    t: &mut TermM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+) -> R<()> {
+    use lean_types::init::core::SumView;
+    use slean_core::rt::CoreOps;
+    let env = t.inner().inner().env();
+    let doc = slean_parser::safe::doc_extension::rest::find_internal_doc_string_q(
+        env,
+        decl_name.clone(),
+        true,
+    );
+    let doc = lift_io(t, doc)?;
+    let Some(doc) = doc.get().cloned() else {
+        let msg = m!(
+            "No documentation found for `",
+            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            "`"
+        );
+        return c::add_term_throw_error(t, msg).map(drop);
+    };
+    let md = match doc.view() {
+        SumView::Inl { val } => val.clone(),
+        _ => {
+            let msg = m!(
+                "Documentation for `",
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                "` is already in Verso format"
+            );
+            return c::add_term_throw_error(t, msg).map(drop);
+        }
+    };
+    let removed = slean_parser::safe::doc_extension::rest::remove_builtin_doc_string(&decl_name);
+    lift_io(t, removed)?;
+    c::term_remove_doc_string_core(t, decl_name.clone())?;
+    add_verso_doc_string_from_string(t, decl_name, md)
+}
