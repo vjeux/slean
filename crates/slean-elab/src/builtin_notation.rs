@@ -1218,3 +1218,105 @@ pub fn elab_subst(
         k.into_obj(),
     )
 }
+
+/// `elabTParserMacroAux prec lhsPrec e` (private in Lean): `Lean.Parser.trailingNode <kind> prec
+/// lhsPrec e` with the current declaration's name as the node kind.
+pub fn elab_t_parser_macro_aux(
+    m: &mut TermM<'_>,
+    prec: lean_types::init::prelude::TSyntax,
+    lhs_prec: lean_types::init::prelude::TSyntax,
+    e: lean_types::init::prelude::TSyntax,
+) -> TermResult<Syntax> {
+    use lean_calls::init::prelude::{node2, node4};
+    use lean_types::lean::core_m::ContextApi as _;
+    let Some(decl_name) = crate::term::term_elab_m::get_decl_name_q(m)?.get().cloned() else {
+        let msg = string_to_message_data(LString::new(
+            "invalid `trailing_parser` macro, it must be used in definitions",
+        ));
+        term_throw_error(m, msg)?;
+        unreachable!("throwError returns no value")
+    };
+    use lean_types::init::meta::defs::QuoteApi as _;
+    let quote = lean_calls::init::meta::defs::INST_QUOTE_NAME_MK_STR1
+        .get()
+        .quote()
+        .clone();
+    let kind =
+        Syntax::from_obj(lean_obj::closure::Closure::cast_ref(&quote).apply1(decl_name.into_obj()));
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let f = crate::term::term_elab_m::quoted_ident(
+        m,
+        info.clone(),
+        &["Lean", "Parser", "trailingNode"],
+        true,
+    );
+    let args = node4(
+        info.clone(),
+        name_of(&["null"]),
+        kind,
+        Syntax::from_obj(prec.into_obj()),
+        Syntax::from_obj(lhs_prec.into_obj()),
+        Syntax::from_obj(e.into_obj()),
+    );
+    Ok(node2(
+        info,
+        name_of(&["Lean", "Parser", "Term", "app"]),
+        f,
+        args,
+    ))
+}
+
+/// `elabTrailingParserMacro`: `trailing_parser:prec:lhsPrec e`, expanded with
+/// `elabTParserMacroAux` (precedences default to `maxPrec` and `0`).
+pub fn elab_trailing_parser_macro(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    let exp = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        |m, args| {
+            let stx = Syntax::from_obj(args[0].clone());
+            (|| -> TermResult<Syntax> {
+                use lean_calls::init::prelude::{get_arg, is_of_kind, matches_null};
+                let tsyn = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
+                if !is_of_kind(
+                    stx.clone(),
+                    &name_of(&["Lean", "Parser", "Term", "trailing_parser"]),
+                ) {
+                    return Err(crate::exception::unsupported_syntax_exception());
+                }
+                let opt = |i: u64| -> TermResult<Option<Syntax>> {
+                    let a = get_arg(&stx, &Nat::from_u64(i));
+                    if lean_calls::init::meta::defs::is_none(&a) {
+                        Ok(None)
+                    } else if matches_null(a.clone(), &Nat::from_u64(2)) {
+                        Ok(Some(get_arg(&a, &Nat::from_u64(1))))
+                    } else {
+                        Err(crate::exception::unsupported_syntax_exception())
+                    }
+                };
+                let prec_q = opt(1)?;
+                let lhs_prec_q = opt(2)?;
+                let e = get_arg(&stx, &Nat::from_u64(3));
+                let num = |s: &str| {
+                    use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
+                    Syntax::from_obj(
+                        lean_calls::init::meta::defs::mk_num_lit(
+                            LString::new(s),
+                            SourceInfo::none(),
+                        )
+                        .into_obj(),
+                    )
+                };
+                let prec = prec_q.unwrap_or_else(|| num("1024"));
+                let lhs_prec = lhs_prec_q.unwrap_or_else(|| num("0"));
+                elab_t_parser_macro_aux(m, tsyn(prec), tsyn(lhs_prec), tsyn(e))
+            })()
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        },
+    );
+    crate::term::term_elab_m::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
+}

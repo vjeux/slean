@@ -982,8 +982,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_elabLeadingParserMacro___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabLeadingParserMacro (boxed)
         l_Lean_Elab_Term_elabRunElab(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabRunElab def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabRunElab___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabRunElab (boxed)
-        l_Lean_Elab_Term_elabTrailingParserMacro(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabTrailingParserMacro___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabTrailingParserMacro (boxed)
         l_Lean_Elab_Term_expandAssert(O, O, O) -> O; // Lean.Elab.Term.expandAssert def (TObject, @& Object, Object) : Object
         l_Lean_Elab_Term_expandAssert___boxed(O, O, O) -> O; // Lean.Elab.Term.expandAssert (boxed)
         l_Lean_Elab_Term_expandCDot_x3f(O, O, O, O) -> O; // Lean.Elab.Term.expandCDot? def (TObject, @& TObject, @& Object, Object) : Object
@@ -1093,6 +1091,14 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabSubst" = crate::builtin_notation::elab_subst {
         fn l_Lean_Elab_Term_elabSubst(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabSubst___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTParserMacroAux" = crate::builtin_notation::elab_t_parser_macro_aux {
+        fn l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTParserMacroAux(x0: lean_types::init::prelude::TSyntax, x1: lean_types::init::prelude::TSyntax, x2: lean_types::init::prelude::TSyntax, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabTParserMacroAux___boxed;
+    }
+    port "Lean.Elab.Term.elabTrailingParserMacro" = crate::builtin_notation::elab_trailing_parser_macro {
+        fn l_Lean_Elab_Term_elabTrailingParserMacro(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabTrailingParserMacro___boxed;
     }
 }
 

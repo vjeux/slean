@@ -1007,3 +1007,5 @@ Lean.Elab.Command.withInitQuotContext = command::with_init_quot_context
 _private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance = synthetic_m_vars::synthesize_using_default_prio_synthesize_using_default_instance
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.checkMatchAltPatternCounts = binders::check_match_alt_pattern_counts
 _private.Lean.Elab.App.0.Lean.Elab.Term.findMethod? = app::find_method_q
+_private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTParserMacroAux = builtin_notation::elab_t_parser_macro_aux
+Lean.Elab.Term.elabTrailingParserMacro = builtin_notation::elab_trailing_parser_macro
