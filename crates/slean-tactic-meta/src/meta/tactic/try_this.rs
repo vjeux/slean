@@ -284,7 +284,7 @@ pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<TSyn
 
 /// `withExposedNames k`: `k` in the local context with inaccessible and shadowed names exposed,
 /// at a new metavariable context depth.
-fn with_exposed_names<R>(
+pub(crate) fn with_exposed_names<R>(
     m: &mut MetaM<'_>,
     k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
