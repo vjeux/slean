@@ -120,13 +120,13 @@ pub fn mk_forall_fvars(
     Ok(b)
 }
 
-fn empty_lctx() -> LocalContext {
+pub(crate) fn empty_lctx() -> LocalContext {
     lean_calls::lean::local_context::EMPTY.get().clone()
 }
 
 /// `withLocalDecl binderName type binderInfo k` (InferTypeM): a fresh free variable in the local
 /// context.
-fn with_local_decl<T>(
+pub(crate) fn with_local_decl<T>(
     m: &mut CompilerM<'_>,
     lctx: &LocalContext,
     n: Name,

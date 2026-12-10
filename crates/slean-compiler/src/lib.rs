@@ -11,6 +11,7 @@ pub mod lcnf {
     pub mod basic;
     pub mod bind;
     pub mod closure;
+    pub mod compatible_types;
     pub mod compiler_m;
     pub mod cse;
     pub mod depends_on;
@@ -33,9 +34,11 @@ pub mod lcnf {
     pub mod simp;
     pub mod spec_info;
     pub mod specialize;
+    pub mod split_scc;
     pub mod struct_proj_cases;
     pub mod to_lcnf;
     pub mod to_mono;
+    pub mod toposort;
     pub mod types;
 }
 
