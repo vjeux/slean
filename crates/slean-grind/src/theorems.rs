@@ -214,3 +214,38 @@ pub fn array_find(s: &Obj, origin: &Origin) -> List<Obj> {
             if thms.is_nil() { r } else { append(&r, thms) }
         })
 }
+
+/// `getProofForDecl declName` (`Theorems.lean`): the constant at its universe parameters, a
+/// definition (not originally a theorem) required to have a propositional type.
+pub fn get_proof_for_decl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: &Name,
+) -> crate::handles::Res<lean_types::lean::expr::Expr> {
+    use lean_types::lean::declaration::ConstantValApi;
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::level::Level;
+    let info = lean_calls::lean::meta::infer_type::get_const_val_at_infer_const_type(
+        m,
+        decl_name.clone(),
+    )?;
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
+    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone())
+        && !lean_calls::lean::meta::infer_type::is_prop(m, info.r#type().clone())?
+    {
+        let msg = slean_core::m!(
+            "invalid `grind` theorem `",
+            of_const_name(decl_name.clone(), false),
+            "`, type is not a proposition"
+        );
+        return slean_meta::synth_instance::throw_error(m, msg);
+    }
+    let us: Vec<Level> = info
+        .level_params()
+        .iter()
+        .map(|n| Level::param(n.clone()))
+        .collect();
+    Ok(Expr::r#const(
+        decl_name.clone(),
+        lean_types::List::from_vec(us),
+    ))
+}
