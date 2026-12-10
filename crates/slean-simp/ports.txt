@@ -588,3 +588,4 @@ Lean.Meta.Simp.recordSimpTheorem = types::exports::record_simp_theorem_e
 # pending (batch off until the landing gate): Lean.Meta.applySimpResultToFVarId = main::exports::apply_simp_result_to_fvar_id
 # pending (batch off until the landing gate): Lean.Meta.applySimpResultToLocalDeclCore = main::exports::apply_simp_result_to_local_decl_core
 # pending (batch off until the landing gate): Lean.Meta.applySimpResultToLocalDecl = main::exports::apply_simp_result_to_local_decl
+# pending (batch off until the landing gate): Lean.Meta.SimpExtension.getTheorems = simp_theorems::exports::simp_extension_get_theorems

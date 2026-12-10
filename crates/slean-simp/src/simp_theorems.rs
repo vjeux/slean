@@ -1388,8 +1388,40 @@ pub fn pp_simp_theorem(s: &SimpTheorem) -> MessageData {
     m!(name, prio, perm)
 }
 
+/// `ext.getState env` for a simp extension (`SimpleScopedEnvExtension SimpEntry SimpTheorems`),
+/// at the extension's own async mode.
+pub fn simp_extension_state(
+    ext: &lean_obj::Obj,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> SimpTheorems {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry,
+        lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry,
+        SimpTheorems,
+    >::cast_ref(ext);
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    lc::scoped_env_extension::get_state(
+        lc::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS.get(),
+        ext,
+        env,
+        &async_mode,
+        false,
+    )
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `ext.getTheorems`: the extension's state in the current environment.
+    pub fn simp_extension_get_theorems(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        ext: &lean_obj::Obj,
+    ) -> Result<SimpTheorems, lean_types::lean::exception::Exception> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::simp_extension_state(ext, m.env()))
+    }
     use super::*;
     use slean_core::rt::core_m::CoreM;
 
