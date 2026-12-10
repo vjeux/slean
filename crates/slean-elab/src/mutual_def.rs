@@ -921,10 +921,7 @@ pub fn decl_val_to_termination_hint(
             true,
         ));
     };
-    lean_calls::lean::elab::let_rec::elab_termination_hints_at_mk_let_rec_decl_view(
-        m,
-        lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
-    )
+    crate::pre_definition::termination_hint::elab_termination_hints_t(m, stx)
 }
 
 /// `declValToWhereFinally declVal`: the `where ... finally` view of a declaration value.

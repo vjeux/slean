@@ -666,11 +666,7 @@ pub fn elab_idbg_core(
     let in_server = {
         use lean_types::lean::data::options::OptionApi;
         let o = lean_calls::lean::core_m::IN_SERVER.get().clone();
-        lean_calls::lean::data::kv_map::get_bool(
-            &lean_types::lean::data::kv_map::KVMap::from_obj(opts.into_obj()),
-            o.name(),
-            o.def_value().get(),
-        )
+        lean_calls::lean::data::options::options_get_bool(&opts, o.name(), o.def_value().get())
     };
     if in_server && !lean_calls::lean::util::sorry::expr_has_sorry(&abstracted_value) {
         let json = obj(vec![
