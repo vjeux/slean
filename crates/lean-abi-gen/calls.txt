@@ -35,6 +35,7 @@ Init.Grind.Ring.CommSolver
 Init.Grind.AC
 Init.Grind.Config
 Init.ShareCommon
+Init.Data.Random
 Lean.Util.ShareCommon
 Init.Data.Rat.Basic
 Lean.Data.PersistentHashMap
@@ -231,6 +232,7 @@ Lean.Meta.Tactic.FunIndInfo
 Lean.Meta.Tactic.FunIndCollect
 Lean.LibrarySuggestions.Basic
 Lean.LibrarySuggestions.SineQuaNon
+Lean.LibrarySuggestions.SymbolFrequency
 Lean.Meta.Tactic.TryThis
 # The tactic-meta track's ports (slean-tactic-meta: FunInd, Cbv, Try, TryThis, IndependentOf):
 Lean.Meta.Tactic.FunInd

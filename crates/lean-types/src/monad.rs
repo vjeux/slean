@@ -607,3 +607,50 @@ pub struct TryTacticFamily;
 impl lean_obj::closure::MonadFamily for TryTacticFamily {
     type Handle<'a> = TryTacticM<'a>;
 }
+
+/// `Closure.ClosureM := ReaderT Closure.Context (StateRefT Closure.State CompilerM)`
+/// (`Lean/Compiler/LCNF/Closure.lean`; tactic-do's request).
+pub type ClosureM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::closure::Context,
+    crate::lean::compiler::lcnf::closure::State,
+    CompilerM<'a>,
+>;
+
+/// `Simp.DiscrM := ReaderT DiscrM.Context CompilerM` (`Lean/Compiler/LCNF/Simp/DiscrM.lean`).
+pub type LcnfDiscrM<'a> =
+    ReaderLayer<'a, crate::lean::compiler::lcnf::simp::discr_m::Context, CompilerM<'a>>;
+
+/// `Simp.SimpM := ReaderT Simp.Context (StateRefT Simp.State DiscrM)` (LCNF's simplifier,
+/// `Lean/Compiler/LCNF/Simp/SimpM.lean`; build's and tactic-do's request).
+pub type LcnfSimpM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::simp::simp_m::Context,
+    crate::lean::compiler::lcnf::simp::simp_m::State,
+    LcnfDiscrM<'a>,
+>;
+
+/// [`LcnfSimpM`]'s family (continuations of `withDiscrCtor`, `withInlining` & co.).
+pub struct LcnfSimpFamily;
+impl lean_obj::closure::MonadFamily for LcnfSimpFamily {
+    type Handle<'a> = LcnfSimpM<'a>;
+}
+
+/// [`CompilerM`]'s family.
+pub struct CompilerFamily;
+impl lean_obj::closure::MonadFamily for CompilerFamily {
+    type Handle<'a> = CompilerM<'a>;
+}
+
+/// `MarkdownM := StateRefT MarkdownM.State CoreM` (`Lean/DocString/Markdown.lean`; grind-elab's
+/// request).
+pub type MarkdownM<'a> = StateLayer<'a, crate::lean::doc_string::markdown::State, CoreM<'a>>;
+
+/// `ToParserDescrM := ReaderT ToParserDescrContext (StateRefT (Option Nat) TermElabM)`
+/// (`Lean/Elab/Syntax.lean`; grind-elab's request).
+pub type ToParserDescrM<'a> = Layer<
+    'a,
+    crate::lean::elab::syntax::ToParserDescrContext,
+    crate::Option<lean_obj::Nat>,
+    TermM<'a>,
+>;

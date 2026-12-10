@@ -39,7 +39,7 @@ pub mod jp_cases;
 lean_obj::import! {
     /// `Lean.Compiler.LCNF.Decl.simp?`
     #[slot]
-    pub fn simp_q(decl0: lean_types::lean::compiler::lcnf::basic::Decl, a1: &lean_types::lean::compiler::lcnf::simp::simp_m::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::simp::simp_m::State>, a3: &lean_types::lean::compiler::lcnf::simp::discr_m::Context, a4: &lean_types::lean::compiler::lcnf::compiler_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::lcnf::compiler_m::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::lcnf::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_simp_x3f";
+    pub fn simp_q(m: &mut lean_types::monad::LcnfSimpM<'_>, decl0: lean_types::lean::compiler::lcnf::basic::Decl) -> core::result::Result<lean_types::Option<lean_types::lean::compiler::lcnf::basic::Decl>, lean_types::lean::exception::Exception> = "l_Lean_Compiler_LCNF_Decl_simp_x3f"(decl0, m..7);
     /// `_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go`
     #[slot]
     pub fn go(m: &mut lean_types::monad::CompilerM<'_>, decl0: lean_types::lean::compiler::lcnf::basic::Decl, config1: lean_types::lean::compiler::lcnf::simp::config::Config) -> core::result::Result<lean_types::lean::compiler::lcnf::basic::Decl, lean_types::lean::exception::Exception> = "l___private_Lean_Compiler_LCNF_Simp_0__Lean_Compiler_LCNF_Decl_simp_go"(decl0, config1, m..4);

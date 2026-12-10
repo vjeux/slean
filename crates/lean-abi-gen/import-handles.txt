@@ -112,4 +112,18 @@ Lean.Meta.Grind.Arith.Linear.SearchM	LinearSearchM	12	c-r--r-r-c-c
 # caches keyed by pointer, restored rather than compared (spec 025 FR4).
 Lean.Meta.Grind.Arith.Linear.ProofM	LinearProofM	13	-r-r--r-r-c-c
 Lean.Meta.Grind.Arith.CommRing.ProofM	CommRingProofM	13	-r-r--r-r-c-c
+# LCNF's `Closure.ClosureM := ReaderT Closure.Context (StateRefT Closure.State CompilerM)`,
+# `Simp.DiscrM := ReaderT DiscrM.Context CompilerM` and
+# `Simp.SimpM := ReaderT Simp.Context (StateRefT Simp.State DiscrM)` (tactic-do's LCNF share,
+# build's Simp.Main): Simp.Main's Rust port keeps Simp.State itself, so its cell is restored
+# rather than compared.
+Lean.Compiler.LCNF.Closure.ClosureM	ClosureM	6	-c-c-c
+Lean.Compiler.LCNF.Simp.DiscrM	LcnfDiscrM	5	--c-c
+Lean.Compiler.LCNF.Simp.SimpM	LcnfSimpM	7	-r--c-c
+# `MarkdownM := StateRefT MarkdownM.State CoreM` (grind-elab: Lean/DocString/Markdown.lean's
+# renderers).
+Lean.Doc.MarkdownM	MarkdownM	3	c-c
+# `ToParserDescrM := ReaderT ToParserDescrContext (StateRefT (Option Nat) TermElabM)`
+# (grind-elab: Lean/Elab/Syntax.lean's checkLeftRec).
+Lean.Elab.Term.ToParserDescrM	ToParserDescrM	8	-c-c-c-c
 Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c

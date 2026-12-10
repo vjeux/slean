@@ -57,7 +57,7 @@ lean_obj::import! {
     pub fn add_builtin_block_md_renderer(r_type0: lean_types::init::prelude::Name, r1: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l_Lean_Doc_addBuiltinBlockMdRenderer";
     /// `Lean.Doc.withRendererFallback`
     #[slot]
-    pub fn with_renderer_fallback(fallback0: lean_obj::Obj, act1: lean_obj::Obj, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::doc_string::markdown::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Doc_withRendererFallback";
+    pub fn with_renderer_fallback(m: &mut lean_types::monad::MarkdownM<'_>, fallback0: lean_obj::Obj, act1: lean_obj::Obj) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Doc_withRendererFallback"(fallback0, act1, m..3);
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe`
     #[slot]
     pub fn inline_renderer_for_unsafe(m: &mut lean_types::monad::CoreM<'_>, r_type0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Obj>, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe"(r_type0, m..2);
@@ -72,7 +72,7 @@ lean_obj::import! {
     pub fn find_simple_doc_string_q(env0: lean_types::lean::environment::LeanEnvironment, decl_name1: lean_types::init::prelude::Name, include_builtin2: bool, options3: lean_types::lean::data::options::Options, curr_namespace4: lean_types::init::prelude::Name, open_decls5: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, cancel_tk_q6: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_types::Option<lean_obj::LString>, lean_types::init::system::io_error::Error> = "l_Lean_findSimpleDocString_x3f";
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.blockMarkdown`
     #[slot]
-    pub fn block_markdown<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::lean::doc_string::markdown::MarkdownInline<T0>, inst3: lean_types::lean::doc_string::markdown::MarkdownBlock<T0, T1>, a4: lean_types::lean::doc_string::types::Block<T0, T1>, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::doc_string::markdown::State>, a6: &lean_types::lean::core_m::Context, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_blockMarkdown"(_, _, inst2, inst3, a4, a5, a6, a7);
+    pub fn block_markdown<T0: lean_obj::Value, T1: lean_obj::Value>(m: &mut lean_types::monad::MarkdownM<'_>, inst2: lean_types::lean::doc_string::markdown::MarkdownInline<T0>, inst3: lean_types::lean::doc_string::markdown::MarkdownBlock<T0, T1>, a4: lean_types::lean::doc_string::types::Block<T0, T1>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_blockMarkdown"(_, _, inst2, inst3, a4, m..3);
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft.go`
     #[slot]
     pub fn trim_left_go<T0: lean_obj::Value>(a1: lean_types::List<lean_types::lean::doc_string::types::Inline<T0>>) -> lean_types::Prod<lean_obj::LString, lean_types::lean::doc_string::types::Inline<T0>> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft_go"(_, a1);
@@ -99,7 +99,7 @@ lean_obj::import! {
     pub fn prefix_list_lines(head0: lean_obj::LString, rest1: lean_obj::LString, lines2: lean_obj::LArray<lean_obj::LString>) -> lean_obj::LArray<lean_obj::LString> = "l_Lean_Doc_prefixListLines";
     /// `Lean.Doc.partMarkdown`
     #[slot]
-    pub fn part_markdown<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(inst3: lean_types::lean::doc_string::markdown::MarkdownInline<T0>, inst4: lean_types::lean::doc_string::markdown::MarkdownBlock<T0, T1>, level5: &lean_obj::Nat, part6: lean_types::lean::doc_string::types::Part<T0, T1, T2>, a7: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::doc_string::markdown::State>, a8: &lean_types::lean::core_m::Context, a9: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Doc_partMarkdown"(_, _, _, inst3, inst4, level5, part6, a7, a8, a9);
+    pub fn part_markdown<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(m: &mut lean_types::monad::MarkdownM<'_>, inst3: lean_types::lean::doc_string::markdown::MarkdownInline<T0>, inst4: lean_types::lean::doc_string::markdown::MarkdownBlock<T0, T1>, level5: &lean_obj::Nat, part6: lean_types::lean::doc_string::types::Part<T0, T1, T2>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_Doc_partMarkdown"(_, _, _, inst3, inst4, level5, part6, m..3);
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.foldEntries`
     #[slot]
     pub fn fold_entries(init0: lean_obj::Obj, es1: &lean_obj::LArray<lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>>) -> lean_obj::Obj = "l___private_Lean_DocString_Markdown_0__Lean_Doc_foldEntries";
@@ -108,7 +108,7 @@ lean_obj::import! {
     pub fn marker_prefix_special(prev_q0: &lean_types::Option<lean_types::Boxed<u32>>, c1: u32, next_q2: &lean_types::Option<lean_types::Boxed<u32>>) -> bool = "l___private_Lean_DocString_Markdown_0__Lean_Doc_markerPrefixSpecial";
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.MarkdownM.addFootnote`
     #[slot]
-    pub fn add_footnote(name0: lean_obj::LString, body1: lean_obj::LString, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::doc_string::markdown::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote";
+    pub fn add_footnote(m: &mut lean_types::monad::MarkdownM<'_>, name0: lean_obj::LString, body1: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_MarkdownM_addFootnote"(name0, body1, m..3);
     /// `Lean.Doc.runMarkdown`
     #[slot]
     pub fn run_markdown<T0: lean_obj::Value>(env1: lean_types::lean::environment::LeanEnvironment, act2: lean_obj::Obj, options3: lean_types::lean::data::options::Options, curr_namespace4: lean_types::init::prelude::Name, open_decls5: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>, cancel_tk_q6: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_Doc_runMarkdown"(_, env1, act2, options3, curr_namespace4, open_decls5, cancel_tk_q6);
@@ -120,7 +120,7 @@ lean_obj::import! {
     pub fn escape(s0: &lean_obj::LString) -> lean_obj::LString = "l___private_Lean_DocString_Markdown_0__Lean_Doc_escape";
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown`
     #[slot]
-    pub fn inline_markdown<T0: lean_obj::Value>(inst1: lean_types::lean::doc_string::markdown::MarkdownInline<T0>, a2: lean_types::lean::doc_string::markdown::InlineCtx, a3: lean_types::lean::doc_string::types::Inline<T0>, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::doc_string::markdown::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineMarkdown"(_, inst1, a2, a3, a4, a5, a6);
+    pub fn inline_markdown<T0: lean_obj::Value>(m: &mut lean_types::monad::MarkdownM<'_>, inst1: lean_types::lean::doc_string::markdown::MarkdownInline<T0>, a2: lean_types::lean::doc_string::markdown::InlineCtx, a3: lean_types::lean::doc_string::types::Inline<T0>) -> core::result::Result<lean_obj::LArray<lean_obj::LString>, lean_types::lean::exception::Exception> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineMarkdown"(_, inst1, a2, a3, m..3);
     /// `_private.Lean.DocString.Markdown.0.Lean.Doc.trimLeft`
     #[slot]
     pub fn trim_left<T0: lean_obj::Value>(inline1: lean_types::lean::doc_string::types::Inline<T0>) -> lean_types::Prod<lean_obj::LString, lean_types::lean::doc_string::types::Inline<T0>> = "l___private_Lean_DocString_Markdown_0__Lean_Doc_trimLeft"(_, inline1);
@@ -159,7 +159,7 @@ lean_obj::import! {
     pub fn run_prime(m: &mut lean_types::monad::CoreM<'_>, act0: lean_obj::Obj) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l_Lean_Doc_MarkdownM_run_x27"(act0, m..2);
     /// `Lean.Doc.withMdRendererBudget`
     #[slot]
-    pub fn with_md_renderer_budget<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::doc_string::markdown::State>, a3: &lean_types::lean::core_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Doc_withMdRendererBudget"(_, x1, a2, a3, a4);
+    pub fn with_md_renderer_budget<T0: lean_obj::Value>(m: &mut lean_types::monad::MarkdownM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Doc_withMdRendererBudget"(_, x1, m..3);
 }
 lean_obj::global! {
     /// `Lean.Doc.instInhabitedMdRendererState.default`

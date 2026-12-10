@@ -9,6 +9,7 @@ pub mod hashable;
 pub mod int;
 pub mod list;
 pub mod nat;
+pub mod random;
 pub mod rat;
 pub mod repr;
 pub mod s_int;
