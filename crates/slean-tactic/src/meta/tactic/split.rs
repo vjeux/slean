@@ -885,6 +885,15 @@ pub fn simp_match_target_core(
 pub mod exports {
     use super::*;
 
+    pub fn mk_discr_gen_error_msg(e: Expr) -> lean_types::lean::message::MessageData {
+        super::mk_discr_gen_error_msg(&e)
+    }
+
+    pub fn throw_discr_gen_error(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::throw_discr_gen_error(m, &e)
+    }
+
     pub fn is_discr_gen_exception(ex: &Exception) -> bool {
         super::is_discr_gen_exception(ex)
     }

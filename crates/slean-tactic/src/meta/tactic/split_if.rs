@@ -675,6 +675,16 @@ pub mod exports {
     use super::*;
     use lean_obj::Value;
 
+    pub fn split_kind_consider_ite(k: lean_types::lean::meta::tactic::split_if::SplitKind) -> bool {
+        SplitKind::from_u8(k as u8).consider_ite()
+    }
+
+    pub fn split_kind_consider_match(
+        k: lean_types::lean::meta::tactic::split_if::SplitKind,
+    ) -> bool {
+        SplitKind::from_u8(k as u8).consider_match()
+    }
+
     pub fn get_simp_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
