@@ -452,3 +452,12 @@ pub fn wait_all_go(ts: List<SnapshotTask<SnapshotTree>>) -> LTask<Obj> {
 pub fn wait_all(s: SnapshotTree) -> LTask<Obj> {
     wait_all_go(List::from_vec(s.children().iter().cloned().collect()))
 }
+
+/// `SnapshotTask.transform._redArg` (its arguments as the compiled `_redArg` passes them).
+pub fn task_transform_red_arg(inst: Obj, t: Obj, trans: &Obj) -> Obj {
+    task_transform(
+        Value::from_obj(inst),
+        Value::from_obj(t),
+        &SnapshotTreeTransform::from_obj(trans.clone()),
+    )
+}
