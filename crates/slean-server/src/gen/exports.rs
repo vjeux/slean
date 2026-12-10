@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: da5ece8898ed5ffa
+//! ports.txt fingerprint: bb95a13a02ae0bef
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -331,40 +331,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Server_FileWorker_SetupFile, runtime_initialize_Lean_Server_Completion_ImportCompletion, runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier, runtime_initialize_Init_Data_String_OrderInstances] meta [];
     forward [
-        l_Lean_Server_FileWorker_emitRequestResponse(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.emitRequestResponse def (Object, Object, TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Server_FileWorker_emitRequestResponse___boxed(O, O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.emitRequestResponse (boxed)
-        l_Lean_Server_FileWorker_emitRequestResponse___redArg(O, O, O, O, O) -> O; // Lean.Server.FileWorker.emitRequestResponse._redArg def (Object, Object, TObject, Object, @& Object, Void) : Object
-        l_Lean_Server_FileWorker_emitRequestResponse___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.emitRequestResponse._redArg (boxed)
-        l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest(O, O, O) -> O; // Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest def (Object, @& TObject, @& Object, Void) : Object
-        l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest (boxed)
-        l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest___redArg(O, O) -> O; // Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest___redArg___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest._redArg (boxed)
-        l_Lean_Server_FileWorker_handleImportCompletionRequest(O, O, O, O) -> O; // Lean.Server.FileWorker.handleImportCompletionRequest def (TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Server_FileWorker_handleImportCompletionRequest___boxed(O, O, O, O, O) -> O; // Lean.Server.FileWorker.handleImportCompletionRequest (boxed)
-        l_Lean_Server_FileWorker_handlePostRequestSpecialCases(O, O, O, O, O) -> O; // Lean.Server.FileWorker.handlePostRequestSpecialCases def (TObject, @& Object, TObject, Object, @& Object, Void) : Object
-        l_Lean_Server_FileWorker_handlePostRequestSpecialCases___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.handlePostRequestSpecialCases (boxed)
-        l_Lean_Server_FileWorker_handlePreRequestSpecialCases_x3f(O, O, O, O, O) -> O; // Lean.Server.FileWorker.handlePreRequestSpecialCases? def (Object, TObject, @& Object, TObject, @& Object, Void) : Object
-        l_Lean_Server_FileWorker_handlePreRequestSpecialCases_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.handlePreRequestSpecialCases? (boxed)
-        l_Lean_Server_FileWorker_handleRequest(O, O, O, O, O) -> O; // Lean.Server.FileWorker.handleRequest def (TObject, Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Server_FileWorker_handleRequest___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.handleRequest (boxed)
-        l_Lean_Server_FileWorker_handleStatefulPreRequestSpecialCases(O, O, O, O, O) -> O; // Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases def (TObject, @& Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Server_FileWorker_handleStatefulPreRequestSpecialCases___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases (boxed)
-        l_Lean_Server_FileWorker_initAndRunWorker(O, O, O, O) -> O; // Lean.Server.FileWorker.initAndRunWorker def (Object, Object, Object, Object, Void) : Object
-        l_Lean_Server_FileWorker_initAndRunWorker___boxed(O, O, O, O, O) -> O; // Lean.Server.FileWorker.initAndRunWorker (boxed)
-        l_Lean_Server_FileWorker_initializeWorker(O, O, O, O, O) -> O; // Lean.Server.FileWorker.initializeWorker def (Object, Object, Object, Object, Object, Void) : Object
-        l_Lean_Server_FileWorker_initializeWorker___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.initializeWorker (boxed)
-        l_Lean_Server_FileWorker_runRefreshTasks(O, O) -> O; // Lean.Server.FileWorker.runRefreshTasks def (@& Object, @& TObject, Void) : Object
-        l_Lean_Server_FileWorker_runRefreshTasks___boxed(O, O, O) -> O; // Lean.Server.FileWorker.runRefreshTasks (boxed)
-        l_Lean_Server_FileWorker_sendServerRequest(O, O, O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.sendServerRequest def (Erased, Object, Erased, Object, @& TObject, Object, Object, TObject, Void) : Object
-        l_Lean_Server_FileWorker_sendServerRequest___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.sendServerRequest (boxed)
-        l_Lean_Server_FileWorker_sendServerRequest___redArg(O, O, O, O, O) -> O; // Lean.Server.FileWorker.sendServerRequest._redArg def (Object, Object, Object, Object, TObject, Void) : Object
-        l_Lean_Server_FileWorker_sendServerRequest___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.sendServerRequest._redArg (boxed)
-        l_Lean_Server_FileWorker_sendUntypedServerRequest(O, O, O) -> O; // Lean.Server.FileWorker.sendUntypedServerRequest def (Object, Object, TObject, Void) : Object
-        l_Lean_Server_FileWorker_sendUntypedServerRequest___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.sendUntypedServerRequest (boxed)
         l_Lean_Server_FileWorker_setupImports(O, O, O, O, O) -> O; // Lean.Server.FileWorker.setupImports def (Object, Object, Object, TObject, @& Object, Void) : Object
         l_Lean_Server_FileWorker_setupImports___boxed(O, O, O, O, O, O) -> O; // Lean.Server.FileWorker.setupImports (boxed)
-        l_Lean_Server_FileWorker_workerMain(O) -> O; // Lean.Server.FileWorker.workerMain def (Object, Void) : Object
-        l_Lean_Server_FileWorker_workerMain___boxed(O, O) -> O; // Lean.Server.FileWorker.workerMain (boxed)
     ];
     aliases [l_Lean_Server_FileWorker_instInhabitedOutputMessage, l_Lean_Server_FileWorker_instInhabitedOutputMessage_default, l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo, l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default, l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default, l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics];
     globals [l_Lean_Server_FileWorker_server_reportDelayMs, l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef];
@@ -481,6 +449,104 @@ lean_obj::export! {
     port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.mkImportClosureNotification" = crate::server::file_worker::mk_import_closure_notification {
         fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_mkImportClosureNotification(x0: lean_obj::LArray<lean_obj::LString>) -> lean_types::lean::data::json_rpc::Notification<lean_types::lean::data::lsp::internal::LeanImportClosureParams>;
     }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.publishDiagnostics" = crate::server::file_worker::publish_diagnostics {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_publishDiagnostics(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_types::lean::server::file_worker::utils::EditableDocumentCore, x2: void) -> ();
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_publishDiagnostics___boxed;
+    }
+    port "Lean.Server.FileWorker.sendServerRequest" = crate::server::file_worker::send_server_request {
+        fn l_Lean_Server_FileWorker_sendServerRequest(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: _ O, x3: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x4: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_types::lean::server::file_worker::WorkerContext, x6: lean_obj::LString, x7: lean_obj::Obj, x8: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>>;
+        boxed l_Lean_Server_FileWorker_sendServerRequest___boxed;
+        red_arg l_Lean_Server_FileWorker_sendServerRequest___redArg(x1, x3, x5, x6, x7, void) boxed l_Lean_Server_FileWorker_sendServerRequest___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.sendUntypedServerRequest" = crate::server::file_worker::send_untyped_server_request {
+        fn l_Lean_Server_FileWorker_sendUntypedServerRequest(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_obj::LString, x2: lean_types::lean::data::json::basic::Json, x3: void) -> lean_types::lean::server::server_task::ServerTask<lean_types::lean::server::requests::ServerRequestResponse<lean_types::lean::data::json::basic::Json>>;
+        boxed l_Lean_Server_FileWorker_sendUntypedServerRequest___boxed;
+    }
+    port "Lean.Server.FileWorker.emitRequestResponse" = crate::server::file_worker::emit_request_response {
+        fn l_Lean_Server_FileWorker_emitRequestResponse(x0: lean_types::init::prelude::Except<lean_types::lean::server::requests::RequestError, lean_obj::Obj>, x1: lean_types::lean::server::request_cancellation::RequestCancellationToken, x2: lean_types::lean::data::json_rpc::RequestID, x3: lean_obj::LString, x4: &lean_types::lean::server::file_worker::WorkerContext, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::server::file_worker::WorkerState>, x6: void) -> eio lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_obj::Obj>>;
+        boxed l_Lean_Server_FileWorker_emitRequestResponse___boxed;
+        red_arg l_Lean_Server_FileWorker_emitRequestResponse___redArg(x0, x1, x2, x3, x4 borrowed, void) boxed l_Lean_Server_FileWorker_emitRequestResponse___redArg___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.emitRequestResponse.emitResponse" = crate::server::file_worker::emit_request_response_emit_response {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_emitRequestResponse_emitResponse(x0: lean_obj::LString, x1: lean_types::lean::server::file_worker::WorkerContext, x2: lean_types::lean::server::file_worker::OutputMessage, x3: bool, x4: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_emitRequestResponse_emitResponse___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots" = crate::server::file_worker::report_snapshots {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_types::lean::server::file_worker::utils::EditableDocumentCore, x2: lean_types::init::system::cancel_token::CancelToken, x3: void) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleTasks" = crate::server::file_worker::report_snapshots_handle_tasks {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_handleTasks(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_types::lean::server::file_worker::utils::EditableDocumentCore, x2: &lean_types::init::system::cancel_token::CancelToken, x3: lean_obj::LArray<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>>, x4: lean_types::lean::server::file_worker::ReportSnapshotsState, x5: void) -> lean_types::Prod<lean_obj::Obj, lean_types::lean::server::file_worker::ReportSnapshotsState>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_handleTasks___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleFinished" = crate::server::file_worker::report_snapshots_handle_finished {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_handleFinished(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_types::lean::server::file_worker::utils::EditableDocumentCore, x2: lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>, x3: lean_types::lean::server::file_worker::ReportSnapshotsState, x4: void) -> lean_types::Prod<lean_obj::LArray<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>>, lean_types::lean::server::file_worker::ReportSnapshotsState>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_handleFinished___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.handleNode" = crate::server::file_worker::report_snapshots_handle_node {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_handleNode(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_types::lean::server::file_worker::utils::EditableDocumentCore, x2: lean_types::lean::language::basic::SnapshotTree, x3: lean_types::lean::server::file_worker::ReportSnapshotsState, x4: void) -> lean_types::Prod<lean_obj::Obj, lean_types::lean::server::file_worker::ReportSnapshotsState>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_handleNode___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.reportSnapshots.sendFileProgress" = crate::server::file_worker::report_snapshots_send_file_progress {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_sendFileProgress(x0: lean_types::lean::server::file_worker::WorkerContext, x1: lean_types::lean::server::file_worker::utils::EditableDocumentCore, x2: &lean_obj::LArray<lean_types::lean::language::basic::SnapshotTask<lean_types::lean::language::basic::SnapshotTree>>, x3: lean_types::lean::server::file_worker::ReportSnapshotsState, x4: void) -> lean_types::Prod<lean_obj::Obj, lean_types::lean::server::file_worker::ReportSnapshotsState>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_reportSnapshots_sendFileProgress___boxed;
+    }
+    port "Lean.Server.FileWorker.handleImportCompletionRequest" = crate::server::file_worker::handle_import_completion_request {
+        fn l_Lean_Server_FileWorker_handleImportCompletionRequest(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::data::lsp::language_features::CompletionParams, x2: &lean_types::lean::server::file_worker::WorkerContext, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::server::file_worker::WorkerState>, x4: void) -> eio lean_types::lean::server::server_task::ServerTask<lean_types::init::prelude::Except<lean_types::init::system::io_error::Error, lean_types::lean::server::file_worker::AvailableImportsCache>>;
+        boxed l_Lean_Server_FileWorker_handleImportCompletionRequest___boxed;
+    }
+    port "Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases" = crate::server::file_worker::handle_stateful_pre_request_special_cases {
+        fn l_Lean_Server_FileWorker_handleStatefulPreRequestSpecialCases(x0: lean_types::lean::data::json_rpc::RequestID, x1: &lean_obj::LString, x2: lean_types::lean::data::json::basic::Json, x3: &lean_types::lean::server::file_worker::WorkerContext, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::server::file_worker::WorkerState>, x5: void) -> eio bool;
+        boxed l_Lean_Server_FileWorker_handleStatefulPreRequestSpecialCases___boxed;
+    }
+    port "Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest" = crate::server::file_worker::handle_get_interactive_diagnostics_request {
+        fn l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest(x0: lean_types::lean::server::file_worker::utils::EditableDocument, x1: &lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams, x2: &lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>>;
+        boxed l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest___boxed;
+        red_arg l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest___redArg(x0, x1 borrowed, void) boxed l_Lean_Server_FileWorker_handleGetInteractiveDiagnosticsRequest___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.handlePreRequestSpecialCases?" = crate::server::file_worker::handle_pre_request_special_cases_q {
+        fn l_Lean_Server_FileWorker_handlePreRequestSpecialCases_x3f(x0: lean_types::lean::server::file_worker::WorkerState, x1: lean_types::lean::data::json_rpc::RequestID, x2: &lean_obj::LString, x3: lean_types::lean::data::json::basic::Json, x4: &lean_types::lean::server::requests::RequestContext, x5: void) -> eio lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_Server_FileWorker_handlePreRequestSpecialCases_x3f___boxed;
+    }
+    port "Lean.Server.FileWorker.handlePostRequestSpecialCases" = crate::server::file_worker::handle_post_request_special_cases {
+        fn l_Lean_Server_FileWorker_handlePostRequestSpecialCases(x0: lean_types::lean::data::json_rpc::RequestID, x1: &lean_obj::LString, x2: lean_types::lean::data::json::basic::Json, x3: lean_obj::Obj, x4: &lean_types::lean::server::requests::RequestContext, x5: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_handlePostRequestSpecialCases___boxed;
+    }
+    port "Lean.Server.FileWorker.handleRequest" = crate::server::file_worker::handle_request {
+        fn l_Lean_Server_FileWorker_handleRequest(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_obj::LString, x2: lean_types::lean::data::json::basic::Json, x3: &lean_types::lean::server::file_worker::WorkerContext, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::server::file_worker::WorkerState>, x5: void) -> eio ();
+        boxed l_Lean_Server_FileWorker_handleRequest___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.runRefreshTasks.sleepWithCancellation" = crate::server::file_worker::run_refresh_tasks_sleep_with_cancellation {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_runRefreshTasks_sleepWithCancellation(x0: u32, x1: void) -> bool;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_runRefreshTasks_sleepWithCancellation___boxed;
+    }
+    port "Lean.Server.FileWorker.runRefreshTasks" = crate::server::file_worker::run_refresh_tasks {
+        fn l_Lean_Server_FileWorker_runRefreshTasks(x0: &lean_types::lean::server::file_worker::WorkerContext, x1: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::server::file_worker::WorkerState>, x2: void) -> eio lean_obj::LArray<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>;
+        boxed l_Lean_Server_FileWorker_runRefreshTasks___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initAndRunWorker.writeErrorDiag" = crate::server::file_worker::init_and_run_worker_write_error_diag {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initAndRunWorker_writeErrorDiag(x0: lean_types::init::system::io::Stream, x1: lean_types::lean::server::utils::DocumentMeta, x2: lean_types::init::system::io_error::Error, x3: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initAndRunWorker_writeErrorDiag___boxed;
+    }
+    port "Lean.Server.FileWorker.initAndRunWorker" = crate::server::file_worker::init_and_run_worker {
+        fn l_Lean_Server_FileWorker_initAndRunWorker(x0: lean_types::init::system::io::Stream, x1: lean_types::init::system::io::Stream, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::options::Options, x4: void) -> eio ();
+        boxed l_Lean_Server_FileWorker_initAndRunWorker___boxed;
+    }
+    port "Lean.Server.FileWorker.workerMain" = crate::server::file_worker::worker_main {
+        fn l_Lean_Server_FileWorker_workerMain(x0: lean_types::lean::data::options::Options, x1: void) -> eio u32;
+        boxed l_Lean_Server_FileWorker_workerMain___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.mkLspOutputChannel" = crate::server::file_worker::initialize_worker_mk_lsp_output_channel {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initializeWorker_mkLspOutputChannel(x0: lean_types::init::system::io::Stream, x1: lean_obj::Obj, x2: void) -> eio lean_types::lean_std::sync::channel::Channel<lean_types::lean::server::file_worker::OutputMessage>;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initializeWorker_mkLspOutputChannel___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initializeWorker.getImportClosure?" = crate::server::file_worker::initialize_worker_get_import_closure_q {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initializeWorker_getImportClosure_x3f(x0: lean_types::lean::language::lean::types::HeaderParsedSnapshot) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Server.FileWorker.initializeWorker" = crate::server::file_worker::initialize_worker {
+        fn l_Lean_Server_FileWorker_initializeWorker(x0: lean_types::lean::server::utils::DocumentMeta, x1: lean_types::init::system::io::Stream, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::lsp::init_shutdown::InitializeParams, x4: lean_types::lean::data::options::Options, x5: void) -> eio lean_types::Prod<lean_types::lean::server::file_worker::WorkerContext, lean_types::lean::server::file_worker::WorkerState>;
+        boxed l_Lean_Server_FileWorker_initializeWorker___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -551,6 +617,101 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.applyEditToHint?" = crate::server::file_worker::inlay_hints::apply_edit_to_hint_q {
         fn l_Lean_Server_FileWorker_applyEditToHint_x3f(x0: &lean_types::init::prelude::Name, x1: lean_types::lean::elab::info_tree::inlay_hints::InlayHintInfo, x2: lean_types::lean::syntax::Range, x3: &lean_obj::LString) -> lean_types::Option<lean_types::lean::elab::info_tree::inlay_hints::InlayHintInfo>;
         boxed l_Lean_Server_FileWorker_applyEditToHint_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_fileworker_requesthandling = "Lean.Server.FileWorker.RequestHandling";
+    initializers runtime_initialize_Lean_Server_FileWorker_RequestHandling, meta_initialize_Lean_Server_FileWorker_RequestHandling, initialize_Lean_Server_FileWorker_RequestHandling;
+    imports [
+        Lean_Server_FileWorker_ExampleHover: runtime_initialize_Lean_Server_FileWorker_ExampleHover, initialize_Lean_Server_FileWorker_ExampleHover;
+        Lean_Server_FileWorker_InlayHints: runtime_initialize_Lean_Server_FileWorker_InlayHints, initialize_Lean_Server_FileWorker_InlayHints;
+        Lean_Server_FileWorker_SemanticHighlighting: runtime_initialize_Lean_Server_FileWorker_SemanticHighlighting, initialize_Lean_Server_FileWorker_SemanticHighlighting;
+        Lean_Server_FileWorker_SignatureHelp: runtime_initialize_Lean_Server_FileWorker_SignatureHelp, initialize_Lean_Server_FileWorker_SignatureHelp;
+        Lean_Server_Completion: runtime_initialize_Lean_Server_Completion, initialize_Lean_Server_Completion;
+        Lean_Server_References: runtime_initialize_Lean_Server_References, initialize_Lean_Server_References;
+        Lean_Server_Completion_CompletionItemCompression: runtime_initialize_Lean_Server_Completion_CompletionItemCompression, initialize_Lean_Server_Completion_CompletionItemCompression;
+        Lean_Widget_Diff: runtime_initialize_Lean_Widget_Diff, initialize_Lean_Widget_Diff;
+        Lean_Language_Lean_Util: runtime_initialize_Lean_Language_Lean_Util, initialize_Lean_Language_Lean_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_FileWorker_ExampleHover, runtime_initialize_Lean_Server_FileWorker_InlayHints, runtime_initialize_Lean_Server_FileWorker_SemanticHighlighting, runtime_initialize_Lean_Server_FileWorker_SignatureHelp, runtime_initialize_Lean_Server_Completion, runtime_initialize_Lean_Server_References, runtime_initialize_Lean_Server_Completion_CompletionItemCompression, runtime_initialize_Lean_Widget_Diff, runtime_initialize_Lean_Language_Lean_Util] meta [];
+    forward [
+        l_Lean_Server_FileWorker_NamespaceEntry_finish(O, O, O, O) -> O; // Lean.Server.FileWorker.NamespaceEntry.finish def (Object, Object, TObject, Object) : Object
+        l_Lean_Server_FileWorker_findCompletionCmdDataAtPos(O, O) -> O; // Lean.Server.FileWorker.findCompletionCmdDataAtPos def (Object, TObject) : Object
+        l_Lean_Server_FileWorker_findGoalsAt_x3f(O, O) -> O; // Lean.Server.FileWorker.findGoalsAt? def (Object, TObject) : Object
+        l_Lean_Server_FileWorker_getInteractiveGoals(O, O) -> O; // Lean.Server.FileWorker.getInteractiveGoals def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_getInteractiveGoals___boxed(O, O, O) -> O; // Lean.Server.FileWorker.getInteractiveGoals (boxed)
+        l_Lean_Server_FileWorker_getInteractiveTermGoal(O, O) -> O; // Lean.Server.FileWorker.getInteractiveTermGoal def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_getInteractiveTermGoal___boxed(O, O, O) -> O; // Lean.Server.FileWorker.getInteractiveTermGoal (boxed)
+        l_Lean_Server_FileWorker_handleCompletion(O, O) -> O; // Lean.Server.FileWorker.handleCompletion def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleCompletionItemResolve(O, O) -> O; // Lean.Server.FileWorker.handleCompletionItemResolve def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleCompletionItemResolve___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleCompletionItemResolve (boxed)
+        l_Lean_Server_FileWorker_handleCompletion___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleCompletion (boxed)
+        l_Lean_Server_FileWorker_handleDefinition(u8, O, O) -> O; // Lean.Server.FileWorker.handleDefinition def (UInt8, Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleDefinition___boxed(O, O, O, O) -> O; // Lean.Server.FileWorker.handleDefinition (boxed)
+        l_Lean_Server_FileWorker_handleDocumentHighlight(O, O) -> O; // Lean.Server.FileWorker.handleDocumentHighlight def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleDocumentHighlight___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleDocumentHighlight (boxed)
+        l_Lean_Server_FileWorker_handleDocumentSymbol(O, O) -> O; // Lean.Server.FileWorker.handleDocumentSymbol def (@& Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleDocumentSymbol___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleDocumentSymbol (boxed)
+        l_Lean_Server_FileWorker_handleDocumentSymbol___redArg(O) -> O; // Lean.Server.FileWorker.handleDocumentSymbol._redArg def (@& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleDocumentSymbol___redArg___boxed(O, O) -> O; // Lean.Server.FileWorker.handleDocumentSymbol._redArg (boxed)
+        l_Lean_Server_FileWorker_handleHover(O, O) -> O; // Lean.Server.FileWorker.handleHover def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleHover___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleHover (boxed)
+        l_Lean_Server_FileWorker_handlePlainGoal(O, O) -> O; // Lean.Server.FileWorker.handlePlainGoal def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handlePlainGoal___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handlePlainGoal (boxed)
+        l_Lean_Server_FileWorker_handlePlainTermGoal(O, O) -> O; // Lean.Server.FileWorker.handlePlainTermGoal def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handlePlainTermGoal___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handlePlainTermGoal (boxed)
+        l_Lean_Server_FileWorker_handleSignatureHelp(O, O) -> O; // Lean.Server.FileWorker.handleSignatureHelp def (Object, @& Object, Void) : Object
+        l_Lean_Server_FileWorker_handleSignatureHelp___boxed(O, O, O) -> O; // Lean.Server.FileWorker.handleSignatureHelp (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport" = crate::server::file_worker::request_handling::handle_folding_range_is_import {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_isImport(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_isImport___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRange" = crate::server::file_worker::request_handling::handle_folding_range_add_range {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRange(x0: lean_types::lean::data::position::FileMap, x1: u8 as lean_types::lean::data::lsp::language_features::FoldingRangeKind, x2: lean_types::Option<lean_types::init::prelude::PosRaw>, x3: lean_types::Option<lean_types::init::prelude::PosRaw>, x4: lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>, x5: &lean_types::lean::server::requests::RequestContext, x6: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>>;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRange___boxed;
+        red_arg l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRange___redArg(x0, x1, x2, x3, x4, void) boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRange___redArg___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRangeFromSyntax" = crate::server::file_worker::request_handling::handle_folding_range_add_range_from_syntax {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRangeFromSyntax(x0: lean_types::lean::data::position::FileMap, x1: u8 as lean_types::lean::data::lsp::language_features::FoldingRangeKind, x2: &lean_types::init::prelude::Syntax, x3: lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>, x4: &lean_types::lean::server::requests::RequestContext, x5: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>>;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRangeFromSyntax___boxed;
+        red_arg l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRangeFromSyntax___redArg(x0, x1, x2 borrowed, x3, void) boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRangeFromSyntax___redArg___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addCommandRange" = crate::server::file_worker::request_handling::handle_folding_range_add_command_range {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addCommandRange(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::Syntax, x2: lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>, x3: &lean_types::lean::server::requests::RequestContext, x4: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>>;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addCommandRange___boxed;
+        red_arg l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addCommandRange___redArg(x0, x1, x2, void) boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addCommandRange___redArg___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges" = crate::server::file_worker::request_handling::handle_folding_range_add_ranges {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRanges(x0: lean_types::lean::data::position::FileMap, x1: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_types::Option<lean_types::init::prelude::PosRaw>>>, x2: lean_types::List<lean_types::init::prelude::Syntax>, x3: lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>, x4: &lean_types::lean::server::requests::RequestContext, x5: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>>;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRanges___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges.popRanges" = crate::server::file_worker::request_handling::handle_folding_range_add_ranges_pop_ranges {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRanges_popRanges(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::List<lean_types::Prod<lean_obj::Nat, lean_types::Option<lean_types::init::prelude::PosRaw>>>, x2: &lean_types::init::prelude::Syntax, x3: lean_types::List<lean_types::init::prelude::Syntax>, x4: lean_obj::Nat, x5: lean_types::List<lean_types::Prod<lean_obj::Nat, lean_types::Option<lean_types::init::prelude::PosRaw>>>, x6: lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>, x7: &lean_types::lean::server::requests::RequestContext, x8: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::data::lsp::language_features::FoldingRange>>;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRanges_popRanges___boxed;
+        red_arg l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRanges_popRanges___redArg(x0, x2 borrowed, x3, x4, x5, x6, x7 borrowed, void) boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_addRanges_popRanges___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.handleFoldingRange" = crate::server::file_worker::request_handling::handle_folding_range {
+        fn l_Lean_Server_FileWorker_handleFoldingRange(x0: &lean_types::lean::data::lsp::language_features::FoldingRangeParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_handleFoldingRange___boxed;
+        red_arg l_Lean_Server_FileWorker_handleFoldingRange___redArg(x1 borrowed, void) boxed l_Lean_Server_FileWorker_handleFoldingRange___redArg___boxed;
+    }
+    port "Lean.Server.FileWorker.handleDocumentColor" = crate::server::file_worker::request_handling::handle_document_color {
+        fn l_Lean_Server_FileWorker_handleDocumentColor(x0: &lean_types::lean::data::lsp::language_features::DocumentColorParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_handleDocumentColor___boxed;
+        red_arg l_Lean_Server_FileWorker_handleDocumentColor___redArg(void) boxed l_Lean_Server_FileWorker_handleDocumentColor___redArg___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleWaitForDiagnostics.waitLoop" = crate::server::file_worker::request_handling::handle_wait_for_diagnostics_wait_loop {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleWaitForDiagnostics_waitLoop(x0: &lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_types::lean::server::file_worker::utils::EditableDocument;
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleWaitForDiagnostics_waitLoop___boxed;
+    }
+    port "Lean.Server.FileWorker.handleWaitForDiagnostics" = crate::server::file_worker::request_handling::handle_wait_for_diagnostics {
+        fn l_Lean_Server_FileWorker_handleWaitForDiagnostics(x0: lean_types::lean::data::lsp::extra::WaitForDiagnosticsParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_FileWorker_handleWaitForDiagnostics___boxed;
     }
 }
 
@@ -1010,6 +1171,52 @@ lean_obj::export! {
         fn l_Lean_Server_locationLinksFromImport(x0: lean_types::lean::elab::info_tree::types::CommandInfo, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::data::lsp::internal::LeanLocationLink> via lean_types::monad::GoToM<'_>;
         boxed l_Lean_Server_locationLinksFromImport___boxed;
         red_arg l_Lean_Server_locationLinksFromImport___redArg(x0, x1 borrowed, x4 borrowed, void) boxed l_Lean_Server_locationLinksFromImport___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_server_logging = "Lean.Server.Logging";
+    initializers runtime_initialize_Lean_Server_Logging, meta_initialize_Lean_Server_Logging, initialize_Lean_Server_Logging;
+    imports [
+        Std_Time: runtime_initialize_Std_Time, initialize_Std_Time;
+        Lean_Data_Lsp_InitShutdown: runtime_initialize_Lean_Data_Lsp_InitShutdown, initialize_Lean_Data_Lsp_InitShutdown;
+    ];
+    phases runtime [runtime_initialize_Std_Time, runtime_initialize_Lean_Data_Lsp_InitShutdown] meta [];
+    forward [
+        l_Lean_Server_Logging_LogConfig_ofLspLogConfig(O) -> O; // Lean.Server.Logging.LogConfig.ofLspLogConfig def (TObject, Void) : Object
+        l_Lean_Server_Logging_LogConfig_ofLspLogConfig___boxed(O, O) -> O; // Lean.Server.Logging.LogConfig.ofLspLogConfig (boxed)
+        l_Lean_Server_Logging_MessageMethod_ctorElim(O, O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim (boxed)
+        l_Lean_Server_Logging_MessageMethod_ctorElim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_notification_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.notification.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_notification_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.notification.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_request_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.request.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_request_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.request.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_rpcRequest_elim(O, O, O, O) -> O; // Lean.Server.Logging.MessageMethod.rpcRequest.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Server_Logging_MessageMethod_rpcRequest_elim___redArg(O, O) -> O; // Lean.Server.Logging.MessageMethod.rpcRequest.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Server_Logging_writeLogEntry(O, O, O, u8, O) -> O; // Lean.Server.Logging.writeLogEntry def (@& Object, @& Object, @& TObject, UInt8, Object, Void) : Object
+        l_Lean_Server_Logging_writeLogEntry___boxed(O, O, O, O, O, O) -> O; // Lean.Server.Logging.writeLogEntry (boxed)
+    ];
+    aliases [l_Lean_Server_Logging_instInhabitedMessageMethod, l_Lean_Server_Logging_instInhabitedMessageMethod_default];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all" = crate::server::logging::message_method_all {
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_MessageMethod_all(x0: lean_types::lean::server::logging::MessageMethod) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lean.Server.Logging.messageMethod?" = crate::server::logging::message_method_q {
+        fn l_Lean_Server_Logging_messageMethod_x3f(x0: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::server::logging::MessageMethod>;
+    }
+    port "_private.Lean.Server.Logging.0.Lean.Server.Logging.messageId?" = crate::server::logging::message_id_q {
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_messageId_x3f(x0: &lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::data::json_rpc::RequestID>;
+        boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_messageId_x3f___boxed;
+    }
+    port "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed" = crate::server::logging::is_msg_allowed {
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed(x0: &lean_types::lean::server::logging::LogConfig, x1: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x2: lean_types::lean::data::json_rpc::Message) -> bool;
+        boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed___boxed;
+    }
+    port "_private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method?" = crate::server::logging::is_msg_allowed_method_q {
+        fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x1: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::server::logging::MessageMethod>;
+        boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f___boxed;
     }
 }
 
@@ -1614,6 +1821,36 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_server_rpc_deriving = "Lean.Server.Rpc.Deriving";
+    initializers runtime_initialize_Lean_Server_Rpc_Deriving, meta_initialize_Lean_Server_Rpc_Deriving, initialize_Lean_Server_Rpc_Deriving;
+    imports [
+        Lean_Elab_Deriving_Basic: runtime_initialize_Lean_Elab_Deriving_Basic, initialize_Lean_Elab_Deriving_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Deriving_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_matchAltTerm];
+    scalar_globals [];
+    port "Lean.Server.RpcEncodable.isOptField" = crate::server::rpc::deriving::is_opt_field {
+        fn l_Lean_Server_RpcEncodable_isOptField(x0: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Server_RpcEncodable_isOptField___boxed;
+    }
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInstance" = crate::server::rpc::deriving::derive_structure_instance {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveStructureInstance(x0: lean_types::lean::declaration::InductiveVal, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveStructureInstance___boxed;
+    }
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance" = crate::server::rpc::deriving::derive_inductive_instance {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInductiveInstance(x0: lean_types::lean::declaration::InductiveVal, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInductiveInstance___boxed;
+    }
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance" = crate::server::rpc::deriving::derive_instance {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_server_rpc_requesthandling = "Lean.Server.Rpc.RequestHandling";
     initializers runtime_initialize_Lean_Server_Rpc_RequestHandling, meta_initialize_Lean_Server_Rpc_RequestHandling, initialize_Lean_Server_Rpc_RequestHandling;
     imports [
@@ -1621,8 +1858,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Requests] meta [];
     forward [
-        l_Lean_Server_registerRpcProcedure(O, O, O) -> O; // Lean.Server.registerRpcProcedure def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Server_registerRpcProcedure___boxed(O, O, O, O) -> O; // Lean.Server.registerRpcProcedure (boxed)
     ];
     aliases [l_Lean_Server_instInhabitedRpcProcedure, l_Lean_Server_instInhabitedRpcProcedure_default];
     globals [l_Lean_Server_userRpcProcedures, l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_builtinRpcProcedures];
@@ -1643,6 +1878,14 @@ lean_obj::export! {
         fn l_Lean_Server_registerBuiltinRpcProcedure(x0: lean_types::init::prelude::Name, x1: _ O, x2: _ O, x3: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>, x4: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>, x5: lean_obj::Obj, x6: void) -> eio ();
         boxed l_Lean_Server_registerBuiltinRpcProcedure___boxed;
         red_arg l_Lean_Server_registerBuiltinRpcProcedure___redArg(x0, x3, x4, x5, void) boxed l_Lean_Server_registerBuiltinRpcProcedure___redArg___boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.evalRpcProcedureUnsafe" = crate::server::rpc::request_handling::eval_rpc_procedure_unsafe {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::rpc::request_handling::RpcProcedure>;
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe___boxed;
+    }
+    port "Lean.Server.registerRpcProcedure" = crate::server::rpc::request_handling::register_rpc_procedure {
+        fn l_Lean_Server_registerRpcProcedure(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Server_registerRpcProcedure___boxed;
     }
 }
 
@@ -2000,38 +2243,16 @@ lean_obj::export! {
         l_Lean_Server_Watchdog_WorkerState_terminating_elim___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim (boxed)
         l_Lean_Server_Watchdog_WorkerState_terminating_elim___redArg(O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim._redArg def (@& TObject) : TObject
         l_Lean_Server_Watchdog_WorkerState_terminating_elim___redArg___boxed(O) -> O; // Lean.Server.Watchdog.WorkerState.terminating.elim._redArg (boxed)
-        l_Lean_Server_Watchdog_emitServerRequestResponse(O, O, O, O) -> O; // Lean.Server.Watchdog.emitServerRequestResponse def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_Server_Watchdog_emitServerRequestResponseError(O, O) -> O; // Lean.Server.Watchdog.emitServerRequestResponseError def (Object, Object, Void) : Object
-        l_Lean_Server_Watchdog_emitServerRequestResponseError___boxed(O, O, O) -> O; // Lean.Server.Watchdog.emitServerRequestResponseError (boxed)
-        l_Lean_Server_Watchdog_emitServerRequestResponse___boxed(O, O, O, O, O) -> O; // Lean.Server.Watchdog.emitServerRequestResponse (boxed)
-        l_Lean_Server_Watchdog_emitServerRequestResponse___redArg(O, O, O) -> O; // Lean.Server.Watchdog.emitServerRequestResponse._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_Server_Watchdog_emitServerRequestResponse___redArg___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.emitServerRequestResponse._redArg (boxed)
         l_Lean_Server_Watchdog_handleCallHierarchyIncomingCalls(O, O) -> O; // Lean.Server.Watchdog.handleCallHierarchyIncomingCalls def (Object, @& Object, Void) : Object
         l_Lean_Server_Watchdog_handleCallHierarchyIncomingCalls___boxed(O, O, O) -> O; // Lean.Server.Watchdog.handleCallHierarchyIncomingCalls (boxed)
         l_Lean_Server_Watchdog_handleCallHierarchyOutgoingCalls(O, O) -> O; // Lean.Server.Watchdog.handleCallHierarchyOutgoingCalls def (Object, @& Object, Void) : Object
         l_Lean_Server_Watchdog_handleCallHierarchyOutgoingCalls___boxed(O, O, O) -> O; // Lean.Server.Watchdog.handleCallHierarchyOutgoingCalls (boxed)
         l_Lean_Server_Watchdog_handleModuleHierarchyImports(O, O) -> O; // Lean.Server.Watchdog.handleModuleHierarchyImports def (Object, @& Object, Void) : Object
         l_Lean_Server_Watchdog_handleModuleHierarchyImports___boxed(O, O, O) -> O; // Lean.Server.Watchdog.handleModuleHierarchyImports (boxed)
-        l_Lean_Server_Watchdog_handleQueryModule(O, O, O, O) -> O; // Lean.Server.Watchdog.handleQueryModule def (Object, TObject, Object, @& Object, Void) : Object
-        l_Lean_Server_Watchdog_handleQueryModule___boxed(O, O, O, O, O) -> O; // Lean.Server.Watchdog.handleQueryModule (boxed)
         l_Lean_Server_Watchdog_handleRename(O, O) -> O; // Lean.Server.Watchdog.handleRename def (Object, @& Object, Void) : Object
         l_Lean_Server_Watchdog_handleRename___boxed(O, O, O) -> O; // Lean.Server.Watchdog.handleRename (boxed)
-        l_Lean_Server_Watchdog_initAndRunWatchdog(O, O, O) -> O; // Lean.Server.Watchdog.initAndRunWatchdog def (TObject, Object, Object, Void) : Object
-        l_Lean_Server_Watchdog_initAndRunWatchdogAux(O) -> O; // Lean.Server.Watchdog.initAndRunWatchdogAux def (@& Object, Void) : Object
-        l_Lean_Server_Watchdog_initAndRunWatchdogAux___boxed(O, O) -> O; // Lean.Server.Watchdog.initAndRunWatchdogAux (boxed)
-        l_Lean_Server_Watchdog_initAndRunWatchdog___boxed(O, O, O, O) -> O; // Lean.Server.Watchdog.initAndRunWatchdog (boxed)
         l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson(O) -> O; // Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson def (TObject) : Object
         l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson(O) -> O; // Lean.Server.Watchdog.instToJsonCallHierarchyItemData.toJson def (Object) : TObject
-        l_Lean_Server_Watchdog_readMessage(O) -> O; // Lean.Server.Watchdog.readMessage def (@& Object, Void) : Object
-        l_Lean_Server_Watchdog_readMessage___boxed(O, O) -> O; // Lean.Server.Watchdog.readMessage (boxed)
-        l_Lean_Server_Watchdog_runMessageLoggingTask(O) -> O; // Lean.Server.Watchdog.runMessageLoggingTask def (Object, Void) : Object
-        l_Lean_Server_Watchdog_runMessageLoggingTask___boxed(O, O) -> O; // Lean.Server.Watchdog.runMessageLoggingTask (boxed)
-        l_Lean_Server_Watchdog_watchdogMain(O) -> O; // Lean.Server.Watchdog.watchdogMain def (TObject, Void) : Object
-        l_Lean_Server_Watchdog_watchdogMain___boxed(O, O) -> O; // Lean.Server.Watchdog.watchdogMain (boxed)
-        l_Lean_Server_Watchdog_writeMessage(O, O) -> O; // Lean.Server.Watchdog.writeMessage def (Object, @& Object, Void) : Object
-        l_Lean_Server_Watchdog_writeMessage___boxed(O, O, O) -> O; // Lean.Server.Watchdog.writeMessage (boxed)
-        l_Lean_Server_Watchdog_writeSerializedMessage(O, O) -> O; // Lean.Server.Watchdog.writeSerializedMessage def (Object, @& Object, Void) : Object
-        l_Lean_Server_Watchdog_writeSerializedMessage___boxed(O, O, O) -> O; // Lean.Server.Watchdog.writeSerializedMessage (boxed)
     ];
     aliases [l_Lean_Server_Watchdog_RequestData_empty, l_Lean_Server_Watchdog_RequestQueueMap_empty, l_Lean_Server_Watchdog_RequestQueueMap_instEmptyCollection, l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData, l_Lean_Server_Watchdog_instInhabitedRequestData, l_Lean_Server_Watchdog_instInhabitedRequestData_default, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default, l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData, l_Lean_Server_Watchdog_workerCfg];
     globals [l_Lean_Server_Watchdog_instInhabitedLogMsg, l_Lean_Server_Watchdog_instInhabitedLogMsg_default, l_Lean_Server_Watchdog_mkLeanServerCapabilities];
@@ -2388,6 +2609,47 @@ lean_obj::export! {
     port "Lean.Server.Watchdog.handleRequest" = crate::server::watchdog::handle_request {
         fn l_Lean_Server_Watchdog_handleRequest(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_obj::LString, x2: lean_types::lean::data::json::basic::Json, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio ();
         boxed l_Lean_Server_Watchdog_handleRequest___boxed;
+    }
+    port "Lean.Server.Watchdog.initAndRunWatchdog" = crate::server::watchdog::init_and_run_watchdog {
+        fn l_Lean_Server_Watchdog_initAndRunWatchdog(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::system::io::Stream, x2: lean_types::init::system::io::Stream, x3: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_initAndRunWatchdog___boxed;
+    }
+    port "Lean.Server.Watchdog.watchdogMain" = crate::server::watchdog::watchdog_main {
+        fn l_Lean_Server_Watchdog_watchdogMain(x0: lean_types::List<lean_obj::LString>, x1: void) -> eio u32;
+        boxed l_Lean_Server_Watchdog_watchdogMain___boxed;
+    }
+    port "Lean.Server.Watchdog.initAndRunWatchdogAux" = crate::server::watchdog::init_and_run_watchdog_aux {
+        fn l_Lean_Server_Watchdog_initAndRunWatchdogAux(x0: &lean_types::lean::server::watchdog::ServerContext, x1: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_initAndRunWatchdogAux___boxed;
+    }
+    port "Lean.Server.Watchdog.runMessageLoggingTask" = crate::server::watchdog::run_message_logging_task {
+        fn l_Lean_Server_Watchdog_runMessageLoggingTask(x0: lean_types::lean::server::watchdog::LogData, x1: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_runMessageLoggingTask___boxed;
+    }
+    port "Lean.Server.Watchdog.emitServerRequestResponse" = crate::server::watchdog::emit_server_request_response {
+        fn l_Lean_Server_Watchdog_emitServerRequestResponse(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::lean::server::watchdog::FileWorker, x3: lean_types::lean::data::json_rpc::Response<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_emitServerRequestResponse___boxed;
+        red_arg l_Lean_Server_Watchdog_emitServerRequestResponse___redArg(x1, x2, x3, void) boxed l_Lean_Server_Watchdog_emitServerRequestResponse___redArg___boxed;
+    }
+    port "Lean.Server.Watchdog.emitServerRequestResponseError" = crate::server::watchdog::emit_server_request_response_error {
+        fn l_Lean_Server_Watchdog_emitServerRequestResponseError(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>, x2: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_emitServerRequestResponseError___boxed;
+    }
+    port "Lean.Server.Watchdog.handleQueryModule" = crate::server::watchdog::handle_query_module {
+        fn l_Lean_Server_Watchdog_handleQueryModule(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::RequestID, x2: lean_types::lean::data::lsp::internal::LeanQueryModuleParams, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio lean_types::Prod<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, lean_types::init::system::cancel_token::CancelToken>;
+        boxed l_Lean_Server_Watchdog_handleQueryModule___boxed;
+    }
+    port "Lean.Server.Watchdog.readMessage" = crate::server::watchdog::read_message {
+        fn l_Lean_Server_Watchdog_readMessage(x0: &lean_types::lean::server::watchdog::ServerContext, x1: void) -> eio lean_types::lean::data::json_rpc::Message;
+        boxed l_Lean_Server_Watchdog_readMessage___boxed;
+    }
+    port "Lean.Server.Watchdog.writeMessage" = crate::server::watchdog::write_message {
+        fn l_Lean_Server_Watchdog_writeMessage(x0: lean_types::lean::data::json_rpc::Message, x1: &lean_types::lean::server::watchdog::ServerContext, x2: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_writeMessage___boxed;
+    }
+    port "Lean.Server.Watchdog.writeSerializedMessage" = crate::server::watchdog::write_serialized_message {
+        fn l_Lean_Server_Watchdog_writeSerializedMessage(x0: lean_obj::LString, x1: &lean_types::lean::server::watchdog::ServerContext, x2: void) -> eio ();
+        boxed l_Lean_Server_Watchdog_writeSerializedMessage___boxed;
     }
 }
 
@@ -3490,6 +3752,26 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_rpc_deriving_pending;
+    port "Lean.Server.RpcEncodable.isOptField" = crate::server::rpc::deriving::is_opt_field {
+        fn l_Lean_Server_RpcEncodable_isOptField(x0: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Server_RpcEncodable_isOptField___boxed;
+    }
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInstance" = crate::server::rpc::deriving::derive_structure_instance {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveStructureInstance(x0: lean_types::lean::declaration::InductiveVal, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveStructureInstance___boxed;
+    }
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance" = crate::server::rpc::deriving::derive_inductive_instance {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInductiveInstance(x0: lean_types::lean::declaration::InductiveVal, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInductiveInstance___boxed;
+    }
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance" = crate::server::rpc::deriving::derive_instance {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_server_rpc_requesthandling_pending;
     port "Lean.Server.existsBuiltinRpcProcedure" = crate::server::rpc::request_handling::exists_builtin_rpc_procedure {
         fn l_Lean_Server_existsBuiltinRpcProcedure(x0: &lean_types::init::prelude::Name, x1: void) -> eio bool;
@@ -3548,5 +3830,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_server_asynclist, lean_server_codeactions_basic, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext];
+    entry_points [lean_server_asynclist, lean_server_codeactions_basic, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext];
 }
