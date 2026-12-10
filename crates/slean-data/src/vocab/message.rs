@@ -329,10 +329,10 @@ pub fn indent_d(msg: MessageData) -> MessageData {
 
 // ----- MessageData builders (Lean/Message.lean) -----
 
-use lean_calls::lean::message::string_to_message_data;
-
+/// A string literal as `MessageData`: the `Coe String MessageData` in scope for these builders is
+/// `ofFormat ∘ format` (one text), not `stringToMessageData`.
 fn s(text: &str) -> MessageData {
-    string_to_message_data(LString::new(text))
+    of_format(Format::text(LString::new(text)))
 }
 fn cat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
@@ -352,8 +352,8 @@ pub fn message_bracket(l: LString, f: MessageData, r: LString) -> MessageData {
     let (l, r) = (&l, &r);
     let len = Nat::small(l.as_str().chars().count());
     let inner = cat(
-        cat(string_to_message_data(l.clone()), f),
-        string_to_message_data(r.clone()),
+        cat(of_format(Format::text(l.clone())), f),
+        of_format(Format::text(r.clone())),
     );
     MessageData::group(MessageData::nest(len, inner))
 }

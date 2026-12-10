@@ -12,7 +12,7 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 
 /// The constants of `e` in `foldUnsafe`'s order, each once.
-fn constants(e: &Expr) -> Vec<Name> {
+pub fn constants(e: &Expr) -> Vec<Name> {
     struct V {
         visited: slean_leanobj::fx::FxHashSet<usize>,
         consts: HashSet<Name>,

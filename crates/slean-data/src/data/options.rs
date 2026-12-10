@@ -22,7 +22,7 @@ fn map(o: &Options) -> &Map {
     Map::cast_ref(o.map())
 }
 
-pub(crate) fn name(s: &str) -> Name {
+pub fn name(s: &str) -> Name {
     s.split('.')
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
@@ -143,7 +143,7 @@ pub fn full_descr(d: OptionDecl) -> LString {
 }
 
 /// A natural-number option, else `def` (`Options.get` at `Nat`'s `KVMap.Value`).
-pub(crate) fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
+pub fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfNat { v }) => v.clone(),
         _ => lean_obj::Nat::from_u64(def),
@@ -160,4 +160,102 @@ pub fn format_get_indent(o: &Options) -> lean_obj::Nat {
 /// `Std.Format.getUnicode o`: `format.unicode`, `defUnicode` (`true`) by default.
 pub fn format_get_unicode(o: &Options) -> bool {
     get_bool(o, &name("format.unicode"), true)
+}
+
+// ----- The option declarations (`optionDeclsRef`) -----
+
+type IoError = lean_types::init::system::io_error::Error;
+
+fn option_decls_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::data::options::OPTION_DECLS_REF
+            .get()
+            .clone(),
+    )
+    .expect("optionDeclsRef: an IO.Ref")
+}
+fn io_user_error(msg: String) -> IoError {
+    use lean_types::init::system::io_error::ErrorApi;
+    IoError::user_error(LString::new(&msg))
+}
+fn name_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_owned()
+}
+/// `registerOption name decl`: only during initialization, once per name.
+pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
+    // `Lean.initializing`: `IO.initializing` or importing (the `initialize`s of imported modules).
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(io_user_error(
+            "Failed to register option: Options can only be registered during initialization"
+                .to_owned(),
+        ));
+    }
+    let r = option_decls_ref();
+    let decls = r.get();
+    if crate::data::name_map::basic::name_map_contains(&decls, &name) {
+        return Err(io_user_error(format!(
+            "Invalid option declaration `{}`: Option already exists",
+            name_string(&name)
+        )));
+    }
+    let decls = crate::data::name_map::basic::name_map_insert(decls, name, decl.into_obj());
+    r.set(decls.into_obj());
+    Ok(Obj::boxed(0))
+}
+/// `getOptionDecls`.
+pub fn get_option_decls() -> Result<Obj, IoError> {
+    Ok(option_decls_ref().get())
+}
+/// `getOptionDecl name`.
+pub fn get_option_decl(name: Name) -> Result<OptionDecl, IoError> {
+    let decls = option_decls_ref().get();
+    match crate::data::name_map::basic::name_map_find_q(&decls, &name).get() {
+        Some(d) => Ok(OptionDecl::cast_ref(d).clone()),
+        None => Err(io_user_error(format!(
+            "Unknown option `{}`",
+            name_string(&name)
+        ))),
+    }
+}
+/// `getOptionDefaultValue name`.
+pub fn get_option_default_value(name: Name) -> Result<DataValue, IoError> {
+    Ok(get_option_decl(name)?.def_value().clone())
+}
+/// `getOptionDescr name`.
+pub fn get_option_descr(name: Name) -> Result<LString, IoError> {
+    Ok(get_option_decl(name)?.descr().clone())
+}
+/// `Option.register name decl ref`: the declaration registered with its default as a
+/// `DataValue`, and the typed option.
+pub fn option_register(
+    inst: Value_,
+    name: Name,
+    decl: lean_types::lean::data::options::Decl<Obj>,
+    r#ref: Name,
+) -> Result<LeanOption<Obj>, IoError> {
+    use lean_types::lean::data::options::DeclApi;
+    let dv = DataValue::from_obj(
+        Closure::cast_ref(inst.to_data_value()).apply1(decl.def_value().clone()),
+    );
+    register_option(
+        name.clone(),
+        OptionDecl::mk(
+            name.clone(),
+            r#ref,
+            dv,
+            decl.descr().clone(),
+            decl.deprecation_q().clone(),
+        ),
+    )?;
+    Ok(LeanOption::mk(name, decl.def_value().clone()))
+}
+/// `Option.getBool opts name defValue` (exported to C).
+pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
+    get_bool(&opts, &name, def_value)
+}
+/// `Option.updateBool opts name val` (exported to C).
+pub fn option_update_bool(opts: Options, name: Name, val: bool) -> Options {
+    set_bool(opts, name, val)
 }

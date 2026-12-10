@@ -798,34 +798,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Json_Stream, runtime_initialize_Lean_Data_Json_FromToJson_Basic] meta [];
     forward [
-        l_Lean_IO_FS_Stream_readNotificationAs(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readNotificationAs def (Object, @& TObject, Object, Erased, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readNotificationAs___boxed(O, O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readNotificationAs (boxed)
-        l_Lean_IO_FS_Stream_readNotificationAs___redArg(O, O, O, O) -> O; // Lean.IO.FS.Stream.readNotificationAs._redArg def (Object, @& TObject, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readNotificationAs___redArg___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readNotificationAs._redArg (boxed)
-        l_Lean_IO_FS_Stream_readRequestAs(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readRequestAs def (Object, @& TObject, Object, Erased, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readRequestAs___boxed(O, O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readRequestAs (boxed)
-        l_Lean_IO_FS_Stream_readRequestAs___redArg(O, O, O, O) -> O; // Lean.IO.FS.Stream.readRequestAs._redArg def (Object, @& TObject, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readRequestAs___redArg___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readRequestAs._redArg (boxed)
-        l_Lean_IO_FS_Stream_readResponseAs(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readResponseAs def (Object, @& TObject, TObject, Erased, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readResponseAs___boxed(O, O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readResponseAs (boxed)
-        l_Lean_IO_FS_Stream_readResponseAs___redArg(O, O, O, O) -> O; // Lean.IO.FS.Stream.readResponseAs._redArg def (Object, @& TObject, TObject, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readResponseAs___redArg___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readResponseAs._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeNotification(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeNotification def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeNotification___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeNotification (boxed)
-        l_Lean_IO_FS_Stream_writeNotification___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeNotification._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeNotification___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeNotification._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeRequest(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeRequest def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeRequest___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeRequest (boxed)
-        l_Lean_IO_FS_Stream_writeRequest___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeRequest._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeRequest___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeRequest._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeResponse(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeResponse def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeResponseErrorWithData(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeResponseErrorWithData def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeResponseErrorWithData___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeResponseErrorWithData (boxed)
-        l_Lean_IO_FS_Stream_writeResponseErrorWithData___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeResponseErrorWithData._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeResponseErrorWithData___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeResponseErrorWithData._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeResponse___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeResponse (boxed)
-        l_Lean_IO_FS_Stream_writeResponse___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeResponse._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeResponse___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeResponse._redArg (boxed)
         l_Lean_JsonRpc_ErrorCode_contentModified_elim(O, u8, O, O) -> O; // Lean.JsonRpc.ErrorCode.contentModified.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_JsonRpc_ErrorCode_contentModified_elim___boxed(O, O, O, O) -> O; // Lean.JsonRpc.ErrorCode.contentModified.elim (boxed)
         l_Lean_JsonRpc_ErrorCode_contentModified_elim___redArg(O) -> O; // Lean.JsonRpc.ErrorCode.contentModified.elim._redArg def (@& TObject) : TObject
@@ -1056,6 +1028,41 @@ lean_obj::export! {
     port "Lean.IO.FS.Stream.writeResponseError" = crate::data::stream_io::write_response_error {
         fn l_Lean_IO_FS_Stream_writeResponseError(x0: lean_types::init::system::io::Stream, x1: lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>, x2: void) -> eio ();
         boxed l_Lean_IO_FS_Stream_writeResponseError___boxed;
+    }
+    port "Lean.IO.FS.Stream.readRequestAs" = crate::data::stream_io::read_request_as {
+        fn l_Lean_IO_FS_Stream_readRequestAs(x0: lean_types::init::system::io::Stream, x1: &lean_obj::Nat, x2: lean_obj::LString, x3: _ O, x4: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x5: void) -> eio lean_types::lean::data::json_rpc::Request<lean_obj::Obj>;
+        boxed l_Lean_IO_FS_Stream_readRequestAs___boxed;
+        red_arg l_Lean_IO_FS_Stream_readRequestAs___redArg(x0, x1 borrowed, x2, x4, void) boxed l_Lean_IO_FS_Stream_readRequestAs___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.readNotificationAs" = crate::data::stream_io::read_notification_as {
+        fn l_Lean_IO_FS_Stream_readNotificationAs(x0: lean_types::init::system::io::Stream, x1: &lean_obj::Nat, x2: lean_obj::LString, x3: _ O, x4: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x5: void) -> eio lean_types::lean::data::json_rpc::Notification<lean_obj::Obj>;
+        boxed l_Lean_IO_FS_Stream_readNotificationAs___boxed;
+        red_arg l_Lean_IO_FS_Stream_readNotificationAs___redArg(x0, x1 borrowed, x2, x4, void) boxed l_Lean_IO_FS_Stream_readNotificationAs___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.readResponseAs" = crate::data::stream_io::read_response_as {
+        fn l_Lean_IO_FS_Stream_readResponseAs(x0: lean_types::init::system::io::Stream, x1: &lean_obj::Nat, x2: lean_types::lean::data::json_rpc::RequestID, x3: _ O, x4: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x5: void) -> eio lean_types::lean::data::json_rpc::Response<lean_obj::Obj>;
+        boxed l_Lean_IO_FS_Stream_readResponseAs___boxed;
+        red_arg l_Lean_IO_FS_Stream_readResponseAs___redArg(x0, x1 borrowed, x2, x4, void) boxed l_Lean_IO_FS_Stream_readResponseAs___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeRequest" = crate::data::stream_io::write_request {
+        fn l_Lean_IO_FS_Stream_writeRequest(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::Request<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeRequest___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeRequest___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeRequest___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeNotification" = crate::data::stream_io::write_notification {
+        fn l_Lean_IO_FS_Stream_writeNotification(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::Notification<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeNotification___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeNotification___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeNotification___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeResponse" = crate::data::stream_io::write_response {
+        fn l_Lean_IO_FS_Stream_writeResponse(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::Response<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeResponse___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeResponse___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeResponse___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeResponseErrorWithData" = crate::data::stream_io::write_response_error_with_data {
+        fn l_Lean_IO_FS_Stream_writeResponseErrorWithData(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeResponseErrorWithData___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeResponseErrorWithData___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeResponseErrorWithData___redArg___boxed;
     }
 }
 
@@ -1534,34 +1541,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_JsonRpc, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
     forward [
-        l_Lean_IO_FS_Stream_readLspNotificationAs(O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspNotificationAs def (Object, Object, Erased, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readLspNotificationAs___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspNotificationAs (boxed)
-        l_Lean_IO_FS_Stream_readLspNotificationAs___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.readLspNotificationAs._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readLspNotificationAs___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspNotificationAs._redArg (boxed)
-        l_Lean_IO_FS_Stream_readLspRequestAs(O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspRequestAs def (Object, Object, Erased, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readLspRequestAs___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspRequestAs (boxed)
-        l_Lean_IO_FS_Stream_readLspRequestAs___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.readLspRequestAs._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readLspRequestAs___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspRequestAs._redArg (boxed)
-        l_Lean_IO_FS_Stream_readLspResponseAs(O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspResponseAs def (Object, TObject, Erased, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readLspResponseAs___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspResponseAs (boxed)
-        l_Lean_IO_FS_Stream_readLspResponseAs___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.readLspResponseAs._redArg def (Object, TObject, Object, Void) : Object
-        l_Lean_IO_FS_Stream_readLspResponseAs___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.readLspResponseAs._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeLspNotification(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspNotification def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspNotification___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspNotification (boxed)
-        l_Lean_IO_FS_Stream_writeLspNotification___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeLspNotification._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspNotification___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspNotification._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeLspRequest(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspRequest def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspRequest___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspRequest (boxed)
-        l_Lean_IO_FS_Stream_writeLspRequest___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeLspRequest._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspRequest___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspRequest._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeLspResponse(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponse def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspResponseErrorWithData(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponseErrorWithData def (Erased, Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspResponseErrorWithData___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponseErrorWithData (boxed)
-        l_Lean_IO_FS_Stream_writeLspResponseErrorWithData___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponseErrorWithData._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspResponseErrorWithData___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponseErrorWithData._redArg (boxed)
-        l_Lean_IO_FS_Stream_writeLspResponse___boxed(O, O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponse (boxed)
-        l_Lean_IO_FS_Stream_writeLspResponse___redArg(O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponse._redArg def (Object, Object, Object, Void) : Object
-        l_Lean_IO_FS_Stream_writeLspResponse___redArg___boxed(O, O, O, O) -> O; // Lean.IO.FS.Stream.writeLspResponse._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1596,6 +1575,41 @@ lean_obj::export! {
     port "Lean.IO.FS.Stream.writeLspResponseError" = crate::data::stream_io::write_lsp_response_error {
         fn l_Lean_IO_FS_Stream_writeLspResponseError(x0: lean_types::init::system::io::Stream, x1: lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>, x2: void) -> eio ();
         boxed l_Lean_IO_FS_Stream_writeLspResponseError___boxed;
+    }
+    port "Lean.IO.FS.Stream.readLspRequestAs" = crate::data::stream_io::read_lsp_request_as {
+        fn l_Lean_IO_FS_Stream_readLspRequestAs(x0: lean_types::init::system::io::Stream, x1: lean_obj::LString, x2: _ O, x3: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x4: void) -> eio lean_types::lean::data::json_rpc::Request<lean_obj::Obj>;
+        boxed l_Lean_IO_FS_Stream_readLspRequestAs___boxed;
+        red_arg l_Lean_IO_FS_Stream_readLspRequestAs___redArg(x0, x1, x3, void) boxed l_Lean_IO_FS_Stream_readLspRequestAs___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.readLspNotificationAs" = crate::data::stream_io::read_lsp_notification_as {
+        fn l_Lean_IO_FS_Stream_readLspNotificationAs(x0: lean_types::init::system::io::Stream, x1: lean_obj::LString, x2: _ O, x3: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x4: void) -> eio lean_types::lean::data::json_rpc::Notification<lean_obj::Obj>;
+        boxed l_Lean_IO_FS_Stream_readLspNotificationAs___boxed;
+        red_arg l_Lean_IO_FS_Stream_readLspNotificationAs___redArg(x0, x1, x3, void) boxed l_Lean_IO_FS_Stream_readLspNotificationAs___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.readLspResponseAs" = crate::data::stream_io::read_lsp_response_as {
+        fn l_Lean_IO_FS_Stream_readLspResponseAs(x0: lean_types::init::system::io::Stream, x1: lean_types::lean::data::json_rpc::RequestID, x2: _ O, x3: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x4: void) -> eio lean_types::lean::data::json_rpc::Response<lean_obj::Obj>;
+        boxed l_Lean_IO_FS_Stream_readLspResponseAs___boxed;
+        red_arg l_Lean_IO_FS_Stream_readLspResponseAs___redArg(x0, x1, x3, void) boxed l_Lean_IO_FS_Stream_readLspResponseAs___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeLspRequest" = crate::data::stream_io::write_lsp_request {
+        fn l_Lean_IO_FS_Stream_writeLspRequest(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::Request<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeLspRequest___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeLspRequest___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeLspRequest___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeLspNotification" = crate::data::stream_io::write_lsp_notification {
+        fn l_Lean_IO_FS_Stream_writeLspNotification(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::Notification<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeLspNotification___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeLspNotification___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeLspNotification___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeLspResponse" = crate::data::stream_io::write_lsp_response {
+        fn l_Lean_IO_FS_Stream_writeLspResponse(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::Response<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeLspResponse___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeLspResponse___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeLspResponse___redArg___boxed;
+    }
+    port "Lean.IO.FS.Stream.writeLspResponseErrorWithData" = crate::data::stream_io::write_lsp_response_error_with_data {
+        fn l_Lean_IO_FS_Stream_writeLspResponseErrorWithData(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>, x2: lean_types::init::system::io::Stream, x3: lean_types::lean::data::json_rpc::ResponseError<lean_obj::Obj>, x4: void) -> eio ();
+        boxed l_Lean_IO_FS_Stream_writeLspResponseErrorWithData___boxed;
+        red_arg l_Lean_IO_FS_Stream_writeLspResponseErrorWithData___redArg(x1, x2, x3, void) boxed l_Lean_IO_FS_Stream_writeLspResponseErrorWithData___redArg___boxed;
     }
 }
 
@@ -2311,10 +2325,6 @@ lean_obj::export! {
     forward [
         l_Lean_Option_getM(O, O, O, O, O, O) -> O; // Lean.Option.getM def (Erased, Erased, Object, Object, Object, Object) : TObject
         l_Lean_Option_getM___redArg(O, O, O, O) -> O; // Lean.Option.getM._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_Option_register(O, O, O, O, O) -> O; // Lean.Option.register def (Erased, Object, TObject, Object, TObject, Void) : Object
-        l_Lean_Option_register___boxed(O, O, O, O, O, O) -> O; // Lean.Option.register (boxed)
-        l_Lean_Option_register___redArg(O, O, O, O) -> O; // Lean.Option.register._redArg def (Object, TObject, Object, TObject, Void) : Object
-        l_Lean_Option_register___redArg___boxed(O, O, O, O, O) -> O; // Lean.Option.register._redArg (boxed)
         l_Lean_Options_find(O, O) -> O; // Lean.Options.find def (@& Object, @& TObject) : TObject
         l_Lean_Options_find___boxed(O, O) -> O; // Lean.Options.find (boxed)
         l_Lean_Options_get___redArg(O, O, O, O) -> O; // Lean.Options.get._redArg def (Object, @& Object, @& TObject, @& TObject) : TObject
@@ -2330,14 +2340,6 @@ lean_obj::export! {
         l_Lean_getBoolOption___redArg___boxed(O, O, O, O) -> O; // Lean.getBoolOption._redArg (boxed)
         l_Lean_getNatOption(O, O, O, O, O) -> O; // Lean.getNatOption def (Erased, Object, Object, TObject, TObject) : TObject
         l_Lean_getNatOption___redArg(O, O, O, O) -> O; // Lean.getNatOption._redArg def (Object, Object, TObject, TObject) : TObject
-        l_Lean_getOptionDecl(O) -> O; // Lean.getOptionDecl def (TObject, Void) : Object
-        l_Lean_getOptionDecl___boxed(O, O) -> O; // Lean.getOptionDecl (boxed)
-        l_Lean_getOptionDecls() -> O; // Lean.getOptionDecls def (Void) : Object
-        l_Lean_getOptionDecls___boxed(O) -> O; // Lean.getOptionDecls (boxed)
-        l_Lean_getOptionDefaultValue(O) -> O; // Lean.getOptionDefaultValue def (TObject, Void) : Object
-        l_Lean_getOptionDefaultValue___boxed(O, O) -> O; // Lean.getOptionDefaultValue (boxed)
-        l_Lean_getOptionDescr(O) -> O; // Lean.getOptionDescr def (TObject, Void) : Object
-        l_Lean_getOptionDescr___boxed(O, O) -> O; // Lean.getOptionDescr (boxed)
         l_Lean_instInhabitedOption(O, O) -> O; // Lean.instInhabitedOption def (Erased, TObject) : Object
         l_Lean_instInhabitedOption___redArg(O) -> O; // Lean.instInhabitedOption._redArg def (TObject) : Object
         l_Lean_instInhabitedOption_default(O, O) -> O; // Lean.instInhabitedOption.default def (Erased, TObject) : Object
@@ -2349,10 +2351,7 @@ lean_obj::export! {
         l_Lean_registerOption___boxed(O, O, O) -> O; // Lean.registerOption (boxed)
         l_Lean_withInPattern(O, O, O, O) -> O; // Lean.withInPattern def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_withInPattern___redArg(O, O) -> O; // Lean.withInPattern._redArg def (TObject, TObject) : TObject
-        lean_options_get_bool(O, O, u8) -> u8; // _private.Lean.Data.Options.0.Lean.Option.getBool def (Object, TObject, UInt8) : UInt8
         lean_options_get_empty(O) -> O; // _private.Lean.Data.Options.0.Lean.Options.getEmpty def (Tagged) : Object
-        lean_options_update_bool(O, O, u8) -> O; // _private.Lean.Data.Options.0.Lean.Option.updateBool def (Object, TObject, UInt8) : Object
-        lean_register_option(O, O) -> O; // Lean.registerOption def (TObject, Object, Void) : Object
     ];
     aliases [l_Lean_Option_registerBuiltinOption, l_Lean_Option_registerOption, l_Lean_Options_empty, l_Lean_Options_instBEq, l_Lean_Options_instEmptyCollection, l_Lean_Options_instInhabited, l_Lean_Options_instToString, l_Lean_instInhabitedOptionDeprecation, l_Lean_instInhabitedOptionDeprecation_default];
     globals [l_Lean_instInhabitedOptionDecl, l_Lean_instInhabitedOptionDecl_default, l_Lean_instInhabitedOptionDecls, l_Lean_OptionDecl_declName___autoParam, l_Lean_Option_register___auto__1, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
@@ -2416,6 +2415,39 @@ lean_obj::export! {
     }
     port "Lean.OptionDecl.fullDescr" = crate::data::options::full_descr {
         fn l_Lean_OptionDecl_fullDescr(x0: lean_types::lean::data::options::OptionDecl) -> lean_obj::LString;
+    }
+    port "Lean.registerOption" = crate::data::options::register_option {
+        fn lean_register_option(x0: lean_types::init::prelude::Name, x1: lean_types::lean::data::options::OptionDecl, x2: void) -> eio ();
+        boxed lean_register_option___boxed;
+    }
+    port "Lean.getOptionDecls" = crate::data::options::get_option_decls {
+        fn l_Lean_getOptionDecls(x0: void) -> eio lean_obj::Obj;
+        boxed l_Lean_getOptionDecls___boxed;
+    }
+    port "Lean.getOptionDecl" = crate::data::options::get_option_decl {
+        fn l_Lean_getOptionDecl(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::data::options::OptionDecl;
+        boxed l_Lean_getOptionDecl___boxed;
+    }
+    port "Lean.getOptionDefaultValue" = crate::data::options::get_option_default_value {
+        fn l_Lean_getOptionDefaultValue(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::data::kv_map::DataValue;
+        boxed l_Lean_getOptionDefaultValue___boxed;
+    }
+    port "Lean.getOptionDescr" = crate::data::options::get_option_descr {
+        fn l_Lean_getOptionDescr(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_obj::LString;
+        boxed l_Lean_getOptionDescr___boxed;
+    }
+    port "Lean.Option.register" = crate::data::options::option_register {
+        fn l_Lean_Option_register(x0: _ O, x1: lean_types::lean::data::kv_map::Value<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_types::lean::data::options::Decl<lean_obj::Obj>, x4: lean_types::init::prelude::Name, x5: void) -> eio lean_types::lean::data::options::Option<lean_obj::Obj>;
+        boxed l_Lean_Option_register___boxed;
+        red_arg l_Lean_Option_register___redArg(x1, x2, x3, x4, void) boxed l_Lean_Option_register___redArg___boxed;
+    }
+    port "_private.Lean.Data.Options.0.Lean.Option.getBool" = crate::data::options::option_get_bool {
+        fn lean_options_get_bool(x0: lean_types::lean::data::options::Options, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
+        boxed lean_options_get_bool___boxed;
+    }
+    port "_private.Lean.Data.Options.0.Lean.Option.updateBool" = crate::data::options::option_update_bool {
+        fn lean_options_update_bool(x0: lean_types::lean::data::options::Options, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::lean::data::options::Options;
+        boxed lean_options_update_bool___boxed;
     }
 }
 
@@ -2942,6 +2974,9 @@ lean_obj::export! {
     }
     port "Lean.PersistentHashMap.Stats.toString" = crate::data::persistent_hash_map::stats_to_string {
         fn l_Lean_PersistentHashMap_Stats_toString(x0: lean_types::lean::data::persistent_hash_map::Stats) -> lean_obj::LString;
+    }
+    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUnsafe" = crate::data::persistent_hash_map::foldl_new_entries_unsafe {
+        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_foldlNewEntriesUnsafe(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::BEq<lean_obj::Obj>, x4: lean_types::init::prelude::Hashable<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x7: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -5622,44 +5657,29 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Slice_Array, runtime_initialize_Lean_Util_PPExt, runtime_initialize_Lean_Util_Sorry, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
-        l_Lean_Kernel_Exception_toMessageData(O, O) -> O; // Lean.Kernel.Exception.toMessageData def (TObject, Object) : Object
         l_Lean_MessageData_compose_elim(O, O, O, O) -> O; // Lean.MessageData.compose.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_compose_elim___redArg(O, O) -> O; // Lean.MessageData.compose.elim._redArg def (Object, TObject) : TObject
         l_Lean_MessageData_ctorElim(O, O, O, O, O) -> O; // Lean.MessageData.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Lean_MessageData_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.MessageData.ctorElim (boxed)
         l_Lean_MessageData_ctorElim___redArg(O, O) -> O; // Lean.MessageData.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageData_format(O, O) -> O; // Lean.MessageData.format def (Object, TObject, Void) : TObject
-        l_Lean_MessageData_formatAux(O, O, O) -> O; // Lean.MessageData.formatAux def (Object, TObject, Object, Void) : TObject
-        l_Lean_MessageData_formatAux___boxed(O, O, O, O) -> O; // Lean.MessageData.formatAux (boxed)
-        l_Lean_MessageData_format___boxed(O, O, O) -> O; // Lean.MessageData.format (boxed)
         l_Lean_MessageData_group_elim(O, O, O, O) -> O; // Lean.MessageData.group.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_group_elim___redArg(O, O) -> O; // Lean.MessageData.group.elim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageData_lazy(O, O, O) -> O; // Lean.MessageData.lazy def (Object, Object, Object) : Object
-        l_Lean_MessageData_mkPPContext(O, O) -> O; // Lean.MessageData.mkPPContext def (@& Object, @& Object) : Object
-        l_Lean_MessageData_mkPPContext___boxed(O, O) -> O; // Lean.MessageData.mkPPContext (boxed)
         l_Lean_MessageData_nest_elim(O, O, O, O) -> O; // Lean.MessageData.nest.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_nest_elim___redArg(O, O) -> O; // Lean.MessageData.nest.elim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageData_ofConstName(O, u8) -> O; // Lean.MessageData.ofConstName def (TObject, UInt8) : Object
-        l_Lean_MessageData_ofConstName___boxed(O, O) -> O; // Lean.MessageData.ofConstName (boxed)
-        l_Lean_MessageData_ofExpr(O) -> O; // Lean.MessageData.ofExpr def (Object) : Object
         l_Lean_MessageData_ofFormatWithInfos_elim(O, O, O, O) -> O; // Lean.MessageData.ofFormatWithInfos.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_ofFormatWithInfos_elim___redArg(O, O) -> O; // Lean.MessageData.ofFormatWithInfos.elim._redArg def (Object, TObject) : TObject
         l_Lean_MessageData_ofGoal_elim(O, O, O, O) -> O; // Lean.MessageData.ofGoal.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_ofGoal_elim___redArg(O, O) -> O; // Lean.MessageData.ofGoal.elim._redArg def (Object, TObject) : TObject
         l_Lean_MessageData_ofLazy_elim(O, O, O, O) -> O; // Lean.MessageData.ofLazy.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_ofLazy_elim___redArg(O, O) -> O; // Lean.MessageData.ofLazy.elim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageData_ofLevel(O) -> O; // Lean.MessageData.ofLevel def (TObject) : Object
         l_Lean_MessageData_ofOriginatingSyntax_elim(O, O, O, O) -> O; // Lean.MessageData.ofOriginatingSyntax.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_ofOriginatingSyntax_elim___redArg(O, O) -> O; // Lean.MessageData.ofOriginatingSyntax.elim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageData_ofSyntax(O) -> O; // Lean.MessageData.ofSyntax def (TObject) : Object
         l_Lean_MessageData_ofUserName(O, O, O, O) -> O; // Lean.MessageData.ofUserName def (Erased, Object, TObject, TObject) : TObject
         l_Lean_MessageData_ofUserName___redArg(O, O, O) -> O; // Lean.MessageData.ofUserName._redArg def (Object, TObject, TObject) : TObject
         l_Lean_MessageData_ofWidget_elim(O, O, O, O) -> O; // Lean.MessageData.ofWidget.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_ofWidget_elim___redArg(O, O) -> O; // Lean.MessageData.ofWidget.elim._redArg def (Object, TObject) : TObject
         l_Lean_MessageData_tagged_elim(O, O, O, O) -> O; // Lean.MessageData.tagged.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_tagged_elim___redArg(O, O) -> O; // Lean.MessageData.tagged.elim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageData_toString(O) -> O; // Lean.MessageData.toString def (Object, Void) : Object
-        l_Lean_MessageData_toString___boxed(O, O) -> O; // Lean.MessageData.toString (boxed)
         l_Lean_MessageData_trace_elim(O, O, O, O) -> O; // Lean.MessageData.trace.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_trace_elim___redArg(O, O) -> O; // Lean.MessageData.trace.elim._redArg def (Object, TObject) : TObject
         l_Lean_MessageData_withContext_elim(O, O, O, O) -> O; // Lean.MessageData.withContext.elim def (Erased, Object, Erased, TObject) : TObject
@@ -5695,15 +5715,9 @@ lean_obj::export! {
         l_Lean_MessageSeverity_warning_elim___redArg___boxed(O) -> O; // Lean.MessageSeverity.warning.elim._redArg (boxed)
         l_Lean_Message_kind(O) -> O; // Lean.Message.kind def (@& Object) : TObject
         l_Lean_Message_kind___boxed(O) -> O; // Lean.Message.kind (boxed)
-        l_Lean_Message_serialize(O) -> O; // Lean.Message.serialize def (Object, Void) : Object
-        l_Lean_Message_serialize___boxed(O, O) -> O; // Lean.Message.serialize (boxed)
         l_Lean_Message_toJson(O) -> O; // Lean.Message.toJson def (Object, Void) : TObject
         l_Lean_Message_toJson___boxed(O, O) -> O; // Lean.Message.toJson (boxed)
-        l_Lean_Message_toString(O, u8) -> O; // Lean.Message.toString def (Object, UInt8, Void) : Object
-        l_Lean_Message_toString___boxed(O, O, O) -> O; // Lean.Message.toString (boxed)
         l_Lean_SerialMessage_toMessage(O) -> O; // Lean.SerialMessage.toMessage def (Object) : Object
-        l_Lean_SerialMessage_toString(O, u8) -> O; // Lean.SerialMessage.toString def (Object, UInt8) : Object
-        l_Lean_SerialMessage_toString___boxed(O, O) -> O; // Lean.SerialMessage.toString (boxed)
         l_Lean_TraceResult_ctorElim(O, O, u8, O, O) -> O; // Lean.TraceResult.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_TraceResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.TraceResult.ctorElim (boxed)
         l_Lean_TraceResult_ctorElim___redArg(O) -> O; // Lean.TraceResult.ctorElim._redArg def (@& TObject) : TObject
@@ -5724,8 +5738,6 @@ lean_obj::export! {
         l_Lean_addMessageContextFull___redArg(O, O, O, O, O, O) -> O; // Lean.addMessageContextFull._redArg def (Object, Object, Object, TObject, Object, Object) : TObject
         l_Lean_addMessageContextPartial(O, O, O, O, O) -> O; // Lean.addMessageContextPartial def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_addMessageContextPartial___redArg(O, O, O, O) -> O; // Lean.addMessageContextPartial._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_aquote(O) -> O; // Lean.aquote def (Object) : Object
-        l_Lean_indentExpr(O) -> O; // Lean.indentExpr def (Object) : Object
         l_Lean_inlineExpr(O, O) -> O; // Lean.inlineExpr def (Object, TObject) : Object
         l_Lean_inlineExprTrailing(O, O) -> O; // Lean.inlineExprTrailing def (Object, TObject) : Object
         l_Lean_instAddMessageContextOfMonadLift(O, O, O, O) -> O; // Lean.instAddMessageContextOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
@@ -5770,10 +5782,6 @@ lean_obj::export! {
         l_Lean_instToMessageDataTSyntax___boxed(O) -> O; // Lean.instToMessageDataTSyntax (boxed)
         l_Lean_instToMessageDataTSyntax___redArg() -> O; // Lean.instToMessageDataTSyntax._redArg def (Void) : Object
         l_Lean_instToMessageDataTSyntax___redArg___boxed(O) -> O; // Lean.instToMessageDataTSyntax._redArg (boxed)
-        l_Lean_mkErrorStringWithPos(O, O, O, O, O, O) -> O; // Lean.mkErrorStringWithPos def (Object, Object, @& Object, TObject, @& TObject, TObject) : Object
-        l_Lean_mkErrorStringWithPos___boxed(O, O, O, O, O, O) -> O; // Lean.mkErrorStringWithPos (boxed)
-        l_Lean_stringToMessageData(O) -> O; // Lean.stringToMessageData def (Object) : Object
-        l_Lean_toMessageList(O) -> O; // Lean.toMessageList def (Object) : Object
         l_Lean_toTraceElem(O, O, O, O) -> O; // Lean.toTraceElem def (Erased, Object, TObject, TObject) : Object
         l_Lean_toTraceElem___redArg(O, O, O) -> O; // Lean.toTraceElem._redArg def (Object, TObject, TObject) : Object
     ];
@@ -5917,6 +5925,72 @@ lean_obj::export! {
     port "Lean.MessageData.hasSyntheticSorry" = crate::vocab::message::message_has_synthetic_sorry {
         fn l_Lean_MessageData_hasSyntheticSorry(x0: lean_types::lean::message::MessageData) -> bool;
         boxed l_Lean_MessageData_hasSyntheticSorry___boxed;
+    }
+    port "Lean.MessageData.mkPPContext" = crate::vocab::message_format::mk_pp_context {
+        fn l_Lean_MessageData_mkPPContext(x0: &lean_types::lean::message::NamingContext, x1: &lean_types::lean::message::MessageDataContext) -> lean_types::lean::data::pp_context::PPContext;
+        boxed l_Lean_MessageData_mkPPContext___boxed;
+    }
+    port "Lean.MessageData.formatAux" = crate::vocab::message_format::format_aux {
+        fn l_Lean_MessageData_formatAux(x0: lean_types::lean::message::NamingContext, x1: lean_types::Option<lean_types::lean::message::MessageDataContext>, x2: lean_types::lean::message::MessageData, x3: void) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_MessageData_formatAux___boxed;
+    }
+    port "Lean.MessageData.format" = crate::vocab::message_format::message_format {
+        fn l_Lean_MessageData_format(x0: lean_types::lean::message::MessageData, x1: lean_types::Option<lean_types::lean::message::MessageDataContext>, x2: void) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_MessageData_format___boxed;
+    }
+    port "Lean.MessageData.toString" = crate::vocab::message_format::message_to_string {
+        fn l_Lean_MessageData_toString(x0: lean_types::lean::message::MessageData, x1: void) -> lean_obj::LString;
+        boxed l_Lean_MessageData_toString___boxed;
+    }
+    port "Lean.Kernel.Exception.toMessageData" = crate::vocab::message_format::kernel_exception_to_message_data {
+        fn l_Lean_Kernel_Exception_toMessageData(x0: lean_types::lean::environment::Exception, x1: lean_types::lean::data::options::Options) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.ofSyntax" = crate::vocab::message_format::of_syntax {
+        fn l_Lean_MessageData_ofSyntax(x0: lean_types::init::prelude::Syntax) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.ofExpr" = crate::vocab::message_format::of_expr_port {
+        fn l_Lean_MessageData_ofExpr(x0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.ofLevel" = crate::vocab::message_format::of_level {
+        fn l_Lean_MessageData_ofLevel(x0: lean_types::lean::level::Level) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageData.ofConstName" = crate::vocab::message_format::of_const_name_port {
+        fn l_Lean_MessageData_ofConstName(x0: lean_types::init::prelude::Name, x1: bool) -> lean_types::lean::message::MessageData;
+        boxed l_Lean_MessageData_ofConstName___boxed;
+    }
+    port "Lean.MessageData.lazy" = crate::vocab::message_format::message_lazy {
+        fn l_Lean_MessageData_lazy(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.mkErrorStringWithPos" = crate::vocab::message_format::mk_error_string_with_pos {
+        fn l_Lean_mkErrorStringWithPos(x0: lean_obj::LString, x1: lean_types::lean::data::position::Position, x2: &lean_obj::LString, x3: lean_types::Option<lean_types::lean::data::position::Position>, x4: &lean_types::Option<lean_obj::LString>, x5: lean_types::Option<lean_types::init::prelude::Name>) -> lean_obj::LString;
+        boxed l_Lean_mkErrorStringWithPos___boxed;
+    }
+    port "Lean.SerialMessage.toString" = crate::vocab::message_format::serial_message_to_string {
+        fn l_Lean_SerialMessage_toString(x0: lean_types::lean::message::SerialMessage, x1: bool) -> lean_obj::LString;
+        boxed l_Lean_SerialMessage_toString___boxed;
+    }
+    port "Lean.Message.serialize" = crate::vocab::message_format::message_serialize {
+        fn l_Lean_Message_serialize(x0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, x1: void) -> lean_types::lean::message::SerialMessage;
+        boxed l_Lean_Message_serialize___boxed;
+    }
+    port "Lean.Message.toString" = crate::vocab::message_format::message_to_string_full {
+        fn l_Lean_Message_toString(x0: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, x1: bool, x2: void) -> lean_obj::LString;
+        boxed l_Lean_Message_toString___boxed;
+    }
+    port "Lean.stringToMessageData" = crate::vocab::message_format::string_to_message_data_port {
+        fn l_Lean_stringToMessageData(x0: lean_obj::LString) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.indentExpr" = crate::vocab::message_format::indent_expr_port {
+        fn l_Lean_indentExpr(x0: lean_types::lean::expr::Expr) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.aquote" = crate::vocab::message_format::aquote {
+        fn l_Lean_aquote(x0: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.toMessageList" = crate::vocab::message_format::to_message_list {
+        fn l_Lean_toMessageList(x0: lean_obj::LArray<lean_types::lean::message::MessageData>) -> lean_types::lean::message::MessageData;
+    }
+    port "_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx" = crate::vocab::message_format::kernel_exception_mk_ctx {
+        fn l___private_Lean_Message_0__Lean_Kernel_Exception_mkCtx(x0: lean_types::lean::environment::KernelEnvironment, x1: lean_types::lean::local_context::LocalContext, x2: lean_types::lean::data::options::Options, x3: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData;
     }
 }
 
@@ -6251,23 +6325,14 @@ lean_obj::export! {
         l_Lean_SubExpr_GoalLocation_hyp_elim___redArg(O, O) -> O; // Lean.SubExpr.GoalLocation.hyp.elim._redArg def (Object, TObject) : TObject
         l_Lean_SubExpr_GoalLocation_target_elim(O, O, O, O) -> O; // Lean.SubExpr.GoalLocation.target.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_SubExpr_GoalLocation_target_elim___redArg(O, O) -> O; // Lean.SubExpr.GoalLocation.target.elim._redArg def (Object, TObject) : TObject
-        l_Lean_SubExpr_Pos_all(O, O) -> u8; // Lean.SubExpr.Pos.all def (Object, TObject) : UInt8
-        l_Lean_SubExpr_Pos_all___boxed(O, O) -> O; // Lean.SubExpr.Pos.all (boxed)
-        l_Lean_SubExpr_Pos_foldl(O, O, O, O) -> O; // Lean.SubExpr.Pos.foldl def (Erased, TObject, @& TObject, @& TObject) : TObject
         l_Lean_SubExpr_Pos_foldlM(O, O, O, O, O, O, O) -> O; // Lean.SubExpr.Pos.foldlM def (Erased, @& TObject, Erased, Object, TObject, TObject, TObject) : TObject
         l_Lean_SubExpr_Pos_foldlM___boxed(O, O, O, O, O, O, O) -> O; // Lean.SubExpr.Pos.foldlM (boxed)
         l_Lean_SubExpr_Pos_foldlM___redArg(O, O, O, O) -> O; // Lean.SubExpr.Pos.foldlM._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_SubExpr_Pos_foldl___boxed(O, O, O, O) -> O; // Lean.SubExpr.Pos.foldl (boxed)
-        l_Lean_SubExpr_Pos_foldl___redArg(O, O, O) -> O; // Lean.SubExpr.Pos.foldl._redArg def (TObject, @& TObject, @& TObject) : TObject
-        l_Lean_SubExpr_Pos_foldl___redArg___boxed(O, O, O) -> O; // Lean.SubExpr.Pos.foldl._redArg (boxed)
-        l_Lean_SubExpr_Pos_foldr(O, O, O, O) -> O; // Lean.SubExpr.Pos.foldr def (Erased, TObject, TObject, TObject) : TObject
         l_Lean_SubExpr_Pos_foldrM(O, O, O, O, O, O) -> O; // Lean.SubExpr.Pos.foldrM def (Erased, Erased, Object, TObject, @& TObject, TObject) : TObject
         l_Lean_SubExpr_Pos_foldrM___boxed(O, O, O, O, O, O) -> O; // Lean.SubExpr.Pos.foldrM (boxed)
         l_Lean_SubExpr_Pos_foldrM___redArg(O, O, O, O) -> O; // Lean.SubExpr.Pos.foldrM._redArg def (Object, TObject, @& TObject, TObject) : TObject
         l_Lean_SubExpr_Pos_foldrM___redArg___boxed(O, O, O, O) -> O; // Lean.SubExpr.Pos.foldrM._redArg (boxed)
-        l_Lean_SubExpr_Pos_foldr___redArg(O, O, O) -> O; // Lean.SubExpr.Pos.foldr._redArg def (TObject, TObject, TObject) : TObject
         l_Lean_SubExpr_Pos_fromString_x21(O) -> O; // Lean.SubExpr.Pos.fromString! def (Object) : TObject
-        l_Lean_SubExpr_Pos_fromString_x3f(O) -> O; // Lean.SubExpr.Pos.fromString? def (Object) : Object
         l_Lean_SubExpr_Pos_instDecidableEq(O, O) -> u8; // Lean.SubExpr.Pos.instDecidableEq def (@& TObject, @& TObject) : UInt8
         l_Lean_SubExpr_Pos_instDecidableEq___boxed(O, O) -> O; // Lean.SubExpr.Pos.instDecidableEq (boxed)
         l_Lean_SubExpr_instFromJsonGoalLocation_fromJson(O) -> O; // Lean.SubExpr.instFromJsonGoalLocation.fromJson def (TObject) : Object
@@ -6379,6 +6444,26 @@ lean_obj::export! {
     }
     port "Lean.SubExpr.bindingDomain!" = crate::vocab::sub_expr::binding_domain_bang {
         fn l_Lean_SubExpr_bindingDomain_x21(x0: lean_types::lean::sub_expr::SubExpr) -> lean_types::lean::sub_expr::SubExpr;
+    }
+    port "Lean.SubExpr.Pos.foldl" = crate::vocab::sub_expr::pos_foldl {
+        fn l_Lean_SubExpr_Pos_foldl(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Lean_SubExpr_Pos_foldl___boxed;
+        red_arg l_Lean_SubExpr_Pos_foldl___redArg(x1, x2 borrowed, x3 borrowed) boxed l_Lean_SubExpr_Pos_foldl___redArg___boxed;
+    }
+    port "Lean.SubExpr.Pos.foldr" = crate::vocab::sub_expr::pos_foldr {
+        fn l_Lean_SubExpr_Pos_foldr(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Nat, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_SubExpr_Pos_foldr___redArg(x1, x2, x3);
+    }
+    port "Lean.SubExpr.Pos.all" = crate::vocab::sub_expr::pos_all {
+        fn l_Lean_SubExpr_Pos_all(x0: lean_obj::Obj, x1: lean_obj::Nat) -> bool;
+        boxed l_Lean_SubExpr_Pos_all___boxed;
+    }
+    port "_private.Lean.SubExpr.0.Lean.SubExpr.Pos.ofStringCoord" = crate::vocab::sub_expr::of_string_coord {
+        fn l___private_Lean_SubExpr_0__Lean_SubExpr_Pos_ofStringCoord(x0: &lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Nat>;
+        boxed l___private_Lean_SubExpr_0__Lean_SubExpr_Pos_ofStringCoord___boxed;
+    }
+    port "Lean.SubExpr.Pos.fromString?" = crate::vocab::sub_expr::from_string_q {
+        fn l_Lean_SubExpr_Pos_fromString_x3f(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Nat>;
     }
 }
 
@@ -7165,6 +7250,57 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_util_profiler = "Lean.Util.Profiler";
+    initializers runtime_initialize_Lean_Util_Profiler, meta_initialize_Lean_Util_Profiler, initialize_Lean_Util_Profiler;
+    imports [
+        Lean_Util_Trace: runtime_initialize_Lean_Util_Trace, initialize_Lean_Util_Trace;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+    ];
+    phases runtime [runtime_initialize_Lean_Util_Trace, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    forward [
+        l_Lean_Firefox_instFromJsonCategory_fromJson(O) -> O; // Lean.Firefox.instFromJsonCategory.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonFrameTable_fromJson(O) -> O; // Lean.Firefox.instFromJsonFrameTable.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonFuncTable_fromJson(O) -> O; // Lean.Firefox.instFromJsonFuncTable.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonProfileMeta_fromJson(O) -> O; // Lean.Firefox.instFromJsonProfileMeta.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonProfile_fromJson(O) -> O; // Lean.Firefox.instFromJsonProfile.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonRawMarkerTable_fromJson(O) -> O; // Lean.Firefox.instFromJsonRawMarkerTable.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonResourceTable_fromJson(O) -> O; // Lean.Firefox.instFromJsonResourceTable.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonSampleUnits_fromJson(O) -> O; // Lean.Firefox.instFromJsonSampleUnits.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonSamplesTable_fromJson(O) -> O; // Lean.Firefox.instFromJsonSamplesTable.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonStackTable_fromJson(O) -> O; // Lean.Firefox.instFromJsonStackTable.fromJson def (TObject) : Object
+        l_Lean_Firefox_instFromJsonThread_fromJson(O) -> O; // Lean.Firefox.instFromJsonThread.fromJson def (TObject) : Object
+        l_Lean_Firefox_instToJsonCategory_toJson(O) -> O; // Lean.Firefox.instToJsonCategory.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonFrameTable_toJson(O) -> O; // Lean.Firefox.instToJsonFrameTable.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonFuncTable_toJson(O) -> O; // Lean.Firefox.instToJsonFuncTable.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonProfileMeta_toJson(O) -> O; // Lean.Firefox.instToJsonProfileMeta.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonProfile_toJson(O) -> O; // Lean.Firefox.instToJsonProfile.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonRawMarkerTable_toJson(O) -> O; // Lean.Firefox.instToJsonRawMarkerTable.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonResourceTable_toJson(O) -> O; // Lean.Firefox.instToJsonResourceTable.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonSampleUnits_toJson(O) -> O; // Lean.Firefox.instToJsonSampleUnits.toJson def (@& Object) : TObject
+        l_Lean_Firefox_instToJsonSampleUnits_toJson___boxed(O) -> O; // Lean.Firefox.instToJsonSampleUnits.toJson (boxed)
+        l_Lean_Firefox_instToJsonSamplesTable_toJson(O) -> O; // Lean.Firefox.instToJsonSamplesTable.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonStackTable_toJson(O) -> O; // Lean.Firefox.instToJsonStackTable.toJson def (Object) : TObject
+        l_Lean_Firefox_instToJsonThread_toJson(O) -> O; // Lean.Firefox.instToJsonThread.toJson def (Object) : TObject
+    ];
+    aliases [l_Lean_Firefox_categories, l_Lean_Firefox_instAddMilliseconds, l_Lean_Firefox_instCoeFloatMicroseconds, l_Lean_Firefox_instCoeFloatMilliseconds, l_Lean_Firefox_instFromJsonCategory, l_Lean_Firefox_instFromJsonFrameTable, l_Lean_Firefox_instFromJsonFuncTable, l_Lean_Firefox_instFromJsonMicroseconds, l_Lean_Firefox_instFromJsonMilliseconds, l_Lean_Firefox_instFromJsonProfile, l_Lean_Firefox_instFromJsonProfileMeta, l_Lean_Firefox_instFromJsonRawMarkerTable, l_Lean_Firefox_instFromJsonResourceTable, l_Lean_Firefox_instFromJsonSampleUnits, l_Lean_Firefox_instFromJsonSamplesTable, l_Lean_Firefox_instFromJsonStackTable, l_Lean_Firefox_instFromJsonThread, l_Lean_Firefox_instInhabitedFrameTable, l_Lean_Firefox_instInhabitedFrameTable_default, l_Lean_Firefox_instOfScientificMicroseconds, l_Lean_Firefox_instOfScientificMilliseconds, l_Lean_Firefox_instToJsonCategory, l_Lean_Firefox_instToJsonFrameTable, l_Lean_Firefox_instToJsonFuncTable, l_Lean_Firefox_instToJsonMicroseconds, l_Lean_Firefox_instToJsonMilliseconds, l_Lean_Firefox_instToJsonProfile, l_Lean_Firefox_instToJsonProfileMeta, l_Lean_Firefox_instToJsonRawMarkerTable, l_Lean_Firefox_instToJsonResourceTable, l_Lean_Firefox_instToJsonSampleUnits, l_Lean_Firefox_instToJsonSamplesTable, l_Lean_Firefox_instToJsonStackTable, l_Lean_Firefox_instToJsonThread];
+    globals [l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Util_Profiler_0__Lean_Firefox_collideThreads_collideSamples_spec__0___redArg___boxed__const__1, l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_Firefox_Profile_export_spec__6___redArg___closed__0___boxed__const__1, l___private_Lean_Util_Profiler_0__Lean_Firefox_addTrace_go___boxed__const__1];
+    scalar_globals [l_Lean_Firefox_instInhabitedMilliseconds: f64, l_Lean_Firefox_instInhabitedMilliseconds_default: f64];
+    port "Lean.Firefox.Thread.new" = crate::util::profiler::thread_new {
+        fn l_Lean_Firefox_Thread_new(x0: lean_obj::LString) -> lean_types::lean::util::profiler::Thread;
+    }
+    port "Lean.Firefox.FrameTable.push" = crate::util::profiler::frame_table_push {
+        fn l_Lean_Firefox_FrameTable_push(x0: lean_types::lean::util::profiler::FrameTable, x1: lean_types::lean::util::profiler::Entry) -> lean_types::lean::util::profiler::FrameTable;
+    }
+    port "Lean.Firefox.Profile.export" = crate::util::profiler::profile_export {
+        fn l_Lean_Firefox_Profile_export(x0: lean_obj::LString, x1: f64, x2: &lean_obj::LArray<lean_types::lean::util::trace::TraceState>, x3: &lean_types::lean::data::options::Options, x4: void) -> eio lean_types::lean::util::profiler::Profile;
+        boxed l_Lean_Firefox_Profile_export___boxed;
+    }
+    port "Lean.Firefox.Profile.collide" = crate::util::profiler::profile_collide {
+        fn l_Lean_Firefox_Profile_collide(x0: lean_obj::LArray<lean_types::lean::util::profiler::Profile>) -> lean_types::Option<lean_types::lean::util::profiler::Profile>;
+    }
+}
+
+lean_obj::export! {
     module lean_util_recognizers = "Lean.Util.Recognizers";
     initializers runtime_initialize_Lean_Util_Recognizers, meta_initialize_Lean_Util_Recognizers, initialize_Lean_Util_Recognizers;
     imports [
@@ -7378,6 +7514,108 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_util_trace = "Lean.Util.Trace";
+    initializers runtime_initialize_Lean_Util_Trace, meta_initialize_Lean_Util_Trace, initialize_Lean_Util_Trace;
+    imports [
+        Lean_Elab_Exception: runtime_initialize_Lean_Elab_Exception, initialize_Lean_Elab_Exception;
+        Lean_Log: runtime_initialize_Lean_Log, initialize_Lean_Log;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Exception, runtime_initialize_Lean_Log] meta [];
+    forward [
+        l_Lean_Except_toTraceResult(O, O, O, O) -> u8; // Lean.Except.toTraceResult def (Erased, Erased, Object, Object) : UInt8
+        l_Lean_Except_toTraceResult___boxed(O, O, O, O) -> O; // Lean.Except.toTraceResult (boxed)
+        l_Lean_Except_toTraceResult___redArg(O, O) -> u8; // Lean.Except.toTraceResult._redArg def (Object, Object) : UInt8
+        l_Lean_Except_toTraceResult___redArg___boxed(O, O) -> O; // Lean.Except.toTraceResult._redArg (boxed)
+        l_Lean_addRawTrace(O, O, O, O, O, O) -> O; // Lean.addRawTrace def (Erased, Object, Object, Object, TObject, Object) : TObject
+        l_Lean_addRawTrace___redArg(O, O, O, O, O) -> O; // Lean.addRawTrace._redArg def (Object, Object, Object, TObject, Object) : TObject
+        l_Lean_addTrace(O, O, O, O, O, O, O) -> O; // Lean.addTrace def (Erased, Object, Object, Object, TObject, TObject, Object) : TObject
+        l_Lean_addTraceAsMessages(O, O, O, O, O, O) -> O; // Lean.addTraceAsMessages def (Erased, Object, Object, Object, Object, Object) : TObject
+        l_Lean_addTraceAsMessages___redArg(O, O, O, O, O) -> O; // Lean.addTraceAsMessages._redArg def (Object, Object, Object, Object, Object) : TObject
+        l_Lean_addTrace___redArg(O, O, O, O, O, O) -> O; // Lean.addTrace._redArg def (Object, Object, Object, TObject, TObject, Object) : TObject
+        l_Lean_getTraces(O, O, O) -> O; // Lean.getTraces def (Erased, Object, Object) : TObject
+        l_Lean_getTraces___redArg(O, O) -> O; // Lean.getTraces._redArg def (Object, Object) : TObject
+        l_Lean_instExceptToTraceResult(O, O) -> O; // Lean.instExceptToTraceResult def (Erased, Erased) : Object
+        l_Lean_instExceptToTraceResultBool(O) -> O; // Lean.instExceptToTraceResultBool def (Erased) : Object
+        l_Lean_instExceptToTraceResultBool___redArg() -> O; // Lean.instExceptToTraceResultBool._redArg def (Void) : Object
+        l_Lean_instExceptToTraceResultBool___redArg___boxed(O) -> O; // Lean.instExceptToTraceResultBool._redArg (boxed)
+        l_Lean_instExceptToTraceResultBool___redArg___lam__0___boxed(O) -> O; // Lean.instExceptToTraceResultBool._redArg._lam_0 (boxed)
+        l_Lean_instExceptToTraceResultExpr(O) -> O; // Lean.instExceptToTraceResultExpr def (Erased) : Object
+        l_Lean_instExceptToTraceResultExpr___redArg() -> O; // Lean.instExceptToTraceResultExpr._redArg def (Void) : Object
+        l_Lean_instExceptToTraceResultExpr___redArg___boxed(O) -> O; // Lean.instExceptToTraceResultExpr._redArg (boxed)
+        l_Lean_instExceptToTraceResultExpr___redArg___lam__0___boxed(O) -> O; // Lean.instExceptToTraceResultExpr._redArg._lam_0 (boxed)
+        l_Lean_instExceptToTraceResultOption(O, O) -> O; // Lean.instExceptToTraceResultOption def (Erased, Erased) : Object
+        l_Lean_instExceptToTraceResultOption___redArg() -> O; // Lean.instExceptToTraceResultOption._redArg def (Void) : Object
+        l_Lean_instExceptToTraceResultOption___redArg___boxed(O) -> O; // Lean.instExceptToTraceResultOption._redArg (boxed)
+        l_Lean_instExceptToTraceResult___redArg() -> O; // Lean.instExceptToTraceResult._redArg def (Void) : Object
+        l_Lean_instExceptToTraceResult___redArg___boxed(O) -> O; // Lean.instExceptToTraceResult._redArg (boxed)
+        l_Lean_instMonadAlwaysExceptEIO(O) -> O; // Lean.instMonadAlwaysExceptEIO def (Erased) : Object
+        l_Lean_instMonadAlwaysExceptEIO___redArg() -> O; // Lean.instMonadAlwaysExceptEIO._redArg def (Void) : Object
+        l_Lean_instMonadAlwaysExceptEIO___redArg___boxed(O) -> O; // Lean.instMonadAlwaysExceptEIO._redArg (boxed)
+        l_Lean_instMonadAlwaysExceptMonadCacheT(O, O, O, O, O, O, O, O, O) -> O; // Lean.instMonadAlwaysExceptMonadCacheT def (Erased, Erased, Erased, Erased, Erased, Object, Tagged, Object, Object) : Object
+        l_Lean_instMonadAlwaysExceptMonadCacheT___redArg(O, O, O, O) -> O; // Lean.instMonadAlwaysExceptMonadCacheT._redArg def (Object, Tagged, Object, Object) : Object
+        l_Lean_instMonadAlwaysExceptReaderT(O, O, O, O) -> O; // Lean.instMonadAlwaysExceptReaderT def (Erased, Erased, Erased, Object) : Object
+        l_Lean_instMonadAlwaysExceptReaderT___redArg(O) -> O; // Lean.instMonadAlwaysExceptReaderT._redArg def (Object) : Object
+        l_Lean_instMonadAlwaysExceptStateRefT_x27(O, O, O, O, O) -> O; // Lean.instMonadAlwaysExceptStateRefT' def (Erased, Erased, Erased, Erased, Object) : Object
+        l_Lean_instMonadAlwaysExceptStateRefT_x27___redArg(O) -> O; // Lean.instMonadAlwaysExceptStateRefT'._redArg def (Object) : Object
+        l_Lean_instMonadAlwaysExceptStateT(O, O, O, O, O) -> O; // Lean.instMonadAlwaysExceptStateT def (Erased, Object, Erased, Erased, Object) : Object
+        l_Lean_instMonadAlwaysExceptStateT___redArg(O, O) -> O; // Lean.instMonadAlwaysExceptStateT._redArg def (Object, Object) : Object
+        l_Lean_instMonadTraceOfMonadLift(O, O, O, O) -> O; // Lean.instMonadTraceOfMonadLift def (Erased, Erased, TObject, Object) : Object
+        l_Lean_instMonadTraceOfMonadLift___redArg(O, O) -> O; // Lean.instMonadTraceOfMonadLift._redArg def (TObject, Object) : Object
+        l_Lean_isTracingEnabledFor(O, O, O, O, O) -> O; // Lean.isTracingEnabledFor def (Erased, Object, Object, Object, TObject) : TObject
+        l_Lean_isTracingEnabledFor___redArg(O, O, O, O) -> O; // Lean.isTracingEnabledFor._redArg def (Object, Object, Object, TObject) : TObject
+        l_Lean_modifyTraces(O, O, O) -> O; // Lean.modifyTraces def (Erased, Object, Object) : TObject
+        l_Lean_modifyTraces___redArg(O, O) -> O; // Lean.modifyTraces._redArg def (Object, Object) : TObject
+        l_Lean_printTraces(O, O, O, O) -> O; // Lean.printTraces def (Erased, Object, Object, TObject) : TObject
+        l_Lean_printTraces___redArg(O, O, O) -> O; // Lean.printTraces._redArg def (Object, Object, TObject) : TObject
+        l_Lean_resetTraceState(O, O) -> O; // Lean.resetTraceState def (Erased, Object) : TObject
+        l_Lean_resetTraceState___redArg(O) -> O; // Lean.resetTraceState._redArg def (Object) : TObject
+        l_Lean_setTraceState(O, O, O) -> O; // Lean.setTraceState def (Erased, Object, Object) : TObject
+        l_Lean_setTraceState___redArg(O, O) -> O; // Lean.setTraceState._redArg def (Object, Object) : TObject
+        l_Lean_trace(O, O, O, O, O, O, O, O) -> O; // Lean.trace def (Erased, Object, Object, Object, TObject, Object, TObject, Object) : TObject
+        l_Lean_traceM(O, O, O, O, O, O, O, O) -> O; // Lean.traceM def (Erased, Object, Object, Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_traceM___redArg(O, O, O, O, O, O, O) -> O; // Lean.traceM._redArg def (Object, Object, Object, TObject, Object, TObject, TObject) : TObject
+        l_Lean_trace___redArg(O, O, O, O, O, O, O) -> O; // Lean.trace._redArg def (Object, Object, Object, TObject, Object, TObject, Object) : TObject
+        l_Lean_withTraceNode(O, O, O, O, O, O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNode def (Erased, Erased, Object, Object, Object, TObject, Object, Erased, Object, TObject, Object, TObject, TObject, TObject, UInt8, Object) : TObject
+        l_Lean_withTraceNodeBefore(O, O, O, O, O, O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNodeBefore def (Erased, Erased, Object, Object, Erased, Object, TObject, Object, Object, TObject, Object, TObject, TObject, TObject, UInt8, Object) : TObject
+        l_Lean_withTraceNodeBefore___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNodeBefore (boxed)
+        l_Lean_withTraceNodeBefore___redArg(O, O, O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNodeBefore._redArg def (Object, Object, Object, TObject, Object, Object, TObject, Object, TObject, TObject, TObject, UInt8, Object) : TObject
+        l_Lean_withTraceNodeBefore___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNodeBefore._redArg (boxed)
+        l_Lean_withTraceNode___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNode (boxed)
+        l_Lean_withTraceNode___redArg(O, O, O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNode._redArg def (Object, Object, Object, TObject, Object, Object, TObject, Object, TObject, TObject, TObject, UInt8, Object) : TObject
+        l_Lean_withTraceNode___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNode._redArg (boxed)
+        l_Lean_withTraceNode_x27(O, O, O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNode' def (Erased, Erased, Object, Object, Object, TObject, Object, Object, TObject, TObject, TObject, UInt8, Object) : TObject
+        l_Lean_withTraceNode_x27___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNode' (boxed)
+        l_Lean_withTraceNode_x27___redArg(O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNode'._redArg def (Object, Object, Object, TObject, Object, Object, TObject, TObject, TObject, UInt8, Object) : TObject
+        l_Lean_withTraceNode_x27___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNode'._redArg (boxed)
+        l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go(O, O, O) -> u8; // _private.Lean.Util.Trace.0.Lean.checkTraceOption.go def (@& Object, @& Object, @& TObject) : UInt8
+        l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go___boxed(O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.checkTraceOption.go (boxed)
+        l___private_Lean_Util_Trace_0__Lean_getResetTraces(O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.getResetTraces def (Erased, Object, Object) : TObject
+        l___private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback(O, O, O, O, O, O, O, O, O, O, u8, O, O, u8, O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback def (Erased, Erased, Object, Object, Object, TObject, Erased, Object, Object, TObject, UInt8, Object, @& Object, UInt8, Object, TObject, Object) : TObject
+        l___private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback (boxed)
+        lean_is_trace_class_enabled(O, O) -> u8; // _private.Lean.Util.Trace.0.Lean.isTracingEnabledForExport def (Object, TObject, Void) : UInt8
+    ];
+    aliases [l_Lean_bombEmoji, l_Lean_checkEmoji, l_Lean_crossEmoji];
+    globals [l_Lean_inheritedTraceOptions, l_Lean_instInhabitedTraceElem, l_Lean_instInhabitedTraceElem_default, l_Lean_instInhabitedTraceState, l_Lean_instInhabitedTraceState_default, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats, l_Lean_MonadTrace_getInheritedTraceOptions___autoParam, l_Lean_registerTraceClass___auto__1];
+    scalar_globals [];
+    port "Lean.checkTraceOption" = crate::util::trace::check_trace_option {
+        fn l_Lean_checkTraceOption(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_checkTraceOption___boxed;
+    }
+    port "Lean.trace.profiler.isExporting" = crate::util::trace::profiler_is_exporting {
+        fn l_Lean_trace_profiler_isExporting(x0: &lean_types::lean::data::options::Options) -> bool;
+        boxed l_Lean_trace_profiler_isExporting___boxed;
+    }
+    port "Lean.trace.profiler.threshold.unitAdjusted" = crate::util::trace::profiler_threshold_unit_adjusted {
+        fn l_Lean_trace_profiler_threshold_unitAdjusted(x0: &lean_types::lean::data::options::Options) -> f64;
+        boxed l_Lean_trace_profiler_threshold_unitAdjusted___boxed;
+    }
+    port "Lean.registerTraceClass" = crate::util::trace::register_trace_class {
+        fn l_Lean_registerTraceClass(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::prelude::Name, x3: void) -> eio ();
+        boxed l_Lean_registerTraceClass___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_util_unusedbinders = "Lean.Util.UnusedBinders";
     initializers runtime_initialize_Lean_Util_UnusedBinders, meta_initialize_Lean_Util_UnusedBinders, initialize_Lean_Util_UnusedBinders;
     imports [
@@ -7396,5 +7634,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_capabilities, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_expr, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_server_completion_completionutils, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_path, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_unusedbinders];
+    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_capabilities, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_expr, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_server_completion_completionutils, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }

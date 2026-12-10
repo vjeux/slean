@@ -543,3 +543,92 @@ pub fn stats_to_string(s: Stats) -> LString {
         s.max_depth()
     ))
 }
+
+// ----- foldlNewEntries (the `implemented_by` of `foldlNewEntriesUnsafe`) -----
+
+/// `foldlNewEntriesUnsafe f new old init`: `f` over the entries of `new` whose keys are not in
+/// `old`, in `foldl`'s order, skipping the subtrees `new` shares with `old`.
+pub fn foldl_new_entries_unsafe(
+    beq: BEq<Obj>,
+    hash: Hashable<Obj>,
+    f: Obj,
+    new: PMap,
+    old: PMap,
+    init: Obj,
+) -> Obj {
+    struct Ctx<'a> {
+        ops: Instances<'a>,
+        f: &'a Closure,
+        old: &'a Obj,
+    }
+    impl Ctx<'_> {
+        fn visit(&self, acc: Obj, k: &Obj, v: &Obj) -> Obj {
+            if raw::find_entry_aux(&self.ops, self.old, self.ops.hash(k), k).is_some() {
+                acc
+            } else {
+                self.f.apply3(acc, k.clone(), v.clone())
+            }
+        }
+        fn go_all(&self, n: &Obj, acc: Obj) -> Obj {
+            let c = n.ctor().expect("a PersistentHashMap node");
+            if c.tag() == 1 {
+                let ks = LArray::<Obj>::cast_ref(c.field(0));
+                let vs = LArray::<Obj>::cast_ref(c.field(1));
+                let mut acc = acc;
+                for (k, v) in ks.iter().zip(vs.iter()) {
+                    acc = self.visit(acc, k, v);
+                }
+                return acc;
+            }
+            let es = LArray::<Obj>::cast_ref(c.field(0));
+            let mut acc = acc;
+            for e in es.iter() {
+                acc = self.entry(acc, e, None);
+            }
+            acc
+        }
+        /// One entry of `new`, with the entry at the same index in `old` when walking both.
+        fn entry(&self, acc: Obj, ne: &Obj, oe: Option<&Obj>) -> Obj {
+            let Some(c) = ne.ctor() else {
+                return acc; // `.null`
+            };
+            match c.tag() {
+                0 => self.visit(acc, c.field(0), c.field(1)),
+                _ => {
+                    let n = c.field(0);
+                    match oe.and_then(|o| o.ctor()).filter(|o| o.tag() == 1) {
+                        Some(o) => self.go(n, o.field(0), acc),
+                        None => self.go_all(n, acc),
+                    }
+                }
+            }
+        }
+        fn go(&self, new: &Obj, old: &Obj, acc: Obj) -> Obj {
+            if new.addr() == old.addr() {
+                return acc;
+            }
+            let (nc, oc) = (new.ctor().expect("a node"), old.ctor().expect("a node"));
+            if nc.tag() != 0 || oc.tag() != 0 {
+                return self.go_all(new, acc);
+            }
+            let nes = LArray::<Obj>::cast_ref(nc.field(0));
+            let oes = LArray::<Obj>::cast_ref(oc.field(0));
+            let mut acc = acc;
+            for (i, ne) in nes.iter().enumerate() {
+                let oe = oes.get(i);
+                if oe.is_some_and(|o| o.addr() == ne.addr()) {
+                    continue;
+                }
+                acc = self.entry(acc, ne, oe);
+            }
+            acc
+        }
+    }
+    let f = Closure::from_obj(f);
+    let cx = Ctx {
+        ops: ops(&beq, &hash),
+        f: &f,
+        old: old.as_obj(),
+    };
+    cx.go(new.as_obj(), old.as_obj(), init)
+}

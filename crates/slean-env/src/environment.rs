@@ -1128,3 +1128,360 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
     }
     max
 }
+
+// ----- AsyncContext and AsyncConsts (the asynchronous constants of an environment branch) -----
+
+fn name_str_of(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_owned()
+}
+/// `AsyncContext.mayContain ctx n`: the declaration prefix is a prefix of the user name of `n`
+/// without macro scopes.
+pub fn async_context_may_contain(
+    ctx: &lean_types::lean::environment::AsyncContext,
+    n: &Name,
+) -> bool {
+    use lean_types::lean::environment::AsyncContextApi;
+    let erased = lean_calls::init::prelude::erase_macro_scopes(n);
+    slean_data::data::name::is_prefix_of(ctx.decl_prefix(), &private_to_user_name(&erased))
+}
+/// `AsyncContext.descr ctx`.
+pub fn async_context_descr(ctx: lean_types::lean::environment::AsyncContext) -> lean_obj::LString {
+    let ctx = &ctx;
+    use lean_types::lean::environment::AsyncContextApi;
+    let s = match ctx.realizing_stack().iter().next() {
+        Some(n) => format!("realization context '{}'", name_str_of(n)),
+        None => format!("async context '{}'", name_str_of(ctx.decl_prefix())),
+    };
+    lean_obj::LString::new(&s)
+}
+/// `AsyncConsts.add aconsts aconst`: indexed by name and by user name (a duplicate user name is
+/// Lean's panic, left to the original).
+pub fn async_consts_add(aconsts: AsyncConsts, aconst: AsyncConst) -> AsyncConsts {
+    let name = aconst.const_info().name().clone();
+    let normalized = private_to_user_name(&name);
+    let trie = aconsts.normalized_trie().clone();
+    if slean_data::data::name_trie::find_q(trie.clone(), &normalized)
+        .get()
+        .is_some()
+    {
+        return orig::async_consts_add(aconsts, aconst);
+    }
+    let size = aconsts.size().add(&Nat::small(1));
+    let rev = List::cons(aconst.clone(), aconsts.rev_list().clone());
+    let map = NameMapOf::<AsyncConst>::cast_ref(aconsts.map())
+        .clone()
+        .insert(quick_cmp, name, aconst.clone());
+    let trie = slean_data::data::name_trie::insert(trie, &normalized, aconst.into_obj());
+    drop(aconsts);
+    AsyncConsts::mk(size, rev, map.into_obj(), trie)
+}
+/// `AsyncConsts.find? aconsts declName`.
+pub fn async_consts_find_q(aconsts: &AsyncConsts, n: &Name) -> LOption<AsyncConst> {
+    LOption::from_option(async_consts_find(aconsts, n).cloned())
+}
+/// `AsyncConsts.findPrefix? aconsts declName`.
+pub fn async_consts_find_prefix_q(aconsts: AsyncConsts, n: Name) -> LOption<AsyncConst> {
+    LOption::from_option(async_consts_find_prefix(&aconsts, &n))
+}
+/// `AsyncConsts.findRec? aconsts declName`.
+pub fn async_consts_find_rec_q(aconsts: AsyncConsts, n: Name) -> LOption<AsyncConst> {
+    LOption::from_option(async_consts_find_rec(&aconsts, &n))
+}
+/// `AsyncConsts.findRecAndParent? aconsts declName`: also the constant whose nested constants
+/// hold it.
+pub fn async_consts_find_rec_and_parent_q(
+    aconsts: AsyncConsts,
+    n: Name,
+) -> LOption<lean_types::Prod<AsyncConst, LOption<AsyncConst>>> {
+    let n = &n;
+    let mut parent: Option<AsyncConst> = None;
+    let mut cur = aconsts;
+    loop {
+        let Some(c) = async_consts_find_prefix(&cur, n) else {
+            return LOption::none();
+        };
+        if c.const_info().name() == n {
+            return LOption::some(lean_types::Prod::new(c, LOption::from_option(parent)));
+        }
+        if private_to_user_name(c.const_info().name()) == private_to_user_name(n) {
+            return LOption::none();
+        }
+        let nested = lean_calls::lean::environment::aconsts(c.clone())
+            .get()
+            .clone();
+        parent = Some(c);
+        cur = nested;
+    }
+}
+
+/// `Environment.getLocalConstantInfos env skipTheoremSubDecls`: the branch's constants in the order
+/// they were added, each nested set after its constant (unless a theorem's under
+/// `skipTheoremSubDecls`), each name once.
+pub fn get_local_constant_infos(
+    env: &LeanEnvironment,
+    skip_theorem_sub_decls: bool,
+) -> LArray<AsyncConstantInfo> {
+    fn go(
+        aconsts: &AsyncConsts,
+        acc: &mut Vec<AsyncConstantInfo>,
+        seen: &mut std::collections::HashSet<Name>,
+        skip: bool,
+    ) {
+        let cs: Vec<AsyncConst> = aconsts.rev_list().iter().cloned().collect();
+        for c in cs.iter().rev() {
+            let n = c.const_info().name().clone();
+            if !seen.insert(n) {
+                continue;
+            }
+            acc.push(c.const_info().clone());
+            if !(skip && c.const_info().kind() == ConstantKind::Thm) {
+                let nested = lean_calls::lean::environment::aconsts(c.clone())
+                    .get()
+                    .clone();
+                go(&nested, acc, seen, skip);
+            }
+        }
+    }
+    let mut acc = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    go(
+        async_consts(env),
+        &mut acc,
+        &mut seen,
+        skip_theorem_sub_decls,
+    );
+    LArray::from_vec(acc)
+}
+/// `Environment.hasUnsafe env e`: some constant of `e` is unsafe (in the private scope, so that
+/// theorems are not seen as axioms).
+pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
+    use lean_types::lean::expr::ExprView;
+    let env = set_exporting(env, false);
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut todo: Vec<Expr> = vec![e.clone()];
+    while let Some(x) = todo.pop() {
+        if !seen.insert(x.as_obj().addr()) {
+            continue;
+        }
+        match x.view() {
+            ExprView::Const { decl_name, .. } => {
+                if let Some(ci) = find_async_q(env.clone(), decl_name.clone(), false).get() {
+                    if aci_is_unsafe(ci.clone()) {
+                        return true;
+                    }
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                todo.push(arg.clone());
+                todo.push(r#fn.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                todo.push(body.clone());
+                todo.push(binder_type.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                todo.push(body.clone());
+                todo.push(value.clone());
+                todo.push(r#type.clone());
+            }
+            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
+            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
+            _ => {}
+        }
+    }
+    false
+}
+
+// ----- EnvExtension's entry points around `modifyStateCore` -----
+
+/// `EnvExtension.modifyState ext env f asyncMode asyncDecl bumpGen log`: the write logged as the
+/// extension requires, then `modifyStateCore`.
+pub fn env_ext_modify_state(
+    ext: EnvExtension<Obj>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+    log: lean_types::lean::environment::WriteLog,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::WriteLogView;
+    let env = match log.view() {
+        WriteLogView::Decl { decl_name } => {
+            if ext.log_writes() {
+                log_decl_change(env, decl_name.clone())
+            } else {
+                env
+            }
+        }
+        WriteLogView::Unlogged => env,
+        _ => {
+            if ext.log_writes() {
+                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
+            } else {
+                env
+            }
+        }
+    };
+    modify_state_core(ext, env, f, async_mode, async_decl, bump_gen)
+}
+/// `EnvExtension.setState ext env s asyncMode log`.
+pub fn env_ext_set_state(
+    ext: EnvExtension<Obj>,
+    env: LeanEnvironment,
+    s: Obj,
+    async_mode: &AsyncMode,
+    log: lean_types::lean::environment::WriteLog,
+) -> LeanEnvironment {
+    let f = Closure::from_fn(1, move |_| s.clone()).into_obj();
+    env_ext_modify_state(ext, env, f, async_mode, Name::anonymous(), true, log)
+}
+/// `EnvExtension.isGenTracked ext`.
+pub fn env_ext_is_gen_tracked(ext: &EnvExtension<Obj>) -> bool {
+    ext.gen_idx_q().get().is_some()
+}
+/// `EnvExtension.getGenAt env genIdx`: `extGens[genIdx]!` (the out-of-range panic is the
+/// original's).
+pub fn env_ext_get_gen_at(env: &LeanEnvironment, gen_idx: &Nat) -> Nat {
+    let gens = base_get(env).ext_gens();
+    match gen_idx.to_small().and_then(|i| gens.get(i)) {
+        Some(g) => g.clone(),
+        None => orig::env_ext_get_gen_at(env, gen_idx),
+    }
+}
+/// `EnvExtension.getGen ext env` (an extension without generation tracking is the original's
+/// panic).
+pub fn env_ext_get_gen(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> Nat {
+    match ext.gen_idx_q().get() {
+        Some(i) => env_ext_get_gen_at(env, i),
+        None => orig::env_ext_get_gen(ext, env),
+    }
+}
+/// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode`.
+pub fn env_ext_async_may_modify(
+    _ext: &EnvExtension<Obj>,
+    env: LeanEnvironment,
+    async_decl: Name,
+    async_mode: &AsyncMode,
+) -> bool {
+    let (env, async_decl) = (&env, &async_decl);
+    use lean_types::lean::environment::{AsyncBranch, AsyncContextApi};
+    let Some(ctx) = env.async_ctx_q().get() else {
+        return true;
+    };
+    match async_mode.view() {
+        AsyncModeView::Async { branch } => match branch {
+            AsyncBranch::MainEnv => {
+                async_context_may_contain(ctx, async_decl) && ctx.decl_prefix() != async_decl
+            }
+            AsyncBranch::AsyncEnv => {
+                ctx.decl_prefix() == async_decl
+                    || (async_context_may_contain(ctx, async_decl)
+                        && find_async_const(env, async_decl, false).is_some_and(|c| match c {
+                            Found::Async(c) => c.exts_q().get().is_none(),
+                            Found::AsyncOwned(c) => c.exts_q().get().is_none(),
+                            Found::Kernel(_) => false,
+                        }))
+            }
+        },
+        _ => true,
+    }
+}
+/// `Environment.findAsyncConst? env n skipRealize`.
+pub fn find_async_const_q(
+    env: LeanEnvironment,
+    n: Name,
+    skip_realize: bool,
+) -> LOption<AsyncConst> {
+    LOption::from_option(
+        find_async_const(&env, &n, skip_realize).and_then(|c| match c {
+            Found::Async(c) => Some(c.clone()),
+            Found::AsyncOwned(c) => Some(c),
+            Found::Kernel(_) => None,
+        }),
+    )
+}
+
+// ----- Persistent extension state writes, entry lists, height overrides -----
+
+/// `PersistentEnvExtension.modifyState ext env f asyncMode asyncDecl bumpGen log`: `f` on the
+/// `state` field of the extension's `PersistentEnvExtensionState`.
+pub fn persistent_modify_state(
+    ext: PersistentEnvExtension<Obj, Obj, Obj>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+    log: lean_types::lean::environment::WriteLog,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    let g = Closure::from_fn(1, move |mut args| {
+        let ps = PersistentEnvExtensionState::<Obj, Obj>::from_obj(args.pop().expect("the state"));
+        let s = Closure::cast_ref(&f).apply1(ps.state().clone());
+        PersistentEnvExtensionState::<Obj, Obj>::mk(ps.imported_entries().clone(), s).into_obj()
+    })
+    .into_obj();
+    let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
+    env_ext_modify_state(e, env, g, async_mode, async_decl, bump_gen, log)
+}
+/// `PersistentEnvExtension.setState ext env s log`.
+pub fn persistent_set_state(
+    ext: PersistentEnvExtension<Obj, Obj, Obj>,
+    env: LeanEnvironment,
+    s: Obj,
+    log: lean_types::lean::environment::WriteLog,
+) -> LeanEnvironment {
+    let f = Closure::from_fn(1, move |_| s.clone()).into_obj();
+    let mode = ext.to_env_extension().async_mode().clone();
+    persistent_modify_state(ext, env, f, &mode, Name::anonymous(), true, log)
+}
+/// `takeNewEntriesRev newEntries oldEntries` (its `implemented_by`): the entries in front of the
+/// physical suffix `oldEntries`, oldest first; without that suffix, the leading
+/// `length` difference.
+pub fn take_new_entries_rev(new_entries: &List<Obj>, old_entries: &List<Obj>) -> List<Obj> {
+    let mut acc: List<Obj> = List::nil();
+    let mut l = new_entries.clone();
+    loop {
+        if l.as_obj().addr() == old_entries.as_obj().addr() {
+            return acc;
+        }
+        let next = match l.view() {
+            lean_types::containers::ListView::Nil => {
+                let n = new_entries
+                    .iter()
+                    .count()
+                    .saturating_sub(old_entries.iter().count());
+                let mut v: Vec<Obj> = new_entries.iter().take(n).cloned().collect();
+                v.reverse();
+                return List::from_vec(v);
+            }
+            lean_types::containers::ListView::Cons { head, tail } => {
+                acc = List::cons(head.clone(), acc);
+                tail.clone()
+            }
+        };
+        l = next;
+    }
+}
+/// `takeNewEntries newEntries oldEntries`: as `takeNewEntriesRev`, in `newEntries`' order.
+pub fn take_new_entries(new_entries: List<Obj>, old_entries: &List<Obj>) -> List<Obj> {
+    let rev = take_new_entries_rev(&new_entries, old_entries);
+    let mut v: Vec<Obj> = rev.iter().cloned().collect();
+    v.reverse();
+    List::from_vec(v)
+}

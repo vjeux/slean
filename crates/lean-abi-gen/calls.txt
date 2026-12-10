@@ -820,3 +820,4 @@ Lean.Compiler.LCNF.PropagateBorrow
 Lean.Compiler.LCNF.CoalesceRC
 Lean.Compiler.IR.EmitLLVM
 Lean.Compiler.LCNF.ConfigOptions
+Lean.ImportingFlag

@@ -200,3 +200,65 @@ pub fn binding_domain_bang(s: SubExpr) -> SubExpr {
         _ => orig!(binding_domain_bang(s)),
     }
 }
+
+// ----- Folds and parsing (`Pos.foldl`, `Pos.foldr`, `Pos.all`, `Pos.fromString?`) -----
+
+use lean_obj::{Obj, Value};
+
+/// `Pos.foldl f init p`: from the root's coordinate down.
+pub fn pos_foldl(f: Obj, init: &Obj, p: &Nat) -> Obj {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    coords(p)
+        .into_iter()
+        .fold(init.clone(), |acc, c| f.apply2(acc, c.into_obj()))
+}
+/// `Pos.foldr f p init`: from the last coordinate up.
+pub fn pos_foldr(f: Obj, p: Nat, init: Obj) -> Obj {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    coords(&p)
+        .into_iter()
+        .rev()
+        .fold(init, |acc, c| f.apply2(c.into_obj(), acc))
+}
+/// `Pos.all pred p`: `pred` holds at every coordinate.
+pub fn pos_all(pred: Obj, p: Nat) -> bool {
+    let pred = lean_obj::closure::Closure::from_obj(pred);
+    coords(&p)
+        .into_iter()
+        .rev()
+        .all(|c| pred.apply1(c.into_obj()).unbox() != Some(0))
+}
+/// `Pos.ofStringCoord s`.
+pub fn of_string_coord(s: &LString) -> lean_types::init::prelude::Except<LString, Nat> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    match s.as_str() {
+        "0" => Except::ok(Nat::small(0)),
+        "1" => Except::ok(Nat::small(1)),
+        "2" => Except::ok(Nat::small(2)),
+        "3" => Except::ok(Nat::small(3)),
+        c => Except::error(LString::new(&format!("Invalid coordinate {c}"))),
+    }
+}
+/// `Pos.fromString? s`: `/` is the root, else `/`-separated coordinates after a leading `/`.
+pub fn from_string_q(s: LString) -> lean_types::init::prelude::Except<LString, Nat> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    if s.as_str() == "/" {
+        return Except::ok(root());
+    }
+    let parts: Vec<&str> = s.as_str().split('/').collect();
+    if parts.first() != Some(&"") {
+        return Except::error(LString::new(&format!("malformed [{}]", parts.join(", "))));
+    }
+    let mut p = root();
+    for c in &parts[1..] {
+        let n = match *c {
+            "0" => 0,
+            "1" => 1,
+            "2" => 2,
+            "3" => 3,
+            c => return Except::error(LString::new(&format!("Invalid coordinate {c}"))),
+        };
+        p = push(&p, Nat::small(n));
+    }
+    Except::ok(p)
+}

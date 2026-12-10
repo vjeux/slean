@@ -1,0 +1,485 @@
+//! Lean/Util/Profiler.lean: the Firefox profile of the trace profiler (`Profile.export`,
+//! `Profile.collide`, `Thread.new`, `FrameTable.push`). The interning maps of `ThreadWithMaps`
+//! live in Rust while a thread is built; the tables become Lean objects at the end.
+//! Times are `Float` seconds coerced to `Milliseconds` (×1000) or `Microseconds` (×10⁶) where
+//! Lean's coercions apply; literals (`0.0`, `1.0`) are not scaled.
+
+use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::message::{
+    MessageData, MessageDataApi, MessageDataContext, MessageDataView, TraceDataApi,
+};
+use lean_types::lean::util::profiler::{
+    Category, CategoryApi, FrameTable, FrameTableApi, FuncTable, FuncTableApi, Profile, ProfileApi,
+    ProfileMeta, ProfileMetaApi, RawMarkerTable, RawMarkerTableApi, ResourceTable,
+    ResourceTableApi, SampleUnits, SampleUnitsApi, SamplesTable, SamplesTableApi, StackTable,
+    StackTableApi, Thread, ThreadApi,
+};
+use lean_types::prelude::*;
+use lean_types::{Boxed, BoxedApi};
+use std::collections::HashMap;
+
+type LOption<T> = lean_types::Option<T>;
+
+const CATEGORIES: [(&str, &str); 6] = [
+    ("Other", "gray"),
+    ("Elab.async", "gray"),
+    ("Elab.block", "brown"),
+    ("Elab", "red"),
+    ("Meta", "yellow"),
+    ("Kernel", "green"),
+];
+fn category_name(s: &str) -> Name {
+    crate::data::options::name(s)
+}
+/// `categories`.
+fn categories() -> LArray<Category> {
+    LArray::from_vec(
+        CATEGORIES
+            .iter()
+            .map(|(n, c)| Category::mk(category_name(n), LString::new(c), LArray::new()))
+            .collect(),
+    )
+}
+fn ms(x: f64) -> f64 {
+    x * 1000.0
+}
+fn us(x: f64) -> f64 {
+    x * 1000000.0
+}
+
+/// `getFirstStart? msg`: the first start time in the trace tree.
+fn get_first_start(m: &MessageData) -> Option<f64> {
+    match m.view() {
+        MessageDataView::Trace { data, children, .. } => {
+            if data.start_time() != 0.0 {
+                return Some(data.start_time());
+            }
+            children.iter().find_map(get_first_start)
+        }
+        MessageDataView::WithContext { a1, .. } => get_first_start(a1),
+        _ => None,
+    }
+}
+
+/// `ThreadWithMaps`, with the tables as columns.
+#[derive(Default)]
+struct Builder {
+    name: String,
+    is_main: bool,
+    s_stack: Vec<u64>,
+    s_time: Vec<f64>,
+    s_weight: Vec<f64>,
+    s_cpu: Vec<f64>,
+    st_frame: Vec<u64>,
+    st_prefix: Vec<Option<u64>>,
+    st_category: Vec<u64>,
+    st_subcategory: Vec<u64>,
+    ft_func: Vec<u64>,
+    ft_category: Vec<Option<u64>>,
+    ft_subcategory: Vec<Option<u64>>,
+    strings: Vec<String>,
+    string_map: HashMap<String, u64>,
+    fn_name: Vec<u64>,
+    func_map: HashMap<u64, u64>,
+    stack_map: HashMap<(u64, Option<u64>), u64>,
+    sample_map: HashMap<u64, u64>,
+    last_time: f64,
+}
+
+impl Builder {
+    fn new(name: String) -> Builder {
+        Builder {
+            name,
+            is_main: true,
+            ..Default::default()
+        }
+    }
+    fn push_samples(&mut self, stack: u64, t1: f64, t2: f64, w2: f64, c2: f64) {
+        self.s_stack.push(stack);
+        self.s_stack.push(stack);
+        self.s_time.push(t1);
+        self.s_time.push(t2);
+        self.s_weight.push(0.0);
+        self.s_weight.push(w2);
+        self.s_cpu.push(0.0);
+        self.s_cpu.push(c2);
+    }
+    fn str_idx(&mut self, s: String) -> u64 {
+        if let Some(&i) = self.string_map.get(&s) {
+            return i;
+        }
+        let i = self.string_map.len() as u64;
+        self.strings.push(s.clone());
+        self.string_map.insert(s, i);
+        i
+    }
+    fn func_idx(&mut self, str_idx: u64, category: Option<u64>) -> u64 {
+        if let Some(&i) = self.func_map.get(&str_idx) {
+            return i;
+        }
+        let i = self.func_map.len() as u64;
+        self.fn_name.push(str_idx);
+        self.ft_func.push(i);
+        self.ft_category.push(category);
+        self.ft_subcategory.push(None);
+        self.func_map.insert(str_idx, i);
+        i
+    }
+    fn stack_idx(
+        &mut self,
+        frame: u64,
+        parent: Option<u64>,
+        category: u64,
+        subcategory: u64,
+    ) -> u64 {
+        if let Some(&i) = self.stack_map.get(&(frame, parent)) {
+            return i;
+        }
+        let i = self.stack_map.len() as u64;
+        self.st_frame.push(frame);
+        self.st_prefix.push(parent);
+        self.st_category.push(category);
+        self.st_subcategory.push(subcategory);
+        self.stack_map.insert((frame, parent), i);
+        i
+    }
+    /// `addTrace.go parentStackIdx? ctx? msg`.
+    fn go(
+        &mut self,
+        pp: bool,
+        parent: Option<u64>,
+        ctx: Option<&MessageDataContext>,
+        m: &MessageData,
+    ) {
+        match m.view() {
+            MessageDataView::Trace {
+                data,
+                msg,
+                children,
+            } => {
+                if data.start_time() == 0.0 {
+                    return;
+                }
+                let mut func_name =
+                    lean_calls::init::data::to_string::name::to_string(data.cls().clone(), true)
+                        .as_str()
+                        .to_owned();
+                if !data.tag().as_str().is_empty() {
+                    func_name = format!("{func_name}: {}", data.tag().as_str());
+                }
+                if pp {
+                    let ctx_o = match ctx {
+                        Some(c) => LOption::some(c.clone()),
+                        None => LOption::none(),
+                    };
+                    let f = crate::vocab::message_format::message_format(msg.clone(), ctx_o);
+                    let s = lean_calls::init::data::format::basic::pretty(
+                        f,
+                        &Nat::small(120),
+                        Nat::small(0),
+                        Nat::small(0),
+                    );
+                    func_name = format!("{func_name}: {}", s.as_str());
+                }
+                let str_idx = self.str_idx(func_name);
+                let category = CATEGORIES
+                    .iter()
+                    .position(|(n, _)| {
+                        crate::data::name::is_prefix_of(&category_name(n), data.cls())
+                    })
+                    .unwrap_or(0) as u64;
+                let frame_idx = self.func_idx(str_idx, Some(category));
+                let stack_idx = self.stack_idx(frame_idx, parent, category, 0);
+                self.last_time = data.start_time();
+                for c in children.iter() {
+                    if let Some(next) = get_first_start(c) {
+                        let last = self.last_time;
+                        self.push_samples(
+                            stack_idx,
+                            ms(last),
+                            ms(next),
+                            ms(next - last),
+                            us(next - last),
+                        );
+                        self.go(pp, Some(stack_idx), ctx, c);
+                    }
+                }
+                let last = self.last_time;
+                let stop = data.stop_time();
+                self.last_time = stop;
+                self.push_samples(
+                    stack_idx,
+                    ms(last),
+                    ms(stop),
+                    ms(stop - last),
+                    us(stop - last),
+                );
+            }
+            MessageDataView::WithContext { a0, a1 } => self.go(pp, parent, Some(a0), a1),
+            _ => {}
+        }
+    }
+    fn to_thread(self) -> Thread {
+        fn nats(v: &[u64]) -> LArray<Nat> {
+            LArray::from_vec(v.iter().map(|&x| Nat::from_u64(x)).collect())
+        }
+        fn opt_nats(v: &[Option<u64>]) -> LArray<LOption<Nat>> {
+            LArray::from_vec(
+                v.iter()
+                    .map(|x| match x {
+                        Some(n) => LOption::some(Nat::from_u64(*n)),
+                        None => LOption::none(),
+                    })
+                    .collect(),
+            )
+        }
+        fn floats(v: &[f64]) -> LArray<Boxed<f64>> {
+            LArray::from_vec(v.iter().map(|&x| Boxed::new(x)).collect())
+        }
+        fn nones<T: Value>(n: usize) -> LArray<LOption<T>> {
+            LArray::from_vec((0..n).map(|_| LOption::none()).collect())
+        }
+        let ns = self.s_stack.len() as u64;
+        let samples = SamplesTable::mk(
+            nats(&self.s_stack),
+            floats(&self.s_time),
+            floats(&self.s_weight),
+            LString::new("tracing-ms"),
+            floats(&self.s_cpu),
+            Nat::from_u64(ns),
+        );
+        let stack_table = StackTable::mk(
+            nats(&self.st_frame),
+            nats(&self.st_category),
+            nats(&self.st_subcategory),
+            opt_nats(&self.st_prefix),
+            Nat::from_u64(self.st_frame.len() as u64),
+        );
+        let nf = self.ft_func.len();
+        let frame_table = FrameTable::mk(
+            LArray::from_vec((0..nf).map(|_| Int::from_i64(-1)).collect()),
+            LArray::from_vec((0..nf).map(|_| Nat::small(0)).collect()),
+            opt_nats(&self.ft_category),
+            opt_nats(&self.ft_subcategory),
+            nats(&self.ft_func),
+            nones::<Json>(nf),
+            nones::<Json>(nf),
+            nones::<Json>(nf),
+            nones::<Nat>(nf),
+            nones::<Nat>(nf),
+            Nat::from_u64(nf as u64),
+        );
+        let nfn = self.fn_name.len();
+        let func_table = FuncTable::mk(
+            nats(&self.fn_name),
+            LArray::new(),
+            LArray::new(),
+            LArray::from_vec((0..nfn).map(|_| Int::from_i64(-1)).collect()),
+            nones::<Nat>(nfn),
+            nones::<Nat>(nfn),
+            nones::<Nat>(nfn),
+            Nat::from_u64(nfn as u64),
+        );
+        Thread::mk(
+            LString::new(&self.name),
+            LString::new("default"),
+            self.is_main,
+            samples,
+            RawMarkerTable::mk(LArray::new(), LArray::new(), Nat::small(0)),
+            stack_table,
+            frame_table,
+            ResourceTable::mk(LArray::new(), Nat::small(0)),
+            ResourceTable::mk(LArray::new(), Nat::small(0)),
+            LArray::from_vec(self.strings.iter().map(|s| LString::new(s)).collect()),
+            func_table,
+        )
+    }
+}
+
+/// `Thread.new name`: empty tables.
+pub fn thread_new(name: LString) -> Thread {
+    Builder::new(name.as_str().to_owned()).to_thread()
+}
+/// `FrameTable.push t e`: each field's column extended.
+pub fn frame_table_push(t: FrameTable, e: lean_types::lean::util::profiler::Entry) -> FrameTable {
+    use lean_types::lean::util::profiler::EntryApi;
+    FrameTable::mk(
+        t.address().clone().push(e.address().clone()),
+        t.inline_depth().clone().push(e.inline_depth().clone()),
+        t.category().clone().push(e.category().clone()),
+        t.subcategory().clone().push(e.subcategory().clone()),
+        t.func().clone().push(e.func().clone()),
+        t.native_symbol().clone().push(e.native_symbol().clone()),
+        t.inner_window_id()
+            .clone()
+            .push(e.inner_window_id().clone()),
+        t.implementation().clone().push(e.implementation().clone()),
+        t.line().clone().push(e.line().clone()),
+        t.column().clone().push(e.column().clone()),
+        t.length().add(&Nat::small(1)),
+    )
+}
+
+/// `Profile.export name startTime traceStates opts`: one thread per thread id (the main thread
+/// under `runFrontend`), the traces ordered by their first start time.
+pub fn profile_export(
+    name: LString,
+    start_time: f64,
+    trace_states: &LArray<lean_types::lean::util::trace::TraceState>,
+    opts: &Options,
+) -> Result<Profile, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::util::trace::{TraceElemApi, TraceStateApi};
+    let mut tids: std::collections::BTreeMap<u64, Vec<lean_types::lean::util::trace::TraceState>> =
+        Default::default();
+    for ts in trace_states.iter() {
+        tids.entry(ts.tid()).or_default().push(ts.clone());
+    }
+    let stop_time = lean_calls::init::system::io::mono_nanos_now()
+        .to_u64()
+        .map_or(0.0, |n| n as f64)
+        / 1000000000.0;
+    let pp =
+        crate::data::options::get_bool(opts, &category_name("trace.profiler.output.pp"), false);
+    let mut threads = Vec::new();
+    for (tid, states) in tids {
+        let mut b = Builder::new(if tid == 0 {
+            name.as_str().to_owned()
+        } else {
+            tid.to_string()
+        });
+        b.is_main = tid == 0;
+        let mut traces: Vec<Vec<MessageData>> = states
+            .iter()
+            .map(|s| {
+                crate::data::persistent_array::to_array(
+                    lean_types::lean::data::persistent_array::PersistentArray::<Obj>::cast_ref(
+                        s.traces().as_obj(),
+                    ),
+                )
+                .iter()
+                .map(|e| {
+                    lean_types::lean::util::trace::TraceElem::cast_ref(e)
+                        .msg()
+                        .clone()
+                })
+                .collect()
+            })
+            .collect();
+        let key = |tr: &Vec<MessageData>| tr.first().and_then(get_first_start).unwrap_or(0.0);
+        crate::util::misc::lean_qsort(&mut traces, &mut |a, b| key(a) < key(b));
+        let mut msgs: Vec<MessageData> = traces.into_iter().flatten().collect();
+        if tid == 0 {
+            let data = lean_types::lean::message::TraceData::mk(
+                category_name("runFrontend"),
+                LOption::none(),
+                start_time,
+                stop_time,
+                true,
+                LString::new(""),
+            );
+            let header = crate::vocab::message::message_of_format(
+                lean_types::init::data::format::basic::Format::text(LString::new("")),
+            );
+            msgs = vec![MessageData::trace(data, header, LArray::from_vec(msgs))];
+        }
+        for m in &msgs {
+            if b.last_time > 0.0 {
+                if let Some(next) = get_first_start(m) {
+                    let last = b.last_time;
+                    b.s_stack.extend([0, 0]);
+                    b.s_time.extend([ms(last), ms(next)]);
+                    b.s_weight.extend([0.0, 0.0]);
+                    b.s_cpu.extend([0.0, 0.0]);
+                }
+            }
+            b.go(pp, None, None, m);
+        }
+        threads.push(b.to_thread());
+    }
+    let meta = ProfileMeta::mk(
+        0.0,
+        ms(start_time),
+        categories(),
+        Nat::small(0),
+        LString::new("lean"),
+        Nat::small(48),
+        LArray::new(),
+        SampleUnits::mk(LString::new("ms"), LString::new("ms"), LString::new("µs")),
+    );
+    Ok(Profile::mk(meta, LArray::new(), LArray::from_vec(threads)))
+}
+
+impl Builder {
+    /// `collideThreads.collideStacks add oldStackIdx`.
+    fn collide_stacks(&mut self, add: &Thread, old: usize) -> u64 {
+        let st = add.stack_table();
+        let parent = st
+            .prefix()
+            .get(old)
+            .and_then(|p| p.get())
+            .and_then(|p| p.to_u64());
+        let parent = parent.map(|p| self.collide_stacks(add, p as usize));
+        let at = |a: &LArray<Nat>, i: usize| a.get(i).and_then(|n| n.to_u64()).unwrap_or(0);
+        let old_frame = at(st.frame(), old) as usize;
+        let old_func = at(add.frame_table().func(), old_frame) as usize;
+        let old_str = at(add.func_table().name(), old_func) as usize;
+        let s = add
+            .string_array()
+            .get(old_str)
+            .map(|s| s.as_str().to_owned())
+            .unwrap_or_default();
+        let str_idx = self.str_idx(s);
+        let frame_idx = self.func_idx(str_idx, None);
+        let category = at(st.category(), old);
+        let subcategory = at(st.subcategory(), old);
+        self.stack_idx(frame_idx, parent, category, subcategory)
+    }
+    /// `collideThreads thread add`: `add`'s samples, a repeated stack adding to the weight of the
+    /// first sample with it.
+    fn collide(&mut self, add: &Thread) {
+        let samples = add.samples();
+        let n = samples.length().to_u64().unwrap_or(0) as usize;
+        for old in 0..n {
+            let old_stack = samples
+                .stack()
+                .get(old)
+                .and_then(|x| x.to_u64())
+                .unwrap_or(0) as usize;
+            let stack_idx = self.collide_stacks(add, old_stack);
+            let w = samples.weight().get(old).map(|x| x.get()).unwrap_or(0.0);
+            if let Some(&idx) = self.sample_map.get(&stack_idx) {
+                self.s_weight[idx as usize] += w;
+            } else {
+                let t = ms(self.s_time.len() as f64);
+                self.s_stack.push(stack_idx);
+                self.s_time.push(t);
+                self.s_weight.push(w);
+                self.s_cpu.push(1.0);
+                let i = self.sample_map.len() as u64;
+                self.sample_map.insert(stack_idx, i);
+            }
+        }
+    }
+}
+/// `Profile.collide ps`: the threads of every profile merged into one, samples with the same stack
+/// combined.
+pub fn profile_collide(ps: LArray<Profile>) -> LOption<Profile> {
+    let ps = &ps;
+    let Some(base) = ps.get(0) else {
+        return LOption::none();
+    };
+    let mut b = Builder::new("collided".to_owned());
+    for p in ps.iter() {
+        for t in p.threads().iter() {
+            b.collide(t);
+        }
+    }
+    LOption::some(Profile::mk(
+        base.meta().clone(),
+        base.libs().clone(),
+        LArray::from_vec(vec![b.to_thread()]),
+    ))
+}

@@ -803,3 +803,12 @@ pub fn subsumes_info(
         _ => false,
     }
 }
+
+/// `OLeanEntries.get e level`.
+pub fn olean_entries_get(e: &OLeanEntries<Obj>, level: OLeanLevel) -> Obj {
+    entries_at(e, level).clone()
+}
+/// `OLeanEntries.uniform a`: the same entries at every level.
+pub fn olean_entries_uniform(a: Obj) -> OLeanEntries<Obj> {
+    OLeanEntries::mk(a.clone(), a.clone(), a)
+}

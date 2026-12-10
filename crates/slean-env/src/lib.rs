@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod add_decl;
 pub mod attributes;
 pub mod auto_decl;
 pub mod class;
@@ -14,16 +15,21 @@ pub mod core_m_ops;
 pub mod deprecated_module;
 pub mod env_extension;
 pub mod environment;
+pub mod error_explanation;
 pub mod exception;
+pub mod extra_mod_uses;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod keyed_decls_attribute;
 pub mod module_data;
 pub mod monad_env;
 pub mod namespace;
+pub mod pp_ext;
 pub mod reducibility_attrs;
+pub mod replay;
 pub mod resolve_name;
 pub mod scoped_env_extension;
+pub mod setup;
 pub mod structure;
 
 #[path = "gen/exports.rs"]
