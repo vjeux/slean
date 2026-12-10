@@ -337,7 +337,7 @@ fn use_new_semantics(m: &MetaM<'_>, use_new: bool) -> bool {
         || !slean_core::rt::options::get_bool(m.inner().options(), NAME_BACKWARD_SPLIT.get(), true)
 }
 
-fn default_stats() -> lean_types::lean::meta::tactic::simp::types::Stats {
+pub(crate) fn default_stats() -> lean_types::lean::meta::tactic::simp::types::Stats {
     lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone()

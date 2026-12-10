@@ -2,9 +2,10 @@
 //! with its splitter theorem (`applyMatchSplitter`, `splitMatch`), and `splitTarget?` /
 //! `splitLocalDecl?` for the `split` tactic.
 //!
-//! `getSimpMatchContext` is the tactic-meta track's (the module moved from tactics). Not ported yet
-//! (the compiled originals run): `simpMatch`, `simpMatchCore` (they build `SimpM` methods),
-//! `withEqs` and `generalizeMatchDiscrs` (a `transform` with an `IO.Ref`).
+//! The `match` simplification (`getSimpMatchContext`, `simpMatch`, `simpMatchTarget`,
+//! `simpMatchCore`, `simpMatchTargetCore`, their `pre` methods as Rust `SimpM` closures) is the
+//! tactic-meta track's (the module moved from tactics). Not ported yet (the compiled originals
+//! run): `withEqs` and `generalizeMatchDiscrs` (a `transform` with an `IO.Ref`).
 
 use crate::calls;
 use crate::meta::tactic::split_if::{SplitKind, find_split, split_if_local_decl, split_if_target};
@@ -619,8 +620,311 @@ pub fn get_simp_match_context(
     )
 }
 
+/// `Simp.Methods`' default `post`: `fun e => return .done { expr := e }`.
+fn default_post() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::simp::types::{
+        Result as SimpResult, ResultApi as _, Step, StepApi as _,
+    };
+    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+        1,
+        |_s, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            Ok(Step::done(SimpResult::mk(e, lean_types::Option::none(), true)).into_obj())
+        },
+    )
+    .into_obj()
+}
+
+/// `Simp.Methods`' default `dpre`: `fun _ => return .continue`.
+fn default_dpre() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
+    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+        1,
+        |_s, _args| Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj()),
+    )
+    .into_obj()
+}
+
+/// `Simp.Methods`' default `dpost`: `fun e => return .done e`.
+fn default_dpost() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
+    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+        1,
+        |_s, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            Ok(TransformStep::done(e).into_obj())
+        },
+    )
+    .into_obj()
+}
+
+/// `simpMatch.pre e`: a matcher application reduced (`reduceRecMatcher?`) or rewritten by its
+/// equation theorems (`Simp.simpMatchCore`).
+pub fn simp_match_pre(
+    s: &mut lean_types::monad::MetaSimpM<'_>,
+    e: Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+    use lean_types::lean::meta::tactic::simp::types::{
+        Result as SimpResult, ResultApi as _, Step, StepApi as _,
+    };
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = s.inner().inner().inner().env();
+    if !lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core(env, &e) {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    }
+    let matcher = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(&e));
+    match lean_calls::lean::meta::whnf::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get() {
+        Some(e2) => Ok(Step::done(SimpResult::mk(
+            e2.clone(),
+            lean_types::Option::none(),
+            true,
+        ))),
+        None => lean_calls::lean::meta::tactic::simp::rewrite::simp_match_core(s, matcher, e),
+    }
+}
+
+/// `simpMatch e`: `e` simplified by `match` reduction alone (`getSimpMatchContext`, `pre`, the
+/// `split` discharger).
+pub fn simp_match(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Result> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::simp::types::{Methods, MethodsApi as _};
+    let (post, dpre, dpost) = (default_post(), default_dpre(), default_dpost());
+    let discharge = crate::meta::tactic::split_if::mk_discharge_q(m, false)?;
+    let ctx = get_simp_match_context(m)?;
+    let pre = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+        1,
+        |s, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            simp_match_pre(s, e)
+                .map(|r| r.into_obj())
+                .map_err(|ex| ex.into_obj())
+        },
+    )
+    .into_obj();
+    let methods = Methods::mk(pre, post, dpre, dpost, discharge, true);
+    let r = lean_calls::lean::meta::tactic::simp::main::main(
+        m,
+        e,
+        ctx,
+        crate::meta::tactic::split_if::default_stats(),
+        methods,
+    )?;
+    Ok(r.fst().clone())
+}
+
+/// `simpMatchTarget mvarId`: the goal's target simplified by `simpMatch`.
+pub fn simp_match_target(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
+    m.with_mvar_context(mvar_id, |m| {
+        let ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
+        let target = m.instantiate_mvars(ty);
+        let r = simp_match(m, target.clone())?;
+        lean_calls::lean::meta::tactic::simp::types::apply_simp_result_to_target(
+            m,
+            mvar_id.clone(),
+            &target,
+            r,
+        )
+    })
+}
+
+/// `withReducible x` at `Simp.SimpM`: `x` with the `MetaM` context's transparency `reducible`.
+fn with_reducible_simp<R>(
+    s: &mut lean_types::monad::MetaSimpM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaSimpM<'_>) -> R,
+) -> R {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use slean_meta::basic::MetaOps as _;
+    let reducible = lean_types::init::meta_types::TransparencyMode::Reducible;
+    if s.inner().inner().transparency() == reducible {
+        return f(s);
+    }
+    let meta_ctx = s.inner().inner().ctx().clone();
+    let keyed = slean_meta::imports::config_with_key_set_transparency(
+        reducible as u8,
+        meta_ctx.keyed_config().clone(),
+    );
+    let meta_ctx = slean_core::rt::core_m::copy_of(&meta_ctx).with_keyed_config(keyed);
+    let mut s2 = s.map_inner(|l| l.map_inner(|meta| meta.rebind(&meta_ctx)));
+    f(&mut s2)
+}
+
+/// `simpMatchCore.pre matchDeclName matchEqDeclName e`: an application of the matcher reduced, or
+/// rewritten by its equation theorem `matchEqDeclName` (at reducible transparency).
+pub fn simp_match_core_pre(
+    s: &mut lean_types::monad::MetaSimpM<'_>,
+    match_decl_name: &Name,
+    match_eq_decl_name: Name,
+    e: Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        Origin, OriginApi as _, SimpTheorem, SimpTheoremApi as _,
+    };
+    use lean_types::lean::meta::tactic::simp::types::{
+        Result as SimpResult, ResultApi as _, Step, StepApi as _,
+    };
+    if !lean_calls::lean::expr::is_app_of(&e, match_decl_name) {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    }
+    if let Some(e2) =
+        lean_calls::lean::meta::whnf::reduce_rec_matcher_q(s.inner_mut().inner_mut(), &e)?.get()
+    {
+        return Ok(Step::done(SimpResult::mk(
+            e2.clone(),
+            lean_types::Option::none(),
+            true,
+        )));
+    }
+    let core = s.inner_mut().inner_mut().inner_mut();
+    let rfl = lean_calls::lean::meta::tactic::simp::simp_theorems::is_rfl_theorem(
+        core,
+        match_eq_decl_name.clone(),
+    )?;
+    let backward_rfl =
+        lean_calls::lean::meta::tactic::simp::simp_theorems::is_backward_rfl_theorem(
+            core,
+            match_eq_decl_name.clone(),
+        )?;
+    let thm = SimpTheorem::mk(
+        LArray::new(),
+        LArray::new(),
+        Expr::r#const(match_eq_decl_name.clone(), List::nil()),
+        lean_obj::Nat::small(1000),
+        true,
+        false,
+        Origin::decl(match_eq_decl_name, true, false),
+        rfl,
+        backward_rfl,
+    );
+    let r = with_reducible_simp(s, |s| {
+        lean_calls::lean::meta::tactic::simp::rewrite::try_theorem_q(s, e, thm)
+    })?;
+    Ok(match r.get() {
+        None => Step::r#continue(lean_types::Option::none()),
+        Some(r) => Step::done(r.clone()),
+    })
+}
+
+/// `simpMatchCore matchDeclName matchEqDeclName e`: `e` simplified by `pre` alone.
+fn simp_match_core(
+    m: &mut MetaM<'_>,
+    match_decl_name: Name,
+    match_eq_decl_name: Name,
+    e: Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Result> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::simp::types::{Methods, MethodsApi as _};
+    let (post, dpre, dpost) = (default_post(), default_dpre(), default_dpost());
+    let discharge = crate::meta::tactic::split_if::mk_discharge_q(m, false)?;
+    let ctx = get_simp_match_context(m)?;
+    let pre = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+        1,
+        move |s, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            simp_match_core_pre(s, &match_decl_name, match_eq_decl_name.clone(), e)
+                .map(|r| r.into_obj())
+                .map_err(|ex| ex.into_obj())
+        },
+    )
+    .into_obj();
+    let methods = Methods::mk(pre, post, dpre, dpost, discharge, true);
+    let r = lean_calls::lean::meta::tactic::simp::main::main(
+        m,
+        e,
+        ctx,
+        crate::meta::tactic::split_if::default_stats(),
+        methods,
+    )?;
+    Ok(r.fst().clone())
+}
+
+/// `simpMatchTargetCore mvarId matchDeclName matchEqDeclName`: the goal's target simplified by
+/// `simpMatchCore`, the goal replaced (by `Eq.mpr`, or definitionally without a proof).
+pub fn simp_match_target_core(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    match_decl_name: Name,
+    match_eq_decl_name: Name,
+) -> MetaResult<MVarId> {
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
+    m.with_mvar_context(mvar_id, |m| {
+        let ty = crate::meta::tactic::util::get_type(m, mvar_id)?;
+        let target = m.instantiate_mvars(ty);
+        let r = simp_match_core(m, match_decl_name, match_eq_decl_name, target)?;
+        match r.proof_q().get() {
+            Some(proof) => lean_calls::lean::meta::tactic::replace::replace_target_eq(
+                m,
+                mvar_id.clone(),
+                r.expr().clone(),
+                proof.clone(),
+            ),
+            None => lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+                m,
+                mvar_id.clone(),
+                r.expr().clone(),
+            ),
+        }
+    })
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn simp_match_core_pre(
+        s: &mut lean_types::monad::MetaSimpM<'_>,
+        match_decl_name: &Name,
+        match_eq_decl_name: Name,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        crate::init_ports();
+        super::simp_match_core_pre(s, match_decl_name, match_eq_decl_name, e)
+    }
+
+    pub fn simp_match_core(
+        m: &mut MetaM<'_>,
+        match_decl_name: Name,
+        match_eq_decl_name: Name,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Result> {
+        crate::init_ports();
+        super::simp_match_core(m, match_decl_name, match_eq_decl_name, e)
+    }
+
+    pub fn simp_match_target_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        match_decl_name: Name,
+        match_eq_decl_name: Name,
+    ) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::simp_match_target_core(m, &mvar_id, match_decl_name, match_eq_decl_name)
+    }
+
+    pub fn simp_match_pre(
+        s: &mut lean_types::monad::MetaSimpM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        crate::init_ports();
+        super::simp_match_pre(s, e)
+    }
+
+    pub fn simp_match(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Result> {
+        crate::init_ports();
+        super::simp_match(m, e)
+    }
+
+    pub fn simp_match_target(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::simp_match_target(m, &mvar_id)
+    }
 
     pub fn get_simp_match_context(
         m: &mut MetaM<'_>,
