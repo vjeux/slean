@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 45e5e6e164768264
+//! ports.txt fingerprint: c7f5cc8e8a0f483e
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2930,6 +2930,26 @@ lean_obj::export! {
     }
     port "Lean.Parser.withResetCacheFn" = crate::safe::entries::with_reset_cache_fn {
         fn l_Lean_Parser_withResetCacheFn(x0: lean_obj::Obj, x1: lean_types::lean::parser::types::ParserContext, x2: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+}
+
+lean_obj::export! {
+    pending lean_docstring_parser_pending;
+    port "Lean.Doc.Parser.withoutVersoSyntax.formatter" = crate::gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_formatter {
+        fn l_Lean_Doc_Parser_withoutVersoSyntax_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_withoutVersoSyntax_formatter___boxed;
+    }
+    port "Lean.Doc.Parser.metadataContents.formatter" = crate::gen_pp_doc_parser::lean_doc_parser_metadata_contents_formatter {
+        fn l_Lean_Doc_Parser_metadataContents_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_metadataContents_formatter___boxed;
+    }
+    port "Lean.Doc.Parser.withoutVersoSyntax.parenthesizer" = crate::gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_parenthesizer {
+        fn l_Lean_Doc_Parser_withoutVersoSyntax_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Doc_Parser_withoutVersoSyntax_parenthesizer___boxed;
+    }
+    port "Lean.Doc.Parser.metadataContents.parenthesizer" = crate::gen_pp_doc_parser::lean_doc_parser_metadata_contents_parenthesizer {
+        fn l_Lean_Doc_Parser_metadataContents_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Doc_Parser_metadataContents_parenthesizer___boxed;
     }
 }
 

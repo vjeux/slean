@@ -690,3 +690,7 @@ Lean.Parser.resolveParserName = safe::extension::resolve_entries::resolve_parser
 # pending (runtime, constants batch 1): Lean.Parser.instAndThenParserFn = safe::constants::inst_and_then_parser_fn
 # pending (runtime, constants batch 1): Lean.Parser.instOrElseParserFn = safe::constants::inst_or_else_parser_fn
 # pending (runtime, constants batch 1): Lean.Parser.instCoeStringParser = safe::constants::inst_coe_string_parser
+# pending (runtime, pp-gen batch 3): Lean.Doc.Parser.withoutVersoSyntax.formatter = gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_formatter
+# pending (runtime, pp-gen batch 3): Lean.Doc.Parser.metadataContents.formatter = gen_pp_doc_parser::lean_doc_parser_metadata_contents_formatter
+# pending (runtime, pp-gen batch 3): Lean.Doc.Parser.withoutVersoSyntax.parenthesizer = gen_pp_doc_parser::lean_doc_parser_without_verso_syntax_parenthesizer
+# pending (runtime, pp-gen batch 3): Lean.Doc.Parser.metadataContents.parenthesizer = gen_pp_doc_parser::lean_doc_parser_metadata_contents_parenthesizer
