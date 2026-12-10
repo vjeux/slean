@@ -228,17 +228,25 @@ pub fn check_retry(base: &str, incoming: &str) -> Result<(), String> {
     let gens = generators(&root);
     let ours = git(&root, &["diff", "--name-only", &format!("{base}...HEAD")])?;
     let theirs = git(&root, &["diff", "--name-only", incoming])?;
-    let run = selected_both(
-        &gens,
-        &ours.lines().collect::<Vec<_>>(),
-        &theirs.lines().collect::<Vec<_>>(),
-    );
+    let ours: Vec<&str> = ours.lines().collect();
+    let (run, touched) = retry_plan(&gens, &ours, &theirs.lines().collect::<Vec<_>>());
     if run.is_empty() {
         eprintln!("gen-check: the incoming commits touch no generator the pushed commits touch");
         return Ok(());
     }
-    let touched: Vec<&str> = ours.lines().chain(theirs.lines()).collect();
     regenerate(&root, &run, &touched)
+}
+
+/// A retry's plan: the generators both sides touch, and the paths their arguments come from, the
+/// pushed commits' own (spec 016 FR28). The exports then regenerate the crates our commits touch,
+/// every crate only when ours touch the generator: the incoming commits' crates were regenerated
+/// by their own push, so an incoming generator change does not make every retry `--force`.
+pub fn retry_plan<'g, 'p>(
+    gens: &'g [Generator],
+    ours: &[&'p str],
+    theirs: &[&str],
+) -> (Vec<&'g Generator>, Vec<&'p str>) {
+    (selected_both(gens, ours, theirs), ours.to_vec())
 }
 
 /// The generators both path lists select.
@@ -420,6 +428,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR28: a retry whose incoming commits changed the generator regenerates only the
+    /// crates the pushed commits touch (tactic-meta's retries had each forced every crate).
+    #[test]
+    fn a_retry_regenerates_only_our_crates() {
+        let root = repo_root();
+        let all = generators(&root);
+        let ours = ["crates/slean-tactic/ports.txt"];
+        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-grind/ports.txt"];
+        let (run, touched) = retry_plan(&all, &ours, &theirs);
+        let g = run
+            .iter()
+            .find(|g| g.name == "port exports")
+            .expect("both sides touch the port exports");
+        let args = run_args(&root, g, &touched);
+        assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "--crate" && w[1] == "slean-tactic")
+        );
+        assert!(!args.iter().any(|a| a == "slean-grind"), "{args:?}");
+    }
 
     /// spec 016 FR28: gen-check reruns the port exports for the crates whose `ports.txt` or
     /// generated exports changed, and for every crate when the generator itself changed.
