@@ -5227,3 +5227,55 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
     )?;
     unreachable!("throwNamedErrorAt returns no value")
 }
+
+/// `resolveDottedIdentFn idRef id explicitUnivs expectedType?` (private in Lean): the candidates
+/// for `.id`, resolved in the namespace of the expected type's head (under its binders; the
+/// resolution loop `go` stays compiled), with deprecation checks left to the caller.
+pub fn resolve_dotted_ident_fn(
+    m: &mut TermM<'_>,
+    id_ref: lean_types::init::prelude::Syntax,
+    id: Name,
+    explicit_univs: List<lean_types::lean::level::Level>,
+    expected_type_q: LOption<Expr>,
+) -> Result<Obj> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    if !lean_calls::lean::data::name::is_atomic(&id) {
+        let msg = MessageData::compose(
+            MessageData::compose(
+                text("Invalid dotted identifier notation: The name `"),
+                lean_calls::lean::message::of_name(id),
+            ),
+            text("` must be atomic"),
+        );
+        lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+        unreachable!("throwError returns no value")
+    }
+    crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return resolve_dotted_ident_fn_throw_no_expected_type(m, id);
+    };
+    let lctx = m.inner().ctx().lctx().clone();
+    let info = CompletionInfo::dot_id(id_ref, id.clone(), lctx, expected_type_q);
+    lean_calls::lean::elab::app::add_completion_info_at_resolve_dotted_ident_fn(m, info)?;
+    // `withoutCheckDeprecated`
+    let ctx = m.ctx().clone().with_check_deprecated(false);
+    m.with_ctx(&ctx, |m| {
+        let et = expected_type.clone();
+        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, a| {
+            lean_calls::lean::elab::app::resolve_dotted_ident_fn_go(
+                m,
+                id.clone(),
+                explicit_univs.clone(),
+                Expr::from_obj(a[0].clone()),
+                et.clone(),
+                LArray::<Exception>::new(),
+            )
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        });
+        resolve_dotted_ident_fn_with_forall_body(m, expected_type, k.into_obj())
+    })
+}
