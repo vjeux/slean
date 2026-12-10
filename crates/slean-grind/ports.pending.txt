@@ -185,3 +185,5 @@ Lean.Meta.Grind.eraseSimpMatchDiscrsOnly = match_discr_only::entry_erase_simp_ma
 Lean.Meta.Grind.eraseIrrelevantMData = util::entry_erase_irrelevant_mdata
 Lean.Meta.Grind.reducePreMatchCond = util::entry_reduce_pre_match_cond
 Lean.Meta.Grind.replacePreMatchCond = util::entry_replace_pre_match_cond
+Lean.Meta.Grind.normLegacy = simp::norm_legacy
+Lean.Meta.Grind.abstractNestedProofs = types_misc2::grind_abstract_nested_proofs

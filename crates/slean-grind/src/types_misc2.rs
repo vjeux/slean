@@ -280,3 +280,12 @@ pub fn entry_goal_get_active_match_eq_theorems(
 
 #[allow(dead_code)]
 fn _unused(_: &ExprView<'_>) {}
+
+/// `abstractNestedProofs e` (`Types.lean`): `Meta.abstractNestedProofs e` (cached).
+pub fn grind_abstract_nested_proofs(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
+    slean_meta::abstract_nested_proofs::abstract_nested_proofs(
+        m.inner_mut().inner_mut().inner_mut(),
+        &e,
+        true,
+    )
+}
