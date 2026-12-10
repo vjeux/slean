@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod basic;
+pub mod builtin;
 pub mod check_univs;
 pub mod coe;
 pub mod constructor_as_variable;

@@ -23,3 +23,5 @@ Lean.Linter.EnvLinter.isLinterEnabledFor = env_linter_frontend::entries::is_lint
 Lean.Linter.EnvLinter.getDeclsInCurrModule = env_linter_frontend::entries::get_decls_in_curr_module
 Lean.Linter.EnvLinter.getAllDecls = env_linter_frontend::entries::get_all_decls
 Lean.Linter.EnvLinter.getDeclsInPackage = env_linter_frontend::entries::get_decls_in_package
+Lean.Linter.getLinterSuspiciousUnexpanderPatterns = builtin::entries::get_linter_suspicious_unexpander_patterns
+Lean.Linter.suspiciousUnexpanderPatterns._lam_0 = builtin::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
