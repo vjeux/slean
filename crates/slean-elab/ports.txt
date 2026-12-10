@@ -1004,3 +1004,4 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppAux = app::elab_app_aux
 Lean.Elab.Term.addAutoBoundImplicitsInlayHint = term::term_elab_m::add_auto_bound_implicits_inlay_hint
 Lean.Elab.Command.withInitQuotContext = command::with_init_quot_context
 Lean.Elab.Term.wrapAsyncAsSnapshot = term::term_elab_m::wrap_async_as_snapshot
+_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance = synthetic_m_vars::synthesize_using_default_prio_synthesize_using_default_instance

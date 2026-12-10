@@ -1386,3 +1386,103 @@ pub fn synthesize_some_using_default_prio_visit(
     }
     Ok(false)
 }
+
+/// `synthesizeUsingDefaultPrio.synthesizeUsingDefaultInstance mvarId defaultInstance` (private in
+/// Lean): `mvarId` assigned the default instance (its instance-implicit arguments then
+/// synthesized), committed only on success.
+pub fn synthesize_using_default_prio_synthesize_using_default_instance(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    default_instance: lean_types::init::prelude::Name,
+) -> TermResult<bool> {
+    use lean_calls::lean::message::{of_expr, string_to_message_data};
+    use lean_types::ProdApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let cls = crate::options::name_of(&["Elab", "defaultInstance"]);
+    crate::term::term_elab_m::commit_when(m, |m| {
+        let candidate = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+            m.inner_mut(),
+            default_instance.clone(),
+        )?;
+        let cty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), candidate.clone())?;
+        // `MetavarKind.natural` = 0.
+        let tele = lean_calls::lean::meta::basic::forall_meta_telescope_reducing(
+            m.inner_mut(),
+            cty,
+            lean_types::Option::none(),
+            0,
+        )?;
+        let mvars = tele.fst().clone();
+        let bis = tele.snd().fst().clone();
+        let candidate = lean_calls::lean::expr::mk_app_n(candidate, &mvars);
+        let mv = lean_calls::lean::expr::mk_m_var(mvar_id.clone());
+        let trace_eq = |m: &mut TermM<'_>, head: Vec<MessageData>| -> TermResult<()> {
+            if !slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
+                return Ok(());
+            }
+            let mv_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv.clone())?;
+            let c_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), candidate.clone())?;
+            let text = |s: &str| string_to_message_data(lean_obj::LString::new(s));
+            let mut parts = head;
+            parts.extend([
+                of_expr(mv.clone()),
+                text(" : "),
+                of_expr(mv_ty),
+                text(" =?= "),
+                of_expr(candidate.clone()),
+                text(" : "),
+                of_expr(c_ty),
+            ]);
+            let msg = parts
+                .into_iter()
+                .reduce(MessageData::compose)
+                .expect("nonempty");
+            slean_core::rt::trace::add_trace(m, &cls, msg)
+        };
+        let dbg = lean_calls::lean::expr::dbg_to_string(&mv);
+        trace_eq(
+            m,
+            vec![
+                string_to_message_data(dbg),
+                string_to_message_data(lean_obj::LString::new(", ")),
+            ],
+        )?;
+        let ctx = m.inner().ctx().clone();
+        let cfg = {
+            use lean_types::lean::meta::basic::{
+                ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _,
+            };
+            let cfg = ctx
+                .keyed_config()
+                .config()
+                .clone()
+                .with_assign_synthetic_opaque(true);
+            ctx.clone()
+                .with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg))
+        };
+        let (mv2, c2) = (mv.clone(), candidate.clone());
+        let ok = m.inner_mut().with_ctx(&cfg, |m| {
+            lean_calls::lean::meta::basic::is_expr_def_eq_guarded(m, mv2, c2)
+        })?;
+        if !ok {
+            return Ok(false);
+        }
+        trace_eq(
+            m,
+            vec![string_to_message_data(lean_obj::LString::new(
+                "isDefEq worked ",
+            ))],
+        )?;
+        let mut pending = Vec::new();
+        for (i, bi) in bis.iter().enumerate() {
+            // `BinderInfo.instImplicit` = 3.
+            if lean_types::BoxedApi::get(bi) as u8 == 3 {
+                if let Some(x) = mvars.iter().nth(i) {
+                    pending.push(lean_calls::lean::expr::mvar_id_bang(x));
+                }
+            }
+        }
+        pending.reverse();
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_pending(m, List::from_vec(pending))
+    })
+}
