@@ -1144,8 +1144,275 @@ pub fn dot_id_completion(
     })
 }
 
+// ---------------------------------------------------------------------------------------------
+// `trailingDotCompletion` and its users
+
+/// Whether the client supports `InsertReplaceEdit`s: `caps.textDocument?.any (·.completion?.any
+/// (·.completionItem?.any (·.insertReplaceSupport?.any (·))))`.
+fn insert_replace_support(
+    caps: &lean_types::lean::data::lsp::capabilities::ClientCapabilities,
+) -> bool {
+    caps.text_document_q().get().is_some_and(|td| {
+        td.completion_q().get().is_some_and(|c| {
+            c.completion_item_q()
+                .get()
+                .is_some_and(|ci| ci.insert_replace_support_q().get().is_some_and(|b| b.get()))
+        })
+    })
+}
+
+/// `trailingDotCompletion entries stx caps ctx mkItem` over the entries in their order.
+fn trailing_dot_completion<T>(
+    entries: &[(Name, T)],
+    stx: &lean_types::init::prelude::Syntax,
+    caps: &lean_types::lean::data::lsp::capabilities::ClientCapabilities,
+    ctx: &ContextInfo,
+    mk_item: impl Fn(
+        &Name,
+        &T,
+        Option<lean_types::lean::data::lsp::language_features::InsertReplaceEdit>,
+    ) -> ResolvableCompletionItem,
+) -> Vec<ResolvableCompletionItem> {
+    use lean_types::lean::data::lsp::basic_aux::Range as LspRange;
+    use lean_types::lean::data::lsp::language_features::InsertReplaceEdit;
+    use lean_types::lean::elab::info_tree::types::CommandContextInfoApi as _;
+    let (partial_name, trailing_dot) =
+        match lean_calls::init::meta::defs::get_substring_q(stx, false, false).get() {
+            None => (String::new(), false),
+            Some(ss) => {
+                let s = ss.str().as_str();
+                let stop = ss.stop_pos().byte_idx().to_u64().unwrap_or(u64::MAX) as usize;
+                let text = lean_calls::init::data::string::basic::raw_extract(
+                    ss.str(),
+                    ss.start_pos(),
+                    ss.stop_pos(),
+                );
+                // `!ss.stopPos.atEnd ss.str && ss.stopPos.get ss.str == '.'` (`get` answers 'A' off a
+                // character boundary).
+                let next = if stop < s.len() && s.is_char_boundary(stop) {
+                    s[stop..].chars().next()
+                } else {
+                    None
+                };
+                if stop < s.len() && next == Some('.') {
+                    (format!("{}.", text.as_str()), true)
+                } else {
+                    (text.as_str().to_string(), false)
+                }
+            }
+        };
+    let partial_name = LString::new(&partial_name);
+    let supports = insert_replace_support(caps);
+    let file_map = ctx.to_command_context_info().file_map().clone();
+    let mut items = Vec::new();
+    for (name, value) in entries {
+        let name_str = name_string(name);
+        if !utils_calls::characters_in(&partial_name, &name_str) {
+            continue;
+        }
+        let text_edit = if !supports {
+            None
+        } else if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(stx, false).get() {
+            let stop = if trailing_dot {
+                lean_types::init::prelude::PosRaw::mk(
+                    r.stop().byte_idx().add(&lean_obj::Nat::small(1)),
+                )
+            } else {
+                r.stop().clone()
+            };
+            let range = LspRange::mk(
+                lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(
+                    file_map.clone(),
+                    r.start(),
+                ),
+                lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(file_map.clone(), &stop),
+            );
+            Some(InsertReplaceEdit::mk(
+                name_str.clone(),
+                range.clone(),
+                range,
+            ))
+        } else {
+            None
+        };
+        items.push(mk_item(name, value, text_edit));
+    }
+    items
+}
+
+/// The item data the option and error-name completions attach: no identifier.
+fn plain_item_data(
+    uri: &LString,
+    pos: &Position,
+    completion_info_pos: &lean_obj::Nat,
+) -> ResolvableCompletionItemData {
+    ResolvableCompletionItemData::mk(
+        uri.clone(),
+        pos.clone(),
+        lean_types::Option::some(completion_info_pos.clone()),
+        lean_types::Option::none(),
+    )
+}
+
+/// `optionCompletion uri pos completionInfoPos ctx stx caps` (IO).
+pub fn option_completion(
+    uri: LString,
+    pos: Position,
+    completion_info_pos: lean_obj::Nat,
+    ctx: ContextInfo,
+    stx: lean_types::init::prelude::Syntax,
+    caps: lean_types::lean::data::lsp::capabilities::ClientCapabilities,
+) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+    use lean_types::lean::data::options::{OptionDecl, OptionDeclApi as _};
+    let ctx2 = ctx.clone();
+    let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            use slean_meta::prelude::CoreOps as _;
+            let decls = lean_calls::lean::data::options::get_option_decls().map_err(|e| {
+                // `liftM` from IO into MetaM: `Exception.error ref (toString e)`.
+                let msg = lean_calls::lean::message::of_format(
+                    lean_types::init::data::format::basic::Format::text(
+                        lean_calls::init::system::io_error::to_string(e),
+                    ),
+                );
+                lean_types::lean::exception::Exception::error(m.inner().ref_(), msg).into_obj()
+            })?;
+            let opts = m.inner().options().clone();
+            let decls: lean_types::lean_std::data::tree_map::basic::TreeMap<Name, OptionDecl> =
+                Value::from_obj(decls);
+            use lean_containers::TreeMapExt as _;
+            let entries: Vec<(Name, OptionDecl)> = decls.foldl(Vec::new(), |mut v, k, d| {
+                v.push((k.clone(), d.clone()));
+                v
+            });
+            let to_string = lean_obj::closure::Closure::from_obj(
+                lean_calls::lean::data::kv_map::INST_TO_STRING_DATA_VALUE
+                    .get()
+                    .clone()
+                    .into_obj(),
+            );
+            let items = trailing_dot_completion(
+                &entries,
+                &lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1)),
+                &caps,
+                &ctx2,
+                |name, decl, text_edit| {
+                    // `opts.get name decl.defValue`: the stored value, else the default.
+                    let val = lean_calls::lean::data::options::find_q(&opts, name)
+                        .get()
+                        .cloned()
+                        .unwrap_or_else(|| decl.def_value().clone());
+                    let val = LString::from_obj(to_string.apply(vec![val.into_obj()]));
+                    let detail = format!("({}), {}", val.as_str(), decl.descr().as_str());
+                    ResolvableCompletionItem::mk(
+                        name_string(name),
+                        lean_types::Option::some(LString::new(&detail)),
+                        lean_types::Option::none(),
+                        lean_types::Option::some(lean_types::Boxed::new(
+                            CompletionItemKind::Property,
+                        )),
+                        lean_types::Option::from_option(text_edit),
+                        lean_types::Option::none(),
+                        lean_types::Option::some(plain_item_data(&uri, &pos, &completion_info_pos)),
+                        lean_types::Option::none(),
+                    )
+                },
+            );
+            Ok(LArray::from_vec(items).into_obj())
+        },
+    );
+    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
+}
+
+/// `errorNameCompletion uri pos completionInfoPos ctx partialId caps` (IO).
+pub fn error_name_completion(
+    uri: LString,
+    pos: Position,
+    completion_info_pos: lean_obj::Nat,
+    ctx: ContextInfo,
+    partial_id: lean_types::init::prelude::Syntax,
+    caps: lean_types::lean::data::lsp::capabilities::ClientCapabilities,
+) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+    use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
+    use lean_types::lean::error_explanation::ErrorExplanation;
+    let ctx2 = ctx.clone();
+    let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        0,
+        move |m, _| {
+            // `getErrorExplanations`: the extension's entries sorted by name string.
+            let explanations =
+                lean_calls::lean::error_explanation::get_error_explanations_raw(meta_env(m));
+            let entries: Vec<(Name, ErrorExplanation)> = explanations
+                .iter()
+                .map(|p| (p.fst().clone(), p.snd().clone()))
+                .collect();
+            let items = trailing_dot_completion(
+                &entries,
+                &partial_id,
+                &caps,
+                &ctx2,
+                |name, explan, text_edit| {
+                    let doc = MarkupContent::mk(
+                        MarkupKind::Markdown,
+                        lean_calls::lean::error_explanation::summary_with_severity(explan),
+                    );
+                    let tags = explan
+                        .metadata()
+                        .removed_version_q()
+                        .get()
+                        .map(|_| LArray::from_vec(vec![CompletionItemTag::deprecated()]));
+                    ResolvableCompletionItem::mk(
+                        name_string(name),
+                        lean_types::Option::some(LString::new("error name")),
+                        lean_types::Option::some(doc),
+                        lean_types::Option::some(lean_types::Boxed::new(
+                            CompletionItemKind::Property,
+                        )),
+                        lean_types::Option::from_option(text_edit),
+                        lean_types::Option::none(),
+                        lean_types::Option::some(plain_item_data(&uri, &pos, &completion_info_pos)),
+                        lean_types::Option::from_option(tags),
+                    )
+                },
+            );
+            Ok(LArray::from_vec(items).into_obj())
+        },
+    );
+    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
+}
+
+fn meta_env(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    use slean_meta::prelude::CoreOps as _;
+    m.inner().env()
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn error_name_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        ctx: ContextInfo,
+        partial_id: lean_types::init::prelude::Syntax,
+        caps: lean_types::lean::data::lsp::capabilities::ClientCapabilities,
+    ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+        super::error_name_completion(uri, pos, completion_info_pos, ctx, partial_id, caps)
+    }
+
+    pub fn option_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        ctx: ContextInfo,
+        stx: lean_types::init::prelude::Syntax,
+        caps: lean_types::lean::data::lsp::capabilities::ClientCapabilities,
+    ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+        super::option_completion(uri, pos, completion_info_pos, ctx, stx, caps)
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn dot_completion(
