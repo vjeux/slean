@@ -5,6 +5,7 @@ pub mod ineq_cnstr;
 pub mod linear_m;
 pub mod model;
 pub mod of_nat_module;
+pub mod proof;
 pub mod propagate_eq;
 pub mod reify;
 pub mod search;

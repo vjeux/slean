@@ -1,0 +1,1180 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Proof.lean`, part one: the
+//! proof terms of linarith's justifications (`IneqCnstr`/`DiseqCnstr`/`EqCnstr`
+//! `toExprProof`, `UnsatProof.toExprProofCore`, the CommRing-side `RingIneqCnstr`/
+//! `RingEqCnstr`/`RingDiseqCnstr` `toExprProof`), `caching` and the theorem prefixes.
+//! `withProofContext`, `mkContext`, `mkRingContext`, the `declare!` declarations,
+//! `UnsatProof.toExprProof`, `setInconsistent`, `propagateImpEq` and `collectDecVars` stay
+//! Lean's (and call these).
+//!
+//! Every `(← …)` of a Lean `mkAppN` runs in source order here too: declarations get fresh free
+//! variables in that order.
+//!
+//! Safe code over the `LinearProofM` handle and lean-types views; entries from export!.
+
+use crate::arith::linear::linear_m as lm;
+use crate::handles::Res;
+use lean_calls::lean::meta::tactic::grind::arith::linear::proof as lp;
+use lean_containers::hash_map::HashMapExt;
+use lean_obj::{Int, Nat};
+use lean_types::Boxed;
+use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprApi as LinExprApi};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr};
+use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::{
+    Context as NatCtx, ContextApi as NatCtxApi,
+};
+use lean_types::lean::meta::tactic::grind::arith::linear::proof::{ContextApi, StateApi};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::{
+    DiseqCnstr, DiseqCnstrApi, DiseqCnstrProofView, EqCnstr, EqCnstrApi, EqCnstrProofView,
+    IneqCnstr, IneqCnstrApi, IneqCnstrProofView, NatStructApi, RingDiseqCnstr, RingDiseqCnstrApi,
+    RingDiseqCnstrProofView, RingEqCnstr, RingEqCnstrApi, RingEqCnstrProofView, RingIneqCnstr,
+    RingIneqCnstrApi, RingIneqCnstrProofView, StructApi, UnsatProof, UnsatProofView,
+};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::{GoalM, LinearM, LinearProofM, OfNatModuleM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_core::m;
+use slean_sym::name;
+
+name! {
+    LT_NORM = "Lean.Grind.Linarith.lt_norm",
+    LE_NORM = "Lean.Grind.Linarith.le_norm",
+    NOT_LE_NORM = "Lean.Grind.Linarith.not_le_norm",
+    NOT_LT_NORM = "Lean.Grind.Linarith.not_lt_norm",
+    CR_LT_INT_MODULE = "Lean.Grind.CommRing.lt_int_module",
+    CR_LE_INT_MODULE = "Lean.Grind.CommRing.le_int_module",
+    OF_LT = "Lean.Grind.IntModule.OfNatModule.of_lt",
+    OF_LE = "Lean.Grind.IntModule.OfNatModule.of_le",
+    OF_NOT_LE = "Lean.Grind.IntModule.OfNatModule.of_not_le",
+    OF_NOT_LT = "Lean.Grind.IntModule.OfNatModule.of_not_lt",
+    OF_EQ = "Lean.Grind.IntModule.OfNatModule.of_eq",
+    OF_DISEQ = "Lean.Grind.IntModule.OfNatModule.of_diseq",
+    LT_LT_COMBINE = "Lean.Grind.Linarith.lt_lt_combine",
+    LE_LT_COMBINE = "Lean.Grind.Linarith.le_lt_combine",
+    LE_LE_COMBINE = "Lean.Grind.Linarith.le_le_combine",
+    ZERO_LT_ONE = "Lean.Grind.Linarith.zero_lt_one",
+    LE_OF_EQ = "Lean.Grind.Linarith.le_of_eq",
+    CR_EQ_INT_MODULE = "Lean.Grind.CommRing.eq_int_module",
+    DISEQ_SPLIT_RESOLVE = "Lean.Grind.Linarith.diseq_split_resolve",
+    DISEQ_NORM = "Lean.Grind.Linarith.diseq_norm",
+    CR_DISEQ_INT_MODULE = "Lean.Grind.CommRing.diseq_int_module",
+    DISEQ_NEG = "Lean.Grind.Linarith.diseq_neg",
+    EQ_DISEQ_SUBST = "Lean.Grind.Linarith.eq_diseq_subst",
+    EQ_DISEQ_SUBST1 = "Lean.Grind.Linarith.eq_diseq_subst1",
+    EQ_NORM = "Lean.Grind.Linarith.eq_norm",
+    EQ_NEG = "Lean.Grind.Linarith.eq_neg",
+    EQ_COEFF = "Lean.Grind.Linarith.eq_coeff",
+    EQ_EQ_SUBST = "Lean.Grind.Linarith.eq_eq_subst",
+    LT_UNSAT = "Lean.Grind.Linarith.lt_unsat",
+    DISEQ_UNSAT = "Lean.Grind.Linarith.diseq_unsat",
+    CR_LT_NORM = "Lean.Grind.CommRing.lt_norm",
+    CR_LE_NORM = "Lean.Grind.CommRing.le_norm",
+    CR_NOT_LE_NORM = "Lean.Grind.CommRing.not_le_norm",
+    CR_NOT_LT_NORM = "Lean.Grind.CommRing.not_lt_norm",
+    CR_LT_MUL = "Lean.Grind.CommRing.lt_mul",
+    CR_LE_MUL = "Lean.Grind.CommRing.le_mul",
+    CR_INV_INT_EQ = "Lean.Grind.CommRing.inv_int_eq'",
+    CR_LT_CANCEL_VAR = "Lean.Grind.CommRing.lt_cancel_var",
+    CR_LE_CANCEL_VAR = "Lean.Grind.CommRing.le_cancel_var",
+    CR_EQ_NORM = "Lean.Grind.CommRing.eq_norm",
+    CR_STEPWISE_INV = "Lean.Grind.CommRing.Stepwise.inv",
+    CR_STEPWISE_EQ_MUL = "Lean.Grind.CommRing.Stepwise.eq_mul",
+    CR_EQ_CANCEL_VAR = "Lean.Grind.CommRing.eq_cancel_var",
+    CR_DISEQ_NORM = "Lean.Grind.CommRing.diseq_norm",
+    CR_STEPWISE_DISEQ_MUL = "Lean.Grind.CommRing.Stepwise.diseq_mul",
+    CR_DISEQ_CANCEL_VAR = "Lean.Grind.CommRing.diseq_cancel_var",
+    H = "h",
+}
+
+fn lin<'b, 'a>(m: &'b mut LinearProofM<'a>) -> &'b mut LinearM<'a> {
+    m.inner_mut().inner_mut()
+}
+
+fn goal<'b, 'a>(m: &'b mut LinearProofM<'a>) -> &'b mut GoalM<'a> {
+    lin(m).inner_mut()
+}
+
+fn app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
+}
+
+fn rfl_true() -> Expr {
+    lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone()
+}
+
+/// `toExpr (k : Int)`.
+fn int_e(k: &Int) -> Expr {
+    slean_sym::arith::to_expr::int_to_expr(k)
+}
+
+/// `toExpr (k : Nat)`.
+fn nat_e(k: &Nat) -> Expr {
+    slean_sym::arith::to_expr::nat_to_expr(k)
+}
+
+/// `caching c k` (private): `k`'s proof cached by `c`'s address (`ptrAddrUnsafe c >>> 2`).
+fn caching(
+    m: &mut LinearProofM<'_>,
+    c: &lean_obj::Obj,
+    k: impl FnOnce(&mut LinearProofM<'_>) -> Res<Expr>,
+) -> Res<Expr> {
+    let addr = Boxed::new((c.addr() as u64) >> 2);
+    if let Some(h) = m.inner().with_state(|s| s.cache().get(&addr).cloned()) {
+        return Ok(h);
+    }
+    let h = k(m)?;
+    let h2 = h.clone();
+    m.inner_mut().state().update(move |s| {
+        let cache = s.cache().clone();
+        let s = s.with_cache(HashMap::empty());
+        s.with_cache(cache.insert(addr, h2))
+    });
+    Ok(h)
+}
+
+fn ctx(m: &LinearProofM<'_>) -> Expr {
+    m.ctx().ctx().clone()
+}
+
+fn ring_ctx(m: &LinearProofM<'_>) -> Expr {
+    m.ctx().ring_ctx().clone()
+}
+
+fn mk_poly_decl(
+    m: &mut LinearProofM<'_>,
+    p: &lean_types::init::grind::ordered::linarith::Poly,
+) -> Res<Expr> {
+    lp::mk_poly_decl(m, p.clone())
+}
+
+fn mk_expr_decl(m: &mut LinearProofM<'_>, e: &LinExpr) -> Res<Expr> {
+    lp::mk_expr_decl(m, e.clone())
+}
+
+fn mk_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
+    lp::mk_var_decl(m, x.clone())
+}
+
+fn mk_ring_poly_decl(
+    m: &mut LinearProofM<'_>,
+    p: &lean_types::init::grind::ring::comm_solver::Poly,
+) -> Res<Expr> {
+    lp::mk_ring_poly_decl(m, p.clone())
+}
+
+fn mk_ring_expr_decl(
+    m: &mut LinearProofM<'_>,
+    e: &lean_types::init::grind::ring::comm_solver::Expr,
+) -> Res<Expr> {
+    lp::mk_ring_expr_decl(m, e.clone())
+}
+
+fn mk_ring_var_decl(m: &mut LinearProofM<'_>, x: &Nat) -> Res<Expr> {
+    lp::mk_ring_var_decl(m, x.clone())
+}
+
+fn head(s: &lean_types::lean::meta::tactic::grind::arith::linear::types::Struct, n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::from_vec(vec![s.u().clone()]))
+}
+
+/// `mkIntModThmPrefix declName` (private).
+fn int_mod(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), s.int_module_inst().clone(), ctx(m)],
+    ))
+}
+
+/// `mkIntModNoNatDivThmPrefix declName` (private).
+fn int_mod_no_nat_div(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let i = lm::get_no_nat_div_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), s.int_module_inst().clone(), i, ctx(m)],
+    ))
+}
+
+/// `mkIntModPreThmPrefix declName` (private).
+fn int_mod_pre(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    let lawful = lm::get_lawful_order_lt_inst(lin(m))?;
+    let pre = lm::get_is_preorder_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[
+            s.r#type().clone(),
+            s.int_module_inst().clone(),
+            le,
+            lt,
+            lawful,
+            pre,
+            ctx(m),
+        ],
+    ))
+}
+
+/// `mkIntModPreOrdThmPrefix declName` (private).
+fn int_mod_pre_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let pre = lm::get_is_preorder_inst(lin(m))?;
+    let oa = lm::get_ordered_add_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[
+            s.r#type().clone(),
+            s.int_module_inst().clone(),
+            le,
+            pre,
+            oa,
+            ctx(m),
+        ],
+    ))
+}
+
+/// `mkIntModLawfulPreOrdThmPrefix declName` (private).
+fn int_mod_lawful_pre_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    let lawful = lm::get_lawful_order_lt_inst(lin(m))?;
+    let pre = lm::get_is_preorder_inst(lin(m))?;
+    let oa = lm::get_ordered_add_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[
+            s.r#type().clone(),
+            s.int_module_inst().clone(),
+            le,
+            lt,
+            lawful,
+            pre,
+            oa,
+            ctx(m),
+        ],
+    ))
+}
+
+/// `mkIntModLinOrdThmPrefix declName` (private).
+fn int_mod_lin_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    let lawful = lm::get_lawful_order_lt_inst(lin(m))?;
+    let lin_ord = lm::get_is_linear_order_inst(lin(m))?;
+    let oa = lm::get_ordered_add_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[
+            s.r#type().clone(),
+            s.int_module_inst().clone(),
+            le,
+            lt,
+            lawful,
+            lin_ord,
+            oa,
+            ctx(m),
+        ],
+    ))
+}
+
+/// `mkCommRingThmPrefix declName` (private).
+fn comm_ring(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    Ok(app_n(head(&s, n), &[s.r#type().clone(), cr, ring_ctx(m)]))
+}
+
+/// `mkCommRingNoNatDivThmPrefix declName` (private).
+fn comm_ring_no_nat_div(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    let i = lm::get_no_nat_div_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), cr, i, ring_ctx(m)],
+    ))
+}
+
+/// `mkCommRingLEThmPrefix declName` (private).
+fn comm_ring_le(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), cr, le, ring_ctx(m)],
+    ))
+}
+
+/// `mkCommRingLTThmPrefix declName` (private).
+fn comm_ring_lt(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), cr, lt, ring_ctx(m)],
+    ))
+}
+
+/// `mkCommRingPreOrdThmPrefix declName` (private).
+fn comm_ring_pre_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    let pre = lm::get_is_preorder_inst(lin(m))?;
+    let or = lm::get_ordered_ring_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), cr, le, lt, pre, or, ring_ctx(m)],
+    ))
+}
+
+/// `mkCommRingLawfulPreOrdThmPrefix declName` (private).
+fn comm_ring_lawful_pre_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    let lawful = lm::get_lawful_order_lt_inst(lin(m))?;
+    let pre = lm::get_is_preorder_inst(lin(m))?;
+    let or = lm::get_ordered_ring_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[s.r#type().clone(), cr, le, lt, lawful, pre, or, ring_ctx(m)],
+    ))
+}
+
+/// `mkCommRingLinOrdThmPrefix declName` (private).
+fn comm_ring_lin_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let cr = lm::get_comm_ring_inst(lin(m))?;
+    let le = lm::get_le_inst(lin(m))?;
+    let lt = lm::get_lt_inst(lin(m))?;
+    let lawful = lm::get_lawful_order_lt_inst(lin(m))?;
+    let lin_ord = lm::get_is_linear_order_inst(lin(m))?;
+    let or = lm::get_ordered_ring_inst(lin(m))?;
+    Ok(app_n(
+        head(&s, n),
+        &[
+            s.r#type().clone(),
+            cr,
+            le,
+            lt,
+            lawful,
+            lin_ord,
+            or,
+            ring_ctx(m),
+        ],
+    ))
+}
+
+/// `Option.get!` on a structure's instance (`none` cannot happen for the structures that reach
+/// these proofs).
+fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
+    match o.get() {
+        Some(e) => Ok(e.clone()),
+        None => crate::handles::panic_m(
+            "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+        ),
+    }
+}
+
+/// `mkFieldChar0ThmPrefix declName` (private).
+fn field_char0(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
+    let s = lm::get_struct(lin(m))?;
+    let f = get_bang(s.field_inst_q())?;
+    let ch = match s.char_inst_q().get() {
+        Some(p) => p.fst().clone(),
+        None => {
+            return crate::handles::panic_m(
+                "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+            );
+        }
+    };
+    Ok(app_n(head(&s, n), &[s.r#type().clone(), f, ch]))
+}
+
+/// `val ^ n` on `Int`.
+fn int_pow(val: &Int, n: &Nat) -> Int {
+    let mut r = Int::from_i64(1);
+    let k = n.to_u64().unwrap_or(0);
+    for _ in 0..k {
+        r = r.mul(val);
+    }
+    r
+}
+
+/// `RingIneqCnstr.toExprProof c'`.
+pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnstr) -> Res<Expr> {
+    let h = c2.h().clone();
+    match h.view() {
+        RingIneqCnstrProofView::Core { e, lhs, rhs } => {
+            let (e, lhs, rhs) = (e.clone(), lhs.clone(), rhs.clone());
+            let hp = if c2.strict() {
+                comm_ring_lawful_pre_ord(m, CR_LT_NORM.get())?
+            } else {
+                comm_ring_pre_ord(m, CR_LE_NORM.get())?
+            };
+            let l = mk_ring_expr_decl(m, &lhs)?;
+            let r = mk_ring_expr_decl(m, &rhs)?;
+            let p = mk_ring_poly_decl(m, c2.p())?;
+            let t = crate::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
+            Ok(app_n(
+                hp,
+                &[
+                    l,
+                    r,
+                    p,
+                    rfl_true(),
+                    lean_calls::lean::meta::app_builder::mk_of_eq_true_core(e, t),
+                ],
+            ))
+        }
+        RingIneqCnstrProofView::NotCore { e, lhs, rhs } => {
+            let (e, lhs, rhs) = (e.clone(), lhs.clone(), rhs.clone());
+            let hp = comm_ring_lin_ord(
+                m,
+                if c2.strict() {
+                    CR_NOT_LE_NORM.get()
+                } else {
+                    CR_NOT_LT_NORM.get()
+                },
+            )?;
+            let l = mk_ring_expr_decl(m, &lhs)?;
+            let r = mk_ring_expr_decl(m, &rhs)?;
+            let p = mk_ring_poly_decl(m, c2.p())?;
+            let f = crate::goal_types::mk_eq_false_proof(goal(m), e.clone())?;
+            Ok(app_n(
+                hp,
+                &[
+                    l,
+                    r,
+                    p,
+                    rfl_true(),
+                    lean_calls::lean::meta::app_builder::mk_of_eq_false_core(e, f),
+                ],
+            ))
+        }
+        RingIneqCnstrProofView::CancelDen { c, val, x, n } => {
+            let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
+            let hp = if c.strict() {
+                comm_ring_lawful_pre_ord(m, CR_LT_MUL.get())?
+            } else {
+                comm_ring_pre_ord(m, CR_LE_MUL.get())?
+            };
+            let vn = int_pow(&val, &n);
+            let p1 = lean_calls::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
+            let p1 = mk_ring_poly_decl(m, &p1)?;
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let cproof = ring_ineq_cnstr_to_expr_proof(m, &c)?;
+            let h = app_n(hp, &[cp, int_e(&vn), p1.clone(), rfl_true(), cproof]);
+            let inv = field_char0(m, CR_INV_INT_EQ.get())?;
+            let h_eq_one = app_n(inv, &[int_e(&val), rfl_true()]);
+            let h2 = if c.strict() {
+                comm_ring_lt(m, CR_LT_CANCEL_VAR.get())?
+            } else {
+                comm_ring_le(m, CR_LE_CANCEL_VAR.get())?
+            };
+            let xv = mk_ring_var_decl(m, &x)?;
+            let pn = mk_ring_poly_decl(m, c2.p())?;
+            Ok(app_n(
+                h2,
+                &[int_e(&val), xv, p1, pn, rfl_true(), h_eq_one, h],
+            ))
+        }
+        _ => crate::handles::panic_m(
+            "PANIC at Lean.Meta.Grind.Arith.Linear.RingIneqCnstr.toExprProof: unreachable",
+        ),
+    }
+}
+
+/// `RingEqCnstr.toExprProof c'`.
+pub fn ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingEqCnstr) -> Res<Expr> {
+    let h = c2.h().clone();
+    match h.view() {
+        RingEqCnstrProofView::Core { a, b, ra, rb } => {
+            let (a, b, ra, rb) = (a.clone(), b.clone(), ra.clone(), rb.clone());
+            let hp = comm_ring(m, CR_EQ_NORM.get())?;
+            let l = mk_ring_expr_decl(m, &ra)?;
+            let r = mk_ring_expr_decl(m, &rb)?;
+            let p = mk_ring_poly_decl(m, c2.p())?;
+            let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
+        }
+        RingEqCnstrProofView::Symm { c } => {
+            let c = c.clone();
+            let h = ring_eq_cnstr_to_expr_proof(m, &c)?;
+            let hp = comm_ring(m, CR_STEPWISE_INV.get())?;
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let p = mk_ring_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[cp, p, rfl_true(), h]))
+        }
+        RingEqCnstrProofView::CancelDen { c, val, x, n } => {
+            let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
+            let hp = comm_ring(m, CR_STEPWISE_EQ_MUL.get())?;
+            let vn = int_pow(&val, &n);
+            let p1 = lean_calls::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
+            let p1 = mk_ring_poly_decl(m, &p1)?;
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let cproof = ring_eq_cnstr_to_expr_proof(m, &c)?;
+            let h = app_n(hp, &[cp, int_e(&vn), p1.clone(), rfl_true(), cproof]);
+            let inv = field_char0(m, CR_INV_INT_EQ.get())?;
+            let h_eq_one = app_n(inv, &[int_e(&val), rfl_true()]);
+            let h2 = comm_ring(m, CR_EQ_CANCEL_VAR.get())?;
+            let xv = mk_ring_var_decl(m, &x)?;
+            let pn = mk_ring_poly_decl(m, c2.p())?;
+            Ok(app_n(
+                h2,
+                &[int_e(&val), xv, p1, pn, rfl_true(), h_eq_one, h],
+            ))
+        }
+        _ => crate::handles::panic_m(
+            "PANIC at Lean.Meta.Grind.Arith.Linear.RingEqCnstr.toExprProof: unreachable",
+        ),
+    }
+}
+
+/// `RingDiseqCnstr.toExprProof c'`.
+pub fn ring_diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingDiseqCnstr) -> Res<Expr> {
+    let h = c2.h().clone();
+    match h.view() {
+        RingDiseqCnstrProofView::Core { a, b, ra, rb } => {
+            let (a, b, ra, rb) = (a.clone(), b.clone(), ra.clone(), rb.clone());
+            let hp = comm_ring(m, CR_DISEQ_NORM.get())?;
+            let l = mk_ring_expr_decl(m, &ra)?;
+            let r = mk_ring_expr_decl(m, &rb)?;
+            let p = mk_ring_poly_decl(m, c2.p())?;
+            let pf = crate::diseq::mk_diseq_proof(goal(m), a, b)?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
+        }
+        RingDiseqCnstrProofView::CancelDen { c, val, x, n } => {
+            let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
+            let hp = comm_ring_no_nat_div(m, CR_STEPWISE_DISEQ_MUL.get())?;
+            let vn = int_pow(&val, &n);
+            let p1 = lean_calls::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
+            let p1 = mk_ring_poly_decl(m, &p1)?;
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let cproof = ring_diseq_cnstr_to_expr_proof(m, &c)?;
+            let h = app_n(hp, &[cp, int_e(&vn), p1.clone(), rfl_true(), cproof]);
+            let inv = field_char0(m, CR_INV_INT_EQ.get())?;
+            let h_eq_one = app_n(inv, &[int_e(&val), rfl_true()]);
+            let h2 = comm_ring(m, CR_DISEQ_CANCEL_VAR.get())?;
+            let xv = mk_ring_var_decl(m, &x)?;
+            let pn = mk_ring_poly_decl(m, c2.p())?;
+            Ok(app_n(
+                h2,
+                &[int_e(&val), xv, p1, pn, rfl_true(), h_eq_one, h],
+            ))
+        }
+        _ => crate::handles::panic_m(
+            "PANIC at Lean.Meta.Grind.Arith.Linear.RingDiseqCnstr.toExprProof: unreachable",
+        ),
+    }
+}
+
+/// `OfNatModuleM.run natStructId x` from `ProofM`.
+fn run_of_nat<R>(
+    m: &mut LinearProofM<'_>,
+    id: &Nat,
+    x: impl FnOnce(&mut OfNatModuleM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_obj::monad::MonadHandle;
+    let c = NatCtx::mk(id.clone());
+    let mut om = OfNatModuleM::new(&c, goal(m).reborrow());
+    x(&mut om)
+}
+
+fn app_fn_arg(e: &Expr) -> (Expr, Expr) {
+    // `e.appFn!.appArg!` and `e.appArg!`.
+    match e.view() {
+        lean_types::lean::expr::ExprView::App { r#fn, arg } => {
+            let a = match r#fn.view() {
+                lean_types::lean::expr::ExprView::App { arg: a, .. } => a.clone(),
+                _ => lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(e)),
+            };
+            (a, arg.clone())
+        }
+        _ => {
+            let a = lean_calls::lean::expr::app_arg_bang(&lean_calls::lean::expr::app_fn_bang(e));
+            (a, lean_calls::lean::expr::app_arg_bang(e))
+        }
+    }
+}
+
+/// The `OfNatModule` relation proofs of `coreOfNat`/`notCoreOfNat` (an `of_lt`/`of_le`/…
+/// application ending in the hypothesis proof `hp`).
+fn of_nat_rel(
+    m: &mut LinearProofM<'_>,
+    id: &Nat,
+    e: &Expr,
+    strict: bool,
+    negated: bool,
+) -> Res<Expr> {
+    let e = e.clone();
+    run_of_nat(m, id, |om| {
+        let (a, b) = app_fn_arg(&e);
+        let ns = crate::arith::linear::of_nat_module::get_nat_struct(om)?;
+        let ab = crate::arith::linear::of_nat_module::of_nat_module(om, a.clone())?;
+        let bb = crate::arith::linear::of_nat_module::of_nat_module(om, b.clone())?;
+        let (a2, ha, b2, hb) = (
+            ab.fst().clone(),
+            ab.snd().clone(),
+            bb.fst().clone(),
+            bb.snd().clone(),
+        );
+        let u = List::from_vec(vec![ns.u().clone()]);
+        let seven = |n: &Name| -> Res<Expr> {
+            Ok(app_n(
+                Expr::r#const(n.clone(), u.clone()),
+                &[
+                    ns.r#type().clone(),
+                    ns.nat_module_inst().clone(),
+                    get_bang(ns.le_inst_q())?,
+                    get_bang(ns.lt_inst_q())?,
+                    get_bang(ns.lawful_order_lt_inst_q())?,
+                    get_bang(ns.is_preorder_inst_q())?,
+                    get_bang(ns.ordered_add_inst_q())?,
+                ],
+            ))
+        };
+        let five = |n: &Name| -> Res<Expr> {
+            Ok(app_n(
+                Expr::r#const(n.clone(), u.clone()),
+                &[
+                    ns.r#type().clone(),
+                    ns.nat_module_inst().clone(),
+                    get_bang(ns.le_inst_q())?,
+                    get_bang(ns.is_preorder_inst_q())?,
+                    get_bang(ns.ordered_add_inst_q())?,
+                ],
+            ))
+        };
+        let h = match (negated, strict) {
+            (false, true) => seven(OF_LT.get())?,
+            (false, false) => five(OF_LE.get())?,
+            (true, true) => five(OF_NOT_LE.get())?,
+            (true, false) => seven(OF_NOT_LT.get())?,
+        };
+        let g = om.inner_mut();
+        let hp = if negated {
+            let f = crate::goal_types::mk_eq_false_proof(g, e.clone())?;
+            lean_calls::lean::meta::app_builder::mk_of_eq_false_core(e.clone(), f)
+        } else {
+            let t = crate::goal_types::mk_eq_true_proof(g, e.clone())?;
+            lean_calls::lean::meta::app_builder::mk_of_eq_true_core(e.clone(), t)
+        };
+        Ok(app_n(h, &[a, b, a2, b2, ha, hb, hp]))
+    })
+}
+
+/// The `OfNatModule.of_eq` proof of `ofEqOfNat`/`coreOfNat` equalities.
+fn of_nat_eq(m: &mut LinearProofM<'_>, id: &Nat, a: &Expr, b: &Expr) -> Res<Expr> {
+    let (a, b) = (a.clone(), b.clone());
+    run_of_nat(m, id, |om| {
+        let ns = crate::arith::linear::of_nat_module::get_nat_struct(om)?;
+        let ab = crate::arith::linear::of_nat_module::of_nat_module(om, a.clone())?;
+        let bb = crate::arith::linear::of_nat_module::of_nat_module(om, b.clone())?;
+        let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(
+            om.inner_mut(),
+            a.clone(),
+            b.clone(),
+        )?;
+        Ok(app_n(
+            Expr::r#const(OF_EQ.get().clone(), List::from_vec(vec![ns.u().clone()])),
+            &[
+                ns.r#type().clone(),
+                ns.nat_module_inst().clone(),
+                a,
+                b,
+                ab.fst().clone(),
+                bb.fst().clone(),
+                ab.snd().clone(),
+                bb.snd().clone(),
+                pf,
+            ],
+        ))
+    })
+}
+
+fn zero_expr() -> LinExpr {
+    LinExpr::zero()
+}
+
+/// `IneqCnstr.toExprProof c'`.
+pub fn ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
+    let obj = c2.obj().clone();
+    caching(m, &obj, |m| ineq_core(m, c2))
+}
+
+fn le_or_lt_norm(m: &mut LinearProofM<'_>, strict: bool) -> Res<Expr> {
+    if strict {
+        int_mod_lawful_pre_ord(m, LT_NORM.get())
+    } else {
+        int_mod_pre_ord(m, LE_NORM.get())
+    }
+}
+
+fn ineq_core(m: &mut LinearProofM<'_>, c2: &IneqCnstr) -> Res<Expr> {
+    let h = c2.h().clone();
+    match h.view() {
+        IneqCnstrProofView::Core { e, lhs, rhs } => {
+            let (e, lhs, rhs) = (e.clone(), lhs.clone(), rhs.clone());
+            let hp = le_or_lt_norm(m, c2.strict())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let t = crate::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
+            Ok(app_n(
+                hp,
+                &[
+                    l,
+                    r,
+                    p,
+                    rfl_true(),
+                    lean_calls::lean::meta::app_builder::mk_of_eq_true_core(e, t),
+                ],
+            ))
+        }
+        IneqCnstrProofView::NotCore { e, lhs, rhs } => {
+            let (e, lhs, rhs) = (e.clone(), lhs.clone(), rhs.clone());
+            let hp = int_mod_lin_ord(
+                m,
+                if c2.strict() {
+                    NOT_LE_NORM.get()
+                } else {
+                    NOT_LT_NORM.get()
+                },
+            )?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let f = crate::goal_types::mk_eq_false_proof(goal(m), e.clone())?;
+            Ok(app_n(
+                hp,
+                &[
+                    l,
+                    r,
+                    p,
+                    rfl_true(),
+                    lean_calls::lean::meta::app_builder::mk_of_eq_false_core(e, f),
+                ],
+            ))
+        }
+        IneqCnstrProofView::Ring { c, lhs } => {
+            let (c, lhs) = (c.clone(), lhs.clone());
+            let h = ring_ineq_cnstr_to_expr_proof(m, &c)?;
+            let h2 = if c2.strict() {
+                comm_ring_lt(m, CR_LT_INT_MODULE.get())?
+            } else {
+                comm_ring_le(m, CR_LE_INT_MODULE.get())?
+            };
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let h2 = app_n(h2, &[cp, h]);
+            let hp = le_or_lt_norm(m, c2.strict())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let z = mk_expr_decl(m, &zero_expr())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, z, p, rfl_true(), h2]))
+        }
+        IneqCnstrProofView::CoreOfNat {
+            e,
+            nat_struct_id,
+            lhs,
+            rhs,
+        } => {
+            let (e, id, lhs, rhs) = (e.clone(), nat_struct_id.clone(), lhs.clone(), rhs.clone());
+            let h2 = of_nat_rel(m, &id, &e, c2.strict(), false)?;
+            let hp = le_or_lt_norm(m, c2.strict())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), h2]))
+        }
+        IneqCnstrProofView::NotCoreOfNat {
+            e,
+            nat_struct_id,
+            lhs,
+            rhs,
+        } => {
+            let (e, id, lhs, rhs) = (e.clone(), nat_struct_id.clone(), lhs.clone(), rhs.clone());
+            let h2 = of_nat_rel(m, &id, &e, c2.strict(), true)?;
+            let hp = int_mod_lin_ord(
+                m,
+                if c2.strict() {
+                    NOT_LE_NORM.get()
+                } else {
+                    NOT_LT_NORM.get()
+                },
+            )?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), h2]))
+        }
+        IneqCnstrProofView::Combine { c1, c2: c3 } => {
+            let (c1, c3) = (c1.clone(), c3.clone());
+            let (name, lawful, a, b) = match (c1.strict(), c3.strict()) {
+                (true, true) => (LT_LT_COMBINE.get(), true, c1, c3),
+                (true, false) => (LE_LT_COMBINE.get(), true, c3, c1),
+                (false, true) => (LE_LT_COMBINE.get(), true, c1, c3),
+                (false, false) => (LE_LE_COMBINE.get(), false, c1, c3),
+            };
+            let pre = if lawful {
+                int_mod_lawful_pre_ord(m, name)?
+            } else {
+                int_mod_pre_ord(m, name)?
+            };
+            let pa = mk_poly_decl(m, a.p())?;
+            let pb = mk_poly_decl(m, b.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let ha = ineq_cnstr_to_expr_proof(m, &a)?;
+            let hb = ineq_cnstr_to_expr_proof(m, &b)?;
+            Ok(app_n(pre, &[pa, pb, p, rfl_true(), ha, hb]))
+        }
+        IneqCnstrProofView::OneGtZero => {
+            let s = lm::get_struct(lin(m))?;
+            let ri = lm::get_ring_inst(lin(m))?;
+            let le = lm::get_le_inst(lin(m))?;
+            let lt = lm::get_lt_inst(lin(m))?;
+            let lawful = lm::get_lawful_order_lt_inst(lin(m))?;
+            let pre = lm::get_is_preorder_inst(lin(m))?;
+            let or = lm::get_ordered_ring_inst(lin(m))?;
+            let h = app_n(
+                head(&s, ZERO_LT_ONE.get()),
+                &[s.r#type().clone(), ri, le, lt, lawful, pre, or, ctx(m)],
+            );
+            let p = mk_poly_decl(m, c2.p())?;
+            let one = lm::get_one(lin(m))?;
+            let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(
+                crate::handles::meta(goal(m)),
+                one,
+            )?;
+            Ok(app_n(h, &[p, rfl_true(), refl]))
+        }
+        IneqCnstrProofView::OfEq { a, b, la, lb } => {
+            let (a, b, la, lb) = (a.clone(), b.clone(), la.clone(), lb.clone());
+            let hp = int_mod_pre_ord(m, LE_OF_EQ.get())?;
+            let l = mk_expr_decl(m, &la)?;
+            let r = mk_expr_decl(m, &lb)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
+        }
+        IneqCnstrProofView::OfEqOfNat {
+            a,
+            b,
+            nat_struct_id,
+            la,
+            lb,
+        } => {
+            let (a, b, id, la, lb) = (
+                a.clone(),
+                b.clone(),
+                nat_struct_id.clone(),
+                la.clone(),
+                lb.clone(),
+            );
+            let h2 = of_nat_eq(m, &id, &a, &b)?;
+            let hp = int_mod_pre_ord(m, LE_OF_EQ.get())?;
+            let l = mk_expr_decl(m, &la)?;
+            let r = mk_expr_decl(m, &lb)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), h2]))
+        }
+        IneqCnstrProofView::RingEq { c, lhs } => {
+            let (c, lhs) = (c.clone(), lhs.clone());
+            let h2 = ring_eq_cnstr_to_expr_proof(m, &c)?;
+            let pre = comm_ring(m, CR_EQ_INT_MODULE.get())?;
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let h2 = app_n(pre, &[cp, h2]);
+            let hp = int_mod_pre_ord(m, LE_OF_EQ.get())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let z = mk_expr_decl(m, &zero_expr())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, z, p, rfl_true(), h2]))
+        }
+        IneqCnstrProofView::Dec { h } => Ok(Expr::fvar(h.clone())),
+        IneqCnstrProofView::OfDiseqSplit { c1, dec_var, h, .. } => {
+            let (c1, fvar_id, h) = (c1.clone(), dec_var.clone(), h.clone());
+            let h_false = unsat_proof_to_expr_proof_core(m, &h)?;
+            let s = lm::get_struct(lin(m))?;
+            let Some(lt) = s.lt_fn_q().get().cloned() else {
+                return crate::handles::throw_error(
+                    goal(m),
+                    m!("`grind linarith` internal error, structure is not an ordered module"),
+                );
+            };
+            let d = crate::arith::linear::var::poly_denote_expr(lin(m), c1.p())?;
+            let z = lm::get_zero(lin(m))?;
+            let body = lean_calls::lean::expr::r_abstract(
+                &h_false,
+                &lean_obj::LArray::from_vec(vec![Expr::fvar(fvar_id)]),
+            );
+            let h_not = Expr::lam(
+                H.get().clone(),
+                app_n(lt, &[d, z]),
+                body,
+                BinderInfo::Default,
+            );
+            let hp = int_mod_lin_ord(m, DISEQ_SPLIT_RESOLVE.get())?;
+            let p1 = mk_poly_decl(m, c1.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h1 = diseq_cnstr_to_expr_proof(m, &c1)?;
+            Ok(app_n(hp, &[p1, p, rfl_true(), h1, h_not]))
+        }
+        _ => crate::handles::throw_error(goal(m), m!("NIY")),
+    }
+}
+
+/// `DiseqCnstr.toExprProof c'`.
+pub fn diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &DiseqCnstr) -> Res<Expr> {
+    let obj = c2.obj().clone();
+    caching(m, &obj, |m| diseq_core(m, c2))
+}
+
+fn diseq_core(m: &mut LinearProofM<'_>, c2: &DiseqCnstr) -> Res<Expr> {
+    let h = c2.h().clone();
+    match h.view() {
+        DiseqCnstrProofView::Core { a, b, lhs, rhs } => {
+            let (a, b, lhs, rhs) = (a.clone(), b.clone(), lhs.clone(), rhs.clone());
+            let hp = int_mod(m, DISEQ_NORM.get())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let pf = crate::diseq::mk_diseq_proof(goal(m), a, b)?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
+        }
+        DiseqCnstrProofView::Ring { c, lhs } => {
+            let (c, lhs) = (c.clone(), lhs.clone());
+            let h2 = ring_diseq_cnstr_to_expr_proof(m, &c)?;
+            let pre = comm_ring(m, CR_DISEQ_INT_MODULE.get())?;
+            let cp = mk_ring_poly_decl(m, c.p())?;
+            let h2 = app_n(pre, &[cp, h2]);
+            let hp = int_mod(m, DISEQ_NORM.get())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let z = mk_expr_decl(m, &zero_expr())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, z, p, rfl_true(), h2]))
+        }
+        DiseqCnstrProofView::CoreOfNat {
+            a,
+            b,
+            nat_struct_id,
+            lhs,
+            rhs,
+        } => {
+            let (a, b, id, lhs, rhs) = (
+                a.clone(),
+                b.clone(),
+                nat_struct_id.clone(),
+                lhs.clone(),
+                rhs.clone(),
+            );
+            let h = run_of_nat(m, &id, |om| {
+                let ns = crate::arith::linear::of_nat_module::get_nat_struct(om)?;
+                let ab = crate::arith::linear::of_nat_module::of_nat_module(om, a.clone())?;
+                let bb = crate::arith::linear::of_nat_module::of_nat_module(om, b.clone())?;
+                let pf = crate::diseq::mk_diseq_proof(om.inner_mut(), a.clone(), b.clone())?;
+                Ok(app_n(
+                    Expr::r#const(OF_DISEQ.get().clone(), List::from_vec(vec![ns.u().clone()])),
+                    &[
+                        ns.r#type().clone(),
+                        ns.nat_module_inst().clone(),
+                        get_bang(ns.add_right_cancel_inst_q())?,
+                        a.clone(),
+                        b.clone(),
+                        ab.fst().clone(),
+                        bb.fst().clone(),
+                        ab.snd().clone(),
+                        bb.snd().clone(),
+                        pf,
+                    ],
+                ))
+            })?;
+            let hp = int_mod(m, DISEQ_NORM.get())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), h]))
+        }
+        DiseqCnstrProofView::Neg { c } => {
+            let c = c.clone();
+            let hp = int_mod(m, DISEQ_NEG.get())?;
+            let cp = mk_poly_decl(m, c.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h = diseq_cnstr_to_expr_proof(m, &c)?;
+            Ok(app_n(hp, &[cp, p, rfl_true(), h]))
+        }
+        DiseqCnstrProofView::Subst { k1, k2, c1, c2: c3 } => {
+            let (k1, k2, c1, c3) = (k1.clone(), k2.clone(), c1.clone(), c3.clone());
+            let hp = int_mod_no_nat_div(m, EQ_DISEQ_SUBST.get())?;
+            let p1 = mk_poly_decl(m, c1.p())?;
+            let p2 = mk_poly_decl(m, c3.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h1 = eq_cnstr_to_expr_proof(m, &c1)?;
+            let h2 = diseq_cnstr_to_expr_proof(m, &c3)?;
+            Ok(app_n(
+                hp,
+                &[int_e(&k1), int_e(&k2), p1, p2, p, rfl_true(), h1, h2],
+            ))
+        }
+        DiseqCnstrProofView::Subst1 { k, c1, c2: c3 } => {
+            let (k, c1, c3) = (k.clone(), c1.clone(), c3.clone());
+            let hp = int_mod(m, EQ_DISEQ_SUBST1.get())?;
+            let p1 = mk_poly_decl(m, c1.p())?;
+            let p2 = mk_poly_decl(m, c3.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h1 = eq_cnstr_to_expr_proof(m, &c1)?;
+            let h2 = diseq_cnstr_to_expr_proof(m, &c3)?;
+            Ok(app_n(hp, &[int_e(&k), p1, p2, p, rfl_true(), h1, h2]))
+        }
+        _ => crate::handles::throw_error(goal(m), m!("not implemented yet")),
+    }
+}
+
+/// `EqCnstr.toExprProof c'`.
+pub fn eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &EqCnstr) -> Res<Expr> {
+    let obj = c2.obj().clone();
+    caching(m, &obj, |m| eq_core(m, c2))
+}
+
+fn eq_core(m: &mut LinearProofM<'_>, c2: &EqCnstr) -> Res<Expr> {
+    let h = c2.h().clone();
+    match h.view() {
+        EqCnstrProofView::Core { a, b, lhs, rhs } => {
+            let (a, b, lhs, rhs) = (a.clone(), b.clone(), lhs.clone(), rhs.clone());
+            let hp = int_mod(m, EQ_NORM.get())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let pf = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(goal(m), a, b)?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), pf]))
+        }
+        EqCnstrProofView::CoreCommRing { .. } => {
+            crate::handles::throw_error(goal(m), m!("not implemented yet"))
+        }
+        EqCnstrProofView::CoreOfNat {
+            a,
+            b,
+            nat_struct_id,
+            lhs,
+            rhs,
+        } => {
+            let (a, b, id, lhs, rhs) = (
+                a.clone(),
+                b.clone(),
+                nat_struct_id.clone(),
+                lhs.clone(),
+                rhs.clone(),
+            );
+            let h2 = of_nat_eq(m, &id, &a, &b)?;
+            let hp = int_mod(m, EQ_NORM.get())?;
+            let l = mk_expr_decl(m, &lhs)?;
+            let r = mk_expr_decl(m, &rhs)?;
+            let p = mk_poly_decl(m, c2.p())?;
+            Ok(app_n(hp, &[l, r, p, rfl_true(), h2]))
+        }
+        EqCnstrProofView::Neg { c } => {
+            let c = c.clone();
+            let hp = int_mod(m, EQ_NEG.get())?;
+            let cp = mk_poly_decl(m, c.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h = eq_cnstr_to_expr_proof(m, &c)?;
+            Ok(app_n(hp, &[cp, p, rfl_true(), h]))
+        }
+        EqCnstrProofView::Coeff { k, c } => {
+            let (k, c) = (k.clone(), c.clone());
+            let hp = int_mod_no_nat_div(m, EQ_COEFF.get())?;
+            let cp = mk_poly_decl(m, c.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h = eq_cnstr_to_expr_proof(m, &c)?;
+            Ok(app_n(hp, &[cp, p, nat_e(&k), rfl_true(), h]))
+        }
+        EqCnstrProofView::Subst { x, c1, c2: c3 } => {
+            let (x, c1, c3) = (x.clone(), c1.clone(), c3.clone());
+            let hp = int_mod(m, EQ_EQ_SUBST.get())?;
+            let xv = mk_var_decl(m, &x)?;
+            let p1 = mk_poly_decl(m, c1.p())?;
+            let p2 = mk_poly_decl(m, c3.p())?;
+            let p = mk_poly_decl(m, c2.p())?;
+            let h1 = eq_cnstr_to_expr_proof(m, &c1)?;
+            let h2 = eq_cnstr_to_expr_proof(m, &c3)?;
+            Ok(app_n(hp, &[xv, p1, p2, p, rfl_true(), h1, h2]))
+        }
+        _ => crate::handles::panic_m(
+            "PANIC at Lean.Meta.Grind.Arith.Linear.EqCnstr.toExprProof: unreachable",
+        ),
+    }
+}
+
+/// `UnsatProof.toExprProofCore h`.
+pub fn unsat_proof_to_expr_proof_core(m: &mut LinearProofM<'_>, h: &UnsatProof) -> Res<Expr> {
+    match h.view() {
+        UnsatProofView::Lt { c } => {
+            let c = c.clone();
+            let pre = int_mod_pre(m, LT_UNSAT.get())?;
+            let p = ineq_cnstr_to_expr_proof(m, &c)?;
+            Ok(Expr::app(pre, p))
+        }
+        UnsatProofView::Diseq { c } => {
+            let c = c.clone();
+            let pre = int_mod(m, DISEQ_UNSAT.get())?;
+            let p = diseq_cnstr_to_expr_proof(m, &c)?;
+            Ok(Expr::app(pre, p))
+        }
+        _ => crate::handles::panic_m(
+            "PANIC at Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProofCore: unreachable",
+        ),
+    }
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `IneqCnstr.toExprProof`'s C entry signature.
+pub fn entry_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: IneqCnstr) -> Res<Expr> {
+    ineq_cnstr_to_expr_proof(m, &c)
+}
+
+/// `DiseqCnstr.toExprProof`'s C entry signature.
+pub fn entry_diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: DiseqCnstr) -> Res<Expr> {
+    diseq_cnstr_to_expr_proof(m, &c)
+}
+
+/// `EqCnstr.toExprProof`'s C entry signature.
+pub fn entry_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: EqCnstr) -> Res<Expr> {
+    eq_cnstr_to_expr_proof(m, &c)
+}
+
+/// `UnsatProof.toExprProofCore`'s C entry signature.
+pub fn entry_unsat_proof_to_expr_proof_core(m: &mut LinearProofM<'_>, h: UnsatProof) -> Res<Expr> {
+    unsat_proof_to_expr_proof_core(m, &h)
+}
+
+/// `RingIneqCnstr.toExprProof`'s C entry signature.
+pub fn entry_ring_ineq_cnstr_to_expr_proof(
+    m: &mut LinearProofM<'_>,
+    c: RingIneqCnstr,
+) -> Res<Expr> {
+    ring_ineq_cnstr_to_expr_proof(m, &c)
+}
+
+/// `RingEqCnstr.toExprProof`'s C entry signature.
+pub fn entry_ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c: RingEqCnstr) -> Res<Expr> {
+    ring_eq_cnstr_to_expr_proof(m, &c)
+}
+
+/// `RingDiseqCnstr.toExprProof`'s C entry signature.
+pub fn entry_ring_diseq_cnstr_to_expr_proof(
+    m: &mut LinearProofM<'_>,
+    c: RingDiseqCnstr,
+) -> Res<Expr> {
+    ring_diseq_cnstr_to_expr_proof(m, &c)
+}
