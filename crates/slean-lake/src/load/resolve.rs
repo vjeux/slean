@@ -482,9 +482,29 @@ fn add_dep_package(
     lean_opts: Obj,
     reconfigure: bool,
 ) -> Lio<Obj> {
+    let r = add_dep_package_log(
+        ws,
+        dep,
+        lake_opts,
+        lean_opts,
+        reconfigure,
+        LArray::<Obj>::new().into_obj(),
+    );
+    lg.replay(r)
+}
+
+/// `Lake.Workspace.addDepPackage' ws dep lakeOpts leanOpts reconfigure` as the `LogIO` computation
+/// (its `EResult` on the given log).
+fn add_dep_package_log(
+    ws: Obj,
+    dep: &Obj,
+    lake_opts: Obj,
+    lean_opts: Obj,
+    reconfigure: bool,
+    log: Obj,
+) -> Obj {
     let ws_idx = ws_size(&ws);
     let load_cfg = mk_dep_load_config(&ws, dep, lake_opts, lean_opts, reconfigure);
-    let log = LArray::<Obj>::new().into_obj();
     let r = (|| {
         let (load_cfg, log) = log_step(resolve_config_file(
             LString::new(&mat_pretty_name(dep)),
@@ -498,10 +518,10 @@ fn add_dep_package(
         let ws = add_facet_decls(array(&facet_decls), ws);
         Ok(Obj::new_ctor(0, [ws, log], 0).finish())
     })();
-    lg.replay(match r {
+    match r {
         Ok(ok) => ok,
         Err(err) => err,
-    })
+    }
 }
 
 /// `Lake.Workspace.setDepIdxs self pkg depIdxs`.
@@ -1278,4 +1298,42 @@ pub fn toolchain_state_add_clash(src: Name, ver: Obj, fixed: bool, s: Obj) -> Ob
     )
     .u8(0, c.u8(0))
     .finish()
+}
+
+/// `Lake.ResolveState.newDep s dep lakeOpts leanOpts reconfigure` (private): the materialized
+/// dependency added to the workspace (`addDepPackage'`) and its index pushed to `depIdxs`.
+pub fn resolve_state_new_dep(
+    _n: &Nat,
+    s: Obj,
+    dep: Obj,
+    lake_opts: Obj,
+    lean_opts: lean_types::lean::data::options::Options,
+    reconfigure: bool,
+    log: Obj,
+) -> Obj {
+    let lean_opts = lean_opts.into_obj();
+    let c = s.ctor().expect("a ResolveState");
+    let (ws, idxs) = (
+        c.field(0).clone(),
+        LArray::<Obj>::cast_ref(c.field(1)).clone(),
+    );
+    let ws_idx = ws_size(&ws);
+    let r = add_dep_package_log(ws, &dep, lake_opts, lean_opts, reconfigure, log);
+    let rc = r.ctor().expect("an EResult");
+    if rc.tag() != 0 {
+        return r.clone();
+    }
+    let idxs = idxs.push(Nat::from_u64(ws_idx as u64).into_obj());
+    let state = Obj::new_ctor(0, [rc.field(0).clone(), idxs.into_obj()], 0).finish();
+    Obj::new_ctor(0, [state, rc.field(1).clone()], 0).finish()
+}
+
+/// `Lake.guardBySizeImpl as` (private, `guardBySize!`'s implementation): `pure ⟨lcProof⟩`
+/// (the proof is erased).
+pub fn guard_by_size_impl(
+    pure: lean_types::init::prelude::Pure<Obj>,
+    _error: &Obj,
+    _as: &LArray<Obj>,
+) -> Obj {
+    lean_obj::closure::Closure::cast_ref(pure.as_obj()).apply2(Obj::boxed(0), Obj::boxed(0))
 }
