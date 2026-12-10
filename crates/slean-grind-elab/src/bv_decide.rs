@@ -9,7 +9,6 @@
 
 use crate::basic::{get_main_goal, lift_goal_m, lift_grind_m, replace_main_goal};
 use crate::runtime::{Res, core, stx_is_none, stx_is_of_kind};
-use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
@@ -130,32 +129,59 @@ pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         opt_tsyntax(types),
         &cfg,
     )?;
-    let f =
-        Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(2, move |t, mut args| {
-            let lrat_file = lean_types::init::system::file_path::FilePath::from_obj(
-                args.pop().unwrap_or_else(|| unreachable!("two arguments")),
-            );
-            let (g, cfg, types) = (g.clone(), cfg.clone(), types.clone());
-            let r: Res<()> = (|| {
-                let ctx = lean_calls::lean::meta::tactic::bv_decide::tactic_context::new(
-                    crate::runtime::term(t),
-                    lrat_file,
-                    cfg,
-                    types,
-                )?;
-                lift_grind_m(t, move |gm| {
-                    lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(
-                        gm,
-                        Target::grind_target(g),
-                        ctx,
-                    )
-                })?;
-                replace_main_goal(t, List::nil())
-            })();
-            r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
-        });
-    lean_calls::lean::elab::tactic::grind::bv_decide::grind_with_temp_file(t, f.into_obj())
-        .map(drop)
+    with_temp_file(t, move |t, _handle, lrat_file| {
+        let (g, cfg, types) = (g.clone(), cfg.clone(), types.clone());
+        let r: Res<()> = (|| {
+            let ctx = lean_calls::lean::meta::tactic::bv_decide::tactic_context::new(
+                crate::runtime::term(t),
+                lrat_file,
+                cfg,
+                types,
+            )?;
+            lift_grind_m(t, move |gm| {
+                lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(
+                    gm,
+                    Target::grind_target(g),
+                    ctx,
+                )
+            })?;
+            replace_main_goal(t, List::nil())
+        })();
+        r
+    })
+}
+
+/// An `IO` error lifted into `GrindTacticM` (`liftIOCore`): an error at the current reference
+/// with the error's text.
+fn lift_io<T>(
+    t: &mut GrindTacticM<'_>,
+    r: Result<T, lean_types::init::system::io_error::Error>,
+) -> Res<T> {
+    r.map_err(|err| {
+        use lean_types::init::data::format::basic::{Format, FormatApi};
+        let rf = crate::runtime::core_ctx(t).r#ref().clone();
+        let msg = lean_calls::lean::message::of_format(Format::text(
+            lean_calls::init::system::io_error::to_string(err),
+        ));
+        lean_types::lean::exception::Exception::error(rf, msg)
+    })
+}
+
+/// `IO.FS.withTempFile f` at `GrindTacticM`: `f` on a fresh temporary file, removed after it
+/// (`try ... finally`: also when `f` fails, the removal's error winning when both fail).
+fn with_temp_file<R>(
+    t: &mut GrindTacticM<'_>,
+    f: impl FnOnce(&mut GrindTacticM<'_>, Obj, lean_types::init::system::file_path::FilePath) -> Res<R>,
+) -> Res<R> {
+    use lean_types::ProdApi;
+    let hp = lift_io(t, lean_calls::init::system::io::create_temp_file())?;
+    let (handle, path) = (hp.fst().clone(), hp.snd().clone());
+    let r = f(t, handle, path.clone());
+    let fin = lift_io(t, lean_calls::init::system::io::remove_file(&path));
+    match (r, fin) {
+        (r, Ok(_)) => r,
+        (_, Err(e)) => Err(e),
+    }
 }
 
 /// `{ target }` (`PreProcessM.run`'s initial state).

@@ -3,7 +3,6 @@ pub mod anchor;
 pub mod annotated;
 pub mod basic;
 pub mod builtin_tactic;
-pub mod bv_decide;
 pub mod config;
 pub mod d_simproc_dsl;
 pub mod filter;
