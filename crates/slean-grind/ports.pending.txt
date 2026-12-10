@@ -92,3 +92,4 @@ Lean.Meta.Grind.AC.DiseqCnstr.setUnsat = ac::proof::entry_diseq_cnstr_set_unsat
 Lean.Meta.Grind.AC.propagateEq = ac::proof::entry_propagate_eq
 Lean.Meta.Grind.AC.EqCnstr.compare = ac::eq::entry_eq_cnstr_compare
 Lean.Meta.Grind.mkHomoPredInstances = homomorphism::entry_mk_homo_pred_instances
+Lean.Meta.Grind.validateHomoTheorem = homomorphism::entry_validate_homo_theorem

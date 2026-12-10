@@ -650,3 +650,111 @@ pub fn entry_mk_homo_pred_instances(
         .map(|(a, b)| lean_types::Prod::new(a, b))
         .collect())
 }
+
+slean_sym::name! {
+    VH_EQ = "Eq",
+    VH_IFF = "Iff",
+    VH_NOT = "Not",
+}
+
+/// `validateHomoTheorem declName` (`Homo.lean`): every non-instance parameter of a `[grind hom]`
+/// theorem is determined by its left-hand side (occurs in it, or in the type of a parameter that
+/// does), else the rule is rejected.
+pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &Name) -> Res<()> {
+    use slean_core::rt::trace::TraceM;
+    use slean_meta::basic::MetaOps;
+    use slean_meta::expr_match::safe::app_args;
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
+        let msg =
+            m.add_message_context(slean_core::m!("Unknown constant `", decl_name.clone(), "`"))?;
+        return Err(lean_types::lean::exception::Exception::error(r, msg));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let dn = decl_name.clone();
+    m.forall_telescope(ty, false, move |m, xs, concl| {
+        let lhs = if let Some(a) = app_args(&concl, VH_EQ.get(), 3) {
+            a[1].clone()
+        } else if let Some(a) = app_args(&concl, VH_IFF.get(), 2) {
+            a[0].clone()
+        } else if let Some(a) = app_args(&concl, VH_NOT.get(), 1) {
+            a[0].clone()
+        } else {
+            concl.clone()
+        };
+        let fvar_of = |x: &Expr| match x.view() {
+            lean_types::lean::expr::ExprView::Fvar { fvar_id } => fvar_id.clone(),
+            _ => unreachable!("forallTelescope's binders are free variables"),
+        };
+        let mut covered = vec![false; xs.len()];
+        for (i, x) in xs.iter().enumerate() {
+            if lean_calls::lean::expr::contains_f_var(&lhs, &fvar_of(x)) {
+                covered[i] = true;
+            }
+        }
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for i in 0..xs.len() {
+                if covered[i] {
+                    continue;
+                }
+                for j in 0..xs.len() {
+                    if covered[j] {
+                        let ty_y = lean_calls::lean::meta::basic::infer_type(m, xs[j].clone())?;
+                        if lean_calls::lean::expr::contains_f_var(&ty_y, &fvar_of(&xs[i])) {
+                            covered[i] = true;
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        for (i, x) in xs.iter().enumerate() {
+            let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(m, x)?;
+            // `binderInfo matches .instImplicit` (constructor index 3).
+            if lean_calls::lean::local_context::binder_info(&decl) == 3 {
+                continue;
+            }
+            if covered[i] {
+                continue;
+            }
+            let x_ty = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+            let msg = if lean_calls::lean::meta::infer_type::is_prop(m, x_ty.clone())? {
+                slean_core::m!(
+                    "invalid `[grind hom]` theorem, `",
+                    lean_calls::lean::message::of_const_name(dn.clone(), false),
+                    "` is conditional: hypothesis",
+                    slean_core::rt::message::indent_expr(&x_ty),
+                    "\nis not determined by the left-hand side and would have to be discharged when the rule is applied. Homomorphism rules must be unconditional; use E-matching attributes such as `[grind =]` or `[grind →]` for conditional theorems"
+                )
+            } else {
+                slean_core::m!(
+                    "invalid `[grind hom]` theorem, parameter `",
+                    x.clone(),
+                    "` of `",
+                    lean_calls::lean::message::of_const_name(dn.clone(), false),
+                    "` is not determined by the left-hand side of the rule"
+                )
+            };
+            let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
+            let msg = m.add_message_context(msg)?;
+            return Err(lean_types::lean::exception::Exception::error(r, msg));
+        }
+        Ok(())
+    })
+}
+
+/// `validateHomoTheorem`'s C entry signature.
+pub fn entry_validate_homo_theorem(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+) -> Res<()> {
+    validate_homo_theorem(m, &decl_name)
+}
