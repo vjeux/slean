@@ -55,8 +55,18 @@ fn info_name(info: &ConstantInfo) -> &Name {
 
 /// `canUnfoldDefault cfg info`.
 pub fn can_unfold_default(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
-    let status =
-        || lc::reducibility_attrs::get_reducibility_status_core(m.env(), info_name(info).clone());
+    m.with_env_ref(|env| can_unfold_default_env(env, cfg, info))
+}
+
+/// `canUnfoldDefault cfg info` over the environment (its only `CoreM` read).
+pub fn can_unfold_default_env(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    cfg: &MetaConfig,
+    info: &ConstantInfo,
+) -> bool {
+    let status = || {
+        lc::reducibility_attrs::get_reducibility_status_core(env.clone(), info_name(info).clone())
+    };
     match cfg.transparency() {
         TransparencyMode::None => false,
         TransparencyMode::All => true,
@@ -76,11 +86,20 @@ pub fn can_unfold_default(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) 
 
 /// `canUnfoldAtMatcher cfg info`.
 pub fn can_unfold_at_matcher(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) -> bool {
-    if can_unfold_default(m, cfg, info) {
+    m.with_env_ref(|env| can_unfold_at_matcher_env(env, cfg, info))
+}
+
+/// `canUnfoldAtMatcher cfg info` over the environment (its only `CoreM` read).
+pub fn can_unfold_at_matcher_env(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    cfg: &MetaConfig,
+    info: &ConstantInfo,
+) -> bool {
+    if can_unfold_default_env(env, cfg, info) {
         return true;
     }
     let n = info_name(info);
-    if lc::meta::r#match::match_pattern_attr::has_match_pattern_attribute(m.env(), n.clone()) {
+    if lc::meta::r#match::match_pattern_attr::has_match_pattern_attribute(env.clone(), n.clone()) {
         return true;
     }
     [
@@ -180,6 +199,25 @@ pub fn get_unfoldable_const_no_ex_q(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `canUnfoldDefault cfg info`.
+    pub fn can_unfold_default(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        cfg: &MetaConfig,
+        info: &ConstantInfo,
+    ) -> MetaResult<bool> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(m.with_env_ref(|env| super::can_unfold_default_env(env, cfg, info)))
+    }
+    /// `canUnfoldAtMatcher cfg info`.
+    pub fn can_unfold_at_matcher(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        cfg: &MetaConfig,
+        info: &ConstantInfo,
+    ) -> MetaResult<bool> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(m.with_env_ref(|env| super::can_unfold_at_matcher_env(env, cfg, info)))
+    }
 
     /// `canUnfold info`.
     pub fn can_unfold(m: &mut MetaM<'_>, info: ConstantInfo) -> MetaResult<bool> {

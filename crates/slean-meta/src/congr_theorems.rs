@@ -395,6 +395,30 @@ pub fn is_hcongr_reserved_name_suffix(s: &str) -> bool {
     }
 }
 
+/// `mkCongrSimp? f subsingletonInstImplicitRhs maxArgs?`: `mkCongrSimpCore?` over the
+/// instantiated, annotation-free function's info and congruence kinds.
+pub fn mk_congr_simp_q(
+    m: &mut MetaM<'_>,
+    f: Expr,
+    subsingleton_inst_implicit_rhs: bool,
+    max_args: Option<Nat>,
+) -> MetaResult<Option<CongrTheorem>> {
+    let f = lc::expr::cleanup_annotations(m.instantiate_mvars(f));
+    let info = crate::fun_info::get_fun_info(m, &f, max_args)?;
+    let kinds = get_congr_simp_kinds(m, &f, &info)?;
+    let kinds: LArray<lean_types::Boxed<CongrArgKind>> =
+        kinds.into_iter().map(lean_types::Boxed::new).collect();
+    Ok(lc::meta::congr_theorems::mk_congr_simp_core_q(
+        m,
+        f,
+        info,
+        kinds,
+        subsingleton_inst_implicit_rhs,
+    )?
+    .get()
+    .cloned())
+}
+
 slean_core::static_name! {
     C_CONGR_THM = "congr.thm";
 }
@@ -515,6 +539,20 @@ pub fn mk_congr_simp_for_const_q(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn mk_congr_simp_q(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        subsingleton_inst_implicit_rhs: bool,
+        max_args: lean_types::Option<Nat>,
+    ) -> MetaResult<lean_types::Option<CongrTheorem>> {
+        Ok(lean_types::Option::from_option(super::mk_congr_simp_q(
+            m,
+            f,
+            subsingleton_inst_implicit_rhs,
+            max_args.get().cloned(),
+        )?))
+    }
 
     pub fn mk_h_congr_with_arity_for_const_q(
         m: &mut MetaM<'_>,

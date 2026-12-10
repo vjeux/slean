@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aabf03f24457d34d
+//! ports.txt fingerprint: 6929c8f32cebf51c
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6152,6 +6152,10 @@ lean_obj::export! {
         fn l_Lean_Meta_mkCongrSimpForConst_x3f(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkCongrSimpForConst_x3f___boxed;
     }
+    port "Lean.Meta.mkCongrSimp?" = crate::congr_theorems::exports::mk_congr_simp_q {
+        fn l_Lean_Meta_mkCongrSimp_x3f(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkCongrSimp_x3f___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6162,6 +6166,18 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_getunfoldableconst_pending;
+    port "Lean.Meta.canUnfoldDefault" = crate::get_unfoldable_const::exports::can_unfold_default {
+        fn l_Lean_Meta_canUnfoldDefault(x0: &lean_types::lean::meta::basic::Config, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_canUnfoldDefault___boxed;
+    }
+    port "Lean.Meta.canUnfoldAtMatcher" = crate::get_unfoldable_const::exports::can_unfold_at_matcher {
+        fn l_Lean_Meta_canUnfoldAtMatcher(x0: &lean_types::lean::meta::basic::Config, x1: &lean_types::lean::declaration::ConstantInfo, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_canUnfoldAtMatcher___boxed;
+    }
 }
 
 lean_obj::export! {

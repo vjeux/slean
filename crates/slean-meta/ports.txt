@@ -961,3 +961,6 @@ Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
 # pending (batch off until the landing gate): Lean.Meta.normLitValue = lit_values::exports::norm_lit_value
 # pending (batch off until the landing gate): Lean.Meta.mkHCongrWithArityForConst? = congr_theorems::exports::mk_h_congr_with_arity_for_const_q
 # pending (batch off until the landing gate): Lean.Meta.mkCongrSimpForConst? = congr_theorems::exports::mk_congr_simp_for_const_q
+# pending (batch off until the landing gate): Lean.Meta.canUnfoldDefault = get_unfoldable_const::exports::can_unfold_default
+# pending (batch off until the landing gate): Lean.Meta.canUnfoldAtMatcher = get_unfoldable_const::exports::can_unfold_at_matcher
+# pending (batch off until the landing gate): Lean.Meta.mkCongrSimp? = congr_theorems::exports::mk_congr_simp_q
