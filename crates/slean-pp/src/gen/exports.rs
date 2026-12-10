@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d408e41a3a770b4f
+//! ports.txt fingerprint: 2bec6f79e7a954e7
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1338,7 +1338,7 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_instOrElseFormatterM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.instOrElseFormatterM._redArg (boxed)
         l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3 (boxed)
     ];
-    aliases [l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM, l_Lean_PrettyPrinter_OneLine_continuation, l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM];
+    aliases [l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue, l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue, l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue, l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM, l_Lean_PrettyPrinter_OneLine_continuation, l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM];
     globals [l_Lean_PrettyPrinter_Formatter_formatterAliasesRef, l_Lean_PrettyPrinter_combinatorFormatterAttribute, l_Lean_PrettyPrinter_formatterAttribute, l_Lean_PrettyPrinter_pp_oneline];
     scalar_globals [];
     port "Lean.PrettyPrinter.Formatter.getStack" = crate::entries::get_stack {
@@ -1717,9 +1717,6 @@ lean_obj::export! {
         boxed l_Lean_PrettyPrinter_Formatter_parseToken___boxed;
         red_arg l_Lean_PrettyPrinter_Formatter_parseToken___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_PrettyPrinter_Formatter_parseToken___redArg___boxed;
     }
-    global l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue = crate::formatter::inst_coe_formatter_alias_value;
-    global l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue = crate::formatter::inst_coe_forall_formatter_alias_value;
-    global l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue = crate::formatter::inst_coe_forall_forall_formatter_alias_value;
     port "Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_const {
         fn l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -1793,7 +1790,7 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_instOrElseParenthesizerM___redArg___boxed(O) -> O; // Lean.PrettyPrinter.instOrElseParenthesizerM._redArg (boxed)
         l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1 (boxed)
     ];
-    aliases [l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM];
+    aliases [l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue, l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue, l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue, l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM];
     globals [l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM, l_Lean_PrettyPrinter_Parenthesizer_parenthesizerAliasesRef, l_Lean_PrettyPrinter_categoryParenthesizerAttribute, l_Lean_PrettyPrinter_combinatorParenthesizerAttribute, l_Lean_PrettyPrinter_parenthesizerAttribute];
     scalar_globals [];
     port "Lean.PrettyPrinter.Parenthesizer.addPrecCheck" = crate::paren_entries::add_prec_check {
@@ -2125,9 +2122,6 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed;
     }
-    global l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue = crate::formatter::inst_coe_parenthesizer_alias_value;
-    global l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue = crate::formatter::inst_coe_forall_parenthesizer_alias_value;
-    global l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue = crate::formatter::inst_coe_forall_forall_parenthesizer_alias_value;
     port "Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_const {
         fn l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -2137,6 +2131,20 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_binary {
         fn l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_formatter_pending;
+    global l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue = crate::formatter::inst_coe_formatter_alias_value;
+    global l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue = crate::formatter::inst_coe_forall_formatter_alias_value;
+    global l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue = crate::formatter::inst_coe_forall_forall_formatter_alias_value;
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_parenthesizer_pending;
+    global l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue = crate::formatter::inst_coe_parenthesizer_alias_value;
+    global l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue = crate::formatter::inst_coe_forall_parenthesizer_alias_value;
+    global l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue = crate::formatter::inst_coe_forall_forall_parenthesizer_alias_value;
 }
 
 lean_obj::export! {
