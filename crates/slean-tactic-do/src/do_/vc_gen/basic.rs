@@ -441,9 +441,7 @@ pub fn mk_spec_context(
             )?;
             match erased.get().cloned() {
                 Some(proof) => {
-                    spec_thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_erase(
-                        spec_thms, proof,
-                    );
+                    spec_thms = crate::do_::attr::do_spec_theorems_erase(spec_thms, proof);
                 }
                 None => simp_stuff.push(a.clone()),
             }
@@ -498,10 +496,7 @@ pub fn mk_spec_context(
                     )?;
                     match thm {
                         Some(thm) => {
-                            spec_thms =
-                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
-                                    spec_thms, thm,
-                                )
+                            spec_thms = crate::do_::attr::do_spec_theorems_insert(spec_thms, thm)
                         }
                         None => simp_stuff.push(a.clone()),
                     }
@@ -525,10 +520,7 @@ pub fn mk_spec_context(
                     )?;
                     match thm {
                         Some(thm) => {
-                            spec_thms =
-                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
-                                    spec_thms, thm,
-                                )
+                            spec_thms = crate::do_::attr::do_spec_theorems_insert(spec_thms, thm)
                         }
                         None => simp_stuff.push(a.clone()),
                     }
@@ -573,7 +565,7 @@ pub fn mk_spec_context(
             use lean_types::lean::elab::tactic::r#do::attr::{
                 DoSpecAttrSpecProof, DoSpecAttrSpecProofApi,
             };
-            if lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased_(
+            if crate::do_::attr::do_spec_theorems_is_erased(
                 &spec_thms,
                 &DoSpecAttrSpecProof::local(fvar.clone()),
             ) {
@@ -587,9 +579,7 @@ pub fn mk_spec_context(
                 |_t, _e| Ok(None),
             )?;
             if let Some(thm) = thm {
-                spec_thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
-                    spec_thms, thm,
-                );
+                spec_thms = crate::do_::attr::do_spec_theorems_insert(spec_thms, thm);
             }
         }
     }

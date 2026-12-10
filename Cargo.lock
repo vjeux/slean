@@ -1578,6 +1578,7 @@ dependencies = [
  "slean-elab",
  "slean-leanobj",
  "slean-meta",
+ "slean-pp",
  "slean-rt",
  "slean-sym",
  "slean-tactic",

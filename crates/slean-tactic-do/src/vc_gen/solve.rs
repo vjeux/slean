@@ -924,12 +924,7 @@ pub fn wp_match_q(
             return Ok(Some(List::cons(g, List::nil())));
         }
     }
-    let rule =
-        lean_calls::lean::elab::tactic::vc_gen::rule_cache::mk_backward_rule_for_split_cached(
-            v,
-            split_info,
-            info.clone(),
-        )?;
+    let rule = super::rule_cache::mk_backward_rule_for_split_cached(v, &split_info, &info.clone())?;
     let desc = m!(
         "split rule for",
         slean_core::rt::message::indent_expr(&prog)
@@ -1098,11 +1093,7 @@ pub fn commit_frame_rule(
 )> {
     use lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRuleApi;
     use slean_data::vocab::message_format::indent_expr_port;
-    let frule = lean_calls::lean::elab::tactic::vc_gen::rule_cache::mk_frame_backward_rule_cached(
-        v,
-        fp.clone(),
-        info.clone(),
-    )?;
+    let frule = super::rule_cache::mk_frame_backward_rule_cached(v, &fp.clone(), &info.clone())?;
     let ty = slean_tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
     let copy = slean_tactic::calls::mk_fresh_expr_mvar(
         meta_v(v),
@@ -1592,11 +1583,9 @@ pub fn apply_spec(
     use slean_data::vocab::message_format::indent_expr_port;
     let prog = super::wp_app::prog(info);
     let spec_rule =
-        match lean_calls::lean::elab::tactic::vc_gen::rule_cache::mk_backward_rule_from_spec_cached(
-            v,
-            thm.clone(),
-            info.clone(),
-        ) {
+        match super::rule_cache::mk_backward_rule_from_spec_cached(v, &thm.clone(), &info.clone())
+            .map(lean_types::Option::from_option)
+        {
             Ok(r) => r,
             Err(ex) => {
                 if lean_calls::lean::exception::is_interrupt(&ex)

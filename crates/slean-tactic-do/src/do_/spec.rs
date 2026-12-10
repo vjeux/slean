@@ -94,12 +94,7 @@ pub fn find_spec(
         lean_calls::lean::meta::discr_tree::main::get_match(m, database.specs(), prog.clone())?;
     let mut candidates: Vec<DoSpecAttrSpecTheorem> = candidates
         .iter()
-        .filter(|spec| {
-            !lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased_(
-                database,
-                spec.proof(),
-            )
-        })
+        .filter(|spec| !crate::do_::attr::do_spec_theorems_is_erased(database, spec.proof()))
         .cloned()
         .collect();
     // `insertionSort` (stable) by descending priority.

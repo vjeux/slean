@@ -1,8 +1,6 @@
 //! `Lean.Elab.Tactic.VCGen.SpecDB` (`Lean/Elab/Tactic/VCGen/SpecDB.lean`): the operations `vcgen`
 //! needs on the spec database: sharing a pattern, instantiating a spec to `pre ⊑ wp …` form, and
 //! looking up the specs of a program.
-//!
-//! Stays compiled: `addSimpSpecs` (folds over the simp set's persistent containers).
 
 use super::handles::meta_s;
 use crate::do_::attr::{Instantiated, spec_proof_instantiate, triple_to_wp_proof_q};
@@ -106,12 +104,7 @@ pub fn spec_theorems_find_specs(
     let mut candidates: Vec<VCGenSpecAttrSpecTheorem> = candidates
         .iter()
         .map(|o| VCGenSpecAttrSpecTheorem::from_obj(o.clone()))
-        .filter(|spec| {
-            !lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased(
-                database,
-                spec.proof(),
-            )
-        })
+        .filter(|spec| !crate::do_::attr::spec_theorems_is_erased(database, spec.proof()))
         .collect();
     // `insertionSort (·.priority > ·.priority)`: stable, as `sort_by` is.
     candidates.sort_by(|a, b| b.priority().cmp(a.priority()));
@@ -119,8 +112,89 @@ pub fn spec_theorems_find_specs(
 }
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// `addSimpSpecs database simpThms`: the spec database extended with the specs a `vcgen [...]`
+/// call's simp-style arguments contribute (`simpSpecTheorems` over the simp set's post-rewrite
+/// lemmas and definitions to unfold); its erased lemmas join the database's erased proofs.
+pub fn add_simp_specs(
+    m: &mut MetaM<'_>,
+    database: VCGenSpecAttrSpecTheorems,
+    simp_thms: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+) -> MetaResult<VCGenSpecAttrSpecTheorems> {
+    use lean_containers::phash_set::PersistentHashSetExt;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        Origin, SimpEntry, SimpEntryApi, SimpTheorem, SimpTheoremApi, SimpTheoremsApi,
+    };
+    let mut specs = database.specs().clone();
+    // Erased entries are still inserted into `specs` below; `findSpecs` filters them out at lookup
+    // time.
+    let simp_erased = PersistentHashSet::<Origin>::from_obj(simp_thms.erased().clone());
+    let erased = simp_erased.fold(
+        PersistentHashSet::<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof>::from_obj(database.erased().clone()),
+        |acc, o| match crate::do_::attr::spec_proof_of_origin(o) {
+            Some(p) => acc.insert(p),
+            None => acc,
+        },
+    );
+    // Only post-rewrite simp lemmas become specs, so a `↓`-marked (pre-rewrite) argument is dropped.
+    let pre = slean_meta::discr_tree_util::values(&DiscrTree::<Obj>::from_obj(
+        simp_thms.pre().clone().into_obj(),
+    ));
+    for v in pre.iter() {
+        let simp_thm = SimpTheorem::from_obj(v.clone());
+        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(
+            m,
+            m!(
+                "`vcgen` uses only post-rewrite simp lemmas as specs; ignoring the pre-rewrite lemma `",
+                lean_calls::lean::meta::tactic::simp::simp_theorems::key(simp_thm.origin()),
+                "`."
+            ),
+        )?;
+    }
+    // `mkSimpContext` splits a bracketed definition into its equations (in `post`) and a `toUnfold`
+    // entry; both go back to `simpSpecTheorems` as the `SimpEntry`s the definition would produce.
+    let post = slean_meta::discr_tree_util::values(&DiscrTree::<Obj>::from_obj(
+        simp_thms.post().clone().into_obj(),
+    ));
+    let mut entries: Vec<SimpEntry> = post
+        .iter()
+        .map(|v| SimpEntry::thm(SimpTheorem::from_obj(v.clone())))
+        .collect();
+    // `toUnfold.toList`: the set's fold consing each name, so the reverse of the fold order.
+    let to_unfold = PersistentHashSet::<Name>::from_obj(simp_thms.to_unfold().clone());
+    let mut names: Vec<Name> = to_unfold.fold(Vec::new(), |mut acc, n| {
+        acc.push(n.clone());
+        acc
+    });
+    names.reverse();
+    entries.extend(names.into_iter().map(SimpEntry::to_unfold));
+    let beq =
+        lean_types::init::prelude::BEq::<Obj>::from_obj(crate::do_::attr::inst_beq_spec_theorem());
+    for new_spec in
+        crate::do_::attr::simp_spec_theorems(m, &entries, &crate::do_::attr::unfold_spec_prio())?
+    {
+        let d = slean_sym::simp::discr_tree::insert_pattern(
+            beq.clone(),
+            DiscrTree::<Obj>::from_obj(specs.into_obj()),
+            new_spec.pattern().clone(),
+            new_spec.clone().into_obj(),
+        );
+        specs = DiscrTree::from_obj(d.into_obj());
+    }
+    Ok(VCGenSpecAttrSpecTheorems::mk(specs, erased.into_obj()))
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn add_simp_specs(
+        m: &mut MetaM<'_>,
+        database: VCGenSpecAttrSpecTheorems,
+        simp_thms: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    ) -> MetaResult<VCGenSpecAttrSpecTheorems> {
+        crate::util::init();
+        super::add_simp_specs(m, database, simp_thms)
+    }
     use lean_types::{Boxed, Option as LOption, Prod};
 
     pub fn pattern_share_common(s: &mut SymM<'_>, p: Pattern) -> MetaResult<Pattern> {

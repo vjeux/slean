@@ -71,8 +71,7 @@ pub fn mk_backward_rules(
 
 /// `Scope.insertSpec s thm`.
 pub fn scope_insert_spec(s: &Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
-    let specs =
-        lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(s.specs().clone(), thm);
+    let specs = crate::do_::attr::spec_theorems_insert(s.specs().clone(), thm);
     s.clone().with_specs(specs)
 }
 

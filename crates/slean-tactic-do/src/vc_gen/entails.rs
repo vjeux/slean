@@ -207,11 +207,7 @@ pub fn split_lattice_op_q(
     if !lean_types::BoxedApi::get(&ok) {
         return Ok(None);
     }
-    let rule = lean_calls::lean::elab::tactic::vc_gen::rule_cache::mk_lattice_op_rule_cached(
-        v,
-        rhs.clone(),
-        op,
-    )?;
+    let rule = super::rule_cache::mk_lattice_op_rule_cached(v, &rhs, &op)?;
     let r = backward_rule_apply_checked(v, &rule, &goal, None)?;
     match r.view() {
         ApplyResultView::Goals { mvar_ids } => Ok(Some(mvar_ids.clone())),

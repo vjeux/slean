@@ -23,8 +23,13 @@ use lean_types::lean::elab::tactic::r#do::attr::{
     VCGenSpecAttrSpecProofApi, VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem,
     VCGenSpecAttrSpecTheoremApi,
 };
+use lean_types::lean::elab::tactic::r#do::attr::{
+    DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi, VCGenSpecAttrSpecTheorems,
+    VCGenSpecAttrSpecTheoremsApi,
+};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, FVarIdApi};
 use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::sym::pattern::{Pattern, PatternApi};
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfoApi, ProofInstInfo, ProofInstInfoApi};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginView};
@@ -1138,6 +1143,134 @@ pub fn spec_erase_proofs(
     Ok(Vec::new())
 }
 
+/// `ScopedEnvExtension.add ext b kind` at `MetaM`: `modifyEnv (ext.addCore · b kind (← getCurrNamespace))`
+/// (`modifyEnv` also resets `Core.State.cache`).
+fn spec_ext_add(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    b: lean_obj::Obj,
+    kind: lean_types::lean::attributes::AttributeKind,
+) {
+    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    let ns = m.inner().ctx().to_cold().curr_namespace().clone();
+    let ext = <lean_types::lean::scoped_env_extension::ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    > as lean_obj::Value>::from_obj(ext.clone());
+    slean_core::rt::core_m::CoreOps::modify_env(m.inner_mut(), |env| {
+        lean_calls::lean::scoped_env_extension::add_core(env, ext, b, kind as u8, ns)
+    });
+}
+
+/// The legacy `SpecExtension.addSpecTheoremFromConst ext declName prio attrKind`.
+pub fn do_add_spec_theorem_from_const(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: &Name,
+    prio: &Nat,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> MetaResult<()> {
+    let thm = do_mk_spec_theorem_from_const(m, decl_name, prio)?;
+    spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
+    Ok(())
+}
+
+/// The legacy `SpecExtension.addSpecTheoremFromLocal ext fvar prio`: a local entry.
+pub fn do_add_spec_theorem_from_local(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    fvar: &FVarId,
+    prio: &Nat,
+) -> MetaResult<()> {
+    let thm = do_mk_spec_theorem_from_local(m, fvar, prio)?;
+    spec_ext_add(
+        m,
+        ext,
+        lean_obj::Value::into_obj(thm),
+        lean_types::lean::attributes::AttributeKind::Local,
+    );
+    Ok(())
+}
+
+/// `SpecExtension.addSpecTheoremFromConst ext declName prio attrKind`.
+pub fn add_spec_theorem_from_const(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: &Name,
+    prio: &Nat,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> MetaResult<()> {
+    let Some(thm) = mk_spec_theorem_from_const(m, decl_name, prio)? else {
+        return throw_error(m, m!("invalid 'spec', expected `Triple` or `⊑ wp`"));
+    };
+    spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
+    Ok(())
+}
+
+/// `SpecExtension.addSpecTheoremFromLocal ext fvar prio`: a local entry.
+pub fn add_spec_theorem_from_local(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    fvar: &FVarId,
+    prio: &Nat,
+) -> MetaResult<()> {
+    let Some(thm) = mk_spec_theorem_from_local(m, fvar, prio)? else {
+        return throw_error(m, m!("invalid 'spec', expected `Triple` or `⊑ wp`"));
+    };
+    spec_ext_add(
+        m,
+        ext,
+        lean_obj::Value::into_obj(thm),
+        lean_types::lean::attributes::AttributeKind::Local,
+    );
+    Ok(())
+}
+
+/// `SpecExtension.addSimpSpecTheoremsFromConst ext declName prio attrKind`: an equational
+/// proposition registered directly; a definition registered through the specs its simp entries
+/// contribute; anything else throws.
+pub fn add_simp_spec_theorems_from_const(
+    m: &mut MetaM<'_>,
+    ext: &lean_obj::Obj,
+    decl_name: &Name,
+    prio: &Nat,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> MetaResult<()> {
+    use lean_types::lean::environment::AsyncConstantInfoApi;
+    let async_info = async_const_info(m, decl_name)?;
+    let info = lean_calls::lean::environment::to_constant_val(async_info.clone());
+    if calls::is_prop(m, info.r#type().clone())? {
+        if let Some(thm) = mk_spec_theorem_from_simp_decl_q(m, decl_name, prio)? {
+            spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
+        }
+        Ok(())
+    } else if matches!(
+        async_info.kind(),
+        lean_types::lean::environment::ConstantKind::Defn
+    ) {
+        let entries =
+            lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold(
+                m,
+                decl_name.clone(),
+            )?;
+        let entries: Vec<_> = entries.iter().cloned().collect();
+        for thm in simp_spec_theorems(m, &entries, prio)? {
+            spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
+        }
+        Ok(())
+    } else {
+        throw_error(
+            m,
+            m!(
+                "'",
+                decl_name.clone(),
+                "' is neither an equational theorem nor a definition with unfold equations"
+            ),
+        )
+    }
+}
+
 /// `prio high` (`Init/Prelude`'s priority syntax: `high` is 10000).
 const PRIO_HIGH: usize = 10000;
 
@@ -1300,9 +1433,218 @@ pub fn inst_beq_spec_theorem() -> lean_obj::Obj {
     INST_BEQ_SPEC_THEOREM_V.get().clone()
 }
 
+lean_obj::import! {
+    /// The legacy `SpecTheorem`'s derived `BEq` (`instBEqSpecTheorem.beq`, its derived function).
+    pap fn do_inst_beq_spec_theorem_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed" / 2;
+}
+
+static DO_INST_BEQ_SPEC_THEOREM_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_beq_spec_theorem_pap()));
+
+/// The legacy `SpecTheorems.insert d e`: `{ d with specs := d.specs.insertKeyValue e.keys e }`.
+pub fn do_spec_theorems_insert(
+    d: DoSpecAttrSpecTheorems,
+    e: DoSpecAttrSpecTheorem,
+) -> DoSpecAttrSpecTheorems {
+    let beq = lean_types::init::prelude::BEq::<DoSpecAttrSpecTheorem>::from_obj(
+        DO_INST_BEQ_SPEC_THEOREM_V.get().clone(),
+    );
+    let keys = e.keys().clone();
+    let specs = lean_calls::lean::meta::discr_tree::basic::insert_key_value(
+        beq,
+        d.specs().clone(),
+        keys,
+        e,
+    );
+    d.with_specs(specs)
+}
+
+/// The legacy `SpecTheorems.isErased d thmId`: `d.erased.contains thmId`.
+pub fn do_spec_theorems_is_erased(
+    d: &DoSpecAttrSpecTheorems,
+    thm_id: &DoSpecAttrSpecProof,
+) -> bool {
+    use lean_containers::phash_set::PersistentHashSetExt;
+    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<DoSpecAttrSpecProof>::from_obj(
+        d.erased().clone(),
+    )
+    .contains(thm_id)
+}
+
+/// The legacy `SpecTheorems.erase d thmId`: `{ d with erased := d.erased.insert thmId }`.
+pub fn do_spec_theorems_erase(
+    d: DoSpecAttrSpecTheorems,
+    thm_id: DoSpecAttrSpecProof,
+) -> DoSpecAttrSpecTheorems {
+    use lean_containers::phash_set::PersistentHashSetExt;
+    let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+        DoSpecAttrSpecProof,
+    >::from_obj(d.erased().clone())
+    .insert(thm_id);
+    d.with_erased(erased.into_obj())
+}
+
+/// `SpecTheorems.insert d e`: `e` under its pattern, at the highest priority any spec with the same
+/// proof already matching the pattern has (a pattern has no metavariables, so the empty
+/// `MetavarContext` suffices for the match).
+pub fn spec_theorems_insert(
+    d: VCGenSpecAttrSpecTheorems,
+    e: VCGenSpecAttrSpecTheorem,
+) -> VCGenSpecAttrSpecTheorems {
+    use lean_types::lean::meta::sym::pattern::PatternApi;
+    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        .get()
+        .default()
+        .clone();
+    let specs_obj = DiscrTree::<lean_obj::Obj>::from_obj(d.specs().clone().into_obj());
+    let matches = slean_sym::simp::discr_tree::get_match(&mctx, &specs_obj, e.pattern().pattern());
+    let proof_kind_beq = |a: &VCGenSpecAttrSpecProof, b: &VCGenSpecAttrSpecProof| {
+        <lean_types::lean::elab::tactic::r#do::attr::kinds::VCGenSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(a.obj(), b.obj())
+    };
+    let priority = matches.iter().fold(e.priority().clone(), |pr, s| {
+        let s = VCGenSpecAttrSpecTheorem::from_obj(s.clone());
+        if proof_kind_beq(s.proof(), e.proof()) {
+            if s.priority() > &pr {
+                s.priority().clone()
+            } else {
+                pr
+            }
+        } else {
+            pr
+        }
+    });
+    let pattern = e.pattern().clone();
+    let beq = lean_types::init::prelude::BEq::<lean_obj::Obj>::from_obj(inst_beq_spec_theorem());
+    let specs = slean_sym::simp::discr_tree::insert_pattern(
+        beq,
+        specs_obj,
+        pattern,
+        e.with_priority(priority).into_obj(),
+    );
+    d.with_specs(DiscrTree::from_obj(specs.into_obj()))
+}
+
+/// `SpecTheorems.isErased d thmId`: `d.erased.contains thmId`.
+pub fn spec_theorems_is_erased(
+    d: &VCGenSpecAttrSpecTheorems,
+    thm_id: &VCGenSpecAttrSpecProof,
+) -> bool {
+    use lean_containers::phash_set::PersistentHashSetExt;
+    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<VCGenSpecAttrSpecProof>::from_obj(d.erased().clone())
+        .contains(thm_id)
+}
+
+/// `SpecTheorems.erase d thmId`: `{ d with erased := d.erased.insert thmId }`.
+pub fn spec_theorems_erase(
+    d: VCGenSpecAttrSpecTheorems,
+    thm_id: VCGenSpecAttrSpecProof,
+) -> VCGenSpecAttrSpecTheorems {
+    use lean_containers::phash_set::PersistentHashSetExt;
+    let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+        VCGenSpecAttrSpecProof,
+    >::from_obj(d.erased().clone())
+    .insert(thm_id);
+    d.with_erased(erased.into_obj())
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn do_add_spec_theorem_from_const(
+        m: &mut MetaM<'_>,
+        ext: lean_obj::Obj,
+        decl_name: Name,
+        prio: Nat,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+    ) -> MetaResult<()> {
+        crate::util::init();
+        super::do_add_spec_theorem_from_const(m, &ext, &decl_name, &prio, attr_kind)
+    }
+
+    pub fn do_add_spec_theorem_from_local(
+        m: &mut MetaM<'_>,
+        ext: lean_obj::Obj,
+        fvar: FVarId,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        crate::util::init();
+        super::do_add_spec_theorem_from_local(m, &ext, &fvar, &prio)
+    }
+
+    pub fn add_spec_theorem_from_const(
+        m: &mut MetaM<'_>,
+        ext: lean_obj::Obj,
+        decl_name: Name,
+        prio: Nat,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+    ) -> MetaResult<()> {
+        crate::util::init();
+        super::add_spec_theorem_from_const(m, &ext, &decl_name, &prio, attr_kind)
+    }
+
+    pub fn add_spec_theorem_from_local(
+        m: &mut MetaM<'_>,
+        ext: lean_obj::Obj,
+        fvar: FVarId,
+        prio: Nat,
+    ) -> MetaResult<()> {
+        crate::util::init();
+        super::add_spec_theorem_from_local(m, &ext, &fvar, &prio)
+    }
+
+    pub fn add_simp_spec_theorems_from_const(
+        m: &mut MetaM<'_>,
+        ext: lean_obj::Obj,
+        decl_name: Name,
+        prio: Nat,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+    ) -> MetaResult<()> {
+        crate::util::init();
+        super::add_simp_spec_theorems_from_const(m, &ext, &decl_name, &prio, attr_kind)
+    }
+
+    pub fn do_spec_theorems_insert(
+        d: DoSpecAttrSpecTheorems,
+        e: DoSpecAttrSpecTheorem,
+    ) -> DoSpecAttrSpecTheorems {
+        super::do_spec_theorems_insert(d, e)
+    }
+
+    pub fn do_spec_theorems_is_erased(
+        d: &DoSpecAttrSpecTheorems,
+        thm_id: &DoSpecAttrSpecProof,
+    ) -> bool {
+        super::do_spec_theorems_is_erased(d, thm_id)
+    }
+
+    pub fn do_spec_theorems_erase(
+        d: DoSpecAttrSpecTheorems,
+        thm_id: DoSpecAttrSpecProof,
+    ) -> DoSpecAttrSpecTheorems {
+        super::do_spec_theorems_erase(d, thm_id)
+    }
+
+    pub fn spec_theorems_insert(
+        d: VCGenSpecAttrSpecTheorems,
+        e: VCGenSpecAttrSpecTheorem,
+    ) -> VCGenSpecAttrSpecTheorems {
+        super::spec_theorems_insert(d, e)
+    }
+
+    pub fn spec_theorems_is_erased(
+        d: &VCGenSpecAttrSpecTheorems,
+        thm_id: &VCGenSpecAttrSpecProof,
+    ) -> bool {
+        super::spec_theorems_is_erased(d, thm_id)
+    }
+
+    pub fn spec_theorems_erase(
+        d: VCGenSpecAttrSpecTheorems,
+        thm_id: VCGenSpecAttrSpecProof,
+    ) -> VCGenSpecAttrSpecTheorems {
+        super::spec_theorems_erase(d, thm_id)
+    }
 
     /// The legacy `instToMessageDataSpecProof._lam_0`.
     pub fn do_spec_proof_to_message_data(p: lean_obj::Obj) -> lean_obj::Obj {

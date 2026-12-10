@@ -6,6 +6,7 @@ pub mod basic;
 pub mod cases;
 pub mod clear;
 pub mod constructor;
+pub mod delab;
 pub mod exact;
 pub mod exfalso;
 pub mod focus;

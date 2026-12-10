@@ -735,9 +735,281 @@ pub fn mk_frame_backward_rule(
     analyze_frame_rule(m, &rule, fp.op_head(), info.excess_args().len())
 }
 
+name! {
+    S_SPLIT = "s",
+    POST_SPLIT = "Post",
+    EPOSTS_SPLIT = "EPosts",
+    PRE_SPLIT = "Pre",
+    H_SPLIT = "h",
+    X_SPLIT = "x",
+    CONGR_ARG = "congrArg",
+}
+
+/// `mkBackwardRuleForSplit splitInfo info`: a reusable backward rule splitting an `ite`, `dite`,
+/// `cond` or matcher program. `SplitInfo.withAbstract` introduces abstract fvars for the split's
+/// components, `SplitInfo.splitWith` builds the splitting proof, and each alternative's hypothesis
+/// type is found by `rwIfOrMatcher` inside the splitter telescope.
+pub fn mk_backward_rule_for_split(
+    m: &mut MetaM<'_>,
+    split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+    info: &WPApp,
+) -> MetaResult<BackwardRule> {
+    use lean_obj::Value;
+    // The split value type is the goal's, so reuse the goal's program type and `WP` instance.
+    let a = value(info);
+    let ma = prog_ty(info);
+    let (si, inf, a2, ma2) = (split_info.clone(), info.clone(), a.clone(), ma.clone());
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        2,
+        move |m, args| {
+            let mut it = args.into_iter();
+            let abstract_info =
+                lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo::from_obj(
+                    it.next().expect("abstractInfo"),
+                );
+            let split_fvars = LArray::<Expr>::from_obj(it.next().expect("splitFVars"));
+            split_rule_body(m, &si, &inf, &a2, &ma2, &abstract_info, &split_fvars)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    let prf = lean_calls::lean::elab::tactic::vc_gen::rule_construction::with_abstract_at_mk_backward_rule_for_split(
+        m,
+        split_info.clone(),
+        ma,
+        k.into_obj(),
+    )?;
+    let prf = m.instantiate_mvars(prf);
+    let res = slean_meta::abstract_mvars::abstract_mvars(m, prf, true)?;
+    let names: Vec<Name> = res.param_names().iter().cloned().collect();
+    mk_backward_rule_from_expr(m, res.expr(), &List::from_vec(names))
+}
+
+/// `mkBackwardRuleForSplit`'s `withAbstract` continuation: the splitting proof over the abstract
+/// split, abstracted over the split's fvars, the excess state arguments, `Post`, `EPosts`, `Pre`
+/// and the alternatives' hypotheses.
+fn split_rule_body(
+    m: &mut MetaM<'_>,
+    split_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+    info: &WPApp,
+    a: &Expr,
+    ma: &Expr,
+    abstract_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+    split_fvars: &LArray<Expr>,
+) -> MetaResult<Expr> {
+    use lean_obj::Value;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfoView;
+    use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
+    // Eta-reduce matcher alts for the backward rule pattern to avoid expensive higher-order
+    // unification (`withAbstract` eta-expands them for `splitWith`).
+    let abstract_prog = match abstract_info.view() {
+        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } | SplitInfoView::Cond { e } => {
+            e.clone()
+        }
+        SplitInfoView::Matcher { matcher_app } => {
+            let alts: Vec<Expr> = matcher_app
+                .alts()
+                .iter()
+                .map(|x| lean_calls::lean::expr::eta(x.clone()))
+                .collect();
+            lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(
+                matcher_app.clone().with_alts(LArray::from_vec(alts)),
+            )
+        }
+        _ => unreachable!(),
+    };
+    let mut excess: Vec<(Name, Expr)> = Vec::new();
+    for arg in info.excess_args().iter() {
+        let ty = m.infer_type(arg.clone())?;
+        excess.push((S_SPLIT.get().clone(), ty));
+    }
+    crate::do_::proof_mode::revert::with_local_decls_dnd(m, &excess, |m, ss| {
+        let post_ty = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), a.clone(), pred(info))?;
+        with_local_decl_d(m, POST_SPLIT.get().clone(), post_ty, |m, post| {
+            with_local_decl_d(
+                m,
+                EPOSTS_SPLIT.get().clone(),
+                wp_eposts(info),
+                |m, eposts| {
+                    let mk_wp = |prog: &Expr| -> Expr {
+                        let mut args: Vec<Expr> = info.args().iter().take(7).cloned().collect();
+                        args.push(prog.clone());
+                        args.push(post.clone());
+                        args.push(eposts.clone());
+                        mk_app_n(mk_app_n(info.head().clone(), &args), &ss)
+                    };
+                    let pred2 = m.infer_type(mk_wp(&abstract_prog))?;
+                    with_local_decl_d(m, PRE_SPLIT.get().clone(), pred2, |m, pre| {
+                        let sample_goal = mk_rel(m, pre.clone(), mk_wp(&abstract_prog))?;
+                        let rel_args = get_app_args(&sample_goal);
+                        let rel_head = mk_app_n(get_app_fn(&sample_goal).clone(), &rel_args[0..3]);
+                        let mk_goal = |prog: &Expr| Expr::app(rel_head.clone(), mk_wp(prog));
+                        // Synthetic opaque mvars, so that `rwIfOrMatcher`'s `assumption` cannot assign
+                        // the subgoal metavariables.
+                        let alt_count = crate::do_::vc_gen::split::alt_infos(split_info).len();
+                        let mut subgoals: Vec<Expr> = Vec::with_capacity(alt_count);
+                        for _ in 0..alt_count {
+                            subgoals.push(calls::mk_fresh_expr_synthetic_opaque_mvar(
+                                m,
+                                Expr::sort(lean_types::lean::level::Level::zero()),
+                                Name::anonymous(),
+                            )?);
+                        }
+                        let named_subgoals: Vec<(Name, Expr)> = subgoals
+                            .iter()
+                            .enumerate()
+                            .map(|(i, mv)| {
+                                (
+                                    calls::name_append_index_after(H_SPLIT.get(), i + 1),
+                                    mv.clone(),
+                                )
+                            })
+                            .collect();
+                        crate::do_::proof_mode::revert::with_local_decls_dnd(
+                            m,
+                            &named_subgoals,
+                            |m, subgoal_hyps| {
+                                let (subgoals2, hyps2, rel_head2, ma2) = (
+                                    subgoals.clone(),
+                                    subgoal_hyps.clone(),
+                                    rel_head.clone(),
+                                    ma.clone(),
+                                );
+                                let (info2, post2, eposts2, ss2) =
+                                    (info.clone(), post.clone(), eposts.clone(), ss.clone());
+                                let on_alt = lean_obj::closure::Closure::from_monadic_fn::<
+                                    lean_types::monad::MetaFamily,
+                                >(
+                                    4,
+                                    move |m, args| {
+                                        let mut it = args.into_iter();
+                                        let _name = it.next();
+                                        let body_type =
+                                            Expr::from_obj(it.next().expect("bodyType"));
+                                        let idx = Nat::from_obj(it.next().expect("idx"));
+                                        let alt_fvars =
+                                    lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
+                                        it.next().expect("altFVars"),
+                                    );
+                                        let mk_wp = |prog: &Expr| -> Expr {
+                                            let mut args: Vec<Expr> =
+                                                info2.args().iter().take(7).cloned().collect();
+                                            args.push(prog.clone());
+                                            args.push(post2.clone());
+                                            args.push(eposts2.clone());
+                                            mk_app_n(mk_app_n(info2.head().clone(), &args), &ss2)
+                                        };
+                                        let mk_goal =
+                                            |prog: &Expr| Expr::app(rel_head2.clone(), mk_wp(prog));
+                                        split_alt(
+                                            m, &body_type, &idx, alt_fvars, &subgoals2, &hyps2,
+                                            &ma2, &mk_goal,
+                                        )
+                                        .map(Value::into_obj)
+                                        .map_err(Value::into_obj)
+                                    },
+                                );
+                                let prf = lean_calls::lean::elab::tactic::vc_gen::rule_construction::split_with_at_mk_backward_rule_for_split(
+                            m,
+                            abstract_info.clone(),
+                            mk_goal(&abstract_prog),
+                            on_alt.into_obj(),
+                            true,
+                        )?;
+                                let prf = m.instantiate_mvars(prf);
+                                let mut xs: Vec<Expr> = split_fvars.iter().cloned().collect();
+                                xs.extend(ss.iter().cloned());
+                                xs.push(post.clone());
+                                xs.push(eposts.clone());
+                                xs.push(pre.clone());
+                                xs.extend(subgoal_hyps.iter().cloned());
+                                calls::mk_lambda_fvars(m, &xs, prf)
+                            },
+                        )
+                    })
+                },
+            )
+        })
+    })
+}
+
+/// `mkBackwardRuleForSplit`'s `onAlt`: the alternative's goal rewritten by `rwIfOrMatcher`, its
+/// subgoal assigned the rewritten goal over the alternative's fields, and the proof by `Eq.mpr`
+/// from the alternative's hypothesis.
+#[allow(clippy::too_many_arguments)]
+fn split_alt(
+    m: &mut MetaM<'_>,
+    body_type: &Expr,
+    idx: &Nat,
+    alt_fvars: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+    subgoals: &[Expr],
+    subgoal_hyps: &[Expr],
+    ma: &Expr,
+    mk_goal: &dyn Fn(&Expr) -> Expr,
+) -> MetaResult<Expr> {
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
+    // The program from `bodyType` (the substituted alt goal type): for matchers the discriminant is
+    // replaced by the constructor pattern, which `rwMatcher` needs.
+    let arg3 = lean_calls::lean::expr::get_arg_bang(
+        body_type,
+        &Nat::small(3),
+        &lean_calls::lean::expr::get_app_num_args(body_type),
+    );
+    let prog = lean_calls::lean::expr::get_arg_bang(
+        &arg3,
+        &Nat::small(7),
+        &lean_calls::lean::expr::get_app_num_args(&arg3),
+    );
+    let res = crate::do_::vc_gen::split::rw_if_or_matcher(m, idx, &prog)?;
+    let Some(proof) = res.proof_q().get().cloned() else {
+        // `{idx}`: `ToFormat Nat`, the decimal text.
+        let idx_text = slean_core::rt::message::of_text(
+            lean_calls::init::data::repr::repr_fast(idx.clone()).as_str(),
+        );
+        return throw_error(
+            m,
+            m!(
+                "mkBackwardRuleForSplit: rwIfOrMatcher failed for alt ",
+                idx_text
+            ),
+        );
+    };
+    let alt_params: Vec<Expr> =
+        lean_calls::lean::meta::r#match::matcher_app::transform::all(alt_fvars)
+            .iter()
+            .cloned()
+            .collect();
+    let i = idx.to_small().unwrap_or(usize::MAX);
+    let subgoal = subgoals
+        .get(i)
+        .cloned()
+        .unwrap_or_else(|| lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)));
+    let goal_ty = calls::mk_forall_fvars(m, &alt_params, mk_goal(res.expr()))?;
+    calls::assign(m, &mvar_id_bang(&subgoal), goal_ty);
+    let context = with_local_decl_d(m, X_SPLIT.get().clone(), ma.clone(), |m, x| {
+        let g = mk_goal(&x);
+        calls::mk_lambda_fvars(m, &[x], g)
+    })?;
+    let eq_proof = calls::mk_app_m(m, CONGR_ARG.get(), &[context, proof])?;
+    let hyp = subgoal_hyps
+        .get(i)
+        .cloned()
+        .unwrap_or_else(|| lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)));
+    slean_meta::app_builder::mk_eq_mpr(m, eq_proof, mk_app_n(hyp, &alt_params))
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn mk_backward_rule_for_split(
+        m: &mut MetaM<'_>,
+        split_info: lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+        info: WPApp,
+    ) -> MetaResult<BackwardRule> {
+        crate::util::init();
+        super::mk_backward_rule_for_split(m, &split_info, &info)
+    }
 
     pub fn mk_post_pointwise_premise(
         m: &mut MetaM<'_>,

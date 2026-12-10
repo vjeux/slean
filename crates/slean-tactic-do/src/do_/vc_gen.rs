@@ -1900,10 +1900,7 @@ pub fn with_local_specs<R>(
                 m!("adding ", do_spec_proof_message(&thm))
             })?;
             let ctx = v.ctx().clone();
-            let thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
-                ctx.spec_thms().clone(),
-                thm,
-            );
+            let thms = crate::do_::attr::do_spec_theorems_insert(ctx.spec_thms().clone(), thm);
             let ctx2 = ctx.with_spec_thms(thms);
             v.with_ctx(&ctx2, |v| go(v, xs, i + 1, &mut *k))
         })();

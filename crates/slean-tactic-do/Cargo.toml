@@ -19,3 +19,4 @@ slean-meta = { path = "../slean-meta" }
 slean-elab = { path = "../slean-elab" }
 slean-tactic = { path = "../slean-tactic" }
 slean-sym = { path = "../slean-sym" }
+slean-pp = { path = "../slean-pp" }

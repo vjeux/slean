@@ -29,3 +29,10 @@ lean_obj::import! {
     #[slot]
     pub fn reduce_proj_of_ctor(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_VCGen_RuleConstruction_0__Lean_Elab_Tactic_VCGen_reduceProjOfCtor"(e0, m..4);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.Tactic.Do.SplitInfo.withAbstract._at_.Lean.Elab.Tactic.VCGen.mkBackwardRuleForSplit.spec_7` (calls-aux.txt)
+    pub fn with_abstract_at_mk_backward_rule_for_split(m: &mut lean_types::monad::MetaM<'_>, info: lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo, res_ty: lean_types::lean::expr::Expr, k: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Do_SplitInfo_withAbstract___at___00Lean_Elab_Tactic_VCGen_mkBackwardRuleForSplit_spec__7"(info, res_ty, k, m..4);
+    /// `Lean.Elab.Tactic.Do.SplitInfo.splitWith._at_.Lean.Elab.Tactic.VCGen.mkBackwardRuleForSplit.spec_2` (calls-aux.txt)
+    pub fn split_with_at_mk_backward_rule_for_split(m: &mut lean_types::monad::MetaM<'_>, info: lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo, res_ty: lean_types::lean::expr::Expr, on_alt: lean_obj::Obj, use_splitter: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Do_SplitInfo_splitWith___at___00Lean_Elab_Tactic_VCGen_mkBackwardRuleForSplit_spec__2"(info, res_ty, on_alt, use_splitter, m..4);
+}

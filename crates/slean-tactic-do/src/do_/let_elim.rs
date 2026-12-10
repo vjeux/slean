@@ -463,9 +463,131 @@ pub fn bvar_uses_single_auto_1() -> lean_types::init::prelude::Syntax {
     BVAR_USES_SINGLE_AUTO_V.get().clone()
 }
 
+/// `BVarUses numBVars` as Lean holds it.
+type LBVarUses = lean_types::lean::elab::tactic::r#do::let_elim::BVarUses;
+/// The `Vector Uses n` of `BVarUses.some` (an array; indexed by bound variables in reverse order).
+type LUsesVector = lean_types::init::data::vector::basic::Vector<lean_types::Boxed<Uses>>;
+
+/// `BVarUses.single n`: one use of the `n`-th bound variable among `numBVars`.
+pub fn bvar_uses_single(num_bvars: &Nat, n: &Nat) -> LBVarUses {
+    use lean_types::BoxedApi;
+    use lean_types::init::data::vector::basic::VectorApi;
+    use lean_types::lean::elab::tactic::r#do::let_elim::BVarUsesApi;
+    // `.ofFn fun i => if i.val = numBVars - 1 - n then .one else .zero` (indexed in reverse order).
+    let k = num_bvars
+        .to_small()
+        .expect("BVarUses.single: numBVars is small");
+    let target = num_bvars.sub(&Nat::small(1)).sub(n);
+    let uses: Vec<lean_types::Boxed<Uses>> = (0..k)
+        .map(|i| {
+            lean_types::Boxed::new(if Nat::small(i) == target {
+                Uses::One
+            } else {
+                Uses::Zero
+            })
+        })
+        .collect();
+    LBVarUses::some(LUsesVector::mk(LArray::from_vec(uses)))
+}
+
+/// `BVarUses.pop`: the last bound variable's uses and the rest.
+pub fn bvar_uses_pop(b: LBVarUses) -> (Uses, LBVarUses) {
+    use lean_types::BoxedApi;
+    use lean_types::init::data::vector::basic::VectorApi;
+    use lean_types::lean::elab::tactic::r#do::let_elim::{BVarUsesApi, BVarUsesView};
+    match b.view() {
+        BVarUsesView::None => (Uses::Zero, LBVarUses::none()),
+        BVarUsesView::Some { uses } => {
+            let arr = uses.to_array().clone();
+            let n = arr.len();
+            let back = arr.iter().last().map(|u| u.get()).unwrap_or(Uses::Zero);
+            let rest: Vec<lean_types::Boxed<Uses>> =
+                arr.iter().take(n.saturating_sub(1)).cloned().collect();
+            (
+                back,
+                LBVarUses::some(LUsesVector::mk(LArray::from_vec(rest))),
+            )
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `BVarUses.add a b`: the pointwise sum (`none` adds nothing).
+pub fn bvar_uses_add(a: LBVarUses, b: LBVarUses) -> LBVarUses {
+    use lean_types::BoxedApi;
+    use lean_types::init::data::vector::basic::VectorApi;
+    use lean_types::lean::elab::tactic::r#do::let_elim::{BVarUsesApi, BVarUsesView};
+    let (ua, ub) = match (a.view(), b.view()) {
+        (BVarUsesView::None, _) => return b,
+        (_, BVarUsesView::None) => return a,
+        (BVarUsesView::Some { uses: ua }, BVarUsesView::Some { uses: ub }) => {
+            (ua.clone(), ub.clone())
+        }
+        _ => unreachable!(),
+    };
+    // `a.zipWith (fun a b => a + b) b`.
+    let sum: Vec<lean_types::Boxed<Uses>> = ua
+        .to_array()
+        .iter()
+        .zip(ub.to_array().iter())
+        .map(|(x, y)| lean_types::Boxed::new(uses_add(x.get(), y.get())))
+        .collect();
+    LBVarUses::some(LUsesVector::mk(LArray::from_vec(sum)))
+}
+
+lean_obj::import! {
+    /// `instAddBVarUses numBVars`'s `add := BVarUses.add` (ported), over `numBVars`.
+    pap fn inst_add_bvar_uses_pap(num_bvars: Nat) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_BVarUses_add___boxed" / 3;
+}
+
+/// `over1Of2 f x`: `(f x.1, x.2)`.
+pub fn over1_of2(
+    f: &lean_obj::Obj,
+    x: Prod<lean_obj::Obj, lean_obj::Obj>,
+) -> Prod<lean_obj::Obj, lean_obj::Obj> {
+    use lean_types::ProdApi;
+    let f = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f.clone());
+    Prod::new(f.apply1(x.fst().clone()), x.snd().clone())
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn bvar_uses_single(num_bvars: Nat, n: Nat) -> super::LBVarUses {
+        super::bvar_uses_single(&num_bvars, &n)
+    }
+
+    pub fn bvar_uses_pop(
+        _num_bvars: &Nat,
+        b: super::LBVarUses,
+    ) -> Prod<lean_types::Boxed<Uses>, super::LBVarUses> {
+        use lean_types::BoxedApi;
+        let (u, rest) = super::bvar_uses_pop(b);
+        Prod::new(lean_types::Boxed::new(u), rest)
+    }
+
+    pub fn bvar_uses_add(
+        _num_bvars: &Nat,
+        a: super::LBVarUses,
+        b: super::LBVarUses,
+    ) -> super::LBVarUses {
+        super::bvar_uses_add(a, b)
+    }
+
+    pub fn inst_add_bvar_uses(num_bvars: Nat) -> lean_types::init::prelude::Add<super::LBVarUses> {
+        use lean_obj::Value;
+        lean_types::init::prelude::Add::from_obj(
+            super::inst_add_bvar_uses_pap(num_bvars).into_obj(),
+        )
+    }
+
+    pub fn over1_of2(
+        f: lean_obj::Obj,
+        x: Prod<lean_obj::Obj, lean_obj::Obj>,
+    ) -> Prod<lean_obj::Obj, lean_obj::Obj> {
+        super::over1_of2(&f, x)
+    }
 
     /// `FVarUses.add a b` on Lean's map.
     pub fn fvar_uses_add(a: &super::LeanFVarUses, b: super::LeanFVarUses) -> super::LeanFVarUses {

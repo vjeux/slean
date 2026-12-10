@@ -208,3 +208,62 @@ impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, lean_obj
         <expr_kinds::Expr as HashEq>::lean_beq(a.fst().obj(), b.fst().obj()) && a.snd() == b.snd()
     }
 }
+
+/// `ExprPtr × Nat` (vcgen's `latticeBackwardRuleCache`/`frameBackwardRuleCache` keys):
+/// `instHashableProd` (`mixHash (hash a) (hash b)`) over `ExprPtr`'s address hash and `Hashable Nat`,
+/// and the derived `BEq` (pointer equality, then `Nat` equality).
+impl HashEq
+    for crate::containers::kinds::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>
+{
+    fn lean_hash(o: &Obj) -> u64 {
+        let p =
+            crate::Prod::<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>::cast_ref(o);
+        mix_hash(
+            <crate::lean::meta::sym::expr_ptr::kinds::ExprPtr as HashEq>::lean_hash(p.fst().obj()),
+            nat_low_bits(p.snd()),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        let a =
+            crate::Prod::<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>::cast_ref(a);
+        let b =
+            crate::Prod::<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>::cast_ref(b);
+        a.fst().obj().ptr_eq(b.fst().obj()) && a.snd() == b.snd()
+    }
+}
+
+/// `Name × ExprPtr × Nat` (vcgen's `specBackwardRuleCache`/`splitBackwardRuleCache` keys):
+/// `instHashableProd` over `Name.hash` and the `ExprPtr × Nat` hash, and the derived `BEq`.
+impl HashEq
+    for crate::containers::kinds::Prod<
+        crate::init::prelude::Name,
+        crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
+    >
+{
+    fn lean_hash(o: &Obj) -> u64 {
+        type P = crate::Prod<
+            crate::init::prelude::Name,
+            crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
+        >;
+        let p = P::cast_ref(o);
+        mix_hash(
+            <prelude_kinds::Name as HashEq>::lean_hash(p.fst().obj()),
+            <crate::containers::kinds::Prod<
+                crate::lean::meta::sym::expr_ptr::ExprPtr,
+                lean_obj::Nat,
+            > as HashEq>::lean_hash(p.snd().obj()),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        type P = crate::Prod<
+            crate::init::prelude::Name,
+            crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
+        >;
+        let (a, b) = (P::cast_ref(a), P::cast_ref(b));
+        <prelude_kinds::Name as HashEq>::lean_beq(a.fst().obj(), b.fst().obj())
+            && <crate::containers::kinds::Prod<
+                crate::lean::meta::sym::expr_ptr::ExprPtr,
+                lean_obj::Nat,
+            > as HashEq>::lean_beq(a.snd().obj(), b.snd().obj())
+    }
+}

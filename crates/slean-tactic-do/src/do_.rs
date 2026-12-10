@@ -6,4 +6,5 @@ pub mod contract;
 pub mod let_elim;
 pub mod proof_mode;
 pub mod spec;
+pub mod syntax;
 pub mod vc_gen;

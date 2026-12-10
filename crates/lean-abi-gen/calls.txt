@@ -394,6 +394,7 @@ Lean.Elab.Tactic.VCGen.LatticeOp
 Lean.Elab.Tactic.VCGen.RuleConstruction
 Lean.Elab.Tactic.VCGen.RuleCache
 Lean.Elab.Tactic.VCGen.FrameProc
+Lean.Elab.Tactic.VCGen.FrameProcAttr
 Lean.Elab.Tactic.VCGen.Solve
 Lean.Elab.Tactic.VCGen.Driver
 Lean.Elab.Tactic.VCGen.Frontend

@@ -740,7 +740,7 @@ pub fn mk_context(
                         Some(e) => {
                             let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
                             if let Some(thm) = crate::do_::attr::mk_spec_theorem_from_local(m.inner_mut(), &fvar_id, &default_prio)? {
-                                st = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_erase_(st, thm.proof().clone());
+                                st = crate::do_::attr::spec_theorems_erase(st, thm.proof().clone());
                                 erased = true;
                             }
                         }
@@ -752,7 +752,7 @@ pub fn mk_context(
                             ) {
                                 Ok(decl_name) => {
                                     for proof in crate::do_::attr::spec_erase_proofs(m.inner_mut(), &decl_name)? {
-                                        st = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_erase_(st, proof);
+                                        st = crate::do_::attr::spec_theorems_erase(st, proof);
                                         erased = true;
                                     }
                                 }
@@ -827,10 +827,7 @@ pub fn mk_context(
                         )?;
                     match r.get().cloned() {
                         Some(thm) => {
-                            spec_thms =
-                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
-                                    spec_thms, thm,
-                                )
+                            spec_thms = crate::do_::attr::spec_theorems_insert(spec_thms, thm)
                         }
                         None => simp_stuff.push(a.clone()),
                     }
@@ -852,10 +849,7 @@ pub fn mk_context(
                         )?;
                     match r.get().cloned() {
                         Some(thm) => {
-                            spec_thms =
-                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
-                                    spec_thms, thm,
-                                )
+                            spec_thms = crate::do_::attr::spec_theorems_insert(spec_thms, thm)
                         }
                         None => simp_stuff.push(a.clone()),
                     }
@@ -884,10 +878,7 @@ pub fn mk_context(
                             &explicit_prio,
                         )? {
                             Some(thm) => {
-                                spec_thms =
-                                    lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
-                                        spec_thms, thm,
-                                    )
+                                spec_thms = crate::do_::attr::spec_theorems_insert(spec_thms, thm)
                             }
                             None => {
                                 let id = m.inner_mut().mk_fresh_id();
@@ -948,7 +939,7 @@ pub fn mk_context(
         let fvars = slean_tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
         let star_prio = crate::do_::attr::star_spec_prio();
         for fvar in fvars.iter() {
-            if lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased(
+            if crate::do_::attr::spec_theorems_is_erased(
                 &spec_thms,
                 &VCGenSpecAttrSpecProof::local(fvar.clone()),
             ) {
@@ -963,9 +954,7 @@ pub fn mk_context(
                 |_m, _e| Ok(lean_types::Option::none()),
             )?;
             if let Some(thm) = r.get().cloned() {
-                spec_thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
-                    spec_thms, thm,
-                );
+                spec_thms = crate::do_::attr::spec_theorems_insert(spec_thms, thm);
             }
         }
     }
