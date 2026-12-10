@@ -267,21 +267,21 @@ _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = c
 Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
 # Lean.Compiler.LCNF.ExplicitBoxing:
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = compiler::lcnf::explicit_boxing::mk_boxed_version_entry
-# pending (batch 3, off until its landing gate): Lean.Compiler.LCNF.addBoxedVersions = compiler::lcnf::explicit_boxing::add_boxed_versions
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing = compiler::lcnf::explicit_boxing::types_eqv_for_boxing
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = compiler::lcnf::explicit_boxing::run_entry
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = compiler::lcnf::explicit_boxing::mk_boxed_version_entry
+Lean.Compiler.LCNF.addBoxedVersions = compiler::lcnf::explicit_boxing::add_boxed_versions
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing = compiler::lcnf::explicit_boxing::types_eqv_for_boxing
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = compiler::lcnf::explicit_boxing::run_entry
 # Lean.Compiler.LCNF.CoalesceRC:
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = compiler::lcnf::coalesce_rc::code_coalesce_rc_entry
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = compiler::lcnf::coalesce_rc::decl_coalesce_rc
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = compiler::lcnf::coalesce_rc::code_coalesce_rc_entry
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = compiler::lcnf::coalesce_rc::decl_coalesce_rc
 # Lean.Compiler.LCNF.PropagateBorrow:
-# pending (batch 3, off until its landing gate): Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry
-# draft (batch 3, off until its landing gate; its glue does not type-check yet, spec 016 FR27: the IR passes the map owned; the function takes it by reference): Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness
+Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry
+Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness
 # Lean.Compiler.LCNF.ResetReuse:
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = compiler::lcnf::reset_reuse::decl_insert_reset_reuse
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = compiler::lcnf::reset_reuse::decl_insert_reset_reuse
 # Lean.Compiler.LCNF.ExpandResetReuse:
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = compiler::lcnf::expand_reset_reuse::decl_expand_reset_reuse
+_private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = compiler::lcnf::expand_reset_reuse::decl_expand_reset_reuse
 # Lean.Compiler.LCNF.InferBorrow:
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
-# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
