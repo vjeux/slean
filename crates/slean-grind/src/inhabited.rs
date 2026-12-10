@@ -154,3 +154,58 @@ pub fn parent_set() -> lean_types::lean::meta::tactic::grind::types::ParentSet {
         List::<Expr>::nil().into_obj(),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Order/Types.lean
+// ---------------------------------------------------------------------------------------------
+
+use lean_types::lean::meta::tactic::grind::order::types as ot;
+
+fn weight_default() -> ot::Weight {
+    use ot::WeightApi;
+    ot::Weight::mk(lean_obj::Int::from_i64(0), false)
+}
+
+fn order_cnstr_nat_default() -> ot::Cnstr<Nat> {
+    use ot::CnstrApi;
+    ot::Cnstr::<Nat>::mk(
+        ot::CnstrKind::Le,
+        Nat::small(0),
+        Nat::small(0),
+        lean_obj::Int::from_i64(0),
+        expr_default(),
+        LOption::none(),
+    )
+}
+
+defaults! {
+    /// `Order.instInhabitedWeight.default`: `{ k := 0, strict := false }`.
+    order_weight: ot::Weight = weight_default();
+    /// `Order.instInhabitedProofInfo.default`.
+    order_proof_info: ot::ProofInfo = {
+        use ot::ProofInfoApi;
+        ot::ProofInfo::mk(Nat::small(0), weight_default(), expr_default())
+    };
+    /// `Order.instInhabitedTermMapEntry.default`.
+    order_term_map_entry: ot::TermMapEntry = {
+        use ot::TermMapEntryApi;
+        ot::TermMapEntry::mk(expr_default(), expr_default(), expr_default())
+    };
+    /// `Order.instInhabitedToPropagate.default`: `.eqTrue` over `default`s.
+    order_to_propagate: ot::ToPropagate = {
+        use ot::ToPropagateApi;
+        ot::ToPropagate::eq_true(
+            order_cnstr_nat_default(),
+            expr_default(),
+            Nat::small(0),
+            Nat::small(0),
+            weight_default(),
+            weight_default(),
+        )
+    };
+    /// `Order.instInhabitedState.default`.
+    order_state: ot::State = {
+        use ot::StateApi;
+        ot::State::mk(LArray::from_vec(Vec::new()), phashmap(), phashmap(), phashmap(), phashmap())
+    };
+}

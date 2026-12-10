@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f45eff5bfc39623b
+//! ports.txt fingerprint: 321caa66546653e0
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9169,6 +9169,16 @@ lean_obj::export! {
     pending lean_meta_tactic_grind_order_types_pending;
     global l_Lean_Meta_Grind_Order_instInhabitedStruct_default = crate::order::order_m::inst_inhabited_struct_default;
     global l_Lean_Meta_Grind_Order_instInhabitedStruct = crate::order::order_m::inst_inhabited_struct_default;
+    global l_Lean_Meta_Grind_Order_instInhabitedWeight_default = crate::inhabited::order_weight;
+    global l_Lean_Meta_Grind_Order_instInhabitedWeight = crate::inhabited::order_weight;
+    global l_Lean_Meta_Grind_Order_instInhabitedProofInfo_default = crate::inhabited::order_proof_info;
+    global l_Lean_Meta_Grind_Order_instInhabitedProofInfo = crate::inhabited::order_proof_info;
+    global l_Lean_Meta_Grind_Order_instInhabitedTermMapEntry_default = crate::inhabited::order_term_map_entry;
+    global l_Lean_Meta_Grind_Order_instInhabitedTermMapEntry = crate::inhabited::order_term_map_entry;
+    global l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default = crate::inhabited::order_to_propagate;
+    global l_Lean_Meta_Grind_Order_instInhabitedToPropagate = crate::inhabited::order_to_propagate;
+    global l_Lean_Meta_Grind_Order_instInhabitedState_default = crate::inhabited::order_state;
+    global l_Lean_Meta_Grind_Order_instInhabitedState = crate::inhabited::order_state;
 }
 
 lean_obj::export! {
