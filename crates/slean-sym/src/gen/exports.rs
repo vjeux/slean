@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0943a7bfd268b930
+//! ports.txt fingerprint: f7f45b55f9646c9f
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5963,6 +5963,11 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_CongrInfo_toMessageData(x0: lean_types::lean::meta::sym::sym_m::CongrInfo) -> lean_types::lean::message::MessageData;
     }
     global l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_instToMessageDataCongrInfo = crate::simp::congr_info::inst_to_message_data_congr_info;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_discrtree_pending;
+    global l___private_Lean_Meta_Sym_Simp_DiscrTree_0__Lean_Meta_Sym_initCapacity = crate::simp::discr_tree::init_capacity;
 }
 
 lean_obj::export! {

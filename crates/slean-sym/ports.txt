@@ -822,3 +822,5 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # Batch T (kernel-perf): Sym.Simp.Variant and Sym.DSimp.Variant.
 # pending: Lean.Meta.Sym.Simp.getSymSimpVariant? = simp::variant::get_sym_simp_variant_q
 # pending: Lean.Meta.Sym.DSimp.getSymDSimpVariant? = d_simp::variant::get_sym_d_simp_variant_q
+# Batch T (kernel-perf): Sym.Simp.DiscrTree's initCapacity.
+# pending: _private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity = simp::discr_tree::init_capacity
