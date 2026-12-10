@@ -23,6 +23,7 @@ mod lean_build;
 mod lean_patches;
 mod lean_scan;
 mod lint_exceptions;
+mod merge_queue;
 mod nightly;
 mod oracle;
 mod perf;
@@ -70,6 +71,7 @@ fn usage() -> String {
         prepush::USAGE,
         ra::USAGE,
         push::USAGE,
+        merge_queue::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -131,6 +133,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
+        Some("merge-queue") => merge_queue::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),

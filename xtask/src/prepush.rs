@@ -6,7 +6,8 @@
 use crate::util::{Args, repo_root};
 use std::process::Command;
 
-pub const USAGE: &str = "  pre-push [--tests] [--no-fetch] [--retry-incoming OLD..NEW]
+pub const USAGE: &str =
+    "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
@@ -17,7 +18,8 @@ pub const USAGE: &str = "  pre-push [--tests] [--no-fetch] [--retry-incoming OLD
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
       gen-check only reruns the generators both sides touch, `cargo check` replaces the build,
-      and no tests.
+      and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
+      queue's check of a batch; CI builds what lands).
 ";
 
 fn git(args: &[&str]) -> Result<String, String> {
@@ -269,7 +271,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
-    if incoming.is_some() {
+    if incoming.is_some() || args.has("check-only") {
         cargo(&["check", "--workspace", "--all-targets"])?;
     } else {
         cargo(&["build", "--workspace", "--all-targets"])?;

@@ -8,18 +8,18 @@ use crate::util::repo_root;
 use std::path::Path;
 use std::process::Command;
 
-pub const USAGE: &str = "  push [--tries N] [--tests]
-      The only way to push to main (spec 004 FR13): rebase on origin/main, `cargo xtask pre-push`
-      (--tests: with tests), push HEAD to main, fetch, and confirm the commit is on origin/main
-      (`git merge-base --is-ancestor HEAD origin/main`); a rejection (main moved) rebases and
-      retries, up to N times (default 6), rerunning only what the incoming commits can affect
-      (`pre-push --retry-incoming`: fmt, the incremental build, spec-check, unsafe-report and the
-      generators both sides touch). The full pre-push runs first without any lock; then the
-      push takes the remote branch push-lock for the final step only (rebase, those fast checks,
-      push, confirm; a minute or two), so pushers take turns without queueing behind each
-      other's full checks. The lock has
-      a 5-minute lease renewed every minute, is released on exit or a signal, and SLEAN_PUSH_HOLDER names the
-      holder. Exits non-zero unless the commit landed.
+pub const USAGE: &str = "  push [--tries N] [--tests] [--wait] [--status] [--no-queue]
+      The only way to push to main (spec 004 FR13): rebase on origin/main and `cargo xtask
+      pre-push` (--tests: with tests). With SLEAN_PUSH_HOLDER set and a merge-queue merger alive
+      (refs/heads/queue-merger renewed in the last 3 minutes), the checked commits are queued as
+      refs/heads/queue/<holder>/<ms> and the command returns: the merger rebases every queued
+      push onto main, checks the batch once and lands it, or rejects a push that conflicts or
+      fails the check. Every push first prints (and clears) the outcomes of the holder's earlier
+      queued pushes; --status prints them only; --wait waits for this push's outcome. Without a
+      merger (or with --no-queue) the push takes the remote branch push-lock for the final step
+      (rebase, the checks the incoming commits can affect, push, confirm; a rejection rebases and
+      retries up to N times, default 6); the lock has a 5-minute lease renewed every minute and
+      is released on exit or a signal. Exits non-zero unless the commit landed or was queued.
 ";
 
 /// What one push attempt came to.
@@ -53,7 +53,7 @@ pub fn classify(push_output: &str, on_main: bool) -> Attempt {
     }
 }
 
-fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
     let o = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -67,7 +67,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
 
 /// The `-c` options that authenticate a push with the GitHub CLI's token, when `gh` has one
 /// (otherwise git's own credentials are used).
-fn auth_options() -> Vec<String> {
+pub(crate) fn auth_options() -> Vec<String> {
     let Ok(o) = Command::new("gh").args(["auth", "token"]).output() else {
         return vec![];
     };
@@ -149,7 +149,7 @@ pub fn push_log_message(holder: &str, waited: f64, held: f64, head: &str) -> Str
 
 /// Appends a landed push's wait and hold to [`PUSH_LOG_REF`] (spec 004 FR13), after the lock is
 /// released; best effort: a race with another pusher's record retries, a failure is reported.
-fn log_push_remote(
+pub(crate) fn log_push_remote(
     dir: &Path,
     remote: &str,
     auth: &[String],
@@ -241,10 +241,21 @@ pub fn generated_only<'a>(
 }
 
 fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
-    let (mut ok, mut out) = git(dir, &["pull", "--rebase", remote, "main"])?;
-    // A conflict confined to generated files takes main's side, reruns their generators over
-    // the merged inputs (fmt included) and continues (spec 004 FR13); gen-check still checks
-    // the result before the push.
+    rebase_with(dir, &["pull", "--rebase", remote, "main"]).map_err(|out| {
+        format!("push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}")
+    })?;
+    Ok(git(dir, &["rev-parse", &format!("{remote}/main")])?
+        .1
+        .trim()
+        .to_string())
+}
+
+/// Runs the rebase `start` (`git pull --rebase …`, `git rebase <upstream>`) in `dir`. A conflict
+/// confined to generated files takes the upstream's side, reruns their generators over the merged
+/// inputs (fmt included) and continues (spec 004 FR13); the checks still run on the result.
+/// Another conflict aborts the rebase: `Err` with git's output.
+pub fn rebase_with(dir: &Path, start: &[&str]) -> Result<(), String> {
+    let (mut ok, mut out) = git(dir, start)?;
     let mut rounds = 0;
     while !ok && rounds < 100 {
         rounds += 1;
@@ -316,14 +327,9 @@ fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
     }
     if !ok {
         let _ = git(dir, &["rebase", "--abort"]);
-        return Err(format!(
-            "push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}"
-        ));
+        return Err(out);
     }
-    Ok(git(dir, &["rev-parse", &format!("{remote}/main")])?
-        .1
-        .trim()
-        .to_string())
+    Ok(())
 }
 
 /// Pushes HEAD of the repository at `dir` to `remote`'s main until it lands or `tries` run out.
@@ -474,6 +480,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     let auth = auth_options();
+    // The merge queue (spec 004 FR13): the outcomes of this holder's earlier queued pushes
+    // first; then, when a merger is alive, the checked commits are queued instead of pushed
+    // under the lock.
+    let holder = std::env::var("SLEAN_PUSH_HOLDER").ok();
+    if let Some(h) = &holder {
+        let rejected = crate::merge_queue::report_outcomes(&root, "origin", &auth, h);
+        if args.iter().any(|a| a == "--status") {
+            return if rejected == 0 {
+                Ok(())
+            } else {
+                Err(format!("push: {rejected} queued push(es) rejected"))
+            };
+        }
+    }
+    let queue = !args.iter().any(|a| a == "--no-queue")
+        && holder.is_some()
+        && crate::merge_queue::merger_alive(&root, "origin", &auth);
+    if let (true, Some(h)) = (queue, &holder) {
+        let base = rebase(&root, "origin")?;
+        check(None)?;
+        let seq = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        let name = crate::merge_queue::queue_ref(h, seq);
+        let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+        let refspec = format!("HEAD:{name}");
+        a.extend(["push", "-q", "origin", &refspec]);
+        git_out(&root, &a)?;
+        println!(
+            "push: queued as {name} (checked on origin/main {}); the merge queue checks the batch and lands it, and your next `cargo xtask push` (or `--status`) reports the outcome",
+            &base[..12.min(base.len())]
+        );
+        if args.iter().any(|a| a == "--wait") {
+            return wait_queued(&root, &auth, h, seq);
+        }
+        return Ok(());
+    }
     let head = push_until_landed(&root, "origin", tries, &auth, &check)?;
     println!("push: {head} is on origin/main");
     // After the lock is released: the shared record of every push's wait and hold.
@@ -481,6 +524,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         log_push_remote(&root, "origin", &auth, &holder, waited, held, &head);
     }
     Ok(())
+}
+
+/// `--wait`: until the merge queue landed or rejected `holder`'s push `seq` (checked every 15 s,
+/// for at most two hours).
+fn wait_queued(root: &Path, auth: &[String], holder: &str, seq: u64) -> Result<(), String> {
+    let h = crate::merge_queue::sanitize(holder);
+    for _ in 0..480 {
+        std::thread::sleep(std::time::Duration::from_secs(15));
+        let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+        let landed = format!("{}{h}/{seq}", crate::merge_queue::LANDED_PREFIX);
+        let rejected = format!("{}{h}/{seq}", crate::merge_queue::REJECTED_PREFIX);
+        a.extend(["ls-remote", "origin", &landed, &rejected]);
+        let out = git_out(root, &a).unwrap_or_default();
+        if out.trim().is_empty() {
+            continue;
+        }
+        let n = crate::merge_queue::report_outcomes(root, "origin", auth, holder);
+        return if n == 0 {
+            Ok(())
+        } else {
+            Err("push: the merge queue rejected the push".into())
+        };
+    }
+    Err("push: still queued after two hours".into())
 }
 
 #[cfg(test)]
@@ -737,9 +804,9 @@ pub const LOCK_LEASE_SECS: u64 = 5 * 60;
 /// How often a holder renews its lease.
 pub const LOCK_RENEW_SECS: u64 = 60;
 /// Git's empty tree, which every repository has.
-const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+pub(crate) const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
     let o = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -861,7 +928,7 @@ pub fn release(dir: &Path, remote: &str, auth: &[String], ours: &str) {
     let _ = git_out(dir, &a);
 }
 
-fn unix_now() -> u64 {
+pub(crate) fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())

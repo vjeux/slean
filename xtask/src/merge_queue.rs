@@ -1,0 +1,553 @@
+//! `cargo xtask merge-queue`: the batching merge queue's merger (spec 004 FR13). Pushers queue
+//! their checked commits under `refs/heads/queue/<holder>/<seq>` (`cargo xtask push`, which falls
+//! back to the push lock when no merger is alive); the merger rebases every queued push onto main
+//! in order, checks the batch once (`pre-push --check-only`: fmt, gen-check, `cargo check`,
+//! spec-check, unsafe-report), and lands it under the push lock (pushers on the lock keep
+//! working). A push that conflicts by hand (not just in generated files) is rejected at once; a
+//! failing batch is bisected by prefix and only its culprit is rejected. Outcomes are refs the
+//! pusher's next `cargo xtask push` prints and deletes: `landed/<holder>/<seq>` (the commit on
+//! main) and `rejected/<holder>/<seq>` (an empty commit over the push, its message the reason).
+//! The merger proves it is alive by renewing `refs/heads/queue-merger` every minute.
+
+use crate::push::{
+    EMPTY_TREE, acquire, auth_options, git_out, log_push_remote, rebase_with, release, unix_now,
+};
+use std::path::Path;
+
+pub const QUEUE_PREFIX: &str = "refs/heads/queue/";
+pub const LANDED_PREFIX: &str = "refs/heads/landed/";
+pub const REJECTED_PREFIX: &str = "refs/heads/rejected/";
+/// The merger's heartbeat: an empty commit "queue-merger: alive at <unix>", renewed every minute.
+pub const HEARTBEAT_REF: &str = "refs/heads/queue-merger";
+/// A heartbeat older than this means no merger runs: pushes take the push lock instead.
+pub const HEARTBEAT_STALE_SECS: u64 = 180;
+
+pub const USAGE: &str = "  merge-queue [--once] [--remote NAME]
+      The merge queue's merger (spec 004 FR13): every queued push (refs/heads/queue/<holder>/<seq>,
+      oldest first) rebased onto main, the batch checked once (pre-push --check-only), landed
+      under the push lock; a push that conflicts by hand is rejected, a failing batch bisected to
+      reject only its culprit. Runs until stopped (renewing refs/heads/queue-merger every minute);
+      --once merges what is queued and exits.
+";
+
+/// A queued push.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub refname: String,
+    pub holder: String,
+    pub seq: u64,
+    pub commit: String,
+}
+
+/// A holder's name as a ref component.
+pub fn sanitize(holder: &str) -> String {
+    let s: String = holder
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    if s.is_empty() { "anonymous".into() } else { s }
+}
+
+/// The ref `holder`'s push number `seq` is queued under.
+pub fn queue_ref(holder: &str, seq: u64) -> String {
+    format!("{QUEUE_PREFIX}{}/{seq}", sanitize(holder))
+}
+
+/// The refs `git ls-remote` lists under `prefix` (`<prefix><holder>/<seq>`), oldest first.
+pub fn parse_refs(ls_remote: &str, prefix: &str) -> Vec<Entry> {
+    let mut v: Vec<Entry> = ls_remote
+        .lines()
+        .filter_map(|l| {
+            let (sha, name) = l.split_once('\t')?;
+            let rest = name.strip_prefix(prefix)?;
+            let (holder, seq) = rest.rsplit_once('/')?;
+            Some(Entry {
+                refname: name.to_string(),
+                holder: holder.to_string(),
+                seq: seq.parse().ok()?,
+                commit: sha.to_string(),
+            })
+        })
+        .collect();
+    v.sort_by(|a, b| (a.seq, &a.holder).cmp(&(b.seq, &b.holder)));
+    v
+}
+
+fn ls_remote(dir: &Path, remote: &str, auth: &[String], pattern: &str) -> Result<String, String> {
+    let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    a.extend(["ls-remote", remote, pattern]);
+    git_out(dir, &a)
+}
+
+fn push_refs(dir: &Path, remote: &str, auth: &[String], refspecs: &[String]) -> Result<(), String> {
+    if refspecs.is_empty() {
+        return Ok(());
+    }
+    let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    a.extend(["push", "-q", remote]);
+    a.extend(refspecs.iter().map(String::as_str));
+    git_out(dir, &a).map(|_| ())
+}
+
+/// The last lines of a long output, for a rejection message.
+fn tail(s: &str, n: usize) -> String {
+    let lines: Vec<&str> = s.lines().collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
+}
+
+/// Whether a merger renewed its heartbeat in the last [`HEARTBEAT_STALE_SECS`].
+pub fn merger_alive(dir: &Path, remote: &str, auth: &[String]) -> bool {
+    let Ok(out) = ls_remote(dir, remote, auth, HEARTBEAT_REF) else {
+        return false;
+    };
+    let Some(sha) = out.split_whitespace().next() else {
+        return false;
+    };
+    let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    f.extend(["fetch", "-q", remote, HEARTBEAT_REF]);
+    if git_out(dir, &f).is_err() {
+        return false;
+    }
+    let msg = git_out(dir, &["log", "-1", "--format=%s", sha]).unwrap_or_default();
+    heartbeat_fresh(&msg, unix_now())
+}
+
+/// Whether a heartbeat message ("queue-merger: alive at <unix>") is fresh at `now`.
+pub fn heartbeat_fresh(msg: &str, now: u64) -> bool {
+    msg.trim()
+        .strip_prefix("queue-merger: alive at ")
+        .and_then(|t| t.parse::<u64>().ok())
+        .is_some_and(|t| now.saturating_sub(t) < HEARTBEAT_STALE_SECS)
+}
+
+fn beat(dir: &Path, remote: &str, auth: &[String]) {
+    let msg = format!("queue-merger: alive at {}", unix_now());
+    if let Ok(c) = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg]) {
+        let _ = push_refs(dir, remote, auth, &[format!("+{c}:{HEARTBEAT_REF}")]);
+    }
+}
+
+/// The batch rebased onto `base`: its head, the applied pushes with the commit each ends at, and
+/// the pushes rejected for a conflict to resolve by hand.
+struct Applied {
+    head: String,
+    applied: Vec<(Entry, String)>,
+    rejected: Vec<(Entry, String)>,
+}
+
+fn apply(dir: &Path, base: &str, entries: &[Entry]) -> Result<Applied, String> {
+    let mut head = base.to_string();
+    let mut applied = vec![];
+    let mut rejected = vec![];
+    for e in entries {
+        git_out(dir, &["checkout", "-q", "--detach", &e.commit])?;
+        match rebase_with(dir, &["rebase", &head]) {
+            Ok(()) => {
+                head = git_out(dir, &["rev-parse", "HEAD"])?.trim().to_string();
+                applied.push((e.clone(), head.clone()));
+            }
+            Err(out) => rejected.push((
+                e.clone(),
+                format!(
+                    "conflicts with main or an earlier queued push (rebase on main and push again):\n{}",
+                    tail(&out, 15)
+                ),
+            )),
+        }
+    }
+    git_out(dir, &["checkout", "-q", "--detach", &head])?;
+    Ok(Applied {
+        head,
+        applied,
+        rejected,
+    })
+}
+
+/// What a merge round did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Round {
+    /// Nothing queued.
+    Idle,
+    /// Main moved under the batch (a push through the lock): merge again.
+    Moved,
+    /// Landed (as this main commit) these pushes, and rejected those.
+    Done {
+        landed: Vec<(String, String)>,
+        rejected: Vec<String>,
+    },
+}
+
+/// One round: the queued pushes rebased onto `remote`'s main, checked (`check` runs in `dir` on
+/// the checked-out batch), bisected on failure, landed, and their outcomes recorded.
+pub fn round(
+    dir: &Path,
+    remote: &str,
+    auth: &[String],
+    check: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<Round, String> {
+    let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    f.extend(["fetch", "-q", remote, "main"]);
+    git_out(dir, &f)?;
+    let base = git_out(dir, &["rev-parse", &format!("{remote}/main")])?
+        .trim()
+        .to_string();
+    let mut queued = parse_refs(
+        &ls_remote(dir, remote, auth, &format!("{QUEUE_PREFIX}*"))?,
+        QUEUE_PREFIX,
+    );
+    if queued.is_empty() {
+        return Ok(Round::Idle);
+    }
+    // The queued commits, by their refs.
+    let mut f: Vec<String> = auth.to_vec();
+    f.extend(["fetch".into(), "-q".into(), remote.into()]);
+    f.extend(queued.iter().map(|e| e.refname.clone()));
+    git_out(dir, &f.iter().map(String::as_str).collect::<Vec<_>>())?;
+    let mut rejected: Vec<(Entry, String)> = vec![];
+    let batch = loop {
+        let mut a = apply(dir, &base, &queued)?;
+        rejected.extend(std::mem::take(&mut a.rejected));
+        if a.applied.is_empty() {
+            break a;
+        }
+        match check(dir) {
+            Ok(()) => break a,
+            Err(why) => {
+                // The shortest failing prefix's last push is the culprit (a single push needs no
+                // search).
+                let pushes: Vec<Entry> = a.applied.iter().map(|(e, _)| e.clone()).collect();
+                let (mut lo, mut hi) = (1, pushes.len());
+                let mut why_hi = why;
+                while lo < hi {
+                    let mid = (lo + hi) / 2;
+                    apply(dir, &base, &pushes[..mid])?;
+                    match check(dir) {
+                        Ok(()) => lo = mid + 1,
+                        Err(w) => {
+                            hi = mid;
+                            why_hi = w;
+                        }
+                    }
+                }
+                let culprit = pushes[hi - 1].clone();
+                eprintln!(
+                    "merge-queue: {} fails the batch's check: rejected",
+                    culprit.refname
+                );
+                rejected.push((
+                    culprit.clone(),
+                    format!("fails the check:\n{}", tail(&why_hi, 25)),
+                ));
+                queued = pushes.into_iter().filter(|e| e != &culprit).collect();
+                if queued.is_empty() {
+                    break Applied {
+                        head: base.clone(),
+                        applied: vec![],
+                        rejected: vec![],
+                    };
+                }
+            }
+        }
+    };
+    let mut landed = vec![];
+    if !batch.applied.is_empty() {
+        let lock = acquire(dir, remote, auth, "merge-queue", 45 * 60)?;
+        let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+        f.extend(["fetch", "-q", remote, "main"]);
+        let moved = git_out(dir, &f).is_err()
+            || git_out(dir, &["rev-parse", &format!("{remote}/main")])?.trim() != base;
+        if moved {
+            release(dir, remote, auth, &lock);
+            return Ok(Round::Moved);
+        }
+        let pushed = push_refs(
+            dir,
+            remote,
+            auth,
+            &[format!("{}:refs/heads/main", batch.head)],
+        );
+        release(dir, remote, auth, &lock);
+        if pushed.is_err() {
+            return Ok(Round::Moved);
+        }
+        for (e, at) in &batch.applied {
+            landed.push((e.refname.clone(), at.clone()));
+        }
+    }
+    // Outcomes: landed/<holder>/<seq> at the push's last commit on main, rejected/<holder>/<seq>
+    // over the push with the reason; then the queue refs go.
+    let mut refspecs: Vec<String> = vec![];
+    for (e, at) in &batch.applied {
+        let name = e.refname.replacen(QUEUE_PREFIX, LANDED_PREFIX, 1);
+        refspecs.push(format!("+{at}:{name}"));
+        refspecs.push(format!(":{}", e.refname));
+    }
+    for (e, why) in &rejected {
+        let msg = format!("rejected: {} {why}", e.refname);
+        let c = git_out(
+            dir,
+            &["commit-tree", EMPTY_TREE, "-p", &e.commit, "-m", &msg],
+        )?;
+        let name = e.refname.replacen(QUEUE_PREFIX, REJECTED_PREFIX, 1);
+        refspecs.push(format!("+{}:{name}", c.trim()));
+        refspecs.push(format!(":{}", e.refname));
+    }
+    push_refs(dir, remote, auth, &refspecs)?;
+    for (e, at) in &batch.applied {
+        log_push_remote(
+            dir,
+            remote,
+            auth,
+            &format!(
+                "merge-queue ({}, batch of {})",
+                e.holder,
+                batch.applied.len()
+            ),
+            0.0,
+            0.0,
+            &at[..12.min(at.len())],
+        );
+    }
+    Ok(Round::Done {
+        landed,
+        rejected: rejected.into_iter().map(|(e, _)| e.refname).collect(),
+    })
+}
+
+/// The check of a batch: `cargo xtask pre-push --no-fetch --check-only` on the checked-out tree.
+fn pre_push_check(dir: &Path) -> Result<(), String> {
+    let o = std::process::Command::new("cargo")
+        .args(["xtask", "pre-push", "--no-fetch", "--check-only"])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
+    if o.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ))
+    }
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let once = args.iter().any(|a| a == "--once");
+    let remote = args
+        .iter()
+        .position(|a| a == "--remote")
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+        .unwrap_or_else(|| "origin".into());
+    let dir = crate::util::repo_root();
+    let auth = auth_options();
+    let mut last_beat = 0;
+    loop {
+        if unix_now().saturating_sub(last_beat) >= 60 {
+            beat(&dir, &remote, &auth);
+            last_beat = unix_now();
+        }
+        match round(&dir, &remote, &auth, &pre_push_check) {
+            Ok(Round::Idle) => {
+                if once {
+                    return Ok(());
+                }
+                std::thread::sleep(std::time::Duration::from_secs(10));
+            }
+            Ok(Round::Moved) => eprintln!("merge-queue: main moved under the batch; merging again"),
+            Ok(Round::Done { landed, rejected }) => {
+                for (r, at) in &landed {
+                    println!("merge-queue: {r} landed as {}", &at[..12.min(at.len())]);
+                }
+                for r in &rejected {
+                    println!("merge-queue: {r} rejected");
+                }
+            }
+            Err(e) => {
+                eprintln!("merge-queue: {e}");
+                if once {
+                    return Err(e);
+                }
+                std::thread::sleep(std::time::Duration::from_secs(30));
+            }
+        }
+    }
+}
+
+/// The landed and rejected outcomes of `holder`'s queued pushes, printed and deleted; the
+/// rejections' count.
+pub fn report_outcomes(dir: &Path, remote: &str, auth: &[String], holder: &str) -> usize {
+    let holder = sanitize(holder);
+    let mut rejected = 0;
+    let mut delete: Vec<String> = vec![];
+    for (prefix, landed) in [(LANDED_PREFIX, true), (REJECTED_PREFIX, false)] {
+        let Ok(out) = ls_remote(dir, remote, auth, &format!("{prefix}{holder}/*")) else {
+            continue;
+        };
+        for e in parse_refs(&out, prefix) {
+            if landed {
+                println!(
+                    "push: queue/{holder}/{} landed: {} is on {remote}/main",
+                    e.seq,
+                    &e.commit[..12.min(e.commit.len())]
+                );
+            } else {
+                let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+                f.extend(["fetch", "-q", remote, &e.refname]);
+                let _ = git_out(dir, &f);
+                let msg =
+                    git_out(dir, &["log", "-1", "--format=%B", &e.commit]).unwrap_or_default();
+                println!(
+                    "push: queue/{holder}/{} was REJECTED by the merge queue: {msg}",
+                    e.seq
+                );
+                rejected += 1;
+            }
+            delete.push(format!(":{}", e.refname));
+        }
+    }
+    let _ = push_refs(dir, remote, auth, &delete);
+    rejected
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::push::git;
+
+    /// spec 004 FR13: queued pushes are taken oldest first; holder names become ref components.
+    #[test]
+    fn the_queue_is_ordered_by_sequence() {
+        let ls = "bbb\trefs/heads/queue/tactics/20\naaa\trefs/heads/queue/oracle/10\nccc\trefs/heads/queue/frontend/20\nddd\trefs/heads/other\n";
+        let q = parse_refs(ls, QUEUE_PREFIX);
+        let names: Vec<(&str, u64)> = q.iter().map(|e| (e.holder.as_str(), e.seq)).collect();
+        assert_eq!(
+            names,
+            vec![("oracle", 10), ("frontend", 20), ("tactics", 20)]
+        );
+        assert_eq!(
+            queue_ref("elaborator core", 7),
+            "refs/heads/queue/elaborator-core/7"
+        );
+        assert!(heartbeat_fresh("queue-merger: alive at 1000", 1100));
+        assert!(!heartbeat_fresh(
+            "queue-merger: alive at 1000",
+            1000 + HEARTBEAT_STALE_SECS
+        ));
+        assert!(!heartbeat_fresh("something else", 1000));
+    }
+
+    /// spec 004 FR13: a round lands every queued push that passes, in order, rejects a push that
+    /// conflicts and, when the batch fails its check, only the push that makes it fail; each
+    /// outcome is a ref its pusher's next push reports.
+    #[test]
+    fn the_merge_queue_lands_batches_and_rejects_only_culprits() {
+        let base = std::env::temp_dir().join(format!("slean-mq-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::write(a.join("shared"), "0\n").unwrap();
+        run(&a, &["add", "shared"]);
+        run(&a, &["commit", "-q", "-m", "init"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        // Four pushers queue on the same main: two clean, one that conflicts with the first
+        // (both rewrite `shared`), one whose file the check refuses.
+        let queue = |name: &str, file: &str, content: &str, seq: u64| {
+            let d = clone(name);
+            std::fs::write(d.join(file), content).unwrap();
+            run(&d, &["add", file]);
+            run(&d, &["commit", "-q", "-m", name]);
+            run(
+                &d,
+                &[
+                    "push",
+                    "-q",
+                    "origin",
+                    &format!("HEAD:{}", queue_ref(name, seq)),
+                ],
+            );
+        };
+        queue("p1", "shared", "1\n", 1);
+        queue("p2", "two", "2\n", 2);
+        queue("p3", "shared", "3\n", 3);
+        queue("p4", "bad", "x\n", 4);
+        let m = clone("merger");
+        let check = |dir: &Path| -> Result<(), String> {
+            if dir.join("bad").exists() {
+                Err("error: `bad` is not allowed".into())
+            } else {
+                Ok(())
+            }
+        };
+        let r = round(&m, "origin", &[], &check).unwrap();
+        let Round::Done { landed, rejected } = r else {
+            panic!("{r:?}");
+        };
+        assert_eq!(
+            landed.iter().map(|(r, _)| r.as_str()).collect::<Vec<_>>(),
+            vec!["refs/heads/queue/p1/1", "refs/heads/queue/p2/2"]
+        );
+        assert_eq!(
+            rejected,
+            vec!["refs/heads/queue/p3/3", "refs/heads/queue/p4/4"]
+        );
+        // Main has p1 then p2 on top of init; the queue is empty; outcomes are refs.
+        run(&m, &["fetch", "-q", "origin", "main"]);
+        let log = git_out(&m, &["log", "--format=%s", "origin/main"]).unwrap();
+        assert_eq!(log.lines().collect::<Vec<_>>(), vec!["p2", "p1", "init"]);
+        assert!(
+            ls_remote(&m, "origin", &[], "refs/heads/queue/*")
+                .unwrap()
+                .trim()
+                .is_empty()
+        );
+        let rej = ls_remote(&m, "origin", &[], "refs/heads/rejected/*").unwrap();
+        assert!(
+            rej.contains("rejected/p3/3") && rej.contains("rejected/p4/4"),
+            "{rej}"
+        );
+        // p4's pusher sees why; the refs are cleared once reported.
+        let p4 = base.join("p4");
+        assert_eq!(report_outcomes(&p4, "origin", &[], "p4"), 1);
+        assert!(
+            !ls_remote(&m, "origin", &[], "refs/heads/rejected/*")
+                .unwrap()
+                .contains("p4")
+        );
+        assert_eq!(round(&m, "origin", &[], &check).unwrap(), Round::Idle);
+    }
+}
