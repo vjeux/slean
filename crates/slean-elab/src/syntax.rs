@@ -1235,7 +1235,7 @@ fn curr_namespace(m: &mut CommandM<'_>) -> Result<Name, Exception> {
 }
 
 /// `trace cls fun _ => msg` at `CommandElabM`.
-fn cmd_trace(
+pub(crate) fn cmd_trace(
     m: &mut CommandM<'_>,
     cls: &Name,
     msg: impl FnOnce() -> lean_types::lean::message::MessageData,
