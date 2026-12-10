@@ -237,3 +237,32 @@ Lean.IR.compile = compiler::ir_root::compile
 # pending (batch 2, off until its landing gate): Lean.Name.Demangle.demangleSymbol = compiler::name_demangling::demangle_symbol
 # pending (batch 2, off until its landing gate): Lean.Name.Demangle.demangleBtLine = compiler::name_demangling::demangle_bt_line
 # pending (batch 2, off until its landing gate): _private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.demangleBtLineCStr = compiler::name_demangling::demangle_bt_line_c_str
+# Lean.Compiler.LCNF.SimpleGroundExpr:
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.addSimpleGroundDecl = compiler::lcnf::simple_ground_expr::add_simple_ground_decl
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.getSimpleGroundExpr = compiler::lcnf::simple_ground_expr::get_simple_ground_expr
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs = compiler::lcnf::simple_ground_expr::get_simple_ground_expr_with_resolved_refs_entry
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.isSimpleGroundDecl = compiler::lcnf::simple_ground_expr::is_simple_ground_decl
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.uint64ToByteArrayLE = compiler::lcnf::simple_ground_expr::uint64_to_byte_array_le
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround = compiler::lcnf::simple_ground_expr::decl_detect_simple_ground_entry
+# Lean.Compiler.LCNF.EmitUtil:
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.collectUsedDecls = compiler::lcnf::emit_util::collect_used_decls
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.usesModuleFrom = compiler::lcnf::emit_util::uses_module_from
+# Lean.Compiler.LCNF.EmitC:
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compiler::lcnf::emit_c::quote_string_entry
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.emitCForDecls = compiler::lcnf::emit_c::emit_c_for_decls
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.emitC = compiler::lcnf::emit_c::emit_c
+# Lean.Compiler.LCNF.ToImpureType:
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum = compiler::lcnf::to_impure_type::impure_type_for_enum
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType? = compiler::lcnf::to_impure_type::builtin_impure_type_q_entry
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.setImpureType = compiler::lcnf::to_impure_type::set_impure_type
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.nameToImpureType = compiler::lcnf::to_impure_type::name_to_impure_type_entry
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType = compiler::lcnf::to_impure_type::is_any_producing_type
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.toImpureType = compiler::lcnf::to_impure_type::to_impure_type_entry
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.CtorFieldInfo.spillDepth = compiler::lcnf::to_impure_type::ctor_field_info_spill_depth
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.numSpillObjs = compiler::lcnf::to_impure_type::num_spill_objs
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.spillCtorInfo = compiler::lcnf::to_impure_type::spill_ctor_info_entry
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layout_entry
+# Lean.Compiler.LCNF.ToImpure:
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type
+# pending (batch 2, off until its landing gate): Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
+# pending (batch 2, off until its landing gate): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure

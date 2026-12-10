@@ -35,6 +35,13 @@ pub mod compiler {
     /// `Lean.Compiler.IR` (the root module of `Lean/Compiler/IR/`).
     #[path = "ir_root.rs"]
     pub mod ir_root;
+    pub mod lcnf {
+        pub mod emit_c;
+        pub mod emit_util;
+        pub mod simple_ground_expr;
+        pub mod to_impure;
+        pub mod to_impure_type;
+    }
     pub mod meta_attr;
     pub mod mod_pkg_ext;
     pub mod name_demangling;
@@ -44,6 +51,8 @@ pub mod compiler {
     pub mod old;
     pub mod specialize;
 }
+
+pub(crate) mod lcnf_m;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
@@ -190,4 +199,32 @@ fn qsort_sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize
         qsort_sort(v, lt, lo, mid);
         qsort_sort(v, lt, mid + 1, hi);
     }
+}
+
+/// The panic of `HashMap.get!` on a missing key (`AssocList.get!`), returning `default`.
+pub(crate) fn hash_map_get_bang_missing<T>(default: T) -> T {
+    panic_at(
+        Obj::boxed(0),
+        "Std.DHashMap.Internal.AssocList.get!",
+        "Std.Data.DHashMap.Internal.AssocList.Basic",
+        163,
+        11,
+        "key is not present in hash table",
+    );
+    default
+}
+
+/// The runtime's out-of-bounds panic of `a[i]!` (`lean_array_get_panic`), returning `default`.
+pub(crate) fn array_get_bang_out_of_bounds<T>(default: T) -> T {
+    lean_calls::init::prelude::panic_core(
+        &Inhabited::mk(Obj::boxed(0)),
+        lean_obj::LString::new("Error: index out of bounds"),
+    );
+    default
+}
+
+/// The runtime's out-of-bounds panic of `a.set! i v` (`lean_array_set_panic`; the array is
+/// unchanged).
+pub(crate) fn array_set_bang_out_of_bounds() {
+    array_get_bang_out_of_bounds(());
 }

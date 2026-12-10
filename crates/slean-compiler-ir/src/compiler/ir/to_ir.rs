@@ -46,14 +46,7 @@ impl Builder {
     fn get_fvar_value(&self, fvar_id: &FVarId) -> ir::Arg {
         match self.vars.get(fvar_id) {
             Some(a) => a.clone(),
-            None => crate::panic_at(
-                ir::Arg::var(ir::VarId::mk(Nat::small(0))),
-                "Std.HashMap.get!",
-                "Std.Data.HashMap.Basic",
-                0,
-                0,
-                "key is not in the map",
-            ),
+            None => crate::hash_map_get_bang_missing(ir::Arg::var(ir::VarId::mk(Nat::small(0)))),
         }
     }
 
@@ -61,14 +54,7 @@ impl Builder {
     fn get_join_point_value(&self, fvar_id: &FVarId) -> ir::JoinPointId {
         match self.join_points.get(fvar_id) {
             Some(j) => j.clone(),
-            None => crate::panic_at(
-                ir::JoinPointId::mk(Nat::small(0)),
-                "Std.HashMap.get!",
-                "Std.Data.HashMap.Basic",
-                0,
-                0,
-                "key is not in the map",
-            ),
+            None => crate::hash_map_get_bang_missing(ir::JoinPointId::mk(Nat::small(0))),
         }
     }
 
