@@ -340,3 +340,116 @@ pub fn decl_lambda_lifting(
     decls.push(decl.clone().with_value(value));
     Ok(LArray::from_vec(decls))
 }
+
+/// The fold of `lambdaLifting.run` and `eagerLambdaLifting.run`: `decls.foldlM (init := #[])
+/// fun decls decl => …`, each declaration's result appended (`capacity`: the fold's initial
+/// capacity, which the compiled closures fix).
+fn lift_each(
+    m: &mut CompilerM<'_>,
+    capacity: &lean_obj::Obj,
+    decls: &LArray<Decl>,
+    mut each: impl FnMut(&mut CompilerM<'_>, &Decl) -> Res<LArray<Decl>>,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let capacity = Nat::cast_ref(capacity).to_u64().map_or(0, |n| n as usize);
+    let mut out: Vec<Decl> = Vec::with_capacity(capacity);
+    for d in decls.iter() {
+        out.extend(each(m, d)?.iter().cloned());
+    }
+    Ok(LArray::from_vec(out).into_obj())
+}
+
+/// `lambdaLifting.run` (`lambdaLifting._lam_0`): `decls.foldlM (init := #[]) fun decls decl =>
+/// return decls ++ (← decl.lambdaLifting false true (suffix := `_lam))`.
+pub fn lambda_lifting_lam_0(
+    m: &mut CompilerM<'_>,
+    capacity: &lean_obj::Obj,
+    decls: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let suffix = Name::str(Name::anonymous(), lean_obj::LString::new("_lam"));
+    lift_each(m, capacity, LArray::<Decl>::cast_ref(decls), |m, d| {
+        decl_lambda_lifting(
+            m,
+            d.clone(),
+            false,
+            true,
+            suffix.clone(),
+            false,
+            Nat::small(0),
+        )
+    })
+}
+
+/// `eagerLambdaLifting.run` (`eagerLambdaLifting._lam_0`): an inlineable or instance-reducible
+/// declaration kept as it is, the others' local functions taking local instances lifted
+/// (`liftInstParamOnly := true`, `allowEtaContraction := false`, suffix `_elam`).
+pub fn eager_lambda_lifting_lam_0(
+    m: &mut CompilerM<'_>,
+    capacity: &lean_obj::Obj,
+    decls: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let suffix = Name::str(Name::anonymous(), lean_obj::LString::new("_elam"));
+    lift_each(m, capacity, LArray::<Decl>::cast_ref(decls), |m, d| {
+        // `isInstanceReducible` in CompilerM: `isInstanceReducibleCore (← getEnv) decl.name`.
+        let env = slean_core::rt::core_m::CoreOps::env(m.inner());
+        let keep = lean_calls::lean::compiler::lcnf::basic::inlineable(0, d)
+            || lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
+                env,
+                d.to_signature().name().clone(),
+            );
+        if keep {
+            Ok(LArray::from_vec(vec![d.clone()]))
+        } else {
+            decl_lambda_lifting(
+                m,
+                d.clone(),
+                true,
+                false,
+                suffix.clone(),
+                false,
+                Nat::small(0),
+            )
+        }
+    })
+}
+
+lean_obj::import! {
+    /// `lambdaLifting._lam_0` as a closure over its exported entry, its capacity argument fixed.
+    pub pap fn lambda_lifting_run_closure(capacity: Nat) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_lambdaLifting___lam__0___boxed" / 7;
+    /// `eagerLambdaLifting._lam_0` as a closure over its exported entry, its capacity argument
+    /// fixed.
+    pub pap fn eager_lambda_lifting_run_closure(capacity: Nat) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_eagerLambdaLifting___lam__0___boxed" / 7;
+}
+
+/// `lambdaLifting : Pass`: from and to the mono phase.
+pub fn lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        Nat::small(0),
+        Phase::Mono,
+        Phase::Mono,
+        false,
+        Name::str(Name::anonymous(), lean_obj::LString::new("lambdaLifting")),
+        lean_obj::Value::into_obj(lambda_lifting_run_closure(Nat::small(0))),
+    )
+}
+
+/// `eagerLambdaLifting : Pass`: from and to the base phase.
+pub fn eager_lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        Nat::small(0),
+        Phase::Base,
+        Phase::Base,
+        false,
+        Name::str(
+            Name::anonymous(),
+            lean_obj::LString::new("eagerLambdaLifting"),
+        ),
+        lean_obj::Value::into_obj(eager_lambda_lifting_run_closure(Nat::small(0))),
+    )
+}

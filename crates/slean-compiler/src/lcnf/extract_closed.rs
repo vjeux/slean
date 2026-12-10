@@ -557,3 +557,47 @@ pub fn decl_extract_closed(
     decls.push(decl);
     Ok(LArray::from_vec(decls))
 }
+
+/// `extractClosed.run` (`extractClosed._lam_0`): with the `extractClosed` option, `decls.foldlM
+/// (init := #[]) fun newDecls decl => return newDecls ++ (← decl.extractClosed decls)`, else
+/// `decls`. Its first argument is the fold's initial capacity (`0`), which the compiled closure
+/// fixes.
+pub fn extract_closed_lam_0(
+    m: &mut CompilerM<'_>,
+    capacity: &lean_obj::Obj,
+    decls: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi;
+    if !compiler_m::get_config(m)?.extract_closed() {
+        return Ok(decls);
+    }
+    let capacity = Nat::cast_ref(capacity).to_u64().map_or(0, |n| n as usize);
+    let scc = LArray::<Decl>::from_obj(decls);
+    let mut out: Vec<Decl> = Vec::with_capacity(capacity);
+    for d in scc.iter() {
+        let more = decl_extract_closed(m, d.clone(), scc.clone())?;
+        out.extend(more.iter().cloned());
+    }
+    Ok(LArray::from_vec(out).into_obj())
+}
+
+lean_obj::import! {
+    /// `extractClosed._lam_0` as a closure over its exported entry, its capacity argument fixed
+    /// (`extractClosed.run`).
+    pub pap fn extract_closed_run_closure(capacity: Nat) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_extractClosed___lam__0___boxed" / 7;
+}
+
+/// `extractClosed : Pass`: in the mono phase.
+pub fn extract_closed() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        Nat::small(0),
+        Phase::Mono,
+        Phase::Mono,
+        false,
+        Name::str(Name::anonymous(), LString::new("extractClosed")),
+        lean_obj::Value::into_obj(extract_closed_run_closure(Nat::small(0))),
+    )
+}

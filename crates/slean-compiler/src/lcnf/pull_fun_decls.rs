@@ -216,3 +216,19 @@ pub fn decl_pull_fun_decls(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     };
     Ok(decl.with_value(value))
 }
+
+lean_obj::import! {
+    /// `Decl.pullFunDecls` as a closure over its exported entry.
+    pub pap fn decl_pull_fun_decls_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Decl_pullFunDecls___boxed" / 6;
+}
+
+/// `pullFunDecls : Pass := .mkPerDeclaration `pullFunDecls .base Decl.pullFunDecls`.
+pub fn pull_fun_decls() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::init::prelude::Name;
+    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        Name::str(Name::anonymous(), lean_obj::LString::new("pullFunDecls")),
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+        lean_obj::Value::into_obj(decl_pull_fun_decls_closure()),
+        lean_obj::Nat::small(0),
+    )
+}

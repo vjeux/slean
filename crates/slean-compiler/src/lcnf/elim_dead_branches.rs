@@ -37,6 +37,11 @@ const PURE: u8 = Purity::Pure as u8;
 /// `maxValueDepth`.
 const MAX_VALUE_DEPTH: usize = 8;
 
+/// `UnreachableBranches.Value.maxValueDepth := 8`, the constant compiled code reads.
+pub fn max_value_depth() -> Nat {
+    Nat::small(MAX_VALUE_DEPTH)
+}
+
 type Assignment = HashMap<FVarId, Value>;
 
 fn bot() -> Value {

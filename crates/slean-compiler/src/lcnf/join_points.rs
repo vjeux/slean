@@ -1000,3 +1000,23 @@ pub fn decl_common_join_point_args(m: &mut CompilerM<'_>, decl: Decl) -> Res<Dec
     let jp_jmp_args = an.jp_jmp_args;
     map_decl_code(&decl, |code| reduce_go(m, &jp_jmp_args, code))
 }
+
+lean_obj::import! {
+    /// `Decl.commonJoinPointArgs` as a closure over its exported entry.
+    pub pap fn decl_common_join_point_args_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Decl_commonJoinPointArgs___boxed" / 6;
+}
+
+/// `commonJoinPointArgs : Pass := .mkPerDeclaration `commonJoinPointArgs .mono
+/// Decl.commonJoinPointArgs`.
+pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::init::prelude::Name;
+    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        Name::str(
+            Name::anonymous(),
+            lean_obj::LString::new("commonJoinPointArgs"),
+        ),
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono as u8,
+        lean_obj::Value::into_obj(decl_common_join_point_args_closure()),
+        lean_obj::Nat::small(0),
+    )
+}

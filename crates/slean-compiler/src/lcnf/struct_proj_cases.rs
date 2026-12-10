@@ -213,11 +213,38 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
 /// `StructProjCases.visitDecl`, run by the pass (`structProjCases`) from an empty state. The
 /// state is this port's own; Lean's cell in the handle is left as given (spec 019 FR3).
 pub fn visit_decl(m: &mut StructProjCasesM<'_>, decl: Decl) -> Res<Decl> {
-    let m = m.inner_mut();
+    visit_decl_from_empty(m.inner_mut(), decl)
+}
+
+/// `visitDecl` over an empty `State` (`M.run`).
+fn visit_decl_from_empty(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut st = State::default();
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(visit_code(m, &mut st, code)?),
         DeclValueView::Extern { .. } => decl.value().clone(),
     };
     Ok(decl.with_value(value))
+}
+
+/// `structProjCases`'s per-declaration function, `(StructProjCases.visitDecl · |>.run)`
+/// (`structProjCases._lam_0`).
+pub fn struct_proj_cases_lam_0(m: &mut CompilerM<'_>, decl: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    Ok(visit_decl_from_empty(m, Decl::from_obj(decl))?.into_obj())
+}
+
+lean_obj::import! {
+    /// `structProjCases._lam_0` as a closure over its exported entry.
+    pub pap fn struct_proj_cases_run_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_structProjCases___lam__0___boxed" / 6;
+}
+
+/// `structProjCases : Pass := .mkPerDeclaration `structProjCases .mono (StructProjCases.visitDecl
+/// · |>.run)`.
+pub fn struct_proj_cases() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::init::prelude::Name;
+    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        Name::str(Name::anonymous(), lean_obj::LString::new("structProjCases")),
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono as u8,
+        lean_obj::Value::into_obj(struct_proj_cases_run_closure()),
+        lean_obj::Nat::small(0),
+    )
 }

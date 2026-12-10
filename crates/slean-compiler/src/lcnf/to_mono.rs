@@ -860,3 +860,34 @@ pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     crate::lcnf::phase_ext::decl_save_mono(m.inner_mut(), decl.clone())?;
     Ok(decl)
 }
+
+/// `toMono.run`, `(·.mapM (·.toMono))` (`toMono._lam_0`): each declaration brought to the mono
+/// phase.
+pub fn to_mono_lam_0(m: &mut CompilerM<'_>, decls: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let decls = LArray::<Decl>::from_obj(decls);
+    let mut out = Vec::with_capacity(decls.len());
+    for d in decls.iter() {
+        out.push(decl_to_mono(m, d.clone())?);
+    }
+    Ok(LArray::from_vec(out).into_obj())
+}
+
+lean_obj::import! {
+    /// `toMono._lam_0` as a closure over its exported entry (`toMono.run`).
+    pub pap fn to_mono_run_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_toMono___lam__0___boxed" / 6;
+}
+
+/// `toMono : Pass`: from the base phase to the mono phase, always checked after.
+pub fn to_mono() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        Nat::small(0),
+        Phase::Base,
+        Phase::Mono,
+        true,
+        Name::str(Name::anonymous(), LString::new("toMono")),
+        lean_obj::Value::into_obj(to_mono_run_closure()),
+    )
+}

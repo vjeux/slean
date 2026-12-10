@@ -391,3 +391,42 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
     compiler_m::erase_params(m, PURE, &unused_params)?;
     Ok(LArray::from_vec(vec![aux_decl, decl]))
 }
+
+/// `reduceArity.run` (`reduceArity._lam_0`): `decls.foldlM (init := #[]) fun decls decl =>
+/// return decls ++ (← decl.reduceArity)`. Its first argument is the fold's initial capacity (`0`),
+/// which the compiled closure fixes.
+pub fn reduce_arity_lam_0(
+    m: &mut CompilerM<'_>,
+    capacity: &lean_obj::Obj,
+    decls: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value;
+    let capacity = Nat::cast_ref(capacity).to_u64().map_or(0, |n| n as usize);
+    let decls = LArray::<Decl>::cast_ref(decls);
+    let mut out: Vec<Decl> = Vec::with_capacity(capacity);
+    for d in decls.iter() {
+        let more = decl_reduce_arity(m, d.clone())?;
+        out.extend(more.iter().cloned());
+    }
+    Ok(LArray::from_vec(out).into_obj())
+}
+
+lean_obj::import! {
+    /// `reduceArity._lam_0` as a closure over its exported entry, its capacity argument fixed
+    /// (`reduceArity.run`).
+    pub pap fn reduce_arity_run_closure(capacity: Nat) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_reduceArity___lam__0___boxed" / 7;
+}
+
+/// `reduceArity : Pass`: from and to the mono phase.
+pub fn reduce_arity() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        Nat::small(0),
+        Phase::Mono,
+        Phase::Mono,
+        false,
+        Name::str(Name::anonymous(), LString::new("reduceArity")),
+        lean_obj::Value::into_obj(reduce_arity_run_closure(Nat::small(0))),
+    )
+}

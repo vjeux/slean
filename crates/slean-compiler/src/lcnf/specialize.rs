@@ -867,3 +867,23 @@ pub fn specialize_main(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray
     s.run_loop(m)?;
     Ok(LArray::from_vec(s.processed_decls))
 }
+
+lean_obj::import! {
+    /// `Specialize.main` as a closure over its exported entry (`specialize.run`).
+    pub pap fn specialize_main_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main___boxed" / 6;
+}
+
+/// `specialize : Pass`: `Specialize.main`, from and to the base phase.
+pub fn specialize() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+    Pass::mk(
+        lean_obj::Nat::small(0),
+        Phase::Base,
+        Phase::Base,
+        false,
+        Name::str(Name::anonymous(), lean_obj::LString::new("specialize")),
+        lean_obj::Value::into_obj(specialize_main_closure()),
+    )
+}

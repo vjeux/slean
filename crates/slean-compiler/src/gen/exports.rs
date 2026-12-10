@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b235459c7bf3fc87
+//! ports.txt fingerprint: ceee2bf6e7b400b4
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -1419,13 +1419,14 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_UnreachableBranches_updateVarAssignment___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.UnreachableBranches.updateVarAssignment._redArg (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_UnreachableBranches_Value_instBEq, l_Lean_Compiler_LCNF_UnreachableBranches_Value_instRepr];
-    globals [l_Lean_Compiler_LCNF_UnreachableBranches_Value_maxValueDepth, l_Lean_Compiler_LCNF_UnreachableBranches_functionSummariesExt, l_Lean_Compiler_LCNF_UnreachableBranches_instInhabitedValue, l_Lean_Compiler_LCNF_UnreachableBranches_instInhabitedValue_default];
+    globals [l_Lean_Compiler_LCNF_UnreachableBranches_functionSummariesExt, l_Lean_Compiler_LCNF_UnreachableBranches_instInhabitedValue, l_Lean_Compiler_LCNF_UnreachableBranches_instInhabitedValue_default];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.elimDeadBranches" = crate::lcnf::elim_dead_branches::decl_elim_dead_branches {
         fn l_Lean_Compiler_LCNF_Decl_elimDeadBranches(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_elimDeadBranches___boxed;
     }
     global l_Lean_Compiler_LCNF_elimDeadBranches = crate::lcnf::elim_dead_branches::elim_dead_branches;
+    global l_Lean_Compiler_LCNF_UnreachableBranches_Value_maxValueDepth = crate::lcnf::elim_dead_branches::max_value_depth;
 }
 
 lean_obj::export! {
@@ -1463,13 +1464,18 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_ExtractClosed_visitDecl(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.visitDecl def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_ExtractClosed_visitDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ExtractClosed.visitDecl (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_extractClosed];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.extractClosed" = crate::lcnf::extract_closed::decl_extract_closed {
         fn l_Lean_Compiler_LCNF_Decl_extractClosed(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_extractClosed___boxed;
     }
+    port "Lean.Compiler.LCNF.extractClosed._lam_0" = crate::lcnf::extract_closed::extract_closed_lam_0 {
+        fn l_Lean_Compiler_LCNF_extractClosed___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_extractClosed___lam__0___boxed;
+    }
+    global l_Lean_Compiler_LCNF_extractClosed = crate::lcnf::extract_closed::extract_closed;
 }
 
 lean_obj::export! {
@@ -1857,7 +1863,7 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_findJoinPoints(O) -> O; // Lean.Compiler.LCNF.findJoinPoints def (TObject) : Object
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo, l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo_default, l_Lean_Compiler_LCNF_commonJoinPointArgs, l_Lean_Compiler_LCNF_extendJoinPointContext___auto__1];
+    globals [l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo, l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo_default, l_Lean_Compiler_LCNF_extendJoinPointContext___auto__1];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.findJoinPoints" = crate::lcnf::join_points::decl_find_join_points {
         fn l_Lean_Compiler_LCNF_Decl_findJoinPoints(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
@@ -1871,6 +1877,7 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Decl_commonJoinPointArgs(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_commonJoinPointArgs___boxed;
     }
+    global l_Lean_Compiler_LCNF_commonJoinPointArgs = crate::lcnf::join_points::common_join_point_args;
 }
 
 lean_obj::export! {
@@ -1971,13 +1978,23 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_LambdaLifting_visitFunDecl(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.visitFunDecl def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_LambdaLifting_visitFunDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.LambdaLifting.visitFunDecl (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_eagerLambdaLifting, l_Lean_Compiler_LCNF_lambdaLifting];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.lambdaLifting" = crate::lcnf::lambda_lifting::decl_lambda_lifting {
         fn l_Lean_Compiler_LCNF_Decl_lambdaLifting(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: bool, x2: bool, x3: lean_types::init::prelude::Name, x4: bool, x5: lean_obj::Nat, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_lambdaLifting___boxed;
     }
+    port "Lean.Compiler.LCNF.lambdaLifting._lam_0" = crate::lcnf::lambda_lifting::lambda_lifting_lam_0 {
+        fn l_Lean_Compiler_LCNF_lambdaLifting___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_lambdaLifting___lam__0___boxed;
+    }
+    global l_Lean_Compiler_LCNF_lambdaLifting = crate::lcnf::lambda_lifting::lambda_lifting;
+    port "Lean.Compiler.LCNF.eagerLambdaLifting._lam_0" = crate::lcnf::lambda_lifting::eager_lambda_lifting_lam_0 {
+        fn l_Lean_Compiler_LCNF_eagerLambdaLifting___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_eagerLambdaLifting___lam__0___boxed;
+    }
+    global l_Lean_Compiler_LCNF_eagerLambdaLifting = crate::lcnf::lambda_lifting::eager_lambda_lifting;
 }
 
 lean_obj::export! {
@@ -2469,12 +2486,13 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_PullFunDecls_pull___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.PullFunDecls.pull (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull, l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull_default, l_Lean_Compiler_LCNF_pullFunDecls];
+    globals [l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull, l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull_default];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.pullFunDecls" = crate::lcnf::pull_fun_decls::decl_pull_fun_decls {
         fn l_Lean_Compiler_LCNF_Decl_pullFunDecls(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_pullFunDecls___boxed;
     }
+    global l_Lean_Compiler_LCNF_pullFunDecls = crate::lcnf::pull_fun_decls::pull_fun_decls;
 }
 
 lean_obj::export! {
@@ -2579,13 +2597,18 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_ReduceArity_reduce(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ReduceArity.reduce def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_ReduceArity_reduce___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.ReduceArity.reduce (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_reduceArity];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.reduceArity" = crate::lcnf::reduce_arity::decl_reduce_arity {
         fn l_Lean_Compiler_LCNF_Decl_reduceArity(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_reduceArity___boxed;
     }
+    port "Lean.Compiler.LCNF.reduceArity._lam_0" = crate::lcnf::reduce_arity::reduce_arity_lam_0 {
+        fn l_Lean_Compiler_LCNF_reduceArity___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_reduceArity___lam__0___boxed;
+    }
+    global l_Lean_Compiler_LCNF_reduceArity = crate::lcnf::reduce_arity::reduce_arity;
 }
 
 lean_obj::export! {
@@ -3016,13 +3039,14 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_Specialize_findSpecCache_x3f___redArg(O, O) -> O; // Lean.Compiler.LCNF.Specialize.findSpecCache?._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_Specialize_findSpecCache_x3f___redArg___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.Specialize.findSpecCache?._redArg (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_specialize];
+    aliases [];
     globals [l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry, l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry_default, l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM, l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_specCacheExt];
     scalar_globals [];
     port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main" = crate::lcnf::specialize::specialize_main {
         fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_main___boxed;
     }
+    global l_Lean_Compiler_LCNF_specialize = crate::lcnf::specialize::specialize;
 }
 
 lean_obj::export! {
@@ -3077,12 +3101,17 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_StructProjCases_visitLetValue___boxed(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.StructProjCases.visitLetValue (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_structProjCases];
+    globals [];
     scalar_globals [];
     port "Lean.Compiler.LCNF.StructProjCases.visitDecl" = crate::lcnf::struct_proj_cases::visit_decl {
         fn l_Lean_Compiler_LCNF_StructProjCases_visitDecl(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::StructProjCasesM<'_>;
         boxed l_Lean_Compiler_LCNF_StructProjCases_visitDecl___boxed;
     }
+    port "Lean.Compiler.LCNF.structProjCases._lam_0" = crate::lcnf::struct_proj_cases::struct_proj_cases_lam_0 {
+        fn l_Lean_Compiler_LCNF_structProjCases___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_structProjCases___lam__0___boxed;
+    }
+    global l_Lean_Compiler_LCNF_structProjCases = crate::lcnf::struct_proj_cases::struct_proj_cases;
 }
 
 lean_obj::export! {
@@ -3431,13 +3460,18 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_trivialStructToMono(O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.trivialStructToMono def (@& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_trivialStructToMono___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.trivialStructToMono (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_toMono];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.toMono" = crate::lcnf::to_mono::decl_to_mono {
         fn l_Lean_Compiler_LCNF_Decl_toMono(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_toMono___boxed;
     }
+    port "Lean.Compiler.LCNF.toMono._lam_0" = crate::lcnf::to_mono::to_mono_lam_0 {
+        fn l_Lean_Compiler_LCNF_toMono___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_toMono___lam__0___boxed;
+    }
+    global l_Lean_Compiler_LCNF_toMono = crate::lcnf::to_mono::to_mono;
 }
 
 lean_obj::export! {
