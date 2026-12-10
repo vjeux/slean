@@ -1239,6 +1239,8 @@ dependencies = [
  "slean-ir",
  "slean-leanobj",
  "slean-panic",
+ "slean-parser",
+ "slean-pp",
  "slean-rt",
  "slean-rt-std",
 ]

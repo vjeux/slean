@@ -2,5 +2,9 @@
 
 pub mod date_time;
 pub mod decode;
+pub mod dict;
+pub mod elab_expression;
 pub mod elab_value;
+pub mod grammar;
+pub mod parser_util;
 pub mod value;

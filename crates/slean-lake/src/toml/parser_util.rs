@@ -1,0 +1,807 @@
+//! Port of Lake's `Lake.Toml.ParserUtil` (`src/lake/Lake/Toml/ParserUtil.lean`): the parser
+//! functions and combinators Lake's TOML grammar is built from, on Lean's parser state
+//! (slean-parser's port of `Lean.Parser.Types`). The scoped `AndThen ParserFn` instance, used only
+//! by elaboration (its uses are inlined), and the formatters and parenthesizers that
+//! `run_parser_attribute_hooks` generates are the original's. Lake code is not under a heartbeat
+//! budget.
+//!
+//! A `ParserFn` is a closure of the parser context and state; the `Parser` builders make the
+//! closures compiled Lean makes (`import!`'s `pap` form over the exported symbols).
+
+#![forbid(unsafe_code)]
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{
+    Name, PosRaw, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRawApi, Syntax, SyntaxApi,
+    SyntaxView,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::parser::types::{
+    CacheableParserContextApi, InputContext, Parser, ParserContext, ParserState, ParserStateApi,
+};
+use lean_types::monad::{FormatterM, ParenthesizerM};
+use lean_types::prelude::*;
+use slean_parser::safe::basic as b;
+use slean_parser::safe::types as t;
+
+lean_obj::import! {
+    /// `atomFn p trailingFn` as a `ParserFn`.
+    pub pap fn atom_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_atomFn" / 4;
+    /// `chFn c expected` as a `ParserFn`.
+    pub pap fn ch_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_chFn___boxed" / 4;
+    /// `strFn s expected` as a `ParserFn`.
+    pub pap fn str_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_strFn" / 4;
+    /// `litFn kind p trailingFn` as a `ParserFn`.
+    pub pap fn lit_fn_pap(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_litFn" / 5;
+    /// `extendTrailingFn p` as a `ParserFn`.
+    pub pap fn extend_trailing_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_extendTrailingFn" / 3;
+    /// `recNodeFn f` as a `ParserFn`.
+    pub pap fn rec_node_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lake_Toml_ParserUtil_0__Lake_Toml_recNodeFn" / 3;
+    /// `recNodeWithAntiquot.go name kind f anonymous` as a `Parser → Parser`.
+    pub pap fn rec_node_with_antiquot_go_pap(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lake_Toml_ParserUtil_0__Lake_Toml_recNodeWithAntiquot_go___boxed" / 5;
+    /// `skipInsideQuotFn p` as a `ParserFn`.
+    pub pap fn skip_inside_quot_fn_pap(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_skipInsideQuotFn" / 3;
+}
+
+type FResult<T> = Result<T, Exception>;
+
+/// A character of the input (`Char` is a scalar value; an invalid position reads `'A'`).
+pub(crate) fn ch(c: u32) -> char {
+    char::from_u32(c).unwrap_or('A')
+}
+
+/// A Lean `Char → Bool` closure applied to a character.
+pub(crate) fn lean_pred(p: &Closure, c: char) -> bool {
+    p.apply1(Obj::boxed(c as usize)).unbox() != Some(0)
+}
+
+/// The input context of a parser context.
+pub(crate) fn input(c: &ParserContext) -> &InputContext {
+    t::input_of(c)
+}
+
+/// `c.atEnd i`.
+pub(crate) fn at_end(c: &ParserContext, i: usize) -> bool {
+    t::input_at_end(input(c), i)
+}
+
+/// `c.get' i h`.
+pub(crate) fn get(c: &ParserContext, i: usize) -> char {
+    ch(t::input_get(input(c), i))
+}
+
+/// `c.next' i h`.
+pub(crate) fn next_pos(c: &ParserContext, i: usize) -> usize {
+    t::input_next(input(c), i)
+}
+
+/// `s.next' c i h`.
+pub(crate) fn next(s: ParserState, c: &ParserContext, i: usize) -> ParserState {
+    t::next(s, input(c), i)
+}
+
+/// A list of strings.
+pub(crate) fn strs(items: &[&str]) -> List<LString> {
+    b::list_of(items)
+}
+
+/// `s.mkUnexpectedError msg expected`.
+pub(crate) fn unexpected(s: ParserState, msg: &str, expected: List<LString>) -> ParserState {
+    t::mk_unexpected_error(s, LString::new(msg), expected, true)
+}
+
+/// `p c s` for a `ParserFn` closure object.
+pub(crate) fn run_fn(p: &Obj, c: &ParserContext, s: ParserState) -> ParserState {
+    t::run(&Closure::from_obj(p.clone()), c, s)
+}
+
+/// `Lake.Toml.isBinDigit c`.
+pub fn is_bin_digit(c: char) -> bool {
+    c == '0' || c == '1'
+}
+
+/// `Lake.Toml.isOctDigit c`.
+pub fn is_oct_digit(c: char) -> bool {
+    ('0'..='7').contains(&c)
+}
+
+/// `Lake.Toml.isHexDigit c`.
+pub fn is_hex_digit(c: char) -> bool {
+    c.is_ascii_hexdigit()
+}
+
+/// `Lake.Toml.skipFn`: the state unchanged.
+pub fn skip_fn(_c: &ParserContext, s: &ParserState) -> ParserState {
+    s.clone()
+}
+
+/// `Lake.Toml.usePosFn f`: `f` of the current position.
+pub fn use_pos_fn(f: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    let pos = s.pos().clone();
+    ParserState::from_obj(Closure::from_obj(f).apply3(pos.into_obj(), c.into_obj(), s.into_obj()))
+}
+
+/// `Lake.Toml.optFn p`: `p`, or nothing when it fails without consuming input.
+pub fn opt_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    let ini_sz = t::state_stack_size(&s);
+    let ini_pos = t::state_pos(&s);
+    let s = run_fn(&p, &c, s);
+    if t::has_error(&s) && t::state_pos(&s) == ini_pos {
+        t::restore(s, ini_sz, ini_pos)
+    } else {
+        s
+    }
+}
+
+/// `Lake.Toml.repeatFn n p`: `n` repetitions of `p`.
+pub fn repeat_fn(n: Nat, p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    repeat_fn_loop(p, c, n, s)
+}
+
+/// `repeatFn.loop`: the remaining `n` repetitions, stopping at the first error.
+pub fn repeat_fn_loop(p: Obj, c: ParserContext, n: Nat, mut s: ParserState) -> ParserState {
+    let p = Closure::from_obj(p);
+    // A count past `u64` repeats until the first error, as the original would in practice.
+    let mut n = n.to_u64().unwrap_or(u64::MAX);
+    while n > 0 {
+        s = t::run(&p, &c, s);
+        if t::has_error(&s) {
+            return s;
+        }
+        n -= 1;
+    }
+    s
+}
+
+/// `Lake.Toml.mkUnexpectedCharError s c expected pushMissing`.
+pub fn mk_unexpected_char_error(
+    s: ParserState,
+    c: char,
+    expected: List<LString>,
+    push_missing: bool,
+) -> ParserState {
+    t::mk_unexpected_error(
+        s,
+        LString::new(&format!("unexpected '{c}'")),
+        expected,
+        push_missing,
+    )
+}
+
+/// `satisfyFn` over a Rust predicate.
+pub(crate) fn satisfy(
+    p: impl Fn(char) -> bool,
+    expected: List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let i = t::state_pos(&s);
+    if at_end(c, i) {
+        t::mk_eoi_error(s, expected)
+    } else {
+        let curr = get(c, i);
+        if p(curr) {
+            next(s, c, i)
+        } else {
+            mk_unexpected_char_error(s, curr, expected, true)
+        }
+    }
+}
+
+/// `Lake.Toml.satisfyFn p expected`: one character satisfying `p`.
+pub fn satisfy_fn(
+    p: Obj,
+    expected: List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let p = Closure::from_obj(p);
+    satisfy(|x| lean_pred(&p, x), expected, c, s)
+}
+
+/// `takeWhile1Fn` over a Rust predicate.
+pub(crate) fn take_while1(
+    p: fn(u32) -> bool,
+    expected: List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let s = satisfy(|x| p(x as u32), expected, c, s);
+    if t::has_error(&s) {
+        s
+    } else {
+        b::take_while_fn(b::CharPred::Rust(p), c, s)
+    }
+}
+
+/// `Lake.Toml.takeWhile1Fn p expected`: one or more characters satisfying `p`.
+pub fn take_while1_fn(
+    p: Obj,
+    expected: List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let p = Closure::from_obj(p);
+    let s = satisfy(|x| lean_pred(&p, x), expected, c, s);
+    if t::has_error(&s) {
+        s
+    } else {
+        b::take_while_fn(b::CharPred::Lean(&p), c, s)
+    }
+}
+
+/// `Lake.Toml.digitFn expected`: one decimal digit.
+pub fn digit_fn(expected: List<LString>, c: &ParserContext, s: ParserState) -> ParserState {
+    satisfy(|x| x.is_ascii_digit(), expected, c, s)
+}
+
+/// `Lake.Toml.digitPairFn expected`: two decimal digits.
+pub fn digit_pair_fn(expected: List<LString>, c: &ParserContext, s: ParserState) -> ParserState {
+    let s = digit_fn(expected.clone(), c, s);
+    if t::has_error(&s) {
+        s
+    } else {
+        digit_fn(expected, c, s)
+    }
+}
+
+/// `Lake.Toml.chFn c expected`: the character `c`.
+pub fn ch_fn(ch: char, expected: List<LString>, c: &ParserContext, s: ParserState) -> ParserState {
+    satisfy(|d| d == ch, expected, c, s)
+}
+
+/// The character of `str` at byte `p` (`String.Pos.Raw.get'`).
+fn str_get(str: &LString, p: usize) -> char {
+    ch(slean_rt_std::string::utf8_get(str, &Nat::small(p)))
+}
+
+/// `Lake.Toml.strAuxFn str expected strPos`: the characters of `str` from `strPos` on.
+pub fn str_aux_fn(
+    str: &LString,
+    expected: List<LString>,
+    str_pos: PosRaw,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    str_aux(str, &expected, t::pos_usize(&str_pos), c, s)
+}
+
+fn str_aux(
+    str: &LString,
+    expected: &List<LString>,
+    mut p: usize,
+    c: &ParserContext,
+    mut s: ParserState,
+) -> ParserState {
+    let size = str.as_bytes().len();
+    while p < size {
+        let curr = str_get(str, p);
+        s = ch_fn(curr, expected.clone(), c, s);
+        if t::has_error(&s) {
+            return s;
+        }
+        p += curr.len_utf8();
+    }
+    s
+}
+
+/// `Lake.Toml.strFn str expected`: `str`, atomically (`atomicFn`).
+pub fn str_fn(
+    str: LString,
+    expected: List<LString>,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ini_pos = t::state_pos(&s);
+    let s = str_aux(&str, &expected, 0, &c, s);
+    if t::has_error(&s) {
+        t::set_pos(s, ini_pos)
+    } else {
+        s
+    }
+}
+
+/// `sepByChar1AuxFn` (`after_sep = false`) and `sepByChar1Fn` (`true`) over a predicate, as one
+/// loop: characters satisfying `p` separated by single `sep`s.
+pub(crate) fn sep_by_char1(
+    p: &dyn Fn(char) -> bool,
+    sep: char,
+    expected: &List<LString>,
+    c: &ParserContext,
+    mut s: ParserState,
+    mut after_sep: bool,
+) -> ParserState {
+    loop {
+        let i = t::state_pos(&s);
+        if at_end(c, i) {
+            return s;
+        }
+        let curr = get(c, i);
+        if after_sep {
+            s = next(s, c, i);
+            if p(curr) {
+                after_sep = false;
+            } else if curr == sep {
+                return unexpected(
+                    s,
+                    &format!("unexpected separator '{curr}'"),
+                    expected.clone(),
+                );
+            } else {
+                return mk_unexpected_char_error(s, curr, expected.clone(), true);
+            }
+        } else if p(curr) {
+            s = next(s, c, i);
+        } else if curr == sep {
+            s = next(s, c, i);
+            after_sep = true;
+        } else {
+            return s;
+        }
+    }
+}
+
+/// `Lake.Toml.sepByChar1AuxFn p sep expected`: after a character satisfying `p`.
+pub fn sep_by_char1_aux_fn(
+    p: Obj,
+    sep: char,
+    expected: List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let p = Closure::from_obj(p);
+    sep_by_char1(&|x| lean_pred(&p, x), sep, &expected, c, s, false)
+}
+
+/// `Lake.Toml.sepByChar1Fn p sep expected`: one or more characters satisfying `p`, separated by
+/// single `sep`s.
+pub fn sep_by_char1_fn(
+    p: Obj,
+    sep: char,
+    expected: List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let p = Closure::from_obj(p);
+    sep_by_char1(&|x| lean_pred(&p, x), sep, &expected, c, s, true)
+}
+
+/// `SourceInfo.original leading pos trailing endPos` of byte positions.
+fn original(
+    c: &ParserContext,
+    start: usize,
+    stop: usize,
+    ws_stop: usize,
+    end: usize,
+) -> SourceInfo {
+    let inp = input(c);
+    SourceInfo::original(
+        t::mk_empty_substring_at(inp, start),
+        t::pos(start),
+        t::input_substring(inp, stop, ws_stop),
+        t::pos(end),
+    )
+}
+
+/// `Lake.Toml.pushAtom startPos trailingFn`: the input from `startPos` as an atom, with the
+/// trailing input `trailingFn` consumes.
+pub fn push_atom(
+    start_pos: PosRaw,
+    trailing_fn: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let start = t::pos_usize(&start_pos);
+    let stop = t::state_pos(&s);
+    let val = t::input_extract(input(&c), start, stop);
+    let s = run_fn(&trailing_fn, &c, s);
+    let ws_stop = t::state_pos(&s);
+    let end = start + val.as_bytes().len();
+    let info = original(&c, start, stop, ws_stop, end);
+    t::push_syntax(s, Syntax::atom(info, val))
+}
+
+/// `Lake.Toml.atomFn p trailingFn`: what `p` consumes as an atom.
+pub fn atom_fn(p: Obj, trailing_fn: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    let start_pos = s.pos().clone();
+    let s = run_fn(&p, &c, s);
+    if t::has_error(&s) {
+        s
+    } else {
+        push_atom(start_pos, trailing_fn, c, s)
+    }
+}
+
+/// `Lake.Toml.atom p trailingFn`.
+pub fn atom(p: Obj, trailing_fn: Obj) -> Parser {
+    b::parser_of(atom_fn_pap(p, trailing_fn))
+}
+
+fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
+    slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(s),
+    ))
+}
+
+/// `Lake.Toml.atom.formatter`: the current atom as a token, else a backtrack.
+pub fn atom_formatter(m: &mut FormatterM<'_>, _p: &Obj, _trailing_fn: &Obj) -> FResult<Obj> {
+    use lean_types::lean::message::MessageDataApi;
+    let stx = slean_pp::formatter::get_cur(m);
+    let (info, val) = match stx.view() {
+        SyntaxView::Atom { info, val } => (info.clone(), val.clone()),
+        _ => {
+            let cls = b::name(&["PrettyPrinter", "format", "backtrack"]);
+            slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
+                let f = lean_calls::init::data::format::syntax::format_stx(
+                    stx.clone(),
+                    lean_types::Option::none(),
+                    false,
+                );
+                let m1 = lean_types::lean::message::MessageData::compose(
+                    msg_text("unexpected syntax '"),
+                    slean_core::rt::message::of_format(f),
+                );
+                lean_types::lean::message::MessageData::compose(m1, msg_text("', expected atom"))
+            })?;
+            return slean_pp::formatter::throw_backtrack();
+        }
+    };
+    let pos = slean_pp::formatter::get_expr_pos(&stx);
+    slean_pp::formatter::with_maybe_tag_with(m, pos, |m| {
+        slean_pp::formatter::push_token(m, info, val, false)
+    })?;
+    slean_pp::formatter::go_left(m);
+    Ok(Obj::boxed(0))
+}
+
+/// `atom.parenthesizer` (private): `visitToken`.
+pub fn atom_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    _p: &Obj,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::parenthesizer::visit_token(m)
+}
+
+/// `Lake.Toml.chAtom c expected trailingFn`: the character `c` as an atom.
+pub fn ch_atom(c: char, expected: List<LString>, trailing_fn: Obj) -> Parser {
+    atom(
+        ch_fn_pap(Obj::boxed(c as usize), expected.into_obj()).into_obj(),
+        trailing_fn,
+    )
+}
+
+/// `Lake.Toml.chAtom.formatter c`: `rawCh.formatter c`.
+pub fn ch_atom_formatter(
+    m: &mut FormatterM<'_>,
+    c: char,
+    _expected: &List<LString>,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::formatter::raw_ch_formatter(m, c, false)
+}
+
+/// `Lake.Toml.chAtom.parenthesizer`: `visitToken`.
+pub fn ch_atom_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    _c: char,
+    _expected: &List<LString>,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::parenthesizer::visit_token(m)
+}
+
+/// `Lake.Toml.strAtom s expected trailingFn`: the trimmed `s` as an atom.
+pub fn str_atom(s: LString, expected: List<LString>, trailing_fn: Obj) -> Parser {
+    let trimmed = LString::new(crate::util::elog::trim_ascii(s.as_str()));
+    atom(
+        str_fn_pap(trimmed.into_obj(), expected.into_obj()).into_obj(),
+        trailing_fn,
+    )
+}
+
+/// `Lake.Toml.strAtom.formatter s`: `symbolNoAntiquot.formatter s`.
+pub fn str_atom_formatter(
+    m: &mut FormatterM<'_>,
+    s: LString,
+    _expected: &List<LString>,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::formatter::symbol_no_antiquot_formatter(m, s)
+}
+
+/// `Lake.Toml.strAtom.parenthesizer`: `visitToken`.
+pub fn str_atom_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    _s: &LString,
+    _expected: &List<LString>,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::parenthesizer::visit_token(m)
+}
+
+/// `Lake.Toml.pushLit kind startPos trailingFn`: the input from `startPos` as a literal of `kind`,
+/// with the trailing input `trailingFn` consumes.
+pub fn push_lit(
+    kind: Name,
+    start_pos: PosRaw,
+    trailing_fn: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let start = t::pos_usize(&start_pos);
+    let stop = t::state_pos(&s);
+    let val = t::input_extract(input(&c), start, stop);
+    let s = run_fn(&trailing_fn, &c, s);
+    let ws_stop = t::state_pos(&s);
+    let info = original(&c, start, stop, ws_stop, stop);
+    t::push_syntax(s, mk_lit(kind, val, info))
+}
+
+/// `Syntax.mkLit kind val info`: a node of `kind` over the atom.
+pub(crate) fn mk_lit(kind: Name, val: LString, info: SourceInfo) -> Syntax {
+    let atom = Syntax::atom(info, val);
+    Syntax::node(SourceInfo::none(), kind, LArray::from_vec(vec![atom]))
+}
+
+/// `Lake.Toml.litFn kind p trailingFn`: what `p` consumes as a literal of `kind`.
+pub fn lit_fn(
+    kind: Name,
+    p: Obj,
+    trailing_fn: Obj,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let ini_pos = s.pos().clone();
+    let s = run_fn(&p, &c, s);
+    if t::has_error(&s) {
+        s
+    } else {
+        push_lit(kind, ini_pos, trailing_fn, c, s)
+    }
+}
+
+/// `Lake.Toml.lit kind p trailingFn`.
+pub fn lit(kind: Name, p: Obj, trailing_fn: Obj) -> Parser {
+    b::parser_of(lit_fn_pap(kind.into_obj(), p, trailing_fn))
+}
+
+/// `Lake.Toml.lit.formatter kind`: `visitAtom kind`.
+pub fn lit_formatter(
+    m: &mut FormatterM<'_>,
+    kind: Name,
+    _p: &Obj,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::formatter::visit_atom(m, kind)
+}
+
+/// `Lake.Toml.lit.parenthesizer`: `visitToken`.
+pub fn lit_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    _kind: &Name,
+    _p: &Obj,
+    _trailing_fn: &Obj,
+) -> FResult<Obj> {
+    slean_pp::parenthesizer::visit_token(m)
+}
+
+/// `Lake.Toml.litWithAntiquot name kind p trailingFn anonymous`.
+pub fn lit_with_antiquot(
+    name: LString,
+    kind: Name,
+    p: Obj,
+    trailing_fn: Obj,
+    anonymous: bool,
+) -> Parser {
+    lean_calls::lean::parser::basic::with_antiquot(
+        lean_calls::lean::parser::basic::mk_antiquot(name, kind.clone(), anonymous, false),
+        lit(kind, p, trailing_fn),
+    )
+}
+
+/// `Lake.Toml.epsilon fn`: `fn` with `epsilonInfo`.
+pub fn epsilon(f: Obj) -> Parser {
+    b::mk_parser(b::epsilon_info(), Closure::from_obj(f))
+}
+
+/// `Lake.Toml.epsilon.formatter`: nothing.
+pub fn epsilon_formatter(_m: &mut FormatterM<'_>, _f: &Obj) -> FResult<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `Lake.Toml.epsilon.parenthesizer`: nothing.
+pub fn epsilon_parenthesizer(_m: &mut ParenthesizerM<'_>, _f: &Obj) -> FResult<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `modifyTailInfo f stx` (private): `f` applied to the info of the syntax's last token.
+pub fn modify_tail_info(f: Obj, stx: Syntax) -> Syntax {
+    let f = Closure::from_obj(f);
+    modify_tail(
+        &|info: &SourceInfo| SourceInfo::from_obj(f.apply1(info.clone().into_obj())),
+        stx,
+    )
+}
+
+fn modify_tail(f: &dyn Fn(&SourceInfo) -> SourceInfo, stx: Syntax) -> Syntax {
+    match stx.view() {
+        SyntaxView::Atom { info, val } => Syntax::atom(f(info), val.clone()),
+        SyntaxView::Ident {
+            info,
+            raw_val,
+            val,
+            preresolved,
+        } => Syntax::ident(f(info), raw_val.clone(), val.clone(), preresolved.clone()),
+        SyntaxView::Node { info, kind, args } => {
+            let (info, kind, mut args) = (info.clone(), kind.clone(), args.clone());
+            // `args.modify (args.size - 1)`: nothing for no arguments.
+            if let Some(last) = args.len().checked_sub(1) {
+                let mut a = args.make_mut();
+                let tail = a.take(last);
+                a.set(last, modify_tail(f, tail));
+            }
+            Syntax::node(info, kind, args)
+        }
+        _ => stx,
+    }
+}
+
+/// `Lake.Toml.extendTrailingFn p`: `p`, then the trailing input of its last token extended to the
+/// position it stopped at.
+pub fn extend_trailing_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    let s = run_fn(&p, &c, s);
+    let stop_pos = s.pos().clone();
+    let tail = t::stack_back(s.stx_stack());
+    let s = t::pop_syntax(s);
+    let tail = modify_tail(
+        &|info: &SourceInfo| match info.view() {
+            SourceInfoView::Original {
+                leading,
+                pos,
+                trailing,
+                end_pos,
+            } => SourceInfo::original(
+                leading.clone(),
+                pos.clone(),
+                trailing.clone().with_stop_pos(stop_pos.clone()),
+                end_pos.clone(),
+            ),
+            _ => info.clone(),
+        },
+        tail,
+    );
+    t::push_syntax(s, tail)
+}
+
+/// `Lake.Toml.trailing p`: `p` extending the trailing input of the previous token.
+pub fn trailing(p: Obj) -> Parser {
+    epsilon(extend_trailing_fn_pap(p).into_obj())
+}
+
+/// `Lake.Toml.dynamicNode p`: `p` with the default info.
+pub fn dynamic_node(p: Obj) -> Parser {
+    b::parser_of(Closure::from_obj(p))
+}
+
+/// `Lake.Toml.dynamicNode.formatter`: the formatter of the current syntax's kind.
+pub fn dynamic_node_formatter(m: &mut FormatterM<'_>, _p: &Obj) -> FResult<Obj> {
+    let kind = lean_calls::init::prelude::get_kind(slean_pp::formatter::get_cur(m));
+    lean_calls::lean::pretty_printer::formatter::formatter_for_kind_unsafe(m, kind)
+}
+
+/// `Lake.Toml.dynamicNode.parenthesizer`: the parenthesizer of the current syntax's kind.
+pub fn dynamic_node_parenthesizer(m: &mut ParenthesizerM<'_>, _p: &Obj) -> FResult<Obj> {
+    let kind = lean_calls::init::prelude::get_kind(slean_pp::parenthesizer::get_cur(m));
+    lean_calls::lean::pretty_printer::parenthesizer::parenthesizer_for_kind_unsafe(m, kind)
+}
+
+/// `recNodeFn f` (private): `f` applied to the recursive node, run.
+pub fn rec_node_fn(f: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    let inner = dynamic_node(rec_node_fn_pap(f.clone()).into_obj());
+    let p = Parser::from_obj(Closure::from_obj(f).apply1(inner.into_obj()));
+    t::run(&b::pfn(&p), &c, s)
+}
+
+/// `Lake.Toml.recNode f`: the fixed point of `f`.
+pub fn rec_node(f: Obj) -> Parser {
+    dynamic_node(rec_node_fn_pap(f).into_obj())
+}
+
+/// `withCache kind $ withAntiquot (mkAntiquot name kind anonymous true) p`.
+fn cached_with_antiquot(name: LString, kind: Name, anonymous: bool, p: Parser) -> Parser {
+    lean_calls::lean::parser::types::with_cache(
+        kind.clone(),
+        lean_calls::lean::parser::basic::with_antiquot(
+            lean_calls::lean::parser::basic::mk_antiquot(name, kind, anonymous, true),
+            p,
+        ),
+    )
+}
+
+/// `Lake.Toml.recNodeWithAntiquot name kind f anonymous`.
+pub fn rec_node_with_antiquot(name: LString, kind: Name, f: Obj, anonymous: bool) -> Parser {
+    let go = rec_node_with_antiquot_go_pap(
+        name.clone().into_obj(),
+        kind.clone().into_obj(),
+        f,
+        Obj::boxed(usize::from(anonymous)),
+    );
+    cached_with_antiquot(name, kind, anonymous, rec_node(go.into_obj()))
+}
+
+/// `recNodeWithAntiquot.go name kind f anonymous p` (private).
+pub fn rec_node_with_antiquot_go(
+    name: LString,
+    kind: Name,
+    f: Obj,
+    anonymous: bool,
+    p: Parser,
+) -> Parser {
+    let fp = Parser::from_obj(Closure::from_obj(f).apply1(p.into_obj()));
+    cached_with_antiquot(name, kind, anonymous, fp)
+}
+
+/// `withAntiquotSpliceAndSuffix `sepBy p (symbol "*")`.
+fn sep_by_splice(p: Parser) -> Parser {
+    lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+        b::name(&["sepBy"]),
+        p,
+        lean_calls::lean::parser::basic::symbol(LString::new("*")),
+    )
+}
+
+/// `checkLinebreakBefore >> pushNone`.
+fn linebreak_sep() -> Parser {
+    lean_calls::lean::parser::basic::andthen(
+        lean_calls::lean::parser::basic::check_linebreak_before(LString::new("line break")),
+        lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+    )
+}
+
+/// `Lake.Toml.sepByLinebreak p allowTrailingLinebreak`: `p`s separated by line breaks.
+pub fn sep_by_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
+    lean_calls::lean::parser::basic::sep_by_no_antiquot(
+        sep_by_splice(p),
+        linebreak_sep(),
+        allow_trailing_linebreak,
+    )
+}
+
+/// `Lake.Toml.sepBy1Linebreak p allowTrailingLinebreak`: one or more `p`s separated by line
+/// breaks.
+pub fn sep_by1_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
+    lean_calls::lean::parser::basic::sep_by1_no_antiquot(
+        sep_by_splice(p),
+        linebreak_sep(),
+        allow_trailing_linebreak,
+    )
+}
+
+/// `Lake.Toml.skipInsideQuotFn p`: `p`, except inside a quotation.
+pub fn skip_inside_quot_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
+    if !t::cacheable_of(&c).quot_depth().is_zero() {
+        s
+    } else {
+        run_fn(&p, &c, s)
+    }
+}
+
+/// `Lake.Toml.skipInsideQuot p`.
+pub fn skip_inside_quot(p: Parser) -> Parser {
+    b::with_fn(|f| skip_inside_quot_fn_pap(f.into_obj()), p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toml_digit_classes_are_lakes() {
+        assert!(is_bin_digit('1') && !is_bin_digit('2'));
+        assert!(is_oct_digit('7') && !is_oct_digit('8'));
+        assert!(is_hex_digit('F') && is_hex_digit('a') && !is_hex_digit('g'));
+    }
+}
