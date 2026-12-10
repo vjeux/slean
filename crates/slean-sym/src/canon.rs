@@ -901,8 +901,10 @@ pub fn sym_canon(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if !slean_meta::imports::get_profiler(&opts) {
         return run(s, &e);
     }
+    // The expression crosses into the profiler's closure marked multi-threaded (spec 003 FR13).
+    let e = lean_obj::Shared::new(e);
     crate::sym_m::profileit_sym(s, "sym canon", &opts, Name::anonymous(), move |s| {
-        run(s, &e)
+        run(s, e.get())
     })
 }
 
@@ -963,4 +965,31 @@ pub fn entry_is_true_cond(e: Expr) -> bool {
 /// `isFalseCond e`.
 pub fn entry_is_false_cond(e: Expr) -> bool {
     is_false_cond(&e)
+}
+
+// ----- `instReprShouldCanonResult` (private): `⟨fun r _ => r's name⟩`, a closure of its exported
+// lambda.
+
+/// `instReprShouldCanonResult._lam_0 r prec`: the constructor's name as a `Format.text`.
+pub fn entry_inst_repr_should_canon_result_lam_0(
+    r: u8,
+    _prec: &lean_obj::Obj,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    let r = match r {
+        0 => ShouldCanonResult::CanonType,
+        1 => ShouldCanonResult::CanonInst,
+        2 => ShouldCanonResult::CanonImplicit,
+        _ => ShouldCanonResult::Visit,
+    };
+    Format::text(lean_obj::LString::new(r.repr()))
+}
+
+lean_obj::import! {
+    pap fn repr_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instReprShouldCanonResult___lam__0___boxed" / 2;
+}
+
+/// `instReprShouldCanonResult`.
+pub fn inst_repr_should_canon_result() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(repr_pap())
 }

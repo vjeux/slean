@@ -2,7 +2,7 @@
 //! Inc. or its affiliates, Apache 2.0): the dischargers of conditional rewrite rules
 //! (`dischargeSimpSelf`, `dischargeNone`, `dischargeAssumption`).
 //!
-//! `mkDischargerFromSimproc` takes a Lean closure and stays Lean's. Safe code over lean-types
+//! `mkDischargerFromSimproc` runs the compiled simproc it is given. Safe code over lean-types
 //! handles, calling compiled Lean through lean-calls; its C entries are generated (`ports.txt`,
 //! `gen/exports.rs`).
 
@@ -117,4 +117,15 @@ pub fn discharge_assumption(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> 
 /// `resultToDischargeResult e result` (the compiled signature's argument forms).
 pub fn entry_result_to_discharge_result(e: Expr, r: SResult) -> DischargeResult {
     result_to_discharge_result(&e, &r)
+}
+
+/// `mkDischargerFromSimproc p e`: `p e` as a discharge result.
+pub fn entry_mk_discharger_from_simproc(
+    d: &mut SimpM<'_>,
+    p: lean_obj::Obj,
+    e: Expr,
+) -> Res<DischargeResult> {
+    let c = p;
+    let r = crate::simp::simp_m::call_simproc(d, &c, e.clone())?;
+    Ok(result_to_discharge_result(&e, &r))
 }

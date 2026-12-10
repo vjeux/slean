@@ -776,8 +776,6 @@ Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::n
 # Batch S (kernel-perf): bv_decide Prover.Basic's reflectBV.
 Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
 # Globals (kernel-perf): SymM's extension-state spec and its hand-written Inhabited instance, built in Rust (spec 002 FR16).
-# pending: Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
-# pending: Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
 Lean.Elab.WF.mkFix = elab::pre_definition::wf::fix::mk_fix
 Lean.Elab.WF.applyCleanWfTactic = elab::pre_definition::wf::basic::apply_clean_wf_tactic
 Lean.Elab.WF.mkBinaryUnfoldEq = elab::pre_definition::wf::unfold::mk_binary_unfold_eq
@@ -811,3 +809,128 @@ Lean.Elab.WF.mkUnfoldEq = elab::pre_definition::wf::unfold::mk_unfold_eq
 # pending (batch off until the landing gate): Lean.Elab.WF.guessLex = elab::pre_definition::wf::guess_lex::guess_lex
 Lean.Meta.Sym.SymExtensionStateSpec = sym_m::sym_extension_state_spec
 Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extension_state
+# Batch T (kernel-perf): Sym.Simp.Rewrite.
+_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue = simp::rewrite::entry_mk_value
+Lean.Meta.Sym.Simp.Theorem.rewrite = simp::rewrite::entry_theorem_rewrite
+_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm = simp::rewrite::entry_check_perm
+_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing = simp::rewrite::entry_rewrite_using
+Lean.Meta.Sym.Simp.Theorems.rewrite = simp::rewrite::entry_theorems_rewrite
+# Batch T (kernel-perf): Sym.Simp.Simproc and Sym.DSimp.DSimproc combinators.
+Lean.Meta.Sym.Simp.Simproc.andThen = simp::simproc::entry_and_then
+Lean.Meta.Sym.Simp.Simproc.orElse = simp::simproc::entry_or_else
+Lean.Meta.Sym.Simp.Simproc.tryCatch = simp::simproc::entry_try_catch
+Lean.Meta.Sym.Simp.instAndThenSimproc._lam_0 = simp::simproc::entry_inst_and_then_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
+Lean.Meta.Sym.Simp.instOrElseSimproc._lam_0 = simp::simproc::entry_inst_or_else_lam_0 (via Lean.Meta.Sym.Simp.SimpM)
+Lean.Meta.Sym.Simp.instAndThenSimproc = simp::simproc::inst_and_then_simproc
+Lean.Meta.Sym.Simp.instOrElseSimproc = simp::simproc::inst_or_else_simproc
+Lean.Meta.Sym.DSimp.DSimproc.andThen = d_simp::dsimproc::entry_and_then
+Lean.Meta.Sym.DSimp.DSimproc.orElse = d_simp::dsimproc::entry_or_else
+Lean.Meta.Sym.DSimp.DSimproc.tryCatch = d_simp::dsimproc::entry_try_catch
+Lean.Meta.Sym.DSimp.instAndThenDSimproc._lam_0 = d_simp::dsimproc::entry_inst_and_then_lam_0 (via Lean.Meta.Sym.DSimp.DSimpM)
+Lean.Meta.Sym.DSimp.instOrElseDSimproc._lam_0 = d_simp::dsimproc::entry_inst_or_else_lam_0 (via Lean.Meta.Sym.DSimp.DSimpM)
+Lean.Meta.Sym.DSimp.instAndThenDSimproc = d_simp::dsimproc::inst_and_then_dsimproc
+Lean.Meta.Sym.DSimp.instOrElseDSimproc = d_simp::dsimproc::inst_or_else_dsimproc
+# Batch T (kernel-perf): Cadical.Basic ToString instances.
+Lean.Cadical.State.instToString = cadical::basic::state_inst_to_string
+Lean.Cadical.Status.instToString = cadical::basic::status_inst_to_string
+# Batch T (kernel-perf): External.ModelParser, the SAT witness parser.
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment = bv_decide::external::model_parser::entry_parse_partial_assignment
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parsePartialAssignment.wsLit = bv_decide::external::model_parser::entry_ws_lit
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines = bv_decide::external::model_parser::entry_parse_lines
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseLines.go = bv_decide::external::model_parser::entry_parse_lines_go
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parseHeader = bv_decide::external::model_parser::entry_parse_header
+_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.ModelParser.parse = bv_decide::external::model_parser::entry_parse
+# Batch T (kernel-perf): LRAT.Cert's ToExpr IntAction instance.
+_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction._lam_0 = bv_decide::lrat::cert::entry_inst_to_expr_int_action_lam_0
+_private.Lean.Meta.Tactic.BVDecide.LRAT.Cert.0.Lean.Meta.Tactic.BVDecide.instToExprIntAction = bv_decide::lrat::cert::inst_to_expr_int_action
+# Batch T (kernel-perf): Sym.Simp.SimpM and Sym.DSimp.DSimpM's MethodsRef conversions.
+_private.Lean.Meta.Sym.Simp.SimpM.0.Lean.Meta.Sym.Simp.MethodsRefPointed = simp::simp_m::methods_ref_pointed
+Lean.Meta.Sym.Simp.Methods.toMethodsRefImpl = simp::simp_m::methods_to_methods_ref_impl
+Lean.Meta.Sym.Simp.MethodsRef.toMethodsImpl = simp::simp_m::methods_ref_to_methods_impl
+_private.Lean.Meta.Sym.DSimp.DSimpM.0.Lean.Meta.Sym.DSimp.MethodsRefPointed = d_simp::d_simp_m::methods_ref_pointed
+Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl = d_simp::d_simp_m::methods_to_methods_ref_impl
+Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl = d_simp::d_simp_m::methods_ref_to_methods_impl
+# Batch T (kernel-perf): instance objects (closures of exported lambdas): ExprPtr, AlphaKey, Theorem.
+Lean.Meta.Sym.instHashableExprPtr._lam_0 = expr_ptr::entry_inst_hashable_expr_ptr_lam_0
+Lean.Meta.Sym.instBEqExprPtr._lam_0 = expr_ptr::entry_inst_beq_expr_ptr_lam_0
+Lean.Meta.Sym.instHashableExprPtr = expr_ptr::inst_hashable_expr_ptr
+Lean.Meta.Sym.instBEqExprPtr = expr_ptr::inst_beq_expr_ptr
+Lean.Meta.Sym.instHashableAlphaKey = alpha_share_common_safe::inst_hashable_alpha_key
+Lean.Meta.Sym.instBEqAlphaKey = alpha_share_common_safe::inst_beq_alpha_key
+Lean.Meta.Sym.Simp.instBEqTheorem._lam_0 = simp::theorems::entry_inst_beq_theorem_lam_0
+Lean.Meta.Sym.Simp.instBEqTheorem = simp::theorems::inst_beq_theorem
+# Batch T (kernel-perf): Canon's Repr and LiftLet's EnvPtr instances.
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0 = canon::entry_inst_repr_should_canon_result_lam_0
+_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult = canon::inst_repr_should_canon_result
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr._lam_0 = lift_let::entry_inst_hashable_env_ptr_lam_0
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr._lam_0 = lift_let::entry_inst_beq_env_ptr_lam_0
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr = lift_let::inst_hashable_env_ptr
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr = lift_let::inst_beq_env_ptr
+# Batch T (kernel-perf): Sym.Apply's rule builders.
+Lean.Meta.Sym.mkBackwardRuleFromDecl = apply::mk_backward_rule_from_decl
+Lean.Meta.Sym.mkBackwardRuleFromExpr = apply::mk_backward_rule_from_expr
+# Batch T (kernel-perf): CongrInfo.toMessageData and its ToMessageData instance.
+_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData = simp::congr_info::entry_congr_info_to_message_data
+_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.instToMessageDataCongrInfo = simp::congr_info::inst_to_message_data_congr_info
+# Batch T (kernel-perf): Sym.Simp.Variant and Sym.DSimp.Variant.
+Lean.Meta.Sym.Simp.getSymSimpVariant? = simp::variant::get_sym_simp_variant_q
+Lean.Meta.Sym.DSimp.getSymDSimpVariant? = d_simp::variant::get_sym_d_simp_variant_q
+# Batch T (kernel-perf): Sym.Simp.DiscrTree's initCapacity.
+_private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity = simp::discr_tree::init_capacity
+# Batch T (kernel-perf): Sym.Simp.Theorems's insert, theorem names and extension reads.
+Lean.Meta.Sym.Simp.Theorems.insert = simp::theorems::theorems_insert
+_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn = simp::theorems::entry_is_unfold_eqn
+Lean.Meta.Sym.Simp.getSimpTheoremNames = simp::theorems::entry_get_simp_theorem_names
+Lean.Meta.Sym.Simp.mkTheoremsFromDecl = simp::theorems::entry_mk_theorems_from_decl
+Lean.Meta.Sym.Simp.SymSimpExtension.getTheorems = simp::theorems::sym_simp_extension_get_theorems
+Lean.Meta.Sym.Simp.getSymSimpExtension? = simp::theorems::entry_get_sym_simp_extension_q
+# Batch T (kernel-perf): Sym.Simp.Attr's additions and the default set's read.
+Lean.Meta.Sym.Simp.addSymSimpTheorem = simp::attr::entry_add_sym_simp_theorem
+Lean.Meta.Sym.Simp.addSymSimpDecl = simp::attr::entry_add_sym_simp_decl
+Lean.Meta.Sym.Simp.getSymSimpTheorems = simp::attr::get_sym_simp_theorems
+# Batch T (kernel-perf): Sym.Simp.Debug's simproc and method builders and simpGoalUsing.
+Lean.Meta.Sym.mkSimprocFor = simp::debug::entry_mk_simproc_for
+Lean.Meta.Sym.mkMethods = simp::debug::entry_mk_methods
+Lean.Meta.Sym.mkMethods._lam_0 = simp::debug::entry_mk_methods_lam_0
+# Batch T (kernel-perf): SymM.run and the extensions' initial states.
+Lean.Meta.Sym.SymM.run = sym_m::entry_sym_m_run
+Lean.Meta.Sym.SymExtensions.mkInitialStates = sym_m::entry_sym_extensions_mk_initial_states
+Lean.Meta.Sym.simpGoalUsing = simp::debug::entry_simp_goal_using
+# Batch T (kernel-perf): SimpM.run, SimpM.run' and Sym.simp.
+Lean.Meta.Sym.Simp.SimpM.run = simp::simp_m::entry_simp_m_run
+Lean.Meta.Sym.Simp.SimpM.run' = simp::simp_m::entry_simp_m_run_prime
+Lean.Meta.Sym.simp = simp::simp_m::entry_sym_simp
+# Batch T (kernel-perf): DSimpM.run, DSimpM.run' and Sym.dsimp.
+Lean.Meta.Sym.DSimp.DSimpM.run = d_simp::d_simp_m::entry_d_simp_m_run
+Lean.Meta.Sym.DSimp.DSimpM.run' = d_simp::d_simp_m::entry_d_simp_m_run_prime
+Lean.Meta.Sym.dsimp = d_simp::d_simp_m::entry_sym_dsimp
+# Batch T (kernel-perf): Sym.Simp.Goal's simpGoal and simpGoalIgnoringNoProgress.
+Lean.Meta.Sym.simpGoal = simp::goal::entry_simp_goal
+Lean.Meta.Sym.simpGoalIgnoringNoProgress = simp::goal::entry_simp_goal_ignoring_no_progress
+# Batch T (kernel-perf): the Sym.Simp combinators that take a compiled simproc.
+Lean.Meta.Sym.Simp.simpLambda' = simp::lambda::entry_simp_lambda_prime
+Lean.Meta.Sym.Simp.simpArrowTelescope = simp::forall::entry_simp_arrow_telescope
+Lean.Meta.Sym.Simp.simpForall' = simp::forall::entry_simp_forall_prime
+Lean.Meta.Sym.Simp.simpHave = simp::have::entry_simp_have
+Lean.Meta.Sym.Simp.simpHaveAndZetaUnused = simp::have::entry_simp_have_and_zeta_unused
+Lean.Meta.Sym.Simp.simpLet' = simp::have::entry_simp_let_prime
+Lean.Meta.Sym.Simp.simpOverApplied = simp::app::entry_simp_over_applied
+Lean.Meta.Sym.Simp.propagateOverApplied = simp::app::entry_propagate_over_applied
+Lean.Meta.Sym.Simp.mkDischargerFromSimproc = simp::discharger::entry_mk_discharger_from_simproc
+# Batch T (kernel-perf): unfoldReducible and foldProjs over the Rust Meta.transform.
+Lean.Meta.Sym.unfoldReducible = sym_m::entry_unfold_reducible
+Lean.Meta.Sym.foldProjs = sym_m::entry_fold_projs
+# Batch T (kernel-perf): Sym.Util's normalizeLevels over the Rust Core.transform.
+Lean.Meta.Sym.normalizeLevels = util::entry_normalize_levels
+# Batch T (kernel-perf): SymM's extension states, withNewIssueContext and runShareCommonM.
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl = sym_m::entry_sym_extension_get_state_core_impl
+Lean.Meta.Sym.SymExtension.getState = sym_m::entry_sym_extension_get_state
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl = sym_m::entry_sym_extension_modify_state_impl
+Lean.Meta.Sym.withNewIssueContext = sym_m::entry_with_new_issue_context
+Lean.Meta.Sym.runShareCommonM = sym_m::entry_run_share_common_m
+# Batch T (kernel-perf): Sym.DSimp.Rewrite's Decls (compiled grind code builds and runs them).
+Lean.Meta.Sym.DSimp.Decls.add = d_simp::rewrite::entry_decls_add
+Lean.Meta.Sym.DSimp.Decls.ofNames = d_simp::rewrite::entry_decls_of_names
+Lean.Meta.Sym.DSimp.Decls.toDSimproc = d_simp::rewrite::entry_decls_to_dsimproc
+# Batch T (kernel-perf): Sym.SynthInstance's builtinInsts.
+_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instance::builtin_insts

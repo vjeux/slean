@@ -582,3 +582,21 @@ pub fn share_common_alpha_inc(
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
     share_common_alpha_inc_go(e, ctx, s)
 }
+
+// ----- `instHashableAlphaKey`, `instBEqAlphaKey` (`AlphaKey` is its one field, unboxed):
+// closures of the exported `alphaHash` and `alphaEq`.
+
+lean_obj::import! {
+    pap fn alpha_hash_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaHash___boxed" / 1;
+    pap fn alpha_eq_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq___boxed" / 2;
+}
+
+/// `instHashableAlphaKey`: `⟨fun k => alphaHash k.expr⟩`.
+pub fn inst_hashable_alpha_key() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(alpha_hash_pap())
+}
+
+/// `instBEqAlphaKey`: `⟨fun k₁ k₂ => alphaEq k₁.expr k₂.expr⟩`.
+pub fn inst_beq_alpha_key() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(alpha_eq_pap())
+}
