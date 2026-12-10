@@ -4646,7 +4646,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                 for x in &xs_v {
                     let et = lean_calls::lean::meta::basic::whnf(m.inner_mut().inner_mut(), expected_type.clone())?;
                     let lean_types::lean::expr::ExprView::ForallE { binder_type: t, body: b, .. } = et.view() else {
-                        return throw_insufficient(m, &expected_type);
+                        return throw_insufficient(m, &et0);
                     };
                     let (t, b) = (t.clone(), b.clone());
                     let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), x.clone())?;
@@ -4659,7 +4659,7 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     let ok = lean_calls::lean::meta::basic::full_approx_def_eq_imp::<lean_types::Boxed<bool>>(m.inner_mut().inner_mut(), def_eq.into_obj())?;
                     let ok = { use lean_types::BoxedApi as _; ok.get() };
                     if !ok {
-                        return throw_insufficient(m, &expected_type);
+                        return throw_insufficient(m, &et0);
                     }
                     expected_type = lean_calls::lean::expr::instantiate1(&b, x);
                 }
