@@ -2039,7 +2039,7 @@ fn fun_binders_loop(
     let ids_of = |m: &mut crate::macro_m::MacroM,
                   term: Syntax|
      -> crate::macro_m::MResult<Option<Vec<Syntax>>> {
-        let r = m.call(|c, s| lean_calls::lean::elab::binders::get_fun_binder_ids_q(term, c, s))?;
+        let r = m.call(|c, s| get_fun_binder_ids_q(term, c, s))?;
         Ok(r.get().map(|a| a.iter().cloned().collect()))
     };
     if is(&["Lean", "Parser", "Term", "paren"]) {
@@ -2157,4 +2157,36 @@ pub fn expand_fun_binders_loop(
     let r = fun_binders_loop(&mut m, &bs, body, i, new_binders.iter().cloned().collect())
         .map(fun_binders_result);
     m.finish(r)
+}
+
+/// `getFunBinderIds? stx` (private in Lean): the identifiers and holes of `x y z` (or of a
+/// single `x`) when every element is one, read as binders.
+pub fn get_fun_binder_ids_q(
+    stx: Syntax,
+    _ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    LOption<LArray<Syntax>>,
+> {
+    use crate::quot::{arg, args, is_of_kind};
+    use lean_types::init::prelude::ResultApi as _;
+    let convert = |s: Syntax| -> Option<Syntax> {
+        (is_of_kind(&s, &mt_term_kind("hole")) || lean_calls::init::prelude::is_ident(&s))
+            .then_some(s)
+    };
+    let ids: Option<Vec<Syntax>> = if is_of_kind(&stx, &mt_term_kind("app")) {
+        std::iter::once(arg(&stx, 0))
+            .chain(args(&arg(&stx, 1)))
+            .map(convert)
+            .collect()
+    } else {
+        convert(stx).map(|s| vec![s])
+    };
+    let r = match ids {
+        Some(v) => LOption::some(LArray::from_vec(v)),
+        None => LOption::none(),
+    };
+    lean_types::init::prelude::Result::ok(r, st)
 }
