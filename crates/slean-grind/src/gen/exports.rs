@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0c05abef7163c849
+//! ports.txt fingerprint: 4573fe039df74c9e
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -1862,7 +1862,7 @@ lean_obj::export! {
         l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateOfMonadLift___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateOfMonadLift._redArg def (TObject, Object) : Object
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_Arith_CommRing_ringExt];
+    globals [l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRingState, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRingState_default, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedEqCnstr, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedEqCnstrProof, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRingState, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRingState_default, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState_default, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState, l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState_default, l_Lean_Meta_Grind_Arith_CommRing_ringExt];
     scalar_globals [];
     port "Lean.Meta.Grind.Arith.CommRing.EqCnstr.compare" = crate::arith::comm_ring::types::entry_eq_cnstr_compare {
         fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_compare(x0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr, x1: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr) -> u8 as lean_types::init::data::ord::basic::Ordering;
@@ -1893,16 +1893,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_CommRing_State_getNCSemiring(x0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, x1: &lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState;
         boxed l_Lean_Meta_Grind_Arith_CommRing_State_getNCSemiring___boxed;
     }
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedEqCnstrProof = crate::arith::comm_ring::types::defaults::inst_inhabited_eq_cnstr_proof;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedEqCnstr = crate::arith::comm_ring::types::defaults::inst_inhabited_eq_cnstr;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState_default = crate::arith::comm_ring::types::defaults::inst_inhabited_semiring_state_default;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState = crate::arith::comm_ring::types::defaults::inst_inhabited_semiring_state;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRingState_default = crate::arith::comm_ring::types::defaults::inst_inhabited_ring_state_default;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRingState = crate::arith::comm_ring::types::defaults::inst_inhabited_ring_state;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRingState_default = crate::arith::comm_ring::types::defaults::inst_inhabited_comm_ring_state_default;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRingState = crate::arith::comm_ring::types::defaults::inst_inhabited_comm_ring_state;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState_default = crate::arith::comm_ring::types::defaults::inst_inhabited_state_default;
-    global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState = crate::arith::comm_ring::types::defaults::inst_inhabited_state;
     port "Lean.Meta.Grind.Arith.CommRing.State.modifyRing" = crate::arith::comm_ring::types::entry_state_modify_ring {
         fn l_Lean_Meta_Grind_Arith_CommRing_State_modifyRing(x0: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State, x1: &lean_obj::Nat, x2: lean_obj::Obj) -> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State;
         boxed l_Lean_Meta_Grind_Arith_CommRing_State_modifyRing___boxed;
@@ -9338,6 +9328,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_eq_pending;
+    port "_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs" = crate::ac::eq::propagate_eqs {
+        fn l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::ACM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs___boxed;
     }
 }
 

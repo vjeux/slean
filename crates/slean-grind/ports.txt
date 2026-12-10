@@ -1567,3 +1567,6 @@ _private.Lean.Meta.Tactic.Grind.BitVec.0.Lean.Meta.Grind.getBV? = bit_vec::entry
 _private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.getFunWithGivenDomain? = core::get_fun_with_given_domain_q
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRef.toMethods = types_misc::methods_ref_to_methods
 _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection? = intro::entry_apply_injection_q
+
+# kernel batch 16 (pending until the batch's landing gate)
+# pending: _private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs = ac::eq::propagate_eqs

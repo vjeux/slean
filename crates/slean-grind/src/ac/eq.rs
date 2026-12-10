@@ -992,7 +992,7 @@ pub fn check_struct(
     }
     check_diseqs(m)?;
     modify_struct_with(m, |s| s.with_recheck(false));
-    if lean_calls::lean::meta::tactic::grind::ac::eq::propagate_eqs(m)? {
+    if propagate_eqs(m)? {
         return Ok(CheckResult::Propagated);
     }
     Ok(CheckResult::Progress)
@@ -1087,4 +1087,127 @@ pub fn entry_with_exprs(g: &mut GoalM<'_>, a: &Expr, b: &Expr, k: lean_obj::Obj)
             .map(|_| ())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
+}
+
+/// A hash of a sequence agreeing with `BEq Seq` (structural), for `propagateEqs`'s map: Lean's
+/// `Std.HashMap AC.Seq EqData` there is only looked up and extended, never iterated.
+fn seq_hash(s: &Seq) -> u64 {
+    use std::hash::{Hash, Hasher};
+    fn hash_nat(x: &Nat, h: &mut impl Hasher) {
+        match x.to_small() {
+            Some(v) => v.hash(h),
+            None => x.to_string().hash(h),
+        }
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut s = s.clone();
+    loop {
+        match s.view() {
+            SeqView::Var { x } => {
+                0u8.hash(&mut h);
+                hash_nat(x, &mut h);
+                return h.finish();
+            }
+            SeqView::Cons { x, s: rest } => {
+                1u8.hash(&mut h);
+                hash_nat(x, &mut h);
+                s = rest.clone();
+            }
+        }
+    }
+}
+
+type PropagateEqMap = std::collections::HashMap<
+    u64,
+    Vec<(Seq, lean_types::lean::meta::tactic::grind::ac::eq::EqData)>,
+>;
+
+/// `propagateEqs.process e r` (private): `e`'s normal form; a second term with the same normal
+/// form gives the equality.
+fn propagate_eqs_process(
+    m: &mut ACM<'_>,
+    map: &mut PropagateEqMap,
+    propagated: &mut bool,
+    e: Expr,
+    r: AcExpr,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::ac::eq::EqDataApi;
+    let d = mk_eq_data(m, e.clone(), r)?;
+    let s = d.c().rhs().clone();
+    if tracing(m, CLS_DEBUG_AC_EQ.get()) {
+        let sd = seq_denote_expr(m, &s)?;
+        trace_m(m, CLS_DEBUG_AC_EQ.get(), m!(e, ", s: ", sd))?;
+    }
+    let h = seq_hash(&s);
+    let found = map
+        .get(&h)
+        .and_then(|v| v.iter().find(|(k, _)| lac::inst_b_eq_seq_beq(k, &s)))
+        .map(|(_, d2)| d2.clone());
+    match found {
+        Some(d2) => {
+            if tracing(m, CLS_DEBUG_AC_EQ.get()) {
+                let eqv = crate::goal_types::is_eqv(goal(m), d.e(), d2.e())?;
+                let eqv = if eqv { "true" } else { "false" };
+                trace_m(
+                    m,
+                    CLS_DEBUG_AC_EQ.get(),
+                    m!("found [", eqv, "]: ", d.e().clone(), ", ", d2.e().clone()),
+                )?;
+            }
+            if !crate::goal_types::is_eqv(goal(m), d.e(), d2.e())? {
+                crate::ac::proof::propagate_eq(
+                    m,
+                    d.e().clone(),
+                    d2.e().clone(),
+                    d.r(),
+                    d2.r(),
+                    d.c(),
+                    d2.c(),
+                )?;
+                *propagated = true;
+            }
+        }
+        None => map.entry(h).or_default().push((s, d)),
+    }
+    Ok(())
+}
+
+/// `propagateEqs` (private, `AC/Eq.lean`): equalities between the structure's terms whose normal
+/// forms reach the same sequence; `true` when one was propagated. Stops at the step limit.
+pub fn propagate_eqs(m: &mut ACM<'_>) -> Res<bool> {
+    if crate::goal_types::is_inconsistent(goal(m))? {
+        return Ok(false);
+    }
+    let mut propagated = false;
+    let mut map = PropagateEqMap::new();
+    let vars = PersistentArray::<Expr>::cast_ref(get_struct(m)?.vars()).clone();
+    for i in 0..PersistentArrayExt::size(&vars) {
+        let Some(e) = vars.get(i).cloned() else { break };
+        if check_max_steps(goal(m))? {
+            return Ok(propagated);
+        }
+        let r = as_ac_expr(m, &e)?;
+        propagate_eqs_process(m, &mut map, &mut propagated, e, r)?;
+    }
+    let entries = PersistentArray::<lean_types::Prod<Expr, AcExpr>>::cast_ref(
+        get_struct(m)?.denote_entries(),
+    )
+    .clone();
+    for i in 0..PersistentArrayExt::size(&entries) {
+        let Some(p) = entries.get(i).cloned() else {
+            break;
+        };
+        if check_max_steps(goal(m))? {
+            return Ok(propagated);
+        }
+        use lean_types::ProdApi;
+        propagate_eqs_process(
+            m,
+            &mut map,
+            &mut propagated,
+            p.fst().clone(),
+            p.snd().clone(),
+        )?;
+    }
+    Ok(propagated)
 }
