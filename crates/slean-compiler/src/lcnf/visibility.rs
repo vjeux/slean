@@ -400,3 +400,35 @@ pub mod entries {
         super::infer_visibility_run(m, phase, decls)
     }
 }
+
+lean_obj::import! {
+    pap fn infer_visibility_run_pap(phase: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_inferVisibility___lam__0___boxed" / 7;
+}
+
+/// `inferVisibility phase : Pass` (src/Lean/Compiler/LCNF/Visibility.lean): its `run` a native
+/// closure of the ported pass function (the pass manager keeps it).
+pub fn infer_visibility(
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi as _};
+    Pass::mk(
+        Nat::small(0),
+        phase,
+        phase,
+        false,
+        name(&["inferVisibility"]),
+        infer_visibility_run_pap(lean_obj::Obj::boxed(phase as usize)).into_obj(),
+    )
+}
+
+/// `inferVisibility._lam_0`, the pass function the closure runs (untyped, as the closure passes it).
+pub fn infer_visibility_lam_entry(
+    m: &mut CompilerM<'_>,
+    phase: u8,
+    decls: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    infer_visibility_run(m, phase, LArray::from_obj(decls)).map(|d| d.into_obj())
+}
