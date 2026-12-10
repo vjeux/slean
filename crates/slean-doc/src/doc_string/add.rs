@@ -942,15 +942,12 @@ pub fn remove_doc_string_core_term(
         lean_types::init::prelude::Name,
         LString,
     >;
+    // A `MapDeclarationExtension`'s state is the `NameMap` itself.
     let f = Closure::from_fn(1, move |mut args| {
-        let s = Prod::<lean_types::List<Obj>, NameMap>::from_obj(args.pop().expect("one argument"));
-        let (entries, state) = (s.fst().clone(), s.snd().clone());
-        drop(s);
-        Prod::new(
-            entries,
-            state.erase(lean_containers::name::quick_cmp, &decl_name),
-        )
-        .into_obj()
+        let state = NameMap::from_obj(args.pop().expect("one argument"));
+        state
+            .erase(lean_containers::name::quick_cmp, &decl_name)
+            .into_obj()
     });
     term_modify_env(t, |env| {
         let ext = lean_calls::lean::doc_string::extension::DOC_STRING_EXT
