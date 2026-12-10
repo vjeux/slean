@@ -105,10 +105,11 @@ pub fn get_simp_theorems(
 ) -> slean_core::rt::core_m::CoreResult<
     lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
 > {
-    lc::meta::tactic::simp::simp_theorems::get_theorems(
-        m,
+    use slean_core::rt::core_m::CoreOps as _;
+    Ok(crate::simp_theorems::simp_extension_state(
         lc::meta::tactic::simp::attr::SIMP_EXTENSION.get(),
-    )
+        m.env(),
+    ))
 }
 
 /// `getSEvalTheorems`.
@@ -117,10 +118,11 @@ pub fn get_s_eval_theorems(
 ) -> slean_core::rt::core_m::CoreResult<
     lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
 > {
-    lc::meta::tactic::simp::simp_theorems::get_theorems(
-        m,
+    use slean_core::rt::core_m::CoreOps as _;
+    Ok(crate::simp_theorems::simp_extension_state(
         lc::meta::tactic::simp::attr::SEVAL_SIMP_EXTENSION.get(),
-    )
+        m.env(),
+    ))
 }
 
 /// `Simp.Context.mkDefault`.

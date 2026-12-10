@@ -112,21 +112,11 @@ pub fn can_unfold_at_matcher(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInf
 
 /// `canUnfold info`.
 pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
-    if m.context().custom_can_unfold_predicate_q().get().is_some() {
-        // A custom predicate is a Lean closure: Lean's own `canUnfold` applies it.
-        return lc::meta::get_unfoldable_const::can_unfold(m, info.clone());
-    }
-    let cfg = m.config_ref();
-    Ok(if cfg.can_unfold_predicate_config() {
-        can_unfold_at_matcher(m, &cfg, info)
-    } else {
-        can_unfold_default(m, &cfg, info)
-    })
+    can_unfold_ported(m, info)
 }
 
-/// `canUnfold info` for its export: the custom predicate (a Lean closure `Config → ConstantInfo →
-/// CoreM Bool`) applied in Rust, so that the export never reaches the compiled `canUnfold` it
-/// replaces. Rust callers keep `can_unfold` until the batch's switch-on.
+/// `canUnfold info`: the custom predicate (a Lean closure `Config → ConstantInfo → CoreM Bool`)
+/// when the context has one, else the at-matcher or default predicate.
 pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
     use lean_obj::Value as _;
     if let Some(f) = m.context().custom_can_unfold_predicate_q().get().cloned() {

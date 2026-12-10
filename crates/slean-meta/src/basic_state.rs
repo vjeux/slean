@@ -274,10 +274,8 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
                 .clone()
                 .with_synth_instance(bm.cache().synth_instance().clone())
         } else if stamps_rolled_back {
-            let rolled = lean_calls::lean::meta::basic::roll_back(
-                s.cache().synth_instance().clone(),
-                restored.clone(),
-            );
+            let rolled =
+                synth_instance_cache_roll_back(s.cache().synth_instance().clone(), &restored);
             s.cache().clone().with_synth_instance(rolled)
         } else {
             s.cache().clone()

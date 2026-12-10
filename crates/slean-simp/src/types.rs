@@ -164,10 +164,7 @@ pub fn diag_enabled(m: &mut SimpM<'_>) -> bool {
 
 /// `recordTriedSimpTheorem thmId` (a `modifyDiag`: nothing unless diagnostics are on).
 pub fn record_tried_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-    if diag_enabled(m) {
-        lc::meta::tactic::simp::types::record_tried_simp_theorem(m, thm_id)?;
-    }
-    Ok(())
+    record_tried_simp_theorem_ported(m, thm_id)
 }
 
 /// `recordSimpTheorem thmId`. Rust callers keep the compiled version until the batch's
@@ -219,10 +216,7 @@ pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
 
 /// `recordCongrTheorem declName` (a `modifyDiag`).
 pub fn record_congr_theorem(m: &mut SimpM<'_>, decl_name: Name) -> R<()> {
-    if diag_enabled(m) {
-        lc::meta::tactic::simp::types::record_congr_theorem(m, decl_name)?;
-    }
-    Ok(())
+    record_congr_theorem_ported(m, decl_name)
 }
 
 /// `recordTheoremWithBadKeys thm` (a `modifyDiag`).
@@ -230,10 +224,7 @@ pub fn record_theorem_with_bad_keys(
     m: &mut SimpM<'_>,
     thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
 ) -> R<()> {
-    if diag_enabled(m) {
-        lc::meta::tactic::simp::types::record_theorem_with_bad_keys(m, thm)?;
-    }
-    Ok(())
+    record_theorem_with_bad_keys_ported(m, thm)
 }
 
 /// `recordTriedSimpTheorem thmId`, ported: the diagnostics' tried counter (a `modifyDiag`).

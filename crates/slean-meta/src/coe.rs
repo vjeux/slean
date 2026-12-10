@@ -48,8 +48,7 @@ fn mk_const(n: &Name, us: &[Level]) -> Expr {
 
 /// `expandCoe e` (compiled).
 fn expand_coe(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
-    let r = lc::meta::coe::expand_coe(m, e)?;
-    Ok((r.fst().clone(), r.snd().clone()))
+    expand_coe_ported(m, e)
 }
 
 /// `recProjTarget e nm`: through projection functions (`(f a b c).fst.snd` gives `f`).
