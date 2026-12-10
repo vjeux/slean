@@ -555,7 +555,7 @@ pub mod exports {
         suggestions: LArray<Suggestion>,
         orig_span: lean_types::Option<Syntax>,
         header: LString,
-        _style: lean_types::Option<lean_types::lean::data::json::basic::Json>,
+        _style: &lean_types::Option<lean_types::lean::data::json::basic::Json>,
         code_action_prefix: lean_types::Option<LString>,
         diff_granularity: DiffGranularity,
         footer: MessageData,

@@ -641,13 +641,22 @@ pub mod exports {
         goal: MVarId,
         target: Expr,
         side: SideConditions,
-        lem: Obj,
+        lem: lean_types::init::core::Sum<Expr, Name>,
         symm: bool,
         weight: Nat,
     ) -> MetaResult<lean_types::Option<RewriteResult>> {
         crate::init_ports();
-        super::rw_lemma(m, &ctx, &goal, &target, side, &lem, symm, &weight)
-            .map(lean_types::Option::from_option)
+        super::rw_lemma(
+            m,
+            &ctx,
+            &goal,
+            &target,
+            side,
+            &lem.into_obj(),
+            symm,
+            &weight,
+        )
+        .map(lean_types::Option::from_option)
     }
 
     pub fn solve_by_elim(m: &mut MetaM<'_>, goals: List<MVarId>, depth: Nat) -> MetaResult<Obj> {

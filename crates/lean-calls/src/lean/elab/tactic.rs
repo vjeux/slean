@@ -23,6 +23,7 @@ pub mod repeat;
 pub mod rewrite;
 pub mod simp;
 pub mod simp_trace;
+pub mod simpa;
 pub mod solve_by_elim;
 pub mod split;
 pub mod r#try;
