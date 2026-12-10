@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 95f0f3a6b171c22b
+//! ports.txt fingerprint: cad8b5307557671f
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5365,6 +5365,38 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTree.waitAll" = crate::language::basic::wait_all {
         fn l_Lean_Language_SnapshotTree_waitAll(x0: lean_types::lean::language::basic::SnapshotTree, x1: void) -> lean_types::Task<lean_obj::Obj>;
         boxed l_Lean_Language_SnapshotTree_waitAll___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_mutualdef_pending;
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.logGoalsAccomplishedSnapshotTask" = crate::mutual_def::log_goals_accomplished_snapshot_task {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_logGoalsAccomplishedSnapshotTask(x0: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, x1: lean_types::lean::elab::def_view::DefsParsedSnapshot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_logGoalsAccomplishedSnapshotTask___boxed;
+    }
+    port "Lean.Elab.Term.elabMutualDef" = crate::mutual_def::term_elab_mutual_def {
+        fn l_Lean_Elab_Term_elabMutualDef(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::elab::command::scope::Scope, x2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabMutualDef___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.go" = crate::mutual_def::elab_mutual_def_go {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_go(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::elab::command::scope::Scope, x2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_go___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabSync" = crate::mutual_def::elab_mutual_def_elab_sync {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_elabSync(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::elab::command::scope::Scope, x2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, x3: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_elabSync___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.processDeriving" = crate::mutual_def::elab_mutual_def_process_deriving {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_processDeriving(x0: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, x1: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_processDeriving___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.finishElab" = crate::mutual_def::elab_mutual_def_finish_elab {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_finishElab(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::elab::command::scope::Scope, x2: lean_obj::LArray<lean_types::lean::elab::def_view::DefView>, x3: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_finishElab___boxed;
+    }
+    port "Lean.Elab.Command.elabMutualDef" = crate::mutual_def::command_elab_mutual_def {
+        fn l_Lean_Elab_Command_elabMutualDef(x0: lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabMutualDef___boxed;
     }
 }
 
