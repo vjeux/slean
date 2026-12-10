@@ -845,3 +845,35 @@ pub mod run_entries {
         super::handle_in(m, stx)
     }
 }
+
+lean_obj::global! {
+    /// `missingDocsExt : PersistentEnvExtension (Name × Name) (Name × Name × Handler)
+    /// (List (Name × Name) × NameMap Handler)` (registered at startup).
+    pub static MISSING_DOCS_EXT: Obj = "l_Lean_Linter_MissingDocs_missingDocsExt";
+}
+
+lean_obj::import! {
+    /// `PersistentEnvExtension.getState` (its type arguments erased).
+    fn persistent_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj, gen_recorded: u8) -> Obj =
+        "l_Lean_PersistentEnvExtension_getState___redArg";
+}
+
+/// `getHandlers env` (src/Lean/Linter/MissingDocs.lean): `(missingDocsExt.getState env).2`, the
+/// getter's defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`,
+/// `genRecorded := false`).
+pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> Obj {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    use lean_types::{Prod, ProdApi as _};
+    let ext = MISSING_DOCS_EXT.get();
+    let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+        .to_env_extension()
+        .async_mode()
+        .clone()
+        .into_obj();
+    // `Inhabited (List (Name × Name) × NameMap Handler)`: `([], {})`, for the getter's panic path
+    let default = Prod::<Obj, Obj>::new(Obj::boxed(0), Obj::boxed(1)).into_obj();
+    let st = persistent_get_state(default, ext, env, &mode, Obj::boxed(0), 0);
+    Prod::<Obj, Obj>::from_obj(st).snd().clone()
+}
