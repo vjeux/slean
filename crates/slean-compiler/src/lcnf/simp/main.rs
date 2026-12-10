@@ -474,7 +474,7 @@ impl Simp {
     // --- Main.lean
 
     /// `specializePartialApp`: a local function for a partial application.
-    fn specialize_partial_app(
+    pub(super) fn specialize_partial_app(
         &mut self,
         m: &mut CompilerM<'_>,
         info: &InlineCandidateInfo,
@@ -502,7 +502,7 @@ impl Simp {
     }
 
     /// `inlineJp?`.
-    fn inline_jp(
+    pub(super) fn inline_jp(
         &mut self,
         m: &mut CompilerM<'_>,
         f: &FVarId,
@@ -526,7 +526,11 @@ impl Simp {
     }
 
     /// `etaPolyApp?`: eta-expands a partial application of a function taking local instances.
-    fn eta_poly_app(&mut self, m: &mut CompilerM<'_>, let_decl: &LetDecl) -> Res<Option<FunDecl>> {
+    pub(super) fn eta_poly_app(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        let_decl: &LetDecl,
+    ) -> Res<Option<FunDecl>> {
         if !self.config.eta_poly {
             return Ok(None);
         }
@@ -588,7 +592,7 @@ impl Simp {
 
     /// `inlineApp?`: inlines `letDecl`'s application if it is a candidate, and simplifies the
     /// result with the continuation `k` (simplifying the inlined code first: fewer exit points).
-    fn inline_app(
+    pub(super) fn inline_app(
         &mut self,
         m: &mut CompilerM<'_>,
         let_decl: &LetDecl,
@@ -680,7 +684,7 @@ impl Simp {
     }
 
     /// `simpFunDecl`.
-    fn simp_fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<FunDecl> {
+    pub(super) fn simp_fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<FunDecl> {
         let ty = self.norm_expr(decl.r#type());
         let params = norm_params(m, &self.subst, decl.params(), false)?;
         let value = self.simp(m, decl.value())?;
@@ -688,7 +692,11 @@ impl Simp {
     }
 
     /// `simpCasesOnCtor?`: a `cases` on a known constructor.
-    fn simp_cases_on_ctor(&mut self, m: &mut CompilerM<'_>, cases: &Cases) -> Res<Option<Code>> {
+    pub(super) fn simp_cases_on_ctor(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        cases: &Cases,
+    ) -> Res<Option<Code>> {
         let discr = match self.norm_fvar(cases.discr()) {
             NormFVarResult::Erased => {
                 return Ok(Some(crate::lcnf::compiler_m::mk_return_erased(
@@ -990,7 +998,7 @@ fn cases_extract_alt(cases: &Cases, ctor_name: &Name) -> (Alt, Cases) {
 }
 
 /// `oneExitPointQuick`.
-fn one_exit_point_quick(mut c: &Code) -> bool {
+pub(super) fn one_exit_point_quick(mut c: &Code) -> bool {
     loop {
         match c.view() {
             CodeView::Let { k, .. } | CodeView::Fun { k, .. } => c = k,

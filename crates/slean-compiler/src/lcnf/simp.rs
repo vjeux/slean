@@ -46,6 +46,7 @@ pub mod discr_m;
 pub mod inline_candidate;
 pub mod inline_proj;
 pub(crate) mod jp_cases;
+pub(crate) mod lean_api;
 mod main;
 pub mod simp_m;
 pub mod simp_value;
