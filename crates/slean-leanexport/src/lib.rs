@@ -8,6 +8,7 @@
 #![allow(non_upper_case_globals)]
 
 pub mod basic;
+pub mod constant;
 
 /// The swapped symbols, referenced from the `leanexport` binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {

@@ -10,3 +10,9 @@
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpUparams = basic::dump_uparams
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpNames = basic::dump_names
 # pending: LeanExport.dumpExpr = basic::dump_expr
+# pending: LeanExport.dumpConstant = constant::dump_constant
+# pending: _private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpRecRule = constant::dump_rec_rule_entry
+# pending: _private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpDeps = constant::dump_deps_entry
+# pending: _private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpObj = constant::dump_obj_entry
+# pending: _private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpNatDeps = basic::dump_nat_deps
+# pending: _private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpStrDeps = basic::dump_str_deps
