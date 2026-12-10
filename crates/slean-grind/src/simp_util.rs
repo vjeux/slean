@@ -513,3 +513,35 @@ pub fn get_norm_theorems(
     }
     Ok(thms)
 }
+
+/// `Grind.getSimprocs`: the `seval` simprocs without `List.reduceReplicate` and `reduceCtorEq`,
+/// with grind's (match-discriminant, pre-match-condition, arithmetic, quantifier, equality,
+/// disjunction, `dite`, negation and reducible-unfolding simprocs) added in order.
+pub fn get_simprocs(
+    m: &mut MetaM<'_>,
+) -> Res<lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>> {
+    use lean_calls::lean::meta::tactic::simp::simproc::{
+        get_s_eval_simprocs, simprocs_add, simprocs_erase,
+    };
+    let nm = |parts: &[&str]| {
+        parts.iter().fold(Name::anonymous(), |p, s| {
+            Name::str(p, lean_obj::LString::new(s))
+        })
+    };
+    let g = |n: &str| nm(&["Lean", "Meta", "Grind", n]);
+    let core = m.inner_mut();
+    let s = get_s_eval_simprocs(core)?;
+    let s = simprocs_erase(s, nm(&["List", "reduceReplicate"]));
+    let s = simprocs_erase(s, nm(&["reduceCtorEq"]));
+    let s = simprocs_add(core, s, g("reduceCtorEqCheap"), true)?;
+    let s = crate::match_discr_only::add_simp_match_discrs_only(core, s)?;
+    let s = crate::util::add_pre_match_cond_simproc(core, s)?;
+    let s = crate::arith::simproc::add_simproc(core, s)?;
+    let s = crate::forall_prop::add_forall_simproc(core, s)?;
+    let s = simprocs_add(core, s, g("simpEq"), true)?;
+    let s = simprocs_add(core, s, g("simpOr"), true)?;
+    let s = simprocs_add(core, s, g("simpDIte"), true)?;
+    let s = simprocs_add(core, s, g("pushNot"), false)?;
+    let s = simprocs_add(core, s, g("unfoldReducibleSimproc"), false)?;
+    Ok(lean_obj::LArray::from_vec(vec![s]))
+}
