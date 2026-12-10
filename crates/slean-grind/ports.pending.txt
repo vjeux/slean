@@ -30,3 +30,4 @@ Lean.Meta.Grind.EMatchTheoremKind.toSyntax = emt_misc::entry_ematch_theorem_kind
 _private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProof? = split_anchor::entry_get_false_proof_q
 Lean.Meta.Grind.mkMethods._redArg._lam_1 = methods::entry_lam_propagate_up (via Lean.Meta.Grind.GoalM)
 Lean.Meta.Grind.mkMethods._redArg._lam_2 = methods::entry_lam_propagate_down (via Lean.Meta.Grind.GoalM)
+_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.discharge? = main_hyps::discharge_q
