@@ -168,7 +168,10 @@ pub fn instantiate_forall(m: &mut CoreM<'_>, ty: &Expr, ps: &[Expr]) -> Result<E
 
 /// `throwError msg` in `CoreM`: the message under `addMessageContextPartial`, at the current
 /// reference.
-fn throw_core_error(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Exception {
+pub(crate) fn throw_core_error(
+    m: &mut CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Exception {
     use slean_core::rt::core_m::CoreOps;
     use slean_core::rt::trace::TraceM;
     match m.add_message_context(msg) {

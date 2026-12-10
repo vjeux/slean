@@ -24,6 +24,7 @@ pub mod lcnf {
     pub mod fvar_util;
     pub mod infer_type;
     pub mod internalize;
+    pub mod irrelevant;
     pub mod join_points;
     pub mod lambda_lifting;
     pub mod live_vars;

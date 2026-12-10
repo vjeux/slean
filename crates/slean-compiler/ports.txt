@@ -151,3 +151,4 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # runtime: LCNF batch 2 (ToExpr, ...; spec 016 FR27 pending lines until the batch's gate)
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Code.toExpr = lcnf::to_expr::entries::code_to_expr
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.FunDecl.toExpr = lcnf::to_expr::entries::fun_decl_to_expr
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Irrelevant.hasTrivialStructure? = lcnf::irrelevant::entries::has_trivial_structure_q
