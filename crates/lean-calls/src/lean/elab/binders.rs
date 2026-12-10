@@ -371,4 +371,6 @@ lean_obj::import! {
     pub fn throw_error_at_quote_auto_tactic_missing(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_quoteAutoTactic_spec__0___redArg"(msg, m..2);
     /// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Elab.Term.quoteAutoTactic.spec_2` (calls-aux.txt)
     pub fn quote_auto_tactic_args_loop(m: &mut lean_types::monad::CoreM<'_>, kind: &lean_types::init::prelude::Name, args: &lean_obj::LArray<lean_types::init::prelude::Syntax>, sz: usize, i: usize, acc: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Elab_Term_quoteAutoTactic_spec__2"(kind, args, sz, i, acc, m..2);
+    /// `Lean.mkAuxDeclName._at_.Lean.Elab.Term.declareTacticSyntax.spec_1` (calls-aux.txt)
+    pub fn mk_aux_decl_name_at_declare_tactic_syntax(m: &mut lean_types::monad::TermM<'_>, kind: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_mkAuxDeclName___at___00Lean_Elab_Term_declareTacticSyntax_spec__1"(kind, m..6);
 }

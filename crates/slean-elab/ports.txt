@@ -1196,3 +1196,4 @@ _private.Lean.Elab.Command.0.Lean.Elab.Command.recordUsedSyntaxKinds = command::
 Lean.Elab.Term.precheckArrow = binders::precheck_arrow
 Lean.Elab.Term.precheckFun = binders::precheck_fun
 Lean.Elab.Term.quoteAutoTactic = binders::quote_auto_tactic
+Lean.Elab.Term.declareTacticSyntax = binders::declare_tactic_syntax

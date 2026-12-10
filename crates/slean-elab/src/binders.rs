@@ -2619,3 +2619,52 @@ pub fn quote_auto_tactic(
         }
     }
 }
+
+/// `declareTacticSyntax tactic name?`: a meta definition (named `name?`, else a fresh `_auto`
+/// name) whose value is `tactic` as a `Syntax` expression, added and compiled.
+pub fn declare_tactic_syntax(
+    m: &mut TermM<'_>,
+    tactic: Syntax,
+    name_q: LOption<Name>,
+) -> TermResult<Name> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    };
+    crate::term::term_elab_m::with_fresh_macro_scope_r(m, move |m| {
+        let name = match name_q.get().cloned() {
+            Some(n) => n,
+            None => lean_calls::lean::elab::binders::mk_aux_decl_name_at_declare_tactic_syntax(
+                m,
+                crate::quot::name(&["_auto"]),
+            )?,
+        };
+        let ty = lean_calls::lean::expr::mk_const(
+            crate::quot::name(&["Lean", "Syntax"]),
+            lean_types::List::nil(),
+        );
+        let value = quote_auto_tactic(m.inner_mut().inner_mut(), tactic)?;
+        let cls = crate::quot::name(&["Elab", "autoParam"]);
+        if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
+            slean_core::rt::trace::add_trace(
+                m,
+                &cls,
+                lean_calls::lean::message::of_expr(value.clone()),
+            )?;
+        }
+        let decl = Declaration::defn_decl(DefinitionVal::mk(
+            ConstantVal::mk(name.clone(), lean_types::List::nil(), ty),
+            value,
+            ReducibilityHints::opaque(),
+            DefinitionSafety::Safe,
+            lean_types::List::from_vec(vec![name.clone()]),
+        ));
+        lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
+        let n2 = name.clone();
+        crate::port_util::meta_modify_env(m.inner_mut(), move |env| {
+            lean_calls::lean::compiler::meta_attr::mark_meta(env, n2)
+        });
+        lean_calls::lean::core_m::compile_decl(m.inner_mut().inner_mut(), decl, true)?;
+        Ok(name)
+    })
+}
