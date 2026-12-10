@@ -5119,3 +5119,111 @@ pub fn mk_tuple_hint(
 ) -> Result<MessageData> {
     mk_tuple_hint_core(m.inner_mut().inner_mut(), e_type, idx, r#ref)
 }
+
+/// `resolveLValAux.throwInvalidFieldAt ref fieldName fullName declHint` (private in Lean): the
+/// invalid-field error (an unknown-identifier message for the import code action), with the
+/// `@[suggest_for]` alternatives of `fullName` in its namespace as code-action suggestions (the
+/// suggestion builders stay compiled).
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_lval_aux_throw_invalid_field_at(
+    m: &mut TermM<'_>,
+    e: Expr,
+    e_type: Expr,
+    r#ref: lean_types::init::prelude::Syntax,
+    field_name: LString,
+    full_name: Name,
+    decl_hint: Name,
+) -> Result<Obj> {
+    use lean_calls::lean::message::{indent_expr, inline_expr_trailing, of_name};
+    use lean_containers::tree_set::TreeSetExt as _;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let field = string_to_message_data(field_name);
+    let full = of_name(full_name.clone());
+    let msg = [
+        text("Invalid field `"),
+        field.clone(),
+        text("`: The environment does not contain `"),
+        full.clone(),
+        text("`, so it is not possible to project the field `"),
+        field,
+        text("` from an expression"),
+        indent_expr(e),
+        text("\nof type"),
+        inline_expr_trailing(e_type, Nat::from_u64(30)),
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    let msg = lean_calls::lean::elab::app::mk_unknown_identifier_message_at_throw_invalid_field_at(
+        m, msg, decl_hint,
+    )?;
+    let all = lean_calls::lean::elab::app::get_suggestions_at_throw_invalid_field_at(
+        m,
+        full_name.clone(),
+    )?;
+    let prefix = lean_calls::lean::data::name::get_prefix(&full_name);
+    let suggestions: Vec<Name> = all.foldl(Vec::new(), |mut v, n| {
+        if name_beq(&lean_calls::lean::data::name::get_prefix(n), &prefix) {
+            v.push(n.clone());
+        }
+        v
+    });
+    let n = suggestions.len();
+    let hint = if n == 0 {
+        lean_calls::lean::message::NIL.get().clone()
+    } else if n == 1 {
+        let header = [
+            text("Perhaps you meant `"),
+            lean_calls::lean::message::of_const_name(suggestions[0].clone(), false),
+            text("` in place of `"),
+            full,
+            text("`:"),
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty");
+        let items = lean_calls::lean::elab::app::invalid_field_suggestion_one(
+            n,
+            0,
+            LArray::from_vec(suggestions),
+        );
+        lean_calls::lean::meta::hint::hint(
+            m.inner_mut().inner_mut(),
+            header,
+            &items,
+            LOption::some(r#ref.clone()),
+            LOption::none(),
+            false,
+        )?
+    } else {
+        let header = [
+            text("Perhaps you meant one of these in place of `"),
+            full,
+            text("`:"),
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty");
+        let items = lean_calls::lean::elab::app::invalid_field_suggestions(
+            &Nat::from_u64(n as u64),
+            n,
+            0,
+            LArray::from_vec(suggestions),
+        );
+        lean_calls::lean::meta::hint::hint(
+            m.inner_mut().inner_mut(),
+            header,
+            &items,
+            LOption::some(r#ref.clone()),
+            LOption::none(),
+            false,
+        )?
+    };
+    lean_calls::lean::elab::app::throw_named_error_at_throw_invalid_field_at(
+        m,
+        &r#ref,
+        name_of(&["lean", "invalidField"]),
+        MessageData::compose(msg, hint),
+    )?;
+    unreachable!("throwNamedErrorAt returns no value")
+}

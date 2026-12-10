@@ -1234,3 +1234,4 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId.throwUnknownIdWithSuggestion
 _private.Lean.Elab.App.0.Lean.Elab.Term.findDeprecatedBinderName? = app::find_deprecated_binder_name_q
 _private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint = app::mk_tuple_hint
 _private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint._redArg._lam_0 = app::mk_tuple_hint_code_action_title
+_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.throwInvalidFieldAt = app::resolve_lval_aux_throw_invalid_field_at
