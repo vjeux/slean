@@ -2922,6 +2922,35 @@ fn default_try_config() -> Config {
     )
 }
 
+/// `elabTryConfig cfg init logExceptions` (`declare_config_elab elabTryConfig Try.Config`,
+/// `Lean/Elab/Tactic/Try.lean`) through the shared configuration elaborator
+/// (`slean_elab::config_eval::engine`, spec 002 FR20).
+fn elab_try_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: Config,
+    log: bool,
+) -> TacticResult<Config> {
+    let log = log && t.recover();
+    let s = ["Lean", "Try", "Config"]
+        .iter()
+        .fold(Name::anonymous(), |n, p| {
+            Name::str(n, lean_obj::LString::new(p))
+        });
+    let c = t.inner_mut().inner_mut().inner_mut();
+    match slean_elab::config_eval::engine::elab_config_omitting(
+        c,
+        &s,
+        &[],
+        cfg,
+        init.into_obj(),
+        log,
+    ) {
+        Some(r) => r.map(Config::from_obj),
+        None => panic!("Try.Config: not covered by the shared configuration elaborator"),
+    }
+}
+
 /// `evalTryTrace` (`try?`): the configuration elaborated over the defaults, then `elabTryCore`.
 fn eval_try_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_of_kind(stx, K_TRY_TRACE.get()) {
@@ -2932,12 +2961,7 @@ fn eval_try_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let tk = syntax::arg(stx, 0);
-    let config = lean_calls::lean::elab::tactic::r#try::elab_try_config(
-        t,
-        config,
-        default_try_config(),
-        true,
-    )?;
+    let config = elab_try_config(t, config, default_try_config(), true)?;
     elab_try_core(
         t,
         &tk,
@@ -2964,12 +2988,7 @@ fn eval_try_trace_with(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let tk = syntax::arg(stx, 0);
     slean_tactic::elab::tactic::basic::focus(t, |t| {
         slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
-            let config = lean_calls::lean::elab::tactic::r#try::elab_try_config(
-                t,
-                config,
-                default_try_config(),
-                true,
-            )?;
+            let config = elab_try_config(t, config, default_try_config(), true)?;
             let original = get_max_heartbeats(t);
             let i = ref_info(meta(t).inner());
             let tac = tsyntax(node(
@@ -3013,6 +3032,17 @@ pub mod exports {
     pub fn eval_try_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_try_trace(t, &stx)
+    }
+
+    /// `elabTryConfig` (`declare_config_elab elabTryConfig Try.Config`).
+    pub fn elab_try_config(
+        t: &mut TacticM<'_>,
+        cfg: Syntax,
+        init: Config,
+        log: bool,
+    ) -> TacticResult<Config> {
+        crate::init_ports();
+        super::elab_try_config(t, cfg, init, log)
     }
 
     /// `evalTryTraceWith` (the `try? => tacs` tactic).

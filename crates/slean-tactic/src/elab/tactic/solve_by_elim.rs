@@ -137,6 +137,51 @@ fn opt(stx: &Syntax, i: usize) -> Option<Syntax> {
     syntax::get_optional(&syntax::arg(stx, i))
 }
 
+/// A `declare_config_elab elab struct where omit proc, suspend, discharge` elaborator
+/// (`Lean/Elab/Tactic/SolveByElim.lean`) through the shared configuration elaborator
+/// (`slean_elab::config_eval::engine`, spec 002 FR20): `setConfig'` with `logExceptions && recover`.
+fn config_elab(
+    t: &mut TacticM<'_>,
+    st: &str,
+    cfg: Syntax,
+    init: Obj,
+    log: bool,
+) -> TacticResult<Obj> {
+    let log = log && t.recover();
+    let s = dotted(&["Lean", "Meta", "SolveByElim", st]);
+    let omit = [
+        dotted(&["proc"]),
+        dotted(&["suspend"]),
+        dotted(&["discharge"]),
+    ];
+    let c = t.inner_mut().inner_mut().inner_mut();
+    match slean_elab::config_eval::engine::elab_config_omitting(c, &s, &omit, cfg, init, log) {
+        Some(r) => r,
+        None => panic!("{st}: not covered by the shared configuration elaborator"),
+    }
+}
+
+/// `elabConfig cfg init logExceptions` (`declare_config_elab elabConfig SolveByElimConfig`).
+pub fn elab_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: SolveByElimConfig,
+    log: bool,
+) -> TacticResult<SolveByElimConfig> {
+    config_elab(t, "SolveByElimConfig", cfg, init.into_obj(), log).map(SolveByElimConfig::from_obj)
+}
+
+/// `elabApplyRulesConfig cfg init logExceptions` (`declare_config_elab elabApplyRulesConfig
+/// ApplyRulesConfig`).
+pub fn elab_apply_rules_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: ApplyRulesConfig,
+    log: bool,
+) -> TacticResult<ApplyRulesConfig> {
+    config_elab(t, "ApplyRulesConfig", cfg, init.into_obj(), log).map(ApplyRulesConfig::from_obj)
+}
+
 /// `evalApplyAssumption`.
 pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_node_of(stx, KIND_APPLY_ASSUMPTION.get(), 5) {
@@ -144,7 +189,7 @@ pub fn eval_apply_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
     }
     let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
     let use_ = parse_using(opt(stx, 4).as_ref());
-    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
+    let cfg: SolveByElimConfig = elab_config(
         t,
         syntax::arg(stx, 1),
         crate::meta::tactic::solve_by_elim::default_config(),
@@ -181,13 +226,12 @@ pub fn eval_apply_rules(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     let (star, add, remove) = parse_args(opt(stx, 3).as_ref());
     let use_ = parse_using(opt(stx, 4).as_ref());
-    let arc: ApplyRulesConfig =
-        lean_calls::lean::elab::tactic::solve_by_elim::elab_apply_rules_config(
-            t,
-            syntax::arg(stx, 1),
-            crate::meta::tactic::solve_by_elim::default_apply_rules_config(),
-            true,
-        )?;
+    let arc: ApplyRulesConfig = elab_apply_rules_config(
+        t,
+        syntax::arg(stx, 1),
+        crate::meta::tactic::solve_by_elim::default_apply_rules_config(),
+        true,
+    )?;
     // `{ cfg with backtracking := false }`: the `SolveByElimConfig` defaults around it.
     // (`intro`, `constructor` and `suggestions` at their defaults.)
     let cfg = SolveByElimConfig::mk(arc, false, true, true, false);
@@ -219,7 +263,7 @@ pub fn eval_solve_by_elim(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
     } else {
         List::cons(get_main_goal(t)?, List::nil())
     };
-    let cfg: SolveByElimConfig = lean_calls::lean::elab::tactic::solve_by_elim::elab_config(
+    let cfg: SolveByElimConfig = elab_config(
         t,
         syntax::arg(stx, 2),
         crate::meta::tactic::solve_by_elim::default_config(),
@@ -285,6 +329,28 @@ fn suggestion_terms(t: &mut TacticM<'_>) -> TacticResult<Vec<Syntax>> {
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    /// `elabConfig` (`declare_config_elab elabConfig SolveByElimConfig`).
+    pub fn elab_config(
+        t: &mut TacticM<'_>,
+        cfg: Syntax,
+        init: SolveByElimConfig,
+        log: bool,
+    ) -> TacticResult<SolveByElimConfig> {
+        crate::init_ports();
+        super::elab_config(t, cfg, init, log)
+    }
+
+    /// `elabApplyRulesConfig` (`declare_config_elab elabApplyRulesConfig ApplyRulesConfig`).
+    pub fn elab_apply_rules_config(
+        t: &mut TacticM<'_>,
+        cfg: Syntax,
+        init: ApplyRulesConfig,
+        log: bool,
+    ) -> TacticResult<ApplyRulesConfig> {
+        crate::init_ports();
+        super::elab_apply_rules_config(t, cfg, init, log)
+    }
 
     fn raw_list(l: &List<lean_types::init::prelude::TSyntax>) -> Vec<Syntax> {
         use lean_types::init::prelude::TSyntaxApi as _;

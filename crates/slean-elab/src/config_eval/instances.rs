@@ -392,7 +392,7 @@ mod name_imports {
     }
 }
 
-fn name_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Name, Expr)> {
+pub(crate) fn name_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(Name, Expr)> {
     let p: Prod<Name, Expr> = Prod::from_obj(name_imports::eval_name_stx(m, stx.clone())?);
     Ok((p.fst().clone(), p.snd().clone()))
 }

@@ -2,8 +2,9 @@
 //! (`evalDecideCore` with its `doElab` path, `preprocessPropToDecide`, `elabNativeDecideCore`).
 //!
 //! Not ported yet (the compiled originals run): `doKernel` (an auxiliary lemma checked by the
-//! kernel), the lazy failure diagnosis (`diagnose`, `blameDecideReductionFailure`) and the
-//! generated `elabDecideConfig`.
+//! kernel) and the lazy failure diagnosis (`diagnose`, `blameDecideReductionFailure`).
+//! `elabDecideConfig` (`declare_config_elab elabDecideConfig Parser.Tactic.DecideConfig`) runs
+//! through the shared configuration elaborator (`slean_elab::config_eval::engine`, spec 002 FR20).
 
 use crate::calls;
 use crate::elab::tactic::basic::lift_meta_tactic1;
@@ -240,17 +241,44 @@ pub fn elab_native_decide_core(
     }
 }
 
+/// `elabDecideConfig cfg init logExceptions` (`declare_config_elab elabDecideConfig
+/// Parser.Tactic.DecideConfig`) through the shared configuration elaborator.
+pub fn elab_decide_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: DecideConfig,
+    log: bool,
+) -> TacticResult<DecideConfig> {
+    use crate::runtime::TacticOps as _;
+    let log = log && t.recover();
+    let s = ["Lean", "Parser", "Tactic", "DecideConfig"]
+        .iter()
+        .fold(Name::anonymous(), |n, p| {
+            Name::str(n, lean_obj::LString::new(p))
+        });
+    let c = t.inner_mut().inner_mut().inner_mut();
+    match slean_elab::config_eval::engine::elab_config_omitting(
+        c,
+        &s,
+        &[],
+        cfg,
+        init.into_obj(),
+        log,
+    ) {
+        Some(r) => r.map(DecideConfig::from_obj),
+        None => panic!("DecideConfig: not covered by the shared configuration elaborator"),
+    }
+}
+
 /// `evalDecide`: `decide` with its configuration.
 pub fn eval_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let cfg =
-        decide_calls::elab_decide_config(t, syntax::arg(stx, 1), default_decide_config(), true)?;
+    let cfg = elab_decide_config(t, syntax::arg(stx, 1), default_decide_config(), true)?;
     eval_decide_core(t, NAME_DECIDE.get(), &cfg)
 }
 
 /// `evalNativeDecide`: `native_decide`.
 pub fn eval_native_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let cfg =
-        decide_calls::elab_decide_config(t, syntax::arg(stx, 1), default_decide_config(), true)?;
+    let cfg = elab_decide_config(t, syntax::arg(stx, 1), default_decide_config(), true)?;
     let cfg = cfg.with_native(true);
     eval_decide_core(t, NAME_NATIVE_DECIDE.get(), &cfg)
 }
@@ -258,6 +286,17 @@ pub fn eval_native_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    /// `elabDecideConfig`.
+    pub fn elab_decide_config(
+        t: &mut TacticM<'_>,
+        cfg: Syntax,
+        init: DecideConfig,
+        log: bool,
+    ) -> TacticResult<DecideConfig> {
+        crate::init_ports();
+        super::elab_decide_config(t, cfg, init, log)
+    }
 
     pub fn eval_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();

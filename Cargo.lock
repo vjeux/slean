@@ -1581,6 +1581,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-core",
+ "slean-elab",
  "slean-env",
  "slean-leanobj",
  "slean-linter",
