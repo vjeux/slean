@@ -168,6 +168,11 @@ struct OracleArgs {
     /// Ignore cached results (and replace them).
     #[arg(long)]
     rerun: bool,
+    /// Run the selected items N times, each run with a fresh `SLEAN_ORACLE_RUN` (nothing cached),
+    /// and report how often each failed: a flake's rate (spec 040 FR30; frontend, Dec 10:
+    /// tests/elab/9366.lean crashed in 5 of 60 runs). Fails when any item failed in any run.
+    #[arg(long)]
+    repeat: Option<usize>,
     /// Where sources, builds, caches and logs go (default: $SLEAN_ORACLE_DIR, or
     /// ~/.cache/slean-oracle).
     #[arg(long)]
@@ -1249,6 +1254,50 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ))
         } else {
             Ok(())
+        };
+    }
+    if let Some(n) = a.repeat {
+        let mut failed: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+        for i in 0..n {
+            let mut extra = match &a.rust {
+                Some(spec) => rust_env(spec),
+                None => vec![],
+            };
+            extra.push((
+                "SLEAN_ORACLE_RUN".to_string(),
+                format!("repeat-{}-{i}", std::process::id()),
+            ));
+            let ctx = make_ctx(extra)?;
+            let report = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
+            let bad: Vec<_> = report
+                .results
+                .iter()
+                .filter(|r| !matches!(r.status, slean_oracle::corpus::Status::Pass))
+                .collect();
+            for r in &bad {
+                failed
+                    .entry(r.id.clone())
+                    .or_default()
+                    .push(format!("{:?}", r.status).to_lowercase());
+            }
+            println!(
+                "repeat {}/{n}: {} item(s), {} not passing",
+                i + 1,
+                report.results.len(),
+                bad.len()
+            );
+        }
+        for (id, how) in &failed {
+            println!("{id}: failed {}/{n} ({})", how.len(), how.join(", "));
+        }
+        return if failed.is_empty() {
+            println!("every item passed all {n} runs");
+            Ok(())
+        } else {
+            Err(format!(
+                "{} item(s) failed in some of {n} runs",
+                failed.len()
+            ))
         };
     }
     let ctx = make_ctx(match &a.rust {
