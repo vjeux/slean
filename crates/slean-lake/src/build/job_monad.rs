@@ -897,3 +897,359 @@ pub fn wait_unless_canceled_q(
     }
     m.finish(Ok(LOption::<Obj>::none().into_obj()))
 }
+
+// ----- Input file and directory jobs (`Lake.Build.Common`): a file's trace (its path, content
+// hash and modification time) computed in an asynchronous job.
+
+lean_obj::global! {
+    pub static DATA_KIND_FILE_PATH: Obj = "l_Lake_instDataKindFilePath";
+}
+
+/// The `JobM` action computing the file's trace (`BuildTrace.compute`, the hash first) as the
+/// job's trace, then returning the path.
+fn input_file_action(path: lean_types::init::system::file_path::FilePath, text: bool) -> Obj {
+    use lean_types::init::system::file_path::FilePathApi;
+    let path = lean_obj::Shared::new(path);
+    Closure::from_fn(7, move |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        let p = path.get();
+        let r = (|| {
+            let hash = m.log.io(crate::build::trace::compute_file_hash(p, text))?;
+            let mtime = m.log.io(crate::build::trace::get_file_m_time(p))?;
+            Ok((hash, mtime))
+        })();
+        match r {
+            Ok((hash, mtime)) => {
+                let t = crate::build::trace::trace(
+                    p.to_string().clone(),
+                    LArray::<Obj>::new().into_obj(),
+                    hash,
+                    mtime.into_obj(),
+                );
+                m.set_trace(t);
+                m.finish(Ok(p.clone().into_obj()))
+            }
+            Err(f) => m.finish(Err(f)),
+        }
+    })
+    .into_obj()
+}
+
+/// `Lake.inputFile path text`: `inputTextFile` or `inputBinFile`.
+#[allow(clippy::too_many_arguments)]
+pub fn input_file(
+    path: lean_types::init::system::file_path::FilePath,
+    text: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    job_async(
+        DATA_KIND_FILE_PATH.get().clone(),
+        input_file_action(path, text),
+        Nat::from_u64(0),
+        LString::new(""),
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// `Lake.inputBinFile path`: a job of the binary file's trace (byte-identical content).
+pub fn input_bin_file(
+    path: lean_types::init::system::file_path::FilePath,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    input_file(path, false, fetch, pkg, stack, store, ctx, trace)
+}
+
+/// `Lake.inputTextFile path`: a job of the text file's trace (line endings normalized).
+pub fn input_text_file(
+    path: lean_types::init::system::file_path::FilePath,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    input_file(path, true, fetch, pkg, stack, store, ctx, trace)
+}
+
+/// `Lake.inputDir path text filter`: an asynchronous job of the directory's files (walked
+/// recursively, without directories, kept by `filter`, sorted by path), then the collection of
+/// their input file jobs (caption: the directory).
+#[allow(clippy::too_many_arguments)]
+pub fn input_dir(
+    path: lean_types::init::system::file_path::FilePath,
+    text: bool,
+    filter: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    use lean_types::init::system::file_path::{FilePath, FilePathApi};
+    let p = lean_obj::Shared::new(path.clone());
+    let filter = lean_obj::Shared::new(filter);
+    let walk = Closure::from_fn(7, move |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = Store::cast_ref(&args[3]);
+        let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        // `walkDir`'s default `enter`: every directory.
+        let enter = Closure::from_fn(2, |_| lean_obj::closure::est_out(Ok(Obj::boxed(1))));
+        let r = (|| {
+            let all = m.log.io(lean_calls::init::system::io::walk_dir(
+                p.get().clone(),
+                enter.into_obj(),
+            ))?;
+            let f = Closure::cast_ref(filter.get());
+            let mut ps: Vec<FilePath> = all
+                .iter()
+                .filter(|q| {
+                    !lean_calls::init::system::io::is_dir(q)
+                        && f.apply1((*q).clone().into_obj()).unbox() == Some(1)
+                })
+                .cloned()
+                .collect();
+            ps.sort_by(|a, b| a.to_string().as_str().cmp(b.to_string().as_str()));
+            Ok(LArray::from_vec(ps).into_obj())
+        })();
+        m.finish(r)
+    });
+    let job = job_async(
+        Obj::boxed(0),
+        walk.into_obj(),
+        Nat::from_u64(0),
+        LString::new(""),
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    );
+    let dir = lean_obj::Shared::new(path);
+    // `fun ps => Job.collectArray (traceCaption := path.toString) <$> ps.mapM (inputFile · text)`:
+    // the files' value and the `JobM` arguments.
+    let k = Closure::from_fn(8, move |args| {
+        let state = args[6].clone();
+        let trace = state.ctor().expect("a JobState").field(1).clone();
+        let pkg = LOption::<Obj>::cast_ref(&args[2]);
+        let store = Store::cast_ref(&args[4]);
+        let jobs: Vec<Obj> = LArray::<FilePath>::cast_ref(&args[0])
+            .iter()
+            .map(|q| {
+                input_file(
+                    q.clone(),
+                    text,
+                    args[1].clone(),
+                    pkg,
+                    &args[3],
+                    store,
+                    &args[5],
+                    &trace,
+                )
+            })
+            .collect();
+        let caption = dir.get().to_string().clone();
+        let coll = collect_array(&LArray::from_vec(jobs), caption);
+        eresult(0, coll, state)
+    });
+    bind_m(
+        Obj::boxed(0),
+        job,
+        k.into_obj(),
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+// ----- Link arguments (`Lake.Build.Common`). A `Dynlib` holds its `path`, `name`, `deps` and
+// `runtimeOnlyDeps`.
+
+fn dynlib_name(lib: &Obj) -> &LString {
+    LString::cast_ref(lib.ctor().expect("a Dynlib").field(1))
+}
+
+/// `_private.Lake.Build.Common.0.Lake.mkLinkObjArgs objs libs`: the objects, then `-L<dir>`
+/// (when the library has a directory) and `-l<name>` of each library.
+pub fn mk_link_obj_args(
+    objs: &LArray<lean_types::init::system::file_path::FilePath>,
+    libs: &LArray<Obj>,
+) -> LArray<LString> {
+    use lean_types::init::system::file_path::FilePathApi;
+    let mut args: Vec<LString> = objs.iter().map(|o| o.to_string().clone()).collect();
+    for lib in libs.iter() {
+        if let Some(dir) = crate::config::dynlib::dir_q(lib.clone()).get() {
+            args.push(LString::new(&format!("-L{}", dir.to_string().as_str())));
+        }
+        args.push(LString::new(&format!("-l{}", dynlib_name(lib).as_str())));
+    }
+    LArray::from_vec(args)
+}
+
+/// `mkLinkOrder.go lib ps v o`: the library pushed (every time it is reached), then, the first
+/// time, its dependencies; a library on its own path `ps` is a cycle (the path from it).
+fn link_order_go(
+    lib: &Obj,
+    ps: &mut Vec<String>,
+    v: &mut std::collections::BTreeSet<String>,
+    o: &mut Vec<Obj>,
+) -> Result<(), Vec<String>> {
+    o.push(lib.clone());
+    let name = dynlib_name(lib).as_str().to_string();
+    if v.contains(&name) {
+        return Ok(());
+    }
+    if ps.contains(&name) {
+        let mut cycle = vec![name];
+        cycle.extend(ps.iter().rev().cloned());
+        return Err(cycle);
+    }
+    ps.push(name.clone());
+    v.insert(name);
+    let deps = lib.ctor().expect("a Dynlib").field(2).clone();
+    for d in LArray::<Obj>::cast_ref(&deps).iter() {
+        let r = link_order_go(d, ps, v, o);
+        if r.is_err() {
+            ps.pop();
+            return r;
+        }
+    }
+    ps.pop();
+    Ok(())
+}
+
+/// `mkLinkOrder libs` within a running `JobM` port.
+fn mk_link_order_in(
+    m: &mut JobM<'_>,
+    libs: &LArray<Obj>,
+) -> Result<Vec<Obj>, crate::util::elog::Failed> {
+    let mut v = std::collections::BTreeSet::new();
+    let mut o = Vec::new();
+    for lib in libs.iter() {
+        let mut ps = Vec::new();
+        if let Err(cycle) = link_order_go(lib, &mut ps, &mut v, &mut o) {
+            let lines: Vec<String> = cycle.iter().map(|n| format!("  {n}")).collect();
+            return Err(m
+                .log
+                .error(&format!("library dependency cycle:\n{}", lines.join("\n"))));
+        }
+    }
+    Ok(o)
+}
+
+/// `Lake.mkLinkOrder libs`: the libraries before their dependencies (by name); a dependency
+/// cycle is an error.
+pub fn mk_link_order(
+    libs: &LArray<Obj>,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let r = mk_link_order_in(&mut m, libs).map(|o| LArray::from_vec(o).into_obj());
+    m.finish(r)
+}
+
+/// `mkLinkArgs objs libs linkDeps` within a running `JobM` port.
+fn mk_link_args_in(
+    m: &mut JobM<'_>,
+    objs: &LArray<lean_types::init::system::file_path::FilePath>,
+    libs: &LArray<Obj>,
+    link_deps: bool,
+) -> Result<LArray<LString>, crate::util::elog::Failed> {
+    let libs = if link_deps {
+        LArray::from_vec(mk_link_order_in(m, libs)?)
+    } else {
+        LArray::new()
+    };
+    Ok(mk_link_obj_args(objs, &libs))
+}
+
+/// `Lake.mkLinkArgs objs libs linkDeps`: the objects' link arguments, with the libraries (in link
+/// order) only when `linkDeps`.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_link_args(
+    objs: &LArray<lean_types::init::system::file_path::FilePath>,
+    libs: &LArray<Obj>,
+    link_deps: bool,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let r = mk_link_args_in(&mut m, objs, libs, link_deps).map(|a| a.into_obj());
+    m.finish(r)
+}
+
+/// `_private.Lake.Build.Common.0.Lake.mkLeanLinkArgs objs libs args linkDeps sharedLean`: the link
+/// arguments, `args`, `-L` and Lean's library directory, then Lean's (shared or static) link
+/// flags. The Lean installation is the workspace's (`BuildContext.toContext`, field 1; its
+/// `lakeEnv`, field 0; its `lean`, field 1).
+#[allow(clippy::too_many_arguments)]
+pub fn mk_lean_link_args(
+    objs: &LArray<lean_types::init::system::file_path::FilePath>,
+    libs: &LArray<Obj>,
+    args: &LArray<LString>,
+    link_deps: bool,
+    shared_lean: bool,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    use lean_types::init::system::file_path::FilePathApi;
+    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
+    let lean = {
+        let ws = ctx.ctor().expect("a BuildContext").field(1);
+        let env = ws.ctor().expect("a Workspace").field(0);
+        env.ctor().expect("an Env").field(1).clone()
+    };
+    let r = mk_link_args_in(&mut m, objs, libs, link_deps).map(|base| {
+        let mut out: Vec<LString> = base.iter().cloned().collect();
+        out.extend(args.iter().cloned());
+        out.push(LString::new("-L"));
+        let lib_dir = lean_types::init::system::file_path::FilePath::cast_ref(
+            lean.ctor().expect("a LeanInstall").field(3),
+        );
+        out.push(lib_dir.to_string().clone());
+        out.extend(
+            crate::config::install_path::lean_install_cc_link_flags(shared_lean, &lean)
+                .iter()
+                .cloned(),
+        );
+        LArray::from_vec(out).into_obj()
+    });
+    m.finish(r)
+}
