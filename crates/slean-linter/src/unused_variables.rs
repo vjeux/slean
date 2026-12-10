@@ -619,3 +619,356 @@ pub mod entries {
         Ok(())
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The linter (`unusedVariables._lam_0`, its `run`)
+
+mod run_imports {
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::CommandM;
+    lean_obj::import! {
+        /// `getLinterOptions` at `CommandElabM`, as compiled `unusedVariables` specializes it.
+        pub fn get_linter_options(m: &mut CommandM<'_>) -> Result<lean_types::lean::linter::init::LinterOptions, Exception> =
+            "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__1"(m..2);
+        /// `Options.toLinterOptions` at `CommandElabM`, as compiled `unusedVariables` specializes it.
+        pub fn to_linter_options(m: &mut CommandM<'_>, o: lean_types::lean::data::options::Options) -> Result<lean_types::lean::linter::init::LinterOptions, Exception> =
+            "l_Lean_Options_toLinterOptions___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__5"(o, m..2);
+        /// `collectMacroExpansions? range tree` at `CommandElabM`.
+        pub fn collect_macro_expansions(m: &mut CommandM<'_>, range: lean_types::lean::syntax::Range, tree: lean_types::lean::elab::info_tree::types::InfoTree) -> Result<lean_types::Option<lean_types::List<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>>, Exception> =
+            "l_Lean_Linter_collectMacroExpansions_x3f___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__7"(range, tree, m..2);
+        /// `getUnusedVariablesIgnoreFns`.
+        pub fn get_ignore_fns(m: &mut CommandM<'_>) -> Result<lean_obj::LArray<lean_obj::Obj>, Exception> =
+            "l_Lean_Linter_getUnusedVariablesIgnoreFns"(m..2);
+        /// `logLint` at `CommandElabM`, as compiled `unusedVariables` specializes it.
+        pub fn log_lint(m: &mut CommandM<'_>, opt: lean_obj::Obj, stx: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, Exception> =
+            "l_Lean_Linter_logLint___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__16"(opt, stx, msg, m..2);
+        /// `liftCoreM x` at `CommandElabM`.
+        pub fn lift_core_m(m: &mut CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> =
+            "l_Lean_Elab_Command_liftCoreM___redArg"(x, m..2);
+        /// `MessageData.hint hint suggestions ref? codeActionPrefix? forceList`, as a `CoreM` closure.
+        pub pap fn hint_m(hint: lean_types::lean::message::MessageData, suggestions: lean_obj::LArray<lean_obj::Obj>, r: lean_obj::Obj, prefix: lean_obj::Obj, force_list: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_MessageData_hint___boxed" / 8;
+    }
+    lean_obj::global! {
+        /// `linter.unusedVariables : Lean.Option Bool`.
+        pub static LINTER_UNUSED_VARIABLES: lean_obj::Obj = "l_Lean_Linter_linter_unusedVariables";
+        /// `linterSetsExt`.
+        pub static LINTER_SETS_EXT: lean_obj::Obj = "l_Lean_Linter_linterSetsExt";
+    }
+}
+
+fn range_pos(r: &Range) -> (usize, usize) {
+    use lean_types::init::prelude::PosRawApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    (
+        r.start().byte_idx().to_small().unwrap_or(usize::MAX),
+        r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
+    )
+}
+
+/// `stx.getRange?` (not canonical-only).
+fn get_range(stx: &Syntax) -> Option<Range> {
+    lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+        .get()
+        .cloned()
+}
+
+fn bool_obj(b: bool) -> Obj {
+    Obj::boxed(b as usize)
+}
+
+/// `root.findStack? visit accept`, with Rust predicates.
+fn find_stack(
+    root: &Syntax,
+    visit: impl Fn(&Syntax) -> bool + 'static,
+    accept: impl Fn(&Syntax) -> bool + 'static,
+) -> Option<lean_types::List<lean_types::Prod<Syntax, Nat>>> {
+    use lean_obj::closure::Closure;
+    let v = Closure::from_fn(1, move |a: Vec<Obj>| {
+        bool_obj(visit(&Syntax::from_obj(a[0].clone())))
+    });
+    let acc = Closure::from_fn(1, move |a: Vec<Obj>| {
+        bool_obj(accept(&Syntax::from_obj(a[0].clone())))
+    });
+    lean_calls::lean::syntax::find_stack_q(root.clone(), v.into_obj(), acc.into_obj())
+        .get()
+        .cloned()
+}
+
+/// `range₁.includes range₂`.
+fn includes(sup: (usize, usize), sub: (usize, usize)) -> bool {
+    sup.0 <= sub.0 && sup.1 >= sub.1
+}
+
+/// `ignoreFns.any (· declStx stack linterOpts)`.
+fn any_ignore(ignore_fns: &[Obj], decl_stx: &Syntax, stack: &Obj, opts: &LinterOptions) -> bool {
+    ignore_fns.iter().any(|f| {
+        let r = lean_obj::closure::Closure::from_obj(f.clone()).apply3(
+            decl_stx.clone().into_obj(),
+            stack.clone(),
+            opts.clone().into_obj(),
+        );
+        r.unbox().unwrap_or(0) != 0
+    })
+}
+
+/// `unusedVariables.run cmdStx`: the local variables the command declares and never uses (not
+/// aliases of used ones, not global declarations, not ignored by an ignore function, also in a
+/// macro expansion, nor used by a tactic's metavariable assignments), linted in position order,
+/// each with the hint to rename it `_name`.
+pub fn run(
+    m: &mut lean_types::monad::CommandM<'_>,
+    inst: &Obj,
+    cmd_stx: &Syntax,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{InfoStateApi as _, MacroExpansionInfoApi as _};
+    use run_imports as ri;
+    let lo = ri::get_linter_options(m)?;
+    if !get_linter_unused_variables(&lo) {
+        return Ok(());
+    }
+    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+        return Ok(());
+    }
+    let Some(cmd_range) = get_range(cmd_stx) else {
+        return Ok(());
+    };
+    if has_sorry(cmd_stx) {
+        return Ok(());
+    }
+    let info_trees: LArray<InfoTree> = m.with_state(|st| {
+        LArray::from_vec(st.info_state().trees().foldl(Vec::new(), |mut v, t| {
+            v.push(t.clone());
+            v
+        }))
+    });
+    let env = m.with_state(|st| st.env().clone());
+    let linter_sets = {
+        use lean_types::lean::environment::{
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+        };
+        let ext: PersistentEnvExtension<Obj, Obj, Obj> =
+            PersistentEnvExtension::from_obj(ri::LINTER_SETS_EXT.get().clone());
+        let mode = ext.to_env_extension().async_mode().clone();
+        let state: Obj = lean_calls::lean::environment::get_state(
+            lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
+            &ext,
+            env.clone(),
+            &mode,
+            Name::anonymous(),
+            false,
+        );
+        match state.ctor() {
+            Some(c) => c.field(0).clone(),
+            None => Obj::boxed(0),
+        }
+    };
+    // `(collectReferences infoTrees cmdStxRange linterSets).run {}`
+    let empty = raw_empty();
+    let refs = lean_obj::monad::LeanRef::alloc(References::mk(
+        HashSet::from_obj(empty.clone()),
+        HashMap::from_obj(empty.clone()),
+        HashSet::from_obj(empty.clone()),
+        HashMap::from_obj(empty),
+        LArray::new(),
+    ));
+    collect_references(&info_trees, cmd_range.clone(), linter_sets, &refs);
+    let s = refs.get();
+    if s.fvar_defs().size() == 0 {
+        return Ok(());
+    }
+    // every alias resolved to its base
+    let aliases: HashMap<FVarId, FVarId> = s
+        .fvar_aliases()
+        .fold(HashMap::from_obj(raw_empty()), |acc, id, base| {
+            acc.insert(id.clone(), follow_aliases(s.fvar_aliases(), base.clone()))
+        });
+    let canon = |id: &FVarId| aliases.get(id).cloned().unwrap_or_else(|| id.clone());
+    let uses0 = aliases.fold(s.fvar_uses().clone(), |uses, id, base| {
+        if uses.contains(id) {
+            uses.insert(base.clone())
+        } else {
+            uses
+        }
+    });
+    let fvar_uses = lean_obj::monad::LeanRef::alloc(uses0);
+    let ignore_fns: Vec<Obj> = ri::get_ignore_fns(m)?.iter().cloned().collect();
+    let defs: Vec<(Range, FVarDefinition)> = s.fvar_defs().fold(Vec::new(), |mut v, r, d| {
+        v.push((r.clone(), d.clone()));
+        v
+    });
+    let cmd_pos = range_pos(&cmd_range);
+    let _ = cmd_pos;
+    let mut initialized = false;
+    let mut unused: Vec<(Syntax, Name)> = Vec::new();
+    for (range, def) in defs {
+        let decl_stx = def.stx().clone();
+        let user_name = def.user_name().clone();
+        let def_aliases: Vec<FVarId> = def.aliases().iter().cloned().collect();
+        let used = |uses: &HashSet<FVarId>| def_aliases.iter().any(|id| uses.contains(&canon(id)));
+        if used(&fvar_uses.get()) {
+            continue;
+        }
+        if s.const_decls().contains(&range) {
+            continue;
+        }
+        let rp = range_pos(&range);
+        let Some(stack) = find_stack(
+            cmd_stx,
+            move |stx| get_range(stx).is_some_and(|r| includes(range_pos(&r), rp)),
+            |stx| !matches!(stx.view(), SyntaxView::Node { args, .. } if args.iter().next().is_some()),
+        ) else {
+            continue;
+        };
+        // `((id', _) :: stack)`
+        let (id_prime, stack) = match stack.view() {
+            lean_types::containers::ListView::Cons { head, tail } => {
+                (head.fst().clone(), tail.clone())
+            }
+            _ => continue,
+        };
+        let linter_opts = ri::to_linter_options(m, def.opts().clone())?;
+        let is_ident = matches!(id_prime.view(), SyntaxView::Ident { .. });
+        if is_ident
+            && any_ignore(
+                &ignore_fns,
+                &decl_stx,
+                &stack.clone().into_obj(),
+                &linter_opts,
+            )
+        {
+            continue;
+        }
+        // the ignore functions again on the macro expansions' outputs
+        let mut ignored = false;
+        for tree in info_trees.iter() {
+            let Some(expansions) = ri::collect_macro_expansions(m, range.clone(), tree.clone())?
+                .get()
+                .cloned()
+            else {
+                continue;
+            };
+            let hit = expansions.iter().any(|exp| {
+                let out = exp.output().clone();
+                let found = find_stack(
+                    &out,
+                    move |stx| get_range(stx).is_some_and(|r| includes(range_pos(&r), rp)),
+                    move |stx| {
+                        matches!(stx.view(), SyntaxView::Ident { .. })
+                            && get_range(stx).is_some_and(|r| range_pos(&r) == rp)
+                    },
+                );
+                match found.as_ref().map(|l| l.view()) {
+                    Some(lean_types::containers::ListView::Cons { tail, .. }) => any_ignore(
+                        &ignore_fns,
+                        &decl_stx,
+                        &tail.clone().into_obj(),
+                        &linter_opts,
+                    ),
+                    _ => false,
+                }
+            });
+            if hit {
+                ignored = true;
+                break;
+            }
+        }
+        if ignored {
+            continue;
+        }
+        if !initialized {
+            visit_assignments(&fvar_uses, s.assignments());
+            fvar_uses.modify(|uses| {
+                let arr: Vec<FVarId> = uses.fold(Vec::new(), |mut v, id| {
+                    v.push(canon(id));
+                    v
+                });
+                arr.into_iter()
+                    .fold(HashSet::from_obj(raw_empty()), |acc, id| acc.insert(id))
+            });
+            initialized = true;
+            if used(&fvar_uses.get()) {
+                continue;
+            }
+        }
+        unused.push((decl_stx, user_name));
+    }
+    // `unused.qsort (·.1.getPos?.get! < ·.1.getPos?.get!)`: distinct declarations' positions
+    let pos = |stx: &Syntax| {
+        use lean_types::init::prelude::PosRawApi as _;
+        lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+            .get()
+            .and_then(|p| p.byte_idx().to_small())
+            .unwrap_or(0)
+    };
+    unused.sort_by_key(|(stx, _)| pos(stx));
+    for (decl_stx, user_name) in unused {
+        use lean_types::lean::message::{MessageData, MessageDataApi as _};
+        use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
+        use lean_types::lean::meta::try_this::{
+            self, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+        };
+        let text = format!(
+            "_{}",
+            lean_calls::init::data::to_string::name::to_string(user_name.clone(), true).as_str()
+        );
+        let try_this = try_this::Suggestion::mk(
+            SuggestionText::string(LString::new(&text)),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+        );
+        let suggestion = Suggestion::mk(
+            try_this,
+            lean_types::Option::some(decl_stx.clone()),
+            lean_types::Option::none(),
+            DiffGranularity::None,
+        );
+        let s_ = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+        let hint_msg = s_(
+            "The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:",
+        );
+        let closure = ri::hint_m(
+            hint_msg,
+            LArray::from_vec(vec![suggestion.into_obj()]),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(0),
+        );
+        let hint = MessageData::from_obj(ri::lift_core_m(m, closure.into_obj())?);
+        let msg = [
+            s_("Variable name `"),
+            lean_calls::lean::message::of_name(user_name),
+            s_("` is not explicitly referenced."),
+            hint,
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .unwrap();
+        ri::log_lint(m, ri::LINTER_UNUSED_VARIABLES.get().clone(), decl_stx, msg)?;
+    }
+    Ok(())
+}
+
+/// `{}` for a `Std.HashMap`/`Std.HashSet` (`emptyWithCapacity 8`).
+fn raw_empty() -> Obj {
+    lean_containers::hash_map::raw::empty(8)
+}
+
+/// Port entry of the linter's `run`.
+pub mod run_entries {
+    use super::*;
+
+    /// `unusedVariables._lam_0` (`run`, given the linter sets' `Inhabited` default `inst`).
+    pub fn lam_0(
+        m: &mut lean_types::monad::CommandM<'_>,
+        inst: Obj,
+        cmd_stx: Obj,
+    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        run(m, &inst, &Syntax::from_obj(cmd_stx))?;
+        Ok(Obj::boxed(0))
+    }
+}

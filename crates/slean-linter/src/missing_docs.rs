@@ -761,3 +761,67 @@ pub mod entries {
         super::mk_simple_handler(m, "simp attr", 2, stx)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The linter (`missingDocs._lam_0`, its `run`) and the `mutual` handler
+
+mod run_imports {
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::CommandM;
+    lean_obj::import! {
+        /// `getLinterOptions` at `CommandElabM`, as compiled `missingDocs` specializes it.
+        pub fn get_linter_options(m: &mut CommandM<'_>) -> Result<lean_types::lean::linter::init::LinterOptions, Exception> =
+            "l_Lean_Linter_getLinterOptions___at___00Lean_Linter_MissingDocs_missingDocs_spec__0"(m..2);
+        /// `getHandlers env`.
+        pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> lean_obj::Obj =
+            "l_Lean_Linter_MissingDocs_getHandlers";
+    }
+}
+
+/// `missingDocs.run stx`: the handler registered for the command's kind, if any, run with
+/// whether `linter.missingDocs` is on.
+pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::command::StateApi as _;
+    type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj>;
+    let env = m.with_state(|s| s.env().clone());
+    let handlers = NameMap::from_obj(run_imports::get_handlers(env));
+    let Some(h) = handlers
+        .get(lean_containers::name::quick_cmp, &kind(stx))
+        .cloned()
+    else {
+        return Ok(());
+    };
+    let lo = run_imports::get_linter_options(m)?;
+    let enabled = get_linter_missing_docs(&lo);
+    lean_obj::closure::Closure::from_obj(h)
+        .call(
+            m,
+            vec![Obj::boxed(enabled as usize), stx.clone().into_obj()],
+        )
+        .map_err(Exception::from_obj)?;
+    Ok(())
+}
+
+/// `handleMutual _ stx`: the linter run on every command of a `mutual` block.
+pub fn handle_mutual(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    for c in args(&arg(stx, 1)) {
+        run(m, &c)?;
+    }
+    Ok(())
+}
+
+/// Port entries of the linter's `run` and the `mutual` handler.
+pub mod run_entries {
+    use super::*;
+
+    /// `missingDocs._lam_0` (`run`).
+    pub fn lam_0(m: &mut CommandM<'_>, stx: Obj) -> R<Obj> {
+        run(m, &Syntax::from_obj(stx))?;
+        Ok(Obj::boxed(0))
+    }
+    /// `MissingDocs.handleMutual`.
+    pub fn handle_mutual(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
+        super::handle_mutual(m, stx)
+    }
+}

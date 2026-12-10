@@ -3,10 +3,21 @@
 
 #![forbid(unsafe_code)]
 
+pub mod check_univs;
+pub mod coe;
+pub mod constructor_as_variable;
+pub mod def_prop;
 pub mod deprecated;
+pub mod docs_on_alt;
 pub mod entries;
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod global_attribute_in;
+pub mod info_util;
 pub mod init;
+pub mod internal_module;
 pub mod missing_docs;
+pub mod omit;
+pub mod unreachable_tactic;
 pub mod unused_variables;
+pub mod util;
