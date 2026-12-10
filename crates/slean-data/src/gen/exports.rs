@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0a15e056aac98126
+//! ports.txt fingerprint: d3a6859a6e91d322
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10110,6 +10110,31 @@ lean_obj::export! {
     port "Lean.Expr.getArg!" = crate::vocab::expr_odb::more_entries::get_arg_bang {
         fn l_Lean_Expr_getArg_x21(x0: &lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_getArg_x21___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_level_pending;
+    port "Lean.Level.PP.Result.succ" = crate::vocab::level_pp::entries::result_succ {
+        fn l_Lean_Level_PP_Result_succ(x0: lean_types::lean::level::Result) -> lean_types::lean::level::Result;
+    }
+    port "Lean.Level.PP.Result.max" = crate::vocab::level_pp::entries::result_max {
+        fn l_Lean_Level_PP_Result_max(x0: lean_types::lean::level::Result, x1: lean_types::lean::level::Result) -> lean_types::lean::level::Result;
+    }
+    port "Lean.Level.PP.Result.imax" = crate::vocab::level_pp::entries::result_imax {
+        fn l_Lean_Level_PP_Result_imax(x0: lean_types::lean::level::Result, x1: lean_types::lean::level::Result) -> lean_types::lean::level::Result;
+    }
+    port "Lean.Level.PP.toResult" = crate::vocab::level_pp::entries::to_result {
+        fn l_Lean_Level_PP_toResult(x0: lean_types::lean::level::Level, x1: &lean_types::lean::level::Context) -> lean_obj::Obj;
+        boxed l_Lean_Level_PP_toResult___boxed;
+    }
+    port "Lean.Level.PP.Result.quote" = crate::vocab::level_pp::entries::result_quote {
+        fn l_Lean_Level_PP_Result_quote(x0: lean_types::lean::level::Result, x1: &lean_obj::Nat) -> lean_types::init::prelude::TSyntax;
+        boxed l_Lean_Level_PP_Result_quote___boxed;
+    }
+    port "Lean.Level.quote" = crate::vocab::level_pp::entries::level_quote {
+        fn l_Lean_Level_quote(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: bool, x3: lean_obj::Obj) -> lean_types::init::prelude::TSyntax;
+        boxed l_Lean_Level_quote___boxed;
     }
 }
 
