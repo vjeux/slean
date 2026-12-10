@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8200cc991ce7afc3
+//! ports.txt fingerprint: c3332a47c30c61f6
 
 lean_obj::export! {
     pending leanexport_basic_pending;
@@ -22,6 +22,10 @@ lean_obj::export! {
     port "_private.LeanExport.Basic.0.Lean.DefinitionSafety.toJson" = crate::basic::definition_safety_to_json {
         fn l___private_LeanExport_Basic_0__Lean_DefinitionSafety_toJson(x0: u8 as lean_types::lean::declaration::DefinitionSafety) -> lean_types::lean::data::json::basic::Json;
         boxed l___private_LeanExport_Basic_0__Lean_DefinitionSafety_toJson___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.removeMData" = crate::basic::remove_m_data {
+        fn l___private_LeanExport_Basic_0__LeanExport_removeMData(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_removeMData___boxed;
     }
 }
 
