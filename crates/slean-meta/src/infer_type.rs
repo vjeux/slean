@@ -1004,6 +1004,177 @@ pub(crate) fn consume_mdata(e: &Expr) -> &Expr {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The helpers' own entries (the module's sweep).
+
+    use lean_types::lean::data::l_bool::LBool as LeanLBool;
+    use lean_types::lean::meta::infer_type::{ArrowPropResult, ArrowPropResultView};
+
+    fn lean_lbool(b: LBool) -> LeanLBool {
+        match b {
+            LBool::False => LeanLBool::False,
+            LBool::True => LeanLBool::True,
+            LBool::Undef => LeanLBool::Undef,
+        }
+    }
+    fn rust_lbool(b: LeanLBool) -> LBool {
+        match b {
+            LeanLBool::False => LBool::False,
+            LeanLBool::True => LBool::True,
+            LeanLBool::Undef => LBool::Undef,
+        }
+    }
+    fn usize_of(n: &Nat) -> usize {
+        n.to_u64().map_or(usize::MAX, |n| n as usize)
+    }
+    fn to_lean_arrow(r: ArrowProp) -> ArrowPropResult {
+        match r {
+            ArrowProp::False => ArrowPropResult::r#false(),
+            ArrowProp::True => ArrowPropResult::r#true(),
+            ArrowProp::Undef => ArrowPropResult::undef(),
+            ArrowProp::Bvar(i, n) => {
+                ArrowPropResult::bvar(Nat::from_u64(i as u64), Nat::from_u64(n as u64))
+            }
+        }
+    }
+    fn of_lean_arrow(r: &ArrowPropResult) -> ArrowProp {
+        match r.view() {
+            ArrowPropResultView::False => ArrowProp::False,
+            ArrowPropResultView::True => ArrowProp::True,
+            ArrowPropResultView::Undef => ArrowProp::Undef,
+            ArrowPropResultView::Bvar { idx, num_args } => {
+                ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
+        super::throw_function_expected(m, &f)
+    }
+    pub fn infer_app_type(m: &mut MetaM<'_>, f: Expr, args: &LArray<Expr>) -> MetaResult<Expr> {
+        super::infer_app_type(m, &f, args)
+    }
+    pub fn throw_incorrect_number_of_levels_obj(
+        m: &mut MetaM<'_>,
+        c: Name,
+        us: List<Level>,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::throw_incorrect_number_of_levels(m, &c, &us)
+    }
+    pub fn infer_const_type(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<Expr> {
+        super::infer_const_type(m, &c, &us)
+    }
+    pub fn infer_proj_type(
+        m: &mut MetaM<'_>,
+        struct_name: Name,
+        idx: Nat,
+        e: Expr,
+    ) -> MetaResult<Expr> {
+        super::infer_proj_type(m, &struct_name, usize_of(&idx), &e)
+    }
+    pub fn throw_type_expected_obj(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_obj::Obj> {
+        super::throw_type_expected(m, &ty)
+    }
+    pub fn infer_forall_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::infer_forall_type(m, &e)
+    }
+    pub fn infer_lambda_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::infer_lambda_type(m, &e)
+    }
+    pub fn throw_unknown_mvar_obj(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<lean_obj::Obj> {
+        super::throw_unknown_mvar(m, &id)
+    }
+    pub fn infer_mvar_type(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<Expr> {
+        super::infer_mvar_type(m, &id)
+    }
+    pub fn infer_fvar_type(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<Expr> {
+        super::infer_fvar_type(m, &id)
+    }
+    /// `checkInferTypeCache e inferType` (the inferring action a `MetaM Expr`).
+    pub fn check_infer_type_cache(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        infer: lean_obj::Obj,
+    ) -> MetaResult<Expr> {
+        let c = lean_obj::closure::Closure::from_obj(infer);
+        super::check_infer_type_cache(m, &e, |m| {
+            c.call(m, vec![])
+                .map(Expr::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+    /// `withInferTypeConfig x` (`x` a `MetaM α`).
+    pub fn with_infer_type_config_obj(
+        m: &mut MetaM<'_>,
+        x: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        let c = lean_obj::closure::Closure::from_obj(x);
+        super::with_infer_type_config(m, |m| {
+            c.call(m, vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+    pub fn infer(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::infer(m, &e)
+    }
+    pub fn is_always_zero(u: &Level) -> bool {
+        super::is_always_zero(u)
+    }
+    pub fn is_arrow_prop(m: &mut MetaM<'_>, e: Expr, n: Nat) -> MetaResult<LeanLBool> {
+        super::is_arrow_prop(m, &e, usize_of(&n)).map(lean_lbool)
+    }
+    pub fn is_prop_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
+        super::is_prop_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
+    }
+    pub fn is_prop_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
+        super::is_prop_quick(m, &e).map(lean_lbool)
+    }
+    pub fn to_arrow_prop_result(b: LeanLBool) -> ArrowPropResult {
+        to_lean_arrow(ArrowProp::of_lbool(rust_lbool(b)))
+    }
+    pub fn arrow_prop_result_to_lbool(r: &ArrowPropResult) -> LeanLBool {
+        lean_lbool(of_lean_arrow(r).to_lbool())
+    }
+    pub fn is_arrow_proposition_prime(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        n: &Nat,
+    ) -> MetaResult<ArrowPropResult> {
+        super::is_arrow_proposition_prime(m, &e, usize_of(n)).map(to_lean_arrow)
+    }
+    pub fn check_prop(e: &Expr, num_args: Nat) -> ArrowPropResult {
+        to_lean_arrow(super::check_prop(e, usize_of(&num_args)))
+    }
+    pub fn process_result(r: ArrowPropResult, binder_type: &Expr) -> ArrowPropResult {
+        to_lean_arrow(super::process_result(of_lean_arrow(&r), binder_type))
+    }
+    pub fn is_arrow_proposition(m: &mut MetaM<'_>, e: Expr, n: &Nat) -> MetaResult<LeanLBool> {
+        super::is_arrow_proposition(m, &e, usize_of(n)).map(lean_lbool)
+    }
+    pub fn is_proof_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
+        super::is_proof_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
+    }
+    pub fn is_proof_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
+        super::is_proof_quick(m, &e).map(lean_lbool)
+    }
+    pub fn is_arrow_type(_m: &mut MetaM<'_>, e: &Expr, n: Nat) -> MetaResult<LeanLBool> {
+        Ok(lean_lbool(super::is_arrow_type(e, usize_of(&n))))
+    }
+    pub fn is_type_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
+        super::is_type_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
+    }
+    pub fn is_type_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
+        super::is_type_quick(m, &e).map(lean_lbool)
+    }
+    pub fn type_former_type_level_go(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        xs: LArray<Expr>,
+    ) -> MetaResult<lean_types::Option<Level>> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        Ok(lean_types::Option::from_option(super::tftl_go(m, ty, xs)?))
+    }
     use super::*;
 
     fn lbool(b: LBool) -> u8 {
