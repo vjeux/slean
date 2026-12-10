@@ -1024,8 +1024,162 @@ pub fn id_completion_core(
     cc_calls::complete_namespaces(m, ctx.clone(), id, dangling_dot)
 }
 
+/// `.mkSimple c.name.getString!`.
+fn simple_label(c: &ConstantInfo) -> Name {
+    let n = lean_calls::lean::declaration::name(c);
+    Name::str(
+        Name::anonymous(),
+        lean_calls::lean::data::name::get_string_bang(&n),
+    )
+}
+
+/// `dotCompletion uri pos completionInfoPos ctx info` (`CancellableM`).
+#[allow(clippy::too_many_arguments)]
+pub fn dot_completion(
+    uri: LString,
+    pos: Position,
+    completion_info_pos: lean_obj::Nat,
+    ctx: ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::TermInfo,
+    tk: &RequestCancellationToken,
+) -> Result<Except<RequestCancellation, LArray<ResolvableCompletionItem>>, IoError> {
+    use lean_types::lean::elab::info_tree::types::TermInfoApi as _;
+    use lean_types::lean::server::completion::eligible_header_decls::EligibleDeclApi as _;
+    let lctx = info.lctx().clone();
+    run_m(uri, pos, completion_info_pos, ctx, lctx, tk, move |m| {
+        let e = info.expr().clone();
+        // `try getDotCompletionTypeNameSet (← instantiateMVars (← inferType info.expr)) catch _ =>
+        // pure ∅` (`Core.tryCatch`: interrupts and runtime exceptions propagate).
+        let name_set = lean_obj::except::try_catch(
+            meta(m),
+            |mm| {
+                let ty = slean_meta::imports::infer_type(mm, e)?;
+                let ty = mm.instantiate_mvars(ty);
+                get_dot_completion_type_name_set(mm, ty)
+            },
+            |_, _| Ok(TreeSet::<Name>::empty()),
+        )?;
+        if name_set.is_empty() {
+            return Ok(Except::ok(unit()));
+        }
+        for_eligible_decls_with_cancellation(m, |m, decl_name, decl| {
+            let unnormed_type_name = name_calls::get_prefix(decl_name);
+            if !name_set.contains(cmp_mod_private, &unnormed_type_name) {
+                return Ok(Except::ok(unit()));
+            }
+            let Some(decl_name) = norm_private_name_q(meta(m), decl_name)? else {
+                return Ok(Except::ok(unit()));
+            };
+            let c = decl.info();
+            let type_name = name_calls::get_prefix(&decl_name);
+            if !is_dot_completion_method(meta(m), &type_name, c)? {
+                return Ok(Except::ok(unit()));
+            }
+            let label = simple_label(c);
+            let kind = run_meta_action(m, decl.kind())?;
+            let tags = run_meta_action(m, decl.tags())?;
+            let kind =
+                completion_item_kind_of(kind.unbox().expect("a CompletionItemKind is boxed") as u8);
+            let id = CompletionIdentifier::r#const(lean_calls::lean::declaration::name(c));
+            add_unresolved_completion_item(m, &label, id, kind, LArray::from_obj(tags))
+        })
+    })
+}
+
+/// `dotIdCompletion uri pos completionInfoPos ctx lctx id expectedType?` (`CancellableM`).
+#[allow(clippy::too_many_arguments)]
+pub fn dot_id_completion(
+    uri: LString,
+    pos: Position,
+    completion_info_pos: lean_obj::Nat,
+    ctx: ContextInfo,
+    lctx: lean_types::lean::local_context::LocalContext,
+    id: Name,
+    expected_type_q: Option<Expr>,
+    tk: &RequestCancellationToken,
+) -> Result<Except<RequestCancellation, LArray<ResolvableCompletionItem>>, IoError> {
+    use lean_types::lean::server::completion::eligible_header_decls::EligibleDeclApi as _;
+    run_m(uri, pos, completion_info_pos, ctx, lctx, tk, move |m| {
+        let Some(expected_type) = expected_type_q else {
+            return Ok(Except::ok(unit()));
+        };
+        let type_names = utils_calls::get_dot_id_completion_type_names(meta(m), expected_type)?;
+        if type_names.is_empty() {
+            return Ok(Except::ok(unit()));
+        }
+        let name_set = name_set_mod_private_of_array(&type_names);
+        for_eligible_decls_with_cancellation(m, |m, decl_name, decl| {
+            let unnormed_type_name = name_calls::get_prefix(decl_name);
+            if !name_set.contains(cmp_mod_private, &unnormed_type_name) {
+                return Ok(Except::ok(unit()));
+            }
+            let Some(decl_name) = norm_private_name_q(meta(m), decl_name)? else {
+                return Ok(Except::ok(unit()));
+            };
+            let c = decl.info();
+            if !is_dot_id_completion_method(meta(m), &name_set, c)? {
+                return Ok(Except::ok(unit()));
+            }
+            let kind = run_meta_action(m, decl.kind())?;
+            let tags = run_meta_action(m, decl.tags())?;
+            let kind =
+                completion_item_kind_of(kind.unbox().expect("a CompletionItemKind is boxed") as u8);
+            let tags = LArray::<CompletionItemTag>::from_obj(tags);
+            let cid = CompletionIdentifier::r#const(lean_calls::lean::declaration::name(c));
+            if matches!(id.view(), NameView::Anonymous) {
+                return add_unresolved_completion_item(m, &simple_label(c), cid, kind, tags);
+            }
+            let Some(label) = match_decl_q(
+                meta(m),
+                &name_calls::get_prefix(&decl_name),
+                &id,
+                false,
+                &decl_name,
+            )?
+            else {
+                return Ok(Except::ok(unit()));
+            };
+            add_unresolved_completion_item(m, &label, cid, kind, tags)
+        })
+    })
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn dot_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        ctx: ContextInfo,
+        info: lean_types::lean::elab::info_tree::types::TermInfo,
+        tk: &RequestCancellationToken,
+    ) -> Result<Except<RequestCancellation, LArray<ResolvableCompletionItem>>, IoError> {
+        super::dot_completion(uri, pos, completion_info_pos, ctx, info, tk)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn dot_id_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        ctx: ContextInfo,
+        lctx: lean_types::lean::local_context::LocalContext,
+        id: Name,
+        expected_type_q: lean_types::Option<Expr>,
+        tk: &RequestCancellationToken,
+    ) -> Result<Except<RequestCancellation, LArray<ResolvableCompletionItem>>, IoError> {
+        super::dot_id_completion(
+            uri,
+            pos,
+            completion_info_pos,
+            ctx,
+            lctx,
+            id,
+            expected_type_q.get().cloned(),
+            tk,
+        )
+    }
 
     pub fn id_completion_core(
         m: &mut CompletionM<'_>,
