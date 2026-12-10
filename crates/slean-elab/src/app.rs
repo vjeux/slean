@@ -4432,3 +4432,14 @@ pub fn resolve_lval_aux(
         },
     }
 }
+
+/// `ElabAppArgs.State.paramIdx s` (private in Lean): the index of the parameter being worked on.
+pub fn elab_app_args_state_param_idx(s: &ElabAppArgsState) -> Nat {
+    Nat::from_u64(s.f_args().len() as u64)
+}
+
+/// `ElabAppArgs.State.getFType s` (private in Lean): `s.fType` with its loose bound variables
+/// instantiated by the arguments so far.
+pub fn elab_app_args_state_get_f_type(s: ElabAppArgsState) -> Expr {
+    state_get_f_type(&s)
+}

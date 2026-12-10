@@ -1069,3 +1069,5 @@ Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM._lam_0 = term::term_elab_m:
 Lean.Language.SnapshotTask.transform._redArg = language::basic::task_transform_red_arg
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppArgs.elabAsElim? = app::elab_app_args_elab_as_elim_q
 _private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux = app::resolve_lval_aux
+_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.paramIdx = app::elab_app_args_state_param_idx
+_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.getFType = app::elab_app_args_state_get_f_type
