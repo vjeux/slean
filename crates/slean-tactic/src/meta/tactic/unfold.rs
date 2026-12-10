@@ -254,11 +254,15 @@ pub fn unfold(
             Ok(r.fst().clone())
         }
         None => {
-            let n = decl_name.clone();
-            let p = lean_obj::closure::Closure::from_fn(1, move |args| {
-                let k = Name::from_obj(args[0].clone());
-                lean_obj::Obj::boxed(lean_calls::init::prelude::name_beq(&k, &n) as usize)
-            });
+            let p = lean_obj::closure::Closure::from_fn_with(
+                vec![decl_name.clone().into_obj()],
+                1,
+                |caps, args| {
+                    let k = Name::from_obj(args[0].clone());
+                    let n = Name::cast_ref(&caps[0]);
+                    lean_obj::Obj::boxed(lean_calls::init::prelude::name_beq(&k, n) as usize)
+                },
+            );
             let e2 = lean_calls::lean::meta::tactic::delta::delta_expand(
                 m.inner_mut(),
                 e,

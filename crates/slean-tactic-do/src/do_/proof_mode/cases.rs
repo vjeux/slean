@@ -415,15 +415,11 @@ pub fn elab_m_cases(
     let pat_stx = crate::util::arg(stx, 3);
     // `liftMacroM <| MCasesPat.parse pat`: the `MacroM` action as the closure the compiled code
     // builds (`MCasesPat.parse pat`, awaiting the macro context and state).
-    let parse = Closure::from_fn(2, move |args: Vec<Obj>| {
+    let parse = Closure::from_fn_with(vec![pat_stx.into_obj()], 2, |caps, args: Vec<Obj>| {
         let mut it = args.into_iter();
         let ctx = it.next().expect("a macro context");
         let st = it.next().expect("a macro state");
-        lean_calls::lean_std::tactic::r#do::syntax::m_cases_pat_parse_raw(
-            pat_stx.clone().into_obj(),
-            &ctx,
-            st,
-        )
+        lean_calls::lean_std::tactic::r#do::syntax::m_cases_pat_parse_raw(caps[0].clone(), &ctx, st)
     });
     let pat = <MCasesPat as Value>::from_obj(
         lean_calls::lean::elab::tactic::r#do::proof_mode::cases::lift_macro_m_mcases(

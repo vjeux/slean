@@ -79,8 +79,11 @@ pub fn freshen_lctx_user_names_since_idx(
     }
     // `modifyMCtx fun mctx => { mctx with decls := mctx.decls.insert mvarId { decl with lctx } }`
     let mctx = m.mctx();
-    let set =
-        lean_obj::closure::Closure::from_fn(1, move |_| lean_obj::Value::into_obj(lctx.clone()));
+    let set = lean_obj::closure::Closure::from_fn_with(
+        vec![lean_obj::Value::into_obj(lctx)],
+        1,
+        |caps, _| caps[0].clone(),
+    );
     m.set_mctx(lean_calls::lean::metavar_context::modify_expr_m_var_l_ctx(
         mctx,
         mvar_id.clone(),

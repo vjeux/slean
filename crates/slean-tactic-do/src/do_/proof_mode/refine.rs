@@ -328,12 +328,12 @@ pub fn elab_m_refine(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     let pat_stx = crate::util::arg(stx, 1);
     // `liftMacroM <| MRefinePat.parse pat`.
-    let parse = Closure::from_fn(2, move |args: Vec<Obj>| {
+    let parse = Closure::from_fn_with(vec![pat_stx.into_obj()], 2, |caps, args: Vec<Obj>| {
         let mut it = args.into_iter();
         let ctx = it.next().expect("a macro context");
         let st = it.next().expect("a macro state");
         lean_calls::lean_std::tactic::r#do::syntax::m_refine_pat_parse_raw(
-            pat_stx.clone().into_obj(),
+            caps[0].clone(),
             &ctx,
             st,
         )

@@ -2236,11 +2236,12 @@ lean_obj::import! {
 /// synchronously).
 fn promise_result_d_obj(promise: lean_obj::Obj, dflt: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value;
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    // The mapping runs as a task, possibly on another thread: `dflt` is the closure's capture.
+    let f = lean_obj::closure::Closure::from_fn_with(vec![dflt], 1, |caps, mut args| {
         let o = lean_types::Option::<lean_obj::Obj>::from_obj(args.remove(0));
         match o.get() {
             Some(v) => v.clone(),
-            None => dflt.clone(),
+            None => caps[0].clone(),
         }
     });
     let t = ea_promise_result_opt(&promise);
