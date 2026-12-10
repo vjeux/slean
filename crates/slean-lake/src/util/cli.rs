@@ -412,3 +412,62 @@ pub fn process_leading_options_lam_1(handle: Obj, arg: Obj, bind: Obj, rec: Obj,
     let h = app(&handle, vec![arg]);
     app(&bind, vec![Obj::boxed(0), Obj::boxed(0), h, rec])
 }
+
+// ----- `multiShortOption`: each character of `-abc` handled in turn
+
+lean_obj::import! {
+    pap fn msl_k_pap(opt: Obj, p: Obj, monad: Obj, handle: Obj) -> Closure = "l___private_Lake_Util_Cli_0__Lake_multiShortOption_loop___redArg___lam__0___boxed" / 5;
+}
+
+/// `multiShortOption.loop p` (private): `handle (p.get' opt) >>= fun _ => loop (p.next' opt)`,
+/// `pure ()` at the end.
+pub fn multi_short_option_loop(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+    p: lean_types::init::prelude::PosRaw,
+) -> Obj {
+    let p = lean_obj::Nat::from_obj(p.into_obj());
+    let m = monad.as_obj().clone();
+    let s = opt.as_str();
+    let i = p.to_u64().map_or(usize::MAX, |n| n as usize);
+    if i >= s.len() {
+        let pure = field(&field(&m, 0), 1);
+        return app(&pure, vec![Obj::boxed(0), Obj::boxed(0)]);
+    }
+    let c = s[i..]
+        .chars()
+        .next()
+        .expect("a character at a valid position");
+    let bind = field(&m, 1);
+    let h = app(&handle, vec![Obj::boxed(c as usize)]);
+    let k = msl_k_pap(opt.clone().into_obj(), p.into_obj(), m, handle).into_obj();
+    app(&bind, vec![Obj::boxed(0), Obj::boxed(0), h, k])
+}
+
+/// `multiShortOption.loop._redArg._lam_0` (private): `fun _ => loop (p.next' opt)`.
+pub fn multi_short_option_loop_lam_0(opt: Obj, p: &Obj, monad: Obj, handle: Obj, _u: Obj) -> Obj {
+    let s = lean_obj::LString::cast_ref(&opt).as_str().to_string();
+    let i = lean_obj::Nat::cast_ref(p).to_u64().unwrap_or(0) as usize;
+    let next = i + s[i..].chars().next().map_or(1, char::len_utf8);
+    multi_short_option_loop(
+        Value::from_obj(monad),
+        handle,
+        lean_obj::LString::new(&s),
+        Value::from_obj(lean_obj::Nat::from_u64(next as u64).into_obj()),
+    )
+}
+
+/// `Lake.multiShortOption handle opt`: `-abc` as `-a`, `-b`, `-c`.
+pub fn multi_short_option(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    multi_short_option_loop(
+        monad,
+        handle,
+        opt,
+        Value::from_obj(lean_obj::Nat::from_u64(1).into_obj()),
+    )
+}
