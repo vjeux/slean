@@ -164,6 +164,44 @@ pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
 /// The compiled entries.
 pub mod exports {
 
+    /// `withLocalContextImp lctx localInsts x`: `x` with both replaced (no cache reset in v4.36).
+    pub fn with_local_context_imp(
+        m: &mut MetaM<'_>,
+        lctx: lean_types::lean::local_context::LocalContext,
+        local_insts: LArray<lean_types::lean::metavar_context::LocalInstance>,
+        x: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(x);
+        m.with_local_context(lctx, local_insts, |m| call(m, &c, vec![]))
+    }
+    /// `withAuxDeclImp shortDeclName type declName k`: an auxiliary declaration for `declName`
+    /// in a fresh local context entry, then `withNewFVar` (a local instance when `type` is a
+    /// class).
+    pub fn with_aux_decl_imp(
+        m: &mut MetaM<'_>,
+        short_decl_name: lean_types::init::prelude::Name,
+        ty: Expr,
+        decl_name: lean_types::init::prelude::Name,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let fvar_id = m.mk_fresh_fvar_id();
+        let lctx = lean_calls::lean::local_context::mk_aux_decl(
+            m.lctx().clone(),
+            fvar_id.clone(),
+            short_decl_name,
+            ty.clone(),
+            decl_name,
+        );
+        let fvar = Expr::fvar(fvar_id);
+        m.with_lctx(lctx, |m| match m.is_class(ty)? {
+            Some(class_name) => m.with_new_local_instance(class_name, &fvar, |m| {
+                call(m, &c, vec![fvar.clone().into_obj()])
+            }),
+            None => call(m, &c, vec![fvar.clone().into_obj()]),
+        })
+    }
+
     pub fn with_new_binder_infos_imp(
         m: &mut MetaM<'_>,
         bs: &LArray<
