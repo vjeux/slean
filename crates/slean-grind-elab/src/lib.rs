@@ -18,9 +18,11 @@ pub mod lift_let;
 pub mod lint;
 pub mod main_;
 pub mod param;
+pub mod quote;
 pub mod rewrite;
 pub mod runtime;
 pub mod show_state;
+pub mod simproc_dsl;
 pub mod sym;
 pub mod trace;
 

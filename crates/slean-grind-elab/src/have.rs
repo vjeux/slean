@@ -188,3 +188,95 @@ pub fn entry_elab_term_go(
 ) -> Res<Expr> {
     elab_term_go(t, &stx, expected_type, may_postpone)
 }
+
+name! {
+    K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have",
+    K_LET_DECL = "Lean.Parser.Term.letDecl",
+    K_TERM_HAVE = "Lean.Parser.Term.have",
+    K_LET_CONFIG = "Lean.Parser.Term.letConfig",
+    K_NULL = "null",
+    FALSE = "False",
+}
+
+/// `evalHave`: `have decl` elaborated as the term `have decl; False`, its declaration asserted
+/// into the main goal and introduced.
+pub fn eval_have(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    with_main_context(t, move |t| {
+        // `(grind| have $decl:letDecl)`
+        let decl = arg(&stx, 1);
+        if !crate::runtime::stx_is_of_kind(&stx, K_GRIND_HAVE.get())
+            || !crate::runtime::stx_is_of_kind(&decl, K_LET_DECL.get())
+        {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+        // `(have $decl:letDecl; False)`
+        let q = crate::quote::Quote::new(crate::runtime::core_ctx(t));
+        let false_id = q.ident(
+            "False",
+            FALSE.get(),
+            vec![
+                crate::quote::decl(FALSE.get()),
+                crate::quote::namespace(FALSE.get()),
+            ],
+        );
+        let stx2 = q.node(
+            K_TERM_HAVE.get(),
+            vec![
+                q.atom("have"),
+                q.node(K_LET_CONFIG.get(), vec![q.node(K_NULL.get(), vec![])]),
+                decl,
+                q.atom(";"),
+                false_id,
+            ],
+        );
+        let e = elab_term(t, &stx2, lean_types::Option::none(), false)?;
+        let ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            ..
+        } = e.view()
+        else {
+            return throw_error(
+                t,
+                m!(
+                    "elaborated term is not a `have` declaration",
+                    slean_core::rt::message::indent_expr(&e)
+                ),
+            );
+        };
+        let (n, ty, v) = (decl_name.clone(), r#type.clone(), value.clone());
+        if slean_core::rt::views::ExprExt::has_mvar(&ty) {
+            return throw_error(
+                t,
+                m!(
+                    "type has metavariables",
+                    slean_core::rt::message::indent_expr(&ty)
+                ),
+            );
+        }
+        if slean_core::rt::views::ExprExt::has_mvar(&v) {
+            return throw_error(
+                t,
+                m!(
+                    "value has metavariables",
+                    slean_core::rt::message::indent_expr(&v)
+                ),
+            );
+        }
+        let goal = crate::basic::get_main_goal(t)?;
+        let mvar_id = lean_calls::lean::meta::tactic::assert::assert(
+            meta(t),
+            goal.mvar_id().clone(),
+            n,
+            ty,
+            v,
+        )?;
+        let goal = goal.with_mvar_id(mvar_id);
+        crate::basic::replace_main_goal(t, List::cons(goal, List::nil()))?;
+        let intros = crate::builtin_tactic::action(|g, goal, kna, kp| {
+            lean_calls::lean::meta::tactic::grind::intro::intros(g, Nat::small(0), goal, kna, kp)
+        });
+        crate::basic::lift_action(t, &intros)
+    })
+}

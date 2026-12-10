@@ -33,6 +33,7 @@ Init.Data.Int.Linear
 Init.Data.Nat.Internal.Linear
 Init.Grind.Ring.CommSolver
 Init.Grind.AC
+Init.Grind.Config
 Init.Data.Rat.Basic
 Lean.Data.PersistentHashMap
 Lean.Meta.AppBuilder
@@ -93,6 +94,10 @@ Lean.Meta.Tactic.Grind.Attr
 Lean.Meta.Tactic.Grind.Theorems
 Lean.Meta.Tactic.Grind.ForallProp
 Lean.Meta.Tactic.Grind.Injective
+Lean.Meta.Tactic.Grind.CollectParams
+Lean.Meta.Tactic.Grind.Finish
+Lean.Elab.Tactic.Grind.SimprocDSL
+Lean.Elab.Tactic.Grind.DSimprocDSL
 Lean.Meta.Tactic.Grind.Filter
 Lean.Meta.Tactic.Grind.Anchor
 Lean.Meta.Tactic.Grind.EMatchTheoremParam
@@ -111,6 +116,7 @@ Lean.Elab.Tactic.Grind.Main
 Lean.Elab.Tactic.Grind.Config
 Lean.Elab.Tactic.Grind.Lint
 Lean.Elab.Tactic.Grind.Annotated
+Lean.Elab.Tactic.Grind.Trace
 Lean.Meta.Tactic.Grind.Simp
 Lean.Meta.Tactic.Grind.VarRename
 Lean.Meta.Tactic.Grind.Arith.Util
