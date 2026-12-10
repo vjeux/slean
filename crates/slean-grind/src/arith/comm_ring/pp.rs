@@ -2,7 +2,8 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's state as trace messages
 //! (basis and disequalities per ring) and the step-threshold note.
 //!
-//! The private `M := StateT RingInfo MetaM` is threaded explicitly; its `denoteExpr`
+//! The private `M := StateT RingInfo MetaM` is threaded explicitly (`ppBasis?`, `ppDiseqs?` and
+//! `ppRing?` are not exported: their glue has no handle for that monad); its `denoteExpr`
 //! specializations are PP's compiled ones (calls-aux.txt). Safe code over lean-types handles;
 //! entries from export!.
 
@@ -183,7 +184,7 @@ pub fn pp_q(
 /// `addThresholdMessage goal c msgs`: the note that the ring step limit was reached.
 pub fn add_threshold_message(
     goal: &Goal,
-    c: &Config,
+    c: Config,
     msgs: LArray<MessageData>,
 ) -> Result<LArray<MessageData>, lean_types::init::system::io_error::Error> {
     let ext = lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
@@ -205,33 +206,6 @@ pub fn add_threshold_message(
     } else {
         Ok(msgs)
     }
-}
-
-/// The export of `ppBasis?` (`M`'s state threaded).
-pub fn entry_pp_basis_q(
-    m: &mut MetaM<'_>,
-    s: Obj,
-) -> Res<lean_types::Prod<lean_types::Option<MessageData>, Obj>> {
-    let (r, s) = pp_basis_q(m, s)?;
-    Ok(lean_types::Prod::new(lean_types::Option::from_option(r), s))
-}
-
-/// The export of `ppDiseqs?`.
-pub fn entry_pp_diseqs_q(
-    m: &mut MetaM<'_>,
-    s: Obj,
-) -> Res<lean_types::Prod<lean_types::Option<MessageData>, Obj>> {
-    let (r, s) = pp_diseqs_q(m, s)?;
-    Ok(lean_types::Prod::new(lean_types::Option::from_option(r), s))
-}
-
-/// The export of `ppRing?`.
-pub fn entry_pp_ring_q(
-    m: &mut MetaM<'_>,
-    s: Obj,
-) -> Res<lean_types::Prod<lean_types::Option<MessageData>, Obj>> {
-    let (r, s) = pp_ring_q(m, s)?;
-    Ok(lean_types::Prod::new(lean_types::Option::from_option(r), s))
 }
 
 /// The export of `push`.

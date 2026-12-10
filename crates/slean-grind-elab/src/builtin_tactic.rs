@@ -1603,21 +1603,6 @@ pub fn entry_eval_instantiate_elab_thm(
     eval_instantiate_elab_thm(t, md, Syntax::from_obj(id.into_obj()), min_indexable)
 }
 
-/// The export of `evalInstantiate.collectThms` (`StateT (Array EMatchTheorem) GrindTacticM Unit`).
-pub fn entry_eval_instantiate_collect_thms(
-    t: &mut GrindTacticM<'_>,
-    anchor_ref: &lean_types::lean::meta::tactic::grind::types::AnchorRef,
-    thms: &Obj,
-    s: lean_obj::LArray<EMatchTheorem>,
-) -> Res<lean_types::Prod<Obj, lean_obj::LArray<EMatchTheorem>>> {
-    let mut acc: Vec<EMatchTheorem> = s.iter().cloned().collect();
-    eval_instantiate_collect_thms(t, anchor_ref, thms, &mut acc)?;
-    Ok(lean_types::Prod::new(
-        Obj::boxed(0),
-        lean_obj::LArray::from_vec(acc),
-    ))
-}
-
 /// The export of `evalInstantiate.elabLocalEMatchTheorem`.
 pub fn entry_eval_instantiate_elab_local_e_match_theorem(
     t: &mut GrindTacticM<'_>,
