@@ -3710,19 +3710,9 @@ lean_obj::export! {
         l_Lean_Meta_Rewrites_SideConditions_solveByElim_elim___redArg___boxed(O) -> O; // Lean.Meta.Rewrites.SideConditions.solveByElim.elim._redArg (boxed)
         l_Lean_Meta_Rewrites_createModuleTreeRef(O, O, O, O) -> O; // Lean.Meta.Rewrites.createModuleTreeRef def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Rewrites_createModuleTreeRef___boxed(O, O, O, O, O) -> O; // Lean.Meta.Rewrites.createModuleTreeRef (boxed)
-        l_Lean_Meta_Rewrites_getSubexpressionMatches(O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.getSubexpressionMatches def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_getSubexpressionMatches___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.getSubexpressionMatches (boxed)
-        l_Lean_Meta_Rewrites_getSubexpressionMatches___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.getSubexpressionMatches._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_getSubexpressionMatches___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.getSubexpressionMatches._redArg (boxed)
         l_Lean_Meta_Rewrites_incPrio(O, O) -> O; // Lean.Meta.Rewrites.incPrio def (TObject, Object) : Object
-        l_Lean_Meta_Rewrites_rewriteCandidates(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rewriteCandidates def (Object, TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_rewriteCandidates___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rewriteCandidates (boxed)
         l_Lean_Meta_Rewrites_rwFindDecls(O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rwFindDecls def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Rewrites_rwFindDecls___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rwFindDecls (boxed)
-        l_Lean_Meta_Rewrites_rwLemma(O, O, O, u8, O, u8, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rwLemma def (Object, TObject, Object, UInt8, Object, UInt8, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_rwLemma___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rwLemma (boxed)
-        l_Lean_Meta_Rewrites_solveByElim(O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.solveByElim def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_solveByElim___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.solveByElim (boxed)
         l_Lean_Meta_Rewrites_takeListAux(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.takeListAux def (Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Rewrites_takeListAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.takeListAux (boxed)
     ];
@@ -3748,6 +3738,23 @@ lean_obj::export! {
     port "Lean.Meta.Rewrites.findRewrites" = crate::meta::tactic::rewrites::exports::find_rewrites {
         fn l_Lean_Meta_Rewrites_findRewrites(x0: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, x1: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>, x2: lean_types::lean::expr::MVarId, x3: lean_types::lean::expr::Expr, x4: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x5: u8 as lean_types::lean::meta::tactic::rewrites::SideConditions, x6: bool, x7: lean_obj::Nat, x8: &lean_obj::Nat, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::List<lean_types::lean::meta::tactic::rewrites::RewriteResult> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Rewrites_findRewrites___boxed;
+    }
+    port "Lean.Meta.Rewrites.solveByElim" = crate::meta::tactic::rewrites::exports::solve_by_elim {
+        fn l_Lean_Meta_Rewrites_solveByElim(x0: lean_types::List<lean_types::lean::expr::MVarId>, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Rewrites_solveByElim___boxed;
+    }
+    port "Lean.Meta.Rewrites.rwLemma" = crate::meta::tactic::rewrites::exports::rw_lemma {
+        fn l_Lean_Meta_Rewrites_rwLemma(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::expr::Expr, x3: u8 as lean_types::lean::meta::tactic::rewrites::SideConditions, x4: lean_types::init::core::Sum<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, x5: bool, x6: lean_obj::Nat, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::rewrites::RewriteResult> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Rewrites_rwLemma___boxed;
+    }
+    port "Lean.Meta.Rewrites.getSubexpressionMatches" = crate::meta::tactic::rewrites::exports::get_subexpression_matches {
+        fn l_Lean_Meta_Rewrites_getSubexpressionMatches(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Rewrites_getSubexpressionMatches___boxed;
+        red_arg l_Lean_Meta_Rewrites_getSubexpressionMatches___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Rewrites_getSubexpressionMatches___redArg___boxed;
+    }
+    port "Lean.Meta.Rewrites.rewriteCandidates" = crate::meta::tactic::rewrites::exports::rewrite_candidates {
+        fn l_Lean_Meta_Rewrites_rewriteCandidates(x0: lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>>, x1: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>>, x2: lean_types::lean::expr::Expr, x3: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::init::core::Sum<lean_types::lean::expr::Expr, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Rewrites_rewriteCandidates___boxed;
     }
 }
 
