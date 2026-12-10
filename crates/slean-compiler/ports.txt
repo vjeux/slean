@@ -61,6 +61,7 @@ Lean.Compiler.LCNF.Decl.elimDeadBranches = lcnf::elim_dead_branches::decl_elim_d
 Lean.Compiler.LCNF.elimDeadBranches = lcnf::elim_dead_branches::elim_dead_branches
 Lean.Compiler.LCNF.UnreachableBranches.Value.maxValueDepth = lcnf::elim_dead_branches::max_value_depth
 Lean.Compiler.LCNF.Decl.simp = lcnf::simp::decl_simp
+Lean.Compiler.LCNF.Simp.simpJpCases? = lcnf::simp::jp_cases::simp_jp_cases_entry
 Lean.Compiler.LCNF.Code.alphaEqv = lcnf::alpha_eqv::code_alpha_eqv_entry
 Lean.Compiler.LCNF.Code.applyRenaming = lcnf::renaming::code_apply_renaming
 Lean.Compiler.LCNF.Decl.applyRenaming = lcnf::renaming::decl_apply_renaming
@@ -143,10 +144,10 @@ _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkAuxLetDecl = lc
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.letValueToArg = lcnf::to_lcnf::let_value_to_arg
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toCode = lcnf::to_lcnf::to_code
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.litToValue = lcnf::to_lcnf::lit_to_value
-# pending (ToLCNF batch 11, written, not yet gated): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitWithPtrEq = lcnf::to_lcnf::visit_with_ptr_eq
-# pending (ToLCNF batch 11, written, not yet gated): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.expandNoConfusionMajor = lcnf::to_lcnf::expand_no_confusion_major
-# pending (ToLCNF batch 11, written, not yet gated): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitNoConfusion = lcnf::to_lcnf::visit_no_confusion
-# pending (ToLCNF batch 11, written, not yet gated): Lean.Compiler.LCNF.ToLCNF.toLCNF = lcnf::to_lcnf::to_lcnf
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitWithPtrEq = lcnf::to_lcnf::visit_with_ptr_eq
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.expandNoConfusionMajor = lcnf::to_lcnf::expand_no_confusion_major
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitNoConfusion = lcnf::to_lcnf::visit_no_confusion
+Lean.Compiler.LCNF.ToLCNF.toLCNF = lcnf::to_lcnf::to_lcnf
 
 # runtime: LCNF batch 1 (Types, InferType, CompatibleTypes, Toposort, SplitSCC, LiveVars, ConstantFold, PullLetDecls, SimpCase, Visibility, FixedParams; switched on after its landing gate):
 Lean.Expr.isVoid = lcnf::types::entries::is_void

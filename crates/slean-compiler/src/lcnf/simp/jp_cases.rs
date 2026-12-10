@@ -502,7 +502,7 @@ impl Visit {
     }
 }
 
-/// `simpJpCases?` (Simp runs Lean's own when `trace.Compiler.simp.jpCases` is enabled).
+/// `simpJpCases?` (Simp/JpCases.lean).
 pub(crate) fn simp_jp_cases(m: &mut CompilerM<'_>, code: &Code) -> Res<Option<Code>> {
     let mut c = Collect {
         discr: Discr::default(),
@@ -513,10 +513,52 @@ pub(crate) fn simp_jp_cases(m: &mut CompilerM<'_>, code: &Code) -> Res<Option<Co
     if !c.map.values().any(|i| !i.ctor_names.is_empty()) {
         return Ok(None);
     }
+    // `traceM `Compiler.simp.jpCases`: "candidates", then each candidate's `x ↦ [ctors]`, in
+    // `FVarIdMap.toList` and `NameSet.toList` order (`Name.quickCmp`).
+    let c_jp = super::cls(&["Compiler", "simp", "jpCases"]);
+    if super::tracing(m, &c_jp) {
+        let order = |a: &Name, b: &Name| {
+            if lean_calls::lean::data::name::quick_lt(a, b) {
+                std::cmp::Ordering::Less
+            } else if lean_calls::lean::data::name::quick_lt(b, a) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        };
+        let mut entries: Vec<(&FKey, &JpCasesInfo)> = c.map.iter().collect();
+        entries.sort_by(|x, y| order(x.0.0.name(), y.0.0.name()));
+        let mut msg = slean_core::m!("candidates");
+        for (k, info) in entries {
+            let mut ctors: Vec<&Name> = info.ctor_names.iter().collect();
+            ctors.sort_by(|a, b| order(a, b));
+            let list = ctors
+                .into_iter()
+                .rev()
+                .fold(lean_types::List::nil(), |t, n| {
+                    lean_types::List::cons(lean_calls::lean::message::of_name(n.clone()), t)
+                });
+            let item = slean_core::m!(
+                lean_calls::lean::message::of_expr(lean_types::lean::expr::Expr::fvar(k.0.clone())),
+                " ↦ ",
+                slean_core::rt::message::of_list(list)
+            );
+            msg = slean_core::m!(msg, slean_core::rt::message::indent_d(item));
+        }
+        super::add_trace(m, &c_jp, msg)?;
+    }
     let mut v = Visit {
         map: c.map,
         alts: FxHashMap::default(),
         discr: Discr::default(),
     };
     Ok(Some(v.visit(m, code)?))
+}
+
+/// `Simp.simpJpCases?` as exported: the code owned.
+pub fn simp_jp_cases_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_types::Option<Code>> {
+    Ok(match simp_jp_cases(m, &code)? {
+        Some(c) => lean_types::Option::some(c),
+        None => lean_types::Option::none(),
+    })
 }

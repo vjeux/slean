@@ -1083,15 +1083,8 @@ fn decl_simp_step(m: &mut CompilerM<'_>, decl: &Decl, config: Config) -> Res<Opt
         );
         add_trace(m, &c_stat, msg)?;
     }
-    // `simpJpCases?`: Lean's own when its trace class lists the candidates.
-    let c_jp = cls(&["Compiler", "simp", "jpCases"]);
-    let jp_cases = if tracing(m, &c_jp) {
-        lean_calls::lean::compiler::lcnf::simp::jp_cases::simp_jp_cases_q(m, code.clone())?
-            .get()
-            .cloned()
-    } else {
-        super::jp_cases::simp_jp_cases(m, &code)?
-    };
+    // `simpJpCases?`, traces included.
+    let jp_cases = super::jp_cases::simp_jp_cases(m, &code)?;
     if let Some(code) = jp_cases {
         let decl = decl.clone().with_value(DeclValue::code(code));
         return Ok(Some(crate::lcnf::reduce_jp_arity::decl_reduce_jp_arity(

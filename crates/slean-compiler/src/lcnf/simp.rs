@@ -41,7 +41,7 @@ use lean_types::{Boxed, List};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_core::rt::core_m::CoreOps;
 
-mod jp_cases;
+pub(crate) mod jp_cases;
 mod main;
 pub use main::decl_simp;
 
