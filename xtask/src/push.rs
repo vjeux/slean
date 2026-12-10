@@ -394,22 +394,15 @@ pub fn push_until_landed(
             git_out(dir, &["rev-parse", "--short=12", "HEAD"]).unwrap_or_default()
         )
     });
-    let wait_since = std::time::Instant::now();
-    let lock = acquire(dir, remote, auth, &holder, 45 * 60)?;
-    let waited = wait_since.elapsed().as_secs_f64();
-    HELD.lock()
-        .unwrap()
-        .push((dir.to_path_buf(), remote.to_string(), auth.to_vec(), lock));
-    struct Release(std::path::PathBuf);
-    impl Drop for Release {
-        fn drop(&mut self) {
-            release_held_for(&self.0);
-        }
-    }
-    let _release = Release(dir.to_path_buf());
-    // The lease, renewed every minute while held (a holder killed without releasing frees the
-    // lock within LOCK_LEASE_SECS).
-    {
+    // Takes the lock and starts renewing its lease every minute while it is held (a holder
+    // killed without releasing frees the lock within LOCK_LEASE_SECS). Returns the seconds
+    // waited.
+    let take = || -> Result<f64, String> {
+        let wait_since = std::time::Instant::now();
+        let lock = acquire(dir, remote, auth, &holder, 45 * 60)?;
+        HELD.lock()
+            .unwrap()
+            .push((dir.to_path_buf(), remote.to_string(), auth.to_vec(), lock));
         let holder = holder.clone();
         let ours = dir.to_path_buf();
         std::thread::spawn(move || {
@@ -431,14 +424,49 @@ pub fn push_until_landed(
                 }
             }
         });
+        Ok(wait_since.elapsed().as_secs_f64())
+    };
+    struct Release(std::path::PathBuf);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            release_held_for(&self.0);
+        }
     }
-    let held_since = std::time::Instant::now();
-    for attempt in 1..=tries {
+    let _release = Release(dir.to_path_buf());
+    let mut waited = take()?;
+    let mut held_since = std::time::Instant::now();
+    let mut held = true;
+    // Retries that build, each run outside the lock (bounded: main can keep moving).
+    let mut outside = 0;
+    let mut attempt = 0;
+    while attempt < tries {
+        if !held {
+            waited += take()?;
+            held_since = std::time::Instant::now();
+            held = true;
+        }
         let base = rebase(dir, remote)?;
         if base != checked_on {
-            check(Some(&format!("{checked_on}..{base}")))?;
+            let range = format!("{checked_on}..{base}");
+            // spec 004 FR13: a retry that builds (a global file such as Cargo.lock, or related
+            // crates, changed on both sides) runs outside the lock, so the other pushes land
+            // meanwhile; the lock is taken again for the push (Dec 9: an in-lock rebuild after a
+            // Cargo.lock change held the lock 20 minutes while main stood still).
+            if outside < 6
+                && let Some(why) = retry_builds(dir, &checked_on, &base)
+            {
+                eprintln!("push: the retry builds ({why}): releasing the push lock while it runs");
+                release_held_for(dir);
+                held = false;
+                outside += 1;
+                check(Some(&range))?;
+                checked_on = base;
+                continue;
+            }
+            check(Some(&range))?;
             checked_on = base;
         }
+        attempt += 1;
         let mut args: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         args.extend(["push", remote, "HEAD:main"]);
         let (_, out) = git(dir, &args)?;
@@ -468,8 +496,20 @@ pub fn push_until_landed(
         }
     }
     Err(format!(
-        "push: not on {remote}/main after {tries} attempts (main kept moving): nothing landed"
+        "push: NOTHING LANDED: not on {remote}/main after {tries} attempts (main kept moving)"
     ))
+}
+
+/// Why a retry after a rebase from `old` to `new` builds (the reasons of
+/// [`crate::prepush::retry_build_reason`]), or None when its checks are fast.
+fn retry_builds(dir: &Path, old: &str, new: &str) -> Option<String> {
+    let incoming = git_out(dir, &["diff", "--name-only", &format!("{old}..{new}")]).ok()?;
+    let pushed = git_out(dir, &["diff", "--name-only", &format!("{new}..HEAD")]).ok()?;
+    let graph = crate::prepush::crate_graph().ok()?;
+    let gens = crate::gen_check::generators(dir);
+    let inc: Vec<&str> = incoming.lines().collect();
+    let pushed: Vec<&str> = pushed.lines().collect();
+    crate::prepush::retry_build_reason(&inc, &pushed, &graph, &gens)
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -753,6 +793,77 @@ mod tests {
             read_lock(&b2, "origin", &[]).unwrap().is_none(),
             "push 2's lock is released"
         );
+    }
+
+    /// spec 004 FR13: a retry that builds (here Cargo.lock came in) runs outside the push lock,
+    /// so other pushes land meanwhile; the lock is taken again for the push.
+    #[test]
+    fn a_retry_that_builds_runs_outside_the_lock() {
+        let base = std::env::temp_dir().join(format!("slean-push-out-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::write(a.join("f"), "1").unwrap();
+        run(&a, &["add", "f"]);
+        run(&a, &["commit", "-q", "-m", "one"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let b = clone("b");
+        std::fs::write(b.join("h"), "3").unwrap();
+        run(&b, &["add", "h"]);
+        run(&b, &["commit", "-q", "-m", "three"]);
+        let lock_free_in_retry: std::cell::RefCell<Vec<bool>> = Default::default();
+        let head = push_until_landed(&b, "origin", 3, &[], &|incoming| {
+            match incoming {
+                // While the full pre-push runs, a lands a Cargo.lock change.
+                None => {
+                    std::fs::write(a.join("Cargo.lock"), "lock").unwrap();
+                    run(&a, &["add", "Cargo.lock"]);
+                    run(&a, &["commit", "-q", "-m", "lock"]);
+                    run(&a, &["push", "-q", "origin", "HEAD:main"]);
+                }
+                Some(_) => lock_free_in_retry
+                    .borrow_mut()
+                    .push(read_lock(&b, "origin", &[]).unwrap().is_none()),
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert!(!head.is_empty());
+        assert_eq!(
+            lock_free_in_retry.into_inner(),
+            vec![true],
+            "the retry ran once, without the lock"
+        );
+        let (on, _) = git(&b, &["merge-base", "--is-ancestor", "HEAD", "origin/main"]).unwrap();
+        assert!(on);
+        assert!(read_lock(&b, "origin", &[]).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 004 FR13: with a local remote that moves under it, the push rebases, retries and
