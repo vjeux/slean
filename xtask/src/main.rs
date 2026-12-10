@@ -3,6 +3,7 @@
 mod abi_gen;
 mod batch_check;
 mod bench_summary;
+mod c_closed;
 mod c_scan;
 mod callgrind;
 mod ci_watch;
@@ -132,6 +133,7 @@ fn main() {
         Some("compiler-diff") => compiler_diff::run(args),
         Some("port-sigs") => lean_patches::port_sigs(args),
         Some("decl-sigs") => lean_patches::decl_sigs(args),
+        Some("c-closed") => c_closed::run(&args.collect::<Vec<_>>()),
         Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),
         Some("cpp-usage") => stdlib::cpp_usage(args),
