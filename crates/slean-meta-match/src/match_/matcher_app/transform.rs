@@ -1,7 +1,7 @@
 //! `Lean.Meta.Match.MatcherApp.Transform` (`Lean/Meta/Match/MatcherApp/Transform.lean`): adding an
-//! argument to a matcher application, and refining an expression through one. The
-//! monad-generic `transform`, `withUserNames` and `inferMatchType` (a `transform` instance) stay
-//! compiled.
+//! argument to a matcher application, refining an expression through one, and `transform` at
+//! `MetaM` (the monad-generic `transform` in its `MetaM` callers' monad) with `inferMatchType`.
+//! The generic `transform` and `withUserNames` stay compiled for their compiled callers.
 
 use crate::util::*;
 use lean_obj::{LArray, Nat};
@@ -13,7 +13,14 @@ use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherApp
 use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
 use lean_types::prelude::*;
 use slean_core::m;
+use slean_core::rt::message::{indent_expr, of_name};
 use slean_meta::basic::{MetaM, MetaOps};
+
+crate::name! {
+    UNIT_UNIT = "Unit.unit",
+    UNIT = "Unit",
+    FUNCTION_CONST = "Function.const",
+}
 
 /// `lambdaTelescope e k`.
 fn lambda_telescope<T>(
@@ -376,6 +383,592 @@ fn transform_alt_fvars_all(
     r
 }
 
+// ---------------------------------------------------------------------------------------------
+// `transform` at `MetaM` (the monad-generic `transform` in its `MetaM` callers' monad) and
+// `inferMatchType`.
+
+/// The callbacks of `transform` (its defaults: `pure`, `fun _ e => pure e`, `fun _ _ _ e => pure
+/// e` and `pure`).
+pub struct TransformCallbacks<'c> {
+    /// `onParams`: run on each parameter and discriminant.
+    pub on_params: Option<&'c dyn Fn(&mut MetaM<'_>, &Expr) -> R<Expr>>,
+    /// `onMotive`: run on the motive's body, given the motive's parameters.
+    pub on_motive: Option<&'c dyn Fn(&mut MetaM<'_>, &[Expr], &Expr) -> R<Expr>>,
+    /// `onAlt`: run on each alternative, given its index, its expected type and its fvars.
+    #[allow(clippy::type_complexity)]
+    pub on_alt: Option<
+        &'c dyn Fn(
+            &mut MetaM<'_>,
+            usize,
+            &Expr,
+            &lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+            &Expr,
+        ) -> R<Expr>,
+    >,
+    /// `onRemaining`: run on the remaining arguments.
+    pub on_remaining: Option<&'c dyn Fn(&mut MetaM<'_>, &[Expr]) -> R<Vec<Expr>>>,
+}
+
+fn larray_of(v: &[Expr]) -> LArray<Expr> {
+    LArray::from_vec(v.to_vec())
+}
+
+fn forall_bounded_telescope<T>(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    max: usize,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    m.forall_telescope_reducing_aux(ty.clone(), Some(max), false, false, k)
+}
+
+fn instantiate_forall(m: &mut MetaM<'_>, ty: &Expr, ps: &[Expr]) -> R<Expr> {
+    lean_calls::lean::meta::basic::instantiate_forall(m, ty.clone(), &larray_of(ps))
+}
+
+fn instantiate_lambda(m: &mut MetaM<'_>, e: &Expr, ps: &[Expr]) -> R<Expr> {
+    lean_calls::lean::meta::basic::instantiate_lambda(m, e.clone(), &larray_of(ps))
+}
+
+/// `assert! c`'s failure at `Lean/Meta/Match/MatcherApp/Transform.lean` (the message as Lean's
+/// `assert!` renders it).
+fn assertion_violation(msg: &str, line: usize, col: usize) {
+    let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
+        lean_obj::Value::from_obj(lean_obj::Obj::boxed(0));
+    let _: lean_obj::Obj = lean_calls::init::util::panic_with_pos_with_decl(
+        &inst,
+        &lean_obj::LString::new("Lean.Meta.Match.MatcherApp.Transform"),
+        &lean_obj::LString::new("Lean.Meta.MatcherApp.transform"),
+        Nat::small(line),
+        Nat::small(col),
+        &lean_obj::LString::new(msg),
+    );
+}
+
+/// `matcherApp.transform useSplitter addEqualities onParams onMotive onAlt onRemaining` at
+/// `MetaM`: a possibly type-changing transformation of a matcher application (see Lean's
+/// docstring).
+pub fn transform(
+    m: &mut MetaM<'_>,
+    ma: &MatcherApp,
+    use_splitter: bool,
+    add_equalities: bool,
+    cb: &TransformCallbacks<'_>,
+) -> R<MatcherApp> {
+    use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi;
+    use lean_types::lean::meta::r#match::matcher_app::transform::{
+        TransformAltFVars, TransformAltFVarsApi,
+    };
+    use lean_types::lean::meta::r#match::matcher_info::{AltParamInfoApi, DiscrInfo, DiscrInfoApi};
+    let on_params = |m: &mut MetaM<'_>, e: &Expr| -> R<Expr> {
+        match cb.on_params {
+            Some(f) => f(m, e),
+            None => Ok(e.clone()),
+        }
+    };
+    let matcher_name = ma.matcher_name().clone();
+    // `isCasesOnRecursor (← getEnv) matcherApp.matcherName`
+    let is_cases_on =
+        lean_calls::lean::aux_recursor::is_cases_on_recursor(m.env(), matcher_name.clone());
+    let num_discr_eqs = if is_cases_on {
+        0
+    } else {
+        match crate::match_::matcher_info::get_matcher_info_core_q(&m.env(), &matcher_name) {
+            Some(info) => crate::match_::matcher_info::get_num_discr_eqs(&info),
+            None => {
+                return throw_error(
+                    m,
+                    m!(
+                        "matcher ",
+                        of_name(&matcher_name),
+                        " has no MatchInfo found"
+                    ),
+                );
+            }
+        }
+    };
+    let mut params2 = Vec::new();
+    for p in ma.params().iter() {
+        params2.push(on_params(m, p)?);
+    }
+    let mut discrs2 = Vec::new();
+    for d in ma.discrs().iter() {
+        discrs2.push(on_params(m, d)?);
+    }
+    let discr_infos = vec_of_array(ma.to_matcher_info().discr_infos());
+    let num_discrs = ma.discrs().len();
+    let (motive2, u_elim, add_h_equalities, discr_infos2) =
+        lambda_telescope(m, ma.motive(), |m, motive_args, motive_body| {
+            if motive_args.len() != num_discrs {
+                return throw_error(
+                    m,
+                    m!(
+                        "unexpected matcher application, motive must be lambda expression with #",
+                        num_discrs.to_string(),
+                        " arguments"
+                    ),
+                );
+            }
+            let mut body = match cb.on_motive {
+                Some(f) => f(m, motive_args, &motive_body)?,
+                None => motive_body.clone(),
+            };
+            // `(x = e) →` or `(x ≍ e) →` prepended when an equality is requested and missing.
+            let mut add_heqs: Vec<Option<bool>> = Vec::new();
+            let mut infos2: Vec<DiscrInfo> = Vec::new();
+            for ((arg, discr), di) in motive_args
+                .iter()
+                .zip(discrs2.iter())
+                .zip(discr_infos.iter())
+            {
+                if add_equalities && di.h_name_q().get().is_none() {
+                    if slean_meta::infer_type::is_proof(m, arg)? {
+                        add_heqs.push(None);
+                        infos2.push(di.clone());
+                    } else {
+                        let heq = mk_eq_heq(m, discr.clone(), arg.clone())?;
+                        body = mk_arrow(m, heq.clone(), body)?;
+                        add_heqs.push(Some(lean_calls::lean::util::recognizers::is_h_eq(&heq)));
+                        infos2.push(DiscrInfo::mk(lean_types::Option::some(Name::from_obj(
+                            lean_obj::Obj::boxed(0),
+                        ))));
+                    }
+                } else {
+                    add_heqs.push(None);
+                    infos2.push(di.clone());
+                }
+            }
+            let motive = mk_lambda_fvars(m, motive_args, body.clone())?;
+            let u = get_level(m, &body)?;
+            Ok((motive, u, add_heqs, infos2))
+        })?;
+    let matcher_levels = match ma.to_matcher_info().u_elim_pos_q().get() {
+        None => ma.matcher_levels().clone(),
+        Some(pos) => set_level(ma.matcher_levels(), pos, u_elim),
+    };
+    // `Eq.refl`s for the added equations, as extra arguments (counted).
+    let mut remaining2: Vec<Expr> = Vec::new();
+    let mut extra_equalities = 0usize;
+    for (discr, b) in discrs2.iter().rev().zip(add_h_equalities.iter().rev()) {
+        match b {
+            None => {}
+            Some(is_heq) => {
+                remaining2.push(if *is_heq {
+                    mk_heq_refl(m, discr.clone())?
+                } else {
+                    mk_eq_refl(m, discr.clone())?
+                });
+                extra_equalities += 1;
+            }
+        }
+    }
+    let on_remaining = |m: &mut MetaM<'_>| -> R<Vec<Expr>> {
+        let rem = vec_of_array(ma.remaining());
+        match cb.on_remaining {
+            Some(f) => f(m, &rem),
+            None => Ok(rem),
+        }
+    };
+    let mk_head = |name: &Name, motive: &Expr| -> Expr {
+        let e = mk_app_n(
+            mk_const(
+                name.clone(),
+                lean_types::List::from_vec(vec_of_array(&matcher_levels)),
+            ),
+            &params2,
+        );
+        let e = mk_app_n(e, std::slice::from_ref(motive));
+        mk_app_n(e, &discrs2)
+    };
+    let alts = vec_of_array(ma.alts());
+    if use_splitter && !is_cases_on {
+        let aux1 = mk_head(&matcher_name, &motive2);
+        crate::constructions::ctor_idx::prepend_error(
+            m,
+            m!(
+                "failed to transform matcher, type error when constructing new pre-splitter motive:",
+                indent_expr(&aux1),
+                "\nfailed with"
+            ),
+            |m| slean_meta::check::check(m, &aux1, slean_meta::basic::TransparencyMode::All),
+        )?;
+        let orig_alt_types = vec_of_array(&slean_meta::infer_type::infer_argument_types_n(
+            m,
+            alts.len(),
+            &aux1,
+        )?);
+        // The matcher replaced with its splitter.
+        let match_eqns = crate::match_::match_eqs::get_equations_for_impl(m, &matcher_name)?;
+        let splitter = match_eqns.splitter_name().clone();
+        let aux2 = mk_head(&splitter, &motive2);
+        crate::constructions::ctor_idx::prepend_error(
+            m,
+            m!(
+                "failed to transform matcher, type error when constructing splitter motive:",
+                indent_expr(&aux2),
+                "\nfailed with"
+            ),
+            |m| slean_meta::check::check(m, &aux2, slean_meta::basic::TransparencyMode::All),
+        )?;
+        let alt_types = vec_of_array(&slean_meta::infer_type::infer_argument_types_n(
+            m,
+            alts.len(),
+            &aux2,
+        )?);
+        let alt_infos = vec_of_array(ma.to_matcher_info().alt_infos());
+        let splitter_alt_infos = vec_of_array(match_eqns.splitter_match_info().alt_infos());
+        let mut alts2 = Vec::new();
+        let n = alts
+            .len()
+            .min(alt_infos.len())
+            .min(splitter_alt_infos.len())
+            .min(orig_alt_types.len())
+            .min(alt_types.len());
+        for alt_idx in 0..n {
+            let alt = &alts[alt_idx];
+            let alt_info = &alt_infos[alt_idx];
+            let splitter_alt_info = &splitter_alt_infos[alt_idx];
+            let alt_type = &alt_types[alt_idx];
+            if small(alt_info.num_overlaps()) != 0 {
+                assertion_violation(
+                    "assertion violation: altInfo.numOverlaps = 0\n      ",
+                    361,
+                    6,
+                );
+            }
+            let mut k = |m: &mut MetaM<'_>,
+                         ys: Vec<Expr>,
+                         args: Vec<Expr>,
+                         _mask: Vec<bool>,
+                         _body_type: Expr|
+             -> R<Expr> {
+                if ys.len() != small(splitter_alt_info.num_fields()) {
+                    assertion_violation(
+                        "assertion violation: ys.size == splitterAltInfo.numFields\n        ",
+                        363,
+                        8,
+                    );
+                }
+                let alt_type = instantiate_forall(m, alt_type, &ys)?;
+                // Past the thunking unit parameter, if present.
+                let alt_type = if alt_info.has_unit_thunk() {
+                    instantiate_forall(m, &alt_type, &[mk_const0(UNIT_UNIT.get())])?
+                } else {
+                    alt_type
+                };
+                // The splitter's extra parameters follow the first `ys.size` parameters, before
+                // those for the `numDiscrEqs`.
+                let alt2 = forall_bounded_telescope(
+                    m,
+                    &alt_type,
+                    small(splitter_alt_info.num_overlaps()),
+                    |m, ys2, alt_type| {
+                        forall_bounded_telescope(m, &alt_type, num_discr_eqs, |m, ys3, alt_type| {
+                            forall_bounded_telescope(
+                                m,
+                                &alt_type,
+                                extra_equalities,
+                                |m, ys4, alt_type| {
+                                    let mut alt_params = args.clone();
+                                    alt_params.extend(ys3.iter().cloned());
+                                    let alt = lean_obj::except::try_catch(
+                                        m,
+                                        |m| instantiate_lambda(m, alt, &alt_params),
+                                        |m, _| {
+                                            throw_error(
+                                                m,
+                                                m!(
+                                                    "unexpected matcher application, insufficient number of parameters in alternative"
+                                                ),
+                                            )
+                                        },
+                                    )?;
+                                    let fvars = TransformAltFVars::mk(
+                                        larray_of(&args),
+                                        larray_of(&ys),
+                                        larray_of(ys2),
+                                        larray_of(ys3),
+                                        larray_of(ys4),
+                                    );
+                                    let alt2 = match cb.on_alt {
+                                        Some(f) => f(m, alt_idx, &alt_type, &fvars, &alt)?,
+                                        None => alt,
+                                    };
+                                    let mut all = ys.clone();
+                                    all.extend(ys2.iter().cloned());
+                                    all.extend(ys3.iter().cloned());
+                                    all.extend(ys4.iter().cloned());
+                                    mk_lambda_fvars(m, &all, alt2)
+                                },
+                            )
+                        })
+                    },
+                )?;
+                if splitter_alt_info.has_unit_thunk() {
+                    // The splitter expects a thunked alternative; `Function.const` keeps the
+                    // `x : Unit` out of the context.
+                    mk_app_m(m, FUNCTION_CONST.get(), &[mk_const0(UNIT.get()), alt2])
+                } else {
+                    Ok(alt2)
+                }
+            };
+            let alt2 = crate::match_::alt_telescopes::forall_alt_vars_telescope(
+                m,
+                &orig_alt_types[alt_idx],
+                alt_info,
+                &mut k,
+            )?;
+            alts2.push(alt2);
+        }
+        remaining2.extend(on_remaining(m)?);
+        let info = ma
+            .to_matcher_info()
+            .clone()
+            .with_discr_infos(LArray::from_vec(discr_infos2));
+        Ok(ma
+            .clone()
+            .with_to_matcher_info(info)
+            .with_matcher_name(splitter)
+            .with_matcher_levels(matcher_levels)
+            .with_params(LArray::from_vec(params2))
+            .with_motive(motive2)
+            .with_discrs(LArray::from_vec(discrs2))
+            .with_alts(LArray::from_vec(alts2))
+            .with_remaining(LArray::from_vec(remaining2)))
+    } else {
+        let aux = mk_head(&matcher_name, &motive2);
+        crate::constructions::ctor_idx::prepend_error(
+            m,
+            m!(
+                "failed to transform matcher, type error when constructing new motive:",
+                indent_expr(&aux)
+            ),
+            |m| slean_meta::check::check(m, &aux, slean_meta::basic::TransparencyMode::All),
+        )?;
+        let alt_types = vec_of_array(&slean_meta::infer_type::infer_argument_types_n(
+            m,
+            alts.len(),
+            &aux,
+        )?);
+        let alt_num_params = crate::match_::matcher_app::basic::alt_num_params(ma);
+        let mut alts2 = Vec::new();
+        let n = alts.len().min(alt_num_params.len()).min(alt_types.len());
+        for alt_idx in 0..n {
+            let alt = &alts[alt_idx];
+            let alt2 = forall_bounded_telescope(
+                m,
+                &alt_types[alt_idx],
+                alt_num_params[alt_idx],
+                |m, xs, alt_type| {
+                    forall_bounded_telescope(m, &alt_type, extra_equalities, |m, ys4, alt_type| {
+                        // The alternative's variable names, kept.
+                        let names = lambda_telescope(m, alt, |m, xs, _| {
+                            let mut names = Vec::new();
+                            for x in xs {
+                                names.push(fvar_user_name(m, x)?);
+                            }
+                            Ok(names)
+                        })?;
+                        with_user_names_impl(m, xs, &names, |m| {
+                            let alt = instantiate_lambda(m, alt, xs)?;
+                            let fvars = TransformAltFVars::mk(
+                                larray_of(xs),
+                                larray_of(xs),
+                                LArray::new(),
+                                LArray::new(),
+                                larray_of(ys4),
+                            );
+                            let alt2 = match cb.on_alt {
+                                Some(f) => f(m, alt_idx, &alt_type, &fvars, &alt)?,
+                                None => alt,
+                            };
+                            let mut all = xs.to_vec();
+                            all.extend(ys4.iter().cloned());
+                            mk_lambda_fvars(m, &all, alt2)
+                        })
+                    })
+                },
+            )?;
+            alts2.push(alt2);
+        }
+        remaining2.extend(on_remaining(m)?);
+        let info = ma
+            .to_matcher_info()
+            .clone()
+            .with_discr_infos(LArray::from_vec(discr_infos2));
+        Ok(ma
+            .clone()
+            .with_to_matcher_info(info)
+            .with_matcher_levels(matcher_levels)
+            .with_params(LArray::from_vec(params2))
+            .with_motive(motive2)
+            .with_discrs(LArray::from_vec(discrs2))
+            .with_alts(LArray::from_vec(alts2))
+            .with_remaining(LArray::from_vec(remaining2)))
+    }
+}
+
+/// `inferMatchType matcherApp`: the motive replaced with one inferred from the alternatives'
+/// types (through the splitter, each alternative's type equation closed by
+/// `Split.simpMatchTarget` and `refl`, or admitted with a message).
+pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
+    let n_extra = ma.remaining().len();
+    let on_motive = |m: &mut MetaM<'_>, motive_args: &[Expr], body: &Expr| -> R<Expr> {
+        let extra_params =
+            vec_of_array(&slean_meta::infer_type::arrow_domains_n(m, n_extra, body)?);
+        let prop_motive = mk_lambda_fvars(
+            m,
+            motive_args,
+            lean_calls::lean::expr::mk_sort(Level::from_obj(lean_obj::Obj::boxed(0))),
+        )?;
+        let mut prop_alts = Vec::new();
+        for term_alt in ma.alts().iter() {
+            let a = lambda_telescope(m, term_alt, |m, xs, term_alt_body| {
+                // The alternative's parameters, then those of the extra arguments.
+                let split = xs.len() - n_extra.min(xs.len());
+                let (xs1, xs2) = xs.split_at(split);
+                let alt_type = infer_type(m, &term_alt_body)?;
+                for x in xs2 {
+                    let id = fvar_id_of(x);
+                    if contains_fvar(&alt_type, &id) {
+                        return throw_error(
+                            m,
+                            m!(
+                                "Type ",
+                                alt_type.clone(),
+                                " of alternative ",
+                                term_alt.clone(),
+                                " still depends on ",
+                                x.clone()
+                            ),
+                        );
+                    }
+                }
+                mk_lambda_fvars(m, xs1, alt_type)
+            })?;
+            prop_alts.push(a);
+        }
+        let matcher_levels = match ma.to_matcher_info().u_elim_pos_q().get() {
+            None => ma.matcher_levels().clone(),
+            Some(pos) => set_level(
+                ma.matcher_levels(),
+                pos,
+                lean_calls::lean::level::mk_level_succ(Level::from_obj(lean_obj::Obj::boxed(0))),
+            ),
+        };
+        let type_matcher_app = ma
+            .clone()
+            .with_motive(prop_motive)
+            .with_matcher_levels(matcher_levels)
+            .with_discrs(larray_of(motive_args))
+            .with_alts(LArray::from_vec(prop_alts))
+            .with_remaining(LArray::new());
+        mk_arrow_n(
+            m,
+            &extra_params,
+            crate::match_::matcher_app::basic::to_expr(&type_matcher_app),
+        )
+    };
+    let on_alt =
+        |m: &mut MetaM<'_>,
+         _alt_idx: usize,
+         exp_alt_type: &Expr,
+         _fvars: &lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+         alt: &Expr|
+         -> R<Expr> {
+            let alt_type = infer_type(m, alt)?;
+            let eq = mk_eq(m, exp_alt_type.clone(), alt_type)?;
+            let proof = mk_fresh_expr_synthetic_opaque_mvar(
+                m,
+                eq,
+                Name::from_obj(lean_obj::Obj::boxed(0)),
+            )?;
+            let goal = mvar_id_of(&proof);
+            let goal = lean_calls::lean::meta::tactic::split::simp_match_target(m, goal)?;
+            lean_obj::except::try_catch(
+                m,
+                |m| lean_calls::lean::meta::tactic::refl::refl(m, goal.clone(), true).map(drop),
+                |m, _| {
+                    log_info(m, m!("Cannot close goal after splitting: ", of_goal(&goal)))?;
+                    lean_calls::lean::meta::tactic::util::admit(m, goal.clone(), true).map(drop)
+                },
+            )?;
+            lean_calls::lean::meta::app_builder::mk_eq_mpr(m, proof, alt.clone())
+        };
+    transform(
+        m,
+        ma,
+        true,
+        false,
+        &TransformCallbacks {
+            on_params: None,
+            on_motive: Some(&on_motive),
+            on_alt: Some(&on_alt),
+            on_remaining: None,
+        },
+    )
+}
+
+/// `logInfo msg` at `MetaM`: `addMessageContextFull`, then CoreM's `logAt` (which `MetaM` lifts) with
+/// the context already added.
+fn log_info(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> R<()> {
+    use lean_calls::lean::core_m as cm;
+    use lean_obj::Value;
+    use lean_types::lean::core_m::ContextApi as _;
+    let data = add_message_context(m, msg)?;
+    let r = m.inner_mut().ctx().r#ref().clone();
+    let id_ctx = lean_obj::Value::from_obj(
+        lean_obj::closure::Closure::from_fn(4, |a| {
+            lean_obj::closure::est_out(Ok(a.into_iter().next().expect("the message")))
+        })
+        .into_obj(),
+    );
+    let act = lean_calls::lean::log::log_at::<lean_obj::Obj>(
+        cm::INST_MONAD_CORE_M.get().clone(),
+        cm::INST_MONAD_LOG_CORE_M.get().clone(),
+        id_ctx,
+        cm::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        r,
+        data,
+        0, // MessageSeverity.information
+        false,
+    );
+    lean_obj::closure::Closure::from_obj(act)
+        .call(m.inner_mut(), vec![])
+        .map(drop)
+        .map_err(lean_obj::Value::from_obj)
+}
+
+/// `fvar.fvarId!.getUserName`.
+fn fvar_user_name(m: &mut MetaM<'_>, x: &Expr) -> R<Name> {
+    lean_calls::lean::meta::basic::get_user_name(m, fvar_id_of(x))
+}
+
+/// `e.hasAnyFVar (· == id)`.
+fn contains_fvar(e: &Expr, id: &lean_types::lean::expr::FVarId) -> bool {
+    if !has_fvar(e) {
+        return false;
+    }
+    match e.view() {
+        ExprView::Fvar { fvar_id } => fvar_id == id,
+        ExprView::App { r#fn, arg } => contains_fvar(r#fn, id) || contains_fvar(arg, id),
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => contains_fvar(binder_type, id) || contains_fvar(body, id),
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => contains_fvar(r#type, id) || contains_fvar(value, id) || contains_fvar(body, id),
+        ExprView::Mdata { expr, .. } => contains_fvar(expr, id),
+        ExprView::Proj { r#struct, .. } => contains_fvar(r#struct, id),
+        _ => false,
+    }
+}
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -421,6 +1014,10 @@ pub mod exports {
 
     pub fn refine_through(m: &mut MetaM<'_>, ma: MatcherApp, e: Expr) -> R<LArray<Expr>> {
         Ok(LArray::from_vec(super::refine_through(m, &ma, &e)?))
+    }
+
+    pub fn infer_match_type(m: &mut MetaM<'_>, ma: MatcherApp) -> R<MatcherApp> {
+        super::infer_match_type(m, &ma)
     }
 
     pub fn refine_through_q(
