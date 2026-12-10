@@ -570,3 +570,384 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
 pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     elab_choice_aux(m, stx, Nat::from_u64(0))
 }
+
+/// `throwNoScope`: the error for `end` with no open scope.
+pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let msg = MessageData::compose(
+        text("Invalid `end`: There is no current scope to end"),
+        lean_calls::lean::message::note(text(
+            "Scopes are introduced using `namespace` and `section`",
+        )),
+    );
+    lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)?;
+    Ok(())
+}
+
+/// `containsId ids id`: whether the identifier `id` is among `ids` (a hole never is).
+pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
+    let raw = |t: &TSyntax| Syntax::from_obj(lean_obj::Value::as_obj(t).clone());
+    let id = raw(id);
+    lean_calls::init::prelude::is_ident(&id)
+        && ids.iter().any(|i| {
+            lean_containers::name::quick_cmp(
+                &lean_calls::init::prelude::get_id(&raw(i)),
+                &lean_calls::init::prelude::get_id(&id),
+            ) == std::cmp::Ordering::Equal
+        })
+}
+
+/// `elabInitQuot`: `init_quot`: the quotient primitives added to the environment.
+pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    use lean_types::lean::declaration::{Declaration, DeclarationApi};
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        0,
+        |m, _args| {
+            lean_calls::lean::add_decl::lean_add_decl(m, Declaration::quot_decl(), false)
+                .map(|_| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::lift_core_m::<Obj>(m, lean_obj::Value::into_obj(k))?;
+    Ok(())
+}
+
+/// `elabInclude`: `include x y`: the named section variables always included from now on (and no
+/// longer omitted).
+pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    if !lean_calls::init::prelude::is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Command", "include"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let ids = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(1)));
+    let sc = get_scope(m)?;
+    let mut vars: Vec<Name> = Vec::new();
+    for d in sc.var_decls().iter() {
+        let d = Syntax::from_obj(lean_obj::Value::as_obj(d).clone());
+        vars.extend(
+            crate::command::get_bracketed_binder_ids(m, d)?
+                .iter()
+                .cloned(),
+        );
+    }
+    let eq =
+        |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal;
+    let mut uids: Vec<Name> = Vec::new();
+    for id in ids.iter() {
+        let n = lean_calls::init::prelude::get_id(id);
+        match vars.iter().position(|v| eq(v, &n)) {
+            Some(idx) => uids.push(
+                sc.var_u_ids()
+                    .get(idx)
+                    .cloned()
+                    .unwrap_or_else(|| <Name as NameApi>::anonymous()),
+            ),
+            None => {
+                let text =
+                    |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+                let msg = [
+                    text("invalid 'include', variable `"),
+                    lean_calls::lean::message::of_syntax(id.clone()),
+                    text("` has not been declared in the current scope"),
+                ]
+                .into_iter()
+                .reduce(MessageData::compose)
+                .expect("nonempty");
+                lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)?;
+                return Ok(());
+            }
+        }
+    }
+    modify_scope_r(m, |sc| {
+        let mut included: Vec<Name> = sc.included_vars().iter().cloned().collect();
+        included.extend(uids.iter().cloned());
+        let omitted: Vec<Name> = sc
+            .omitted_vars()
+            .iter()
+            .filter(|o| !uids.iter().any(|u| eq(u, o)))
+            .cloned()
+            .collect();
+        sc.with_included_vars(List::from_vec(included))
+            .with_omitted_vars(List::from_vec(omitted))
+    });
+    Ok(())
+}
+
+/// `elabWithExporting`: `#with_exporting cmd`: `cmd` elaborated in the exporting context.
+pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    if !lean_calls::init::prelude::is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Command", "withExporting"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let cmd = get_arg(&stx, &Nat::from_u64(1));
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |m, _args| {
+            lean_calls::lean::elab::command::elab_command(m, cmd.clone()).map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
+        m,
+        lean_obj::Value::into_obj(k),
+        true,
+    )?;
+    Ok(())
+}
+
+/// `elabExport`: `export ns (x y)`: aliases `currNamespace.x` for the resolved `ns.x`.
+pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use crate::info_tree::main::InfoTreeM;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    if !lean_calls::init::prelude::is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Command", "export"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let ns = get_arg(&stx, &Nat::from_u64(1));
+    let ids = lean_calls::init::prelude::get_args(&get_arg(&stx, &Nat::from_u64(3)));
+    let nss = lean_calls::lean::elab::builtin_command::resolve_namespace_at_elab_export(m, ns)?;
+    let curr = get_scope(m)?.curr_namespace().clone();
+    let self_export = {
+        let v: Vec<&Name> = nss.iter().collect();
+        v.len() == 1 && lean_containers::name::quick_cmp(v[0], &curr) == std::cmp::Ordering::Equal
+    };
+    if self_export {
+        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            "invalid 'export', self export",
+        ));
+        lean_calls::lean::elab::builtin_command::throw_error_at_elab_module_doc(m, msg)?;
+        return Ok(());
+    }
+    let mut aliases: Vec<(Name, Name)> = Vec::new();
+    for id_stx in ids.iter() {
+        let id = lean_calls::init::prelude::get_id(id_stx);
+        let decl_name =
+            lean_calls::lean::elab::builtin_command::resolve_name_using_namespaces_at_elab_export(
+                m, &nss, id_stx,
+            )?;
+        if m.get_info_state().enabled() {
+            lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
+                m,
+                id_stx.clone(),
+                decl_name.clone(),
+                LOption::none(),
+            )?;
+        }
+        aliases.push((
+            lean_calls::init::prelude::name_append(curr.clone(), id),
+            decl_name,
+        ));
+    }
+    m.state().update(|s| {
+        let mut env = s.env().clone();
+        for (a, e) in aliases {
+            env = lean_calls::lean::resolve_name::add_alias(env, a, e);
+        }
+        s.with_env(env)
+    });
+    Ok(())
+}
+
+/// `elabCheck`: `#check e` (stuck instance problems ignored).
+pub fn elab_check(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    elab_check_core(m, true, stx)?;
+    Ok(())
+}
+
+/// `elabSynth`: `#synth C`: the instance found for `C`, logged (the environment left unchanged).
+pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let term = get_arg(stx, &Nat::from_u64(1));
+    let body = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            (|| -> CommandResult<()> {
+                let inst = crate::term::term_elab_m::elab_term(
+                    m,
+                    term.clone(),
+                    LOption::none(),
+                    true,
+                    true,
+                )?;
+                crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+                let inst =
+                    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, inst)?;
+                let val = lean_calls::lean::meta::synth_instance::meta_synth_instance(
+                    m.inner_mut(),
+                    inst,
+                    LOption::none(),
+                )?;
+                lean_calls::lean::elab::builtin_command::log_info_at_elab_synth(
+                    m,
+                    lean_calls::lean::message::of_expr(val),
+                )?;
+                Ok(())
+            })()
+            .map(|()| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let elab_fn = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, _args| {
+            crate::term::term_elab_m::with_decl_name(
+                m,
+                name_of(&["_synth_cmd"]),
+                lean_obj::Value::into_obj(body.clone()),
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |m, _args| {
+            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(
+                m,
+                lean_obj::Value::into_obj(elab_fn.clone()),
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let env = m.with_state(|s| s.env().clone());
+    lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
+        m,
+        lean_calls::lean::environment::unlock_async(env),
+        lean_obj::Value::into_obj(run),
+    )?;
+    Ok(())
+}
+
+/// `elabCheckCore ignoreStuckTC`: `#check e`: a constant's signature, or the type of the elaborated
+/// term (the environment left unchanged).
+pub fn elab_check_core(
+    m: &mut CommandM<'_>,
+    ignore_stuck_tc: bool,
+    stx: Syntax,
+) -> CommandResult<()> {
+    if !lean_calls::init::prelude::is_of_kind(
+        stx.clone(),
+        &name_of(&["Lean", "Parser", "Command", "check"]),
+    ) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let tk = get_arg(&stx, &Nat::from_u64(0));
+    let term = get_arg(&stx, &Nat::from_u64(1));
+    let body = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            (|| -> CommandResult<()> {
+                use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+                use lean_types::lean::message::{MessageData, MessageDataApi};
+                if lean_calls::init::prelude::is_ident(&term) {
+                    let r = (|| -> CommandResult<bool> {
+                        let cs = crate::info_tree::main::realize_global_const_with_infos(
+                            m.inner_mut().inner_mut(),
+                            &term,
+                            None,
+                        )?;
+                        if let Some(c) = cs.iter().next().cloned() {
+                            let info = CompletionInfo::id(
+                                term.clone(),
+                                lean_calls::init::prelude::get_id(&term),
+                                false,
+                                lean_calls::lean::local_context::EMPTY.get().clone(),
+                                LOption::none(),
+                            );
+                            crate::info_tree::main::add_completion_info(m, info);
+                            lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(
+                                m,
+                                &tk,
+                                lean_calls::lean::pretty_printer::signature(c),
+                            )?;
+                            return Ok(true);
+                        }
+                        Ok(false)
+                    })();
+                    match r {
+                        Ok(true) => return Ok(()),
+                        Ok(false) => {}
+                        Err(ex)
+                            if lean_calls::lean::exception::is_interrupt(&ex)
+                                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+                        {
+                            return Err(ex);
+                        }
+                        Err(_) => {}
+                    }
+                }
+                let e = crate::term::term_elab_m::elab_term(
+                    m,
+                    term.clone(),
+                    LOption::none(),
+                    true,
+                    true,
+                )?;
+                crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
+                    m,
+                    ignore_stuck_tc,
+                )?;
+                let tk2 = tk.clone();
+                let e2 = e.clone();
+                crate::term::term_elab_m::with_ref(m, &tk2, move |m| {
+                    lean_calls::lean::meta::check::meta_check(m.inner_mut(), e2, 0).map(|_| ())
+                })?;
+                let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)?;
+                let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
+                let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
+                    m,
+                    e,
+                    lean_obj::Value::into_obj(never),
+                )?;
+                if lean_calls::lean::util::sorry::is_synthetic_sorry(&e) {
+                    return Ok(());
+                }
+                let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), e.clone())?;
+                let msg = MessageData::compose(
+                    MessageData::compose(
+                        lean_calls::lean::message::of_expr(e),
+                        lean_calls::lean::message::string_to_message_data(LString::new(" : ")),
+                    ),
+                    lean_calls::lean::message::of_expr(ty),
+                );
+                lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(m, &tk, msg)?;
+                Ok(())
+            })()
+            .map(|()| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let elab_fn = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, _args| {
+            crate::term::term_elab_m::with_decl_name(
+                m,
+                name_of(&["_check"]),
+                lean_obj::Value::into_obj(body.clone()),
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |m, _args| {
+            lean_calls::lean::elab::command::run_term_elab_m::<Obj>(
+                m,
+                lean_obj::Value::into_obj(elab_fn.clone()),
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let env = m.with_state(|s| s.env().clone());
+    lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
+        m,
+        lean_calls::lean::environment::unlock_async(env),
+        lean_obj::Value::into_obj(run),
+    )?;
+    Ok(())
+}

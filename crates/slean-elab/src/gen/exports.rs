@@ -753,12 +753,8 @@ lean_obj::export! {
     forward [
         l_Lean_Elab_Command_elabAddDeclDoc(O, O, O) -> O; // Lean.Elab.Command.elabAddDeclDoc def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabAddDeclDoc___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabAddDeclDoc (boxed)
-        l_Lean_Elab_Command_elabCheck(O, O, O) -> O; // Lean.Elab.Command.elabCheck def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabCheckCore(u8, O, O, O) -> O; // Lean.Elab.Command.elabCheckCore def (UInt8, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabCheckCore___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.elabCheckCore (boxed)
         l_Lean_Elab_Command_elabCheckFailure(O, O, O) -> O; // Lean.Elab.Command.elabCheckFailure def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabCheckFailure___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabCheckFailure (boxed)
-        l_Lean_Elab_Command_elabCheck___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabCheck (boxed)
         l_Lean_Elab_Command_elabDeprecatedModule(O, O, O) -> O; // Lean.Elab.Command.elabDeprecatedModule def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabDeprecatedModule___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabDeprecatedModule (boxed)
         l_Lean_Elab_Command_elabDeprecatedSyntax(O, O, O) -> O; // Lean.Elab.Command.elabDeprecatedSyntax def (TObject, @& Object, @& TObject, Void) : Object
@@ -769,18 +765,10 @@ lean_obj::export! {
         l_Lean_Elab_Command_elabDumpAsyncEnvState___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabDumpAsyncEnvState (boxed)
         l_Lean_Elab_Command_elabDumpAsyncEnvState___redArg(O, O) -> O; // Lean.Elab.Command.elabDumpAsyncEnvState._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabDumpAsyncEnvState___redArg___boxed(O, O, O) -> O; // Lean.Elab.Command.elabDumpAsyncEnvState._redArg (boxed)
-        l_Lean_Elab_Command_elabExport(O, O, O) -> O; // Lean.Elab.Command.elabExport def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabExport___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabExport (boxed)
         l_Lean_Elab_Command_elabImport(O, O, O) -> O; // Lean.Elab.Command.elabImport def (@& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabImport___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabImport (boxed)
         l_Lean_Elab_Command_elabImport___redArg(O, O) -> O; // Lean.Elab.Command.elabImport._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabImport___redArg___boxed(O, O, O) -> O; // Lean.Elab.Command.elabImport._redArg (boxed)
-        l_Lean_Elab_Command_elabInclude(O, O, O) -> O; // Lean.Elab.Command.elabInclude def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabInclude___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabInclude (boxed)
-        l_Lean_Elab_Command_elabInitQuot(O, O, O) -> O; // Lean.Elab.Command.elabInitQuot def (@& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabInitQuot___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabInitQuot (boxed)
-        l_Lean_Elab_Command_elabInitQuot___redArg(O, O) -> O; // Lean.Elab.Command.elabInitQuot._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabInitQuot___redArg___boxed(O, O, O) -> O; // Lean.Elab.Command.elabInitQuot._redArg (boxed)
         l_Lean_Elab_Command_elabModuleDoc(O, O, O) -> O; // Lean.Elab.Command.elabModuleDoc def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabModuleDoc___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabModuleDoc (boxed)
         l_Lean_Elab_Command_elabOmit(O, O, O) -> O; // Lean.Elab.Command.elabOmit def (TObject, @& Object, @& TObject, Void) : Object
@@ -795,8 +783,6 @@ lean_obj::export! {
         l_Lean_Elab_Command_elabShowDeprecatedModules___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabShowDeprecatedModules (boxed)
         l_Lean_Elab_Command_elabShowDeprecatedModules___redArg(O, O) -> O; // Lean.Elab.Command.elabShowDeprecatedModules._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabShowDeprecatedModules___redArg___boxed(O, O, O) -> O; // Lean.Elab.Command.elabShowDeprecatedModules._redArg (boxed)
-        l_Lean_Elab_Command_elabSynth(O, O, O) -> O; // Lean.Elab.Command.elabSynth def (@& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabSynth___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabSynth (boxed)
         l_Lean_Elab_Command_elabVariable(O, O, O) -> O; // Lean.Elab.Command.elabVariable def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabVariable___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabVariable (boxed)
         l_Lean_Elab_Command_elabVersion(O, O, O) -> O; // Lean.Elab.Command.elabVersion def (@& TObject, @& Object, @& TObject, Void) : Object
@@ -807,8 +793,6 @@ lean_obj::export! {
         l_Lean_Elab_Command_elabWhere___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabWhere (boxed)
         l_Lean_Elab_Command_elabWhere___redArg(O, O) -> O; // Lean.Elab.Command.elabWhere._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabWhere___redArg___boxed(O, O, O) -> O; // Lean.Elab.Command.elabWhere._redArg (boxed)
-        l_Lean_Elab_Command_elabWithExporting(O, O, O) -> O; // Lean.Elab.Command.elabWithExporting def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabWithExporting___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabWithExporting (boxed)
         l_Lean_Elab_Command_expandInCmd(O, O, O) -> O; // Lean.Elab.Command.expandInCmd def (TObject, @& Object, Object) : Object
         l_Lean_Elab_Command_expandInCmd___boxed(O, O, O) -> O; // Lean.Elab.Command.expandInCmd (boxed)
         l_Lean_Elab_Command_failIfSucceeds(O, O, O) -> O; // Lean.Elab.Command.failIfSucceeds def (Object, @& Object, @& TObject, Void) : Object
@@ -910,6 +894,43 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabChoice" = crate::builtin_command::elab_choice {
         fn l_Lean_Elab_Command_elabChoice(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabChoice___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwNoScope" = crate::builtin_command::throw_no_scope {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwNoScope(x0: slot, x1: slot cell, x2: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwNoScope___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.containsId" = crate::builtin_command::contains_id {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_containsId(x0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, x1: &lean_types::init::prelude::TSyntax) -> bool;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_containsId___boxed;
+    }
+    port "Lean.Elab.Command.elabInitQuot" = crate::builtin_command::elab_init_quot {
+        fn l_Lean_Elab_Command_elabInitQuot(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabInitQuot___boxed;
+        red_arg l_Lean_Elab_Command_elabInitQuot___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Command_elabInitQuot___redArg___boxed;
+    }
+    port "Lean.Elab.Command.elabInclude" = crate::builtin_command::elab_include {
+        fn l_Lean_Elab_Command_elabInclude(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabInclude___boxed;
+    }
+    port "Lean.Elab.Command.elabWithExporting" = crate::builtin_command::elab_with_exporting {
+        fn l_Lean_Elab_Command_elabWithExporting(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabWithExporting___boxed;
+    }
+    port "Lean.Elab.Command.elabExport" = crate::builtin_command::elab_export {
+        fn l_Lean_Elab_Command_elabExport(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabExport___boxed;
+    }
+    port "Lean.Elab.Command.elabCheck" = crate::builtin_command::elab_check {
+        fn l_Lean_Elab_Command_elabCheck(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabCheck___boxed;
+    }
+    port "Lean.Elab.Command.elabSynth" = crate::builtin_command::elab_synth {
+        fn l_Lean_Elab_Command_elabSynth(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabSynth___boxed;
+    }
+    port "Lean.Elab.Command.elabCheckCore" = crate::builtin_command::elab_check_core {
+        fn l_Lean_Elab_Command_elabCheckCore(x0: bool, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabCheckCore___boxed;
     }
 }
 
