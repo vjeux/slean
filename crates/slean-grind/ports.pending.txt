@@ -14,3 +14,4 @@ Lean.Meta.Grind.forEachDiseq = types_solvers::entry_for_each_diseq
 Lean.Meta.Grind.Arith.isInterpretedTerm = arith::model_util::entry_is_interpreted_term
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchGroundPattern = e_match::match_ground_pattern
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.markTheoremInstanceProof = e_match::mark_theorem_instance_proof
+_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.getUnassignedLevelMVars = e_match_add::entry_get_unassigned_level_mvars

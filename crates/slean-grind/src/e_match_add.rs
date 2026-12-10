@@ -208,10 +208,7 @@ pub fn add_new_instance(
     }
     let prop = lean_calls::lean::meta::basic::infer_type(meta_m(m), proof.clone())?;
     let sources_list = phash_set_to_list(sources);
-    let us = lean_calls::lean::meta::tactic::grind::e_match::get_unassigned_level_m_vars(
-        meta_m(m),
-        prop.clone(),
-    )?;
+    let us = LArray::from_vec(get_unassigned_level_mvars(meta_m(m), &prop)?);
     if !us.is_empty() {
         let pps = lean_calls::lean::meta::tactic::grind::e_match::assign_unassigned_level_m_vars(
             goal(m),
@@ -252,4 +249,113 @@ pub fn add_new_instance(
 #[allow(dead_code)]
 fn _unused(_: LOption<Expr>, _: &dyn Fn(&mut MetaM<'_>)) {
     let _ = grind;
+}
+
+/// `collectLevelMVars {} e |>.result` (`Lean/Util/CollectLevelMVars.lean`): the universe
+/// metavariables of `e` in first-visit order (applications function first, binders domain first,
+/// `let` type/value/body, constant levels left to right, `max`/`imax` left first).
+fn collect_level_mvars(e: &Expr) -> Vec<lean_types::lean::level::LevelMVarId> {
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::level::{Level, LevelView};
+    use slean_core::rt::views::LevelExt as _;
+    fn level(u: &Level, out: &mut Vec<lean_types::lean::level::LevelMVarId>) {
+        if !u.has_mvar() {
+            return;
+        }
+        match u.view() {
+            LevelView::Succ { a0 } => level(a0, out),
+            LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+                level(a0, out);
+                level(a1, out);
+            }
+            LevelView::Mvar { a0 } => {
+                // `visitedLevel` (structural): each metavariable is pushed once.
+                if !out.iter().any(|x| x == a0) {
+                    out.push(a0.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    fn expr(
+        e: &Expr,
+        top: bool,
+        seen: &mut std::collections::HashSet<usize>,
+        out: &mut Vec<lean_types::lean::level::LevelMVarId>,
+    ) {
+        if !top {
+            // `visitExpr`: skipped without metavariables or when visited (a skip that loses
+            // nothing, so pointer identity serves for the structural set).
+            if !(e.has_expr_mvar() || e.has_level_mvar()) || !seen.insert(e.obj().addr()) {
+                return;
+            }
+        }
+        match e.view() {
+            ExprView::Proj { r#struct, .. } => expr(r#struct, false, seen, out),
+            ExprView::ForallE {
+                binder_type, body, ..
+            }
+            | ExprView::Lam {
+                binder_type, body, ..
+            } => {
+                expr(binder_type, false, seen, out);
+                expr(body, false, seen, out);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                expr(r#type, false, seen, out);
+                expr(value, false, seen, out);
+                expr(body, false, seen, out);
+            }
+            ExprView::App { r#fn, arg } => {
+                expr(r#fn, false, seen, out);
+                expr(arg, false, seen, out);
+            }
+            ExprView::Mdata { expr: b, .. } => expr(b, false, seen, out),
+            ExprView::Const { us, .. } => {
+                for u in us.iter() {
+                    level(u, out);
+                }
+            }
+            ExprView::Sort { u } => level(u, out),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    expr(e, true, &mut std::collections::HashSet::new(), &mut out);
+    out
+}
+
+/// `getUnassignedLevelMVars e` (private, `EMatch.lean`): `e`'s assignable universe
+/// metavariables.
+pub fn get_unassigned_level_mvars(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: &Expr,
+) -> Res<Vec<lean_types::lean::level::LevelMVarId>> {
+    use lean_types::lean::metavar_context::{LevelMetavarDeclApi, MetavarContextApi};
+    use slean_meta::basic::MetaOps;
+    if !e.has_level_mvar() {
+        return Ok(Vec::new());
+    }
+    let us = collect_level_mvars(e);
+    let mctx = m.mctx();
+    Ok(us
+        .into_iter()
+        .filter(|u| {
+            let d = lean_calls::lean::metavar_context::get_level_decl(&mctx, u.clone());
+            d.depth() >= mctx.level_assign_depth()
+        })
+        .collect())
+}
+
+/// `getUnassignedLevelMVars`'s C entry signature.
+pub fn entry_get_unassigned_level_mvars(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: &Expr,
+) -> Res<LArray<lean_types::lean::level::LevelMVarId>> {
+    Ok(LArray::from_vec(get_unassigned_level_mvars(m, e)?))
 }
