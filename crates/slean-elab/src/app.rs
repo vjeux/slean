@@ -3314,3 +3314,306 @@ pub fn mk_tuple_hint_prod_arity(ty: &Expr) -> Nat {
     }
     Nat::from_u64(n)
 }
+
+/// `getElabElimExprInfo elimExpr`: the motive position and the major parameter positions of an
+/// `elab_as_elim` eliminator.
+pub fn get_elab_elim_expr_info(
+    m: &mut MetaM<'_>,
+    elim_expr: Expr,
+) -> Result<lean_types::lean::elab::app::ElabElimInfo> {
+    let cls = name_of(&["Elab", "app", "elab_as_elim"]);
+    let elim_type = lean_calls::lean::meta::basic::infer_type(m, elim_expr.clone())?;
+    let (e1, t1) = (elim_expr.clone(), elim_type.clone());
+    slean_core::rt::trace::trace(m, &cls, move || {
+        [
+            string_to_message_data(LString::new("eliminator ")),
+            indent_expr(e1),
+            string_to_message_data(LString::new("\nhas type")),
+            indent_expr(t1),
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty")
+    })?;
+    let (e2, t2) = (elim_expr, elim_type.clone());
+    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+        let xs = LArray::<Expr>::from_obj(args[0].clone());
+        let ty = Expr::from_obj(args[1].clone());
+        elab_elim_expr_info_body(m, &e2, &t2, xs, ty)
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_has_opt_auto_params(
+        m,
+        elim_type,
+        k.into_obj(),
+        false,
+        false,
+    )?;
+    Ok(lean_types::lean::elab::app::ElabElimInfo::from_obj(r))
+}
+
+/// The body of `getElabElimExprInfo` under the eliminator's parameters `xs`.
+fn elab_elim_expr_info_body(
+    m: &mut MetaM<'_>,
+    elim_expr: &Expr,
+    elim_type: &Expr,
+    xs: LArray<Expr>,
+    ty: Expr,
+) -> Result<lean_types::lean::elab::app::ElabElimInfo> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::lean::elab::app::{ElabElimInfo, ElabElimInfoApi};
+    use lean_types::lean::expr::{FVarId, FVarIdApi as _};
+    use lean_types::lean::util::collect_f_vars::StateApi as _;
+    let cls = name_of(&["Elab", "app", "elab_as_elim"]);
+    let throw = |m: &mut MetaM<'_>, s: &str, e: Expr| -> Result<ElabElimInfo> {
+        let msg = MessageData::compose(string_to_message_data(LString::new(s)), indent_expr(e));
+        lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg)?;
+        unreachable!("throwError returns no value")
+    };
+    let motive = lean_calls::lean::expr::get_app_fn(&ty);
+    let motive_args = lean_calls::lean::expr::get_app_args(ty.clone());
+    if !(lean_calls::lean::expr::is_f_var(&motive) && !motive_args.is_empty()) {
+        return throw(m, "unexpected eliminator resulting type", ty);
+    }
+    let motive_type = lean_calls::lean::meta::basic::infer_type(m, motive.clone())?;
+    let (n_args, mt) = (motive_args.len(), motive_type.clone());
+    let check = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+        let params = LArray::<Expr>::from_obj(args[0].clone());
+        let result = Expr::from_obj(args[1].clone());
+        let fail = |m: &mut MetaM<'_>, s: &str| -> core::result::Result<Obj, Obj> {
+            let msg = MessageData::compose(
+                string_to_message_data(LString::new(s)),
+                indent_expr(mt.clone()),
+            );
+            match lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg) {
+                Ok(_) => unreachable!("throwError returns no value"),
+                Err(e) => Err(e.into_obj()),
+            }
+        };
+        if params.len() != n_args {
+            return fail(m, "unexpected number of arguments at motive type");
+        }
+        if !lean_calls::lean::expr::is_sort(&result) {
+            return fail(m, "motive result type must be a sort");
+        }
+        Ok(Obj::boxed(0))
+    });
+    lean_calls::lean::elab::app::forall_telescope_reducing_at_has_opt_auto_params(
+        m,
+        motive_type,
+        check.into_obj(),
+        false,
+        false,
+    )?;
+    let Some(motive_pos) = xs
+        .iter()
+        .position(|x| lean_calls::lean::expr::eqv(x, &motive))
+    else {
+        return throw(m, "unexpected eliminator type", elim_type.clone());
+    };
+    // The transitive closure of the free variables in the motive's arguments.
+    let mut s = lean_calls::lean::util::collect_f_vars::DEFAULT
+        .get()
+        .clone();
+    for a in motive_args.iter() {
+        s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s, a.clone());
+    }
+    let fvar_cmp = |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name());
+    for x in xs.iter().collect::<Vec<_>>().into_iter().rev() {
+        if s.fvar_set()
+            .contains(fvar_cmp, &lean_calls::lean::expr::fvar_id_bang(x))
+        {
+            let x_ty = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+            s = lean_calls::lean::util::collect_f_vars::collect_f_vars(s, x_ty);
+        }
+    }
+    let fvar_set = s.fvar_set().clone();
+    let mut majors = Vec::new();
+    for (i, x) in xs.iter().enumerate() {
+        if i == motive_pos {
+            continue;
+        }
+        let fvar = lean_calls::lean::expr::fvar_id_bang(x);
+        let x_ty = lean_calls::lean::meta::basic::get_type(m, fvar.clone())?;
+        let not_first_order = Closure::from_fn(1, |args| {
+            let e = Expr::cast_ref(&args[0]);
+            let r = lean_calls::lean::expr::is_app(e)
+                && !lean_calls::lean::expr::is_const(&lean_calls::lean::expr::get_app_fn(e));
+            Obj::boxed(r as usize)
+        });
+        let fs = fvar_set.clone();
+        let mentions_motive_fvar = Closure::from_fn(1, move |args| {
+            let e = Expr::cast_ref(&args[0]);
+            let r = lean_calls::lean::expr::is_f_var(e)
+                && fs.contains(fvar_cmp, &lean_calls::lean::expr::fvar_id_bang(e));
+            Obj::boxed(r as usize)
+        });
+        let first_order =
+            lean_calls::lean::util::find_expr::find_q(&not_first_order.into_obj(), &x_ty)
+                .get()
+                .is_none();
+        if fvar_set.contains(fvar_cmp, &fvar)
+            || (first_order
+                && lean_calls::lean::util::find_expr::find_q(
+                    &mentions_motive_fvar.into_obj(),
+                    &x_ty,
+                )
+                .get()
+                .is_some())
+        {
+            majors.push(Nat::from_u64(i as u64));
+        }
+    }
+    let nat_msg = |n: usize| {
+        use lean_types::init::data::format::basic::{Format, FormatApi};
+        lean_calls::lean::message::of_format(Format::text(LString::new(&n.to_string())))
+    };
+    slean_core::rt::trace::trace(m, &cls, move || {
+        MessageData::compose(
+            string_to_message_data(LString::new("motivePos: ")),
+            nat_msg(motive_pos),
+        )
+    })?;
+    let majors_msg: Vec<MessageData> = majors
+        .iter()
+        .map(|n| nat_msg(n.to_u64().unwrap_or(0) as usize))
+        .collect();
+    slean_core::rt::trace::trace(m, &cls, move || {
+        MessageData::compose(
+            string_to_message_data(LString::new("majorsPos: ")),
+            lean_calls::lean::message::of_list(List::from_vec(majors_msg)),
+        )
+    })?;
+    Ok(ElabElimInfo::mk(
+        elim_expr.clone(),
+        elim_type.clone(),
+        Nat::from_u64(motive_pos as u64),
+        LArray::from_vec(majors),
+    ))
+}
+
+/// `elabAppFnResolutions.toName fields` (private in Lean): the dotted name the field syntaxes
+/// spell, each component its identifier's string.
+pub fn elab_app_fn_resolutions_to_name(fields: List<lean_types::init::prelude::Syntax>) -> Name {
+    elab_app_fn_resolutions_to_name_go(&List::from_vec(
+        fields
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect(),
+    ))
+}
+
+/// `elabAppFnResolutions.toName.go`.
+pub fn elab_app_fn_resolutions_to_name_go(
+    fields: &List<lean_types::init::prelude::Syntax>,
+) -> Name {
+    let mut out = <Name as lean_types::init::prelude::NameApi>::anonymous();
+    for field in fields.iter().collect::<Vec<_>>().into_iter().rev() {
+        let s = lean_calls::init::data::to_string::name::to_string(
+            lean_calls::init::prelude::get_id(field),
+            true,
+        );
+        out = lean_calls::init::prelude::mk_str(out, s);
+    }
+    out
+}
+
+/// `addLValArg.funMsg fPreCoercion? f` (private in Lean): the function named for a field notation
+/// error (and what it was coerced from).
+pub fn add_lval_arg_fun_msg(f_pre_coercion_q: &LOption<Expr>, f: &Expr) -> MessageData {
+    let msg = |e: &Expr| -> MessageData {
+        let e = lean_calls::lean::expr::eta(lean_calls::lean::expr::get_app_fn(e));
+        let tick = || string_to_message_data(LString::new("`"));
+        let inner = match e.view() {
+            lean_types::lean::expr::ExprView::Const { decl_name, .. } => {
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false)
+            }
+            _ => lean_calls::lean::message::of_expr(e.clone()),
+        };
+        MessageData::compose(MessageData::compose(tick(), inner), tick())
+    };
+    match f_pre_coercion_q.get() {
+        Some(pre) => MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    msg(f),
+                    string_to_message_data(LString::new(" (coerced from ")),
+                ),
+                msg(pre),
+            ),
+            string_to_message_data(LString::new(")")),
+        ),
+        None => msg(f),
+    }
+}
+
+/// `addLValArg.throwUnusableParameter fPreCoercion? f allowNamed xDecl` (private in Lean): the
+/// error for a field notation whose target parameter cannot be used.
+pub fn add_lval_arg_throw_unusable_parameter(
+    m: &mut MetaM<'_>,
+    f_pre_coercion_q: &LOption<Expr>,
+    f: &Expr,
+    allow_named: bool,
+    x_decl: lean_types::lean::metavar_context::MetavarDecl,
+) -> Result<Obj> {
+    use lean_calls::lean::message::{hint_prime, note, of_name};
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let fmsg = add_lval_arg_fun_msg(f_pre_coercion_q, f);
+    let user_name = x_decl.user_name().clone();
+    let hygienic = lean_calls::init::prelude::has_macro_scopes(&user_name);
+    let note_msg = if !allow_named && !hygienic {
+        note(MessageData::compose(
+            MessageData::compose(
+                text("Field notation cannot refer to parameter `"),
+                of_name(user_name),
+            ),
+            text("` by name because that constant was coerced to a function"),
+        ))
+    } else if allow_named {
+        let param = if hygienic {
+            lean_calls::lean::message::NIL.get().clone()
+        } else {
+            MessageData::compose(
+                MessageData::compose(text(" `"), of_name(user_name)),
+                text("`"),
+            )
+        };
+        note(MessageData::compose(
+            MessageData::compose(text("The parameter"), param),
+            text(
+                " cannot be referred to by name because that function has a preceding parameter of the same name",
+            ),
+        ))
+    } else {
+        lean_calls::lean::message::NIL.get().clone()
+    };
+    let extra = if allow_named {
+        text(" or changing the parameter names of the function to avoid this conflict")
+    } else {
+        lean_calls::lean::message::NIL.get().clone()
+    };
+    let hint = hint_prime(MessageData::compose(
+        text(
+            "Consider rewriting this application without field notation (e.g., `C.f x` instead of `x.f`)",
+        ),
+        extra,
+    ));
+    let msg = [
+        text("Invalid field notation: "),
+        fmsg,
+        text(" has a parameter with expected type"),
+        indent_expr(x_decl.r#type().clone()),
+        text("\nbut it cannot be used"),
+        note_msg,
+        hint,
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg)
+}
