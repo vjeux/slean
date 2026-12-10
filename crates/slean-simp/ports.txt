@@ -510,3 +510,4 @@ Lean.Meta.Simp.shouldCheckLoops = loop_protection::exports::should_check_loops
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs.0.reduceMethod = builtin_simprocs::method_specs::exports::reduce_method
 # pending (batch off until the landing gate): reduceBEq = builtin_simprocs::method_specs::exports::reduce_beq
 # pending (batch off until the landing gate): reduceOrd = builtin_simprocs::method_specs::exports::reduce_ord
+# pending (batch off until the landing gate): Lean.Meta.Simp.Arith.parentIsTarget = arith::exports::parent_is_target
