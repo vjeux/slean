@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 716ed9cae8cf1e73
+//! ports.txt fingerprint: bc54cd9501b5d518
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8998,6 +8998,21 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_util_pending;
     global l___private_Lean_Meta_Tactic_Grind_AC_Util_0__Lean_Meta_Grind_AC_notAssoc = crate::ac::util::not_assoc_set;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_action_pending;
+    port "Lean.Meta.Grind.Action.instAndThen._lam_0" = crate::action::entry_inst_and_then_lam {
+        fn l_Lean_Meta_Grind_Action_instAndThen___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Action_instAndThen___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.Action.instOrElse._lam_0" = crate::action::entry_inst_or_else_lam {
+        fn l_Lean_Meta_Grind_Action_instOrElse___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Action_instOrElse___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_Action_instAndThen = crate::action::inst_and_then;
+    global l_Lean_Meta_Grind_Action_instOrElse = crate::action::inst_or_else;
+    global l_Lean_Meta_Grind_instToMessageDataActionResult = crate::action::inst_to_message_data_action_result;
 }
 
 lean_obj::export! {

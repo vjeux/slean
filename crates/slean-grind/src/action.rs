@@ -949,3 +949,62 @@ pub fn get_methods(
 pub fn eval_tactic_skip(_m: &mut GrindM<'_>, goal: Goal, _stx: &TSyntax) -> Res<List<Goal>> {
     Ok(List::from_vec(vec![goal]))
 }
+
+/// `instAndThen`'s lambda (`Action.lean`): `fun x y => Action.andThen x (y ())`.
+pub fn entry_inst_and_then_lam(
+    m: &mut GrindM<'_>,
+    x: Obj,
+    y: Obj,
+    goal: Obj,
+    kna: Obj,
+    kp: Obj,
+) -> Res<Obj> {
+    let y2 = Closure::cast_ref(&y).apply1(Obj::boxed(0));
+    Ok(entry_and_then(m, x, y2, Goal::from_obj(goal), kna, kp)?.into_obj())
+}
+
+/// `instOrElse`'s lambda (`Action.lean`): `fun x y => Action.orElse x (y ())`.
+pub fn entry_inst_or_else_lam(
+    m: &mut GrindM<'_>,
+    x: Obj,
+    y: Obj,
+    goal: Obj,
+    kna: Obj,
+    kp: Obj,
+) -> Res<Obj> {
+    let y2 = Closure::cast_ref(&y).apply1(Obj::boxed(0));
+    Ok(entry_or_else(m, x, y2, Goal::from_obj(goal), kna, kp)?.into_obj())
+}
+
+mod inst_imports {
+    lean_obj::import! {
+        /// `instAndThen`'s lambda as compiled Lean holds it.
+        pub pap fn inst_and_then_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_instAndThen___lam__0___boxed" / 15;
+        /// `instOrElse`'s lambda as compiled Lean holds it.
+        pub pap fn inst_or_else_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_instOrElse___lam__0___boxed" / 15;
+        /// `ActionResult.toMessageData` as a closure.
+        pub pap fn action_result_to_message_data() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_ActionResult_toMessageData" / 1;
+    }
+}
+
+/// `Action.instAndThen` (`instance : AndThen Action`, a one-field class: its closure), built
+/// once.
+pub fn inst_and_then() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| inst_imports::inst_and_then_lam().into_obj());
+    V.get().clone()
+}
+
+/// `Action.instOrElse` (`instance : OrElse Action`), built once.
+pub fn inst_or_else() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| inst_imports::inst_or_else_lam().into_obj());
+    V.get().clone()
+}
+
+/// `instToMessageDataActionResult` (`⟨ActionResult.toMessageData⟩`), built once.
+pub fn inst_to_message_data_action_result() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| inst_imports::action_result_to_message_data().into_obj());
+    V.get().clone()
+}
