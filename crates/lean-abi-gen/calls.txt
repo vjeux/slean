@@ -617,3 +617,5 @@ Lean.Elab.LetRec
 Lean.Elab.Calc
 Lean.Setup
 Lean.ImportingFlag
+Lean.Data.Lsp.Ipc
+Lean.Data.Lsp.Extra
