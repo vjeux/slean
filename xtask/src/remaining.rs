@@ -65,6 +65,10 @@ pub fn norm(s: &str) -> String {
 
 /// The modules a Rust file ports (the Lean source files its header comments name:
 /// `src/Lean/X/Y.lean`, `src/lake/Lake/X.lean`).
+pub(crate) fn ported_modules_of(text: &str) -> Vec<String> {
+    ported_modules(text)
+}
+
 fn ported_modules(text: &str) -> Vec<String> {
     let head: String = text
         .lines()

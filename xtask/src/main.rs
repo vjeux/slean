@@ -27,6 +27,7 @@ mod lint_exceptions;
 mod merge_queue;
 mod nightly;
 mod oracle;
+mod originals;
 mod perf;
 mod perf_bisect;
 mod port_context;
@@ -80,6 +81,7 @@ fn usage() -> String {
         remaining::USAGE,
         stall::USAGE,
         link_check::USAGE,
+        originals::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -146,6 +148,7 @@ fn main() {
         Some("remaining") => remaining::run(args),
         Some("stall-check") => stall::run(args),
         Some("link-check") => link_check::run(args),
+        Some("originals") => originals::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),
