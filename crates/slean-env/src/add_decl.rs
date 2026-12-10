@@ -93,3 +93,31 @@ pub fn record_original_const_kind(
         false,
     )
 }
+
+/// `addAndCompile decl logCompileErrors markMeta`: `addDecl decl`, its declarations marked `meta`
+/// when asked (each through `modifyEnv`, which empties the cache), then `compileDecl`.
+pub fn add_and_compile(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl: Declaration,
+    log_compile_errors: bool,
+    mark_meta: bool,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::ListApi;
+    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    lean_calls::lean::add_decl::lean_add_decl(m, decl.clone(), false)?;
+    if mark_meta {
+        for n in lean_calls::lean::declaration::get_names(decl.clone()).iter() {
+            let n = n.clone();
+            m.state().update(|s| {
+                let env = lean_calls::lean::compiler::meta_attr::mark_meta(s.env().clone(), n);
+                s.with_env(env).with_cache(Cache::mk(
+                    PersistentHashMap::empty(),
+                    PersistentHashMap::empty(),
+                ))
+            });
+        }
+    }
+    crate::core_m_ops::compile_decl(m, decl, log_compile_errors)
+}

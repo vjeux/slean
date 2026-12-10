@@ -195,3 +195,15 @@ pub fn exported_find_q(
     }
     LOption::none()
 }
+
+/// `runM env x` (private): `x` run with the environment and an empty state, its value.
+pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
+    use lean_types::lean::util::collect_axioms::{State as CState, StateApi as CStateApi};
+    use lean_types::{Prod, ProdApi};
+    let init = CState::mk(
+        TreeMap::<Name, Obj>::empty().into_obj(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
+    );
+    let r = Closure::cast_ref(&x).apply2(env.into_obj(), init.into_obj());
+    Prod::<Obj, Obj>::from_obj(r).fst().clone()
+}

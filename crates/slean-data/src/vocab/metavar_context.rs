@@ -390,3 +390,150 @@ pub fn assign_exp(mctx: MetavarContext, m: MVarId, val: Expr) -> MetavarContext 
     let (mctx, a): (_, EAssignment) = take_field(mctx, E_ASSIGNMENT);
     mctx.with_e_assignment(a.insert(m, val))
 }
+
+// ----- `DependsOn.dep.visit` -----
+
+/// The `StateM DependsOn.State` of `dep`: the visited expressions and the metavariable context.
+struct DepState {
+    visited: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
+    mctx: MetavarContext,
+}
+
+struct Dep<'a> {
+    pf: &'a Closure,
+    pm: &'a Closure,
+}
+
+impl Dep<'_> {
+    fn pf(&self, id: &FVarId) -> bool {
+        self.pf.apply1(id.clone().into_obj()).unbox() == Some(1)
+    }
+    fn pm(&self, id: &MVarId) -> bool {
+        self.pm.apply1(id.clone().into_obj()).unbox() == Some(1)
+    }
+    /// `shouldVisit e`.
+    fn should_visit(&self, st: &mut DepState, e: &Expr) -> bool {
+        use lean_containers::HashSetExt;
+        use lean_types::expr_data::ExprDataApi;
+        if !(e.has_expr_mvar() || e.has_level_mvar()) && !e.has_fvar() {
+            return false;
+        }
+        if st.visited.contains(e) {
+            return false;
+        }
+        let v = std::mem::replace(
+            &mut st.visited,
+            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
+        );
+        st.visited = v.insert(e.clone());
+        true
+    }
+    /// `visit e`.
+    fn visit(&self, st: &mut DepState, e: &Expr) -> bool {
+        if !self.should_visit(st, e) {
+            return false;
+        }
+        self.visit_main(st, e)
+    }
+    /// `visitApp e`.
+    fn visit_app(&self, st: &mut DepState, e: &Expr) -> bool {
+        match e.view() {
+            ExprView::App { r#fn, arg } => self.visit_app(st, r#fn) || self.visit(st, arg),
+            _ => self.visit(st, e),
+        }
+    }
+    /// `visitMain e`.
+    fn visit_main(&self, st: &mut DepState, e: &Expr) -> bool {
+        match e.view() {
+            ExprView::Proj { r#struct, .. } => self.visit(st, r#struct),
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => self.visit(st, binder_type) || self.visit(st, body),
+            ExprView::Lam {
+                binder_type, body, ..
+            } => self.visit(st, binder_type) || self.visit(st, body),
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => self.visit(st, r#type) || self.visit(st, value) || self.visit(st, body),
+            ExprView::Mdata { expr, .. } => self.visit(st, expr),
+            ExprView::App { .. } => {
+                let f = crate::vocab::expr::get_app_fn(e);
+                if let ExprView::Mvar { mvar_id } = f.view() {
+                    let e2 = self.instantiate_mvars(st, e.clone());
+                    let f2 = crate::vocab::expr::get_app_fn(&e2);
+                    if !lean_calls::lean::expr::eqv(&f2, &f) {
+                        self.visit_main(st, &e2)
+                    } else if self.pm(mvar_id) {
+                        true
+                    } else {
+                        self.visit_app(st, e)
+                    }
+                } else {
+                    self.visit_app(st, e)
+                }
+            }
+            ExprView::Mvar { mvar_id } => match st.mctx.e_assignment().find(mvar_id).cloned() {
+                Some(a) => self.visit(st, &a),
+                None => {
+                    if self.pm(mvar_id) {
+                        return true;
+                    }
+                    let decl = get_decl(&st.mctx, mvar_id);
+                    let lctx = decl.lctx().clone();
+                    super::local_context::any_decl(&lctx, |d| {
+                        self.pf(&super::local_context::fvar_id(d))
+                    })
+                }
+            },
+            ExprView::Fvar { fvar_id } => self.pf(fvar_id),
+            _ => false,
+        }
+    }
+    /// `instantiateMVars e` in `DependsOn.M`.
+    fn instantiate_mvars(&self, st: &mut DepState, e: Expr) -> Expr {
+        use lean_types::ProdApi;
+        use lean_types::expr_data::ExprDataApi;
+        if !(e.has_expr_mvar() || e.has_level_mvar()) {
+            return e;
+        }
+        let mctx = std::mem::replace(&mut st.mctx, MetavarContext::from_obj(Obj::boxed(0)));
+        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(mctx, e);
+        st.mctx = r.snd().clone();
+        r.fst().clone()
+    }
+}
+
+/// `MetavarContext.getDecl mctx mvarId` (an unknown one panics through the original).
+fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
+    match find_decl(mctx, m) {
+        Some(d) => d,
+        None => lean_calls::lean::metavar_context::get_decl(mctx, m.clone()),
+    }
+}
+
+/// `DependsOn.dep.visit pf pm e` (private): whether `e` depends on a free variable satisfying
+/// `pf` or an unassigned metavariable satisfying `pm`, in `StateM DependsOn.State`.
+pub fn depends_on_dep_visit(
+    pf: Obj,
+    pm: Obj,
+    e: Expr,
+    st: lean_types::lean::metavar_context::DependsOnState,
+) -> lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::metavar_context::DependsOnState> {
+    use lean_types::lean::metavar_context::{DependsOnState, DependsOnStateApi};
+    use lean_types::{BoxedApi, ProdApi};
+    let mut s = DepState {
+        visited: st.visited().clone(),
+        mctx: st.mctx().clone(),
+    };
+    drop(st);
+    let d = Dep {
+        pf: Closure::cast_ref(&pf),
+        pm: Closure::cast_ref(&pm),
+    };
+    let r = d.visit(&mut s, &e);
+    let st = DependsOnState::mk(s.visited, s.mctx);
+    lean_types::Prod::new(lean_types::Boxed::new(r), st)
+}

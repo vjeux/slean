@@ -471,3 +471,23 @@ pub fn map_contains(
 
 #[allow(dead_code)]
 fn _uses(_: &Nat) {}
+
+/// `SimplePersistentEnvExtension.replayOfFilter p addEntryFn newEntries _ s`: the new entries `p s`
+/// keeps, and `s` with them added in order.
+pub fn replay_of_filter(
+    p: Obj,
+    add_entry_fn: Obj,
+    new_entries: lean_types::List<Obj>,
+    _old: &Obj,
+    s: Obj,
+) -> lean_types::Prod<lean_types::List<Obj>, Obj> {
+    use lean_types::ProdApi;
+    let (p, add) = (Closure::cast_ref(&p), Closure::cast_ref(&add_entry_fn));
+    let kept: Vec<Obj> = new_entries
+        .iter()
+        .filter(|a| p.apply2(s.clone(), (*a).clone()).unbox() == Some(1))
+        .cloned()
+        .collect();
+    let s2 = kept.iter().fold(s, |acc, a| add.apply2(acc, a.clone()));
+    lean_types::Prod::new(lean_types::List::from_vec(kept), s2)
+}
