@@ -206,3 +206,141 @@ pub fn entry_split_match_or_cases_on(
 ) -> Res<lean_types::List<MVarId>> {
     split_match_or_cases_on(m, &mvar_id, &e, matcher_info)
 }
+
+// ------------------------------------------------------------------ the unfolding theorems
+
+crate::name! {
+    ELAB_DEFINITION_WF = "Elab.definition.wf",
+    TACTIC_HYGIENIC = "tactic.hygienic",
+}
+
+/// `unfoldThmSuffix`.
+const UNFOLD_THM_SUFFIX: &str = "eq_def";
+
+/// `withOptions (tactic.hygienic.set · false) x` in `MetaM`.
+fn without_hygiene<R>(m: &mut MetaM<'_>, x: &dyn Fn(&mut MetaM<'_>) -> R) -> R {
+    slean_meta::synth_instance::with_options_unrestricted_meta(
+        m,
+        |o| lean_calls::lean::data::options::set_bool(o, TACTIC_HYGIENIC.get().clone(), false),
+        x,
+    )
+}
+
+/// The theorem `name : ∀ xs, type` proved by `value`, with the definition's universe
+/// parameters, then its `defeq` attribute inferred.
+fn add_unfold_theorem(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    level_params: &lean_types::List<Name>,
+    xs: &[Expr],
+    ty: Expr,
+    main: &Expr,
+) -> Res<()> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi, Declaration, DeclarationApi, TheoremVal, TheoremValApi,
+    };
+    let value = m.instantiate_mvars(main.clone());
+    let ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)?;
+    let ty = lean_calls::lean::meta::let_to_have::let_to_have(m, ty)?;
+    let value = mk_lambda_fvars(m, xs, value)?;
+    let decl = Declaration::thm_decl(TheoremVal::mk(
+        ConstantVal::mk(name.clone(), level_params.clone(), ty),
+        value,
+        lean_types::List::cons(name.clone(), lean_types::List::nil()),
+    ));
+    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, false)?;
+    lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, name.clone())?;
+    Ok(())
+}
+
+/// `mkBinaryUnfoldEq preDef unaryPreDefName`: the unfolding theorem of a function of the clique,
+/// a specialization (by defeq) of the unary (or binary) function's.
+pub fn mk_binary_unfold_eq(
+    m: &mut MetaM<'_>,
+    pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    unary_pre_def_name: Name,
+) -> Res<()> {
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+    let name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+        m.env(),
+        pre_def.decl_name().clone(),
+        lean_obj::LString::new(UNFOLD_THM_SUFFIX),
+    );
+    let unary_eq_name = lean_calls::lean::meta::eqns::mk_eq_like_name_for(
+        m.env(),
+        unary_pre_def_name,
+        lean_obj::LString::new(UNFOLD_THM_SUFFIX),
+    );
+    let unary_eq_msg = lean_calls::lean::message::of_name(unary_eq_name.clone());
+    let msg = c(
+        c(
+            c(
+                of_str("Cannot derive "),
+                lean_calls::lean::message::of_name(name.clone()),
+            ),
+            of_str(" from "),
+        ),
+        unary_eq_msg.clone(),
+    );
+    let r = without_hygiene(m, &|m| {
+        crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+            m,
+            pre_def.value().clone(),
+            |m, xs, body| {
+                let us: Vec<lean_types::lean::level::Level> = pre_def
+                    .level_params()
+                    .iter()
+                    .map(|n| lean_types::lean::level::Level::param(n.clone()))
+                    .collect();
+                let lhs = mk_app_n(
+                    Expr::r#const(pre_def.decl_name().clone(), lean_types::List::from_vec(us)),
+                    xs,
+                );
+                let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+                let main =
+                    lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                        m,
+                        ty.clone(),
+                        Name::anonymous(),
+                    )?;
+                let mvar_id = lean_calls::lean::expr::mvar_id_bang(&main);
+                // unfold the function
+                let mvar_id =
+                    lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
+                use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
+                let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
+                let mvar_ids = lean_calls::lean::meta::tactic::apply::apply_const(
+                    m,
+                    mvar_id.clone(),
+                    unary_eq_name.clone(),
+                    cfg,
+                )?;
+                use lean_types::ListApi;
+                if mvar_ids.iter().next().is_some() {
+                    let msg = c(
+                        c(
+                            c(
+                                c(of_str("Failed to apply `"), unary_eq_msg.clone()),
+                                of_str("` to `"),
+                            ),
+                            {
+                                use lean_types::lean::message::{MessageData, MessageDataApi};
+                                MessageData::of_goal(mvar_id)
+                            },
+                        ),
+                        of_str("`"),
+                    );
+                    return throw(m, msg);
+                }
+                add_unfold_theorem(m, &name, pre_def.level_params(), xs, ty, &main)?;
+                slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
+                    c(
+                        of_str("mkBinaryUnfoldEq defined "),
+                        lean_calls::lean::message::of_const_name(name.clone(), false),
+                    )
+                })
+            },
+        )
+    });
+    r.map_err(|ex| crate::elab::pre_definition::util::prepend_error(ex, msg))
+}
