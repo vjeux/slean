@@ -28,7 +28,7 @@ slean_sym::name! {
     CLS_EMATCH = "ematch",
 }
 
-struct NodeOps;
+pub(crate) struct NodeOps;
 
 impl KeyOps for NodeOps {
     fn hash(&self, k: &Obj) -> u64 {

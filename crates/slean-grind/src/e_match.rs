@@ -106,9 +106,28 @@ pub fn save_source(g: &mut GoalM<'_>, c: Choice, e: &Expr) -> Res<Choice> {
     if !crate::handles::grind_ctx(g).ematch_diag() {
         return Ok(c);
     }
-    // Diagnostics on: Lean's, for `sources`' derived `Hashable`/`BEq` instances (which is why
-    // `saveSource` itself is not exported: the call would come back here).
-    lean_calls::lean::meta::tactic::grind::e_match::save_source(g, c, e)
+    use lean_types::lean::meta::tactic::grind::types::{
+        EMatchDiagNode, EMatchDiagNodeApi, EMatchDiagSourceView, ENodeApi,
+    };
+    let Some(n) = crate::goal_types::get_enode_q(g, e)?.get().cloned() else {
+        return Ok(c);
+    };
+    let EMatchDiagSourceView::Ematch { origin, inst } = n.ematch_diag_source().view() else {
+        return Ok(c);
+    };
+    // `c.sources.insert { origin := o, proof := p }` (the derived `Hashable`/`BEq` instances).
+    let node = EMatchDiagNode::mk(origin.clone(), inst.clone());
+    let ops = crate::e_match_diagnostics::NodeOps;
+    let h = lean_containers::key::KeyOps::hash(&ops, node.obj());
+    let sources = lean_containers::phash_map::raw::insert_aux(
+        &ops,
+        c.sources().clone(),
+        h,
+        1,
+        node.into_obj(),
+        lean_obj::Obj::boxed(0),
+    );
+    Ok(c.with_sources(sources))
 }
 
 /// `unassign c bidx` (private).
