@@ -577,3 +577,60 @@ pub fn entry_poly_div(p: Poly, k: &Int) -> Poly {
 pub fn entry_poly_pick_var_to_elim_q(p: Poly) -> LOption<Prod<Int, Nat>> {
     poly_pick_var_to_elim_q(&p)
 }
+
+/// `getRingCore? ringId?`: the ring record of `ringId?` (`RingM.run ringId Sym.Arith.getRing`).
+pub fn get_ring_core_q(
+    g: &mut GoalM<'_>,
+    ring_id: Option<Nat>,
+) -> Res<Option<lean_types::lean::meta::sym::arith::types::Ring>> {
+    use lean_obj::monad::MonadHandle;
+    use lean_types::lean::meta::sym::arith::types::CommRingApi;
+    let Some(id) = ring_id else {
+        return Ok(None);
+    };
+    let ctx =
+        lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context::mk(id, false);
+    let mut rm = lean_obj::monad::ReaderLayer::new(&ctx, g.reborrow());
+    let cr = crate::arith::comm_ring::ring_m::get_comm_ring(&mut rm)?;
+    Ok(Some(cr.to_ring().clone()))
+}
+
+/// `getRing?`: the structure's ring record, when it is a ring.
+pub fn get_ring_q(
+    m: &mut LinearM<'_>,
+) -> Res<Option<lean_types::lean::meta::sym::arith::types::Ring>> {
+    let id = get_struct(m)?.ring_id_q().get().cloned();
+    get_ring_core_q(m.inner_mut(), id)
+}
+
+/// `LinearM.getRing`: the structure's ring record (else the not-a-commutative-ring error).
+pub fn linear_m_get_ring(
+    m: &mut LinearM<'_>,
+) -> Res<lean_types::lean::meta::sym::arith::types::Ring> {
+    match get_ring_q(m)? {
+        Some(r) => Ok(r),
+        None => {
+            lean_calls::lean::meta::tactic::grind::arith::linear::linear_m::throw_not_comm_ring::<
+                lean_types::lean::meta::sym::arith::types::Ring,
+            >(m)
+        }
+    }
+}
+
+/// `getRingCore?`'s C entry signature.
+pub fn entry_get_ring_core_q(
+    g: &mut GoalM<'_>,
+    ring_id: LOption<Nat>,
+) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
+    Ok(LOption::from_option(get_ring_core_q(
+        g,
+        ring_id.get().cloned(),
+    )?))
+}
+
+/// `getRing?`'s C entry signature.
+pub fn entry_get_ring_q(
+    m: &mut LinearM<'_>,
+) -> Res<LOption<lean_types::lean::meta::sym::arith::types::Ring>> {
+    Ok(LOption::from_option(get_ring_q(m)?))
+}
