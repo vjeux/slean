@@ -33,8 +33,3 @@ lean_obj::global! {
     /// `Lean.Meta.Sym.Simp.symSimpExtension`
     pub static SYM_SIMP_EXTENSION: lean_obj::Obj = "l_Lean_Meta_Sym_Simp_symSimpExtension";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.Sym.Simp.getSymSimpTheorems` (calls-aux.txt)
-    pub fn get_sym_simp_theorems(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_types::lean::meta::sym::simp::theorems::Theorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Simp_getSymSimpTheorems"(m..2);
-}
