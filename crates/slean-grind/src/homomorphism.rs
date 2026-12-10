@@ -868,3 +868,101 @@ pub fn get_homo_pred_theorems(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> 
         lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
     ))
 }
+
+/// `addHomoPredAttr declName attrKind` (`Homo.lean`, tactic-meta track): validates and registers
+/// a `[grind hom_pred]` theorem under the head symbol of the application in its conclusion whose
+/// trailing arguments are exactly its explicit parameters.
+pub fn add_homo_pred_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    use lean_obj::closure::Closure;
+    use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
+    let info =
+        lean_calls::lean::meta::tactic::grind::homo::get_const_info_at_validate_homo_theorem(
+            m,
+            decl_name.clone(),
+        )?;
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    if !lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+        return slean_meta::synth_instance::throw_error(
+            m,
+            m!(
+                "invalid `[grind hom_pred]` theorem, `",
+                lean_calls::lean::message::of_const_name(decl_name, false),
+                "` is not a proposition"
+            ),
+        );
+    }
+    m.forall_telescope(ty, false, move |m, xs, ty| {
+        let mut xs_explicit = Vec::new();
+        for x in xs {
+            let decl = lean_calls::lean::meta::basic::get_f_var_local_decl(m, x)?;
+            if matches!(decl.binder_info(), lean_types::lean::expr::BinderInfo::Default) {
+                xs_explicit.push(x.clone());
+            }
+        }
+        if xs_explicit.is_empty() {
+            return slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "invalid `[grind hom_pred]` theorem, `",
+                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    "` must have at least one explicit parameter; the trigger is inferred from an application whose trailing arguments are the theorem's explicit parameters"
+                ),
+            );
+        }
+        // `type.find?`: the predicate as a closure for the runtime's search.
+        let explicit = lean_obj::Shared::new(lean_obj::LArray::from_vec(xs_explicit.clone()).into_obj());
+        let p = Closure::from_fn(1, move |mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            let found = match e.view() {
+                ExprView::App { .. } => {
+                    let (f, args) = slean_sym::expr_match::safe::spine(&e);
+                    if !matches!(f.view(), ExprView::Const { .. }) {
+                        false
+                    } else {
+                        let xs = lean_obj::LArray::<Expr>::from_obj(explicit.get().clone());
+                        let n = xs.iter().count();
+                        args.len() >= n
+                            && args[args.len() - n..]
+                                .iter()
+                                .zip(xs.iter())
+                                .all(|(a, x)| lean_calls::lean::expr::eqv(a, x))
+                    }
+                }
+                _ => false,
+            };
+            Obj::boxed(found as usize)
+        })
+        .into_obj();
+        let found = lean_calls::lean::util::find_expr::find_impl_q(&p, &ty);
+        let Some(found) = found.get().cloned() else {
+            return slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "invalid `[grind hom_pred]` theorem, the conclusion of `",
+                    lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                    "` does not contain an application whose trailing arguments are the theorem's explicit parameters"
+                ),
+            );
+        };
+        let f = slean_sym::expr_match::safe::spine(&found).0;
+        let ExprView::Const { decl_name: key, .. } = f.view() else {
+            unreachable!("addHomoPredAttr: the found application's head is a constant")
+        };
+        let thm = lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem::mk(
+            decl_name.clone(),
+            Nat::from_u64(xs_explicit.len() as u64),
+        );
+        let entry = Prod::new(key.clone(), thm);
+        lean_calls::lean::meta::tactic::grind::homo::scoped_env_extension_add_at_add_homo_attr(
+            m,
+            lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get().clone(),
+            entry.into_obj(),
+            attr_kind as u8,
+        )
+        .map(|_| ())
+    })
+}
