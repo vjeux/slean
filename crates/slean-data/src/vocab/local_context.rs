@@ -901,3 +901,8 @@ pub fn mk_let_decl_exported(
         LocalDeclKind::Default,
     )
 }
+
+/// `LocalContext.any l p`: some declaration satisfies `p`.
+pub fn any_decl(l: &LocalContext, mut p: impl FnMut(&LocalDecl) -> bool) -> bool {
+    decl_list(l).iter().any(|d| p(d))
+}

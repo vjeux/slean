@@ -342,6 +342,48 @@ pub fn ensure_no_args(
     orig::ensure_no_args(m, stx).map(drop)
 }
 
+/// `Attribute.Builtin.getIdent? stx`: the identifier argument of a `simple`, `macro` or `export`
+/// attribute (anything else is reported by the original).
+pub fn get_ident_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> CoreResult<lean_types::Option<lean_types::init::prelude::Syntax>> {
+    use lean_calls::init::prelude::{get_arg, get_kind, is_ident};
+    use lean_types::OptionApi;
+    let k = get_kind(stx.clone());
+    let eq = |a: &Name, s: &str| lean_calls::init::prelude::name_beq(a, &name_of(s));
+    if eq(&k, "Lean.Parser.Attr.simple") {
+        let a1 = get_arg(&stx, &lean_obj::Nat::small(1));
+        if !lean_calls::init::meta::defs::is_none(&a1) {
+            let a10 = get_arg(&a1, &lean_obj::Nat::small(0));
+            if is_ident(&a10) {
+                return Ok(lean_types::Option::some(a10));
+            }
+        }
+        return Ok(lean_types::Option::none());
+    }
+    if eq(&k, "Lean.Parser.Attr.macro") || eq(&k, "Lean.Parser.Attr.export") {
+        return Ok(lean_types::Option::some(get_arg(
+            &stx,
+            &lean_obj::Nat::small(1),
+        )));
+    }
+    orig::get_ident_q(m, stx)
+}
+
+/// `Attribute.Builtin.getIdent stx`: `getIdent?`'s identifier (its absence is reported by the
+/// original).
+pub fn get_ident(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> CoreResult<lean_types::init::prelude::Syntax> {
+    use lean_types::OptionApi;
+    match get_ident_q(m, stx.clone())?.get() {
+        Some(id) => Ok(id.clone()),
+        None => orig::get_ident(m, stx),
+    }
+}
+
 /// `getAttrParamOptPrio optPrioStx`: the default priority (1000) when absent, else the numeral
 /// (anything else is reported by the original).
 pub fn get_attr_param_opt_prio(
@@ -494,4 +536,52 @@ pub fn set_param(
 ) -> LExcept<lean_obj::LString, LeanEnvironment> {
     let ext = ParamExt::from_obj(attr.ext().clone().into_obj());
     set_param_from_ext(ext, attr.attr().clone(), env, decl, param)
+}
+
+// ----- Registering builtin attributes and attribute builders -----
+
+/// `registerBuiltinAttribute attr`: into `attributeMapRef`, once per name and only during
+/// initialization (each refusal is reported by the original).
+pub fn register_builtin_attribute(
+    attr: lean_types::lean::attributes::AttributeImpl,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::attributes::{AttributeImplApi, AttributeImplCoreApi};
+    let r = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("attributeMapRef: an IO.Ref");
+    let name = attr.to_attribute_impl_core().name().clone();
+    let m = AttrMap::from_obj(r.get());
+    if m.contains(&name) || !lean_calls::lean::importing_flag::initializing() {
+        drop(m);
+        return orig_io(orig::register_builtin_attribute(attr));
+    }
+    r.set(m.insert(name, attr).into_obj());
+    Ok(Obj::boxed(0))
+}
+
+/// `registerAttributeImplBuilder builderId builder`: into `attributeImplBuilderTableRef`, once
+/// per id (a repeated id is reported by the original).
+pub fn register_attribute_impl_builder(
+    builder_id: Name,
+    builder: Obj,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::HashMapExt;
+    type Table = lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>;
+    let r = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::attributes::ATTRIBUTE_IMPL_BUILDER_TABLE_REF
+            .get()
+            .clone(),
+    )
+    .expect("attributeImplBuilderTableRef: an IO.Ref");
+    let table = Table::from_obj(r.get());
+    if table.contains(&builder_id) {
+        drop(table);
+        return orig_io(orig::register_attribute_impl_builder(builder_id, builder));
+    }
+    r.set(table.insert(builder_id, builder).into_obj());
+    Ok(Obj::boxed(0))
 }
