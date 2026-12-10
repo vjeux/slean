@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d036763d5371cbca
+//! ports.txt fingerprint: 98e2b8c9b9fcd825
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1607,8 +1607,6 @@ lean_obj::export! {
     forward [
         l_Lean_InternalExceptionId_getName(O) -> O; // Lean.InternalExceptionId.getName def (@& TObject, Void) : Object
         l_Lean_InternalExceptionId_getName___boxed(O, O) -> O; // Lean.InternalExceptionId.getName (boxed)
-        l_Lean_registerInternalExceptionId(O) -> O; // Lean.registerInternalExceptionId def (TObject, Void) : Object
-        l_Lean_registerInternalExceptionId___boxed(O, O) -> O; // Lean.registerInternalExceptionId (boxed)
     ];
     aliases [l_Lean_instBEqInternalExceptionId];
     globals [l_Lean_instInhabitedInternalExceptionId, l_Lean_instInhabitedInternalExceptionId_default, l_Lean_internalExceptionsRef];
@@ -1619,6 +1617,10 @@ lean_obj::export! {
     port "Lean.instBEqInternalExceptionId.beq" = crate::internal_exception_id::beq {
         fn l_Lean_instBEqInternalExceptionId_beq(x0: &lean_types::lean::internal_exception_id::InternalExceptionId, x1: &lean_types::lean::internal_exception_id::InternalExceptionId) -> bool;
         boxed l_Lean_instBEqInternalExceptionId_beq___boxed;
+    }
+    port "Lean.registerInternalExceptionId" = crate::internal_exception_id::register_internal_exception_id {
+        fn l_Lean_registerInternalExceptionId(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l_Lean_registerInternalExceptionId___boxed;
     }
 }
 
