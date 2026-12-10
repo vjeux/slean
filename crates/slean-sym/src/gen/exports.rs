@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9ac80ca6c63e992a
+//! ports.txt fingerprint: f5a394331557d0f3
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5848,33 +5848,7 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_sym_dsimp_dsimpm_pending;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig_default = crate::d_simp::d_simp_m::inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig = crate::d_simp::d_simp_m::inst_inhabited_config;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedResult_default = crate::d_simp::d_simp_m::inst_inhabited_result_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedResult = crate::d_simp::d_simp_m::inst_inhabited_result;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::d_simp::d_simp_m::inst_inhabited_methods_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::d_simp::d_simp_m::inst_inhabited_methods;
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_simpm_pending;
-    global l_Lean_Meta_Sym_Simp_instInhabitedConfig_default = crate::simp::simp_m::inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedConfig = crate::simp::simp_m::inst_inhabited_config;
-    global l_Lean_Meta_Sym_Simp_instInhabitedResult_default = crate::simp::simp_m::inst_inhabited_result_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedResult = crate::simp::simp_m::inst_inhabited_result;
-    global l_Lean_Meta_Sym_Simp_instInhabitedMethods_default = crate::simp::simp_m::inst_inhabited_methods_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedMethods = crate::simp::simp_m::inst_inhabited_methods;
-}
-
-lean_obj::export! {
     pending lean_meta_sym_symm_pending;
-    global l_Lean_Meta_Sym_instInhabitedConfig_default = crate::sym_m::inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_instInhabitedConfig = crate::sym_m::inst_inhabited_config;
-    global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default = crate::sym_m::inst_inhabited_proof_inst_arg_info_default;
-    global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo = crate::sym_m::inst_inhabited_proof_inst_arg_info;
-    global l_Lean_Meta_Sym_instInhabitedProofInstInfo_default = crate::sym_m::inst_inhabited_proof_inst_info_default;
-    global l_Lean_Meta_Sym_instInhabitedProofInstInfo = crate::sym_m::inst_inhabited_proof_inst_info;
     global l_Lean_Meta_Sym_SymExtensionStateSpec = crate::sym_m::sym_extension_state_spec;
     global l_Lean_Meta_Sym_instInhabitedSymExtensionState = crate::sym_m::inst_inhabited_sym_extension_state;
 }

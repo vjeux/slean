@@ -693,43 +693,7 @@ pub fn is_debug_enabled_red_arg(st: &lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(s.debug() as usize)))
 }
 
-// ----- Inhabited instances and closed terms, built in Rust (spec 002 FR16)
-
-/// `instInhabitedConfig.default`: `{}` (every flag `true`).
-pub fn inst_inhabited_config_default() -> lean_types::lean::meta::sym::sym_m::Config {
-    use lean_types::lean::meta::sym::sym_m::ConfigApi;
-    lean_types::lean::meta::sym::sym_m::Config::mk(true, true, true)
-}
-
-/// `instInhabitedConfig`.
-pub fn inst_inhabited_config() -> lean_types::lean::meta::sym::sym_m::Config {
-    inst_inhabited_config_default()
-}
-
-/// `instInhabitedProofInstArgInfo.default`: neither a proof nor an instance.
-pub fn inst_inhabited_proof_inst_arg_info_default()
--> lean_types::lean::meta::sym::sym_m::ProofInstArgInfo {
-    use lean_types::lean::meta::sym::sym_m::ProofInstArgInfoApi;
-    lean_types::lean::meta::sym::sym_m::ProofInstArgInfo::mk(false, false)
-}
-
-/// `instInhabitedProofInstArgInfo`.
-pub fn inst_inhabited_proof_inst_arg_info() -> lean_types::lean::meta::sym::sym_m::ProofInstArgInfo
-{
-    inst_inhabited_proof_inst_arg_info_default()
-}
-
-/// `instInhabitedProofInstInfo.default`: no arguments.
-pub fn inst_inhabited_proof_inst_info_default() -> lean_types::lean::meta::sym::sym_m::ProofInstInfo
-{
-    use lean_types::lean::meta::sym::sym_m::ProofInstInfoApi;
-    lean_types::lean::meta::sym::sym_m::ProofInstInfo::mk(lean_obj::LArray::from_vec(Vec::new()))
-}
-
-/// `instInhabitedProofInstInfo`.
-pub fn inst_inhabited_proof_inst_info() -> lean_types::lean::meta::sym::sym_m::ProofInstInfo {
-    inst_inhabited_proof_inst_info_default()
-}
+// ----- Closed terms, built in Rust (spec 002 FR16)
 
 /// `SymExtensionStateSpec := ⟨Unit, ⟨()⟩⟩` (the type is erased).
 pub fn sym_extension_state_spec() -> lean_obj::Obj {
