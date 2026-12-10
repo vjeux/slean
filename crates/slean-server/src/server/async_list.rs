@@ -283,3 +283,31 @@ pub fn get_finished_prefix_with_consistent_latency_sleep_with_cancellation(
     tasks.extend(cancel_tks.iter().cloned());
     let _ = server_task::wait_any(List::from_vec(tasks));
 }
+
+// The module's instances (spec 002 FR16: closed terms built once per process).
+
+lean_obj::import! {
+    pap fn of_list_pap(e: Obj, a: Obj) -> Closure = "l_Lean_AsyncList_ofList" / 3;
+}
+
+/// `Lean.AsyncList.instInhabited`: `⟨nil⟩`.
+pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<AL> {
+    lean_types::init::prelude::Inhabited::from_obj(AL::nil().into_obj())
+}
+
+/// `Lean.AsyncList.instCoeList`: `⟨ofList⟩`.
+pub fn inst_coe_list() -> lean_types::init::coe::Coe<AL> {
+    static COE: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| of_list_pap(Obj::boxed(0), Obj::boxed(0)).into_obj());
+    lean_types::init::coe::Coe::from_obj(COE.get().clone())
+}
+
+/// `Lean.AsyncList.instInhabited._redArg`.
+pub fn inst_inhabited_red_arg() -> Obj {
+    inst_inhabited().into_obj()
+}
+
+/// `Lean.AsyncList.instCoeList._redArg`.
+pub fn inst_coe_list_red_arg() -> Obj {
+    inst_coe_list().into_obj()
+}

@@ -1477,3 +1477,29 @@ pub fn request_m_run_red_arg(act: Obj, rc: Obj) -> Obj {
 pub fn request_task_pure_red_arg(a: Obj) -> Obj {
     request_task_pure(a)
 }
+
+/// `Lean.Server.instInhabitedServerRequestResponse.default` (`deriving Inhabited`: the first
+/// constructor without an `α`, `.failure default ""`).
+pub fn inst_inhabited_server_request_response_default() -> lean_types::lean::server::requests::ServerRequestResponse<Obj> {
+    use lean_types::lean::server::requests::{ServerRequestResponse, ServerRequestResponseApi as _};
+    static DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
+        ServerRequestResponse::<Obj>::failure(ErrorCode::from_repr(0), LString::new("")).into_obj()
+    });
+    ServerRequestResponse::from_obj(DEFAULT.get().clone())
+}
+
+/// `Lean.Server.instInhabitedServerRequestResponse`.
+pub fn inst_inhabited_server_request_response()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::ServerRequestResponse<Obj>> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_server_request_response_default().into_obj())
+}
+
+/// `Lean.Server.instInhabitedServerRequestResponse._redArg`.
+pub fn inst_inhabited_server_request_response_red_arg() -> Obj {
+    inst_inhabited_server_request_response().into_obj()
+}
+
+/// `Lean.Server.instInhabitedServerRequestResponse.default._redArg`.
+pub fn inst_inhabited_server_request_response_default_red_arg() -> Obj {
+    inst_inhabited_server_request_response_default().into_obj()
+}

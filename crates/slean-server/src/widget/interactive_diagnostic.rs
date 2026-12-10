@@ -761,3 +761,61 @@ pub fn inst_inhabited_msg_embed()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> {
     lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_msg_embed_default().into_obj())
 }
+
+lean_obj::import! {
+    pap fn strict_or_lazy_enc_pap(a: lean_obj::Obj, b: lean_obj::Obj, ia: lean_obj::Obj, ib: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableStrictOrLazy_enc_00___x40_Lean_Widget_InteractiveDiagnostic_2157017296____hygCtx___hyg_1_" / 6;
+    pap fn strict_or_lazy_dec_pap(a: lean_obj::Obj, b: lean_obj::Obj, ia: lean_obj::Obj, ib: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableStrictOrLazy_dec_00___x40_Lean_Widget_InteractiveDiagnostic_2157017296____hygCtx___hyg_1____boxed" / 6;
+    pap fn diagnostic_with_enc_pap(a: lean_obj::Obj, ia: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableDiagnosticWith_enc_00___x40_Lean_Widget_InteractiveDiagnostic_2989700264____hygCtx___hyg_2_" / 4;
+    pap fn diagnostic_with_dec_pap(a: lean_obj::Obj, ia: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableDiagnosticWith_dec_00___x40_Lean_Widget_InteractiveDiagnostic_2989700264____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `Lean.Widget.instInhabitedStrictOrLazy.default` (`deriving Inhabited`: `.strict default`).
+pub fn inst_inhabited_strict_or_lazy_default(
+    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
+) -> lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj> {
+    use lean_types::lean::widget::interactive_diagnostic::{StrictOrLazy, StrictOrLazyApi as _};
+    StrictOrLazy::strict(lean_obj::Value::into_obj(inst))
+}
+
+/// `Lean.Widget.instInhabitedStrictOrLazy`.
+pub fn inst_inhabited_strict_or_lazy(
+    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
+) -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>> {
+    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy_default(inst)))
+}
+
+/// `Lean.Widget.instRpcEncodableStrictOrLazy` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_strict_or_lazy(
+    ia: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>,
+    ib: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>,
+) -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>,
+> {
+    let (ia, ib) = (lean_obj::Value::into_obj(ia), lean_obj::Value::into_obj(ib));
+    let e = || lean_obj::Obj::boxed(0);
+    crate::support::rpc_encodable(
+        strict_or_lazy_enc_pap(e(), e(), ia.clone(), ib.clone()),
+        strict_or_lazy_dec_pap(e(), e(), ia, ib),
+    )
+}
+
+/// `Lean.Widget.instRpcEncodableDiagnosticWith` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_diagnostic_with(
+    ia: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>,
+) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>> {
+    let ia = lean_obj::Value::into_obj(ia);
+    crate::support::rpc_encodable(
+        diagnostic_with_enc_pap(lean_obj::Obj::boxed(0), ia.clone()),
+        diagnostic_with_dec_pap(lean_obj::Obj::boxed(0), ia),
+    )
+}
+
+/// `Lean.Widget.instInhabitedStrictOrLazy._redArg`.
+pub fn inst_inhabited_strict_or_lazy_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy(lean_obj::Value::from_obj(inst)))
+}
+
+/// `Lean.Widget.instInhabitedStrictOrLazy.default._redArg`.
+pub fn inst_inhabited_strict_or_lazy_default_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy_default(lean_obj::Value::from_obj(inst)))
+}

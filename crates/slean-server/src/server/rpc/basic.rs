@@ -523,3 +523,41 @@ pub fn inst_to_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_j
         inst_to_json_rpc_wire_format_to_json_pap().into_obj(),
     )
 }
+
+lean_obj::import! {
+    pap fn with_rpc_ref_rpc_encode_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode___boxed" / 4;
+    pap fn with_rpc_ref_rpc_decode_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___boxed" / 4;
+}
+
+/// `Lean.Server.instInhabitedWithRpcRef.default` (`deriving Inhabited`: `⟨default, default⟩`, the
+/// reference 0).
+pub fn inst_inhabited_with_rpc_ref_default(
+    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
+) -> lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj> {
+    use lean_types::lean::server::rpc::basic::{WithRpcRef, WithRpcRefApi as _};
+    WithRpcRef::mk(lean_obj::Value::into_obj(inst), inst_inhabited_rpc_ref_default())
+}
+
+/// `Lean.Server.instInhabitedWithRpcRef`.
+pub fn inst_inhabited_with_rpc_ref(
+    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
+) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_with_rpc_ref_default(inst).into_obj())
+}
+
+/// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName`: `rpcEncode`/`rpcDecode` through the
+/// object store, under the type's name.
+pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
+    inst: lean_types::init::dynamic::TypeName<lean_obj::Obj>,
+) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>> {
+    let inst = lean_obj::Value::into_obj(inst);
+    crate::support::rpc_encodable(
+        with_rpc_ref_rpc_encode_pap(lean_obj::Obj::boxed(0), inst.clone()),
+        with_rpc_ref_rpc_decode_pap(lean_obj::Obj::boxed(0), inst),
+    )
+}
+
+/// `Lean.Server.instInhabitedWithRpcRef._redArg`.
+pub fn inst_inhabited_with_rpc_ref_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
+    inst_inhabited_with_rpc_ref(lean_types::init::prelude::Inhabited::from_obj(inst)).into_obj()
+}

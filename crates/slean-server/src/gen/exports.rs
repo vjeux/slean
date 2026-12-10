@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a95ef4fb6c9779cf
+//! ports.txt fingerprint: 734b248a9fc1f6e1
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3176,6 +3176,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_asynclist_pending;
+    port "Lean.AsyncList.instInhabited" = crate::server::async_list::inst_inhabited {
+        fn l_Lean_AsyncList_instInhabited(x0: _ O, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>>;
+    }
+    port "Lean.AsyncList.instCoeList" = crate::server::async_list::inst_coe_list {
+        fn l_Lean_AsyncList_instCoeList(x0: _ O, x1: _ O) -> lean_types::init::coe::Coe<lean_types::lean::server::async_list::AsyncList<lean_obj::Obj, lean_obj::Obj>>;
+    }
+    port "Lean.AsyncList.instInhabited._redArg" = crate::server::async_list::inst_inhabited_red_arg {
+        fn l_Lean_AsyncList_instInhabited___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_AsyncList_instInhabited___redArg___boxed;
+    }
+    port "Lean.AsyncList.instCoeList._redArg" = crate::server::async_list::inst_coe_list_red_arg {
+        fn l_Lean_AsyncList_instCoeList___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_AsyncList_instCoeList___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_server_codeactions_attr_pending;
     port "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.mkHoleCodeAction.unsafe_1" = crate::server::code_actions::attr::exports::mk_hole_code_action_unsafe_1 {
         fn l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_mkHoleCodeAction_unsafe__1(x0: lean_types::init::prelude::Name, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::lean::data::options::Options) -> lean_obj::Obj;
@@ -3892,6 +3910,38 @@ lean_obj::export! {
         boxed l_Lean_Server_RequestM_sendServerRequest___boxed;
         red_arg l_Lean_Server_RequestM_sendServerRequest___redArg(x1, x3, x5, x6, x7 borrowed, void) boxed l_Lean_Server_RequestM_sendServerRequest___redArg___boxed;
     }
+    port "Lean.Server.instInhabitedServerRequestResponse.default" = crate::server::requests::inst_inhabited_server_request_response_default {
+        fn l_Lean_Server_instInhabitedServerRequestResponse_default(x0: _ O) -> lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>;
+    }
+    port "Lean.Server.instInhabitedServerRequestResponse" = crate::server::requests::inst_inhabited_server_request_response {
+        fn l_Lean_Server_instInhabitedServerRequestResponse(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::ServerRequestResponse<lean_obj::Obj>>;
+    }
+    port "Lean.Server.instInhabitedServerRequestResponse._redArg" = crate::server::requests::inst_inhabited_server_request_response_red_arg {
+        fn l_Lean_Server_instInhabitedServerRequestResponse___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_instInhabitedServerRequestResponse___redArg___boxed;
+    }
+    port "Lean.Server.instInhabitedServerRequestResponse.default._redArg" = crate::server::requests::inst_inhabited_server_request_response_default_red_arg {
+        fn l_Lean_Server_instInhabitedServerRequestResponse_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_instInhabitedServerRequestResponse_default___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_server_rpc_basic_pending;
+    port "Lean.Server.instInhabitedWithRpcRef.default" = crate::server::rpc::basic::inst_inhabited_with_rpc_ref_default {
+        fn l_Lean_Server_instInhabitedWithRpcRef_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>;
+        red_arg l_Lean_Server_instInhabitedWithRpcRef_default___redArg(x1);
+    }
+    port "Lean.Server.instInhabitedWithRpcRef" = crate::server::rpc::basic::inst_inhabited_with_rpc_ref {
+        fn l_Lean_Server_instInhabitedWithRpcRef(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>>;
+    }
+    port "Lean.Server.instRpcEncodableWithRpcRefOfTypeName" = crate::server::rpc::basic::inst_rpc_encodable_with_rpc_ref_of_type_name {
+        fn l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>>;
+        red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName___redArg(x1);
+    }
+    port "Lean.Server.instInhabitedWithRpcRef._redArg" = crate::server::rpc::basic::inst_inhabited_with_rpc_ref_red_arg {
+        fn l_Lean_Server_instInhabitedWithRpcRef___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -3940,6 +3990,29 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_servertask_pending;
+    port "Lean.Server.instInhabitedServerTask.default" = crate::server::server_task::inst_inhabited_server_task_default {
+        fn l_Lean_Server_instInhabitedServerTask_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
+    }
+    port "Lean.Server.instInhabitedServerTask" = crate::server::server_task::inst_inhabited_server_task {
+        fn l_Lean_Server_instInhabitedServerTask(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>;
+    }
+    port "Lean.Server.instCoeTaskServerTask" = crate::server::server_task::inst_coe_task_server_task {
+        fn l_Lean_Server_instCoeTaskServerTask(x0: _ O) -> lean_types::init::coe::Coe<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>>;
+    }
+    port "Lean.Server.instInhabitedServerTask._redArg" = crate::server::server_task::inst_inhabited_server_task_red_arg {
+        fn l_Lean_Server_instInhabitedServerTask___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.instInhabitedServerTask.default._redArg" = crate::server::server_task::inst_inhabited_server_task_default_red_arg {
+        fn l_Lean_Server_instInhabitedServerTask_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.instCoeTaskServerTask._redArg" = crate::server::server_task::inst_coe_task_server_task_red_arg {
+        fn l_Lean_Server_instCoeTaskServerTask___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_instCoeTaskServerTask___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_server_watchdog_pending;
     port "Lean.Server.Watchdog.initAndRunWatchdog" = crate::server::watchdog::init_and_run_watchdog {
         fn l_Lean_Server_Watchdog_initAndRunWatchdog(x0: lean_types::List<lean_obj::LString>, x1: lean_types::init::system::io::Stream, x2: lean_types::init::system::io::Stream, x3: void) -> eio ();
@@ -3969,6 +4042,60 @@ lean_obj::export! {
     port "Lean.Server.Watchdog.handleQueryModule" = crate::server::watchdog::handle_query_module {
         fn l_Lean_Server_Watchdog_handleQueryModule(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::RequestID, x2: lean_types::lean::data::lsp::internal::LeanQueryModuleParams, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio lean_types::Prod<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, lean_types::init::system::cancel_token::CancelToken>;
         boxed l_Lean_Server_Watchdog_handleQueryModule___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_widget_interactivediagnostic_pending;
+    port "Lean.Widget.instInhabitedStrictOrLazy.default" = crate::widget::interactive_diagnostic::inst_inhabited_strict_or_lazy_default {
+        fn l_Lean_Widget_instInhabitedStrictOrLazy_default(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>;
+    }
+    port "Lean.Widget.instInhabitedStrictOrLazy" = crate::widget::interactive_diagnostic::inst_inhabited_strict_or_lazy {
+        fn l_Lean_Widget_instInhabitedStrictOrLazy(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>>;
+    }
+    port "Lean.Widget.instRpcEncodableStrictOrLazy" = crate::widget::interactive_diagnostic::inst_rpc_encodable_strict_or_lazy {
+        fn l_Lean_Widget_instRpcEncodableStrictOrLazy(x0: _ O, x1: _ O, x2: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>, x3: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_Widget_instRpcEncodableStrictOrLazy___redArg(x2, x3);
+    }
+    port "Lean.Widget.instRpcEncodableDiagnosticWith" = crate::widget::interactive_diagnostic::inst_rpc_encodable_diagnostic_with {
+        fn l_Lean_Widget_instRpcEncodableDiagnosticWith(x0: _ O, x1: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>>;
+        red_arg l_Lean_Widget_instRpcEncodableDiagnosticWith___redArg(x1);
+    }
+    port "Lean.Widget.instInhabitedStrictOrLazy._redArg" = crate::widget::interactive_diagnostic::inst_inhabited_strict_or_lazy_red_arg {
+        fn l_Lean_Widget_instInhabitedStrictOrLazy___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instInhabitedStrictOrLazy.default._redArg" = crate::widget::interactive_diagnostic::inst_inhabited_strict_or_lazy_default_red_arg {
+        fn l_Lean_Widget_instInhabitedStrictOrLazy_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_widget_taggedtext_pending;
+    port "Lean.Widget.instInhabitedTaggedText.default" = crate::widget::tagged_text::inst_inhabited_tagged_text_default {
+        fn l_Lean_Widget_instInhabitedTaggedText_default(x0: _ O) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
+    }
+    port "Lean.Widget.instInhabitedTaggedText" = crate::widget::tagged_text::inst_inhabited_tagged_text {
+        fn l_Lean_Widget_instInhabitedTaggedText(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>;
+    }
+    port "Lean.Widget.instBEqTaggedText" = crate::widget::tagged_text::inst_beq_tagged_text {
+        fn l_Lean_Widget_instBEqTaggedText(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_types::init::prelude::BEq<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>;
+    }
+    port "Lean.Widget.instFromJsonTaggedText" = crate::widget::tagged_text::inst_from_json_tagged_text {
+        fn l_Lean_Widget_instFromJsonTaggedText(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>) -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>;
+    }
+    port "Lean.Widget.instInhabitedTaggedText._redArg" = crate::widget::tagged_text::inst_inhabited_tagged_text_red_arg {
+        fn l_Lean_Widget_instInhabitedTaggedText___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instInhabitedTaggedText___redArg___boxed;
+    }
+    port "Lean.Widget.instInhabitedTaggedText.default._redArg" = crate::widget::tagged_text::inst_inhabited_tagged_text_default_red_arg {
+        fn l_Lean_Widget_instInhabitedTaggedText_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Widget_instInhabitedTaggedText_default___redArg___boxed;
+    }
+    port "Lean.Widget.instBEqTaggedText._redArg" = crate::widget::tagged_text::inst_beq_tagged_text_red_arg {
+        fn l_Lean_Widget_instBEqTaggedText___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Widget.instFromJsonTaggedText._redArg" = crate::widget::tagged_text::inst_from_json_tagged_text_red_arg {
+        fn l_Lean_Widget_instFromJsonTaggedText___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
