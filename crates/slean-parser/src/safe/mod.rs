@@ -6,6 +6,7 @@
 pub mod basic;
 pub mod constants;
 pub mod doc;
+pub mod doc_constants;
 pub mod doc_entries;
 pub mod doc_extension;
 pub mod doc_formatter;

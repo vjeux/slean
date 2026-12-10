@@ -1,0 +1,396 @@
+//! The `onFirstUse` parsers of Lean v4.36.0's `src/Lean/DocString/Syntax.lean` (Copyright Lean FRO,
+//! LLC, Apache 2.0) built from their definitions (spec 002 FR16): `onFirstUse fun _ => p` is
+//! `{ fn := fun c s => p.fn c s }`, its `p` a closed term built on first use (Lean's `_lam_0`
+//! closed term, once); the default `info` the module's one closed term (`versoText`'s identity
+//! collectors). Every closure is native: `import!` paps of the ported lambdas.
+
+use super::basic::{
+    andthen, atomic, mk_antiquot, mk_parser, node_with_antiquot, orelse, symbol, with_antiquot,
+};
+use lean_calls::lean::doc_string::syntax as syn;
+use lean_calls::lean::parser::extra;
+use lean_obj::closure::Closure;
+use lean_obj::{LString, LeanLazy, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::parser::types::*;
+use lean_types::prelude::*;
+
+fn s(x: &str) -> LString {
+    LString::new(x)
+}
+/// `decl_name%` of `Lean.Doc.Parser.<x>`.
+fn n(x: &str) -> Name {
+    ["Lean", "Doc", "Parser"]
+        .iter()
+        .copied()
+        .chain(x.split('.'))
+        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
+}
+/// A string as a parser (`Coe String Parser`: `symbol`).
+fn sym(x: &str) -> Parser {
+    symbol(&LString::new(x))
+}
+/// `p₁ >> … >> pₙ` (right-associated).
+fn seq(ps: &[Parser]) -> Parser {
+    let (last, init) = ps.split_last().expect("parsers");
+    init.iter()
+        .rev()
+        .fold(last.clone(), |acc, p| andthen(p, &acc))
+}
+/// `p₁ <|> … <|> pₙ` (right-associated).
+fn alts(ps: &[Parser]) -> Parser {
+    let (last, init) = ps.split_last().expect("parsers");
+    init.iter()
+        .rev()
+        .fold(last.clone(), |acc, p| orelse(p, &acc))
+}
+/// `p.fn c s`.
+fn run(p: &Parser, c: Obj, s: Obj) -> Obj {
+    Closure::from_obj(p.r#fn().clone()).apply(vec![c, s])
+}
+
+lean_obj::import! {
+    pap fn default_info_lam_1() -> Closure = "l_Lean_Doc_Parser_versoText___lam__1___boxed" / 1;
+    pap fn default_info_lam_2() -> Closure = "l_Lean_Doc_Parser_versoText___lam__2___boxed" / 1;
+    pap fn verso_text_lam() -> Closure = "l_Lean_Doc_Parser_versoText___lam__0" / 2;
+    pap fn verso_ref_lam() -> Closure = "l_Lean_Doc_Parser_versoRef___lam__0" / 2;
+    pap fn verso_link_url_lam() -> Closure = "l_Lean_Doc_Parser_versoLinkUrl___lam__0" / 2;
+    pap fn verso_link_ref_url_lam() -> Closure = "l_Lean_Doc_Parser_versoLinkRefUrl___lam__0" / 2;
+    pap fn verso_image_alt_lam() -> Closure = "l_Lean_Doc_Parser_versoImageAlt___lam__0" / 2;
+    pap fn verso_code_lam() -> Closure = "l_Lean_Doc_Parser_versoCode___lam__0" / 2;
+    pap fn verso_code_line_lam() -> Closure = "l_Lean_Doc_Parser_versoCodeLine___lam__0" / 2;
+    pap fn verso_code_block_lam() -> Closure = "l_Lean_Doc_Parser_versoCodeBlock___lam__0" / 2;
+    pap fn arg_val_str_lam() -> Closure = "l_Lean_Doc_Parser_ArgVal_str___lam__0" / 2;
+    pap fn arg_val_ident_lam() -> Closure = "l_Lean_Doc_Parser_ArgVal_ident___lam__0" / 2;
+    pap fn arg_val_num_lam() -> Closure = "l_Lean_Doc_Parser_ArgVal_num___lam__0" / 2;
+    pap fn arg_val_lam() -> Closure = "l_Lean_Doc_Parser_argVal___lam__0" / 2;
+    pap fn arg_anon_lam() -> Closure = "l_Lean_Doc_Parser_Arg_anon___lam__0" / 2;
+    pap fn arg_named_lam() -> Closure = "l_Lean_Doc_Parser_Arg_named___lam__0" / 2;
+    pap fn arg_named_no_paren_lam() -> Closure = "l_Lean_Doc_Parser_Arg_named__no__paren___lam__0" / 2;
+    pap fn arg_flag_on_lam() -> Closure = "l_Lean_Doc_Parser_Arg_flag__on___lam__0" / 2;
+    pap fn arg_flag_off_lam() -> Closure = "l_Lean_Doc_Parser_Arg_flag__off___lam__0" / 2;
+    pap fn arg_lam() -> Closure = "l_Lean_Doc_Parser_arg___lam__0" / 2;
+    pap fn link_target_url_lam() -> Closure = "l_Lean_Doc_Parser_LinkTarget_url___lam__0" / 2;
+    pap fn link_target_ref_lam() -> Closure = "l_Lean_Doc_Parser_LinkTarget_ref___lam__0" / 2;
+}
+
+/// `{}`: the default info every `onFirstUse` parser shares.
+static DEFAULT_INFO: LeanLazy<ParserInfo> = LeanLazy::new(|| {
+    ParserInfo::mk(
+        default_info_lam_1().into_obj(),
+        default_info_lam_2().into_obj(),
+        FirstTokens::unknown(),
+    )
+});
+
+static VERSO_TEXT: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoText"), &n("versoText"), true, false));
+/// `versoText`.
+pub fn verso_text() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_text_lam())
+}
+
+static VERSO_REF: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoRef"), &n("versoRef"), true, false));
+/// `versoRef`.
+pub fn verso_ref() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_ref_lam())
+}
+
+static VERSO_LINK_URL: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoLinkUrl"), &n("versoLinkUrl"), true, false));
+/// `versoLinkUrl`.
+pub fn verso_link_url() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_link_url_lam())
+}
+
+static VERSO_LINK_REF_URL: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoLinkRefUrl"), &n("versoLinkRefUrl"), true, false));
+/// `versoLinkRefUrl`.
+pub fn verso_link_ref_url() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_link_ref_url_lam())
+}
+
+static VERSO_IMAGE_ALT: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoImageAlt"), &n("versoImageAlt"), true, false));
+/// `versoImageAlt`.
+pub fn verso_image_alt() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_image_alt_lam())
+}
+
+static VERSO_CODE: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoCode"), &n("versoCode"), true, false));
+/// `versoCode`.
+pub fn verso_code() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_code_lam())
+}
+
+static VERSO_CODE_LINE: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoCodeLine"), &n("versoCodeLine"), true, false));
+/// `versoCodeLine`.
+pub fn verso_code_line() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_code_line_lam())
+}
+
+static VERSO_CODE_BLOCK: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("versoCodeBlock"), &n("versoCodeBlock"), true, false));
+/// `versoCodeBlock`.
+pub fn verso_code_block() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), verso_code_block_lam())
+}
+
+static ARG_VAL_STR: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("ArgVal.str"),
+        &n("ArgVal.str"),
+        extra::STR_LIT.get(),
+        false,
+    )
+});
+/// `ArgVal.str`.
+pub fn arg_val_str() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_val_str_lam())
+}
+
+static ARG_VAL_IDENT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("ArgVal.ident"),
+        &n("ArgVal.ident"),
+        extra::IDENT.get(),
+        false,
+    )
+});
+/// `ArgVal.ident`.
+pub fn arg_val_ident() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_val_ident_lam())
+}
+
+static ARG_VAL_NUM: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("ArgVal.num"),
+        &n("ArgVal.num"),
+        extra::NUM_LIT.get(),
+        false,
+    )
+});
+/// `ArgVal.num`.
+pub fn arg_val_num() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_val_num_lam())
+}
+
+static ARG_VAL: LeanLazy<Parser> = LeanLazy::new(|| {
+    with_antiquot(
+        &mk_antiquot(&s("argVal"), &n("argVal"), true, true),
+        &orelse(syn::STR.get(), &orelse(syn::IDENT.get(), syn::NUM.get())),
+    )
+});
+/// `argVal`.
+pub fn arg_val() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_val_lam())
+}
+
+static ARG_ANON: LeanLazy<Parser> =
+    LeanLazy::new(|| node_with_antiquot(&s("anon"), &n("Arg.anon"), syn::ARG_VAL.get(), false));
+/// `Arg.anon`.
+pub fn arg_anon() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_anon_lam())
+}
+
+static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("named"),
+        &n("Arg.named"),
+        &seq(&[
+            sym("("),
+            extra::IDENT.get().clone(),
+            sym(" := "),
+            syn::ARG_VAL.get().clone(),
+            sym(")"),
+        ]),
+        false,
+    )
+});
+/// `Arg.named`.
+pub fn arg_named() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_named_lam())
+}
+
+static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("named_no_paren"),
+        &n("Arg.named_no_paren"),
+        &seq(&[
+            extra::IDENT.get().clone(),
+            sym(" := "),
+            syn::ARG_VAL.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `Arg.named_no_paren`.
+pub fn arg_named_no_paren() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_named_no_paren_lam())
+}
+
+static ARG_FLAG_ON: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("flag_on"),
+        &n("Arg.flag_on"),
+        &seq(&[sym("+"), extra::IDENT.get().clone()]),
+        false,
+    )
+});
+/// `Arg.flag_on`.
+pub fn arg_flag_on() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_flag_on_lam())
+}
+
+static ARG_FLAG_OFF: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("flag_off"),
+        &n("Arg.flag_off"),
+        &seq(&[sym("-"), extra::IDENT.get().clone()]),
+        false,
+    )
+});
+/// `Arg.flag_off`.
+pub fn arg_flag_off() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_flag_off_lam())
+}
+
+static ARG: LeanLazy<Parser> = LeanLazy::new(|| {
+    with_antiquot(
+        &mk_antiquot(&s("arg"), &n("arg"), true, true),
+        &alts(&[
+            syn::NAMED.get().clone(),
+            syn::FLAG_ON.get().clone(),
+            syn::FLAG_OFF.get().clone(),
+            atomic(syn::NAMED_NO_PAREN.get().clone()),
+            syn::ANON.get().clone(),
+        ]),
+    )
+});
+/// `arg`.
+pub fn arg() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), arg_lam())
+}
+
+static LINK_TARGET_URL: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("url"),
+        &n("LinkTarget.url"),
+        &seq(&[sym("("), syn::VERSO_LINK_URL.get().clone(), sym(")")]),
+        false,
+    )
+});
+/// `LinkTarget.url`.
+pub fn link_target_url() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), link_target_url_lam())
+}
+
+static LINK_TARGET_REF: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("ref"),
+        &n("LinkTarget.ref"),
+        &seq(&[sym("["), syn::VERSO_REF.get().clone(), sym("]")]),
+        false,
+    )
+});
+/// `LinkTarget.ref`.
+pub fn link_target_ref() -> Parser {
+    mk_parser(DEFAULT_INFO.get().clone(), link_target_ref_lam())
+}
+
+/// The ported lambdas: `fun c s => p.fn c s`, and the default info's identity collectors.
+pub mod lam_entries {
+    use super::*;
+
+    /// `versoText._lam_1`: `id`.
+    pub fn default_info_lam_1(x: &Obj) -> Obj {
+        x.clone()
+    }
+    /// `versoText._lam_2`: `id`.
+    pub fn default_info_lam_2(x: &Obj) -> Obj {
+        x.clone()
+    }
+    /// `versoText._lam_0`.
+    pub fn verso_text_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_TEXT.get(), c, s)
+    }
+    /// `versoRef._lam_0`.
+    pub fn verso_ref_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_REF.get(), c, s)
+    }
+    /// `versoLinkUrl._lam_0`.
+    pub fn verso_link_url_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_LINK_URL.get(), c, s)
+    }
+    /// `versoLinkRefUrl._lam_0`.
+    pub fn verso_link_ref_url_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_LINK_REF_URL.get(), c, s)
+    }
+    /// `versoImageAlt._lam_0`.
+    pub fn verso_image_alt_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_IMAGE_ALT.get(), c, s)
+    }
+    /// `versoCode._lam_0`.
+    pub fn verso_code_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_CODE.get(), c, s)
+    }
+    /// `versoCodeLine._lam_0`.
+    pub fn verso_code_line_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_CODE_LINE.get(), c, s)
+    }
+    /// `versoCodeBlock._lam_0`.
+    pub fn verso_code_block_lam_0(c: Obj, s: Obj) -> Obj {
+        run(VERSO_CODE_BLOCK.get(), c, s)
+    }
+    /// `ArgVal.str._lam_0`.
+    pub fn arg_val_str_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_VAL_STR.get(), c, s)
+    }
+    /// `ArgVal.ident._lam_0`.
+    pub fn arg_val_ident_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_VAL_IDENT.get(), c, s)
+    }
+    /// `ArgVal.num._lam_0`.
+    pub fn arg_val_num_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_VAL_NUM.get(), c, s)
+    }
+    /// `argVal._lam_0`.
+    pub fn arg_val_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_VAL.get(), c, s)
+    }
+    /// `Arg.anon._lam_0`.
+    pub fn arg_anon_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_ANON.get(), c, s)
+    }
+    /// `Arg.named._lam_0`.
+    pub fn arg_named_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_NAMED.get(), c, s)
+    }
+    /// `Arg.named_no_paren._lam_0`.
+    pub fn arg_named_no_paren_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_NAMED_NO_PAREN.get(), c, s)
+    }
+    /// `Arg.flag_on._lam_0`.
+    pub fn arg_flag_on_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_FLAG_ON.get(), c, s)
+    }
+    /// `Arg.flag_off._lam_0`.
+    pub fn arg_flag_off_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG_FLAG_OFF.get(), c, s)
+    }
+    /// `arg._lam_0`.
+    pub fn arg_lam_0(c: Obj, s: Obj) -> Obj {
+        run(ARG.get(), c, s)
+    }
+    /// `LinkTarget.url._lam_0`.
+    pub fn link_target_url_lam_0(c: Obj, s: Obj) -> Obj {
+        run(LINK_TARGET_URL.get(), c, s)
+    }
+    /// `LinkTarget.ref._lam_0`.
+    pub fn link_target_ref_lam_0(c: Obj, s: Obj) -> Obj {
+        run(LINK_TARGET_REF.get(), c, s)
+    }
+}

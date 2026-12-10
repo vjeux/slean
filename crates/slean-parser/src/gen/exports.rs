@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 78bbece5b073a9b8
+//! ports.txt fingerprint: 60cb233091de3ff0
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3014,6 +3014,98 @@ lean_obj::export! {
     port "Lean.Parser.instInhabitedParserFn._lam_0" = crate::safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0 {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_docstring_syntax_pending;
+    port "Lean.Doc.Parser.versoText._lam_1" = crate::safe::doc_constants::lam_entries::default_info_lam_1 {
+        fn l_Lean_Doc_Parser_versoText___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_Parser_versoText___lam__1___boxed;
+    }
+    port "Lean.Doc.Parser.versoText._lam_2" = crate::safe::doc_constants::lam_entries::default_info_lam_2 {
+        fn l_Lean_Doc_Parser_versoText___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_Parser_versoText___lam__2___boxed;
+    }
+    global l_Lean_Doc_Parser_versoText = crate::safe::doc_constants::verso_text;
+    port "Lean.Doc.Parser.versoText._lam_0" = crate::safe::doc_constants::lam_entries::verso_text_lam_0 {
+        fn l_Lean_Doc_Parser_versoText___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoRef = crate::safe::doc_constants::verso_ref;
+    port "Lean.Doc.Parser.versoRef._lam_0" = crate::safe::doc_constants::lam_entries::verso_ref_lam_0 {
+        fn l_Lean_Doc_Parser_versoRef___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoLinkUrl = crate::safe::doc_constants::verso_link_url;
+    port "Lean.Doc.Parser.versoLinkUrl._lam_0" = crate::safe::doc_constants::lam_entries::verso_link_url_lam_0 {
+        fn l_Lean_Doc_Parser_versoLinkUrl___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoLinkRefUrl = crate::safe::doc_constants::verso_link_ref_url;
+    port "Lean.Doc.Parser.versoLinkRefUrl._lam_0" = crate::safe::doc_constants::lam_entries::verso_link_ref_url_lam_0 {
+        fn l_Lean_Doc_Parser_versoLinkRefUrl___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoImageAlt = crate::safe::doc_constants::verso_image_alt;
+    port "Lean.Doc.Parser.versoImageAlt._lam_0" = crate::safe::doc_constants::lam_entries::verso_image_alt_lam_0 {
+        fn l_Lean_Doc_Parser_versoImageAlt___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoCode = crate::safe::doc_constants::verso_code;
+    port "Lean.Doc.Parser.versoCode._lam_0" = crate::safe::doc_constants::lam_entries::verso_code_lam_0 {
+        fn l_Lean_Doc_Parser_versoCode___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoCodeLine = crate::safe::doc_constants::verso_code_line;
+    port "Lean.Doc.Parser.versoCodeLine._lam_0" = crate::safe::doc_constants::lam_entries::verso_code_line_lam_0 {
+        fn l_Lean_Doc_Parser_versoCodeLine___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_versoCodeBlock = crate::safe::doc_constants::verso_code_block;
+    port "Lean.Doc.Parser.versoCodeBlock._lam_0" = crate::safe::doc_constants::lam_entries::verso_code_block_lam_0 {
+        fn l_Lean_Doc_Parser_versoCodeBlock___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_ArgVal_str = crate::safe::doc_constants::arg_val_str;
+    port "Lean.Doc.Parser.ArgVal.str._lam_0" = crate::safe::doc_constants::lam_entries::arg_val_str_lam_0 {
+        fn l_Lean_Doc_Parser_ArgVal_str___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_ArgVal_ident = crate::safe::doc_constants::arg_val_ident;
+    port "Lean.Doc.Parser.ArgVal.ident._lam_0" = crate::safe::doc_constants::lam_entries::arg_val_ident_lam_0 {
+        fn l_Lean_Doc_Parser_ArgVal_ident___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_ArgVal_num = crate::safe::doc_constants::arg_val_num;
+    port "Lean.Doc.Parser.ArgVal.num._lam_0" = crate::safe::doc_constants::lam_entries::arg_val_num_lam_0 {
+        fn l_Lean_Doc_Parser_ArgVal_num___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_argVal = crate::safe::doc_constants::arg_val;
+    port "Lean.Doc.Parser.argVal._lam_0" = crate::safe::doc_constants::lam_entries::arg_val_lam_0 {
+        fn l_Lean_Doc_Parser_argVal___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_Arg_anon = crate::safe::doc_constants::arg_anon;
+    port "Lean.Doc.Parser.Arg.anon._lam_0" = crate::safe::doc_constants::lam_entries::arg_anon_lam_0 {
+        fn l_Lean_Doc_Parser_Arg_anon___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_Arg_named = crate::safe::doc_constants::arg_named;
+    port "Lean.Doc.Parser.Arg.named._lam_0" = crate::safe::doc_constants::lam_entries::arg_named_lam_0 {
+        fn l_Lean_Doc_Parser_Arg_named___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_Arg_named__no__paren = crate::safe::doc_constants::arg_named_no_paren;
+    port "Lean.Doc.Parser.Arg.named_no_paren._lam_0" = crate::safe::doc_constants::lam_entries::arg_named_no_paren_lam_0 {
+        fn l_Lean_Doc_Parser_Arg_named__no__paren___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_Arg_flag__on = crate::safe::doc_constants::arg_flag_on;
+    port "Lean.Doc.Parser.Arg.flag_on._lam_0" = crate::safe::doc_constants::lam_entries::arg_flag_on_lam_0 {
+        fn l_Lean_Doc_Parser_Arg_flag__on___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_Arg_flag__off = crate::safe::doc_constants::arg_flag_off;
+    port "Lean.Doc.Parser.Arg.flag_off._lam_0" = crate::safe::doc_constants::lam_entries::arg_flag_off_lam_0 {
+        fn l_Lean_Doc_Parser_Arg_flag__off___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_arg = crate::safe::doc_constants::arg;
+    port "Lean.Doc.Parser.arg._lam_0" = crate::safe::doc_constants::lam_entries::arg_lam_0 {
+        fn l_Lean_Doc_Parser_arg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_LinkTarget_url = crate::safe::doc_constants::link_target_url;
+    port "Lean.Doc.Parser.LinkTarget.url._lam_0" = crate::safe::doc_constants::lam_entries::link_target_url_lam_0 {
+        fn l_Lean_Doc_Parser_LinkTarget_url___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_Parser_LinkTarget_ref = crate::safe::doc_constants::link_target_ref;
+    port "Lean.Doc.Parser.LinkTarget.ref._lam_0" = crate::safe::doc_constants::lam_entries::link_target_ref_lam_0 {
+        fn l_Lean_Doc_Parser_LinkTarget_ref___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
