@@ -1594,3 +1594,158 @@ fn syntax_replace(stx: &Syntax, f: &dyn Fn(&Syntax) -> Option<Syntax>) -> Syntax
         _ => stx.clone(),
     }
 }
+
+/// `(C.mk $elem $acc)` quoted, for `C.mk` written `raw` (a declaration and a namespace).
+fn quoted_mk_app(
+    q: &crate::quot::Quot,
+    raw: &str,
+    parts: &[&str],
+    elem: Syntax,
+    acc: Syntax,
+) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+    let n = crate::quot::name(parts);
+    let f = q.ident_pre(
+        raw,
+        n.clone(),
+        vec![
+            Preresolved::decl(n.clone(), lean_types::List::nil()),
+            Preresolved::namespace(n),
+        ],
+    );
+    q.node(term_kind("app"), vec![f, q.null(vec![elem, acc])])
+}
+
+/// The `loop i acc` of `mkPairs`/`mkPPairs`/`mkMPairs`: `C.mk elems[0] (… (C.mk elems[i-1] acc))`.
+fn mk_pairs_loop(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    i: Nat,
+    acc: lean_types::init::prelude::TSyntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+    raw: &str,
+    parts: &[&str],
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    let m = crate::macro_m::MacroM::new(ctx, st);
+    let q = m.quot();
+    let mut i = i.to_u64().unwrap_or(u64::MAX) as usize;
+    let mut acc = Syntax::from_obj(acc.into_obj());
+    while i > 0 {
+        i -= 1;
+        let elem = elems
+            .iter()
+            .nth(i)
+            .map(|t| Syntax::from_obj(t.clone().into_obj()))
+            .unwrap_or_else(Syntax::missing);
+        acc = quoted_mk_app(&q, raw, parts, elem, acc);
+    }
+    m.finish(Ok(lean_types::init::prelude::TSyntax::from_obj(
+        acc.into_obj(),
+    )))
+}
+
+fn mk_pairs_with(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+    raw: &str,
+    parts: &[&str],
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    let n = elems.len().saturating_sub(1);
+    let back = elems.iter().nth(n).cloned().unwrap_or_else(|| {
+        lean_types::init::prelude::TSyntax::from_obj(Syntax::missing().into_obj())
+    });
+    mk_pairs_loop(elems, Nat::from_u64(n as u64), back, ctx, st, raw, parts)
+}
+
+/// `mkPairs elems`: `Prod.mk elems[0] (Prod.mk elems[1] … elems[n-1])`.
+pub fn mk_pairs(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    mk_pairs_with(elems, ctx, st, "Prod.mk", &["Prod", "mk"])
+}
+
+/// `mkPPairs elems`: as `mkPairs` with `PProd.mk`.
+pub fn mk_p_pairs(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    mk_pairs_with(elems, ctx, st, "PProd.mk", &["PProd", "mk"])
+}
+
+/// `mkMPairs elems`: as `mkPairs` with `MProd.mk`.
+pub fn mk_m_pairs(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    mk_pairs_with(elems, ctx, st, "MProd.mk", &["MProd", "mk"])
+}
+
+/// `mkPairs.loop i acc` (private in Lean).
+pub fn mk_pairs_loop_entry(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    i: Nat,
+    acc: lean_types::init::prelude::TSyntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    mk_pairs_loop(elems, i, acc, ctx, st, "Prod.mk", &["Prod", "mk"])
+}
+
+/// `mkPPairs.loop i acc` (private in Lean).
+pub fn mk_p_pairs_loop_entry(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    i: Nat,
+    acc: lean_types::init::prelude::TSyntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    mk_pairs_loop(elems, i, acc, ctx, st, "PProd.mk", &["PProd", "mk"])
+}
+
+/// `mkMPairs.loop i acc` (private in Lean).
+pub fn mk_m_pairs_loop_entry(
+    elems: &LArray<lean_types::init::prelude::TSyntax>,
+    i: Nat,
+    acc: lean_types::init::prelude::TSyntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    lean_types::init::prelude::TSyntax,
+> {
+    mk_pairs_loop(elems, i, acc, ctx, st, "MProd.mk", &["MProd", "mk"])
+}
