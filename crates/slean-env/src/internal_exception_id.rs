@@ -15,3 +15,28 @@ pub fn to_string(id: InternalExceptionId) -> LString {
 pub fn beq(a: &InternalExceptionId, b: &InternalExceptionId) -> bool {
     idx(a) == idx(b)
 }
+
+lean_obj::global! {
+    /// `internalExceptionsRef : IO.Ref (Array Name)`.
+    pub static INTERNAL_EXCEPTIONS_REF: lean_obj::Obj = "l_Lean_internalExceptionsRef";
+}
+
+/// `registerInternalExceptionId name`: the next index, once per name (a repeated name is
+/// reported by the original).
+pub fn register_internal_exception_id(
+    name: lean_types::init::prelude::Name,
+) -> Result<InternalExceptionId, lean_types::init::system::io_error::Error> {
+    let r = lean_obj::monad::LeanRef::new(INTERNAL_EXCEPTIONS_REF.get().clone())
+        .expect("internalExceptionsRef: an IO.Ref");
+    let exs = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
+    if exs
+        .iter()
+        .any(|n| lean_calls::init::prelude::name_beq(n, &name))
+    {
+        return crate::exports::lean_internalexceptionid::originals::register_internal_exception_id(name)
+            .map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()));
+    }
+    let next = Nat::small(exs.len());
+    r.set(exs.push(name).into_obj());
+    Ok(InternalExceptionId::from_obj(next.into_obj()))
+}

@@ -372,7 +372,20 @@ pub fn add_entry(
             ENTRY_WRITE.with(|e| e.set(Some(fp)));
         }
     }
-    orig::add_entry(ext, env, b, async_mode, async_decl, log)
+    // `ext.toEnvExtension.modifyState env fun s => { s with state := ext.addEntryFn s.state b }`
+    let add = ext.add_entry_fn().clone();
+    let f = Closure::from_fn(1, move |args| {
+        use lean_types::lean::environment::{
+            PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+        };
+        let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(
+            args.into_iter().next().expect("one argument"),
+        );
+        let st = Closure::cast_ref(&add).apply2(s.state().clone(), b.clone());
+        s.with_state(st).into_obj()
+    });
+    let e = EnvExtension::<Obj>::from_obj(ext.to_env_extension().clone().into_obj());
+    env_ext_modify_state(e, env, f.into_obj(), async_mode, async_decl, true, log)
 }
 
 /// The node budget of an entry's fingerprint, slean-record's.
@@ -1635,4 +1648,260 @@ pub fn add_decl_core(
         env = env.with_async_consts_map(VisibilityMap::mk(private, public));
     }
     Except::ok(env)
+}
+
+// ---- Environment extension registration (`registerEnvExtension`, the initial states). ----
+
+type ExtIoError = lean_types::init::system::io_error::Error;
+
+fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::environment::ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("envExtensionsRef: an IO.Ref")
+}
+
+fn num_tracked_exts_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::environment::NUM_TRACKED_EXTS_REF
+            .get()
+            .clone(),
+    )
+    .expect("numTrackedExtsRef: an IO.Ref")
+}
+
+fn ext_io_user_error(msg: &str) -> ExtIoError {
+    use lean_types::init::system::io_error::ErrorApi;
+    ExtIoError::user_error(lean_obj::LString::new(msg))
+}
+
+/// Runs an `IO σ` closure (`ext.mkInitial`).
+fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
+    lean_obj::closure::decode_est_out(Closure::cast_ref(x).apply1(Obj::boxed(0)))
+        .map_err(ExtIoError::from_obj)
+}
+
+fn registered_extensions() -> Vec<EnvExtension<Obj>> {
+    LArray::<EnvExtension<Obj>>::from_obj(env_extensions_ref().get())
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `EnvExtension.ensureExtensionsArraySize exts`: the initial states of the extensions registered
+/// since `exts` was made, appended.
+pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<Obj>, ExtIoError> {
+    // `loop exts.size exts`
+    let mut i = exts.len();
+    let mut exts = exts;
+    loop {
+        let env_extensions = registered_extensions();
+        match env_extensions.get(i) {
+            Some(ext) => {
+                let s = run_io_closure(ext.mk_initial())?;
+                exts = exts.push(s);
+                i += 1;
+            }
+            None => return Ok(exts),
+        }
+    }
+}
+
+/// `EnvExtension.mkInitialExtStates`: every registered extension's initial state.
+pub fn env_ext_mk_initial_ext_states() -> Result<LArray<Obj>, ExtIoError> {
+    let mut out = Vec::new();
+    for ext in registered_extensions() {
+        out.push(run_io_closure(ext.mk_initial())?);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `registerEnvExtension mkInitial replay? asyncMode name trackGen logWrites`: a new extension,
+/// only during initialization.
+pub fn register_env_extension(
+    mk_initial: Obj,
+    replay_q: lean_types::Option<Obj>,
+    async_mode: lean_types::lean::environment::AsyncMode,
+    name: Name,
+    track_gen: bool,
+    log_writes: bool,
+) -> Result<EnvExtension<Obj>, ExtIoError> {
+    use lean_types::lean::environment::AsyncModeView;
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(ext_io_user_error(
+            "failed to register environment, extensions can only be registered during initialization",
+        ));
+    }
+    if track_gen
+        && !matches!(
+            async_mode.view(),
+            AsyncModeView::Local | AsyncModeView::MainOnly
+        )
+    {
+        return Err(ext_io_user_error(
+            "generation-tracked environment extensions must use `AsyncMode.local` or `.mainOnly`; generations are branch-local (see `PersistentEnvExtensionDescrCore.trackGen`)",
+        ));
+    }
+    let exts = LArray::<Obj>::from_obj(env_extensions_ref().get());
+    let idx = Nat::small(exts.len());
+    let gen_idx_q = if track_gen {
+        // `numTrackedExtsRef.modifyGet fun n => (n, n + 1)`
+        let r = num_tracked_exts_ref();
+        let n = Nat::from_obj(r.get());
+        r.set(Nat::add(&n, &Nat::small(1)).into_obj());
+        lean_types::Option::some(n)
+    } else {
+        lean_types::Option::none()
+    };
+    let ext = EnvExtension::<Obj>::mk(
+        idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
+    );
+    // safety: `EnvExtensionState` is opaque, so we can upcast to it
+    let r = env_extensions_ref();
+    let exts = LArray::<Obj>::from_obj(r.get());
+    r.set(exts.push(ext.clone().into_obj()).into_obj());
+    Ok(ext)
+}
+
+/// `registerPersistentEnvExtensionUnsafe descr`: a persistent extension over a new environment
+/// extension whose state pairs the imported entries with the descriptor's state.
+pub fn register_persistent_env_extension_unsafe(
+    _inst: &Inhabited<Obj>,
+    descr: lean_types::lean::environment::PersistentEnvExtensionDescr<Obj, Obj, Obj>,
+) -> Result<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>, ExtIoError> {
+    use lean_obj::closure::{decode_est_out, est_out};
+    use lean_types::OptionApi;
+    use lean_types::lean::environment::{
+        PersistentEnvExtension, PersistentEnvExtensionApi, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCoreApi, PersistentEnvExtensionState,
+        PersistentEnvExtensionStateApi,
+    };
+    let core = descr.to_persistent_env_extension_descr_core().clone();
+    let p_exts_ref = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("persistentEnvExtensionsRef: an IO.Ref");
+    let p_exts = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(p_exts_ref.get());
+    if p_exts
+        .iter()
+        .any(|ext| lean_calls::init::prelude::name_beq(ext.name(), core.name()))
+    {
+        let n = lean_calls::init::data::to_string::name::to_string(core.name().clone(), true);
+        return Err(ext_io_user_error(&format!(
+            "invalid environment extension, '{}' has already been used",
+            n.as_str()
+        )));
+    }
+    // `descr.replay?.map fun replay => fun oldState newState newConsts s =>
+    //   { s with state := replay oldState.state newState.state newConsts s.state }`
+    let replay_q = match core.replay_q().get() {
+        None => lean_types::Option::none(),
+        Some(replay) => {
+            let replay = replay.clone();
+            let f = Closure::from_fn(4, move |args| {
+                let st = |o: &Obj| {
+                    PersistentEnvExtensionState::<Obj, Obj>::cast_ref(o)
+                        .state()
+                        .clone()
+                };
+                let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(args[3].clone());
+                let new_state = Closure::cast_ref(&replay).apply4(
+                    st(&args[0]),
+                    st(&args[1]),
+                    args[2].clone(),
+                    s.state().clone(),
+                );
+                s.with_state(new_state).into_obj()
+            });
+            lean_types::Option::some(f.into_obj())
+        }
+    };
+    // `do let initial ← descr.mkInitial; pure { importedEntries := #[], state := initial }`
+    let mk = core.mk_initial().clone();
+    let mk_initial = Closure::from_fn(1, move |_world| {
+        match decode_est_out(Closure::cast_ref(&mk).apply1(Obj::boxed(0))) {
+            Ok(initial) => est_out(Ok(PersistentEnvExtensionState::<Obj, Obj>::mk(
+                LArray::new(),
+                initial,
+            )
+            .into_obj())),
+            Err(e) => est_out(Err(e)),
+        }
+    });
+    let ext = register_env_extension(
+        mk_initial.into_obj(),
+        replay_q,
+        core.async_mode().clone(),
+        core.name().clone(),
+        core.track_gen(),
+        core.log_writes(),
+    )?;
+    let p_ext = PersistentEnvExtension::<Obj, Obj, Obj>::mk(
+        EnvExtension::from_obj(ext.into_obj()),
+        core.name().clone(),
+        core.add_imported_fn().clone(),
+        core.add_entry_fn().clone(),
+        core.export_entries_fn_ex().clone(),
+        core.stats_fn().clone(),
+    );
+    let p_exts = LArray::<Obj>::from_obj(p_exts_ref.get());
+    p_exts_ref.set(p_exts.push(p_ext.clone().into_obj()).into_obj());
+    Ok(p_ext)
+}
+
+// ---- Asynchronous kernel checking (`promiseChecked`, `commitChecked`). ----
+
+/// `Environment.promiseChecked env`: a main branch whose kernel environment waits on the
+/// returned promise, and an asynchronous branch that may not add constants.
+pub fn promise_checked(
+    env: LeanEnvironment,
+) -> lean_types::lean::environment::PromiseCheckedResult {
+    use lean_types::lean::environment::{PromiseCheckedResult, PromiseCheckedResultApi};
+    let promise: lean_types::init::system::promise::Promise<KernelEnvironment> =
+        lean_calls::init::system::promise::new();
+    let result = lean_calls::init::system::promise::result_q(&promise);
+    let checked = env.checked().clone();
+    // `fun | some kenv => .pure kenv | none => env.checked`, run as a `BaseIO` closure.
+    let f = Closure::from_fn(
+        2,
+        move |args| match LOption::<KernelEnvironment>::cast_ref(&args[0]).get() {
+            Some(k) => lean_obj::LTask::pure(k.clone()).into_obj(),
+            None => checked.clone().into_obj(),
+        },
+    );
+    let main_checked = lean_calls::init::system::io::base_io_bind_task::<
+        LOption<KernelEnvironment>,
+        KernelEnvironment,
+    >(result, f.into_obj(), Nat::small(0), true);
+    let main_env = env.clone().with_checked(main_checked);
+    let reserved = Name::str(
+        Name::anonymous(),
+        lean_obj::LString::new("__reserved__Environment_promiseChecked"),
+    );
+    let async_env = enter_async(&reserved, env);
+    PromiseCheckedResult::mk(main_env, async_env, promise)
+}
+
+/// `PromiseCheckedResult.commitChecked res env`: `env`'s kernel environment resolves the
+/// promise (outside an asynchronous branch the `assert!` is the original's).
+pub fn promise_checked_result_commit_checked(
+    res: &lean_types::lean::environment::PromiseCheckedResult,
+    env: LeanEnvironment,
+) -> Obj {
+    use lean_types::lean::environment::PromiseCheckedResultApi;
+    if env.async_ctx_q().get().is_none() {
+        return orig::promise_checked_result_commit_checked(res, env);
+    }
+    lean_calls::init::system::promise::resolve(to_kernel_env(env), res.checked_env_promise());
+    Obj::boxed(0)
+}
+
+/// `Kernel.isDiagnosticsEnabled env`: `env.base.private`'s diagnostics switch.
+pub fn kernel_is_diagnostics_enabled(env: &LeanEnvironment) -> bool {
+    use lean_types::lean::environment::{DiagnosticsApi, KernelEnvironmentApi};
+    env.base().private().diagnostics().enabled()
 }
