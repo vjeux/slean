@@ -1252,3 +1252,17 @@ pub fn comparator_op_parse_m_trie() -> Obj {
     }
     t.into_obj()
 }
+
+/// `Lake.isWildVer s` (private): whether a version component is the one character `x`, `X` or
+/// `*`.
+pub fn is_wild_ver(s: &lean_types::init::data::string::defs::Slice) -> bool {
+    let c = s.as_obj().ctor().expect("a String.Slice");
+    let str = LString::cast_ref(c.field(0)).as_str();
+    let start = Nat::cast_ref(c.field(1)).to_u64().unwrap_or(0) as usize;
+    let stop = Nat::cast_ref(c.field(2)).to_u64().unwrap_or(0) as usize;
+    let mut chars = str.get(start..stop).unwrap_or("").chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => c == 'x' || c == 'X' || c == '*',
+        _ => false,
+    }
+}

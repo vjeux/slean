@@ -198,21 +198,21 @@ pub fn table_insert_d(
 
 /// `Lake.Toml.instSmartInsertOfToToml?._redArg._lam_0`: `t.insertSome k (toToml? v)`.
 pub fn smart_insert_of_to_toml_q(inst: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
-    match apply(&inst, vec![v]).ctor() {
-        Some(c) => table_insert_value(k, c.field(0).clone(), t),
-        None => t,
-    }
+    let v = apply(&inst, vec![v]).ctor().map(|c| c.field(0).clone());
+    dict::insert_some(&dict::name_order, k, v, t)
 }
 
 /// `Lake.Toml.instSmartInsertTable._lam_0`: `t.insertUnless v.isEmpty k (toToml v)` (a table's
 /// `toToml` is `.table .missing`).
 pub fn smart_insert_table(k: Obj, v: Obj, t: Obj) -> Obj {
-    let items = LArray::<Obj>::cast_ref(v.ctor().expect("a table").field(0));
-    if items.len() == 0 {
-        t
-    } else {
-        table_insert_value(k, Obj::new_ctor(6, [missing(), v], 0).finish(), t)
-    }
+    let nonempty = LArray::<Obj>::cast_ref(v.ctor().expect("a table").field(0)).len() != 0;
+    dict::insert_if(
+        &dict::name_order,
+        nonempty,
+        k,
+        Obj::new_ctor(6, [missing(), v], 0).finish(),
+        t,
+    )
 }
 
 /// `Lake.Toml.instSmartInsertArrayOfToToml._redArg._lam_0`: `t.insertUnless v.isEmpty k
@@ -227,11 +227,8 @@ pub fn smart_insert_array(inst: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
 
 /// `Lake.Toml.instSmartInsertString._lam_0`: `t.insertUnless v.isEmpty k (toToml v)`.
 pub fn smart_insert_string(k: Obj, v: Obj, t: Obj) -> Obj {
-    if LString::cast_ref(&v).as_str().is_empty() {
-        t
-    } else {
-        table_insert_value(k, string_value(v), t)
-    }
+    let empty = LString::cast_ref(&v).as_str().is_empty();
+    dict::insert_unless(&dict::name_order, empty, k, string_value(v), t)
 }
 
 /// `Lake.Toml.Table.instSmartInsertOptionOfToToml._redArg._lam_0`: `Table.insertSome`.

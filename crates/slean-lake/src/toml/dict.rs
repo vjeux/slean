@@ -347,3 +347,29 @@ pub fn filter_red_arg(cmp: Obj, p: Obj, t: Obj) -> Obj {
 pub fn filter_map_red_arg(cmp: Obj, f: Obj, t: Obj) -> Obj {
     filter_map(cmp, f, t)
 }
+
+// ----- The conditional insertions (`@[macro_inline]` in Lean: no compiled code; Rust callers
+// use these).
+
+/// `Lake.Toml.RBDict.insertIf p k v t`: `t.insert k v` if `p`.
+pub(crate) fn insert_if(ord: Order<'_>, p: bool, k: Obj, v: Obj, t: Obj) -> Obj {
+    if p { insert_by(ord, k, v, t) } else { t }
+}
+
+/// `Lake.Toml.RBDict.insertUnless p k v t`: `t.insert k v` unless `p`.
+pub(crate) fn insert_unless(ord: Order<'_>, p: bool, k: Obj, v: Obj, t: Obj) -> Obj {
+    if p { t } else { insert_by(ord, k, v, t) }
+}
+
+/// `Lake.Toml.RBDict.insertSome k v? t`: `t.insert k v` if there is a value.
+pub(crate) fn insert_some(ord: Order<'_>, k: Obj, v: Option<Obj>, t: Obj) -> Obj {
+    match v {
+        Some(v) => insert_by(ord, k, v, t),
+        None => t,
+    }
+}
+
+/// `Lake.Toml.RBDict.insert._redArg`.
+pub fn insert_red_arg(cmp: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
+    insert(cmp, k, v, t)
+}
