@@ -10,6 +10,7 @@ pub mod level_pp;
 pub mod local_context;
 pub mod message;
 pub mod message_format;
+pub mod message_inline;
 pub mod metavar_context;
 pub mod mk_binding;
 pub mod sub_expr;

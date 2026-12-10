@@ -85,20 +85,43 @@ fn name(parts: &[&str]) -> Name {
 fn html_kind(k: &str) -> Name {
     name(&["Lean", "Html", "Syntax", k])
 }
-/// A Rust `ParserFn` (`ParserContext → ParserState → ParserState`) as a closure.
-fn parser_fn(f: impl Fn(ParserContext, ParserState) -> ParserState + 'static) -> Obj {
-    Closure::from_fn(2, move |mut args| {
-        let s = ParserState::from_obj(args.pop().expect("the parser state"));
-        let c = ParserContext::from_obj(args.pop().expect("the parser context"));
-        f(c, s).into_obj()
-    })
-    .into_obj()
+// The parsers' functions are closures of Lean's own lambdas, as the compiled code builds them:
+// those of this module exported from here (`lambdas`), the others Lean.Parser's. A parser is
+// stored in the parser tables, which snapshots compact, so it holds no Rust closure.
+lean_obj::import! {
+    /// `rawSymbol`'s body, over `sym` and `expected`.
+    pap fn raw_symbol_lam_0_pap(sym: Obj, expected: Obj) -> Closure = "l_Lean_Html_Syntax_rawSymbol___lam__0___boxed" / 4;
+    /// `Lean.Parser.rawFn fn trailingWs`.
+    pap fn raw_fn_pap(f: Obj, trailing_ws: Obj) -> Closure = "l_Lean_Parser_rawFn___boxed" / 4;
+    /// `parseFirstMany`'s function, over `expected`, `firstP`, `manyP` and `kind`.
+    pap fn parse_first_many_lam_0_pap(expected: Obj, first_p: Obj, many_p: Obj, kind: Obj) -> Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__0" / 6;
+    /// `{}`'s `collectTokens` (the identity).
+    pap fn info_lam_1_pap() -> Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed" / 1;
+    /// `{}`'s `collectKinds` (the identity).
+    pap fn info_lam_2_pap() -> Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed" / 1;
+    /// `satisfyCharFn p expected`.
+    pap fn satisfy_char_fn_pap(p: Obj, expected: Obj) -> Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn___boxed" / 4;
+    /// `Lean.Parser.takeWhileFn p`.
+    pap fn take_while_fn_pap(p: Obj) -> Closure = "l_Lean_Parser_takeWhileFn___boxed" / 3;
+    /// `Lean.Parser.manyAux p`.
+    pap fn many_aux_pap(p: Obj) -> Closure = "l_Lean_Parser_manyAux" / 3;
+    /// `Lean.Parser.nodeFn kind p`.
+    pap fn node_fn_pap(kind: Obj, p: Obj) -> Closure = "l_Lean_Parser_nodeFn" / 4;
+    /// `contentWith`'s function, over the kind, the items' and the antiquotation's functions and
+    /// the node's.
+    pap fn content_with_lam_0_pap(kind: Obj, many: Obj, antiquot_fn: Obj, content_fn: Obj) -> Closure = "l_Lean_Html_Syntax_contentWith___lam__0" / 6;
+    /// `contentItemFn`.
+    pap fn content_item_fn_pap() -> Closure = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_contentItemFn" / 2;
 }
-/// `{}` : `ParserInfo` (`collectTokens`/`collectKinds` the identity, first tokens unknown).
-fn default_info() -> ParserInfo {
-    let id = || Closure::from_fn(1, |mut args| args.pop().expect("the argument")).into_obj();
-    ParserInfo::mk(id(), id(), FirstTokens::unknown())
-}
+/// `{}` : `ParserInfo` (`collectTokens`/`collectKinds` the identity, first tokens unknown), a
+/// closed term (spec 002 FR16).
+static DEFAULT_INFO: lean_obj::LeanLazy<ParserInfo> = lean_obj::LeanLazy::new(|| {
+    ParserInfo::mk(
+        info_lam_1_pap().into_obj(),
+        info_lam_2_pap().into_obj(),
+        FirstTokens::unknown(),
+    )
+});
 fn run(p: &Parser, c: ParserContext, s: ParserState) -> ParserState {
     ParserState::from_obj(Closure::cast_ref(p.r#fn()).apply2(c.into_obj(), s.into_obj()))
 }
@@ -135,17 +158,14 @@ pub fn satisfy_char_fn(
 /// `parseFirstMany kind expected firstP manyP` (private): one character matching `firstP`, then
 /// any matching `manyP`, then trailing whitespace, as an atom in a `kind` node.
 pub fn parse_first_many(kind: Name, expected: LString, first_p: Obj, many_p: Obj) -> Parser {
-    let info = pb::node_info(kind.clone(), default_info());
-    let f = parser_fn(move |c, s| {
-        let start_pos = s.pos().clone();
-        let (first_p, many_p) = (first_p.clone(), many_p.clone());
-        let expected = lean_types::List::from_vec(vec![expected.clone()]);
-        let sat = parser_fn(move |c, s| satisfy_char_fn(first_p.clone(), expected.clone(), &c, s));
-        let take = parser_fn(move |c, s| pb::take_while_fn(many_p.clone(), &c, s));
-        let s = pb::andthen_fn(sat, take, c.clone(), s);
-        pb::mk_node_token(kind.clone(), start_pos, true, c, s)
-    });
-    Parser::mk(info, f)
+    let f = parse_first_many_lam_0_pap(
+        expected.into_obj(),
+        first_p,
+        many_p,
+        kind.clone().into_obj(),
+    );
+    let info = pb::node_info(kind, DEFAULT_INFO.get().clone());
+    Parser::mk(info, f.into_obj())
 }
 
 /// `subsyntaxNodeAtom s b e` (private): the atom spanning bytes `b` to `e` of `s`'s atom, for
@@ -328,30 +348,38 @@ pub fn decode_character_references_go(
 /// `Lean.Html.Syntax.rawSymbol sym trailingWs expected`: `sym` as an atom, without the token
 /// table; trailing whitespace stored in it only if `trailingWs`.
 pub fn raw_symbol(sym: LString, trailing_ws: bool, expected: lean_types::List<LString>) -> Parser {
-    let body = parser_fn(move |c, s| {
-        let i = idx(s.pos());
-        let input = input_string(&c);
-        let j = i + sym.as_str().len();
-        if j <= idx(c.to_parser_context_core().to_input_context().end_pos())
-            && lean_calls::init::data::string::basic::raw_extract(input, &pos(i), &pos(j)).as_str()
-                == sym.as_str()
-        {
-            return pt::set_pos(s, pos(j));
-        }
-        if at_end(&c, i) {
-            pt::mk_eoi_error(s, expected.clone())
-        } else {
-            let ch = raw_get(input.as_str(), i);
-            pt::mk_unexpected_error(
-                s,
-                LString::new(&format!("unexpected character '{ch}'")),
-                expected.clone(),
-                true,
-            )
-        }
-    });
-    let f = parser_fn(move |c, s| pb::raw_fn(body.clone(), trailing_ws, c, s));
-    Parser::mk(default_info(), f)
+    let body = raw_symbol_lam_0_pap(sym.into_obj(), expected.into_obj());
+    let f = raw_fn_pap(body.into_obj(), Obj::boxed(trailing_ws as usize));
+    Parser::mk(DEFAULT_INFO.get().clone(), f.into_obj())
+}
+
+/// `rawSymbol`'s body (its `_lam_0`): `sym` at the position, else an error naming `expected`.
+fn raw_symbol_body(
+    sym: &LString,
+    expected: lean_types::List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let i = idx(s.pos());
+    let input = input_string(c);
+    let j = i + sym.as_str().len();
+    if j <= idx(c.to_parser_context_core().to_input_context().end_pos())
+        && lean_calls::init::data::string::basic::raw_extract(input, &pos(i), &pos(j)).as_str()
+            == sym.as_str()
+    {
+        return pt::set_pos(s, pos(j));
+    }
+    if at_end(c, i) {
+        pt::mk_eoi_error(s, expected)
+    } else {
+        let ch = raw_get(input.as_str(), i);
+        pt::mk_unexpected_error(
+            s,
+            LString::new(&format!("unexpected character '{ch}'")),
+            expected,
+            true,
+        )
+    }
 }
 
 /// `rawSymbol sym` with its default `expected` (`['sym']`).
@@ -363,6 +391,10 @@ fn raw_symbol_default(sym: &str, trailing_ws: bool) -> Parser {
     )
 }
 
+/// `termParser 0`, a closed term of `interpWith` (spec 002 FR16).
+static TERM_PARSER_0: lean_obj::LeanLazy<Parser> =
+    lean_obj::LeanLazy::new(|| pb::term_parser(Nat::small(0)));
+
 /// `Lean.Html.Syntax.interpWith kind openSym trailingWs`: a Lean term between `openSym` and `}`.
 pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
     let open = raw_symbol(
@@ -373,7 +405,7 @@ pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
     let close = raw_symbol_default("}", trailing_ws);
     pb::node(
         kind,
-        pb::andthen(open, pb::andthen(pb::term_parser(Nat::small(0)), close)),
+        pb::andthen(open, pb::andthen(TERM_PARSER_0.get().clone(), close)),
     )
 }
 
@@ -562,26 +594,44 @@ pub fn element_with_expected() -> lean_types::List<LString> {
 
 /// `Lean.Html.Syntax.elementWith content`: `<tag attr*/>` or `<tag attr*>content</tag>`.
 pub fn element_with(content: Parser) -> Parser {
-    let tag_name = TAG_NAME.get().clone();
-    let attrs = lean_calls::lean::parser::extra::many(pb::andthen(
-        pb::SKIP.get().clone(),
-        ATTR.get().clone(),
-    ));
-    let self_close = raw_symbol(LString::new("/>"), false, element_with_expected());
-    let gt = raw_symbol(LString::new(">"), false, element_with_expected());
-    let end_tag = pb::andthen(
-        raw_symbol_default("</", false),
-        pb::andthen(tag_name.clone(), raw_symbol_default(">", false)),
-    );
+    /// `rawSymbol "<"`.
+    static OPEN: lean_obj::LeanLazy<Parser> =
+        lean_obj::LeanLazy::new(|| raw_symbol_default("<", false));
+    /// `many (skip >> attr)`.
+    static ATTRS: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
+        lean_calls::lean::parser::extra::many(pb::andthen(
+            pb::SKIP.get().clone(),
+            ATTR.get().clone(),
+        ))
+    });
+    /// `rawSymbol "/>" (expected := expected)`.
+    static SELF_CLOSE: lean_obj::LeanLazy<Parser> =
+        lean_obj::LeanLazy::new(|| raw_symbol(LString::new("/>"), false, element_with_expected()));
+    /// `rawSymbol ">" (expected := expected)`.
+    static GT: lean_obj::LeanLazy<Parser> =
+        lean_obj::LeanLazy::new(|| raw_symbol(LString::new(">"), false, element_with_expected()));
+    /// `rawSymbol "</" >> tagName >> rawSymbol ">"`.
+    static END_TAG: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
+        pb::andthen(
+            raw_symbol_default("</", false),
+            pb::andthen(TAG_NAME.get().clone(), raw_symbol_default(">", false)),
+        )
+    });
     pb::node(
         html_kind("element"),
         pb::andthen(
-            raw_symbol_default("<", false),
+            OPEN.get().clone(),
             pb::andthen(
-                tag_name,
+                TAG_NAME.get().clone(),
                 pb::andthen(
-                    attrs,
-                    pb::orelse(self_close, pb::andthen(gt, pb::andthen(content, end_tag))),
+                    ATTRS.get().clone(),
+                    pb::orelse(
+                        SELF_CLOSE.get().clone(),
+                        pb::andthen(
+                            GT.get().clone(),
+                            pb::andthen(content, END_TAG.get().clone()),
+                        ),
+                    ),
                 ),
             ),
         ),
@@ -591,44 +641,42 @@ pub fn element_with(content: Parser) -> Parser {
 /// `Lean.Html.Syntax.contentWith itemFn`: a `content` node of `itemFn` items, antiquotable inside
 /// quotations.
 pub fn content_with(item_fn: Obj) -> Parser {
+    /// `mkAntiquot "content" contentKind (anonymous := true)`.
+    static ANTIQUOT: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
+        pb::mk_antiquot(LString::new("content"), html_kind("content"), true, false)
+    });
+    /// `elementWith skip`, `interpMany`, `interp`.
+    static ELEMENT: lean_obj::LeanLazy<Parser> =
+        lean_obj::LeanLazy::new(|| element_with(pb::SKIP.get().clone()));
+    static INTERP_MANY: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| interp_many(false));
+    static INTERP: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| interp(false));
     let kind = html_kind("content");
-    let antiquot_p = pb::mk_antiquot(LString::new("content"), kind.clone(), true, false);
-    let item_fn = item_fn.clone();
-    let many = parser_fn(move |c, s| pb::many_aux(item_fn.clone(), c, s));
-    let content_fn = {
-        let (kind, many) = (kind.clone(), many.clone());
-        parser_fn(move |c, s| pb::node_fn(kind.clone(), many.clone(), c, s))
-    };
+    let antiquot = ANTIQUOT.get();
+    let many = many_aux_pap(item_fn);
+    let content_fn = node_fn_pap(kind.clone().into_obj(), many.clone().into_obj());
+    let f = content_with_lam_0_pap(
+        kind.clone().into_obj(),
+        many.into_obj(),
+        antiquot.r#fn().clone(),
+        content_fn.into_obj(),
+    );
     let info = pb::orelse_info(
-        antiquot_p.info().clone(),
+        antiquot.info().clone(),
         pb::node_info(
-            kind.clone(),
+            kind,
             pb::no_first_token_info(pb::andthen_info(
-                element_with(pb::SKIP.get().clone()).info().clone(),
+                ELEMENT.get().info().clone(),
                 pb::andthen_info(
-                    interp_many(false).info().clone(),
+                    INTERP_MANY.get().info().clone(),
                     pb::andthen_info(
-                        interp(false).info().clone(),
+                        INTERP.get().info().clone(),
                         pb::andthen_info(COMMENT.get().info().clone(), TEXT.get().info().clone()),
                     ),
                 ),
             )),
         ),
     );
-    let antiquot_fn = antiquot_p.r#fn().clone();
-    let f = parser_fn(move |c, s| {
-        let quot_depth = c
-            .to_parser_context_core()
-            .to_cacheable_parser_context()
-            .quot_depth()
-            .clone();
-        if quot_depth > Nat::small(0) {
-            pb::with_antiquot_fn(antiquot_fn.clone(), content_fn.clone(), 1, c, s)
-        } else {
-            pb::node_fn(kind.clone(), many.clone(), c, s)
-        }
-    });
-    Parser::mk(info, f)
+    Parser::mk(info, f.into_obj())
 }
 
 /// `contentItemFn` (private): one content item, chosen by the next character.
@@ -639,17 +687,83 @@ pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
         '<' => match raw_get(&input, i + 1) {
             '!' => run(&COMMENT.get().clone(), c, s),
             '/' => pt::mk_error(s, LString::new("HTML content")),
-            _ => {
-                let item = Closure::from_fn(2, |mut args| {
-                    let s = ParserState::from_obj(args.pop().expect("the parser state"));
-                    let c = ParserContext::from_obj(args.pop().expect("the parser context"));
-                    content_item_fn(c, s).into_obj()
-                });
-                run(&element_with(content_with(item.into_obj())), c, s)
-            }
+            _ => run(
+                &element_with(content_with(content_item_fn_pap().into_obj())),
+                c,
+                s,
+            ),
         },
         '{' => run(&pb::orelse(interp_many(false), interp(false)), c, s),
         _ => run(&TEXT.get().clone(), c, s),
+    }
+}
+
+/// The exported lambdas of the parsers' functions.
+pub mod lambdas {
+    use super::*;
+
+    /// `rawSymbol`'s `_lam_0` (over `sym` and `expected`).
+    pub fn raw_symbol_lam_0(sym: &Obj, expected: Obj, c: &Obj, s: Obj) -> Obj {
+        raw_symbol_body(
+            LString::cast_ref(sym),
+            lean_types::List::from_obj(expected),
+            ParserContext::cast_ref(c),
+            ParserState::from_obj(s),
+        )
+        .into_obj()
+    }
+
+    /// `parseFirstMany`'s `_lam_0`: `satisfyCharFn firstP [expected] >> takeWhileFn manyP`, then
+    /// `mkNodeToken kind startPos`.
+    pub fn parse_first_many_lam_0(
+        expected: Obj,
+        first_p: Obj,
+        many_p: Obj,
+        kind: Obj,
+        c: Obj,
+        s: Obj,
+    ) -> Obj {
+        let s = ParserState::from_obj(s);
+        let c = ParserContext::from_obj(c);
+        let start_pos = s.pos().clone();
+        let expected = lean_types::List::cons(LString::from_obj(expected), lean_types::List::nil());
+        let sat = satisfy_char_fn_pap(first_p, expected.into_obj());
+        let take = take_while_fn_pap(many_p);
+        let s = pb::andthen_fn(sat.into_obj(), take.into_obj(), c.clone(), s);
+        pb::mk_node_token(Name::from_obj(kind), start_pos, true, c, s).into_obj()
+    }
+
+    /// `{}`'s `collectTokens` (`parseFirstMany._lam_1`): the identity.
+    pub fn info_lam_1(x: &Obj) -> Obj {
+        x.clone()
+    }
+
+    /// `{}`'s `collectKinds` (`parseFirstMany._lam_2`): the identity.
+    pub fn info_lam_2(x: &Obj) -> Obj {
+        x.clone()
+    }
+
+    /// `contentWith`'s `_lam_0`: inside a quotation, the antiquotation or the node; else the node.
+    pub fn content_with_lam_0(
+        kind: Obj,
+        many: Obj,
+        antiquot_fn: Obj,
+        content_fn: Obj,
+        c: Obj,
+        s: Obj,
+    ) -> Obj {
+        let c = ParserContext::from_obj(c);
+        let s = ParserState::from_obj(s);
+        let quot_depth = c
+            .to_parser_context_core()
+            .to_cacheable_parser_context()
+            .quot_depth()
+            .clone();
+        if Nat::small(0) < quot_depth {
+            pb::with_antiquot_fn(antiquot_fn, content_fn, 1, c, s).into_obj()
+        } else {
+            pb::node_fn(Name::from_obj(kind), many, c, s).into_obj()
+        }
     }
 }
 
