@@ -1,7 +1,9 @@
 //! Lean/Data/Lsp (explicit code): the `WorkspaceEdit` builders (Basic), the client capability
 //! queries (Capabilities), `DiagnosticWith.fullRange` (Diagnostics), reference identifiers and
 //! declaration ranges (Internal), and the diagnostics normalization and merging of the test
-//! client (Ipc). Derived instances, the hand-written instances and the IO functions stay Lean's.
+//! client (Ipc). The hand-written JSON instances' functions of
+//! Diagnostics, TextSync, InitShutdown, CodeActions, Extra, Window, Workspace and BasicAux are here
+//! too; derived instances are lean-derive's.
 
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::lean::data::declaration_range::{
@@ -259,4 +261,263 @@ pub fn is_lean3_request(s: LString) -> bool {
         )
     };
     ok("command") && ok("seq_num")
+}
+
+// ## Hand-written JSON instances (their functions: the compiler's lambdas take raw objects)
+
+mod hand_json {
+    use lean_obj::{Int, LString, Nat, Obj};
+    use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
+    use lean_types::lean::data::json::basic::{
+        Json, JsonApi as _, JsonNumber, JsonNumberApi as _, JsonView,
+    };
+
+    pub(super) fn ok_idx(k: usize) -> Obj {
+        Except::<LString, Obj>::ok(Obj::boxed(k)).into_obj()
+    }
+    pub(super) fn ok(v: Obj) -> Obj {
+        Except::<LString, Obj>::ok(v).into_obj()
+    }
+    pub(super) fn err(s: String) -> Obj {
+        Except::<LString, Obj>::error(LString::new(&s)).into_obj()
+    }
+    pub(super) fn json_nat(n: u64) -> Obj {
+        Json::num(JsonNumber::mk(Int::from_i64(n as i64), Nat::small(0))).into_obj()
+    }
+    pub(super) fn json_str(s: &str) -> Obj {
+        Json::str(LString::new(s)).into_obj()
+    }
+    /// `j.getNat?` (`Json.num ⟨n, 0⟩`, `n ≥ 0`), as a machine word when small.
+    pub(super) fn get_nat(j: &Json) -> Option<u64> {
+        match crate::data::json::get_nat_q(j.clone()).view() {
+            ExceptView::Ok { a0 } => a0.to_u64(),
+            _ => None,
+        }
+    }
+    /// `j.getNat?`'s result itself.
+    pub(super) fn get_nat_full(j: &Json) -> Result<Nat, LString> {
+        match crate::data::json::get_nat_q(j.clone()).view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+    /// `toString j` (`Json.pretty` at width 80).
+    pub(super) fn show(j: &Json) -> String {
+        crate::data::json::pretty(j.clone(), &Nat::small(80))
+            .as_str()
+            .to_string()
+    }
+    /// The constructor whose number `j.getNat?` is (`values[i]` for constructor `i`).
+    pub(super) fn of_nat(j: &Json, values: &[u64]) -> Option<usize> {
+        let n = get_nat(j)?;
+        values.iter().position(|&v| v == n)
+    }
+    /// The natural number a JSON literal pattern `| (k : Nat) =>` matches: `Json.num ⟨k, 0⟩`, `k ≥ 0`.
+    pub(super) fn json_nat_lit(j: &Json) -> Option<u64> {
+        match j.view() {
+            JsonView::Num { n } if n.exponent().is_zero() => {
+                n.mantissa().to_i64().filter(|&m| m >= 0).map(|m| m as u64)
+            }
+            _ => None,
+        }
+    }
+}
+use hand_json::*;
+
+/// `Lean.Lsp.instFromJsonDiagnosticSeverity._lam_0`: `1` to `4`.
+pub fn from_json_diagnostic_severity(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match of_nat(&j, &[1, 2, 3, 4]) {
+        Some(k) => ok_idx(k),
+        None => err(format!("unknown DiagnosticSeverity '{}'", show(&j))),
+    }
+}
+/// `Lean.Lsp.instToJsonDiagnosticSeverity._lam_0`.
+pub fn to_json_diagnostic_severity(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instFromJsonDiagnosticTag._lam_0`: `1`, `2`.
+pub fn from_json_diagnostic_tag(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match of_nat(&j, &[1, 2]) {
+        Some(k) => ok_idx(k),
+        None => err("unknown DiagnosticTag".to_string()),
+    }
+}
+/// `Lean.Lsp.instToJsonDiagnosticTag._lam_0`.
+pub fn to_json_diagnostic_tag(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instFromJsonLeanDiagnosticTag._lam_0`: `1`, `2`.
+pub fn from_json_lean_diagnostic_tag(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match of_nat(&j, &[1, 2]) {
+        Some(k) => ok_idx(k),
+        None => err("unknown LeanDiagnosticTag".to_string()),
+    }
+}
+/// `Lean.Lsp.instToJsonLeanDiagnosticTag._lam_0`.
+pub fn to_json_lean_diagnostic_tag(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instFromJsonDiagnosticCode._lam_0`: an integer or a string.
+pub fn from_json_diagnostic_code(j: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonNumberApi as _, JsonView};
+    use lean_types::lean::data::lsp::diagnostics::{DiagnosticCode, DiagnosticCodeApi as _};
+    let j = Json::from_obj(j);
+    match j.view() {
+        // `num (i : Int)`: an integer literal, exponent 0.
+        JsonView::Num { n } if n.exponent().is_zero() => {
+            ok(DiagnosticCode::int(n.mantissa().clone()).into_obj())
+        }
+        JsonView::Str { s } => ok(DiagnosticCode::string(s.clone()).into_obj()),
+        _ => err(format!(
+            "expected string or integer diagnostic code, got '{}'",
+            show(&j)
+        )),
+    }
+}
+/// `Lean.Lsp.instToJsonDiagnosticCode._lam_0`.
+pub fn to_json_diagnostic_code(c: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _, JsonNumber, JsonNumberApi as _};
+    use lean_types::lean::data::lsp::diagnostics::{DiagnosticCode, DiagnosticCodeView};
+    match DiagnosticCode::from_obj(c).view() {
+        DiagnosticCodeView::Int { i } => {
+            Json::num(JsonNumber::mk(i.clone(), Nat::small(0))).into_obj()
+        }
+        DiagnosticCodeView::String { s } => Json::str(s.clone()).into_obj(),
+        _ => unreachable!(),
+    }
+}
+/// `Lean.Lsp.instFromJsonTextDocumentSyncKind._lam_0`: `0` to `2`.
+pub fn from_json_text_document_sync_kind(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match of_nat(&j, &[0, 1, 2]) {
+        Some(k) => ok_idx(k),
+        None => err("unknown TextDocumentSyncKind".to_string()),
+    }
+}
+/// `Lean.Lsp.instToJsonTextDocumentSyncKind._lam_0`.
+pub fn to_json_text_document_sync_kind(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64)
+}
+/// `Lean.Lsp.TextDocumentContentChangeEvent.hasToJson._lam_0`: `{range, text}` or `{text}`.
+pub fn to_json_text_document_content_change_event(e: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use lean_types::lean::data::lsp::text_sync::{
+        TextDocumentContentChangeEvent, TextDocumentContentChangeEventView,
+    };
+    let kv = |k: &str, v: Json| lean_types::Prod::<LString, Json>::new(LString::new(k), v);
+    let fields = match TextDocumentContentChangeEvent::from_obj(e).view() {
+        TextDocumentContentChangeEventView::RangeChange { range, text } => {
+            let inst = lean_calls::lean::data::lsp::basic_aux::INST_TO_JSON_RANGE
+                .get()
+                .clone();
+            let r = Json::from_obj(
+                lean_obj::closure::Closure::from_obj(inst.into_obj())
+                    .apply1(range.clone().into_obj()),
+            );
+            vec![kv("range", r), kv("text", Json::str(text.clone()))]
+        }
+        TextDocumentContentChangeEventView::FullChange { text } => {
+            vec![kv("text", Json::str(text.clone()))]
+        }
+        _ => unreachable!(),
+    };
+    crate::data::json::mk_obj(&lean_types::List::from_vec(fields)).into_obj()
+}
+/// `Lean.Lsp.instFromJsonTrace._lam_0`: `"off"`, `"messages"`, `"verbose"`.
+pub fn from_json_trace(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match crate::data::json::get_str_q(j).view() {
+        lean_types::init::prelude::ExceptView::Ok { a0 } => match a0.as_str() {
+            "off" => ok_idx(0),
+            "messages" => ok_idx(1),
+            "verbose" => ok_idx(2),
+            _ => err("unknown trace".to_string()),
+        },
+        _ => err("unknown trace".to_string()),
+    }
+}
+/// `Lean.Lsp.Trace.hasToJson._lam_0`.
+pub fn to_json_trace(a: u8) -> lean_obj::Obj {
+    json_str(["off", "messages", "verbose"][a as usize])
+}
+/// `Lean.Lsp.instFromJsonInitializedParams._lam_0`: `InitializedParams.mk` whatever the JSON.
+pub fn from_json_initialized_params(_j: &lean_obj::Obj) -> lean_obj::Obj {
+    ok_idx(0)
+}
+/// `Lean.Lsp.instToJsonInitializedParams._lam_0`: `null`.
+pub fn to_json_initialized_params(_p: lean_obj::Obj) -> lean_obj::Obj {
+    lean_types::lean::data::json::basic::Json::null().into_obj()
+}
+/// `Lean.Lsp.instFromJsonCodeActionTriggerKind._lam_0`: `1`, `2`.
+pub fn from_json_code_action_trigger_kind(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match get_nat_full(&j) {
+        Err(e) => lean_types::init::prelude::Except::<LString, lean_obj::Obj>::error(e).into_obj(),
+        Ok(n) => match n.to_u64() {
+            Some(1) => ok_idx(0),
+            Some(2) => ok_idx(1),
+            _ => err(format!("Unexpected CodeActionTriggerKind {}", n)),
+        },
+    }
+}
+/// `Lean.Lsp.instToJsonCodeActionTriggerKind._lam_0`.
+pub fn to_json_code_action_trigger_kind(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instFromJsonLeanFileProgressKind._lam_0`: `1`, `2`.
+pub fn from_json_lean_file_progress_kind(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match of_nat(&j, &[1, 2]) {
+        Some(k) => ok_idx(k),
+        None => err(format!("unknown LeanFileProgressKind '{}'", show(&j))),
+    }
+}
+/// `Lean.Lsp.instToJsonLeanFileProgressKind._lam_0`.
+pub fn to_json_lean_file_progress_kind(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instFromJsonWaitForDiagnostics._lam_0`: `WaitForDiagnostics.mk` whatever the JSON.
+pub fn from_json_wait_for_diagnostics(_j: &lean_obj::Obj) -> lean_obj::Obj {
+    ok_idx(0)
+}
+/// `Lean.Lsp.instToJsonWaitForDiagnostics._lam_0`: `{}`.
+pub fn to_json_wait_for_diagnostics(_w: lean_obj::Obj) -> lean_obj::Obj {
+    crate::data::json::mk_obj(&lean_types::List::nil()).into_obj()
+}
+/// `Lean.Lsp.instFromJsonMessageType._lam_0`: `1` to `4`.
+pub fn from_json_message_type(j: &lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j.clone());
+    match json_nat_lit(&j) {
+        Some(k @ 1..=4) => ok_idx((k - 1) as usize),
+        _ => err("Unknown MessageType ID".to_string()),
+    }
+}
+/// `Lean.Lsp.instToJsonMessageType._lam_0`.
+pub fn to_json_message_type(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instFromJsonFileChangeType._lam_0`: `1` to `3`.
+pub fn from_json_file_change_type(j: lean_obj::Obj) -> lean_obj::Obj {
+    let j = lean_types::lean::data::json::basic::Json::from_obj(j);
+    match get_nat_full(&j) {
+        Err(e) => lean_types::init::prelude::Except::<LString, lean_obj::Obj>::error(e).into_obj(),
+        Ok(n) => match n.to_u64() {
+            Some(k @ 1..=3) => ok_idx((k - 1) as usize),
+            _ => err(format!("expected 1, 2, or 3, got {}", show(&j))),
+        },
+    }
+}
+/// `Lean.Lsp.instToJsonFileChangeType._lam_0`: `toJson 1` to `toJson 3`.
+pub fn to_json_file_change_type(a: u8) -> lean_obj::Obj {
+    json_nat(a as u64 + 1)
+}
+/// `Lean.Lsp.instToStringPosition._lam_0`: `(line, character)`.
+pub fn to_string_position(p: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi as _};
+    let p = Position::from_obj(p);
+    LString::new(&format!("({}, {})", p.line(), p.character())).into_obj()
 }
