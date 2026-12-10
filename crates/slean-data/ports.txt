@@ -1554,3 +1554,9 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCas
 # pending (batch off until the landing gate): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.contentItemFn = data::html_syntax::content_item_fn
 # pending (batch off until the landing gate): Lean.Html.Syntax.TextCommentsView.getText = data::html_syntax::get_text
 # pending (batch off until the landing gate): Lean.Html.Syntax.TextCommentsView.getSyntax = data::html_syntax::get_syntax
+# pending (batch off until the landing gate): Lean.Html.Syntax.Element.checkNamesMatch = data::html_elab::check_names_match
+# pending (batch off until the landing gate): Lean.Html.Syntax.Element.checkNoVoidChildren = data::html_elab::check_no_void_children
+# pending (batch off until the landing gate): _private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabAttrVal = data::html_elab::elab_attr_val
+# pending (batch off until the landing gate): _private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabAttr = data::html_elab::elab_attr
+# pending (batch off until the landing gate): _private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabAttrs = data::html_elab::elab_attrs
+# pending (batch off until the landing gate): _private.Lean.Data.Html.Elab.0.Lean.Elab.Html.elabContent = data::html_elab::elab_content
