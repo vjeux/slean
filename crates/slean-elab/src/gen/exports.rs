@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4c057d8c1f212995
+//! ports.txt fingerprint: a30ebfbed2667ba7
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5061,6 +5061,30 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabModuleDoc" = crate::builtin_command::elab_module_doc {
         fn l_Lean_Elab_Command_elabModuleDoc(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabModuleDoc___boxed;
+    }
+    port "Lean.Elab.Command.elabSection" = crate::builtin_command::elab_section {
+        fn l_Lean_Elab_Command_elabSection(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabSection___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwMissingName" = crate::builtin_command::throw_missing_name {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwMissingName(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwMissingName___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.mkSingleScopeReplacementHint?" = crate::builtin_command::mk_single_scope_replacement_hint_q {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_mkSingleScopeReplacementHint_x3f(x0: lean_types::List<lean_types::lean::elab::command::scope::Scope>, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_mkSingleScopeReplacementHint_x3f___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwTooManyScopeComponents" = crate::builtin_command::throw_too_many_scope_components {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwTooManyScopeComponents(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::elab::command::scope::Scope>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwTooManyScopeComponents___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwScopeNameMismatch" = crate::builtin_command::throw_scope_name_mismatch {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwScopeNameMismatch(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::elab::command::scope::Scope>, x2: &lean_obj::Nat, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwScopeNameMismatch___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwUnnecessaryScopeName" = crate::builtin_command::throw_unnecessary_scope_name {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwUnnecessaryScopeName(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwUnnecessaryScopeName___boxed;
     }
 }
 

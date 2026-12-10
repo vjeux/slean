@@ -368,17 +368,13 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let info = CompletionInfo::end_section(stx.clone(), LOption::none(), false, headers());
             lean_calls::lean::elab::builtin_command::add_completion_info_at_elab_end(m, info)?;
             if let Some(name) = innermost_scope_name_q(scopes.clone()).get().cloned() {
-                lean_calls::lean::elab::builtin_command::throw_missing_name(m, name)?;
+                throw_missing_name(m, name)?;
                 return Ok(());
             }
         }
         Some(header) => {
             if end_size >= Nat::from_u64(num_scopes as u64) {
-                lean_calls::lean::elab::builtin_command::throw_too_many_scope_components(
-                    m,
-                    header,
-                    scopes.clone(),
-                )?;
+                throw_too_many_scope_components(m, header, scopes.clone())?;
                 return Ok(());
             }
             let info = CompletionInfo::end_section(
@@ -391,16 +387,9 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             let scopes_name = name_of_scopes(scopes.clone(), &end_size);
             if !lean_calls::init::prelude::name_beq(&scopes_name, &header) {
                 if lean_calls::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
-                    lean_calls::lean::elab::builtin_command::throw_unnecessary_scope_name(
-                        m, header,
-                    )?;
+                    throw_unnecessary_scope_name(m, header)?;
                 } else {
-                    lean_calls::lean::elab::builtin_command::throw_scope_name_mismatch(
-                        m,
-                        header,
-                        scopes.clone(),
-                        &end_size,
-                    )?;
+                    throw_scope_name_mismatch(m, header, scopes.clone(), &end_size)?;
                 }
                 return Ok(());
             }
@@ -770,4 +759,341 @@ pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             )
         }
     }
+}
+
+static END: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "end"]));
+static COMMAND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["command"]));
+
+fn sm(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+fn compose(
+    a: lean_types::lean::message::MessageData,
+    b: lean_types::lean::message::MessageData,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::MessageDataApi as _;
+    lean_types::lean::message::MessageData::compose(a, b)
+}
+
+/// `(end $(mkIdent name))`, or `(end)` without a name, at the current reference.
+fn end_quote(m: &mut CommandM<'_>, name: Option<&Name>) -> CommandResult<Syntax> {
+    use lean_types::init::prelude::SyntaxApi as _;
+    let r = crate::command::get_ref(m)?;
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
+    let atom = Syntax::atom(info.clone(), LString::new("end"));
+    let opt = match name {
+        Some(n) => lean_calls::init::prelude::node2(
+            info.clone(),
+            NULL.get().clone(),
+            Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj()),
+            empty,
+        ),
+        None => empty,
+    };
+    Ok(lean_calls::init::prelude::node2(
+        info,
+        END.get().clone(),
+        atom,
+        opt,
+    ))
+}
+
+/// The hint suggestion a command syntax coerces to (`Hint.Suggestion` of a `TSyntax `command`).
+fn command_suggestion(stx: Syntax) -> lean_types::lean::meta::hint::Suggestion {
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TrySuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let text = SuggestionText::tsyntax(COMMAND.get().clone(), TSyntax::from_obj(stx.into_obj()));
+    let s = TrySuggestion::mk(
+        text,
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+        LOption::none(),
+    );
+    Suggestion::mk(s, LOption::none(), LOption::none(), DiffGranularity::Auto)
+}
+
+/// `liftCoreM <| MessageData.hint msg suggestions (codeActionPrefix? := some prefix)`.
+fn lift_hint(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+    suggestions: Vec<lean_types::lean::meta::hint::Suggestion>,
+    prefix: &str,
+) -> CommandResult<lean_types::lean::message::MessageData> {
+    use lean_obj::Value as _;
+    let suggestions = lean_obj::LArray::from_vec(suggestions);
+    let prefix = LString::new(prefix);
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        0,
+        move |m, _| {
+            lean_calls::lean::meta::hint::hint(
+                m,
+                msg.clone(),
+                &suggestions,
+                LOption::none(),
+                LOption::some(prefix.clone()),
+                false,
+            )
+            .map(|d| d.into_obj())
+            .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::lift_core_m::<lean_types::lean::message::MessageData>(
+        m,
+        k.into_obj(),
+    )
+}
+
+/// `throwError msg` in `CommandElabM`.
+fn throw_msg<T>(
+    m: &mut CommandM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<T> {
+    lean_calls::lean::elab::command::command_throw_error(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `throwMissingName name`: `end` without the current scope's name, with the hint adding it.
+pub fn throw_missing_name(m: &mut CommandM<'_>, name: Name) -> CommandResult<()> {
+    let stx = end_quote(m, Some(&name))?;
+    let hint_msg = compose(
+        compose(
+            sm("To end the current scope `"),
+            lean_calls::lean::message::of_name(name.clone()),
+        ),
+        sm("`, specify its name:"),
+    );
+    let hint = lift_hint(
+        m,
+        hint_msg,
+        vec![command_suggestion(stx)],
+        "Add scope name: ",
+    )?;
+    let msg = compose(
+        compose(
+            compose(
+                sm("Missing name after `end`: Expected the current scope name `"),
+                lean_calls::lean::message::of_name(name),
+            ),
+            sm("`"),
+        ),
+        hint,
+    );
+    throw_msg(m, msg)
+}
+
+/// `(end $(mkIdent name))` / `(end)` at reference `r`.
+fn end_quote_at(r: &Syntax, name: Option<&Name>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi as _;
+    let info = lean_calls::init::prelude::from_ref(r, false);
+    let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
+    let atom = Syntax::atom(info.clone(), LString::new("end"));
+    let opt = match name {
+        Some(n) => lean_calls::init::prelude::node2(
+            info.clone(),
+            NULL.get().clone(),
+            Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj()),
+            empty,
+        ),
+        None => empty,
+    };
+    lean_calls::init::prelude::node2(info, END.get().clone(), atom, opt)
+}
+
+/// `MessageData.hint msg suggestions (codeActionPrefix? := some prefix)` in `CoreM`.
+fn core_hint(
+    m: &mut lean_types::monad::CoreM<'_>,
+    msg: lean_types::lean::message::MessageData,
+    suggestions: Vec<lean_types::lean::meta::hint::Suggestion>,
+    prefix: &str,
+) -> CommandResult<lean_types::lean::message::MessageData> {
+    lean_calls::lean::meta::hint::hint(
+        m,
+        msg,
+        &lean_obj::LArray::from_vec(suggestions),
+        LOption::none(),
+        LOption::some(LString::new(prefix)),
+        false,
+    )
+}
+
+/// `liftCoreM x` with a Rust body.
+fn lift_core_r<T: lean_obj::Value + 'static>(
+    m: &mut CommandM<'_>,
+    f: impl Fn(&mut lean_types::monad::CoreM<'_>) -> CommandResult<T> + 'static,
+) -> CommandResult<T> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(
+        0,
+        move |m, _| f(m).map(|d| d.into_obj()).map_err(|e| e.into_obj()),
+    );
+    lean_calls::lean::elab::command::lift_core_m::<T>(m, k.into_obj())
+}
+
+/// `mkSingleScopeReplacementHint? scopes`: with one active scope, the hint replacing the name
+/// after `end` by that scope's name.
+pub fn mk_single_scope_replacement_hint_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    scopes: List<Scope>,
+) -> CommandResult<LOption<lean_types::lean::message::MessageData>> {
+    use lean_types::lean::core_m::ContextApi as _;
+    if scopes.iter().count() != 2 {
+        return Ok(LOption::none());
+    }
+    let len = Nat::from_u64(scopes.iter().count() as u64);
+    let name = name_of_scopes(scopes, &len);
+    let r = m.ctx().r#ref().clone();
+    let stx = end_quote_at(&r, Some(&name));
+    let msg = compose(
+        compose(
+            sm("Use current scope name `"),
+            lean_calls::lean::message::of_name(name),
+        ),
+        sm("`:"),
+    );
+    Ok(LOption::some(core_hint(
+        m,
+        msg,
+        vec![command_suggestion(stx)],
+        "Replace scope name: ",
+    )?))
+}
+
+/// `throwTooManyScopeComponents header scopes`.
+pub fn throw_too_many_scope_components(
+    m: &mut CommandM<'_>,
+    header: Name,
+    scopes: List<Scope>,
+) -> CommandResult<()> {
+    let sc = scopes.clone();
+    let hint = lift_core_r(m, move |m| {
+        if let Some(hint) = mk_single_scope_replacement_hint_q(m, sc.clone())?.get() {
+            return Ok(hint.clone());
+        }
+        let len = Nat::from_u64(sc.iter().count() as u64);
+        let scopes_name = name_of_scopes(sc.clone(), &len);
+        Ok(lean_calls::lean::message::hint_prime(compose(
+            compose(
+                sm("The name after `end` must be `"),
+                lean_calls::lean::message::of_name(scopes_name),
+            ),
+            sm("` or some suffix thereof"),
+        )))
+    })?;
+    let msg = compose(
+        compose(
+            compose(
+                sm("Invalid name after `end`: `"),
+                lean_calls::lean::message::of_name(header),
+            ),
+            sm("` contains too many components"),
+        ),
+        hint,
+    );
+    throw_msg(m, msg)
+}
+
+/// `throwScopeNameMismatch header scopes endSize`.
+pub fn throw_scope_name_mismatch(
+    m: &mut CommandM<'_>,
+    header: Name,
+    scopes: List<Scope>,
+    end_size: &Nat,
+) -> CommandResult<()> {
+    let corresponding = name_of_scopes(scopes.clone(), end_size);
+    let len = Nat::from_u64(scopes.iter().count() as u64);
+    let all_scopes = name_of_scopes(scopes.clone(), &len);
+    let (sc, h, c, a) = (
+        scopes.clone(),
+        header.clone(),
+        corresponding.clone(),
+        all_scopes.clone(),
+    );
+    let help = lift_core_r(m, move |m| {
+        use lean_types::lean::core_m::ContextApi as _;
+        if let Some(hint) = mk_single_scope_replacement_hint_q(m, sc.clone())?.get() {
+            return Ok(hint.clone());
+        }
+        if let Some(suffix) = find_suffix_with_prefix(a.clone(), h.clone()).get().cloned() {
+            let hint_msg = compose(
+                compose(
+                    compose(
+                        compose(
+                            sm("If you meant to end the outer scope(s) `"),
+                            lean_calls::lean::message::of_name(h.clone()),
+                        ),
+                        sm("`, you must end all the intervening scopes `"),
+                    ),
+                    lean_calls::lean::message::of_name(suffix.clone()),
+                ),
+                sm("`:"),
+            );
+            let r = m.ctx().r#ref().clone();
+            let stx = end_quote_at(&r, Some(&suffix));
+            return core_hint(
+                m,
+                hint_msg,
+                vec![command_suggestion(stx)],
+                "Add intervening scopes: ",
+            );
+        }
+        if c != a {
+            return Ok(lean_calls::lean::message::note(compose(
+                compose(
+                    sm("The current scopes are `"),
+                    lean_calls::lean::message::of_name(a.clone()),
+                ),
+                sm("`"),
+            )));
+        }
+        Ok(lean_calls::lean::message::NIL.get().clone())
+    })?;
+    let msg = compose(
+        compose(
+            compose(
+                compose(
+                    compose(
+                        sm("Invalid name after `end`: Expected `"),
+                        lean_calls::lean::message::of_name(corresponding),
+                    ),
+                    sm("`, but found `"),
+                ),
+                lean_calls::lean::message::of_name(header),
+            ),
+            sm("`"),
+        ),
+        help,
+    );
+    throw_msg(m, msg)
+}
+
+/// `throwUnnecessaryScopeName header`.
+pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> CommandResult<()> {
+    let hint_msg = compose(
+        compose(
+            sm("Delete the name `"),
+            lean_calls::lean::message::of_name(header.clone()),
+        ),
+        sm(
+            "` to end the current unnamed scope; outer named scopes can then be closed using additional `end` command(s):",
+        ),
+    );
+    let stx = end_quote(m, None)?;
+    let hint = lift_hint(m, hint_msg, vec![command_suggestion(stx)], "Delete name: ")?;
+    let msg = compose(
+        compose(
+            compose(
+                sm("Unexpected name `"),
+                lean_calls::lean::message::of_name(header),
+            ),
+            sm("` after `end`: The current section is unnamed"),
+        ),
+        hint,
+    );
+    throw_msg(m, msg)
 }

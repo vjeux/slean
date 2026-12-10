@@ -716,3 +716,8 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplici
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.isSuitableLocalIdent = struct_inst::expand_non_atomic_explicit_sources_is_suitable_local_ident
 # pending (builtin-command batch): Lean.Elab.Command.elabModuleDoc = builtin_command::elab_module_doc
 # pending (builtin-command batch): Lean.Elab.Command.elabSection = builtin_command::elab_section
+# pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwMissingName = builtin_command::throw_missing_name
+# pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.mkSingleScopeReplacementHint? = builtin_command::mk_single_scope_replacement_hint_q
+# pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwTooManyScopeComponents = builtin_command::throw_too_many_scope_components
+# pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwScopeNameMismatch = builtin_command::throw_scope_name_mismatch
+# pending (builtin-command batch): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwUnnecessaryScopeName = builtin_command::throw_unnecessary_scope_name
