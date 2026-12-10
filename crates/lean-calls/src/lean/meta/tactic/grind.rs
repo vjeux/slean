@@ -10,6 +10,7 @@ pub mod core;
 pub mod ctor;
 pub mod diseq;
 pub mod e_match;
+pub mod e_match_diagnostics;
 pub mod e_match_theorem;
 pub mod extension;
 pub mod homo;
