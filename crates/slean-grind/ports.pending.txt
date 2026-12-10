@@ -83,3 +83,4 @@ Lean.Meta.Grind.isLegacyNormalizer = simp::is_legacy_normalizer
 Lean.Meta.Grind.NormalizePattern.PatternArgKind.isSupport = normalize_pattern::pattern_arg_kind_is_support
 Lean.Meta.Grind.Methods.toMethodsRef = solver_ext::methods_to_methods_ref
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.modifyStateImpl = solver_ext::entry_solver_extension_modify_state
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.SolverExtension.getStateCoreImpl = solver_ext::entry_solver_extension_get_state_core

@@ -435,7 +435,10 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
     }
 }
 
-/// `getCutsatAssignment?`'s C entry signature (`IO`).
-pub fn entry_get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
-    get_cutsat_assignment_q(goal, node)
+/// `getCutsatAssignment?`'s C entry signature (`IO`; it does not fail).
+pub fn entry_get_cutsat_assignment_q(
+    goal: &Goal,
+    node: &ENode,
+) -> Result<LOption<Rat>, lean_types::init::system::io_error::Error> {
+    Ok(get_cutsat_assignment_q(goal, node).unwrap_or_else(|_| LOption::none()))
 }

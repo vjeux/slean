@@ -280,3 +280,25 @@ pub fn entry_solver_extension_modify_state(
 pub fn methods_to_methods_ref(m: lean_obj::Obj) -> lean_obj::Obj {
     m
 }
+
+/// `SolverExtension.getStateCoreImpl ext goal` (`IO`): `goal.sstates[ext.id]!` (out of range,
+/// Lean's panic and the default state).
+pub fn entry_solver_extension_get_state_core(
+    ext: &SolverExtension<lean_obj::Obj>,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
+    match ext
+        .id()
+        .to_small()
+        .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
+    {
+        Some(s) => Ok(s),
+        None => {
+            let _ = crate::handles::panic_m::<()>(
+                "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
+            );
+            Ok(lean_obj::Obj::boxed(0))
+        }
+    }
+}
