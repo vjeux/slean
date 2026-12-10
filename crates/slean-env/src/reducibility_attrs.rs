@@ -208,9 +208,10 @@ pub fn is_instance_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) ->
     status_is(monad, menv, n, ReducibilityStatus::InstanceReducible)
 }
 fn set_status(menv: &MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
-    let f = Closure::from_fn(1, move |mut args| {
+    // The name is the closure's capture (spec 003 FR13).
+    let f = Closure::from_fn_with(vec![n.into_obj()], 1, move |caps, mut args| {
         let env = LeanEnvironment::from_obj(args.remove(0));
-        set_status_global(env, n.clone(), s).into_obj()
+        set_status_global(env, Name::cast_ref(&caps[0]).clone(), s).into_obj()
     });
     Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
 }

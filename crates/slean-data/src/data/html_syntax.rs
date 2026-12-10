@@ -326,11 +326,12 @@ pub fn decode_character_references_go(
     while i < st.len() {
         let c = raw_get(st, i);
         if c == '&' {
-            let r0 = Syntax::from_obj(r.clone().into_obj());
-            let ref_at = Closure::from_fn(2, move |mut args| {
+            // The syntax is the closure's capture (spec 003 FR13).
+            let ref_at = Closure::from_fn_with(vec![r.clone().into_obj()], 2, |caps, mut args| {
+                let r0 = Syntax::cast_ref(&caps[0]);
                 let e = PosRaw::from_obj(args.pop().expect("the end"));
                 let b = PosRaw::from_obj(args.pop().expect("the start"));
-                subsyntax_node_atom(&r0, &pos(idx(&b) + 1), &pos(idx(&e) + 1)).into_obj()
+                subsyntax_node_atom(r0, &pos(idx(&b) + 1), &pos(idx(&e) + 1)).into_obj()
             });
             let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
             out.push_str(p.fst().as_str());
@@ -499,12 +500,14 @@ pub fn push_go(
         } else {
             acc = flush_ws(acc);
             if c == '&' {
-                let t0 = Syntax::from_obj(t.clone().into_obj());
-                let ref_at = Closure::from_fn(2, move |mut args| {
-                    let e = PosRaw::from_obj(args.pop().expect("the end"));
-                    let b = PosRaw::from_obj(args.pop().expect("the start"));
-                    subsyntax_node_atom(&t0, &b, &e).into_obj()
-                });
+                // The syntax is the closure's capture (spec 003 FR13).
+                let ref_at =
+                    Closure::from_fn_with(vec![t.clone().into_obj()], 2, |caps, mut args| {
+                        let t0 = Syntax::cast_ref(&caps[0]);
+                        let e = PosRaw::from_obj(args.pop().expect("the end"));
+                        let b = PosRaw::from_obj(args.pop().expect("the start"));
+                        subsyntax_node_atom(t0, &b, &e).into_obj()
+                    });
                 let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
                 let out = LString::new(&format!("{}{}", acc.out().as_str(), p.fst().as_str()));
                 acc = acc.with_out(out);

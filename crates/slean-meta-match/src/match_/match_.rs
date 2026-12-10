@@ -2101,17 +2101,20 @@ pub fn mk_matcher_aux_definition(
                 if !is_splitter {
                     use lean_calls::lean::meta::r#match::r#match as mm;
                     use lean_types::lean::environment::{EnvExtensionApi, WriteLog, WriteLogApi};
-                    let (k, n) = (key.clone(), name.clone());
-                    let f = lean_obj::closure::Closure::from_fn(
+                    // The key and the name are the closure's captures (spec 003 FR13): an
+                    // asynchronous extension may run the update on another thread.
+                    let caps = vec![key.clone().into_obj(), name.clone().into_obj()];
+                    let f = lean_obj::closure::Closure::from_fn_with(
+                        caps,
                         1,
-                        move |mut args: Vec<lean_obj::Obj>| {
+                        |caps, mut args: Vec<lean_obj::Obj>| {
                             let s = MatcherCache::from_obj(args.pop().expect("one argument"));
                             lean_calls::lean::data::persistent_hash_map::insert(
                                 mm::INST_B_EQ_MATCHER_KEY.get().clone(),
                                 mm::INST_HASHABLE_MATCHER_KEY.get().clone(),
                                 s,
-                                k.clone(),
-                                n.clone(),
+                                lean_obj::Value::from_obj(caps[0].clone()),
+                                Name::cast_ref(&caps[1]).clone(),
                             )
                             .into_obj()
                         },

@@ -394,10 +394,20 @@ pub mod generic {
         matcher_name: Name,
         info: MatcherInfo,
     ) -> Obj {
-        let f = lean_obj::closure::Closure::from_fn(1, move |mut a| {
-            let env = Environment::from_obj(a.remove(0));
-            extension_add_matcher_info(env, &matcher_name, info.clone()).into_obj()
-        });
+        // The name and the info are the closure's captures (spec 003 FR13).
+        let f = lean_obj::closure::Closure::from_fn_with(
+            vec![matcher_name.into_obj(), info.into_obj()],
+            1,
+            |caps, mut a| {
+                let env = Environment::from_obj(a.remove(0));
+                extension_add_matcher_info(
+                    env,
+                    Name::cast_ref(&caps[0]),
+                    MatcherInfo::cast_ref(&caps[1]).clone(),
+                )
+                .into_obj()
+            },
+        );
         lean_obj::closure::Closure::cast_ref(inst_env.modify_env()).apply1(f.into_obj())
     }
 }

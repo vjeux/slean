@@ -1045,15 +1045,23 @@ pub mod generic {
         names: LArray<Name>,
         k: Obj,
     ) -> Obj {
-        // `f : ∀ {α}, MetaM α → MetaM α` (its type argument erased).
-        let f = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, move |m, mut args| {
-            let x: Closure = Value::from_obj(args.remove(1));
-            with_user_names_impl(m, &vec_of_array(&fvars), &vec_of_array(&names), |m| {
-                x.call(m, Vec::new())
-                    .map_err(lean_types::lean::exception::Exception::from_obj)
-            })
-            .map_err(Value::into_obj)
-        });
+        // `f : ∀ {α}, MetaM α → MetaM α` (its type argument erased), over the free variables and
+        // the names as its captures (spec 003 FR13).
+        let caps = vec![fvars.into_obj(), names.into_obj()];
+        let f = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            caps,
+            2,
+            |m, caps, mut args| {
+                let x: Closure = Value::from_obj(args.remove(1));
+                let fvars = LArray::<Expr>::cast_ref(&caps[0]);
+                let names = LArray::<Name>::cast_ref(&caps[1]);
+                with_user_names_impl(m, &vec_of_array(fvars), &vec_of_array(names), |m| {
+                    x.call(m, Vec::new())
+                        .map_err(lean_types::lean::exception::Exception::from_obj)
+                })
+                .map_err(Value::into_obj)
+            },
+        );
         lean_calls::lean::meta::basic::map_meta_m(inst_control, inst_monad, f.into_obj(), k)
     }
 }

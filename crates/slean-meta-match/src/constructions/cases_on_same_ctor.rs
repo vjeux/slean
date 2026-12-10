@@ -272,25 +272,33 @@ fn occurs_or_in_type(
     t: &Expr,
 ) -> bool {
     use lean_obj::Value;
-    let e2 = e.clone();
-    let lctx = lctx.clone();
-    let p = lean_obj::closure::Closure::from_fn(1, move |mut args: Vec<lean_obj::Obj>| {
-        let s = Expr::from_obj(args.pop().expect("one argument"));
-        let r = match s.view() {
-            ExprView::Fvar { fvar_id } => {
-                match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
-                    Some(decl) => {
-                        use slean_meta::basic::LocalDeclExt;
-                        s == e2
-                            || lean_calls::lean::util::find_expr::occurs(e2.clone(), decl.type_())
+    // The expression and the local context are the closure's captures (spec 003 FR13).
+    let caps = vec![e.clone().into_obj(), lctx.clone().into_obj()];
+    let p =
+        lean_obj::closure::Closure::from_fn_with(caps, 1, |caps, mut args: Vec<lean_obj::Obj>| {
+            let e2 = Expr::cast_ref(&caps[0]);
+            let lctx = lean_types::lean::local_context::LocalContext::cast_ref(&caps[1]);
+            let s = Expr::from_obj(args.pop().expect("one argument"));
+            let r = match s.view() {
+                ExprView::Fvar { fvar_id } => {
+                    match lean_calls::lean::local_context::find_q(lctx.clone(), fvar_id.clone())
+                        .get()
+                    {
+                        Some(decl) => {
+                            use slean_meta::basic::LocalDeclExt;
+                            s == *e2
+                                || lean_calls::lean::util::find_expr::occurs(
+                                    e2.clone(),
+                                    decl.type_(),
+                                )
+                        }
+                        None => s == *e2,
                     }
-                    None => s == e2,
                 }
-            }
-            _ => s == e2,
-        };
-        lean_obj::Obj::boxed(r as usize)
-    });
+                _ => s == *e2,
+            };
+            lean_obj::Obj::boxed(r as usize)
+        });
     lean_calls::lean::util::find_expr::find_q(&p.into_obj(), t)
         .get()
         .is_some()

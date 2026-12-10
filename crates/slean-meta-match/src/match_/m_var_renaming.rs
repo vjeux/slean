@@ -63,11 +63,12 @@ pub fn apply(s: &MVarRenaming, e: &Expr) -> Expr {
     if is_empty(s) {
         return e.clone();
     }
-    let s = s.clone();
-    let f = Closure::from_fn(1, move |mut args: Vec<Obj>| {
+    // The renaming is the closure's capture (spec 003 FR13).
+    let f = Closure::from_fn_with(vec![s.clone().into_obj()], 1, |caps, mut args: Vec<Obj>| {
+        let s = MVarRenaming::cast_ref(&caps[0]);
         let e = Expr::from_obj(args.pop().expect("one argument"));
         let r: Option<Expr> = match e.view() {
-            ExprView::Mvar { mvar_id } => match find_q(&s, mvar_id) {
+            ExprView::Mvar { mvar_id } => match find_q(s, mvar_id) {
                 None => Some(e.clone()),
                 Some(new_mvar_id) => Some(mk_mvar(&new_mvar_id)),
             },

@@ -560,7 +560,13 @@ pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<
 /// The body of the async `wait_for_*cancel_once*` tasks in `TermElabM`: waits for `cancel_tk`
 /// (or the context's token, when `None`), then eprints "cancelled!" and resolves `prom`.
 fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closure {
-    Closure::from_monadic_fn::<TermFamily>(1, move |m, _| {
+    // The promise and the token are the closure's captures (spec 003 FR13): the body runs in a
+    // snapshot task, on another thread.
+    let caps = vec![prom.into_obj(), LOption::from_option(cancel_tk).into_obj()];
+    Closure::from_monadic_fn_with::<TermFamily>(caps, 1, |m, caps, _| {
+        let prom = Promise::<Obj>::cast_ref(&caps[0]);
+        let cancel_tk: Option<CancelToken> =
+            LOption::<CancelToken>::cast_ref(&caps[1]).get().cloned();
         let r: TResult<()> = (|| {
             let tk = match &cancel_tk {
                 Some(tk) => tk.clone(),
@@ -582,7 +588,7 @@ fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closu
             wait_until_set(|| tk.clone());
             eprintln_term(m, "cancelled!")?;
             log_meta(m.inner_mut(), "cancelled (should never be visible)")?;
-            let _ = pr::resolve(Obj::boxed(0), &prom);
+            let _ = pr::resolve(Obj::boxed(0), prom);
             lean_calls::lean::core_m::check_interrupted(m.inner_mut().inner_mut())?;
             Ok(())
         })();
@@ -661,9 +667,15 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
             let Some(cancel_tk) = core.ctx().to_cold().cancel_tk_q().get().cloned() else {
                 return unreachable_at(ELAB, 209, 44);
             };
-            let tk2 = cancel_tk.clone();
-            let task_body =
-                Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |core, _| {
+            // The token and the promise are the task body's captures (spec 003 FR13): it runs on
+            // another thread.
+            let caps = vec![cancel_tk.clone().into_obj(), prom.clone().into_obj()];
+            let task_body = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+                caps,
+                1,
+                |core, caps, _| {
+                    let tk2 = CancelToken::cast_ref(&caps[0]);
+                    let prom = Promise::<Obj>::cast_ref(&caps[1]);
                     let r: TResult<()> = (|| {
                         wait_until_set(|| tk2.clone());
                         let clo = Closure::from_fn(1, |_| {
@@ -681,12 +693,13 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
                         });
                         lean_calls::lean::core_m::lift_io_core::<Obj>(core, clo.into_obj())?;
                         log_info_core(core, "cancelled (should never be visible)")?;
-                        let _ = pr::resolve(Obj::boxed(0), &prom);
+                        let _ = pr::resolve(Obj::boxed(0), prom);
                         lean_calls::lean::core_m::check_interrupted(core)?;
                         Ok(())
                     })();
                     r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
-                });
+                },
+            );
             let act = lean_calls::lean::core_m::wrap_async_as_snapshot(
                 core,
                 task_body.into_obj(),

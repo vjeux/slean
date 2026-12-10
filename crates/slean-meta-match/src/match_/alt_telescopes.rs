@@ -51,11 +51,12 @@ pub fn with_replace_fvar_id<T>(
 
 /// `forallAltVarsTelescope.isNamedPatternProof type h`.
 fn is_named_pattern_proof(ty: &Expr, h: &Expr) -> bool {
-    let h = h.clone();
-    let p = Closure::from_fn(1, move |mut args: Vec<Obj>| {
+    // `h` is the closure's capture (spec 003 FR13).
+    let p = Closure::from_fn_with(vec![h.clone().into_obj()], 1, |caps, mut args: Vec<Obj>| {
+        let h = Expr::cast_ref(&caps[0]);
         let e = Expr::from_obj(args.pop().expect("one argument"));
         let r = match is_named_pattern_q(&e) {
-            Some(e) => app_arg(&e) == h,
+            Some(e) => app_arg(&e) == *h,
             None => false,
         };
         Obj::boxed(r as usize)
