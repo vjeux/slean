@@ -35,14 +35,40 @@ fn lift_io<T>(
     })
 }
 
-fn fclo(f: impl Fn(&mut FormatterM<'_>) -> Res<Obj> + 'static) -> Obj {
-    Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| f(m).map_err(Value::into_obj))
-        .into_obj()
+// Closures here are stored (the attributes cache the interpreted formatters), so every Lean value
+// they use is a capture: the Lean closure's own fixed arguments (`from_monadic_fn_with`), which
+// `mark_mt`/`mark_persistent` reach (spec 003 FR13).
+
+fn fclo(
+    caps: Vec<Obj>,
+    f: impl Fn(&mut FormatterM<'_>, &[Obj]) -> Res<Obj> + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_monadic_fn_with::<FormatterFamily>(caps, 0, move |m, c, _| {
+        f(m, c).map_err(Value::into_obj)
+    })
+    .into_obj()
 }
 
-fn pclo(f: impl Fn(&mut ParenthesizerM<'_>) -> Res<Obj> + 'static) -> Obj {
-    Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| f(m).map_err(Value::into_obj))
-        .into_obj()
+fn pclo(
+    caps: Vec<Obj>,
+    f: impl Fn(&mut ParenthesizerM<'_>, &[Obj]) -> Res<Obj> + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_monadic_fn_with::<ParenthesizerFamily>(caps, 0, move |m, c, _| {
+        f(m, c).map_err(Value::into_obj)
+    })
+    .into_obj()
+}
+
+fn nm(o: &Obj) -> Name {
+    Name::from_obj(o.clone())
+}
+
+fn st(o: &Obj) -> lean_obj::LString {
+    lean_obj::LString::from_obj(o.clone())
+}
+
+fn nat(o: &Obj) -> lean_obj::Nat {
+    lean_obj::Nat::from_obj(o.clone())
 }
 
 /// `Formatter.interpretParserDescr d`.
@@ -70,17 +96,23 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             Closure::from_obj(f).apply(vec![a, b])
         }
         ParserDescrView::Node { kind, p, .. } => {
-            let (k, p) = (kind.clone(), formatter_interpret_parser_descr(m, p)?);
-            fclo(move |m| fm::node_formatter(m, k.clone(), p.clone()))
+            let p = formatter_interpret_parser_descr(m, p)?;
+            fclo(vec![kind.clone().into_obj(), p], |m, c| {
+                fm::node_formatter(m, nm(&c[0]), c[1].clone())
+            })
         }
         ParserDescrView::NodeWithAntiquot { name, kind, p } => {
-            let (n, k) = (name.clone(), kind.clone());
             let p = formatter_interpret_parser_descr(m, p)?;
-            let (n2, k2, k3) = (n.clone(), k.clone(), k.clone());
-            let anti =
-                fclo(move |m| ex::mk_antiquot_formatter(m, n2.clone(), k2.clone(), true, false));
-            let node = fclo(move |m| fm::node_formatter(m, k3.clone(), p.clone()));
-            fclo(move |m| fm::with_antiquot_formatter(m, anti.clone(), node.clone()))
+            let (n, k) = (name.clone().into_obj(), kind.clone().into_obj());
+            let anti = fclo(vec![n, k.clone()], |m, c| {
+                ex::mk_antiquot_formatter(m, st(&c[0]), nm(&c[1]), true, false)
+            });
+            let node = fclo(vec![k, p], |m, c| {
+                fm::node_formatter(m, nm(&c[0]), c[1].clone())
+            });
+            fclo(vec![anti, node], |m, c| {
+                fm::with_antiquot_formatter(m, c[0].clone(), c[1].clone())
+            })
         }
         ParserDescrView::SepBy {
             p,
@@ -90,8 +122,10 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
         } => {
             let p = formatter_interpret_parser_descr(m, p)?;
             let psep = formatter_interpret_parser_descr(m, psep)?;
-            let (sep, trail) = (sep.clone(), allow_trailing_sep);
-            fclo(move |m| ex::sep_by_formatter(m, p.clone(), sep.clone(), psep.clone(), trail))
+            let trail = allow_trailing_sep;
+            fclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
+                ex::sep_by_formatter(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+            })
         }
         ParserDescrView::SepBy1 {
             p,
@@ -101,8 +135,10 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
         } => {
             let p = formatter_interpret_parser_descr(m, p)?;
             let psep = formatter_interpret_parser_descr(m, psep)?;
-            let (sep, trail) = (sep.clone(), allow_trailing_sep);
-            fclo(move |m| ex::sep_by1_formatter(m, p.clone(), sep.clone(), psep.clone(), trail))
+            let trail = allow_trailing_sep;
+            fclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
+                ex::sep_by1_formatter(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+            })
         }
         ParserDescrView::TrailingNode {
             kind,
@@ -111,34 +147,43 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
             p,
         } => {
             let p = formatter_interpret_parser_descr(m, p)?;
-            let (k, prec, lhs) = (kind.clone(), prec.clone(), lhs_prec.clone());
-            fclo(move |m| fm::trailing_node_formatter(m, k.clone(), &prec, &lhs, p.clone()))
+            let caps = vec![
+                kind.clone().into_obj(),
+                prec.clone().into_obj(),
+                lhs_prec.clone().into_obj(),
+                p,
+            ];
+            fclo(caps, |m, c| {
+                fm::trailing_node_formatter(m, nm(&c[0]), &nat(&c[1]), &nat(&c[2]), c[3].clone())
+            })
         }
-        ParserDescrView::Symbol { val } => {
-            let tk = val.clone();
-            fclo(move |m| ex::symbol_formatter(m, tk.clone()))
-        }
+        ParserDescrView::Symbol { val } => fclo(vec![val.clone().into_obj()], |m, c| {
+            ex::symbol_formatter(m, st(&c[0]))
+        }),
         ParserDescrView::NonReservedSymbol { val, .. } => {
             // `nonReservedSymbol.formatter tk` (its `includeIdent` defaults to false)
-            let tk = val.clone();
-            fclo(move |m| ex::non_reserved_symbol_formatter(m, tk.clone(), false))
+            fclo(vec![val.clone().into_obj()], |m, c| {
+                ex::non_reserved_symbol_formatter(m, st(&c[0]), false)
+            })
         }
         ParserDescrView::UnicodeSymbol {
             val,
             ascii_val,
             preserve_for_pp,
         } => {
-            let (tk, ascii, preserve) = (val.clone(), ascii_val.clone(), preserve_for_pp);
-            fclo(move |m| ex::unicode_symbol_formatter(m, tk.clone(), ascii.clone(), preserve))
+            let preserve = preserve_for_pp;
+            fclo(
+                vec![val.clone().into_obj(), ascii_val.clone().into_obj()],
+                move |m, c| ex::unicode_symbol_formatter(m, st(&c[0]), st(&c[1]), preserve),
+            )
         }
         ParserDescrView::Parser { decl_name } => {
             let attr = lean_obj::Value::as_obj(fm::COMBINATOR_FORMATTER_ATTRIBUTE.get()).clone();
             run_decl_for(m, attr, decl_name.clone())?
         }
-        ParserDescrView::Cat { cat_name, .. } => {
-            let c = cat_name.clone();
-            fclo(move |m| fm::category_parser_formatter(m, c.clone()))
-        }
+        ParserDescrView::Cat { cat_name, .. } => fclo(vec![cat_name.clone().into_obj()], |m, c| {
+            fm::category_parser_formatter(m, nm(&c[0]))
+        }),
         ParserDescrView::_Phantom(..) => unreachable!(),
     })
 }
@@ -169,19 +214,24 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
         }
         ParserDescrView::Node { kind, prec, p } => {
             // `leadingNode.parenthesizer k prec p`
-            let (k, prec) = (kind.clone(), prec.clone());
             let p = parenthesizer_interpret_parser_descr(m, p)?;
-            pclo(move |m| pz::leading_node_parenthesizer(m, k.clone(), prec.clone(), p.clone()))
+            pclo(
+                vec![kind.clone().into_obj(), prec.clone().into_obj(), p],
+                |m, c| pz::leading_node_parenthesizer(m, nm(&c[0]), nat(&c[1]), c[2].clone()),
+            )
         }
         ParserDescrView::NodeWithAntiquot { name, kind, p } => {
-            let (n, k) = (name.clone(), kind.clone());
             let p = parenthesizer_interpret_parser_descr(m, p)?;
-            let (n2, k2, k3) = (n.clone(), k.clone(), k.clone());
-            let anti = pclo(move |m| {
-                ex::mk_antiquot_parenthesizer(m, n2.clone(), k2.clone(), true, false)
+            let (n, k) = (name.clone().into_obj(), kind.clone().into_obj());
+            let anti = pclo(vec![n, k.clone()], |m, c| {
+                ex::mk_antiquot_parenthesizer(m, st(&c[0]), nm(&c[1]), true, false)
             });
-            let node = pclo(move |m| pz::node_parenthesizer(m, k3.clone(), p.clone()));
-            pclo(move |m| pz::with_antiquot_parenthesizer(m, anti.clone(), node.clone()))
+            let node = pclo(vec![k, p], |m, c| {
+                pz::node_parenthesizer(m, nm(&c[0]), c[1].clone())
+            });
+            pclo(vec![anti, node], |m, c| {
+                pz::with_antiquot_parenthesizer(m, c[0].clone(), c[1].clone())
+            })
         }
         ParserDescrView::SepBy {
             p,
@@ -191,8 +241,10 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
         } => {
             let p = parenthesizer_interpret_parser_descr(m, p)?;
             let psep = parenthesizer_interpret_parser_descr(m, psep)?;
-            let (sep, trail) = (sep.clone(), allow_trailing_sep);
-            pclo(move |m| ex::sep_by_parenthesizer(m, p.clone(), sep.clone(), psep.clone(), trail))
+            let trail = allow_trailing_sep;
+            pclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
+                ex::sep_by_parenthesizer(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+            })
         }
         ParserDescrView::SepBy1 {
             p,
@@ -202,8 +254,10 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
         } => {
             let p = parenthesizer_interpret_parser_descr(m, p)?;
             let psep = parenthesizer_interpret_parser_descr(m, psep)?;
-            let (sep, trail) = (sep.clone(), allow_trailing_sep);
-            pclo(move |m| ex::sep_by1_parenthesizer(m, p.clone(), sep.clone(), psep.clone(), trail))
+            let trail = allow_trailing_sep;
+            pclo(vec![p, sep.clone().into_obj(), psep], move |m, c| {
+                ex::sep_by1_parenthesizer(m, c[0].clone(), st(&c[1]), c[2].clone(), trail)
+            })
         }
         ParserDescrView::TrailingNode {
             kind,
@@ -212,36 +266,45 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
             p,
         } => {
             let p = parenthesizer_interpret_parser_descr(m, p)?;
-            let (k, prec, lhs) = (kind.clone(), prec.clone(), lhs_prec.clone());
-            pclo(move |m| {
-                pz::trailing_node_parenthesizer(m, k.clone(), prec.clone(), lhs.clone(), p.clone())
+            let caps = vec![
+                kind.clone().into_obj(),
+                prec.clone().into_obj(),
+                lhs_prec.clone().into_obj(),
+                p,
+            ];
+            pclo(caps, |m, c| {
+                pz::trailing_node_parenthesizer(m, nm(&c[0]), nat(&c[1]), nat(&c[2]), c[3].clone())
             })
         }
-        ParserDescrView::Symbol { val } => {
-            let tk = val.clone();
-            pclo(move |m| ex::symbol_parenthesizer(m, tk.clone()))
-        }
+        ParserDescrView::Symbol { val } => pclo(vec![val.clone().into_obj()], |m, c| {
+            ex::symbol_parenthesizer(m, st(&c[0]))
+        }),
         ParserDescrView::NonReservedSymbol { val, include_ident } => {
-            let (tk, inc) = (val.clone(), include_ident);
-            pclo(move |m| ex::non_reserved_symbol_parenthesizer(m, tk.clone(), inc))
+            let inc = include_ident;
+            pclo(vec![val.clone().into_obj()], move |m, c| {
+                ex::non_reserved_symbol_parenthesizer(m, st(&c[0]), inc)
+            })
         }
         ParserDescrView::UnicodeSymbol {
             val,
             ascii_val,
             preserve_for_pp,
         } => {
-            let (tk, ascii, preserve) = (val.clone(), ascii_val.clone(), preserve_for_pp);
-            pclo(move |m| ex::unicode_symbol_parenthesizer(m, tk.clone(), ascii.clone(), preserve))
+            let preserve = preserve_for_pp;
+            pclo(
+                vec![val.clone().into_obj(), ascii_val.clone().into_obj()],
+                move |m, c| ex::unicode_symbol_parenthesizer(m, st(&c[0]), st(&c[1]), preserve),
+            )
         }
         ParserDescrView::Parser { decl_name } => {
             let attr =
                 lean_obj::Value::as_obj(pz::COMBINATOR_PARENTHESIZER_ATTRIBUTE.get()).clone();
             run_decl_for(m, attr, decl_name.clone())?
         }
-        ParserDescrView::Cat { cat_name, rbp } => {
-            let (c, prec) = (cat_name.clone(), rbp.clone());
-            pclo(move |m| pz::category_parser_parenthesizer(m, c.clone(), prec.clone()))
-        }
+        ParserDescrView::Cat { cat_name, rbp } => pclo(
+            vec![cat_name.clone().into_obj(), rbp.clone().into_obj()],
+            |m, c| pz::category_parser_parenthesizer(m, nm(&c[0]), nat(&c[1])),
+        ),
         ParserDescrView::_Phantom(..) => unreachable!(),
     })
 }
