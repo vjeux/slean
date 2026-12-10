@@ -1476,3 +1476,7 @@ Lean.MessageData.signature = pretty_printer::entries5::signature
 # pending (runtime, pp-gen batch): Lean.PrettyPrinter.Formatter.mkAntiquot.formatter' = gen_pp::extra::mk_antiquot_formatter
 # pending (runtime, pp-gen batch): Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer = gen_pp::extra::mk_antiquot_parenthesizer
 # pending (runtime, pp-gen batch): Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer' = gen_pp::extra::mk_antiquot_parenthesizer
+# pending (runtime, pp-gen batch): Lean.ppDedent.formatter = formatter::pp_dedent_formatter
+# pending (runtime, pp-gen batch): Lean.ppAllowUngrouped.formatter = formatter::pp_allow_ungrouped_formatter
+# pending (runtime, pp-gen batch): Lean.ppDedentIfGrouped.formatter = formatter::pp_dedent_if_grouped_formatter
+# pending (runtime, pp-gen batch): Lean.ppHardLineUnlessUngrouped.formatter = formatter::pp_hard_line_unless_ungrouped_formatter

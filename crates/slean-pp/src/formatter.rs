@@ -1234,3 +1234,58 @@ pub mod entries7 {
         super::register_alias(alias_name, v)
     }
 }
+
+/// `0 - n` of a natural number (`(0:Int) - Std.Format.getIndent opts`).
+fn neg_nat(n: &Nat) -> Int {
+    let i = Int::of_nat(n);
+    match i.parts() {
+        Some((_, mag)) => Int::from_parts(true, mag),
+        None => Int::from_i64(-i.to_small().unwrap_or(0)),
+    }
+}
+
+/// `Lean.ppDedent.formatter p` (`src/Lean/Parser/Extra.lean`): `p` indented by minus the
+/// options' indentation.
+pub fn pp_dedent_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    let n = {
+        use slean_core::rt::core_m::CoreOps as _;
+        lean_calls::lean::data::format::get_indent(m.inner().options())
+    };
+    indent_with(m, |m| run(m, &closure(&p)), Some(neg_nat(&n)))
+}
+
+/// `Lean.ppAllowUngrouped.formatter`: `modify ({ · with mustBeGrouped := false })`.
+pub fn pp_allow_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    m.state().update(|st| st.with_must_be_grouped(false));
+    unit()
+}
+
+/// `Lean.ppDedentIfGrouped.formatter p`: `p`, its output nested by minus the indentation unless
+/// it is ungrouped.
+pub fn pp_dedent_if_grouped_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    concat(m, p)?;
+    let n = {
+        use slean_core::rt::core_m::CoreOps as _;
+        lean_calls::lean::data::format::get_indent(m.inner().options())
+    };
+    let ungrouped = m.with_state(|st| st.is_ungrouped());
+    if !ungrouped {
+        let indent = neg_nat(&n);
+        m.state().update(|st| {
+            // `st.stack.modify (st.stack.size - 1) (·.nest (0 - indent))`
+            modify_top(st, |f| Format::nest(indent, f))
+        });
+    }
+    unit()
+}
+
+/// `Lean.ppHardLineUnlessUngrouped.formatter`: a line break when ungrouped, else a hard newline
+/// (`ppLine.formatter`).
+pub fn pp_hard_line_unless_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    if m.with_state(|st| st.is_ungrouped()) {
+        push_line(m)
+    } else {
+        crate::gen_pp::extra::lean_pp_line_formatter(m)?;
+        unit()
+    }
+}
