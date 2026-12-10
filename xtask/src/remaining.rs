@@ -269,7 +269,7 @@ pub fn decl_status(
     pending: &BTreeSet<String>,
     fns: &BTreeMap<String, BTreeSet<String>>,
 ) -> Status {
-    let own = chunk_status(&c.name, module, decls, on, pending, fns);
+    let own = chunk_status_from(&c.name, Some(c.start), module, decls, on, pending, fns);
     let Some(f) = implemented_by(c).filter(|_| own == Status::Left) else {
         return own;
     };
@@ -302,12 +302,34 @@ pub fn chunk_status(
     pending: &BTreeSet<String>,
     fns: &BTreeMap<String, BTreeSet<String>>,
 ) -> Status {
-    if let Some(names) = name
+    chunk_status_from(name, None, module, decls, on, pending, fns)
+}
+
+/// [`chunk_status`], an anonymous instance also matched to a declaration the .ilean starts on a
+/// line of its chunk above the `instance` keyword, from `start` (its attributes or docstring: the
+/// declaration range starts at the modifiers; lake-config, Dec 10: EStateT's `@[always_inline]`
+/// instances).
+pub fn chunk_status_from(
+    name: &str,
+    start: Option<usize>,
+    module: &str,
+    decls: &BTreeMap<usize, Vec<String>>,
+    on: &BTreeSet<String>,
+    pending: &BTreeSet<String>,
+    fns: &BTreeMap<String, BTreeSet<String>>,
+) -> Status {
+    let found: Option<Vec<String>> = name
         .split("<instance at line ")
         .nth(1)
         .and_then(|r| r.trim_end_matches('>').parse::<usize>().ok())
-        .and_then(|n| decls.get(&n))
-    {
+        .map(|n| {
+            decls
+                .range(start.unwrap_or(n).min(n)..=n)
+                .flat_map(|(_, v)| v.iter().cloned())
+                .collect::<Vec<String>>()
+        })
+        .filter(|v| !v.is_empty());
+    if let Some(names) = found.as_ref() {
         let sts: Vec<Status> = names
             .iter()
             .map(|x| status(x, module, on, pending, fns))
@@ -937,6 +959,29 @@ mod tests {
         assert!(!no_code(&inst(
             "instance : Inhabited (RpcEncodable α) :=\n  ⟨default⟩"
         )));
+    }
+
+    /// spec 040 FR26: an anonymous instance whose declaration range starts at its attributes, on a
+    /// line above the `instance` keyword, still resolves (lake-config, Dec 10: EStateT's
+    /// `@[always_inline]` instances).
+    #[test]
+    fn anonymous_instances_resolve_from_their_attributes() {
+        let decls: BTreeMap<usize, Vec<String>> =
+            [(189, vec!["Lake.EStateT.instMonad".to_string()])]
+                .into_iter()
+                .collect();
+        let on: BTreeSet<String> = ["Lake.EStateT.instMonad".to_string()].into_iter().collect();
+        let (none, fns) = (BTreeSet::new(), BTreeMap::new());
+        let m = "Lake.Util.EStateT";
+        let name = "Lake.EStateT.<instance at line 190>";
+        assert_eq!(
+            chunk_status(name, m, &decls, &on, &none, &fns),
+            Status::Left
+        );
+        assert_eq!(
+            chunk_status_from(name, Some(189), m, &decls, &on, &none, &fns),
+            Status::On
+        );
     }
 
     /// code of its own), and a type-valued `opaque` has no code at all (server, Dec 10).
