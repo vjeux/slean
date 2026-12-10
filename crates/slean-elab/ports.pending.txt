@@ -95,3 +95,4 @@ _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.res
 _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveDottedAtomicNameForConstNamespace = config_eval::derive_eval_term::entries::resolve_dotted_atomic_name_for_const_namespace
 Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx = config_eval::derive_eval_term::entries::with_simple_eval_stx
 Lean.Elab.ConfigEval.EvalTerm.checkExpectedNumberOfArguments = config_eval::derive_eval_term::entries::check_expected_number_of_arguments
+Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr = config_eval::derive_eval_expr::entries::with_simple_eval_expr
