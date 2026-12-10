@@ -1057,3 +1057,81 @@ pub fn entry_basic_measure_to_string(
         m, &measure,
     )?))
 }
+
+/// `generateCombinations? numMeasures threshold`: the uniform combinations, then the others,
+/// stopping after the one that exceeds `threshold` (the compiled function returns what it
+/// collected, also when the enumeration stopped).
+pub fn generate_combinations_q(num_measures: &[usize], threshold: usize) -> Vec<Vec<usize>> {
+    fn go(
+        nm: &[usize],
+        threshold: usize,
+        fidx: usize,
+        comb: &mut Vec<usize>,
+        st: &mut Vec<Vec<usize>>,
+    ) -> bool {
+        if fidx < nm.len() {
+            for idx in 0..nm[fidx] {
+                comb.push(idx);
+                let ok = go(nm, threshold, fidx + 1, comb, st);
+                comb.pop();
+                if !ok {
+                    return false;
+                }
+            }
+            true
+        } else {
+            if !comb.iter().all(|&x| x == comb[0]) {
+                st.push(comb.clone());
+            }
+            st.len() <= threshold
+        }
+    }
+    let mut st: Vec<Vec<usize>> = Vec::new();
+    let mut idx = 0usize;
+    while num_measures.iter().all(|&n| idx < n) {
+        st.push(vec![idx; num_measures.len()]);
+        idx += 1;
+    }
+    let mut comb = Vec::new();
+    go(num_measures, threshold, 0, &mut comb, &mut st);
+    st
+}
+
+fn nat_to_usize(n: &Nat) -> usize {
+    n.to_usize().unwrap_or(usize::MAX)
+}
+
+fn nats(xs: &[usize]) -> LArray<Nat> {
+    LArray::from_vec(xs.iter().map(|&x| Nat::from_u64(x as u64)).collect())
+}
+
+/// `generateMeasures numMeasures`: every combination of argument measures, then (for mutual
+/// definitions) the function orderings.
+pub fn generate_measures(num_measures: &[usize]) -> Vec<MutualMeasure> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::MutualMeasureApi;
+    let combs = generate_combinations_q(num_measures, 32);
+    let mut out: Vec<MutualMeasure> = combs.iter().map(|c| MutualMeasure::args(nats(c))).collect();
+    if num_measures.len() > 1 {
+        out.extend((0..num_measures.len()).map(|i| MutualMeasure::func(Nat::from_u64(i as u64))));
+    }
+    out
+}
+
+/// `generateCombinations? numMeasures threshold`.
+pub fn entry_generate_combinations_q(
+    num_measures: &LArray<Nat>,
+    threshold: &Nat,
+) -> lean_types::Option<LArray<LArray<Nat>>> {
+    let nm: Vec<usize> = num_measures.iter().map(nat_to_usize).collect();
+    let r = generate_combinations_q(&nm, nat_to_usize(threshold));
+    lean_types::Option::some(LArray::from_vec(r.iter().map(|c| nats(c)).collect()))
+}
+
+/// `generateMeasures numMeasures`.
+pub fn entry_generate_measures(
+    _m: &mut MetaM<'_>,
+    num_measures: &LArray<Nat>,
+) -> Res<LArray<MutualMeasure>> {
+    let nm: Vec<usize> = num_measures.iter().map(nat_to_usize).collect();
+    Ok(LArray::from_vec(generate_measures(&nm)))
+}
