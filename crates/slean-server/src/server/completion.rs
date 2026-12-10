@@ -244,3 +244,11 @@ pub mod exports {
         super::find_q(uri, pos, file_map, hover_pos, cmd_stx, info_tree, caps, tk)
     }
 }
+
+// The ports of `Lean.Server.Completion.*` (`src/Lean/Server/Completion/`).
+pub mod completion_info_selection;
+pub mod completion_item_compression;
+pub mod completion_resolution;
+pub mod completion_utils;
+pub mod eligible_header_decls;
+pub mod import_completion;
