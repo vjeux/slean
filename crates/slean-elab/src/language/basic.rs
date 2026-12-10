@@ -2,11 +2,10 @@
 //! generic snapshot interface of language processors, in safe Rust over lean-types (SAFETY.md
 //! tier 3). Snapshot tasks are Lean tasks: finished ones through `LTask`, spawned and bound ones
 //! through the runtime's `BaseIO.asTask`/`bindTask`, with the closures compiled Lean builds
-//! (import!'s `pap` form). `SnapshotTask.map` stays compiled (`Task.map` is lean.h's inline
-//! `lean_task_map`, which has no symbol), and `transformWith` and `SnapshotTree.transform` call
-//! it. Also compiled: the `[ToSnapshotTree α]`-generic `cancelRec`, the `[Monad m]`-generic
-//! `forM`/`foldM`, `DynamicSnapshot.ofTyped`/`toTyped?` (`TypeName`), the instances, the options
-//! and `Snapshot.desc`'s auto-param syntax.
+//! (import!'s `pap` form); `SnapshotTask.map` through `lean_task_map_core` (lean.h's inline
+//! `lean_task_map` has no symbol). Still compiled: the `[ToSnapshotTree α]`-generic `cancelRec`, the
+//! `[Monad m]`-generic `forM`/`foldM`, `DynamicSnapshot.toTyped?` (`TypeName`), the instances, the
+//! options and `Snapshot.desc`'s auto-param syntax.
 
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{base_io_as_task, base_io_bind_task, get_task_state, mk_ref};
@@ -460,4 +459,44 @@ pub fn task_transform_red_arg(inst: Obj, t: Obj, trans: &Obj) -> Obj {
         Value::from_obj(t),
         &SnapshotTreeTransform::from_obj(trans.clone()),
     )
+}
+
+mod task_map_imports {
+    lean_obj::import! {
+        /// `Task.map f t prio sync` (lean.h's inline `lean_task_map`: not kept alive).
+        pub fn task_map_core(f: lean_obj::Obj, t: lean_obj::Obj, prio: u32, sync: u8, keep_alive: u8) -> lean_obj::Obj = "lean_task_map_core";
+    }
+}
+
+/// `SnapshotTask.map t f stx? reportingRange sync`: the task's value mapped by `f` (`Task.map`, at
+/// the default priority), with the given syntax and reporting range and `t`'s cancellation token.
+pub fn snapshot_task_map(
+    t: lean_types::lean::language::basic::SnapshotTask<Obj>,
+    f: Obj,
+    stx_q: lean_types::Option<Syntax>,
+    reporting_range: lean_types::lean::language::basic::ReportingRange,
+    sync: bool,
+) -> lean_types::lean::language::basic::SnapshotTask<Obj> {
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi as _};
+    let task = task_map_imports::task_map_core(f, t.task().clone().into_obj(), 0, sync as u8, 0);
+    SnapshotTask::mk(
+        stx_q,
+        reporting_range,
+        t.cancel_tk_q().clone(),
+        lean_types::Task::from_obj(task),
+    )
+}
+
+/// `DynamicSnapshot.ofTyped val`: `val` as a `Dynamic` (paired with its `TypeName`) with its
+/// snapshot tree.
+pub fn dynamic_snapshot_of_typed(
+    inst_type_name: lean_types::init::dynamic::TypeName<Obj>,
+    inst_to_tree: lean_types::lean::language::basic::ToSnapshotTree<Obj>,
+    val: Obj,
+) -> lean_types::lean::language::basic::DynamicSnapshot {
+    use lean_types::lean::language::basic::{DynamicSnapshot, DynamicSnapshotApi as _};
+    // `Dynamic.mk val`: the type name (the `TypeName` instance's one field) paired with the value.
+    let dynamic = lean_types::Prod::<Obj, Obj>::new(inst_type_name.into_obj(), val.clone());
+    let tree = Closure::cast_ref(inst_to_tree.as_obj()).apply1(val);
+    DynamicSnapshot::mk(dynamic.into_obj(), Value::from_obj(tree))
 }

@@ -1436,3 +1436,5 @@ Lean.Elab.Term.expandMatchAlts? = binders_util::expand_match_alts_q
 Lean.Elab.Term.elabFixedTermElab = term::term_elab_m::elab_fixed_term_elab
 Lean.Elab.Term.elabToSyntax._redArg._lam_0 = term::term_elab_m::elab_to_syntax_fixed_term_elab (via Lean.Elab.Term.TermElabM)
 Lean.Elab.Term.elabToSyntax = term::term_elab_m::elab_to_syntax
+Lean.Language.SnapshotTask.map = language::basic::snapshot_task_map
+Lean.Language.DynamicSnapshot.ofTyped = language::basic::dynamic_snapshot_of_typed
