@@ -118,12 +118,11 @@ pub fn add_suggestions(
     footer: MessageData,
 ) -> CoreResult<()> {
     if suggestions.is_empty() {
-        return orig::throw_error_at_at_add_suggestions(
+        return crate::helpers::throw_error_at(
             c,
             r#ref,
             slean_core::rt::message::of_str("No suggestions available"),
-        )
-        .map(drop);
+        );
     }
     let hint_suggestions: Vec<HintSuggestion> = suggestions
         .iter()

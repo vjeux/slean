@@ -213,7 +213,7 @@ fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
                 "\n",
                 expected
             );
-            return orig::throw_error_at_close_using_fvar(meta(t), msg).map(drop);
+            return crate::helpers::throw_error_meta(meta(t), msg);
         }
         slean_tactic::elab::tactic::basic::close_main_goal(t, N_RWA.get(), fvar, true)
     })

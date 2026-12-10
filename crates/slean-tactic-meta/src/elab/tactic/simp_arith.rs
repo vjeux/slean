@@ -12,8 +12,6 @@ use lean_types::prelude::*;
 use slean_core::rt::core_m::CoreOps as _;
 use slean_tactic::syntax;
 
-use lean_calls::lean::elab::tactic::simp_arith as orig;
-
 type Res<T> = Result<T, Exception>;
 
 slean_sym::name! {
@@ -111,11 +109,10 @@ fn add_suggestions(m: &mut MetaM<'_>, stx: &Syntax, token_new: &str, kind_new: &
 
 fn deprecated(t: &mut TacticM<'_>, stx: &Syntax, token: &str, kind: &Name, msg: &str) -> Res<()> {
     add_suggestions(t.inner_mut().inner_mut(), stx, token, kind)?;
-    orig::throw_error_at_eval_simp_arith(
+    crate::helpers::throw_error_meta(
         t.inner_mut().inner_mut(),
         slean_core::rt::message::of_str(msg),
     )
-    .map(drop)
 }
 
 /// `evalSimpArith`.

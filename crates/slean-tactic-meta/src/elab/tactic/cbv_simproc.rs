@@ -129,7 +129,7 @@ pub fn check_cbv_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<()> {
         "` has type",
         slean_core::rt::message::indent_expr(&ty)
     );
-    orig::throw_error_at_check_cbv_simproc_type(c, msg).map(|_| ())
+    crate::helpers::throw_error_core(c, msg)
 }
 
 /// `Command.elabCbvSimprocPattern`: `cbv_simproc_pattern% $pattern => $declName`.

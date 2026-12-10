@@ -995,16 +995,14 @@ fn elab_simp_arg(
                                 lean_calls::lean::message::of_const_name(decl_name.clone(), false),
                                 "` is a simproc"
                             );
-                            return orig::throw_error_at_at_elab_simp_arg(t, &syntax::arg(&arg, 1), msg)
-                                .map(ElabSimpArgResult::from_obj);
+                            return crate::calls::throw_error_at(meta(t), &syntax::arg(&arg, 1), msg);
                         }
                         Ok(ElabSimpArgResult::add_simproc(decl_name.clone(), post))
                     }
                     ResolveSimpIdResultView::Ext { ext1_q, ext2_q, .. } => {
                         if inv {
                             let msg = slean_core::rt::message::of_str("Invalid `←` modifier: Cannot be used on a simp extension");
-                            return orig::throw_error_at_at_elab_simp_arg(t, &syntax::arg(&arg, 1), msg)
-                                .map(ElabSimpArgResult::from_obj);
+                            return crate::calls::throw_error_at(meta(t), &syntax::arg(&arg, 1), msg);
                         }
                         Ok(ElabSimpArgResult::ext(ext1_q.clone(), ext2_q.clone()))
                     }

@@ -98,7 +98,7 @@ pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
         "` has type",
         slean_core::rt::message::indent_expr(&ty)
     );
-    orig::throw_error_at_check_simproc_type(c, msg).map(|_| false)
+    crate::helpers::throw_error_core(c, msg)
 }
 
 /// `Command.elabSimprocPattern`: `simproc_pattern% $pattern => $declName`.
