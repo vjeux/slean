@@ -1,9 +1,8 @@
 //! `Lean.Elab.Tactic.Ext` (`Lean/Elab/Tactic/Ext.lean`): the `ext` machinery that applies
 //! extensionality theorems (`applyExtTheoremAt`, `apply_ext_theorem`, `extCore`).
 //!
-//! Not ported (the compiled originals run): the `@[ext]` attribute on structures (generating the
-//! `ext` and `ext_iff` theorems) and `evalExt` itself, which logs the unused-pattern lint; it
-//! reaches the code here through `extCore`.
+//! `evalExt` (the `ext` tactic) is the tactic-meta track's. Not ported (the compiled originals
+//! run): the `@[ext]` attribute on structures (generating the `ext` and `ext_iff` theorems).
 
 use crate::calls;
 use crate::elab::tactic::rcases::rintro;
@@ -31,6 +30,13 @@ static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_EQ.set(names::simple("Eq"));
+    K_EXT.set(
+        ["Lean", "Elab", "Tactic", "Ext", "ext"]
+            .iter()
+            .fold(names::anonymous(), |n, s| {
+                Name::str(n, lean_obj::LString::new(s))
+            }),
+    );
 }
 
 /// `applyExtTheoremAt goal`: the first `@[ext]` theorem for the equality's type that applies.
@@ -204,6 +210,76 @@ pub fn ext_core(
     Ok((n, acc))
 }
 
+static K_EXT: LeanStatic<Name> = LeanStatic::new();
+
+/// `evalExt`: `ext pats* (: n)?` — extensionality theorems applied as much as possible (depth
+/// `n`, by default 100), introducing variables with the `rintro` patterns; the
+/// unused-`rcases`-pattern lint names the patterns left over.
+pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::syntax;
+    use slean_core::rt::core_m::CoreOps as _;
+    if !syntax::is_of_kind(stx, K_EXT.get()) {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let n_stx = syntax::arg(stx, 2);
+    let n_q = if syntax::is_none(&n_stx) {
+        None
+    } else if syntax::is_node_of(&n_stx, syntax::null_kind(), 2) {
+        Some(syntax::arg(&n_stx, 1).clone())
+    } else {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let pats_in: LArray<TSyntax> = LArray::from_vec(
+        syntax::args(&syntax::arg(stx, 1))
+            .iter()
+            .map(|s| TSyntax::from_obj(s.clone().into_obj()))
+            .collect(),
+    );
+    let pats = lean_calls::lean::elab::tactic::r_cases::expand_r_intro_pats(
+        &pats_in,
+        LArray::new(),
+        lean_types::Option::none(),
+    );
+    let pats: Vec<TSyntax> = pats.iter().cloned().collect();
+    let depth = match &n_q {
+        Some(n) => calls::nat_to_usize(&lean_calls::init::meta::defs::get_nat(&TSyntax::from_obj(
+            n.clone().into_obj(),
+        ))),
+        None => 100,
+    };
+    let g = crate::elab::tactic::basic::get_main_goal(t)?;
+    let (used, gs) = ext_core(t.inner_mut(), &g, &pats, depth, true)?;
+    let opts = lean_calls::lean::core_m::checked_options(t.inner().inner().inner().context());
+    let linter = lean_calls::lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN.get();
+    if lean_calls::lean::elab::tactic::ext::option_get_bool_at_ext(
+        &opts,
+        lean_obj::Value::as_obj(linter),
+    ) && used < pats.len()
+    {
+        let rest = &pats[used..];
+        let unused = lean_calls::lean::message::and_list(List::from_vec(
+            rest.iter()
+                .map(|p| m!("`", slean_core::rt::message::of_syntax(p.raw()), "`"))
+                .collect(),
+        ));
+        let null = Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            crate::syntax::null_kind().clone(),
+            LArray::from_vec(rest.iter().map(|p| p.raw().clone()).collect()),
+        );
+        lean_calls::lean::elab::tactic::ext::log_lint_at_eval_ext(
+            t,
+            lean_obj::Value::as_obj(linter).clone(),
+            null,
+            m!("`ext` did not consume the patterns ", unused),
+        )?;
+    }
+    crate::elab::tactic::basic::replace_main_goal(
+        t,
+        &List::from_vec(gs.into_iter().map(|(g, _)| g).collect()),
+    )
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
@@ -216,6 +292,11 @@ pub mod exports {
     pub fn eval_apply_ext_theorem(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply_ext_theorem(t, stx)
+    }
+
+    pub fn eval_ext(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_ext(t, &stx)
     }
 
     pub fn ext_core(
