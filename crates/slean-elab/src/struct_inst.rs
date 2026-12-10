@@ -4231,3 +4231,31 @@ pub mod message_data_instances {
         paps::expanded_field_lam_1(paps::expanded_field_val_lam_0().into_obj()).into_obj()
     }
 }
+
+/// `instMonadBacktrackSavedStateStructInstM`'s `restoreState b := b.restore`.
+pub fn inst_monad_backtrack_saved_state_struct_inst_m_lam_0(
+    m: &mut StructInstM<'_>,
+    s: Obj,
+) -> Result<Obj> {
+    saved_state_restore(m, SavedState::from_obj(s)).map(|()| Obj::boxed(0))
+}
+
+/// `instMonadBacktrackSavedStateStructInstM` (spec 002 FR16): `MonadBacktrack.mk saveState
+/// restoreState`, its methods closures of the ported functions.
+pub fn inst_monad_backtrack_saved_state_struct_inst_m() -> Obj {
+    mod paps {
+        lean_obj::import! {
+            pub pap fn save_state() -> lean_obj::closure::Closure = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_saveState___boxed" / 9;
+            pub pap fn restore_state() -> lean_obj::closure::Closure = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instMonadBacktrackSavedStateStructInstM___lam__0___boxed" / 10;
+        }
+    }
+    Obj::new_ctor(
+        0,
+        [
+            paps::save_state().into_obj(),
+            paps::restore_state().into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}
