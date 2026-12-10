@@ -201,3 +201,4 @@ Lean.Meta.Grind.AC.propagateEq = ac::proof::entry_propagate_eq
 Lean.Meta.Grind.AC.EqCnstr.compare = ac::eq::entry_eq_cnstr_compare
 Lean.Meta.Grind.mkHomoPredInstances = homomorphism::entry_mk_homo_pred_instances
 Lean.Meta.Grind.validateHomoTheorem = homomorphism::entry_validate_homo_theorem
+_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.checkEqInjection? = homomorphism::entry_check_eq_injection_q
