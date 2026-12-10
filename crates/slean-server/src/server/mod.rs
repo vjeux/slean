@@ -3,6 +3,7 @@
 pub mod async_list;
 pub mod file_source;
 pub mod file_worker;
+pub mod go_to;
 pub mod request_cancellation;
 pub mod requests;
 pub mod rpc;

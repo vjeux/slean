@@ -623,3 +623,766 @@ fn _unused(
     let _ = io_calls::initializing;
     decode_est_out(Obj::boxed(0))
 }
+
+// ---------------------------------------------------------------------------------------------
+// Registration (run by `initialize` blocks).
+
+fn io_user_error(s: String) -> IoError {
+    IoError::user_error(LString::new(&s))
+}
+
+/// `fromJson? j` with the instance `inst` (`Json → Except String α`).
+fn from_json_with(inst: &Obj, j: Obj) -> Except<LString, Obj> {
+    Except::from_obj(Closure::from_obj(inst.clone()).apply1(j))
+}
+
+/// `toJson a` with the instance `inst` (`α → Json`).
+fn to_json_with(inst: &Obj, a: Obj) -> Json {
+    Json::from_obj(Closure::from_obj(inst.clone()).apply1(a))
+}
+
+/// `fun j => parseRequestParams paramType j |>.map Lsp.fileSource`.
+fn file_source_closure(from_json: Shared<Obj>, file_source: Shared<Obj>) -> Obj {
+    Closure::from_fn(1, move |a| {
+        let j = Json::from_obj(support::arg1(a));
+        let r = parse_request_params(FromJson::from_obj(from_json.get().clone()), j);
+        match r.view() {
+            ExceptView::Ok { a0 } => Except::<RequestError, Obj>::ok(
+                Closure::from_obj(file_source.get().clone()).apply1(a0.clone()),
+            )
+            .into_obj(),
+            ExceptView::Error { a0 } => Except::<RequestError, Obj>::error(a0.clone()).into_obj(),
+            _ => unreachable!(),
+        }
+    })
+    .into_obj()
+}
+
+/// `{ response? := some j, serialized := j.compress, isComplete := true }` of `j := toJson r`.
+fn serialize_json(to_json: &Obj, r: Obj) -> SerializedLspResponse {
+    let j = to_json_with(to_json, r);
+    SerializedLspResponse::mk(LOption::some(j.clone()), printer_calls::compress(j), true)
+}
+
+/// `t.mapCheap (Except.map f)` for a request task.
+fn map_ok_cheap(t: Obj, f: impl Fn(Obj) -> Obj + 'static) -> Obj {
+    let g = Closure::from_fn(1, move |a| {
+        let x = support::arg1(a);
+        match Except::<Obj, Obj>::cast_ref(&x).view() {
+            ExceptView::Ok { a0 } => Except::<Obj, Obj>::ok(f(a0.clone())).into_obj(),
+            ExceptView::Error { a0 } => Except::<Obj, Obj>::error(a0.clone()).into_obj(),
+            _ => unreachable!(),
+        }
+    });
+    server_task::map_cheap(g.into_obj(), ServerTask::from_obj(t)).into_obj()
+}
+
+/// `Lean.Server.registerLspRequestHandler method paramType respType handler serialize?` (IO):
+/// adds the handler to the table, at initialization only.
+pub fn register_lsp_request_handler(
+    method: LString,
+    from_json: FromJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    handler: Obj,
+    serialize_q: LOption<Obj>,
+) -> Result<Obj, IoError> {
+    if !io_calls::initializing() {
+        return Err(io_user_error(format!(
+            "Failed to register LSP request handler for '{}': only possible during initialization",
+            method.as_str()
+        )));
+    }
+    if string_map_find(&request_handlers_ref().get(), &method).is_some() {
+        return Err(io_user_error(format!(
+            "Failed to register LSP request handler for '{}': already registered",
+            method.as_str()
+        )));
+    }
+    let from_json = Shared::new(from_json.into_obj());
+    let fs = file_source_closure(from_json.clone(), Shared::new(file_source.into_obj()));
+    let (to_json, handler) = (Shared::new(to_json.into_obj()), Shared::new(handler));
+    let serialize = Shared::new(serialize_q.into_obj());
+    let handle = Closure::from_fn(3, move |args| {
+        let mut a = args.into_iter();
+        let (j, rc) = (
+            a.next().unwrap(),
+            RequestContext::from_obj(a.next().unwrap()),
+        );
+        let r = (|| {
+            let params = request_m_parse_request_params(
+                FromJson::from_obj(from_json.get().clone()),
+                Json::from_obj(j),
+                &rc,
+            )?;
+            let t = run_request(handler.get(), vec![params], &rc)?;
+            let (to_json, serialize) = (to_json.clone(), serialize.clone());
+            Ok(map_ok_cheap(t, move |r| {
+                match LOption::<Obj>::cast_ref(serialize.get()).get() {
+                    Some(ser) => SerializedLspResponse::mk(
+                        LOption::none(),
+                        LString::from_obj(Closure::from_obj(ser.clone()).apply1(r)),
+                        true,
+                    )
+                    .into_obj(),
+                    None => serialize_json(to_json.get(), r).into_obj(),
+                }
+            }))
+        })();
+        est_out(r.map_err(|e: RequestError| e.into_obj()))
+    });
+    let h = RequestHandler::mk(fs, handle.into_obj());
+    request_handlers_ref().modify(|rhs| string_map_insert(rhs, method, h));
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.chainLspRequestHandler method paramType respType handler` (IO): a handler run
+/// after the method's current one, on its parsed response.
+pub fn chain_lsp_request_handler(
+    method: LString,
+    from_json_param: FromJson<Obj>,
+    from_json_resp: FromJson<Obj>,
+    to_json_resp: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    handler: Obj,
+) -> Result<Obj, IoError> {
+    if !io_calls::initializing() {
+        return Err(io_user_error(format!(
+            "Failed to chain LSP request handler for '{}': only possible during initialization",
+            method.as_str()
+        )));
+    }
+    let Some(old) = lookup_lsp_request_handler(&method)?.get().cloned() else {
+        return Err(io_user_error(format!(
+            "Failed to chain LSP request handler for '{}': no initial handler registered",
+            method.as_str()
+        )));
+    };
+    let old_handle = Shared::new(old.handle().clone());
+    let (fjp, fjr, tjr, handler) = (
+        Shared::new(from_json_param.into_obj()),
+        Shared::new(from_json_resp.into_obj()),
+        Shared::new(to_json_resp.into_obj()),
+        Shared::new(handler),
+    );
+    let method_s = Shared::new(method.clone());
+    let handle = Closure::from_fn(3, move |args| {
+        let mut a = args.into_iter();
+        let (j, rc) = (
+            a.next().unwrap(),
+            RequestContext::from_obj(a.next().unwrap()),
+        );
+        let r = (|| {
+            let t = run_request(old_handle.get(), vec![j.clone()], &rc)?;
+            let (fjr, method_s) = (fjr.clone(), method_s.clone());
+            // `t.mapCheap fun x => x.bind fun j => ...`: the old response parsed.
+            let t = {
+                let g = Closure::from_fn(1, move |a| {
+                    let x = support::arg1(a);
+                    let ok = match Except::<Obj, Obj>::cast_ref(&x).view() {
+                        ExceptView::Ok { a0 } => SerializedLspResponse::cast_ref(a0).clone(),
+                        ExceptView::Error { .. } => return x,
+                        _ => unreachable!(),
+                    };
+                    let m = method_s.get().as_str().to_string();
+                    let response = match ok.response_q().get() {
+                        Some(r) => r.clone(),
+                        None => match lean_calls::lean::data::json::parser::parse(
+                            ok.serialized().clone(),
+                        )
+                        .view()
+                        {
+                            ExceptView::Ok { a0 } => a0.clone(),
+                            ExceptView::Error { a0: e } => {
+                                return Except::<RequestError, Obj>::error(request_error_internal_error(
+                                    LString::new(&format!(
+                                        "Failed to parse original LSP response JSON for `{}` when chaining: {}",
+                                        m,
+                                        e.as_str()
+                                    )),
+                                ))
+                                .into_obj();
+                            }
+                            _ => unreachable!(),
+                        },
+                    };
+                    match from_json_with(fjr.get(), response.into_obj()).view() {
+                        ExceptView::Ok { a0 } => {
+                            Except::<RequestError, Obj>::ok(a0.clone()).into_obj()
+                        }
+                        ExceptView::Error { a0: e } => Except::<RequestError, Obj>::error(
+                            request_error_internal_error(LString::new(&format!(
+                                "Failed to parse original LSP response for `{}` when chaining: {}",
+                                m,
+                                e.as_str()
+                            ))),
+                        )
+                        .into_obj(),
+                        _ => unreachable!(),
+                    }
+                });
+                server_task::map_cheap(g.into_obj(), ServerTask::from_obj(t)).into_obj()
+            };
+            let params = request_m_parse_request_params(
+                FromJson::from_obj(fjp.get().clone()),
+                Json::from_obj(j),
+                &rc,
+            )?;
+            let t = run_request(handler.get(), vec![params, t], &rc)?;
+            let tjr = tjr.clone();
+            Ok(map_ok_cheap(t, move |r| {
+                serialize_json(tjr.get(), r).into_obj()
+            }))
+        })();
+        est_out(r.map_err(|e: RequestError| e.into_obj()))
+    });
+    let h = old.with_handle(handle.into_obj());
+    request_handlers_ref().modify(|rhs| string_map_insert(rhs, method, h));
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.getState! method state stateType` (RequestM).
+pub fn get_state_bang(
+    method: &LString,
+    state: &Obj,
+    inst: &lean_types::init::dynamic::TypeName<Obj>,
+    _rc: &RequestContext,
+) -> Result<Obj, RequestError> {
+    match lean_calls::init::dynamic::get_q_impl(state, inst).get() {
+        Some(s) => Ok(s.clone()),
+        None => Err(request_error_internal_error(LString::new(&format!(
+            "Got invalid state type in stateful LSP request handler for {}",
+            method.as_str()
+        )))),
+    }
+}
+
+/// `Lean.Server.getIOState! method state stateType` (IO).
+pub fn get_io_state_bang(
+    method: &LString,
+    state: &Obj,
+    inst: &lean_types::init::dynamic::TypeName<Obj>,
+) -> Result<Obj, IoError> {
+    match lean_calls::init::dynamic::get_q_impl(state, inst).get() {
+        Some(s) => Ok(s.clone()),
+        None => Err(io_user_error(format!(
+            "Got invalid state type in stateful LSP request handler for {}",
+            method.as_str()
+        ))),
+    }
+}
+
+/// `mutex.atomically k` at `RequestM`: `k` with the mutex's state reference, the mutex held and
+/// released on every exit.
+fn atomically_request<R>(
+    mutex: &lean_types::lean_std::sync::mutex::Mutex<Obj>,
+    k: impl FnOnce(&LeanRef<Obj>) -> R,
+) -> R {
+    crate::server::file_worker::utils::atomically(mutex, k)
+}
+
+/// `Lean.Server.overrideStatefulLspRequestHandler method completeness paramType respType
+/// stateType initState handler onDidChange` (IO): replaces the method's stateful handler; its
+/// requests and edits run one after the other on the handler's state.
+#[allow(clippy::too_many_arguments)]
+pub fn override_stateful_lsp_request_handler(
+    method: LString,
+    completeness: RequestHandlerCompleteness,
+    from_json: FromJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    type_name: lean_types::init::dynamic::TypeName<Obj>,
+    init_state: Obj,
+    handler: Obj,
+    on_did_change: Obj,
+) -> Result<Obj, IoError> {
+    if !io_calls::initializing() {
+        return Err(io_user_error(format!(
+            "Failed to register stateful LSP request handler for '{}': only possible during initialization",
+            method.as_str()
+        )));
+    }
+    let from_json = Shared::new(from_json.into_obj());
+    let fs = file_source_closure(from_json.clone(), Shared::new(file_source.into_obj()));
+    let last_task_mutex: lean_types::lean_std::sync::mutex::Mutex<Obj> =
+        lean_types::lean_std::sync::mutex::Mutex::from_obj(
+            lean_calls::lean_std::sync::mutex::mutex_new(server_task::pure(Obj::boxed(0)))
+                .into_obj(),
+        );
+    let init_state = lean_calls::init::dynamic::mk_impl(type_name.clone(), init_state);
+    let state_ref = LeanRef::<Obj>::alloc(init_state.clone());
+    let (to_json, type_name, handler, on_did_change, method_s) = (
+        Shared::new(to_json.into_obj()),
+        Shared::new(type_name.into_obj()),
+        Shared::new(handler),
+        Shared::new(on_did_change),
+        Shared::new(method.clone()),
+    );
+    // `pureHandle param state`.
+    let pure_handle = {
+        let (from_json, to_json, type_name, handler, method_s) = (
+            from_json.clone(),
+            to_json.clone(),
+            type_name.clone(),
+            handler.clone(),
+            method_s.clone(),
+        );
+        Closure::from_fn(4, move |args| {
+            let mut a = args.into_iter();
+            let (param, state, rc) = (
+                a.next().unwrap(),
+                a.next().unwrap(),
+                RequestContext::from_obj(a.next().unwrap()),
+            );
+            let tn = lean_types::init::dynamic::TypeName::<Obj>::from_obj(type_name.get().clone());
+            let r = (|| {
+                let param = request_m_parse_request_params(
+                    FromJson::from_obj(from_json.get().clone()),
+                    Json::from_obj(param),
+                    &rc,
+                )?;
+                let state = get_state_bang(method_s.get(), &state, &tn, &rc)?;
+                let pr = Prod::<Obj, Obj>::from_obj(run_request(
+                    handler.get(),
+                    vec![param, state],
+                    &rc,
+                )?);
+                let (resp, state2) = pr.view();
+                let resp = lean_types::lean::server::requests::LspResponse::<Obj>::cast_ref(resp);
+                let j = to_json_with(to_json.get(), resp.response().clone());
+                let s = SerializedLspResponse::mk(
+                    LOption::some(j.clone()),
+                    printer_calls::compress(j),
+                    resp.is_complete(),
+                );
+                let dyn_ = lean_calls::init::dynamic::mk_impl(tn.clone(), state2.clone());
+                Ok(Prod::<Obj, Obj>::new(s.into_obj(), dyn_).into_obj())
+            })();
+            est_out(r.map_err(|e: RequestError| e.into_obj()))
+        })
+        .into_obj()
+    };
+    let pure_handle = Shared::new(pure_handle);
+    let mutex = Shared::new(last_task_mutex.clone().into_obj());
+    let state_obj = Shared::new(state_ref.as_obj().clone());
+    // `handle param`: queued after the last task, on the shared state.
+    let handle = {
+        let (pure_handle, mutex, state_obj) =
+            (pure_handle.clone(), mutex.clone(), state_obj.clone());
+        Closure::from_fn(3, move |args| {
+            let mut a = args.into_iter();
+            let (param, rc) = (
+                a.next().unwrap(),
+                RequestContext::from_obj(a.next().unwrap()),
+            );
+            let m = lean_types::lean_std::sync::mutex::Mutex::<Obj>::from_obj(mutex.get().clone());
+            let r = atomically_request(&m, |last| {
+                let last_task = ServerTask::<Obj>::from_obj(last.get());
+                let (pure_handle, state_obj, param) =
+                    (pure_handle.clone(), state_obj.clone(), Shared::new(param));
+                let f = Closure::from_fn(3, move |args| {
+                    let mut a = args.into_iter();
+                    let (_unit, rc) = (
+                        a.next().unwrap(),
+                        RequestContext::from_obj(a.next().unwrap()),
+                    );
+                    let st = LeanRef::<Obj>::new(state_obj.get().clone()).expect("an IO.Ref");
+                    let r = (|| {
+                        let state = st.get();
+                        let pr = Prod::<Obj, Obj>::from_obj(run_request(
+                            pure_handle.get(),
+                            vec![param.get().clone(), state],
+                            &rc,
+                        )?);
+                        let (resp, state2) = pr.view();
+                        st.set(state2.clone());
+                        Ok(resp.clone())
+                    })();
+                    est_out(r.map_err(|e: RequestError| e.into_obj()))
+                });
+                let request_task = request_m_map_task_costly(last_task, f.into_obj(), &rc)?;
+                let unit = Closure::from_fn(1, |_| Obj::boxed(0));
+                last.set(
+                    server_task::map_cheap(
+                        unit.into_obj(),
+                        ServerTask::from_obj(request_task.clone()),
+                    )
+                    .into_obj(),
+                );
+                Ok(request_task)
+            });
+            est_out(r.map_err(|e: RequestError| e.into_obj()))
+        })
+        .into_obj()
+    };
+    // `pureOnDidChange param` (`StateT Dynamic RequestM Unit`).
+    let pure_on_did_change = {
+        let (type_name, on_did_change, method_s) =
+            (type_name.clone(), on_did_change.clone(), method_s.clone());
+        Closure::from_fn(4, move |args| {
+            let mut a = args.into_iter();
+            let (param, state, rc) = (
+                a.next().unwrap(),
+                a.next().unwrap(),
+                RequestContext::from_obj(a.next().unwrap()),
+            );
+            let tn = lean_types::init::dynamic::TypeName::<Obj>::from_obj(type_name.get().clone());
+            let r = (|| {
+                let state = get_state_bang(method_s.get(), &state, &tn, &rc)?;
+                let pr = Prod::<Obj, Obj>::from_obj(run_request(
+                    on_did_change.get(),
+                    vec![param, state],
+                    &rc,
+                )?);
+                let (_, state2) = pr.view();
+                let dyn_ = lean_calls::init::dynamic::mk_impl(tn.clone(), state2.clone());
+                Ok(Prod::<Obj, Obj>::new(Obj::boxed(0), dyn_).into_obj())
+            })();
+            est_out(r.map_err(|e: RequestError| e.into_obj()))
+        })
+        .into_obj()
+    };
+    let pure_on_did_change_s = Shared::new(pure_on_did_change.clone());
+    // `onDidChange param`: queued after the last task.
+    let on_did_change_c = {
+        let (pod, mutex, state_obj) = (
+            pure_on_did_change_s.clone(),
+            mutex.clone(),
+            state_obj.clone(),
+        );
+        Closure::from_fn(3, move |args| {
+            let mut a = args.into_iter();
+            let (param, rc) = (
+                a.next().unwrap(),
+                RequestContext::from_obj(a.next().unwrap()),
+            );
+            let m = lean_types::lean_std::sync::mutex::Mutex::<Obj>::from_obj(mutex.get().clone());
+            let r = atomically_request(&m, |last| {
+                let last_task = ServerTask::<Obj>::from_obj(last.get());
+                let (pod, state_obj, param) = (pod.clone(), state_obj.clone(), Shared::new(param));
+                let f = Closure::from_fn(3, move |args| {
+                    let mut a = args.into_iter();
+                    let (_unit, rc) = (
+                        a.next().unwrap(),
+                        RequestContext::from_obj(a.next().unwrap()),
+                    );
+                    let st = LeanRef::<Obj>::new(state_obj.get().clone()).expect("an IO.Ref");
+                    let r = (|| {
+                        let state = st.get();
+                        let pr = Prod::<Obj, Obj>::from_obj(run_request(
+                            pod.get(),
+                            vec![param.get().clone(), state],
+                            &rc,
+                        )?);
+                        let (_, state2) = pr.view();
+                        st.set(state2.clone());
+                        Ok(Obj::boxed(0))
+                    })();
+                    est_out(r.map_err(|e: RequestError| e.into_obj()))
+                });
+                let did_change_task = request_m_map_task_costly(last_task, f.into_obj(), &rc)?;
+                let unit = Closure::from_fn(1, |_| Obj::boxed(0));
+                last.set(
+                    server_task::map_cheap(unit.into_obj(), ServerTask::from_obj(did_change_task))
+                        .into_obj(),
+                );
+                Ok(Obj::boxed(0))
+            });
+            est_out(r.map_err(|e: RequestError| e.into_obj()))
+        })
+        .into_obj()
+    };
+    let h = StatefulRequestHandler::mk(
+        fs,
+        pure_handle.get().clone(),
+        handle,
+        pure_on_did_change,
+        on_did_change_c,
+        lean_types::lean_std::sync::mutex::Mutex::from_obj(last_task_mutex.into_obj()),
+        init_state,
+        state_ref.as_obj().clone(),
+        completeness,
+    );
+    stateful_request_handlers_ref().modify(|rhs| string_map_insert(rhs, method, h));
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.registerStatefulLspRequestHandler method completeness …` (IO): as
+/// `overrideStatefulLspRequestHandler`, refusing a method with a plain handler.
+#[allow(clippy::too_many_arguments)]
+pub fn register_stateful_lsp_request_handler(
+    method: LString,
+    completeness: RequestHandlerCompleteness,
+    from_json: FromJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    type_name: lean_types::init::dynamic::TypeName<Obj>,
+    init_state: Obj,
+    handler: Obj,
+    on_did_change: Obj,
+) -> Result<Obj, IoError> {
+    if string_map_find(&request_handlers_ref().get(), &method).is_some() {
+        return Err(io_user_error(format!(
+            "Failed to register stateful LSP request handler for '{}': already registered",
+            method.as_str()
+        )));
+    }
+    override_stateful_lsp_request_handler(
+        method,
+        completeness,
+        from_json,
+        file_source,
+        to_json,
+        type_name,
+        init_state,
+        handler,
+        on_did_change,
+    )
+}
+
+/// `Lean.Server.registerCompleteStatefulLspRequestHandler method … handler onDidChange` (IO):
+/// every response complete.
+#[allow(clippy::too_many_arguments)]
+pub fn register_complete_stateful_lsp_request_handler(
+    method: LString,
+    from_json: FromJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    type_name: lean_types::init::dynamic::TypeName<Obj>,
+    init_state: Obj,
+    handler: Obj,
+    on_did_change: Obj,
+) -> Result<Obj, IoError> {
+    let handler = Shared::new(handler);
+    let wrapped = Closure::from_fn(4, move |args| {
+        let mut a = args.into_iter();
+        let (p, s, rc) = (
+            a.next().unwrap(),
+            a.next().unwrap(),
+            RequestContext::from_obj(a.next().unwrap()),
+        );
+        let r = run_request(handler.get(), vec![p, s], &rc).map(|pr| {
+            let pr = Prod::<Obj, Obj>::from_obj(pr);
+            let (response, s) = pr.view();
+            let resp =
+                lean_types::lean::server::requests::LspResponse::<Obj>::mk(response.clone(), true);
+            Prod::<Obj, Obj>::new(resp.into_obj(), s.clone()).into_obj()
+        });
+        est_out(r.map_err(|e: RequestError| e.into_obj()))
+    });
+    register_stateful_lsp_request_handler(
+        method,
+        RequestHandlerCompleteness::complete(),
+        from_json,
+        file_source,
+        to_json,
+        type_name,
+        init_state,
+        wrapped.into_obj(),
+        on_did_change,
+    )
+}
+
+/// `Lean.Server.registerPartialStatefulLspRequestHandler method refreshMethod refreshIntervalMs …`
+/// (IO).
+#[allow(clippy::too_many_arguments)]
+pub fn register_partial_stateful_lsp_request_handler(
+    method: LString,
+    refresh_method: LString,
+    refresh_interval_ms: Nat,
+    from_json: FromJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    type_name: lean_types::init::dynamic::TypeName<Obj>,
+    init_state: Obj,
+    handler: Obj,
+    on_did_change: Obj,
+) -> Result<Obj, IoError> {
+    register_stateful_lsp_request_handler(
+        method,
+        RequestHandlerCompleteness::partial(refresh_method, refresh_interval_ms),
+        from_json,
+        file_source,
+        to_json,
+        type_name,
+        init_state,
+        handler,
+        on_did_change,
+    )
+}
+
+/// `Lean.Server.RequestM.sendServerRequest paramType responseType method param`: a task of the
+/// client's parsed response.
+pub fn request_m_send_server_request(
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    from_json: FromJson<Obj>,
+    _inhabited: &lean_types::init::prelude::Inhabited<Obj>,
+    method: LString,
+    param: Obj,
+    rc: &RequestContext,
+) -> Result<ServerTask<Obj>, RequestError> {
+    let j = to_json_with(&to_json.into_obj(), param);
+    let task = support::run_base_io(
+        rc.server_request_emitter(),
+        vec![method.into_obj(), j.into_obj()],
+    );
+    let from_json = Shared::new(from_json.into_obj());
+    let g = Closure::from_fn(1, move |a| {
+        use lean_types::lean::server::requests::{
+            ServerRequestResponse, ServerRequestResponseView,
+        };
+        let x = ServerRequestResponse::<Json>::from_obj(support::arg1(a));
+        match x.view() {
+            ServerRequestResponseView::Success { response } => {
+                match from_json_with(from_json.get(), response.clone().into_obj()).view() {
+                    ExceptView::Ok { a0 } => {
+                        ServerRequestResponse::<Obj>::success(a0.clone()).into_obj()
+                    }
+                    ExceptView::Error { a0: err } => {
+                        let c = printer_calls::compress(response.clone());
+                        ServerRequestResponse::<Obj>::failure(
+                            ErrorCode::ParseError,
+                            LString::new(&format!(
+                                "Cannot parse server request response: {}\n{}",
+                                c.as_str(),
+                                err.as_str()
+                            )),
+                        )
+                        .into_obj()
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            ServerRequestResponseView::Failure { code, message } => {
+                ServerRequestResponse::<Obj>::failure(code, message.clone()).into_obj()
+            }
+            _ => unreachable!(),
+        }
+    });
+    Ok(server_task::map_cheap(
+        g.into_obj(),
+        ServerTask::from_obj(task),
+    ))
+}
+
+/// `Lean.Server.chainStatefulLspRequestHandler method paramType respType stateType handler
+/// onDidChange` (IO): a stateful handler run on the method's current one's response and state.
+#[allow(clippy::too_many_arguments)]
+pub fn chain_stateful_lsp_request_handler(
+    method: LString,
+    from_json_param: FromJson<Obj>,
+    to_json_param: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    file_source: lean_types::lean::server::file_source::FileSource<Obj>,
+    from_json_resp: FromJson<Obj>,
+    to_json_resp: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    type_name: lean_types::init::dynamic::TypeName<Obj>,
+    handler: Obj,
+    on_did_change: Obj,
+) -> Result<Obj, IoError> {
+    if !io_calls::initializing() {
+        return Err(io_user_error(format!(
+            "Failed to chain stateful LSP request handler for '{}': only possible during initialization",
+            method.as_str()
+        )));
+    }
+    let Some(old) = lookup_stateful_lsp_request_handler(&method).get().cloned() else {
+        return Err(io_user_error(format!(
+            "Failed to chain stateful LSP request handler for '{}': no initial handler registered",
+            method.as_str()
+        )));
+    };
+    let old_handle = Shared::new(old.pure_handle().clone());
+    let old_on_did_change = Shared::new(old.pure_on_did_change().clone());
+    let init_state = get_io_state_bang(&method, old.init_state(), &type_name)?;
+    let (tjp, fjr, tn, handler, method_s) = (
+        Shared::new(to_json_param.into_obj()),
+        Shared::new(from_json_resp.into_obj()),
+        Shared::new(type_name.clone().into_obj()),
+        Shared::new(handler),
+        Shared::new(method.clone()),
+    );
+    let handle = {
+        let (old_handle, tn, method_s) = (old_handle.clone(), tn.clone(), method_s.clone());
+        Closure::from_fn(4, move |args| {
+            let mut a = args.into_iter();
+            let (p, s, rc) = (
+                a.next().unwrap(),
+                a.next().unwrap(),
+                RequestContext::from_obj(a.next().unwrap()),
+            );
+            let tn_ = lean_types::init::dynamic::TypeName::<Obj>::from_obj(tn.get().clone());
+            let r = (|| {
+                let pj = to_json_with(tjp.get(), p.clone());
+                let dyn_s = lean_calls::init::dynamic::mk_impl(tn_.clone(), s);
+                let pr = Prod::<Obj, Obj>::from_obj(run_request(
+                    old_handle.get(),
+                    vec![pj.into_obj(), dyn_s],
+                    &rc,
+                )?);
+                let (r, s) = pr.view();
+                let r = SerializedLspResponse::cast_ref(r).clone();
+                let response = match r.response_q().get() {
+                    Some(response) => response.clone(),
+                    None => match lean_calls::lean::data::json::parser::parse(r.serialized().clone()).view() {
+                        ExceptView::Ok { a0 } => a0.clone(),
+                        _ => {
+                            return Err(request_error_internal_error(LString::new(
+                                "Failed to parse response of previous request handler when chaining stateful LSP request handlers",
+                            )));
+                        }
+                    },
+                };
+                let response = match from_json_with(fjr.get(), response.into_obj()).view() {
+                    ExceptView::Ok { a0 } => a0.clone(),
+                    _ => {
+                        return Err(request_error_internal_error(LString::new(
+                            "Failed to convert response of previous request handler when chaining stateful LSP request handlers",
+                        )));
+                    }
+                };
+                let r = lean_types::lean::server::requests::LspResponse::<Obj>::mk(response, r.is_complete());
+                let s = get_state_bang(method_s.get(), s, &tn_, &rc)?;
+                run_request(handler.get(), vec![p, r.into_obj(), s], &rc)
+            })();
+            est_out(r.map_err(|e: RequestError| e.into_obj()))
+        })
+        .into_obj()
+    };
+    let on_did_change_c = {
+        let (tn, method_s, on_did_change) =
+            (tn.clone(), method_s.clone(), Shared::new(on_did_change));
+        Closure::from_fn(4, move |args| {
+            let mut a = args.into_iter();
+            let (p, s, rc) = (
+                a.next().unwrap(),
+                a.next().unwrap(),
+                RequestContext::from_obj(a.next().unwrap()),
+            );
+            let tn_ = lean_types::init::dynamic::TypeName::<Obj>::from_obj(tn.get().clone());
+            let r = (|| {
+                let dyn_s = lean_calls::init::dynamic::mk_impl(tn_.clone(), s);
+                let pr = Prod::<Obj, Obj>::from_obj(run_request(
+                    old_on_did_change.get(),
+                    vec![p.clone(), dyn_s],
+                    &rc,
+                )?);
+                let s = get_state_bang(method_s.get(), pr.view().1, &tn_, &rc)?;
+                let pr =
+                    Prod::<Obj, Obj>::from_obj(run_request(on_did_change.get(), vec![p, s], &rc)?);
+                Ok(Prod::<Obj, Obj>::new(Obj::boxed(0), pr.view().1.clone()).into_obj())
+            })();
+            est_out(r.map_err(|e: RequestError| e.into_obj()))
+        })
+        .into_obj()
+    };
+    override_stateful_lsp_request_handler(
+        method,
+        old.completeness().clone(),
+        from_json_param,
+        file_source,
+        to_json_resp,
+        type_name,
+        init_state,
+        handle,
+        on_did_change_c,
+    )
+}
