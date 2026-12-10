@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod basic;
 pub mod check_univs;
 pub mod coe;
 pub mod constructor_as_variable;
@@ -19,5 +20,6 @@ pub mod internal_module;
 pub mod missing_docs;
 pub mod omit;
 pub mod unreachable_tactic;
+pub mod unused_simp_args;
 pub mod unused_variables;
 pub mod util;

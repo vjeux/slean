@@ -1,0 +1,9 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.Linter.unusedSimpArgs._lam_0 = unused_simp_args::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.withSetOptionIn = basic::entries::with_set_option_in
+Lean.Linter.insertLinterSetEntry = init::set_entries::insert_linter_set_entry
+Lean.Linter.addBuiltinLinterSet = init::set_entries::add_builtin_linter_set
+Lean.Linter.LinterOptions.getSet = init::set_entries::get_set
+Lean.Linter.addEnvLinterOption = init::tag_entries::add_env_linter_option
+Lean.Linter.linterMessageTag = init::tag_entries::linter_message_tag
+Lean.MessageData.isLinterMessage = init::tag_entries::is_linter_message

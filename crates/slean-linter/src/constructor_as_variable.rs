@@ -83,7 +83,13 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     r.map_err(|e| {
-        let msg = s(lean_calls::init::system::io_error::to_string(e).as_str());
+        // `↑(toString e) : MessageData` is `ofFormat (format _)`
+        let msg = {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            lean_calls::lean::message::of_format(Format::text(
+                lean_calls::init::system::io_error::to_string(e),
+            ))
+        };
         Exception::error(m.ctx().r#ref().clone(), msg)
     })
 }

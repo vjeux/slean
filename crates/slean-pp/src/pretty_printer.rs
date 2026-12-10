@@ -326,3 +326,37 @@ pub mod entries3 {
         super::pp_signature(m, c)
     }
 }
+
+mod level_imports {
+    lean_obj::import! {
+        /// `PrettyPrinter.delabLevel l prec` (MetaM).
+        pub fn delab_level(m: &mut lean_types::monad::MetaM<'_>, l: lean_types::lean::level::Level, prec: &lean_obj::Nat) -> Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> =
+            "l_Lean_PrettyPrinter_delabLevel"(l, prec, m..4);
+    }
+}
+
+/// `ppLevel l`: the level delaborated at precedence 0, then printed as a `level`.
+pub fn pp_level(
+    m: &mut lean_types::monad::MetaM<'_>,
+    l: lean_types::lean::level::Level,
+) -> Result<Format, Exception> {
+    let stx = level_imports::delab_level(m, l, &lean_obj::Nat::small(0))?;
+    pp_category(
+        m.inner_mut(),
+        Name::str(Name::anonymous(), lean_obj::LString::new("level")),
+        stx,
+    )
+}
+
+/// Port entry of `ppLevel`.
+pub mod entries4 {
+    use super::*;
+
+    /// `PrettyPrinter.ppLevel`.
+    pub fn pp_level(
+        m: &mut lean_types::monad::MetaM<'_>,
+        l: lean_types::lean::level::Level,
+    ) -> Result<Format, Exception> {
+        super::pp_level(m, l)
+    }
+}
