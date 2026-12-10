@@ -1,0 +1,10 @@
+# Ported declarations waiting for their batch's landing gate (spec 004 FR3).
+Lean.Linter.getLinterUnusedVariables = unused_variables::entries::get_linter_unused_variables
+Lean.Linter.getLinterUnusedVariablesFunArgs = unused_variables::entries::get_linter_unused_variables_fun_args
+Lean.Linter.getLinterUnusedVariablesPatternVars = unused_variables::entries::get_linter_unused_variables_pattern_vars
+Lean.Linter.addBuiltinUnusedVariablesIgnoreFn = unused_variables::entries::add_builtin_unused_variables_ignore_fn
+Lean.Linter.UnusedVariables.followAliases = unused_variables::entries::follow_aliases
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.hasSorry = unused_variables::entries::has_sorry
+Lean.Linter.UnusedVariables.collectReferences = unused_variables::entries::collect_references
+Lean.Linter.UnusedVariables.visitAssignments = unused_variables::entries::visit_assignments
+Lean.MessageData.isUnusedVariableWarning = unused_variables::entries::is_unused_variable_warning
