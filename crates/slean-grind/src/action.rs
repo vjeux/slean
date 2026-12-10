@@ -142,19 +142,53 @@ fn check_result_of(n: u8) -> CheckResult {
     }
 }
 
-/// `checkSeqAt s? goal seq`, Lean's.
-fn check_seq_at(
+/// `checkSeqAt s? goal seq`: whether the script `seq` closes `goal` from the saved state `s?`
+/// (`true` without one), run with tracing off under `withoutModifyingState`; a failure (other than
+/// an interrupt or a runtime exception) is `false`.
+pub fn check_seq_at(
     m: &mut GrindM<'_>,
     saved: &Option<SavedState>,
     goal: Goal,
     seq: List<TSyntax>,
 ) -> Res<bool> {
-    lean_calls::lean::meta::tactic::grind::action::check_seq_at(
-        m,
-        LOption::from_option(saved.clone()),
-        goal,
-        seq,
-    )
+    use lean_types::init::grind::config::ConfigApi;
+    use lean_types::lean::meta::tactic::grind::types::ContextApi as GrindContextApi;
+    let Some(s) = saved else {
+        return Ok(true);
+    };
+    let s0 = save_state(m)?;
+    let r = (|| -> Res<bool> {
+        saved_state_restore(m, s)?;
+        let tac = mk_grind_paren(m.inner_mut().inner_mut().inner_mut().inner_mut(), seq);
+        let ctx = m.inner().ctx().clone();
+        let cfg = ctx.config().clone().with_trace(false);
+        let ctx = ctx.with_config(cfg);
+        let mut m2 = m.map_inner(|gctx| gctx.rebind(&ctx));
+        match lean_calls::lean::meta::tactic::grind::types::eval_tactic(&mut m2, goal, tac) {
+            Ok(subgoals) => Ok(subgoals.is_nil()),
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    Err(ex)
+                } else {
+                    Ok(false)
+                }
+            }
+        }
+    })();
+    saved_state_restore(m, &s0)?;
+    r
+}
+
+/// `checkSeqAt`'s C entry signature.
+pub fn entry_check_seq_at(
+    m: &mut GrindM<'_>,
+    saved: LOption<SavedState>,
+    goal: Goal,
+    seq: List<TSyntax>,
+) -> Res<bool> {
+    check_seq_at(m, &saved.get().cloned(), goal, seq)
 }
 
 /// `solverAction check mkTac goal kna kp`: a satellite solver's step; when it only propagated, the

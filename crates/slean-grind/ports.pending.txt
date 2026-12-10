@@ -44,3 +44,4 @@ Lean.Meta.Grind.AC.checkQueue = ac::inv::entry_check_queue
 Lean.Meta.Grind.AC.checkDiseqs = ac::inv::entry_check_diseqs
 Lean.Meta.Grind.AC.checkStructInvs = ac::inv::entry_check_struct_invs
 Lean.Meta.Grind.AC.checkInvariants = ac::inv::entry_check_invariants
+Lean.Meta.Grind.Action.checkSeqAt = action::entry_check_seq_at
