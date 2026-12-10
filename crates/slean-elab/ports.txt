@@ -1229,3 +1229,4 @@ Lean.Elab.Term.ppGoal = term::term_elab_m::pp_goal
 Lean.Elab.Term.hasDerivingHandler = term::term_elab_m::has_deriving_handler
 Lean.Elab.Term.registerDerivableClass = term::term_elab_m::register_derivable_class
 Lean.Elab.Term.throwInvalidNamedArg = app::throw_invalid_named_arg
+_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType = app::resolve_dotted_ident_fn_throw_no_expected_type

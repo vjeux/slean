@@ -4826,3 +4826,61 @@ pub fn throw_invalid_named_arg(
     lean_calls::lean::elab::app::throw_error_at_throw_invalid_named_arg(m, &r#ref, msg)?;
     unreachable!("throwErrorAt returns no value")
 }
+
+/// `resolveDottedIdentFn.throwNoExpectedType id` (private in Lean): the "expected type of `.id`
+/// could not be determined" error, with the constants named `id` as suggestions.
+pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Name) -> Result<Obj> {
+    use lean_calls::lean::message::of_name;
+    use lean_types::lean::core_m::StateApi as _;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let field = lean_calls::lean::data::name::get_string_bang(&id);
+    let suggestions = lean_calls::lean::elab::app::reverse_field_lookup(env, field);
+    let n = suggestions.len();
+    let hint = if n == 0 {
+        lean_calls::lean::message::NIL.get().clone()
+    } else {
+        let one_of_these = if n == 1 {
+            let s0 = suggestions.iter().next().expect("one suggestion").clone();
+            MessageData::compose(
+                text("`"),
+                lean_calls::lean::message::of_const_name(s0, false),
+            )
+        } else {
+            text("one of these")
+        };
+        let header = MessageData::compose(
+            MessageData::compose(text("Using "), one_of_these),
+            text(" would be unambiguous:"),
+        );
+        let items = lean_calls::lean::elab::app::dotted_ident_suggestions(
+            &Nat::from_u64(n as u64),
+            n,
+            0,
+            suggestions,
+        );
+        lean_calls::lean::meta::hint::hint(
+            m.inner_mut().inner_mut(),
+            header,
+            &items,
+            LOption::none(),
+            LOption::none(),
+            false,
+        )?
+    };
+    let msg = [
+        text("Invalid dotted identifier notation: The expected type of `."),
+        of_name(id),
+        text("` could not be determined"),
+        hint,
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    lean_calls::lean::elab::app::throw_named_error_at_resolve_lval_aux(
+        m,
+        name_of(&["lean", "invalidDottedIdent"]),
+        msg,
+    )?;
+    unreachable!("throwNamedError returns no value")
+}

@@ -599,4 +599,6 @@ lean_obj::import! {
     pub fn invalid_named_arg_name_msgs(sz: usize, i: usize, names: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_types::lean::message::MessageData> = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__2"(sz, i, names);
     /// `Lean.throwErrorAt._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_0._redArg` (calls-aux.txt)
     pub fn throw_error_at_throw_invalid_named_arg(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__0___redArg"(r, msg, m..6);
+    /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType.spec_0` (calls-aux.txt)
+    pub fn dotted_ident_suggestions(size: &lean_obj::Nat, sz: usize, i: usize, names: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_obj::LArray<lean_types::lean::meta::hint::Suggestion> = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_resolveDottedIdentFn_throwNoExpectedType_spec__0"(size, sz, i, names);
 }
