@@ -468,3 +468,5 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleWorkspaceSymbol = server::watchdog::handle_workspace_symbol
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleDidChangeWatchedFiles = server::watchdog::handle_did_change_watched_files
 # pending (batch off until the landing gate): Lean.Server.Watchdog.startLoadingReferences = server::watchdog::start_loading_references
+# pending (batch off until the landing gate): Lean.Server.Watchdog.handleReferenceRequest = server::watchdog::handle_reference_request
+# pending (batch off until the landing gate): Lean.Server.Watchdog.handleRequest = server::watchdog::handle_request
