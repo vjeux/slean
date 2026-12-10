@@ -1064,3 +1064,98 @@ pub fn visit_lambda_top(
         lean_types::Prod::new(body, e_type),
     ))
 }
+
+/// `toLCNF.visitAlt`: a `casesOn` alternative, built in a new scope (Lean's `withNewScope` running
+/// a Rust closure), with its LCNF type.
+pub fn visit_alt(
+    m: &mut ToLcnfM<'_>,
+    info: lean_types::lean::meta::cases_info::CasesAltInfo,
+    e: Expr,
+    nproofs: Nat,
+) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
+    let scope = Closure::from_monadic_fn::<lean_types::monad::ToLcnfFamily>(0, move |m, _| {
+        visit_alt_scoped(m, &info, e.clone(), &nproofs)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    });
+    lt::with_new_scope(m, scope.into_obj())
+}
+
+/// `toLCNF.visitAlt`'s body, inside the new scope.
+fn visit_alt_scoped(
+    m: &mut ToLcnfM<'_>,
+    info: &lean_types::lean::meta::cases_info::CasesAltInfo,
+    e: Expr,
+    nproofs: &Nat,
+) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
+    use lean_calls::lean::compiler::lcnf::compiler_m::update_param_imp;
+    use lean_calls::lean::compiler::lcnf::infer_type::{code_infer_type, lcnf_infer_type};
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::compiler::lcnf::basic::Alt;
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    use lean_types::lean::meta::cases_info::CasesAltInfoView;
+    match info.view() {
+        CasesAltInfoView::Default { num_hyps } => {
+            let n = num_hyps.add(nproofs);
+            let e = lift_meta(m, move |meta| {
+                lt::mk_proof_over_app(meta, e.clone(), n.clone())
+            })?;
+            let arg = lt::visit(m, e)?;
+            let c = lt::to_code(m, arg)?;
+            let alt_type = code_infer_type(m.inner_mut(), 0, c.clone())?;
+            Ok(lean_types::Prod::new(alt_type, Alt::default(c)))
+        }
+        CasesAltInfoView::Ctor {
+            ctor_name,
+            num_fields,
+        } => {
+            let (ctor_name, num_params) = (ctor_name.clone(), num_fields.clone());
+            let np = num_params.clone();
+            let r = without_expected_type(m, |m| lt::visit_bounded_lambda(m, e, np))?;
+            let (mut ps, mut e) = (r.fst().clone(), r.snd().clone());
+            if Nat::small(ps.len()) < num_params {
+                e = lt::eta_expand_n(m, e, num_params.sub(&Nat::small(ps.len())))?;
+                let body = e.clone();
+                let r = without_expected_type(m, |m| lt::to_lcnf_visit_lambda_private(m, body))?;
+                // `ps ++ ps'`
+                for p in r.fst().iter() {
+                    ps = ps.push(p.clone());
+                }
+                e = r.snd().fst().clone();
+            }
+            // `ps.mapM`: the same (empty) array object when empty. Type-former fields join
+            // `toAny`; every field's type has them replaced by `◾`.
+            let ps = if ps.is_empty() {
+                ps
+            } else {
+                let mut v = Vec::with_capacity(ps.len());
+                for p in ps.iter() {
+                    let ty = lcnf_infer_type(m.inner_mut(), Expr::fvar(p.fvar_id().clone()))?;
+                    if lt::is_type_former_type(m, ty)? {
+                        let fvar_id = p.fvar_id().clone();
+                        m.state().update(|s| {
+                            let to_any = s.to_any().clone();
+                            let s = s.with_to_any(hole());
+                            s.with_to_any(to_any.insert(
+                                |a, b| lean_containers::name::quick_cmp(a.name(), b.name()),
+                                fvar_id,
+                            ))
+                        });
+                    }
+                    let ty = lt::apply_to_any(m, p.r#type())?;
+                    v.push(update_param_imp(m.inner_mut(), 0, p.clone(), ty)?);
+                }
+                LArray::from_vec(v)
+            };
+            let n = nproofs.clone();
+            let e = lift_meta(m, move |meta| {
+                lt::mk_proof_over_app(meta, e.clone(), n.clone())
+            })?;
+            let arg = lt::visit(m, e)?;
+            let c = lt::to_code(m, arg)?;
+            let alt_type = code_infer_type(m.inner_mut(), 0, c.clone())?;
+            Ok(lean_types::Prod::new(alt_type, Alt::alt(ctor_name, ps, c)))
+        }
+        _ => unreachable!("visitAlt: a CasesAltInfo is a constructor or a default"),
+    }
+}

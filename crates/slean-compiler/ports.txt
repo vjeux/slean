@@ -82,3 +82,4 @@ Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
 # pending (ToLCNF batch 7, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkLetDecl = lcnf::to_lcnf::mk_let_decl
 # pending (ToLCNF batch 7, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitBoundedLambda = lcnf::to_lcnf::visit_bounded_lambda
 # pending (ToLCNF batch 7, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitLambda = lcnf::to_lcnf::visit_lambda_top
+# pending (ToLCNF batch 8, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAlt = lcnf::to_lcnf::visit_alt
