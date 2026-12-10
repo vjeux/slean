@@ -10,15 +10,15 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::runtime::{
-    Res, core_ctx, get, goals, log_error, log_error_at, log_exception, meta, modify, set, term,
-    throw_error, throw_error_at, with_ctx, with_info_context, with_macro_expansion_info,
-    with_mvar_context, with_term_ctx,
+    Res, core, core_ctx, get, goals, log_error, log_error_at, log_exception, meta, modify, set,
+    term, throw_error, throw_error_at, with_core_ctx, with_ctx, with_info_context,
+    with_macro_expansion_info, with_mvar_context, with_term_ctx,
 };
 use lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID;
 use lean_obj::closure::Closure;
 use lean_obj::except::{try_catch, try_catch_runtime};
 use lean_obj::monad::{Layer, MonadHandle, ReaderLayer, StateLayer};
-use lean_obj::{Obj, Value};
+use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Syntax;
@@ -154,9 +154,329 @@ pub fn with_tactic_info_context<R>(
     })
 }
 
-/// `evalGrindTactic stx` (the compiled original).
+slean_sym::name! {
+    N_ELAB_STEP = "Elab.step",
+    N_ELAB_TACTIC_BACKTRACK = "Elab.tactic.backtrack",
+    N_NULL_KIND = "null",
+}
+
+/// The elaborators and macros registered for a syntax kind.
+type KeyedEntries = List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>;
+
+/// `profileitM Exception category opts x (decl := decl)`: `x`, timed under `profiler` like the
+/// original (through `profileitIOUnsafe`) when that option is on.
+fn profileit(
+    t: &mut GrindTacticM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    decl: lean_types::init::prelude::Name,
+    x: impl Fn(&mut GrindTacticM<'_>) -> Res<()> + 'static,
+) -> Res<()> {
+    if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
+        return x(t);
+    }
+    let action =
+        Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(0, move |t, _| {
+            match x(t) {
+                Ok(()) => Ok(Obj::boxed(0)),
+                Err(e) => Err(e.into_obj()),
+            }
+        });
+    let n = <GrindTacticM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn(n + 1, move |mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(action.apply(args)))
+    });
+    let eio = bind
+        .call(t, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    let r: Result<Obj, Exception> = lean_calls::lean::util::profile::profileit_io_unsafe(
+        &lean_obj::LString::new(category),
+        opts,
+        eio,
+        decl,
+    );
+    r.map(drop)
+}
+
+/// `withRef stx <| withIncRecDepth <| withFreshMacroScope` around `f`.
+fn with_ref_rec_depth_fresh_scope<R>(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::core_m::{ColdApi as _, StateApi as _};
+    let ctx = core_ctx(t).clone();
+    let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
+    let ctx = ctx.with_ref(r.clone());
+    let curr = ctx.curr_rec_depth().clone();
+    if curr == *ctx.to_cold().max_rec_depth() {
+        // `throwMaxRecDepthAt ref`
+        use lean_types::init::data::format::basic::{Format, FormatApi};
+        let msg = lean_calls::lean::message::of_format(Format::text(
+            lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                .get()
+                .clone(),
+        ));
+        return Err(Exception::error(r, msg));
+    }
+    let ctx = ctx.with_curr_rec_depth(curr.add(&lean_obj::Nat::small(1)));
+    let st = core(t).with_state(|s| s.clone());
+    let fresh = st.next_macro_scope().clone();
+    core(t)
+        .state()
+        .set(st.with_next_macro_scope(fresh.add(&lean_obj::Nat::small(1))));
+    let cold = ctx.to_cold().clone().with_curr_macro_scope(fresh);
+    let ctx = ctx.with_to_cold(cold);
+    with_core_ctx(t, &ctx, f)
+}
+
+/// `evalGrindTactic stx`: a grind tactic sequence, or the macros then the elaborators of its
+/// kind, the first to succeed winning (each failure recorded, the state restored between them).
 pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    lean_calls::lean::elab::tactic::grind::basic::eval_grind_tactic(t, stx).map(drop)
+    lean_calls::lean::core_m::check_system(
+        core(t),
+        lean_obj::LString::new("grind tactic execution"),
+    )?;
+    let opts = lean_calls::lean::core_m::checked_options(core_ctx(t));
+    let decl = crate::runtime::stx_kind(&stx);
+    profileit(t, "grind tactic execution", &opts, decl, move |t| {
+        with_ref_rec_depth_fresh_scope(t, &stx, |t| eval_grind_tactic_body(t, &stx))
+    })
+}
+
+fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    use lean_types::init::prelude::SyntaxView;
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } => {
+            if kind == N_NULL_KIND.get() {
+                let args: Vec<Syntax> = args.iter().cloned().collect();
+                return crate::runtime::without_tactic_incrementality(t, true, |t| {
+                    with_tactic_info_context(t, stx, |t| {
+                        for a in args {
+                            eval_grind_tactic(t, a)?;
+                        }
+                        Ok(())
+                    })
+                });
+            }
+            let kind = kind.clone();
+            let tag = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+            let stx_msg = stx.clone();
+            slean_core::rt::trace::with_trace_node(
+                t,
+                N_ELAB_STEP.get(),
+                slean_core::rt::trace::default_trace_result,
+                move |_, _| Ok(lean_calls::lean::message::of_syntax(stx_msg)),
+                |t| {
+                    let env = meta(t).env();
+                    let eval_fns: KeyedEntries =
+                        lean_calls::lean::keyed_decls_attribute::get_entries(
+                            lean_calls::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE
+                                .get(),
+                            env.clone(),
+                            &kind,
+                        );
+                    let macros: KeyedEntries = lean_calls::lean::keyed_decls_attribute::get_entries(
+                        lean_calls::lean::elab::util::MACRO_ATTRIBUTE.get(),
+                        env,
+                        &kind,
+                    );
+                    if matches!(eval_fns.view(), ListView::Nil)
+                        && matches!(macros.view(), ListView::Nil)
+                    {
+                        return throw_error_at(
+                            t,
+                            stx,
+                            m!(
+                                "Grind tactic `",
+                                slean_core::rt::message::of_name(&kind),
+                                "` has not been implemented"
+                            ),
+                        );
+                    }
+                    let s = save_state(t)?;
+                    expand_eval(t, stx, &s, &macros, &eval_fns, LArray::new())
+                },
+                true,
+                tag.as_str(),
+            )
+        }
+        SyntaxView::Missing => Ok(()),
+        _ => throw_error(
+            t,
+            m!(
+                "Unexpected grind tactic",
+                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                    stx.clone()
+                ))
+            ),
+        ),
+    }
+}
+
+/// `throwExs failures`: the last failure's state restored (with its info) and its exception
+/// rethrown, else "Unexpected syntax".
+fn throw_exs(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    failures: &LArray<lean_types::lean::elab::tactic::grind::basic::EvalTacticFailure>,
+) -> Res<()> {
+    use lean_types::lean::elab::tactic::grind::basic::EvalTacticFailureApi;
+    match failures.iter().last() {
+        Some(fail) => {
+            saved_state_restore(t, fail.state(), true)?;
+            Err(fail.exception().clone())
+        }
+        None => throw_error_at(
+            t,
+            stx,
+            m!(
+                "Unexpected syntax",
+                slean_core::rt::message::indent_d(lean_calls::lean::message::of_syntax(
+                    stx.clone()
+                ))
+            ),
+        ),
+    }
+}
+
+/// `handleEx s failures ex k`: a tactic failure recorded (its state saved, `s` restored with its
+/// info) and the next alternatives tried with `k`; an unsupported syntax just moves on; anything
+/// else propagates.
+fn handle_ex(
+    t: &mut GrindTacticM<'_>,
+    s: &SavedState,
+    failures: LArray<lean_types::lean::elab::tactic::grind::basic::EvalTacticFailure>,
+    ex: Exception,
+    k: impl FnOnce(
+        &mut GrindTacticM<'_>,
+        LArray<lean_types::lean::elab::tactic::grind::basic::EvalTacticFailure>,
+    ) -> Res<()>,
+) -> Res<()> {
+    use lean_types::lean::elab::tactic::grind::basic::{EvalTacticFailure, EvalTacticFailureApi};
+    use lean_types::lean::exception::ExceptionView;
+    match ex.view() {
+        ExceptionView::Error { .. } => {
+            let ex2 = ex.clone();
+            slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || {
+                lean_calls::lean::exception::to_message_data(ex2)
+            })?;
+            let saved = save_state(t)?;
+            let failures = failures.push(EvalTacticFailure::mk(ex, saved));
+            saved_state_restore(t, s, true)?;
+            k(t, failures)
+        }
+        ExceptionView::Internal { id, .. } => {
+            use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
+            let unsupported =
+                lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get();
+            if id.idx() == unsupported.idx() {
+                saved_state_restore(t, s, true)?;
+                k(t, failures)
+            } else if id.idx() == ABORT_TACTIC_EXCEPTION_ID.get().idx() {
+                let log = crate::runtime::get_message_log(t);
+                for msg in lean_calls::lean::message::to_list(&log).iter() {
+                    use lean_types::lean::message::BaseMessageApi;
+                    let data = msg.data().clone();
+                    slean_core::rt::trace::trace(t, N_ELAB_TACTIC_BACKTRACK.get(), || data)?;
+                }
+                let saved = save_state(t)?;
+                let failures = failures.push(EvalTacticFailure::mk(ex, saved));
+                saved_state_restore(t, s, true)?;
+                k(t, failures)
+            } else {
+                Err(ex)
+            }
+        }
+    }
+}
+
+/// `withReader ({ · with elaborator := declName }) x` at `GrindTacticM`.
+fn with_elaborator<R>(
+    t: &mut GrindTacticM<'_>,
+    decl: &lean_types::init::prelude::Name,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi2;
+    let c = t.ctx().clone();
+    let tc = c.to_context().clone().with_elaborator(decl.clone());
+    let c = c.with_to_context(tc);
+    with_ctx(t, &c, x)
+}
+
+/// `expandEval s macros evalFns failures`: the macros in turn (each expansion elaborated as a
+/// grind tactic), then the elaborators.
+fn expand_eval(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    s: &SavedState,
+    macros: &KeyedEntries,
+    eval_fns: &KeyedEntries,
+    failures: LArray<lean_types::lean::elab::tactic::grind::basic::EvalTacticFailure>,
+) -> Res<()> {
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    let (mac, ms) = match macros.view() {
+        ListView::Nil => return eval(t, stx, s, eval_fns, failures),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    let decl_name = mac.to_o_lean_entry().decl_name().clone();
+    try_catch(
+        t,
+        |t| {
+            with_elaborator(t, &decl_name, |t| {
+                with_tactic_info_context(t, stx, |t| {
+                    // `adaptMacro m.value stx`
+                    let x =
+                        Closure::from_obj(mac.value().clone()).apply(vec![stx.clone().into_obj()]);
+                    let stx2 =
+                        lean_calls::lean::elab::tactic::grind::basic::grind_lift_macro_m(t, x)?;
+                    eval_grind_tactic(t, Syntax::from_obj(stx2))
+                })
+            })
+        },
+        |t, ex| {
+            handle_ex(t, s, failures, ex, |t, failures| {
+                expand_eval(t, stx, s, &ms, eval_fns, failures)
+            })
+        },
+    )
+}
+
+/// `eval s evalFns failures`: the elaborators of the kind in turn, until one succeeds.
+fn eval(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    s: &SavedState,
+    eval_fns: &KeyedEntries,
+    failures: LArray<lean_types::lean::elab::tactic::grind::basic::EvalTacticFailure>,
+) -> Res<()> {
+    use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
+    let (eval_fn, rest) = match eval_fns.view() {
+        ListView::Nil => return throw_exs(t, stx, &failures),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    let decl_name = eval_fn.to_o_lean_entry().decl_name().clone();
+    let f = Closure::from_obj(eval_fn.value().clone());
+    try_catch(
+        t,
+        |t| {
+            crate::runtime::without_tactic_incrementality(t, true, |t| {
+                with_elaborator(t, &decl_name, |t| {
+                    with_tactic_info_context(t, stx, |t| {
+                        f.call(t, vec![stx.clone().into_obj()])
+                            .map(drop)
+                            .map_err(Exception::from_obj)
+                    })
+                })
+            })
+        },
+        |t, ex| {
+            handle_ex(t, s, failures, ex, |t, failures| {
+                eval(t, stx, s, &rest, failures)
+            })
+        },
+    )
 }
 
 /// `throwNoGoalsToBeSolved`.
