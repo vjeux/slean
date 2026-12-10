@@ -442,3 +442,44 @@ pub(crate) fn with_exporting<T: Value>(
     )?;
     Ok(T::from_obj(r))
 }
+
+/// `withOptions f x` in `TermElabM` (`MonadWithOptions CoreM` lifted: the options, their flags and
+/// `maxRecDepth`, the kernel's diagnostics switched to match; or the violation report when the
+/// core context records its dependencies).
+pub(crate) fn with_options<T>(
+    m: &mut TermM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    use slean_core::rt::CoreOps;
+    let recording = m.inner().inner().ctx().is_recording_deps();
+    let f: Box<
+        dyn FnOnce(
+            lean_types::lean::data::options::Options,
+        ) -> lean_types::lean::data::options::Options,
+    > = if recording {
+        Box::new(lean_calls::lean::core_m::report_violation)
+    } else {
+        Box::new(f)
+    };
+    let ctx = m
+        .inner_mut()
+        .inner_mut()
+        .with_options_unrestricted(f, |core| core.ctx().clone());
+    m.with_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)), x)
+}
+
+/// `withOptions (warn.sorry.set · false) x` in `TermElabM`.
+pub(crate) fn without_sorry_warning<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    use lean_types::lean::data::options::OptionApi;
+    let name = lean_calls::lean::add_decl::SORRY.get().name().clone();
+    with_options(
+        m,
+        move |o| lean_calls::lean::data::options::set_bool(o, name, false),
+        x,
+    )
+}
