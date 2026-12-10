@@ -586,3 +586,39 @@ pub fn env_compute_compute_pkg_url_map() -> Result<Obj, LString> {
         .and_then(|j| name_map_of_strings(&j))
         .map_err(|e| LString::new(&format!("'LAKE_PKG_URL_MAP' has invalid JSON: {e}")))
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+/// `Lake.instInhabitedEnv.default` and `Lake.instInhabitedEnv`: the derived default over the
+/// default Lake and Lean installations (every option `none`, every string empty, every search
+/// path `[]`, the URL map empty and both flags false).
+pub fn inst_inhabited_env() -> Obj {
+    let none = || Obj::boxed(0);
+    let empty = || LString::new("").into_obj();
+    let fields = [
+        crate::config::install_path::inst_inhabited_lake_install(),
+        crate::config::install_path::inst_inhabited_lean_install(),
+        none(),
+        empty(),
+        empty(),
+        // An empty `NameMap` is the tree's `leaf` (constructor 1).
+        Obj::boxed(1),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        none(),
+        // `List.nil`
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        empty(),
+    ];
+    // `noCache`, `noSystemCache`
+    Obj::new_ctor(0, fields, 2).u8(0, 0).u8(1, 0).finish()
+}

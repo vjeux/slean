@@ -66,3 +66,39 @@ pub fn matches(m: &Name, g: &Obj) -> bool {
         _ => is_prefix_of(n, m),
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Glob_toString" / 1;
+    pap fn singleton_pap(alpha: Obj) -> lean_obj::closure::Closure = "l_Array_singleton" / 2;
+    pap fn coe_name_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeNameGlob___lam__0" / 1;
+    pap fn repr_glob_pap() -> lean_obj::closure::Closure = "l_Lake_instReprGlob_repr___boxed" / 2;
+}
+
+/// `Lake.Glob.instToString`: `⟨Glob.toString⟩`.
+pub fn glob_inst_to_string() -> Obj {
+    to_string_pap().into_obj()
+}
+
+/// `Lake.instCoeGlobArray`: `⟨Array.singleton⟩`.
+pub fn inst_coe_glob_array() -> Obj {
+    // The erased type argument.
+    singleton_pap(Obj::boxed(0)).into_obj()
+}
+
+/// `Lake.instCoeNameGlob`: `⟨Glob.one⟩`.
+pub fn inst_coe_name_glob() -> Obj {
+    coe_name_pap().into_obj()
+}
+
+/// `Lake.instReprGlob` (derived).
+pub fn inst_repr_glob() -> Obj {
+    repr_glob_pap().into_obj()
+}
+
+/// `Lake.instInhabitedGlob.default` and `Lake.instInhabitedGlob`: the derived
+/// `.one .anonymous`.
+pub fn inst_inhabited_glob() -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0)], 0).finish()
+}

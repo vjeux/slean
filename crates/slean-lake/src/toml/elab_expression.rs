@@ -584,3 +584,25 @@ mod tests {
         assert!(key_ty_is_valid_prefix(STD_TABLE) && !key_ty_is_valid_prefix(VALUE));
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+/// `Lake.Toml.instInhabitedElabState.default` (private structure): the derived default (empty
+/// maps, anonymous names, no array-of-tables keys).
+pub fn inst_inhabited_elab_state() -> Obj {
+    // An empty map is the tree's `leaf` (constructor 1).
+    let leaf = || Obj::boxed(1);
+    Obj::new_ctor(
+        0,
+        [
+            leaf(),
+            leaf(),
+            leaf(),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            LArray::<Obj>::new().into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}

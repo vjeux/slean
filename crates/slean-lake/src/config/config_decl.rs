@@ -185,3 +185,46 @@ pub fn p_config_decl_opaque_target_config_q_red_arg(d: &Obj) -> LOption<Obj> {
 pub fn n_config_decl_opaque_target_config_q_red_arg(d: &Obj) -> LOption<Obj> {
     opaque_config(d)
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+/// A dotted name (`Lake.LeanLibDecl`).
+fn dotted(s: &str) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::NameApi;
+    s.split('.')
+        .fold(lean_types::init::prelude::Name::anonymous(), |n, c| {
+            lean_types::init::prelude::Name::str(n, lean_obj::LString::new(c))
+        })
+}
+
+/// `Lake.instTypeNameLeanLibDecl` (and its `unsafe_1`): `unsafe (.mk _ ``LeanLibDecl)`, at run
+/// time the type's name.
+pub fn inst_type_name_lean_lib_decl() -> Obj {
+    dotted("Lake.LeanLibDecl").into_obj()
+}
+
+/// `Lake.instTypeNameLeanExeDecl` (and its `unsafe_1`).
+pub fn inst_type_name_lean_exe_decl() -> Obj {
+    dotted("Lake.LeanExeDecl").into_obj()
+}
+
+/// `Lake.instTypeNameInputFileDecl` (and its `unsafe_1`).
+pub fn inst_type_name_input_file_decl() -> Obj {
+    dotted("Lake.InputFileDecl").into_obj()
+}
+
+/// `Lake.instTypeNameInputDirDecl` (and its `unsafe_1`).
+pub fn inst_type_name_input_dir_decl() -> Obj {
+    dotted("Lake.InputDirDecl").into_obj()
+}
+
+/// `Lake.instTypeNameConfigDecl` (`deriving TypeName`, and its hygienic `instImpl`).
+pub fn inst_type_name_config_decl() -> Obj {
+    dotted("Lake.ConfigDecl").into_obj()
+}
+
+/// The `by rfl` of `PConfigDecl.pkg_eq`, `NConfigDecl.name_eq` and `KConfigDecl.kind_eq`: their
+/// `_autoParam`, the tactic block's syntax.
+pub fn by_rfl_auto_param() -> Obj {
+    crate::util::insts::by_rfl_syntax()
+}

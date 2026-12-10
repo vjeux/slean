@@ -344,3 +344,20 @@ pub fn clean(ws: &Obj) -> Result<(), IoError> {
     }
     Ok(())
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn unsafe_get_pap() -> lean_obj::closure::Closure = "l___private_Lake_Config_Workspace_0__Lake_OpaqueWorkspace_unsafeGet___boxed" / 1;
+    pap fn unsafe_mk_pap() -> lean_obj::closure::Closure = "l___private_Lake_Config_Workspace_0__Lake_OpaqueWorkspace_unsafeMk___boxed" / 1;
+}
+
+/// `Lake.OpaqueWorkspace.instCoeGet`: `⟨unsafeGet⟩`.
+pub fn opaque_workspace_inst_coe_get() -> Obj {
+    unsafe_get_pap().into_obj()
+}
+
+/// `Lake.OpaqueWorkspace.instCoeMk`: `⟨unsafeMk⟩`.
+pub fn opaque_workspace_inst_coe_mk() -> Obj {
+    unsafe_mk_pap().into_obj()
+}

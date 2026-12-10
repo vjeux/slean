@@ -235,3 +235,26 @@ mod tests {
         assert_eq!(pp_simple_key_str(""), "");
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn beq_value_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_instBEqValue_beq___boxed" / 2;
+    pap fn value_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_toString" / 1;
+}
+
+/// `Lake.Toml.instBEqValue` (derived).
+pub fn inst_beq_value() -> Obj {
+    beq_value_pap().into_obj()
+}
+
+/// `Lake.Toml.instToStringValue`: `⟨Value.toString⟩`.
+pub fn inst_to_string_value() -> Obj {
+    value_to_string_pap().into_obj()
+}
+
+/// `Lake.Toml.instInhabitedValue.default` and `Lake.Toml.instInhabitedValue`: the derived
+/// `.string .missing ""`.
+pub fn inst_inhabited_value() -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), LString::new("").into_obj()], 0).finish()
+}

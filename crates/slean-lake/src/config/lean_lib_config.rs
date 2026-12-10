@@ -40,3 +40,41 @@ pub fn is_buildable_module(_n: &Name, m: &Name, cfg: &Obj) -> bool {
             is_prefix_of(r, m) && any_glob(cfg, r)
         })
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16): what `configuration`
+// generates for the structure (see `lean_config`).
+
+/// `Lake.LeanLibConfig._fields`: its own fields, then those of its parent `LeanConfig`, then
+/// the parent projection `toLeanConfig`.
+pub fn lean_lib_config_fields() -> lean_obj::Obj {
+    use crate::config::lean_config::{LEAN_CONFIG_FIELDS, canonical_fields, config_field_info};
+    let own = [
+        "srcDir",
+        "roots",
+        "globs",
+        "libName",
+        "libPrefixOnWindows",
+        "needs",
+        "extraDepTargets",
+        "precompileLibrary",
+        "precompileModules",
+        "defaultFacets",
+        "nativeFacets",
+        "allowImportAll",
+    ];
+    let mut fields = canonical_fields(&own);
+    fields.extend(canonical_fields(&LEAN_CONFIG_FIELDS));
+    fields.push(config_field_info(
+        "toLeanConfig",
+        "toLeanConfig",
+        false,
+        true,
+    ));
+    lean_obj::Value::into_obj(lean_obj::LArray::from_vec(fields))
+}
+
+/// `Lake.LeanLibConfig.instConfigInfo`: the fields of the structure (of one parameter, the
+/// library's name).
+pub fn lean_lib_config_inst_config_info() -> lean_obj::Obj {
+    crate::config::lean_config::config_info(lean_lib_config_fields(), 1)
+}

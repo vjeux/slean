@@ -2446,3 +2446,45 @@ pub fn upload_revision_outputs(
     );
     lio_ret(r).map(|()| Obj::boxed(0))
 }
+
+// ----- The module's instances, built in Rust (spec 002 FR16): each class instance of a method
+// is the closure over the method's exported symbol (the shape compiled code builds).
+
+lean_obj::import! {
+    pap fn cache_output_from_json_pap() -> lean_obj::closure::Closure = "l_Lake_CacheOutput_fromJson_x3f" / 1;
+    pap fn cache_output_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_CacheOutput_toJson" / 1;
+    pap fn service_name_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_CacheServiceName_toString___boxed" / 1;
+    pap fn service_scope_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_CacheServiceScope_toString___boxed" / 1;
+}
+
+/// `Lake.CacheOutput.instFromJson`: `⟨CacheOutput.fromJson?⟩`.
+pub fn cache_output_inst_from_json() -> Obj {
+    cache_output_from_json_pap().into_obj()
+}
+
+/// `Lake.CacheOutput.instToJson`: `⟨CacheOutput.toJson⟩`.
+pub fn cache_output_inst_to_json() -> Obj {
+    cache_output_to_json_pap().into_obj()
+}
+
+/// `Lake.CacheServiceName.instToString`: `⟨CacheServiceName.toString⟩`.
+pub fn cache_service_name_inst_to_string() -> Obj {
+    service_name_to_string_pap().into_obj()
+}
+
+/// `Lake.CacheServiceScope.instToString`: `⟨CacheServiceScope.toString⟩`.
+pub fn cache_service_scope_inst_to_string() -> Obj {
+    service_scope_to_string_pap().into_obj()
+}
+
+/// `Lake.instInhabitedCache.default` and `Lake.instInhabitedCache`: the derived `⟨""⟩` (a
+/// cache is its directory).
+pub fn inst_inhabited_cache() -> Obj {
+    LString::new("").into_obj()
+}
+
+/// `Lake.instInhabitedCacheOutput.default` and `Lake.instInhabitedCacheOutput`: the derived
+/// `⟨Json.null, none, none⟩`.
+pub fn inst_inhabited_cache_output() -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0), Obj::boxed(0)], 0).finish()
+}

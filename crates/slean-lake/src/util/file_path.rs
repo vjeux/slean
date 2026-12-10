@@ -166,3 +166,20 @@ mod tests {
         assert_eq!(join_relative(b"a", b"/b"), None);
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn join_relative_pap() -> lean_obj::closure::Closure = "l_Lake_joinRelative" / 2;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_instToJsonFilePath__lake___lam__0" / 1;
+}
+
+/// `Lake.instDivFilePath_lake` and `Lake.instHDivFilePathString_lake`: `⟨joinRelative⟩`.
+pub fn inst_div_file_path() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(join_relative_pap())
+}
+
+/// `Lake.instToJsonFilePath_lake`: `⟨(toJson ·.toString)⟩`.
+pub fn inst_to_json_file_path() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(to_json_pap())
+}

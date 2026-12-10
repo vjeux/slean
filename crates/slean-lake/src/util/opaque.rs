@@ -45,3 +45,10 @@ pub fn cast_red_arg(a: &Obj) -> Obj {
 pub fn cast_to_red_arg(a: &Obj) -> Obj {
     cast_to(a)
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+/// `Lake.POpaque.nonemptyType` (private): a proof, nothing at run time.
+pub fn p_opaque_nonempty_type() -> Obj {
+    Obj::boxed(0)
+}

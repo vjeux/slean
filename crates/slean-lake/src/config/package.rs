@@ -403,3 +403,93 @@ pub fn readme_file(pkg: Obj) -> FilePath {
 pub fn clean(pkg: Obj) -> Result<(), IoError> {
     crate::util::io::remove_dir_all_if_exists(&build_dir(pkg))
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn beq_pap() -> lean_obj::closure::Closure = "l_Lake_Package_instBEq___lam__0___boxed" / 2;
+    pap fn hash_pap() -> lean_obj::closure::Closure = "l_Lake_Package_instHashable___lam__0___boxed" / 1;
+    pap fn query_json_pap() -> lean_obj::closure::Closure = "l_Lake_Package_instQueryJson___lam__0" / 1;
+    pap fn query_text_pap() -> lean_obj::closure::Closure = "l_Lake_Package_instQueryText___lam__0" / 1;
+}
+
+/// `Lake.Package.instBEq`: `beq p1 p2 := p1.wsIdx == p2.wsIdx`.
+pub fn package_inst_beq() -> Obj {
+    beq_pap().into_obj()
+}
+
+/// `Lake.Package.instHashable`: `hash pkg := hash pkg.keyName`.
+pub fn package_inst_hashable() -> Obj {
+    hash_pap().into_obj()
+}
+
+/// `Lake.Package.instQueryJson`: `⟨(toJson ·.keyName)⟩`.
+pub fn package_inst_query_json() -> Obj {
+    query_json_pap().into_obj()
+}
+
+/// `Lake.Package.instQueryText`: `⟨(·.prettyName)⟩`.
+pub fn package_inst_query_text() -> Obj {
+    query_text_pap().into_obj()
+}
+
+lean_obj::import! {
+    /// `Lake.instInhabitedPackageConfig.default` (`Lake.Config.PackageConfig`, derived)
+    fn package_config_default(erased: Obj) -> Obj = "l_Lake_instInhabitedPackageConfig_default___redArg___boxed";
+}
+
+/// `Lake.instInhabitedPackage.default` and `Lake.instInhabitedPackage`: the derived default,
+/// each field with no default value its type's (index 0, anonymous names, empty paths, the
+/// default configuration) and the others their default values (`keyName := baseName.num wsIdx`,
+/// empty collections, `buildArchive`, `testDriver` and `lintDriver` from the configuration).
+pub fn inst_inhabited_package() -> Obj {
+    use lean_types::init::prelude::NameApi;
+    let config = package_config_default(Obj::boxed(0));
+    let c = config.ctor().expect("a PackageConfig");
+    // `config.buildArchive`, else `defaultBuildArchive baseName` (`baseName.toString false`)
+    let build_archive = match c.field(11).ctor() {
+        Some(s) => s.field(0).clone(),
+        None => {
+            let target = crate::build::common::PLATFORM_TARGET.get();
+            LString::new(&format!("[anonymous]-{}.tar.gz", target.as_str())).into_obj()
+        }
+    };
+    let (test_driver, lint_driver) = (c.field(12).clone(), c.field(14).clone());
+    let anon = || Obj::boxed(0);
+    let empty = || LString::new("").into_obj();
+    let arr = || LArray::<Obj>::new().into_obj();
+    let key_name = Name::num(Name::anonymous(), Nat::from_u64(0)).into_obj();
+    let fields = [
+        Nat::from_u64(0).into_obj(),
+        anon(),
+        key_name,
+        anon(),
+        empty(),
+        empty(),
+        config.clone(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        arr(),
+        arr(),
+        arr(),
+        arr(),
+        // `targetDeclMap` and `scripts`: empty maps, the tree's `leaf`
+        Obj::boxed(1),
+        arr(),
+        Obj::boxed(1),
+        arr(),
+        arr(),
+        build_archive,
+        test_driver,
+        lint_driver,
+    ];
+    Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// `Lake.instTypeNamePostUpdateHookDecl` (`deriving TypeName`, and its hygienic `instImpl`).
+pub fn inst_type_name_post_update_hook_decl() -> Obj {
+    crate::util::insts::dotted("Lake.PostUpdateHookDecl").into_obj()
+}

@@ -40,3 +40,25 @@ pub fn to_kind_q(_name: &Name, kind: &Name, cfg: Obj) -> LOption<Obj> {
         LOption::none()
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+/// `Lake.instTypeNameModuleFacetDecl` (and its `unsafe_1`): at run time the type's name.
+pub fn inst_type_name_module_facet_decl() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.ModuleFacetDecl"))
+}
+
+/// `Lake.instTypeNamePackageFacetDecl` (and its `unsafe_1`).
+pub fn inst_type_name_package_facet_decl() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.PackageFacetDecl"))
+}
+
+/// `Lake.instTypeNameLibraryFacetDecl` (and its `unsafe_1`).
+pub fn inst_type_name_library_facet_decl() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(crate::util::insts::dotted("Lake.LibraryFacetDecl"))
+}
+
+/// `Lake.KFacetConfig.kind_eq._autoParam`: the `by rfl` of the field.
+pub fn by_rfl_auto_param() -> lean_obj::Obj {
+    crate::util::insts::by_rfl_syntax()
+}

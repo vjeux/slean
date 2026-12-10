@@ -165,3 +165,100 @@ pub fn pattern_descr_empty_red_arg() -> Obj {
 pub fn pattern_descr_star_red_arg() -> Obj {
     pattern_descr_star()
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn is_ver_like_pap() -> lean_obj::closure::Closure = "l_Lake_isVerLike___boxed" / 1;
+    pap fn str_pat_mem_pap() -> lean_obj::closure::Closure = "l_Lake_StrPat_mem" / 1;
+    pap fn coe_array_string_descr_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeArrayStringStrPatDescr___lam__0" / 1;
+    pap fn str_pat_beq_pap() -> lean_obj::closure::Closure = "l_Lake_StrPat_beq" / 1;
+    pap fn str_pat_descr_beq_pap() -> lean_obj::closure::Closure = "l_Lake_StrPatDescr_beq" / 1;
+    pap fn path_pat_descr_matches_pap() -> lean_obj::closure::Closure = "l_Lake_PathPatDescr_matches___boxed" / 2;
+    pap fn str_pat_descr_matches_pap() -> lean_obj::closure::Closure = "l_Lake_StrPatDescr_matches___boxed" / 2;
+    pap fn flip_pap(alpha: Obj, beta: Obj, phi: Obj, f: Obj) -> lean_obj::closure::Closure = "l_flip" / 6;
+    pap fn default_filter_pap() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___redArg___lam__0___boxed" / 1;
+}
+
+fn name1(s: &str) -> Obj {
+    crate::util::insts::dotted(s).into_obj()
+}
+
+/// `Pattern.mk filter name none`.
+fn pattern(filter: Obj, name: Obj) -> Obj {
+    Obj::new_ctor(0, [filter, name, Obj::boxed(0)], 0).finish()
+}
+
+/// `Lake.StrPat.verLike`: `.ofFn isVerLike `verLike`.
+pub fn str_pat_ver_like() -> Obj {
+    pattern(is_ver_like_pap().into_obj(), name1("verLike"))
+}
+
+/// `Lake.defaultVersionTags`: `.ofFn isVerLike `default`.
+pub fn default_version_tags() -> Obj {
+    pattern(is_ver_like_pap().into_obj(), name1("default"))
+}
+
+/// `Lake.versionTagPresets`: `verLike` and `default` by name.
+pub fn version_tag_presets() -> Obj {
+    let m = lean_calls::lean::data::name_map::basic::name_map_insert(
+        Obj::boxed(1),
+        crate::util::insts::dotted("verLike"),
+        str_pat_ver_like(),
+    );
+    lean_calls::lean::data::name_map::basic::name_map_insert(
+        m.into_obj(),
+        crate::util::insts::dotted("default"),
+        default_version_tags(),
+    )
+    .into_obj()
+}
+
+/// `Lake.instCoeArrayStringStrPat`: `⟨.mem⟩`.
+pub fn inst_coe_array_string_str_pat() -> Obj {
+    str_pat_mem_pap().into_obj()
+}
+
+/// `Lake.instCoeArrayStringStrPatDescr`: `⟨.mem⟩`.
+pub fn inst_coe_array_string_str_pat_descr() -> Obj {
+    coe_array_string_descr_pap().into_obj()
+}
+
+/// `Lake.instCoeStringStrPat`: `⟨.beq⟩`.
+pub fn inst_coe_string_str_pat() -> Obj {
+    str_pat_beq_pap().into_obj()
+}
+
+/// `Lake.instCoeStringStrPatDescr`: `⟨.beq⟩`.
+pub fn inst_coe_string_str_pat_descr() -> Obj {
+    str_pat_descr_beq_pap().into_obj()
+}
+
+/// `Lake.instIsPatternPathPatDescrFilePath`: `⟨flip PathPatDescr.matches⟩`.
+pub fn inst_is_pattern_path_pat_descr_file_path() -> Obj {
+    let e = || Obj::boxed(0);
+    flip_pap(e(), e(), e(), path_pat_descr_matches_pap().into_obj()).into_obj()
+}
+
+/// `Lake.instIsPatternStrPatDescrString`: `⟨flip StrPatDescr.matches⟩`.
+pub fn inst_is_pattern_str_pat_descr_string() -> Obj {
+    let e = || Obj::boxed(0);
+    flip_pap(e(), e(), e(), str_pat_descr_matches_pap().into_obj()).into_obj()
+}
+
+/// `Lake.instInhabitedStrPatDescr.default` and `Lake.instInhabitedStrPatDescr`: the derived
+/// `.mem #[]`.
+pub fn inst_inhabited_str_pat_descr() -> Obj {
+    Obj::new_ctor(0, [lean_obj::LArray::<Obj>::new().into_obj()], 0).finish()
+}
+
+/// `Lake.instInhabitedPathPatDescr.default` and `Lake.instInhabitedPathPatDescr`: the derived
+/// `.path default`, the default pattern matching nothing.
+pub fn inst_inhabited_path_pat_descr() -> Obj {
+    Obj::new_ctor(
+        0,
+        [pattern(default_filter_pap().into_obj(), Obj::boxed(0))],
+        0,
+    )
+    .finish()
+}

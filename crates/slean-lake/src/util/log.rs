@@ -377,3 +377,211 @@ mod tests {
         assert_eq!(icon(2), '⚠');
     }
 }
+
+// ----- The module's instances, built in Rust (spec 002 FR16): each class instance of a method
+// is the closure over the method's exported symbol (the shape compiled code builds).
+
+lean_obj::import! {
+    pap fn log_io_lift_io_pap() -> lean_obj::closure::Closure = "l_Lake_LogIO_instMonadLiftIO___lam__0___boxed" / 4;
+    pap fn log_append_pap() -> lean_obj::closure::Closure = "l_Lake_Log_append___boxed" / 2;
+    pap fn log_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Log_toString___boxed" / 1;
+    pap fn logger_io_error_pap() -> lean_obj::closure::Closure = "l_Lake_LoggerIO_instMonadError___lam__0___boxed" / 4;
+    pap fn logger_io_lift_io_pap() -> lean_obj::closure::Closure = "l_Lake_LoggerIO_instMonadLiftIO___lam__0___boxed" / 4;
+    pap fn logger_io_log_entry_pap() -> lean_obj::closure::Closure = "l_Lake_LoggerIO_instMonadLiftLogIO___lam__0___boxed" / 4;
+    pap fn logger_io_replay_log_pap(m: Obj, lift: Obj, log_entry: Obj) -> lean_obj::closure::Closure = "l_Lake_LoggerIO_instMonadLiftLogIO___lam__2___boxed" / 7;
+    pap fn coe_handle_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeHandleOutStream___lam__0" / 1;
+    pap fn coe_stream_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeStreamOutStream___lam__0" / 1;
+    pap fn from_json_log_entry_pap() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogEntry_fromJson" / 1;
+    pap fn from_json_log_pap(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_instFromJsonLog___lam__0" / 2;
+    pap fn from_json_log_level_pap() -> lean_obj::closure::Closure = "l_Lake_instFromJsonLogLevel_fromJson" / 1;
+    pap fn max_log_level_pap() -> lean_obj::closure::Closure = "l_Lake_instMaxLogLevel___lam__0___boxed" / 2;
+    pap fn max_pos_pap() -> lean_obj::closure::Closure = "l_Lake_instMaxPos___lam__0___boxed" / 2;
+    pap fn max_verbosity_pap() -> lean_obj::closure::Closure = "l_Lake_instMaxVerbosity___lam__0___boxed" / 2;
+    pap fn min_log_level_pap() -> lean_obj::closure::Closure = "l_Lake_instMinLogLevel___lam__0___boxed" / 2;
+    pap fn min_pos_pap() -> lean_obj::closure::Closure = "l_Lake_instMinPos___lam__0___boxed" / 2;
+    pap fn min_verbosity_pap() -> lean_obj::closure::Closure = "l_Lake_instMinVerbosity___lam__0___boxed" / 2;
+    pap fn ord_log_level_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdLogLevel_ord___boxed" / 2;
+    pap fn ord_pos_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdPos___lam__0___boxed" / 2;
+    pap fn ord_verbosity_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdVerbosity_ord___boxed" / 2;
+    pap fn repr_ansi_mode_pap() -> lean_obj::closure::Closure = "l_Lake_instReprAnsiMode_repr___boxed" / 2;
+    pap fn repr_log_level_pap() -> lean_obj::closure::Closure = "l_Lake_instReprLogLevel_repr___boxed" / 2;
+    pap fn repr_verbosity_pap() -> lean_obj::closure::Closure = "l_Lake_instReprVerbosity_repr___boxed" / 2;
+    pap fn to_json_log_entry_pap() -> lean_obj::closure::Closure = "l_Lake_instToJsonLogEntry_toJson___boxed" / 1;
+    pap fn to_json_log_pap(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_instToJsonLog___lam__0" / 2;
+    pap fn to_json_log_level_pap() -> lean_obj::closure::Closure = "l_Lake_instToJsonLogLevel_toJson___boxed" / 1;
+    pap fn to_string_log_entry_pap() -> lean_obj::closure::Closure = "l_Lake_instToStringLogEntry___lam__0___boxed" / 1;
+}
+
+/// `Lake.LogIO.instMonadLiftIO`: `⟨MonadError.runIO⟩`.
+pub fn log_io_inst_monad_lift_io() -> Obj {
+    log_io_lift_io_pap().into_obj()
+}
+
+/// `Lake.LoggerIO.instMonadError`: `⟨MonadLog.error⟩`.
+pub fn logger_io_inst_monad_error() -> Obj {
+    logger_io_error_pap().into_obj()
+}
+
+/// `Lake.LoggerIO.instMonadLiftIO`: `⟨MonadError.runIO⟩`.
+pub fn logger_io_inst_monad_lift_io() -> Obj {
+    logger_io_lift_io_pap().into_obj()
+}
+
+/// `Lake.LoggerIO.instMonadLiftLogIO`: `⟨ELogT.replayLog⟩`, over `LoggerIO`'s monad
+/// (`ReaderT _ (EIO Unit)`) and its logger's lifted `logEntry`.
+pub fn logger_io_inst_monad_lift_log_io() -> Obj {
+    let m = lean_calls::init::prelude::reader_t_inst_monad(
+        lean_calls::init::system::io::inst_monad_eio(),
+    )
+    .into_obj();
+    logger_io_replay_log_pap(
+        m,
+        logger_io_log_entry_pap().into_obj(),
+        logger_io_log_entry_pap().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `Lake.Log.instAppend`: `⟨Log.append⟩`.
+pub fn log_inst_append() -> Obj {
+    log_append_pap().into_obj()
+}
+
+/// `Lake.Log.instEmptyCollection`: `⟨Log.empty⟩`.
+pub fn log_inst_empty_collection() -> Obj {
+    log_empty()
+}
+
+/// `Lake.Log.instToString`: `⟨Log.toString⟩`.
+pub fn log_inst_to_string() -> Obj {
+    log_to_string_pap().into_obj()
+}
+
+/// `Lake.instCoeHandleOutStream`: `⟨fun h => .stream (.ofHandle h)⟩`.
+pub fn inst_coe_handle_out_stream() -> Obj {
+    coe_handle_pap().into_obj()
+}
+
+/// `Lake.instCoeStreamOutStream`: `⟨.stream⟩`.
+pub fn inst_coe_stream_out_stream() -> Obj {
+    coe_stream_pap().into_obj()
+}
+
+/// `Lake.instFromJsonLogEntry` (derived).
+pub fn inst_from_json_log_entry() -> Obj {
+    from_json_log_entry_pap().into_obj()
+}
+
+/// `Lake.instFromJsonLog`: `⟨(Log.mk <$> fromJson? ·)⟩`, over the entries' instance.
+pub fn inst_from_json_log() -> Obj {
+    from_json_log_pap(from_json_log_entry_pap().into_obj()).into_obj()
+}
+
+/// `Lake.instFromJsonLogLevel` (derived).
+pub fn inst_from_json_log_level() -> Obj {
+    from_json_log_level_pap().into_obj()
+}
+
+/// `Lake.instToJsonLogEntry` (derived).
+pub fn inst_to_json_log_entry() -> Obj {
+    to_json_log_entry_pap().into_obj()
+}
+
+/// `Lake.instToJsonLog`: `⟨(toJson ·.entries)⟩`, over the entries' instance.
+pub fn inst_to_json_log() -> Obj {
+    to_json_log_pap(to_json_log_entry_pap().into_obj()).into_obj()
+}
+
+/// `Lake.instToJsonLogLevel` (derived).
+pub fn inst_to_json_log_level() -> Obj {
+    to_json_log_level_pap().into_obj()
+}
+
+/// `Lake.instToStringLogEntry`: `⟨LogEntry.toString⟩` (no ANSI).
+pub fn inst_to_string_log_entry() -> Obj {
+    to_string_log_entry_pap().into_obj()
+}
+
+/// `Lake.instInhabitedLogEntry.default` and `Lake.instInhabitedLogEntry`: `⟨"", .trace⟩`.
+pub fn inst_inhabited_log_entry() -> Obj {
+    Obj::new_ctor(0, [LString::new("").into_obj()], 1)
+        .u8(0, 0)
+        .finish()
+}
+
+/// `Lake.instInhabitedLog.default` and `Lake.instInhabitedLog`: `⟨#[]⟩`.
+pub fn inst_inhabited_log() -> Obj {
+    LArray::<Obj>::new().into_obj()
+}
+
+/// `Lake.instOrdLogLevel` (derived).
+pub fn inst_ord_log_level() -> Obj {
+    ord_log_level_pap().into_obj()
+}
+
+/// `Lake.instOrdVerbosity` (derived).
+pub fn inst_ord_verbosity() -> Obj {
+    ord_verbosity_pap().into_obj()
+}
+
+/// `Lake.instOrdPos`: `⟨(compare ·.val ·.val)⟩`.
+pub fn inst_ord_pos() -> Obj {
+    ord_pos_pap().into_obj()
+}
+
+/// `Lake.instMaxLogLevel`: `maxOfLe`.
+pub fn inst_max_log_level() -> Obj {
+    max_log_level_pap().into_obj()
+}
+
+/// `Lake.instMaxVerbosity`: `maxOfLe`.
+pub fn inst_max_verbosity() -> Obj {
+    max_verbosity_pap().into_obj()
+}
+
+/// `Lake.instMinLogLevel`: `minOfLe`.
+pub fn inst_min_log_level() -> Obj {
+    min_log_level_pap().into_obj()
+}
+
+/// `Lake.instMinVerbosity`: `minOfLe`.
+pub fn inst_min_verbosity() -> Obj {
+    min_verbosity_pap().into_obj()
+}
+
+/// `Lake.instMaxPos`: `maxOfLe`.
+pub fn inst_max_pos() -> Obj {
+    max_pos_pap().into_obj()
+}
+
+/// `Lake.instMinPos`: `minOfLe`.
+pub fn inst_min_pos() -> Obj {
+    min_pos_pap().into_obj()
+}
+
+/// `Lake.instReprAnsiMode` (derived).
+pub fn inst_repr_ansi_mode() -> Obj {
+    repr_ansi_mode_pap().into_obj()
+}
+
+/// `Lake.instReprLogLevel` (derived).
+pub fn inst_repr_log_level() -> Obj {
+    repr_log_level_pap().into_obj()
+}
+
+/// `Lake.instReprVerbosity` (derived).
+pub fn inst_repr_verbosity() -> Obj {
+    repr_verbosity_pap().into_obj()
+}
+
+/// `Lake.Log.instInhabitedPos.default`, `Lake.Log.instInhabitedPos` and `Lake.instOfNatPos`:
+/// position 0.
+pub fn inst_pos_zero() -> Obj {
+    Nat::from_u64(0).into_obj()
+}
+
+/// `Lake.instLELogLevel` and the other `LE`/`LT` instances of the module: a structure of a
+/// proof (nothing at run time).
+pub fn inst_le() -> Obj {
+    Obj::boxed(0)
+}

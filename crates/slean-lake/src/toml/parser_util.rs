@@ -859,3 +859,14 @@ pub fn str_atom_formatter_red_arg(
 ) -> Obj {
     formatter_symbol_no_antiquot(s, ctx, st_ref, core_ctx, core_st)
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn and_then_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_instAndThenParserFn__lake___lam__0" / 4;
+}
+
+/// `Lake.Toml.instAndThenParserFn_lake`: `⟨ParserFn.andThen⟩` (`andThenFn`).
+pub fn inst_and_then_parser_fn() -> Obj {
+    and_then_pap().into_obj()
+}

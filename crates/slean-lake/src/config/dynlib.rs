@@ -18,3 +18,45 @@ pub fn dir_q(lib: Obj) -> LOption<FilePath> {
             .map(|d| FilePath::mk(LString::new(&d))),
     )
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn path_string_pap() -> lean_obj::closure::Closure = "l_Lake_Dynlib_instToString___lam__0___boxed" / 1;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_Dynlib_instToJson___lam__0___boxed" / 1;
+    pap fn repr_dynlib_pap() -> lean_obj::closure::Closure = "l_Lake_instReprDynlib_repr___boxed" / 2;
+}
+
+/// `Lake.Dynlib.instToString`: `⟨(·.path.toString)⟩`; also `Lake.Dynlib.instCoeFilePath`'s
+/// `⟨(·.path)⟩` (a path is its string: the same closure).
+pub fn dynlib_inst_to_string() -> Obj {
+    path_string_pap().into_obj()
+}
+
+/// `Lake.Dynlib.instToJson`: `⟨(·.path.toString)⟩`.
+pub fn dynlib_inst_to_json() -> Obj {
+    to_json_pap().into_obj()
+}
+
+/// `Lake.instReprDynlib` (derived).
+pub fn inst_repr_dynlib() -> Obj {
+    repr_dynlib_pap().into_obj()
+}
+
+/// `Lake.instInhabitedDynlib.default` and `Lake.instInhabitedDynlib`: the derived
+/// `{ path := "", name := "" }` (no dependencies, not a plugin).
+pub fn inst_inhabited_dynlib() -> Obj {
+    let empty_array = || lean_obj::LArray::<Obj>::new().into_obj();
+    Obj::new_ctor(
+        0,
+        [
+            LString::new("").into_obj(),
+            LString::new("").into_obj(),
+            empty_array(),
+            empty_array(),
+        ],
+        1,
+    )
+    .u8(0, 0)
+    .finish()
+}

@@ -470,3 +470,15 @@ pub fn get_head_revision_q(repo: Obj) -> LOption<LString> {
 pub fn has_diff(repo: Obj) -> bool {
     !has_no_diff(repo)
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn dir_pap() -> lean_obj::closure::Closure = "l_Lake_GitRepo_instCoeFilePath___lam__0___boxed" / 1;
+}
+
+/// `Lake.GitRepo.instCoeFilePath`: `⟨(·.dir)⟩`; also `Lake.GitRepo.instToString`
+/// (`⟨(·.dir.toString)⟩`: a path is its string, the same closure).
+pub fn git_repo_inst_coe_file_path() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(dir_pap())
+}

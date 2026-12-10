@@ -1000,3 +1000,255 @@ pub fn append_range_port(ands: LArray<Obj>, min: Obj, max: Obj, descr: LString) 
     ands.push(ver_comparator(std_ver(min, descr), 3, false))
         .push(ver_comparator(of_sem_ver_core(max), 0, true))
 }
+
+// ----- The module's instances, built in Rust (spec 002 FR16): each class instance of a method
+// is the closure over the method's exported symbol (the shape compiled code builds).
+
+lean_obj::import! {
+    pap fn comparator_op_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_ComparatorOp_toString___boxed" / 1;
+    pap fn repr_comparator_op_pap() -> lean_obj::closure::Closure = "l_Lake_instReprComparatorOp_repr___boxed" / 2;
+    pap fn sem_ver_core_from_json_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instFromJson___lam__0" / 1;
+    pap fn sem_ver_core_max_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instMax___lam__0___boxed" / 2;
+    pap fn sem_ver_core_min_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instMin___lam__0___boxed" / 2;
+    pap fn sem_ver_core_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_instToJson___lam__0" / 1;
+    pap fn sem_ver_core_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_toString" / 1;
+    pap fn sem_ver_core_ord_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdSemVerCore_ord___boxed" / 2;
+    pap fn repr_sem_ver_core_pap() -> lean_obj::closure::Closure = "l_Lake_instReprSemVerCore_repr___boxed" / 2;
+    pap fn sem_ver_core_parse_pap() -> lean_obj::closure::Closure = "l_Lake_SemVerCore_parse" / 1;
+    pap fn std_ver_to_sem_ver_core_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instCoeSemVerCore___lam__0___boxed" / 1;
+    pap fn std_ver_of_sem_ver_core_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_ofSemVerCore" / 1;
+    pap fn std_ver_from_json_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instFromJson___lam__0" / 1;
+    pap fn std_ver_max_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instMax___lam__0___boxed" / 2;
+    pap fn std_ver_min_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instMin___lam__0___boxed" / 2;
+    pap fn std_ver_compare_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_compare___boxed" / 2;
+    pap fn std_ver_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_instToJson___lam__0" / 1;
+    pap fn std_ver_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_toString" / 1;
+    pap fn repr_std_ver_pap() -> lean_obj::closure::Closure = "l_Lake_instReprStdVer_repr___boxed" / 2;
+    pap fn std_ver_parse_pap() -> lean_obj::closure::Closure = "l_Lake_StdVer_parse" / 1;
+    pap fn toolchain_ver_release_pap() -> lean_obj::closure::Closure = "l_Lake_ToolchainVer_release___override" / 1;
+    pap fn toolchain_ver_from_json_pap() -> lean_obj::closure::Closure = "l_Lake_ToolchainVer_instFromJson___lam__0" / 1;
+    pap fn toolchain_ver_to_json_pap() -> lean_obj::closure::Closure = "l_Lake_ToolchainVer_instToJson___lam__0___boxed" / 1;
+    pap fn toolchain_ver_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_ToolchainVer_toString___override___boxed" / 1;
+    pap fn repr_toolchain_ver_pap() -> lean_obj::closure::Closure = "l_Lake_instReprToolchainVer_repr___boxed" / 2;
+    pap fn toolchain_ver_decode_pap() -> lean_obj::closure::Closure = "l_Lake_instDecodeVersionToolchainVer___lam__0" / 1;
+    pap fn ver_comparator_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_VerComparator_toString" / 1;
+    pap fn repr_ver_comparator_pap() -> lean_obj::closure::Closure = "l_Lake_instReprVerComparator_repr___boxed" / 2;
+    pap fn ver_range_parse_pap() -> lean_obj::closure::Closure = "l_Lake_VerRange_parse" / 1;
+    pap fn ver_range_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_VerRange_instToString___lam__0___boxed" / 1;
+    pap fn repr_ver_range_pap() -> lean_obj::closure::Closure = "l_Lake_instReprVerRange_repr___boxed" / 2;
+}
+
+/// `Lake.ComparatorOp.instToString`: `⟨ComparatorOp.toString⟩`.
+pub fn comparator_op_inst_to_string() -> Obj {
+    comparator_op_to_string_pap().into_obj()
+}
+
+/// `Lake.instReprComparatorOp` (derived).
+pub fn inst_repr_comparator_op() -> Obj {
+    repr_comparator_op_pap().into_obj()
+}
+
+/// `Lake.SemVerCore.instFromJson`: `⟨(do SemVerCore.parse <| ← fromJson? ·)⟩`.
+pub fn sem_ver_core_inst_from_json() -> Obj {
+    sem_ver_core_from_json_pap().into_obj()
+}
+
+/// `Lake.SemVerCore.instMax`: `maxOfLe`.
+pub fn sem_ver_core_inst_max() -> Obj {
+    sem_ver_core_max_pap().into_obj()
+}
+
+/// `Lake.SemVerCore.instMin`: `minOfLe`.
+pub fn sem_ver_core_inst_min() -> Obj {
+    sem_ver_core_min_pap().into_obj()
+}
+
+/// `Lake.SemVerCore.instToJson`: `⟨(·.toString)⟩`.
+pub fn sem_ver_core_inst_to_json() -> Obj {
+    sem_ver_core_to_json_pap().into_obj()
+}
+
+/// `Lake.SemVerCore.instToString`: `⟨SemVerCore.toString⟩`.
+pub fn sem_ver_core_inst_to_string() -> Obj {
+    sem_ver_core_to_string_pap().into_obj()
+}
+
+/// `Lake.instOrdSemVerCore`: the derived `⟨ord⟩`.
+pub fn inst_ord_sem_ver_core() -> Obj {
+    sem_ver_core_ord_pap().into_obj()
+}
+
+/// `Lake.instReprSemVerCore` (derived).
+pub fn inst_repr_sem_ver_core() -> Obj {
+    repr_sem_ver_core_pap().into_obj()
+}
+
+/// `Lake.instInhabitedSemVerCore.default` and `Lake.instInhabitedSemVerCore`: `⟨0, 0, 0⟩`.
+pub fn inst_inhabited_sem_ver_core() -> Obj {
+    let z = || Nat::from_u64(0).into_obj();
+    Obj::new_ctor(0, [z(), z(), z()], 0).finish()
+}
+
+/// `Lake.StdVer.instCoeSemVerCore`: `⟨StdVer.toSemVerCore⟩`.
+pub fn std_ver_inst_coe_sem_ver_core() -> Obj {
+    std_ver_to_sem_ver_core_pap().into_obj()
+}
+
+/// `Lake.StdVer.instCoeSemVerCore_1`: `⟨StdVer.ofSemVerCore⟩`.
+pub fn std_ver_inst_coe_sem_ver_core_1() -> Obj {
+    std_ver_of_sem_ver_core_pap().into_obj()
+}
+
+/// `Lake.StdVer.instFromJson`: `⟨(do StdVer.parse <| ← fromJson? ·)⟩`.
+pub fn std_ver_inst_from_json() -> Obj {
+    std_ver_from_json_pap().into_obj()
+}
+
+/// `Lake.StdVer.instMax`: `maxOfLe`.
+pub fn std_ver_inst_max() -> Obj {
+    std_ver_max_pap().into_obj()
+}
+
+/// `Lake.StdVer.instMin`: `minOfLe`.
+pub fn std_ver_inst_min() -> Obj {
+    std_ver_min_pap().into_obj()
+}
+
+/// `Lake.StdVer.instOrd`: `⟨StdVer.compare⟩`.
+pub fn std_ver_inst_ord() -> Obj {
+    std_ver_compare_pap().into_obj()
+}
+
+/// `Lake.StdVer.instToJson`: `⟨(·.toString)⟩`.
+pub fn std_ver_inst_to_json() -> Obj {
+    std_ver_to_json_pap().into_obj()
+}
+
+/// `Lake.StdVer.instToString`: `⟨StdVer.toString⟩`.
+pub fn std_ver_inst_to_string() -> Obj {
+    std_ver_to_string_pap().into_obj()
+}
+
+/// `Lake.instReprStdVer` (derived).
+pub fn inst_repr_std_ver() -> Obj {
+    repr_std_ver_pap().into_obj()
+}
+
+/// `Lake.instInhabitedStdVer.default` and `Lake.instInhabitedStdVer`: `⟨⟨0, 0, 0⟩, ""⟩`.
+pub fn inst_inhabited_std_ver() -> Obj {
+    Obj::new_ctor(
+        0,
+        [inst_inhabited_sem_ver_core(), LString::new("").into_obj()],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.ToolchainVer.instCoeLeanVer`: `⟨ToolchainVer.release⟩`.
+pub fn toolchain_ver_inst_coe_lean_ver() -> Obj {
+    toolchain_ver_release_pap().into_obj()
+}
+
+/// `Lake.ToolchainVer.instFromJson`: `⟨(ToolchainVer.ofString <$> fromJson? ·)⟩`.
+pub fn toolchain_ver_inst_from_json() -> Obj {
+    toolchain_ver_from_json_pap().into_obj()
+}
+
+/// `Lake.ToolchainVer.instToJson`: `⟨(·.toString)⟩`.
+pub fn toolchain_ver_inst_to_json() -> Obj {
+    toolchain_ver_to_json_pap().into_obj()
+}
+
+/// `Lake.ToolchainVer.instToString`: `⟨ToolchainVer.toString⟩` (the computed field).
+pub fn toolchain_ver_inst_to_string() -> Obj {
+    toolchain_ver_to_string_pap().into_obj()
+}
+
+/// `Lake.instReprToolchainVer` (derived).
+pub fn inst_repr_toolchain_ver() -> Obj {
+    repr_toolchain_ver_pap().into_obj()
+}
+
+/// `Lake.instDecodeVersionSemVerCore`: `⟨SemVerCore.parse⟩`.
+pub fn inst_decode_version_sem_ver_core() -> Obj {
+    sem_ver_core_parse_pap().into_obj()
+}
+
+/// `Lake.instDecodeVersionStdVer`: `⟨StdVer.parse⟩`.
+pub fn inst_decode_version_std_ver() -> Obj {
+    std_ver_parse_pap().into_obj()
+}
+
+/// `Lake.instDecodeVersionToolchainVer`: `⟨(pure <| ToolchainVer.ofString ·)⟩`.
+pub fn inst_decode_version_toolchain_ver() -> Obj {
+    toolchain_ver_decode_pap().into_obj()
+}
+
+/// `Lake.VerComparator.instInhabited`: `⟨.wild⟩`.
+pub fn ver_comparator_inst_inhabited() -> Obj {
+    wild()
+}
+
+/// `Lake.VerComparator.instToString`: `⟨VerComparator.toString⟩`.
+pub fn ver_comparator_inst_to_string() -> Obj {
+    ver_comparator_to_string_pap().into_obj()
+}
+
+/// `Lake.instReprVerComparator` (derived).
+pub fn inst_repr_ver_comparator() -> Obj {
+    repr_ver_comparator_pap().into_obj()
+}
+
+/// `Lake.VerRange.instDecodeVersion`: `⟨VerRange.parse⟩`.
+pub fn ver_range_inst_decode_version() -> Obj {
+    ver_range_parse_pap().into_obj()
+}
+
+/// `Lake.VerRange.instToString`: `⟨VerRange.toString⟩`.
+pub fn ver_range_inst_to_string() -> Obj {
+    ver_range_to_string_pap().into_obj()
+}
+
+/// `Lake.instReprVerRange` (derived).
+pub fn inst_repr_ver_range() -> Obj {
+    repr_ver_range_pap().into_obj()
+}
+
+/// `Lake.instInhabitedVerRange.default` and `Lake.instInhabitedVerRange`: `⟨"", #[]⟩`.
+pub fn inst_inhabited_ver_range() -> Obj {
+    Obj::new_ctor(
+        0,
+        [LString::new("").into_obj(), LArray::<Obj>::new().into_obj()],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.SemVerCore.instLE`, `instLT` and their `StdVer` and `ToolchainVer` counterparts: a
+/// structure of a proof (nothing at run time).
+pub fn inst_le() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lake.ComparatorOp.parseM.trie` (private): the operators by symbol, each with its symbol.
+pub fn comparator_op_parse_m_trie() -> Obj {
+    // `ComparatorOp`: 0 `lt`, 1 `le`, 2 `gt`, 3 `ge`, 4 `eq`, 5 `ne`
+    let ops: [(&str, usize); 9] = [
+        ("<", 0),
+        ("<=", 1),
+        ("≤", 1),
+        (">", 2),
+        (">=", 3),
+        ("≥", 3),
+        ("=", 4),
+        ("!=", 5),
+        ("≠", 5),
+    ];
+    let mut t = lean_calls::lean::data::trie::empty::<Obj>();
+    for (sym, op) in ops {
+        let sym = LString::new(sym);
+        let v = Obj::new_ctor(0, [sym.clone().into_obj(), Obj::boxed(op)], 0).finish();
+        t = lean_calls::lean::data::trie::insert(t, &sym, v);
+    }
+    t.into_obj()
+}

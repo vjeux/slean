@@ -601,3 +601,32 @@ pub fn root_modules(lib: Obj) -> LArray<Obj> {
 pub fn module_map_empty_red_arg() -> Obj {
     module_map_empty()
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn beq_pap() -> lean_obj::closure::Closure = "l_Lake_instBEqModule___lam__0___boxed" / 2;
+    pap fn hash_pap() -> lean_obj::closure::Closure = "l_Lake_instHashableModule___lam__0___boxed" / 1;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_instToJsonModule___lam__0" / 1;
+    pap fn to_string_pap() -> lean_obj::closure::Closure = "l_Lake_instToStringModule___lam__0" / 1;
+}
+
+/// `Lake.instBEqModule`: `beq m n := m.name == n.name`.
+pub fn inst_beq_module() -> Obj {
+    beq_pap().into_obj()
+}
+
+/// `Lake.instHashableModule`: `hash m := hash m.name`.
+pub fn inst_hashable_module() -> Obj {
+    hash_pap().into_obj()
+}
+
+/// `Lake.instToJsonModule`: `⟨(toJson ·.name)⟩`.
+pub fn inst_to_json_module() -> Obj {
+    to_json_pap().into_obj()
+}
+
+/// `Lake.instToStringModule`: `⟨(·.name.toString)⟩`.
+pub fn inst_to_string_module() -> Obj {
+    to_string_pap().into_obj()
+}

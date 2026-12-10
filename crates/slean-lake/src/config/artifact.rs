@@ -120,3 +120,66 @@ pub fn artifact_descr_to_json(d: Obj) -> lean_types::lean::data::json::basic::Js
 pub(crate) fn descr_fields_pub(d: &Obj) -> (u64, &LString) {
     descr_fields(d)
 }
+
+// ----- The module's instances, built in Rust (spec 002 FR16): each class instance of a method
+// is the closure over the method's exported symbol (the shape compiled code builds).
+
+lean_obj::import! {
+    pap fn from_json_pap() -> lean_obj::closure::Closure = "l_Lake_ArtifactDescr_fromJson_x3f" / 1;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_ArtifactDescr_instToJson___lam__0___boxed" / 1;
+    pap fn to_string_pap() -> lean_obj::closure::Closure = "l_Lake_ArtifactDescr_instToString___lam__0___boxed" / 1;
+    pap fn repr_artifact_pap() -> lean_obj::closure::Closure = "l_Lake_instReprArtifact_repr___boxed" / 2;
+    pap fn repr_artifact_descr_pap() -> lean_obj::closure::Closure = "l_Lake_instReprArtifactDescr_repr___boxed" / 2;
+}
+
+/// `Lake.ArtifactDescr.instFromJson`: `⟨ArtifactDescr.fromJson?⟩`.
+pub fn artifact_descr_inst_from_json() -> Obj {
+    from_json_pap().into_obj()
+}
+
+/// `Lake.ArtifactDescr.instToJson`: `⟨(toJson ·.relPath)⟩`.
+pub fn artifact_descr_inst_to_json() -> Obj {
+    to_json_pap().into_obj()
+}
+
+/// `Lake.ArtifactDescr.instToString`: `⟨(·.relPath.toString)⟩`.
+pub fn artifact_descr_inst_to_string() -> Obj {
+    to_string_pap().into_obj()
+}
+
+/// `Lake.instReprArtifact` (derived).
+pub fn inst_repr_artifact() -> Obj {
+    repr_artifact_pap().into_obj()
+}
+
+/// `Lake.instReprArtifactDescr` (derived).
+pub fn inst_repr_artifact_descr() -> Obj {
+    repr_artifact_descr_pap().into_obj()
+}
+
+/// `Lake.instInhabitedArtifactDescr.default` and `Lake.instInhabitedArtifactDescr`: the
+/// derived `⟨Hash.nil, "art"⟩` (the extension, then the hash's `UInt64`).
+pub fn inst_inhabited_artifact_descr() -> Obj {
+    Obj::new_ctor(0, [LString::new("art").into_obj()], 8)
+        .u64(0, trace::NIL)
+        .finish()
+}
+
+/// `Lake.instInhabitedArtifact.default` and `Lake.instInhabitedArtifact`: the derived
+/// `⟨default, "", "", ⟨0, 0⟩⟩` (descriptor, path, name, modification time).
+pub fn inst_inhabited_artifact() -> Obj {
+    let mtime = Obj::new_ctor(0, [lean_obj::Nat::from_u64(0).into_obj()], 4)
+        .u32(0, 0)
+        .finish();
+    Obj::new_ctor(
+        0,
+        [
+            inst_inhabited_artifact_descr(),
+            LString::new("").into_obj(),
+            LString::new("").into_obj(),
+            mtime,
+        ],
+        0,
+    )
+    .finish()
+}

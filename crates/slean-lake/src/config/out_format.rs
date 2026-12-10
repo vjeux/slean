@@ -85,3 +85,26 @@ pub fn array_to_lines_red_arg(items: Obj, f: Obj) -> Obj {
 pub fn list_to_lines_red_arg(items: Obj, f: Obj) -> Obj {
     list_to_lines(List::from_obj(items), f).into_obj()
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn query_json_unit_pap() -> lean_obj::closure::Closure = "l_Lake_instQueryJsonUnit___lam__0" / 1;
+    pap fn query_text_unit_pap() -> lean_obj::closure::Closure = "l_Lake_instQueryTextUnit___lam__0" / 1;
+    pap fn json_compress_pap() -> lean_obj::closure::Closure = "l_Lean_Json_compress" / 1;
+}
+
+/// `Lake.instQueryJsonUnit`: `⟨fun _ => .null⟩`.
+pub fn inst_query_json_unit() -> Obj {
+    query_json_unit_pap().into_obj()
+}
+
+/// `Lake.instQueryTextUnit`: `⟨fun _ => ""⟩`.
+pub fn inst_query_text_unit() -> Obj {
+    query_text_unit_pap().into_obj()
+}
+
+/// `Lake.instToTextJson`: `⟨Json.compress⟩`.
+pub fn inst_to_text_json() -> Obj {
+    json_compress_pap().into_obj()
+}

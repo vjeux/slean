@@ -186,3 +186,53 @@ pub fn date_time_to_string(d: Obj) -> LString {
     };
     LString::new(&s)
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn date_time_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_DateTime_toString" / 1;
+    pap fn time_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Time_toString" / 1;
+    pap fn coe_date_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_instCoeDateDateTime___lam__0" / 1;
+    pap fn coe_time_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_instCoeTimeDateTime___lam__0" / 1;
+}
+
+/// `Lake.Toml.DateTime.instToString`: `⟨DateTime.toString⟩`.
+pub fn date_time_inst_to_string() -> Obj {
+    date_time_to_string_pap().into_obj()
+}
+
+/// `Lake.Toml.Time.instToString`: `⟨Time.toString⟩`.
+pub fn time_inst_to_string() -> Obj {
+    time_to_string_pap().into_obj()
+}
+
+/// `Lake.Toml.instCoeDateDateTime`: `⟨DateTime.localDate⟩`.
+pub fn inst_coe_date_date_time() -> Obj {
+    coe_date_pap().into_obj()
+}
+
+/// `Lake.Toml.instCoeTimeDateTime`: `⟨DateTime.localTime⟩`.
+pub fn inst_coe_time_date_time() -> Obj {
+    coe_time_pap().into_obj()
+}
+
+/// `Lake.Toml.instInhabitedTime.default` and `Lake.Toml.instInhabitedTime`: the derived
+/// `⟨0, 0, 0, 0, 0⟩`; also `Lake.Toml.Time.instOfNat` (`⟨Time.zero⟩`, the same time).
+pub fn inst_inhabited_time() -> Obj {
+    time_zero()
+}
+
+/// `Lake.Toml.instInhabitedDateTime.default` and `Lake.Toml.instInhabitedDateTime`: the
+/// derived `.offsetDateTime default default none`.
+pub fn inst_inhabited_date_time() -> Obj {
+    Obj::new_ctor(
+        0,
+        [
+            crate::util::date::inst_inhabited_default(),
+            time_zero(),
+            Obj::boxed(0),
+        ],
+        0,
+    )
+    .finish()
+}

@@ -192,3 +192,63 @@ mod tests {
         assert_eq!(to_nat(b"99999999999999999999"), Err(()));
     }
 }
+
+// ----- The module's instances, built in Rust (spec 002 FR16): each class instance of a method
+// is the closure over the method's exported symbol (the shape compiled code builds).
+
+lean_obj::import! {
+    pap fn from_json_pap() -> lean_obj::closure::Closure = "l_Lake_Date_fromJson_x3f" / 1;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_Date_toJson" / 1;
+    pap fn to_string_pap() -> lean_obj::closure::Closure = "l_Lake_Date_toString" / 1;
+    pap fn max_pap() -> lean_obj::closure::Closure = "l_Lake_Date_instMax___lam__0___boxed" / 2;
+    pap fn min_pap() -> lean_obj::closure::Closure = "l_Lake_Date_instMin___lam__0___boxed" / 2;
+    pap fn ord_pap() -> lean_obj::closure::Closure = "l_Lake_instOrdDate_ord___boxed" / 2;
+    pap fn repr_pap() -> lean_obj::closure::Closure = "l_Lake_instReprDate_repr___boxed" / 2;
+}
+
+/// `Lake.Date.instFromJson`: `⟨Date.fromJson?⟩`.
+pub fn inst_from_json() -> Obj {
+    from_json_pap().into_obj()
+}
+
+/// `Lake.Date.instToJson`: `⟨Date.toJson⟩`.
+pub fn inst_to_json() -> Obj {
+    to_json_pap().into_obj()
+}
+
+/// `Lake.Date.instToString`: `⟨Date.toString⟩`.
+pub fn inst_to_string() -> Obj {
+    to_string_pap().into_obj()
+}
+
+/// `Lake.Date.instMax`: `maxOfLe` over `leOfOrd`.
+pub fn inst_max() -> Obj {
+    max_pap().into_obj()
+}
+
+/// `Lake.Date.instMin`: `minOfLe` over `leOfOrd`.
+pub fn inst_min() -> Obj {
+    min_pap().into_obj()
+}
+
+/// `Lake.instOrdDate`: the derived `⟨ord⟩`.
+pub fn inst_ord() -> Obj {
+    ord_pap().into_obj()
+}
+
+/// `Lake.instReprDate`: the derived `⟨repr⟩`.
+pub fn inst_repr() -> Obj {
+    repr_pap().into_obj()
+}
+
+/// `Lake.instInhabitedDate.default` and `Lake.instInhabitedDate`: `⟨0, 0, 0⟩`.
+pub fn inst_inhabited_default() -> Obj {
+    let z = || Nat::from_u64(0).into_obj();
+    Obj::new_ctor(0, [z(), z(), z()], 0).finish()
+}
+
+/// `Lake.Date.instLE` and `Lake.Date.instLT`: `leOfOrd`/`ltOfOrd`, a structure of a proof
+/// (nothing at run time).
+pub fn inst_le() -> Obj {
+    Obj::boxed(0)
+}

@@ -618,3 +618,56 @@ pub fn table_try_decode_q_red_arg(dec: Obj, t: Obj, k: Obj, es: Obj) -> Obj {
 pub fn table_try_decode_d_red_arg(dec: Obj, k: Obj, default: Obj, t: Obj, es: Obj) -> Obj {
     table_try_decode_d(dec, Name::from_obj(k), default, t, Errors::from_obj(es)).into_obj()
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn decode_bool_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeBool" / 2;
+    pap fn decode_date_time_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeDateTime" / 2;
+    pap fn decode_file_path_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_instDecodeTomlFilePath___lam__0" / 2;
+    pap fn decode_float_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeFloat" / 2;
+    pap fn decode_int_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeInt" / 2;
+    pap fn decode_name_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeName" / 2;
+    pap fn decode_nat_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeNat" / 2;
+    pap fn decode_string_pap() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeString" / 2;
+}
+
+/// `Lake.Toml.Value.instDecodeTomlBool`: `⟨Value.decodeBool⟩`.
+pub fn inst_decode_toml_bool() -> Obj {
+    decode_bool_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlDateTime`: `⟨Value.decodeDateTime⟩`.
+pub fn inst_decode_toml_date_time() -> Obj {
+    decode_date_time_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlFilePath`: `⟨fun v => FilePath.mk <$> v.decodeString⟩`.
+pub fn inst_decode_toml_file_path() -> Obj {
+    decode_file_path_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlFloat`: `⟨Value.decodeFloat⟩`.
+pub fn inst_decode_toml_float() -> Obj {
+    decode_float_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlInt`: `⟨Value.decodeInt⟩`.
+pub fn inst_decode_toml_int() -> Obj {
+    decode_int_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlName`: `⟨Value.decodeName⟩`.
+pub fn inst_decode_toml_name() -> Obj {
+    decode_name_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlNat`: `⟨Value.decodeNat⟩`.
+pub fn inst_decode_toml_nat() -> Obj {
+    decode_nat_pap().into_obj()
+}
+
+/// `Lake.Toml.Value.instDecodeTomlString`: `⟨Value.decodeString⟩`.
+pub fn inst_decode_toml_string() -> Obj {
+    decode_string_pap().into_obj()
+}

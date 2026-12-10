@@ -730,3 +730,145 @@ pub fn set_cc(sysroot: FilePath, i: Obj) -> Obj {
         LString::new(&get_env("CC").unwrap_or_else(|| "cc".to_string())),
     )
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn repr_elan_install_pap() -> lean_obj::closure::Closure = "l_Lake_instReprElanInstall_repr___boxed" / 2;
+    pap fn repr_lake_install_pap() -> lean_obj::closure::Closure = "l_Lake_instReprLakeInstall_repr___boxed" / 2;
+    pap fn repr_lean_install_pap() -> lean_obj::closure::Closure = "l_Lake_instReprLeanInstall_repr___boxed" / 2;
+}
+
+/// `p / s`.
+fn join_str(p: FilePath, s: &str) -> FilePath {
+    lean_calls::init::system::file_path::join(p, FilePath::mk(LString::new(s)))
+}
+
+/// `p / q`.
+fn join_path(p: FilePath, q: FilePath) -> FilePath {
+    lean_calls::init::system::file_path::join(p, q)
+}
+
+fn empty_path() -> FilePath {
+    FilePath::mk(LString::new(""))
+}
+
+/// `Lake.instReprElanInstall` (derived).
+pub fn inst_repr_elan_install() -> Obj {
+    repr_elan_install_pap().into_obj()
+}
+
+/// `Lake.instReprLakeInstall` (derived).
+pub fn inst_repr_lake_install() -> Obj {
+    repr_lake_install_pap().into_obj()
+}
+
+/// `Lake.instReprLeanInstall` (derived).
+pub fn inst_repr_lean_install() -> Obj {
+    repr_lean_install_pap().into_obj()
+}
+
+/// `Lake.instInhabitedElanInstall.default` and `Lake.instInhabitedElanInstall`: the derived
+/// `{ home := "", elan := "" }` with the default directories (`home / "bin"`,
+/// `home / "toolchains"`).
+pub fn inst_inhabited_elan_install() -> Obj {
+    Obj::new_ctor(
+        0,
+        [
+            empty_path().into_obj(),
+            empty_path().into_obj(),
+            join_str(empty_path(), "bin").into_obj(),
+            join_str(empty_path(), "toolchains").into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.instInhabitedLeanInstall.default` and `Lake.instInhabitedLeanInstall`: the derived
+/// `{ sysroot := "" }` with every other field's default (the paths under the empty sysroot, the
+/// FFI flags, `ar`, `cc` and `customCc := true`).
+pub fn inst_inhabited_lean_install() -> Obj {
+    let sysroot = empty_path;
+    let c_flags = || {
+        lean_calls::lean::compiler::ffi::GET_C_FLAGS_PRIME
+            .get()
+            .clone()
+            .push(LString::new("-Wno-unused-command-line-argument"))
+    };
+    let link_flags = |s: bool| lean_calls::lean::compiler::ffi::get_linker_flags_prime(s);
+    let fields = [
+        sysroot().into_obj(),
+        LString::new("").into_obj(),
+        join_str(join_str(sysroot(), "src"), "lean").into_obj(),
+        join_str(join_str(sysroot(), "lib"), "lean").into_obj(),
+        join_str(sysroot(), "include").into_obj(),
+        join_str(sysroot(), "lib").into_obj(),
+        join_str(sysroot(), "bin").into_obj(),
+        lean_exe(sysroot()).into_obj(),
+        leanir_exe(sysroot()).into_obj(),
+        leanc_exe(sysroot()).into_obj(),
+        leantar_exe(sysroot()).into_obj(),
+        lean_shared_dynlibs(sysroot()).into_obj(),
+        lean_shared_dynlib(sysroot()),
+        LString::new("ar").into_obj(),
+        LString::new("cc").into_obj(),
+        c_flags().into_obj(),
+        link_flags(true).into_obj(),
+        link_flags(false).into_obj(),
+        c_flags().into_obj(),
+        link_flags(true).into_obj(),
+        link_flags(false).into_obj(),
+    ];
+    Obj::new_ctor(0, fields, 1).u8(0, 1).finish()
+}
+
+/// `Lake.instInhabitedLakeInstall.default` and `Lake.instInhabitedLakeInstall`: the derived
+/// `{ home := "" }` with the default directories, the `Lake` shared library and the `lake`
+/// executable under them.
+pub fn inst_inhabited_lake_install() -> Obj {
+    use crate::config::defaults;
+    let home = empty_path;
+    let bin_dir = || {
+        join_path(
+            join_path(home(), defaults::default_build_dir()),
+            defaults::default_bin_dir(),
+        )
+    };
+    let lib_dir = || {
+        join_path(
+            join_path(home(), defaults::default_build_dir()),
+            defaults::default_lean_lib_dir(),
+        )
+    };
+    let lib_name = crate::util::native_lib::name_to_shared_lib(&LString::new("Lake"), false);
+    let dynlib = Obj::new_ctor(
+        0,
+        [
+            join_path(lib_dir(), FilePath::mk(lib_name)).into_obj(),
+            LString::new("Lake").into_obj(),
+            LArray::<Obj>::new().into_obj(),
+            LArray::<Obj>::new().into_obj(),
+        ],
+        1,
+    )
+    .u8(0, 0)
+    .finish();
+    let lake_exe = lean_calls::init::system::file_path::add_extension(
+        FilePath::mk(LString::new("lake")),
+        lean_calls::init::system::file_path::EXE_EXTENSION.get(),
+    );
+    Obj::new_ctor(
+        0,
+        [
+            home().into_obj(),
+            home().into_obj(),
+            bin_dir().into_obj(),
+            lib_dir().into_obj(),
+            dynlib,
+            join_path(bin_dir(), lake_exe).into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}

@@ -143,3 +143,26 @@ pub(crate) fn get_with<T>(
         Some(v) => dec(v).map_err(|e| format!("{prop}: {e}")),
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn coe_json_pap() -> lean_obj::closure::Closure = "l_Lake_JsonObject_instCoeJson___lam__0" / 1;
+    pap fn from_json_pap() -> lean_obj::closure::Closure = "l_Lake_JsonObject_fromJson_x3f" / 1;
+    pap fn to_json_pap() -> lean_obj::closure::Closure = "l_Lake_JsonObject_toJson" / 1;
+}
+
+/// `Lake.JsonObject.instCoeJson`: `⟨Json.obj⟩`.
+pub fn json_object_inst_coe_json() -> Obj {
+    coe_json_pap().into_obj()
+}
+
+/// `Lake.JsonObject.instFromJson`: `⟨JsonObject.fromJson?⟩`.
+pub fn json_object_inst_from_json() -> Obj {
+    from_json_pap().into_obj()
+}
+
+/// `Lake.JsonObject.instToJson`: `⟨JsonObject.toJson⟩`.
+pub fn json_object_inst_to_json() -> Obj {
+    to_json_pap().into_obj()
+}

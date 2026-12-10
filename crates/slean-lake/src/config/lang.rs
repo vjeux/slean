@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::{LString, Nat, Obj};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::Option;
 use lean_types::containers::OptionApi;
 
@@ -49,4 +49,21 @@ mod tests {
         assert_eq!(of_string(b"Lean"), None);
         assert_eq!(of_string(b""), None);
     }
+}
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn file_extension_pap() -> lean_obj::closure::Closure = "l_Lake_ConfigLang_fileExtension___boxed" / 1;
+    pap fn repr_config_lang_pap() -> lean_obj::closure::Closure = "l_Lake_instReprConfigLang_repr___boxed" / 2;
+}
+
+/// `Lake.instToStringConfigLang`: `⟨ConfigLang.fileExtension⟩`.
+pub fn inst_to_string_config_lang() -> Obj {
+    file_extension_pap().into_obj()
+}
+
+/// `Lake.instReprConfigLang` (derived).
+pub fn inst_repr_config_lang() -> Obj {
+    repr_config_lang_pap().into_obj()
 }

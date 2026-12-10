@@ -83,3 +83,61 @@ pub fn resolver_descr(dep: Obj) -> LString {
         LString::new(&format!("{scope}/{name}"))
     }
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn repr_input_ver_pap() -> lean_obj::closure::Closure = "l_Lake_instReprInputVer_repr___boxed" / 2;
+    pap fn repr_dependency_src_pap() -> lean_obj::closure::Closure = "l_Lake_instReprDependencySrc_repr___boxed" / 2;
+}
+
+/// `Lake.instReprInputVer` (derived).
+pub fn inst_repr_input_ver() -> Obj {
+    repr_input_ver_pap().into_obj()
+}
+
+/// `Lake.instReprDependencySrc` (derived).
+pub fn inst_repr_dependency_src() -> Obj {
+    repr_dependency_src_pap().into_obj()
+}
+
+/// `Lake.instInhabitedInputVer.default` and `Lake.instInhabitedInputVer`: `.none`.
+pub fn inst_inhabited_input_ver() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lake.instInhabitedDependencySrc.default` and `Lake.instInhabitedDependencySrc`: the derived
+/// `.path "" false`.
+pub fn inst_inhabited_dependency_src() -> Obj {
+    Obj::new_ctor(0, [LString::new("").into_obj()], 1)
+        .u8(0, 0)
+        .finish()
+}
+
+/// `Lake.instInhabitedDependency.default` and `Lake.instInhabitedDependency`: the derived
+/// `⟨.anonymous, "", .none, none, {}⟩` (name, scope, version, source, options).
+pub fn inst_inhabited_dependency() -> Obj {
+    // An empty `NameMap` is the tree's `leaf` (constructor 1).
+    Obj::new_ctor(
+        0,
+        [
+            Obj::boxed(0),
+            LString::new("").into_obj(),
+            Obj::boxed(0),
+            Obj::boxed(0),
+            Obj::boxed(1),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.instTypeNameDependency` (`deriving TypeName`, and its hygienic `instImpl`).
+pub fn inst_type_name_dependency() -> Obj {
+    use lean_types::init::prelude::NameApi;
+    Name::str(
+        Name::str(Name::anonymous(), LString::new("Lake")),
+        LString::new("Dependency"),
+    )
+    .into_obj()
+}
