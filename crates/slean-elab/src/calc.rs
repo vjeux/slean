@@ -1,0 +1,436 @@
+//! Port of `Lean/Elab/Calc.lean`: `calc` chains (the step views are built by the compiled
+//! `mkCalcStepViews`, whose quotations stay compiled).
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Syntax, TSyntaxApi};
+use lean_types::lean::elab::calc::{CalcStepView, CalcStepViewApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::message::MessageData;
+use lean_types::monad::{MetaFamily, MetaM, TermM};
+use lean_types::prelude::*;
+use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+
+type Result<T> = core::result::Result<T, Exception>;
+
+fn text(s: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+fn compose_all<const N: usize>(parts: [MessageData; N]) -> MessageData {
+    parts
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty")
+}
+
+/// `getCalcRelation? e`: `e` as `(r, a, b)` when it is an application with two or more
+/// arguments (the last two assumed explicit).
+pub fn get_calc_relation_q(
+    _m: &mut MetaM<'_>,
+    e: &Expr,
+) -> Result<LOption<Prod<Expr, Prod<Expr, Expr>>>> {
+    Ok(match calc_relation(e) {
+        Some((r, a, b)) => LOption::some(Prod::new(r, Prod::new(a, b))),
+        None => LOption::none(),
+    })
+}
+
+fn calc_relation(e: &Expr) -> Option<(Expr, Expr, Expr)> {
+    if lean_calls::lean::expr::get_app_num_args(e)
+        .to_u64()
+        .unwrap_or(u64::MAX)
+        < 2
+    {
+        return None;
+    }
+    let f = lean_calls::lean::expr::app_fn_bang(e);
+    Some((
+        lean_calls::lean::expr::app_fn_bang(&f),
+        lean_calls::lean::expr::app_arg_bang(&f),
+        lean_calls::lean::expr::app_arg_bang(e),
+    ))
+}
+
+/// `getRelUniv r`: the universe of the relation's codomain sort.
+pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::level::Level> {
+    let r_type = lean_calls::lean::meta::basic::infer_type(m, r)?;
+    let r_type2 = r_type.clone();
+    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+        let sort = Expr::from_obj(args[1].clone());
+        (|| -> Result<Obj> {
+            let s = lean_calls::lean::meta::basic::whnf(m, sort)?;
+            match s.view() {
+                ExprView::Sort { u } => Ok(u.clone().into_obj()),
+                _ => {
+                    let msg = MessageData::compose(
+                        text("unexpected relation type"),
+                        lean_calls::lean::message::indent_expr(r_type2.clone()),
+                    );
+                    lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)
+                }
+            }
+        })()
+        .map_err(|e| e.into_obj())
+    });
+    let u = lean_calls::lean::elab::calc::forall_telescope_reducing_at_get_rel_univ(
+        m,
+        r_type,
+        k.into_obj(),
+        false,
+        false,
+    )?;
+    Ok(lean_types::lean::level::Level::from_obj(u))
+}
+
+/// `mkPanicMessageWithDecl "Lean.Elab.Calc" decl line col "unreachable code has been reached"`.
+fn unreachable_msg(decl: &str, line: u64, col: u64) -> LString {
+    lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.Elab.Calc"),
+        &LString::new(decl),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &LString::new("unreachable code has been reached"),
+    )
+}
+
+/// `mkCalcTrans result resultType step stepType`: `Trans.trans result step` through a
+/// synthesized `Trans` instance, with its (beta-reduced) relation type.
+pub fn mk_calc_trans(
+    m: &mut MetaM<'_>,
+    result: Expr,
+    result_type: &Expr,
+    step: Expr,
+    step_type: Expr,
+) -> Result<Prod<Expr, Expr>> {
+    let Some((r, a, b)) = calc_relation(result_type) else {
+        let r = lean_calls::lean::elab::calc::panic_at_mk_calc_trans(
+            m,
+            unreachable_msg("Lean.Elab.Term.mkCalcTrans", 34, 53),
+        )?;
+        return Ok(Prod::from_obj(r));
+    };
+    let step_type = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, step_type)?;
+    let Some((s, _, c)) = calc_relation(&step_type) else {
+        let r = lean_calls::lean::elab::calc::panic_at_mk_calc_trans(
+            m,
+            unreachable_msg("Lean.Elab.Term.mkCalcTrans", 35, 72),
+        )?;
+        return Ok(Prod::from_obj(r));
+    };
+    let u = get_rel_univ(m, r.clone())?;
+    let v = get_rel_univ(m, s.clone())?;
+    let alpha = lean_calls::lean::meta::basic::infer_type(m, a.clone())?;
+    let beta = lean_calls::lean::meta::basic::infer_type(m, b.clone())?;
+    let gamma = lean_calls::lean::meta::basic::infer_type(m, c.clone())?;
+    let u1 = lean_calls::lean::meta::infer_type::get_level(m, alpha.clone())?;
+    let u2 = lean_calls::lean::meta::infer_type::get_level(m, beta.clone())?;
+    let u3 = lean_calls::lean::meta::infer_type::get_level(m, gamma.clone())?;
+    let w = lean_calls::lean::meta::basic::mk_fresh_level_m_var(m)?;
+    let sort_w = lean_calls::lean::expr::mk_sort(w.clone());
+    let arr = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), gamma.clone(), sort_w)?;
+    let arr = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), alpha.clone(), arr)?;
+    let t = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m,
+        LOption::some(arr),
+        0,
+        lean_types::init::prelude::Name::anonymous(),
+    )?;
+    let levels = List::from_vec(vec![u, v, w, u1, u2, u3]);
+    let trans = crate::options::name_of(&["Trans"]);
+    let self_type = lean_calls::lean::expr::mk_app_n(
+        lean_calls::lean::expr::mk_const(trans, levels.clone()),
+        &LArray::from_vec(vec![
+            alpha.clone(),
+            beta.clone(),
+            gamma.clone(),
+            r.clone(),
+            s.clone(),
+            t.clone(),
+        ]),
+    );
+    let inst = lean_calls::lean::meta::synth_instance::try_synth_instance(
+        m,
+        self_type.clone(),
+        LOption::none(),
+    )?;
+    match inst.view() {
+        lean_types::lean::data::l_option::LOptionView::Some { a0: self_ } => {
+            let result = lean_calls::lean::expr::mk_app_n(
+                lean_calls::lean::expr::mk_const(
+                    crate::options::name_of(&["Trans", "trans"]),
+                    levels,
+                ),
+                &LArray::from_vec(vec![
+                    alpha,
+                    beta,
+                    gamma,
+                    r,
+                    s,
+                    t,
+                    self_.clone(),
+                    a,
+                    b,
+                    c,
+                    result,
+                    step,
+                ]),
+            );
+            let ty = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
+            let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
+            let result_type = lean_calls::lean::expr::head_beta(ty);
+            if calc_relation(&result_type).is_none() {
+                let msg = MessageData::compose(
+                    text("invalid 'calc' step, step result is not a relation"),
+                    lean_calls::lean::message::indent_expr(result_type),
+                );
+                lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)?;
+                unreachable!("throwError returns no value");
+            }
+            Ok(Prod::new(result, result_type))
+        }
+        _ => {
+            let msg = compose_all([
+                text("invalid 'calc' step, failed to synthesize `Trans` instance"),
+                lean_calls::lean::message::indent_expr(self_type),
+                lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
+            ]);
+            lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)?;
+            unreachable!("throwError returns no value")
+        }
+    }
+}
+
+/// `m!"{e} : {← inferType e}"` under `indentD`.
+fn typed_expr_msg(m: &mut MetaM<'_>, e: &Expr) -> Result<MessageData> {
+    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    Ok(lean_calls::lean::message::indent_d(compose_all([
+        lean_calls::lean::message::of_expr(e.clone()),
+        text(" : "),
+        lean_calls::lean::message::of_expr(ty),
+    ])))
+}
+
+/// `elabCalcSteps steps`: the steps elaborated and chained with `Trans.trans`.
+pub fn elab_calc_steps(
+    m: &mut TermM<'_>,
+    steps: &LArray<CalcStepView>,
+) -> Result<Prod<Expr, Expr>> {
+    let mut result_q: Option<(Expr, Expr)> = None;
+    let mut prev_rhs_q: Option<Expr> = None;
+    for step in steps.iter() {
+        let term_stx: Syntax = step.term().raw().clone();
+        let stx = match &prev_rhs_q {
+            Some(prev_rhs) => {
+                let ty =
+                    lean_calls::lean::meta::basic::infer_type(m.inner_mut(), prev_rhs.clone())?;
+                lean_calls::lean::elab::calc::annotate_first_hole_with_type(
+                    m,
+                    step.term().clone(),
+                    ty,
+                )?
+                .raw()
+                .clone()
+            }
+            None => term_stx.clone(),
+        };
+        let ty = crate::term::term_elab_m::elab_type(m, stx)?;
+        let Some((_, lhs, rhs)) = calc_relation(&ty) else {
+            let msg = MessageData::compose(
+                text("invalid 'calc' step, relation expected"),
+                lean_calls::lean::message::indent_expr(ty),
+            );
+            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(m, &term_stx, msg)?;
+            unreachable!("throwErrorAt returns no value");
+        };
+        if let Some(prev_rhs) = &prev_rhs_q {
+            if !lean_calls::lean::meta::basic::is_expr_def_eq_guarded(
+                m.inner_mut(),
+                lhs.clone(),
+                prev_rhs.clone(),
+            )? {
+                let l = typed_expr_msg(m.inner_mut(), &lhs)?;
+                let p = typed_expr_msg(m.inner_mut(), prev_rhs)?;
+                let msg = compose_all([
+                    text("invalid 'calc' step, left-hand side is"),
+                    l,
+                    text("\nbut previous right-hand side is"),
+                    p,
+                ]);
+                lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                    m, &term_stx, msg,
+                )?;
+                unreachable!("throwErrorAt returns no value");
+            }
+        }
+        let proof_stx = step.proof().raw().clone();
+        let ty2 = ty.clone();
+        let proof = crate::term::term_elab_m::with_fresh_macro_scope_r(m, move |m| {
+            crate::term::term_elab_m::elab_term_ensuring_type(
+                m,
+                proof_stx,
+                LOption::some(ty2),
+                true,
+                true,
+                LOption::none(),
+            )
+        })?;
+        result_q = Some(match result_q.take() {
+            Some((result, result_type)) => {
+                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
+                let r = crate::term::term_elab_m::with_ref(m, &term_stx, |m| {
+                    mk_calc_trans(m.inner_mut(), result, &result_type, proof, ty)
+                })?;
+                (r.fst().clone(), r.snd().clone())
+            }
+            None => (proof, ty),
+        });
+        prev_rhs_q = Some(rhs);
+    }
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
+    match result_q {
+        Some((a, b)) => Ok(Prod::new(a, b)),
+        None => Ok(Prod::from_obj(
+            lean_calls::lean::elab::calc::panic_at_elab_calc_steps(
+                lean_calls::init::util::mk_panic_message_with_decl(
+                    &LString::new("Init.Data.Option.BasicAux"),
+                    &LString::new("Option.get!"),
+                    Nat::from_u64(22),
+                    Nat::from_u64(14),
+                    &LString::new("value is none"),
+                ),
+            ),
+        )),
+    }
+}
+
+/// `throwCalcFailure steps expectedType result`: errors at the mismatching ends of the chain
+/// (then an abort), or a type mismatch.
+pub fn throw_calc_failure(
+    m: &mut MetaM<'_>,
+    steps: &LArray<CalcStepView>,
+    expected_type: Expr,
+    result: Expr,
+) -> Result<Obj> {
+    let ty = lean_calls::lean::meta::basic::infer_type(m, result.clone())?;
+    let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
+    let result_type = lean_calls::lean::expr::head_beta(ty);
+    let Some((r, lhs, rhs)) = calc_relation(&result_type) else {
+        return lean_calls::lean::elab::calc::panic_at_throw_calc_failure(
+            m,
+            unreachable_msg("Lean.Elab.Term.throwCalcFailure", 133, 57),
+        );
+    };
+    if let Some((er, elhs, erhs)) = calc_relation(&expected_type) {
+        if lean_calls::lean::meta::basic::is_expr_def_eq_guarded(m, r, er)? {
+            let mut failed = false;
+            let ends = [(lhs, elhs, true), (rhs, erhs, false)];
+            for (x, ex, is_left) in ends {
+                if lean_calls::lean::meta::basic::is_expr_def_eq_guarded(m, x.clone(), ex.clone())?
+                {
+                    continue;
+                }
+                let p = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(m, x, ex)?;
+                let (x, ex) = (p.fst().clone(), p.snd().clone());
+                let xt = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+                let ext = lean_calls::lean::meta::basic::infer_type(m, ex.clone())?;
+                let p = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(m, xt, ext)?;
+                let (xt, ext) = (p.fst().clone(), p.snd().clone());
+                let side = if is_left {
+                    "invalid 'calc' step, left-hand side is"
+                } else {
+                    "invalid 'calc' step, right-hand side is"
+                };
+                let mk = |e: Expr, t: Expr| {
+                    lean_calls::lean::message::indent_d(compose_all([
+                        lean_calls::lean::message::of_expr(e),
+                        text(" : "),
+                        lean_calls::lean::message::of_expr(t),
+                    ]))
+                };
+                let msg = compose_all([
+                    text(side),
+                    mk(x, xt),
+                    text("\nbut is expected to be"),
+                    mk(ex, ext),
+                ]);
+                let step = if is_left {
+                    steps.get(0).cloned()
+                } else {
+                    steps.iter().last().cloned()
+                };
+                let step = step.unwrap_or_else(|| {
+                    lean_calls::lean::elab::calc::INST_INHABITED_CALC_STEP_VIEW
+                        .get()
+                        .default()
+                        .clone()
+                });
+                lean_calls::lean::elab::calc::log_error_at_throw_calc_failure(
+                    m,
+                    step.term().raw(),
+                    msg,
+                )?;
+                failed = true;
+            }
+            if failed {
+                return lean_calls::lean::elab::calc::throw_abort_term_at_throw_calc_failure(m);
+            }
+        }
+    }
+    lean_calls::lean::elab::term::term_elab_m::throw_type_mismatch_error::<Obj>(
+        m,
+        &LOption::some(text("'calc' expression")),
+        expected_type,
+        result_type,
+        result,
+        LOption::none(),
+        &LOption::none(),
+    )
+}
+
+static LEAN_CALC: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "calc"]));
+static CALC_STEPS: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "calcSteps"]));
+
+/// `elabCalc`: `calc` in term mode: the chain elaborated, then checked against the expected type
+/// (`throwCalcFailure` explains a mismatch).
+pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    let n = |i: u64| Nat::from_u64(i);
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), LEAN_CALC.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let steps_stx = lean_calls::init::prelude::get_arg(&stx, &n(1));
+    if !lean_calls::init::prelude::is_of_kind(steps_stx.clone(), CALC_STEPS.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let tk = lean_calls::init::prelude::get_arg(&stx, &n(0));
+    crate::term::term_elab_m::with_ref(m, &tk, move |m| {
+        let steps = lean_calls::lean::elab::calc::mk_calc_step_views(
+            m,
+            lean_types::init::prelude::TSyntax::from_obj(steps_stx.into_obj()),
+        )?;
+        let mk = |steps: LArray<CalcStepView>| {
+            Closure::from_monadic_fn::<MetaFamily>(3, move |m, args| {
+                throw_calc_failure(
+                    m,
+                    &steps,
+                    Expr::from_obj(args[1].clone()),
+                    Expr::from_obj(args[2].clone()),
+                )
+                .map_err(|e| e.into_obj())
+            })
+            .into_obj()
+        };
+        let (immed, err) = (mk(steps.clone()), mk(steps.clone()));
+        let r = elab_calc_steps(m, &steps)?;
+        lean_calls::lean::elab::term::term_elab_m::ensure_has_type_with_error_msgs(
+            m,
+            expected_type_q,
+            r.fst().clone(),
+            immed,
+            err,
+        )
+    })
+}

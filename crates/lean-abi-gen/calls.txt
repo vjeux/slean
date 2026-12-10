@@ -582,3 +582,6 @@ Lean.Meta.Coe
 Lean.Meta.Structure
 Lean.Meta.Tactic.Simp.Diagnostics
 Lean.Util.PPExt
+Lean.Elab.DeclNameGen
+Lean.Elab.LetRec
+Lean.Elab.Calc

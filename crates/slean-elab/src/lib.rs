@@ -15,9 +15,11 @@ pub mod binders_util;
 pub mod builtin_command;
 pub mod builtin_notation;
 pub mod builtin_term;
+pub mod calc;
 pub mod command;
 pub mod config;
 pub mod decl_modifiers;
+pub mod decl_name_gen;
 pub mod decl_util;
 pub mod declaration;
 pub mod declaration_range;
@@ -25,6 +27,7 @@ pub mod def_view;
 pub mod error_utils;
 pub mod exception;
 pub mod extra;
+pub mod guard_msgs;
 pub mod import;
 pub mod info_tree {
     pub mod basic;
@@ -33,6 +36,7 @@ pub mod info_tree {
     pub mod types;
     pub mod util;
 }
+pub mod let_rec;
 pub mod level;
 pub mod match_elab;
 pub mod mutual_def;
