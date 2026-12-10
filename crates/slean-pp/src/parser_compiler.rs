@@ -479,3 +479,83 @@ pub mod attribute_entries {
         super::get_decl_for(attr.as_obj(), env, parser_decl)
     }
 }
+
+type IoError = lean_types::init::system::io_error::Error;
+
+lean_obj::import! {
+    pap fn parser_compiler_hook(empty: Obj, ctx: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerParserCompiler___redArg___lam__1___boxed" / 8;
+    pap fn combinator_add_entry() -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__2" / 2;
+    pap fn combinator_to_array() -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__1" / 1;
+    pap fn combinator_add_imported(empty: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1___boxed" / 2;
+    pap fn combinator_attr_add(is_meta: Obj, ext: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__4___boxed" / 8;
+    pap fn combinator_attr_erase(name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0___boxed" / 5;
+}
+
+/// `registerParserCompiler ctx` (src/Lean/ParserCompiler.lean): the parser-attribute hook
+/// compiling each new parser for `ctx` (its `postAdd` a native closure of its lambda, Lean's).
+pub fn register_parser_compiler(ctx: Ctx) -> Result<(), IoError> {
+    // `ParserAttributeHook` is represented by its only field, `postAdd`
+    let hook = lean_types::lean::parser::extension::ParserAttributeHook::from_obj(
+        parser_compiler_hook(Obj::boxed(1), ctx.into_obj()).into_obj(),
+    );
+    lean_calls::lean::parser::extension::register_parser_attribute_hook(hook).map(|_| ())
+}
+
+/// `registerCombinatorAttribute name descr ref : IO CombinatorAttribute`
+/// (src/Lean/ParserCompiler/Attribute.lean): the extension mapping parsers to their combinators
+/// (`NameMap Name`, the descriptor's other fields their defaults) and the builtin attribute adding
+/// to it, every function a native closure of its lambda (Lean's).
+pub fn register_combinator_attribute(
+    name: Name,
+    descr: LString,
+    r#ref: Name,
+) -> Result<lean_types::lean::parser_compiler::attribute::CombinatorAttribute, IoError> {
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    use lean_types::lean::parser_compiler::attribute::{
+        CombinatorAttribute, CombinatorAttributeApi as _,
+    };
+    // `{}`: the empty `NameMap Name`
+    let empty = Obj::boxed(1);
+    let ext_descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        r#ref.clone(),
+        combinator_add_entry().into_obj(),
+        combinator_add_imported(empty.clone()).into_obj(),
+        combinator_to_array().into_obj(),
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+    );
+    let ext = lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &Inhabited::mk(empty),
+        ext_descr,
+    )?;
+    let core = AttributeImplCore::mk(
+        r#ref,
+        name.clone(),
+        descr,
+        AttributeApplicationTime::AfterTypeChecking,
+    );
+    // `recordExtraModUseFromDecl (isMeta := false)`'s flag is the add lambda's first argument
+    let attr = AttributeImpl::mk(
+        core,
+        combinator_attr_add(Obj::boxed(0), ext.clone()).into_obj(),
+        combinator_attr_erase(name).into_obj(),
+    );
+    lean_calls::lean::attributes::register_builtin_attribute(attr.clone())?;
+    Ok(CombinatorAttribute::mk(attr, ext))
+}

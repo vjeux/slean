@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5a1c96679f4915a6
+//! ports.txt fingerprint: c7e46a735ffbe9e6
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2148,6 +2148,23 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._lam_2" = crate::delab_consts::trav_entries::par_modify_get {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parsercompiler_pending;
+    port "Lean.ParserCompiler.registerParserCompiler" = crate::parser_compiler::register_parser_compiler {
+        fn l_Lean_ParserCompiler_registerParserCompiler(x0: _ O, x1: lean_types::lean::parser_compiler::Context<lean_obj::Obj>, x2: void) -> eio ();
+        boxed l_Lean_ParserCompiler_registerParserCompiler___boxed;
+        red_arg l_Lean_ParserCompiler_registerParserCompiler___redArg(x1, void) boxed l_Lean_ParserCompiler_registerParserCompiler___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parsercompiler_attribute_pending;
+    port "Lean.ParserCompiler.registerCombinatorAttribute" = crate::parser_compiler::register_combinator_attribute {
+        fn l_Lean_ParserCompiler_registerCombinatorAttribute(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_types::init::prelude::Name, x3: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
+        boxed l_Lean_ParserCompiler_registerCombinatorAttribute___boxed;
     }
 }
 
