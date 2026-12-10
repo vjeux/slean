@@ -52,7 +52,8 @@ fn filter_arg(stx: &Syntax) -> Res<lean_types::Option<TSyntax>> {
     if num_args(stx) != 2 {
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let opt = arg(stx, 1);
+    // `grindFilter := (colGt grind_filter)?`: a `grindFilter` node around the optional.
+    let opt = arg(&arg(stx, 1), 0);
     Ok(if num_args(&opt) == 0 {
         lean_types::Option::none()
     } else {
