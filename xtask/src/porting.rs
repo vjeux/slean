@@ -633,6 +633,12 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.ConfigEval", "runtime"),
     // The coordinator's 11:07 split (Dec 10): PreDefinition is kernel perf's.
     ("Lean.Elab.PreDefinition", "kernel perf"),
+    // Moved Dec 9 20:15 (the coordinator, Dec 10): completion, code actions and widgets to
+    // elaborator core; the server test harness to meta-match.
+    ("Lean.Server.Completion", "elaborator core"),
+    ("Lean.Server.CodeActions", "elaborator core"),
+    ("Lean.Widget", "elaborator core"),
+    ("Lean.Server.Test", "meta-match"),
     // Dec 9, twenty agents (spec 006 DEC-4): the rest of Lake.Config, Toml and Util is
     // lake-config's; the server and widgets are server's.
     ("Lake.Config", "lake-config"),
