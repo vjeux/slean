@@ -26,6 +26,7 @@ pub mod show_state;
 pub mod simproc_dsl;
 pub mod sym;
 pub mod trace;
+pub mod with_grind_tactic_m;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

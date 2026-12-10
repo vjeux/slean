@@ -62,3 +62,8 @@ _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.analyzeEMatchTheor
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintInspect = lint::elab_grind_lint_inspect
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.getTheorems = lint::get_theorems
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintCheck = lint::elab_grind_lint_check
+Lean.Elab.Tactic.Grind.mkEvalTactic' = basic::entry_mk_eval_tactic_prime
+Lean.Elab.Tactic.Grind.mkEvalTactic = basic::entry_mk_eval_tactic
+Lean.Elab.Tactic.Grind.GrindTacticM.runAtGoal = basic::entry_grind_tactic_m_run_at_goal
+Lean.Elab.Command.withGrindTacticM = with_grind_tactic_m::entry_with_grind_tactic_m
+Lean.Elab.Tactic.Grind.isGrindAnnotatedModule = annotated::is_grind_annotated_module
