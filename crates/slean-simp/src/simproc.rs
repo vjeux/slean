@@ -1277,3 +1277,153 @@ fn stx_kind(stx: &lean_types::init::prelude::Syntax) -> Name {
         _ => unreachable!("a syntax view"),
     }
 }
+
+// `mkSimprocExt`, `mkSimprocAttr`, `registerSimprocAttr`: the simproc attributes' extension and
+// attribute. Their descriptors keep closures (compacted with the environment), so each closure
+// is an `import!` pap of an exported Rust function (PORTING.md), never a Rust closure.
+
+/// `mkSimprocExt`'s `exportEntry?` (the field's default `fun _ a => .uniform (some a)`).
+pub fn mk_simproc_ext_lam_0(_env: &Obj, a: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
+    // `OLeanEntries.uniform (some a)`: one `some a` in the three fields.
+    let s = lean_types::Option::<Obj>::some(a);
+    OLeanEntries::<lean_types::Option<Obj>>::mk(s.clone(), s.clone(), s).into_obj()
+}
+
+/// `mkSimprocExt`'s `addEntry`: `fun s e => s.addCore e.keys e.declName e.post e.proc`.
+pub fn mk_simproc_ext_lam_1(s: Obj, e: Obj) -> Obj {
+    let (s, e) = (Simprocs::from_obj(s), SimprocEntry::from_obj(e));
+    let o = e.to_simproc_o_lean_entry().clone();
+    simprocs_add_core(
+        s,
+        o.keys().clone(),
+        o.decl_name().clone(),
+        o.post(),
+        e.proc().clone(),
+    )
+    .into_obj()
+}
+
+/// `mkSimprocExt`'s `toOLeanEntry`: `fun e => e.toSimprocOLeanEntry`.
+pub fn mk_simproc_ext_lam_2(e: &Obj) -> Obj {
+    SimprocEntry::cast_ref(e)
+        .to_simproc_o_lean_entry()
+        .clone()
+        .into_obj()
+}
+
+/// `mkSimprocExt`'s `ofOLeanEntry`: `fun _ => toSimprocEntry`.
+pub fn mk_simproc_ext_lam_3(_s: &Obj, e: Obj, ctx: &Obj) -> Obj {
+    let e = lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry::from_obj(e);
+    let ctx = lean_types::lean::environment::Context::cast_ref(ctx);
+    lean_obj::closure::est_out(
+        to_simproc_entry(e, ctx)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj),
+    )
+}
+
+/// `mkSimprocExt`'s `mkInitial`: the builtin set's reference read, else `{}`.
+pub fn mk_simproc_ext_lam_4(ref_q: Obj) -> Obj {
+    let s = match lean_types::Option::<Obj>::from_obj(ref_q).get() {
+        Some(r) => lean_obj::monad::LeanRef::<Simprocs>::new(r.clone())
+            .expect("a simprocs IO.Ref")
+            .get(),
+        None => simprocs_empty(),
+    };
+    lean_obj::closure::est_out(Ok(s.into_obj()))
+}
+
+/// `mkSimprocExt`'s `finalizeImport` (the field's default `id`).
+pub fn mk_simproc_ext_lam_5(y: &Obj) -> Obj {
+    y.clone()
+}
+
+lean_obj::import! {
+    /// `mkSimprocExt`'s `exportEntry?` (its export).
+    pap fn mk_simproc_ext_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_mkSimprocExt___lam__0___boxed" / 2;
+    /// `mkSimprocExt`'s `addEntry` (its export).
+    pap fn mk_simproc_ext_lam_1_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_mkSimprocExt___lam__1" / 2;
+    /// `mkSimprocExt`'s `toOLeanEntry` (its export).
+    pap fn mk_simproc_ext_lam_2_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_mkSimprocExt___lam__2___boxed" / 1;
+    /// `mkSimprocExt`'s `ofOLeanEntry` (its export).
+    pap fn mk_simproc_ext_lam_3_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_mkSimprocExt___lam__3___boxed" / 4;
+    /// `mkSimprocExt`'s `mkInitial` over `ref?` (its export).
+    pap fn mk_simproc_ext_lam_4_pap(ref_q: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_mkSimprocExt___lam__4___boxed" / 2;
+    /// `mkSimprocExt`'s `finalizeImport` (its export).
+    pap fn mk_simproc_ext_lam_5_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_mkSimprocExt___lam__5___boxed" / 1;
+    /// `addSimprocAttr attrName ext` (its export).
+    pap fn add_simproc_attr_pap(attr_name: Obj, ext: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_addSimprocAttr___boxed" / 8;
+    /// `eraseSimprocAttr ext` (its export).
+    pap fn erase_simproc_attr_pap(ext: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_eraseSimprocAttr___boxed" / 5;
+}
+
+/// `mkSimprocExt name ref?`: the scoped extension of a simproc attribute, initially the builtin
+/// set `ref?` holds (or empty).
+pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<SimprocExtension> {
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi,
+    };
+    let descr = ScopedEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        name,
+        mk_simproc_ext_lam_4_pap(ref_q.into_obj()).into_obj(),
+        mk_simproc_ext_lam_3_pap().into_obj(),
+        mk_simproc_ext_lam_2_pap().into_obj(),
+        mk_simproc_ext_lam_1_pap().into_obj(),
+        mk_simproc_ext_lam_5_pap().into_obj(),
+        mk_simproc_ext_lam_0_pap().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    let ext =
+        lc::scoped_env_extension::register_scoped_env_extension_unsafe::<Obj, Obj, Obj>(descr)?;
+    Ok(Value::from_obj(ext.into_obj()))
+}
+
+/// `mkSimprocAttr attrName attrDescr ext name`: the attribute adding to and erasing from `ext`,
+/// applied after compilation.
+pub fn mk_simproc_attr(
+    attr_name: Name,
+    attr_descr: lean_obj::LString,
+    ext: SimprocExtension,
+    name: Name,
+) -> IoRes<()> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi, AttributeImplCore,
+        AttributeImplCoreApi,
+    };
+    let core = AttributeImplCore::mk(
+        name,
+        attr_name.clone(),
+        attr_descr,
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let add = add_simproc_attr_pap(attr_name.into_obj(), ext.clone().into_obj()).into_obj();
+    let erase = erase_simproc_attr_pap(ext.into_obj()).into_obj();
+    lc::attributes::register_builtin_attribute(AttributeImpl::mk(core, add, erase))?;
+    Ok(())
+}
+
+/// `registerSimprocAttr attrName attrDescr ref? name`: the extension and its attribute, recorded in
+/// `simprocExtensionMapRef` under the attribute's name.
+pub fn register_simproc_attr(
+    attr_name: Name,
+    attr_descr: lean_obj::LString,
+    ref_q: lean_types::Option<Obj>,
+    name: Name,
+) -> IoRes<SimprocExtension> {
+    use lean_containers::HashMapExt;
+    let ext = mk_simproc_ext(name.clone(), ref_q)?;
+    mk_simproc_attr(attr_name.clone(), attr_descr, ext.clone(), name)?;
+    lean_obj::monad::LeanRef::<
+        lean_types::lean_std::data::hash_map::basic::HashMap<Name, SimprocExtension>,
+    >::new(
+        lc::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("simprocExtensionMapRef: an IO.Ref")
+    .modify(|map| map.insert(attr_name, ext.clone()));
+    Ok(ext)
+}
