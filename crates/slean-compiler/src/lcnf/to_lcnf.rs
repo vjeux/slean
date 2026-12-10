@@ -228,3 +228,111 @@ pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         None => lt::visit_app_core(m, e),
     }
 }
+
+/// A two-component name (`Quot.lift`).
+fn n2(a: &str, b: &str) -> Name {
+    Name::str(
+        Name::str(Name::anonymous(), LString::new(a)),
+        LString::new(b),
+    )
+}
+
+/// `args.mapM (withoutExpectedType do visitAppArg ·)`: the same (empty) array object when empty.
+fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
+    if args.is_empty() {
+        return Ok(LArray::from_obj(args.into_obj()));
+    }
+    let mut v = Vec::with_capacity(args.len());
+    for a in args.iter() {
+        v.push(without_expected_type(m, |m| {
+            lt::visit_app_arg(m, a.clone())
+        })?);
+    }
+    Ok(LArray::from_vec(v))
+}
+
+/// `toLCNF.visitAppCore`: an application by its head: the recursors and constructs with their
+/// own translation (Lean's visitors), cases, constructors, `noConfusion`, projection functions,
+/// else a constant's application, or an application of a visited head.
+pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    let f = e.get_app_fn().clone();
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        let decl_name = decl_name.clone();
+        lt::check_computable(m, decl_name.clone())?;
+        let is = |n: &Name| &decl_name == n;
+        if is(&crate::closed!(Name, n2("Quot", "lift"))) {
+            return lt::visit_quot_lift(m, e);
+        }
+        if is(&crate::closed!(Name, n2("Quot", "mk"))) {
+            return lt::visit_ctor(m, &Nat::small(3), e);
+        }
+        if is(&crate::closed!(Name, n2("Eq", "rec")))
+            || is(&crate::closed!(Name, n2("Eq", "recOn")))
+            || is(&crate::closed!(Name, n2("Eq", "ndrec")))
+        {
+            return lt::visit_eq_rec(m, e);
+        }
+        if is(&crate::closed!(Name, n2("HEq", "rec")))
+            || is(&crate::closed!(Name, n2("HEq", "ndrec")))
+        {
+            return lt::visit_h_eq_rec(m, e);
+        }
+        if is(&crate::closed!(Name, n2("And", "rec")))
+            || is(&crate::closed!(Name, n2("Iff", "rec")))
+        {
+            return lt::visit_and_iff_rec_core(m, e, &Nat::small(3));
+        }
+        if is(&crate::closed!(Name, n2("False", "rec")))
+            || is(&crate::closed!(Name, n2("Empty", "rec")))
+        {
+            return lt::visit_false_rec(m, e);
+        }
+        if is(&crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), LString::new("lcUnreachable"))
+        )) {
+            return lt::visit_lc_unreachable(m, e);
+        }
+        if is(&crate::closed!(
+            Name,
+            Name::str(Name::anonymous(), LString::new("withPtrEq"))
+        )) {
+            return lt::visit_with_ptr_eq(m, e);
+        }
+        let ci = lean_calls::lean::meta::cases_info::get_cases_info_q(
+            m.inner_mut().inner_mut(),
+            decl_name.clone(),
+        )?;
+        if let Some(ci) = ci.get() {
+            return lt::visit_cases(m, ci.clone(), e);
+        }
+        let arity = lean_calls::lean::compiler::lcnf::util::get_ctor_arity_q(
+            m.inner_mut().inner_mut(),
+            decl_name.clone(),
+        )?;
+        if let Some(arity) = arity.get() {
+            return lt::visit_ctor(m, arity, e);
+        }
+        let env = m.inner().inner().env();
+        if lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
+            return lt::visit_no_confusion(m, e);
+        }
+        if let Some(pi) =
+            lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env, decl_name).get()
+        {
+            return lt::visit_proj_fn(m, pi, e);
+        }
+        let args = LArray::from_vec(e.get_app_args());
+        return visit_app_default_const(m, f, args);
+    }
+    let args = LArray::from_vec(e.get_app_args());
+    let r = without_expected_type(m, |m| lt::visit(m, f))?;
+    match r.view() {
+        ArgView::Fvar { fvar_id } => {
+            let fv = fvar_id.clone();
+            let args_new = visit_app_args(m, args)?;
+            lt::let_value_to_arg(m, LetValue::fvar(fv, args_new), x())
+        }
+        _ => Ok(Arg::erased()),
+    }
+}
