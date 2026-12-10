@@ -731,10 +731,18 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 continue;
             }
             // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
-            // nearest constant it is named under.
-            let mut name = p.lean.as_str();
+            // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
+            // kept after its stripped components).
+            let (mut name, scopes) = match p.lean.split_once("._@.") {
+                Some((base, scopes)) => (base, Some(scopes)),
+                None => (p.lean.as_str(), None),
+            };
             let rec = loop {
-                if let Some(r) = tdb.record(name) {
+                let full = match scopes {
+                    Some(s) => format!("{name}._@.{s}"),
+                    None => name.to_string(),
+                };
+                if let Some(r) = tdb.record(&full) {
                     break r;
                 }
                 match name.rsplit_once('.') {

@@ -1,9 +1,15 @@
 //! Port of `Lean.Compiler.NeverExtractAttr` (`src/Lean/Compiler/NeverExtractAttr.lean`). The
-//! attribute's registration stays Lean's.
+//! attribute's registration (its `initFn`) is Rust too.
 
 use lean_calls::lean::compiler::never_extract_attr::NEVER_EXTRACT_ATTR;
+use lean_obj::LString;
+use lean_obj::Value as _;
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::environment::LeanEnvironment;
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::attributes::{AttributeApplicationTime, TagAttribute};
+use lean_types::lean::environment::{AsyncMode, AsyncModeApi, LeanEnvironment};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
 
 /// `Lean.hasNeverExtractAttribute.visit`: the declaration or, for internal names, a prefix.
 fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
@@ -25,4 +31,39 @@ fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
 /// `Lean.hasNeverExtractAttribute`.
 pub fn has_never_extract_attribute(env: LeanEnvironment, n: Name) -> bool {
     has_never_extract_attribute_visit(&env, &n)
+}
+
+slean_core::static_name! {
+    NEVER_EXTRACT = "never_extract";
+    LEAN_NEVER_EXTRACT_ATTR = "Lean.neverExtractAttr";
+}
+
+/// `builtin_initialize neverExtractAttr : TagAttribute ← registerTagAttribute `never_extract "…"`:
+/// its `initFn`, the defaults spelled out (`validate := fun _ => pure ()`,
+/// `ref := decl_name%`, `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`,
+/// `logWrites := false`).
+pub fn init_fn() -> Result<TagAttribute, IoError> {
+    lean_calls::lean::attributes::register_tag_attribute(
+        NEVER_EXTRACT.get().clone(),
+        LString::new(
+            "instruct the compiler that function applications using the tagged declaration should not be extracted when they are closed terms, nor common subexpression should be performed. This is useful for declarations that have implicit effects.",
+        ),
+        init_fn_validate().into_obj(),
+        LEAN_NEVER_EXTRACT_ATTR.get().clone(),
+        AttributeApplicationTime::AfterTypeChecking as u8,
+        AsyncMode::main_only(),
+        false,
+    )
+}
+
+/// `initFn`'s `validate := fun _ => pure ()`.
+pub fn init_fn_lam_0(
+    _m: &mut CoreM<'_>,
+    _decl: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, Exception> {
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn init_fn_validate() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_NeverExtractAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_NeverExtractAttr_1636298006____hygCtx___hyg_2____boxed" / 4;
 }
