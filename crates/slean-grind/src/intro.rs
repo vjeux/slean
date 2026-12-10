@@ -741,3 +741,120 @@ pub fn entry_action_intro(
 ) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
     action_intro(m, &generation, goal, &kna, &kp)
 }
+
+// ---------------------------------------------------------------------------------------------
+// `Action.assertNext`: the next queued fact asserted (`assertAt`), under the fact's split and
+// E-matching diagnostics sources.
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    EQ_MP_ASSERT = "Eq.mp",
+}
+
+/// `assertAt proof prop generation goal kna kp` (private): an eager-cases fact asserted as a
+/// hypothesis and introduced, any other preprocessed and added.
+fn assert_at(
+    m: &mut GrindMH<'_>,
+    proof: Expr,
+    prop: Expr,
+    generation: &Nat,
+    goal: GoalT,
+    kna: &lean_obj::Obj,
+    kp: &lean_obj::Obj,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    if is_eager_cases_candidate(m, &prop)? {
+        let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+        let n = lean_calls::lean::core_m::mk_fresh_user_name(core, H.get().clone())?;
+        let id = lean_calls::lean::meta::tactic::assert::assert(
+            grind_meta(m),
+            goal.mvar_id().clone(),
+            n,
+            prop,
+            proof,
+        )?;
+        return lean_calls::lean::meta::tactic::grind::intro::intros(
+            m,
+            generation.clone(),
+            goal.with_mvar_id(id),
+            kna.clone(),
+            kp.clone(),
+        );
+    }
+    with_goal_context(m, &goal.clone(), |m| {
+        let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
+            let r = crate::simp::preprocess_impl(g, prop.clone())?;
+            let h = lean_calls::lean::meta::tactic::simp::types::get_proof(meta(g), r.clone())?;
+            let c = Expr::r#const(
+                EQ_MP_ASSERT.get().clone(),
+                lean_types::List::from_vec(vec![lean_types::lean::level::Level::zero()]),
+            );
+            let proof2 = apps(c, [prop.clone(), r.expr().clone(), h, proof.clone()]);
+            crate::core::add(g, r.expr().clone(), proof2, generation.clone())
+        })?;
+        call_k(m, kp, goal)
+    })
+}
+
+/// `std.Queue.dequeue? q`.
+fn dequeue<T: Clone + lean_obj::Value>(
+    q: &lean_types::init::data::queue::Queue<T>,
+) -> Option<(T, lean_types::init::data::queue::Queue<T>)> {
+    use lean_types::init::data::queue::{Queue, QueueApi};
+    let d: Vec<T> = q.d_list().iter().cloned().collect();
+    if let Some((first, rest)) = d.split_first() {
+        let rest = lean_types::List::from_vec(rest.to_vec());
+        return Some((first.clone(), q.clone().with_d_list(rest)));
+    }
+    let mut e: Vec<T> = q.e_list().iter().cloned().collect();
+    e.reverse();
+    let (first, rest) = e.split_first()?;
+    Some((
+        first.clone(),
+        Queue::mk(
+            lean_types::List::nil(),
+            lean_types::List::from_vec(rest.to_vec()),
+        ),
+    ))
+}
+
+/// `Action.assertNext goal kna kp`.
+pub fn assert_next(
+    m: &mut GrindMH<'_>,
+    goal: GoalT,
+    kna: &lean_obj::Obj,
+    kp: &lean_obj::Obj,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    use lean_types::lean::meta::tactic::grind::types::{ActionResult, ContextApi, NewRawFactApi};
+    if goal.to_goal_state().inconsistent() {
+        return Ok(ActionResult::closed(lean_types::List::nil()));
+    }
+    let Some((fact, rest)) = dequeue(goal.to_goal_state().new_raw_facts()) else {
+        return call_k(m, kna, goal);
+    };
+    let gs = goal.to_goal_state().clone().with_new_raw_facts(rest);
+    let goal = goal.with_to_goal_state(gs);
+    let ctx = m.inner().ctx().clone();
+    let ctx = ctx
+        .with_split_source(fact.split_source().clone())
+        .with_ematch_diag_source(fact.ematch_diag_source().clone());
+    let mut m2 = m.map_inner(|gctx| gctx.rebind(&ctx));
+    assert_at(
+        &mut m2,
+        fact.proof().clone(),
+        fact.prop().clone(),
+        fact.generation(),
+        goal,
+        kna,
+        kp,
+    )
+}
+
+/// `Action.assertNext`'s C entry signature.
+pub fn entry_assert_next(
+    m: &mut GrindMH<'_>,
+    goal: GoalT,
+    kna: lean_obj::Obj,
+    kp: lean_obj::Obj,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    assert_next(m, goal, &kna, &kp)
+}
