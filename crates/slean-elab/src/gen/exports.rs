@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d9db0600f5fc0cfc
+//! ports.txt fingerprint: dfd377be07f19ee7
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -4917,6 +4917,28 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_predefinition_equnfold = "Lean.Elab.PreDefinition.EqUnfold";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_EqUnfold, meta_initialize_Lean_Elab_PreDefinition_EqUnfold, initialize_Lean_Elab_PreDefinition_EqUnfold;
+    imports [
+        Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
+        Lean_Meta_Tactic_Rfl: runtime_initialize_Lean_Meta_Tactic_Rfl, initialize_Lean_Meta_Tactic_Rfl;
+        Lean_Meta_Tactic_Intro: runtime_initialize_Lean_Meta_Tactic_Intro, initialize_Lean_Meta_Tactic_Intro;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Meta_Tactic_Rfl, runtime_initialize_Lean_Meta_Tactic_Intro] meta [];
+    forward [
+        l_Lean_Meta_getConstUnfoldEqnFor_x3f(O, O, O, O, O) -> O; // Lean.Meta.getConstUnfoldEqnFor? def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_getConstUnfoldEqnFor_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.getConstUnfoldEqnFor? (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.tryURefl" = crate::pre_definition::eq_unfold::try_u_refl {
+        fn l_Lean_Meta_tryURefl(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_tryURefl___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_predefinition_eqnsutils = "Lean.Elab.PreDefinition.EqnsUtils";
     initializers runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, meta_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
     imports [
@@ -4970,7 +4992,7 @@ lean_obj::export! {
         l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl def (Erased, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl (boxed)
     ];
-    aliases [l_Lean_Elab_FixedParams_instToFormatInfo, l_Lean_Elab_instInhabitedFixedParamPerms, l_Lean_Elab_instInhabitedFixedParamPerms_default, l_Lean_Elab_instReprFixedParamPerms];
+    aliases [l_Lean_Elab_instInhabitedFixedParamPerms, l_Lean_Elab_instInhabitedFixedParamPerms_default, l_Lean_Elab_instReprFixedParamPerms];
     globals [];
     scalar_globals [];
     port "Lean.Elab.FixedParams.Info.init" = crate::pre_definition::fixed_params::info_init {
@@ -5065,6 +5087,7 @@ lean_obj::export! {
     port "Lean.Elab.FixedParamPerms.erase" = crate::pre_definition::fixed_params::perms_erase {
         fn l_Lean_Elab_FixedParamPerms_erase(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>) -> lean_types::Prod<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_obj::LArray<lean_types::lean::expr::FVarId>>>;
     }
+    global l_Lean_Elab_FixedParams_instToFormatInfo = crate::pre_definition::fixed_params::inst_to_format_info;
 }
 
 lean_obj::export! {
@@ -5290,7 +5313,7 @@ lean_obj::export! {
         l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed(O, O) -> O; // Lean.Elab.Structural.instReprIndGroupInst.repr (boxed)
         l_Lean_Elab_Structural_instReprIndGroupInst_repr___redArg(O) -> O; // Lean.Elab.Structural.instReprIndGroupInst.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Elab_Structural_instBEqIndGroupInfo, l_Lean_Elab_Structural_instInhabitedIndGroupInfo, l_Lean_Elab_Structural_instInhabitedIndGroupInfo_default, l_Lean_Elab_Structural_instInhabitedIndGroupInst, l_Lean_Elab_Structural_instInhabitedIndGroupInst_default, l_Lean_Elab_Structural_instReprIndGroupInfo, l_Lean_Elab_Structural_instReprIndGroupInst, l_Lean_Elab_Structural_instToMessageDataIndGroupInst];
+    aliases [l_Lean_Elab_Structural_instBEqIndGroupInfo, l_Lean_Elab_Structural_instInhabitedIndGroupInfo, l_Lean_Elab_Structural_instInhabitedIndGroupInfo_default, l_Lean_Elab_Structural_instInhabitedIndGroupInst, l_Lean_Elab_Structural_instInhabitedIndGroupInst_default, l_Lean_Elab_Structural_instReprIndGroupInfo, l_Lean_Elab_Structural_instReprIndGroupInst];
     globals [];
     scalar_globals [];
     port "Lean.Elab.Structural.IndGroupInfo.ofInductiveVal" = crate::pre_definition::structural::ind_group_info::of_inductive_val {
@@ -5315,6 +5338,7 @@ lean_obj::export! {
         fn l_Lean_Elab_Structural_IndGroupInst_brecOn(x0: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x1: lean_types::lean::level::Level, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Elab_Structural_IndGroupInst_brecOn___boxed;
     }
+    global l_Lean_Elab_Structural_instToMessageDataIndGroupInst = crate::pre_definition::structural::ind_group_info::inst_to_message_data_ind_group_inst;
 }
 
 lean_obj::export! {
@@ -5331,18 +5355,26 @@ lean_obj::export! {
     forward [
         l_Lean_Elab_Structural_mkIndPredBRecOnF(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.mkIndPredBRecOnF def (Object, Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Structural_mkIndPredBRecOnF___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.mkIndPredBRecOnF (boxed)
-        l_Lean_Elab_Structural_mkIndPredBRecOnMotive(O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.mkIndPredBRecOnMotive def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_mkIndPredBRecOnMotive___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.mkIndPredBRecOnMotive (boxed)
-        l_Lean_Elab_Structural_withFunTypes(O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.withFunTypes def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_withFunTypes___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.withFunTypes (boxed)
-        l_Lean_Elab_Structural_withFunTypes___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Structural.withFunTypes._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_withFunTypes___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.withFunTypes._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.andProj" = crate::pre_definition::structural::ind_pred::and_proj {
         fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_andProj(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Elab.Structural.mkIndPredBRecOnMotive" = crate::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_motive {
+        fn l_Lean_Elab_Structural_mkIndPredBRecOnMotive(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_mkIndPredBRecOnMotive___boxed;
+    }
+    port "Lean.Elab.Structural.withFunTypes" = crate::pre_definition::structural::ind_pred::with_fun_types {
+        fn l_Lean_Elab_Structural_withFunTypes(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_withFunTypes___boxed;
+        red_arg l_Lean_Elab_Structural_withFunTypes___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Elab_Structural_withFunTypes___redArg___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.withFunTypes.go" = crate::pre_definition::structural::ind_pred::with_fun_types_go {
+        fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___boxed;
+        red_arg l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg___boxed;
     }
 }
 
@@ -5399,7 +5431,7 @@ lean_obj::export! {
         l_Lean_Elab_elabTerminationHints(O, O, O, O) -> O; // Lean.Elab.elabTerminationHints def (Erased, Object, Object, TObject) : TObject
         l_Lean_Elab_elabTerminationHints___redArg(O, O, O) -> O; // Lean.Elab.elabTerminationHints._redArg def (Object, Object, TObject) : TObject
     ];
-    aliases [l_Lean_Elab_TerminationHints_none, l_Lean_Elab_instInhabitedDecreasingBy, l_Lean_Elab_instInhabitedDecreasingBy_default, l_Lean_Elab_instInhabitedPartialFixpoint, l_Lean_Elab_instInhabitedPartialFixpoint_default, l_Lean_Elab_instInhabitedTerminationBy, l_Lean_Elab_instInhabitedTerminationBy_default, l_Lean_Elab_instInhabitedTerminationHints, l_Lean_Elab_instInhabitedTerminationHints_default];
+    aliases [l_Lean_Elab_instInhabitedDecreasingBy, l_Lean_Elab_instInhabitedDecreasingBy_default, l_Lean_Elab_instInhabitedPartialFixpoint, l_Lean_Elab_instInhabitedPartialFixpoint_default, l_Lean_Elab_instInhabitedTerminationBy, l_Lean_Elab_instInhabitedTerminationBy_default, l_Lean_Elab_instInhabitedTerminationHints, l_Lean_Elab_instInhabitedTerminationHints_default];
     globals [];
     scalar_globals [l_Lean_Elab_instInhabitedPartialFixpointType: u8, l_Lean_Elab_instInhabitedPartialFixpointType_default: u8];
     port "Lean.Elab.isInductiveFixpoint" = crate::pre_definition::termination_hint::is_inductive_fixpoint {
@@ -5430,6 +5462,7 @@ lean_obj::export! {
         fn l_Lean_Elab_TerminationHints_ensureNone(x0: lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_TerminationHints_ensureNone___boxed;
     }
+    global l_Lean_Elab_TerminationHints_none = crate::pre_definition::termination_hint::termination_hints_none;
 }
 
 lean_obj::export! {
@@ -7281,19 +7314,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_predefinition_equnfold_pending;
-    port "Lean.Meta.tryURefl" = crate::pre_definition::eq_unfold::try_u_refl {
-        fn l_Lean_Meta_tryURefl(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_tryURefl___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_fixedparams_pending;
-    global l_Lean_Elab_FixedParams_instToFormatInfo = crate::pre_definition::fixed_params::inst_to_format_info;
-}
-
-lean_obj::export! {
     pending lean_elab_predefinition_main_pending;
     port "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.addAndCompilePartial" = crate::pre_definition::main::add_and_compile_partial {
         fn l___private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_addAndCompilePartial(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
@@ -7337,35 +7357,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_predefinition_structural_indgroupinfo_pending;
-    global l_Lean_Elab_Structural_instToMessageDataIndGroupInst = crate::pre_definition::structural::ind_group_info::inst_to_message_data_ind_group_inst;
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_structural_indpred_pending;
-    port "Lean.Elab.Structural.mkIndPredBRecOnMotive" = crate::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_motive {
-        fn l_Lean_Elab_Structural_mkIndPredBRecOnMotive(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_Structural_mkIndPredBRecOnMotive___boxed;
-    }
-    port "Lean.Elab.Structural.withFunTypes" = crate::pre_definition::structural::ind_pred::with_fun_types {
-        fn l_Lean_Elab_Structural_withFunTypes(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_Structural_withFunTypes___boxed;
-        red_arg l_Lean_Elab_Structural_withFunTypes___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Elab_Structural_withFunTypes___redArg___boxed;
-    }
-    port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.withFunTypes.go" = crate::pre_definition::structural::ind_pred::with_fun_types_go {
-        fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___boxed;
-        red_arg l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_elab_predefinition_terminationhint_pending;
     port "Lean.Elab.TerminationHints.ensureNone" = crate::pre_definition::termination_hint::termination_hints_ensure_none {
         fn l_Lean_Elab_TerminationHints_ensureNone(x0: lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_TerminationHints_ensureNone___boxed;
     }
-    global l_Lean_Elab_TerminationHints_none = crate::pre_definition::termination_hint::termination_hints_none;
 }
 
 lean_obj::export! {
@@ -7386,5 +7382,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_autobound, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_errorutils, lean_elab_exception, lean_elab_extra, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_structinst, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
+    entry_points [lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_autobound, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_errorutils, lean_elab_exception, lean_elab_extra, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_structinst, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic];
 }
