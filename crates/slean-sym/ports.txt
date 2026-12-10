@@ -952,3 +952,4 @@ _private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDe
 # pending (bv batch 2): Lean.Meta.Tactic.BVDecide.LemmaM.run = bv_decide::reflect::basic::entry_lemma_m_run
 # pending (bv batch 2): Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr = bv_decide::reflect::basic::entry_atoms_assignment_expr
 # pending (bv batch 2): Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas = bv_decide::normalize::type_analysis::entry_add_default_type_analysis_lemmas
+# pending (bv batch 2): Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize::int_to_bit_vec::entry_add_int_to_bit_vec_lemmas
