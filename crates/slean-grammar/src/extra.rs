@@ -86,6 +86,34 @@ pub fn pp_hard_line_unless_ungrouped() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
 
+/// `Lean.Parser.sepBy1Indent`
+pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: bool) -> Parser {
+    lean_calls::lean::parser::basic::with_position(lean_calls::lean::parser::basic::sep_by1(
+        lean_calls::lean::parser::basic::andthen(
+            lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
+            lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+                name(&["sepBy"]),
+                p.clone(),
+                lean_calls::lean::parser::basic::symbol(LString::new("*")),
+            ),
+        ),
+        sep.clone(),
+        lean_calls::lean::parser::basic::orelse(
+            psep.clone(),
+            lean_calls::lean::parser::basic::andthen(
+                lean_calls::lean::parser::basic::check_col_eq(LString::new("irrelevant")),
+                lean_calls::lean::parser::basic::andthen(
+                    lean_calls::lean::parser::basic::check_linebreak_before(LString::new(
+                        "line break",
+                    )),
+                    lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+                ),
+            ),
+        ),
+        allow_trailing_sep.clone(),
+    ))
+}
+
 /// `Lean.Parser.charLit`
 pub fn char_lit() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
@@ -309,6 +337,34 @@ pub fn raw_ident() -> Parser {
             .get()
             .clone(),
     )
+}
+
+/// `Lean.Parser.sepByIndent`
+pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: bool) -> Parser {
+    lean_calls::lean::parser::basic::with_position(lean_calls::lean::parser::basic::sep_by(
+        lean_calls::lean::parser::basic::andthen(
+            lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
+            lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
+                name(&["sepBy"]),
+                p.clone(),
+                lean_calls::lean::parser::basic::symbol(LString::new("*")),
+            ),
+        ),
+        sep.clone(),
+        lean_calls::lean::parser::basic::orelse(
+            psep.clone(),
+            lean_calls::lean::parser::basic::andthen(
+                lean_calls::lean::parser::basic::check_col_eq(LString::new("irrelevant")),
+                lean_calls::lean::parser::basic::andthen(
+                    lean_calls::lean::parser::basic::check_linebreak_before(LString::new(
+                        "line break",
+                    )),
+                    lean_calls::lean::parser::basic::PUSH_NONE.get().clone(),
+                ),
+            ),
+        ),
+        allow_trailing_sep.clone(),
+    ))
 }
 
 /// `Lean.Parser.strLit`
