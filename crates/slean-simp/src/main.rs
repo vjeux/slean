@@ -1440,14 +1440,9 @@ fn mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> R<Expr> {
     Ok(m.get_mvar_decl(id)?.r#type().clone())
 }
 
-slean_core::static_name! {
-    N_TRUE_APPLY = "True";
-    N_FALSE_APPLY = "False";
-}
-
-/// `e.isFalse`: the constant `False`.
+/// `e.isFalse`: `False` up to annotations (`cleanupAnnotations`).
 fn is_false(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == N_FALSE_APPLY.get())
+    lc::expr::is_false(e.clone())
 }
 
 /// `applySimpResultToTarget mvarId target r`: the goal with its target replaced by `r.expr`,
@@ -1765,8 +1760,10 @@ slean_core::static_name! {
 }
 
 /// `e.isTrue`: the constant `True`.
+/// `e.isTrue`: `True` up to annotations (`cleanupAnnotations`), as a simplified target wrapped in
+/// metadata still closes the goal.
 fn is_true(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == N_TRUE_APPLY.get())
+    lc::expr::is_true(e.clone())
 }
 
 type Stats = lean_types::lean::meta::tactic::simp::types::Stats;
