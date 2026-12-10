@@ -32,3 +32,14 @@ lean_obj::global! {
     /// `Lean.Meta.instInhabitedAuxLemmas.default`
     pub static DEFAULT: lean_types::lean::meta::tactic::aux_lemma::AuxLemmas = "l_Lean_Meta_instInhabitedAuxLemmas_default";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.mkAuxDeclName._at_.Lean.Meta.mkAuxLemma.spec_0` (calls-aux.txt)
+    pub fn mk_aux_decl_name_at_mk_aux_lemma(m: &mut lean_types::monad::MetaM<'_>, kind: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_mkAuxDeclName___at___00Lean_Meta_mkAuxLemma_spec__0"(kind, m..4);
+    /// `Lean.TagAttribute.setTag._at_.Lean.Meta.mkAuxLemma.spec_2` (calls-aux.txt)
+    pub fn tag_attribute_set_tag_at_mk_aux_lemma(m: &mut lean_types::monad::MetaM<'_>, attr: lean_types::lean::attributes::TagAttribute, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_TagAttribute_setTag___at___00Lean_Meta_mkAuxLemma_spec__2"(attr, decl_name, m..4);
+    /// `Lean.PersistentHashMap.find?._at_.Lean.Meta.mkAuxLemma.spec_3._redArg` (calls-aux.txt)
+    pub fn phash_map_find_at_mk_aux_lemma(map: &lean_obj::Obj, key: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_types::init::prelude::Name>>> = "l_Lean_PersistentHashMap_find_x3f___at___00Lean_Meta_mkAuxLemma_spec__3___redArg"(map, key);
+    /// `Lean.PersistentHashMap.insert._at_.Lean.Meta.mkAuxLemma.spec_1._redArg` (calls-aux.txt)
+    pub fn phash_map_insert_at_mk_aux_lemma(map: lean_obj::Obj, key: lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey, v: lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_types::init::prelude::Name>>) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insert___at___00Lean_Meta_mkAuxLemma_spec__1___redArg"(map, key, v);
+}

@@ -260,3 +260,4 @@ Lean.Elab.Tactic.evalSimpAllArith = elab::tactic::simp_arith::exports::eval_simp
 Lean.Elab.Tactic.evalSimpAllArithBang = elab::tactic::simp_arith::exports::eval_simp_all_arith_bang
 Lean.Elab.Tactic.mkConfigItemViews = elab::tactic::config::exports::mk_config_item_views
 Lean.Elab.Rewrites.evalExact = elab::tactic::rewrites::exports::eval_exact
+# pending (batch off until the landing gate): Lean.Meta.mkAuxLemma = meta::tactic::aux_lemma::exports::mk_aux_lemma
