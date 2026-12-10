@@ -941,16 +941,6 @@ pub fn entry_get_simproc_from_decl_impl(
     get_simproc_from_decl_impl(ctx.env(), ctx.opts(), &decl_name)
 }
 
-/// `isBuiltinSimproc declName`.
-fn is_builtin_simproc(
-    env: &lean_types::lean::environment::LeanEnvironment,
-    decl_name: &Name,
-) -> bool {
-    use lean_containers::HashMapExt;
-    use lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtStateApi;
-    simproc_decl_state(env).builtin().contains(decl_name)
-}
-
 /// `Simprocs.add s declName post`: the procedure from the declaration (a builtin's registered one
 /// when that fails), under the declaration's keys.
 pub fn simprocs_add(
@@ -968,7 +958,7 @@ pub fn simprocs_add(
     let proc = match get_simproc_from_decl_impl(&env, &opts, &decl_name) {
         Ok(p) => p,
         Err(err) => {
-            if is_builtin_simproc(&env, &decl_name) {
+            if is_builtin_simproc(env.clone(), &decl_name) {
                 match builtin_simproc_decls_ref()
                     .get()
                     .procs()
@@ -1128,16 +1118,6 @@ fn ext_state(
         &mode,
         false,
     ))
-}
-
-/// `Simprocs.erase s declName`.
-fn simprocs_erase(s: Simprocs, decl_name: &Name) -> Simprocs {
-    let erased = PersistentHashSet::<Name>::from_obj(s.erased().clone().into_obj())
-        .insert(decl_name.clone());
-    let names =
-        PersistentHashSet::<Name>::from_obj(s.simproc_names().clone().into_obj()).erase(decl_name);
-    s.with_erased(Value::from_obj(erased.into_obj()))
-        .with_simproc_names(Value::from_obj(names.into_obj()))
 }
 
 /// `eraseSimprocAttr ext declName` (`AttrM`).
