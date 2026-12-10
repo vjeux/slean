@@ -689,3 +689,112 @@ pub fn to_string_text_document_position_params(p: lean_obj::Obj) -> lean_obj::Ob
 pub fn coe_text_edit_text_edit_batch(te: lean_obj::Obj) -> lean_obj::Obj {
     LArray::<lean_obj::Obj>::from_vec(vec![te]).into_obj()
 }
+
+/// `Lean.Lsp.instFromJsonInitializeParams._lam_0 int clientInfo string initOptions capabilities
+/// workspaceFolders trace j` (the field decoders it is closed over): every field but
+/// `capabilities` liberal (missing, `null` or ill-typed is `none`, `trace` defaults to `off`).
+#[allow(clippy::too_many_arguments)]
+pub fn from_json_initialize_params(
+    i_int: lean_obj::Obj,
+    i_client_info: lean_obj::Obj,
+    i_string: lean_obj::Obj,
+    i_init_options: lean_obj::Obj,
+    i_capabilities: lean_obj::Obj,
+    i_workspace_folders: lean_obj::Obj,
+    i_trace: lean_obj::Obj,
+    j: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use lean_types::lean::data::json::basic::Json;
+    use lean_types::lean::data::lsp::init_shutdown::{
+        InitializeParams, InitializeParamsApi as _, Trace,
+    };
+    let j = Json::from_obj(j);
+    let get = |inst: &lean_obj::Obj, k: &str| -> Except<LString, lean_obj::Obj> {
+        crate::data::json_from_to::get_obj_val_as_q(
+            j.clone(),
+            Value::from_obj(inst.clone()),
+            &LString::new(k),
+        )
+    };
+    let opt = |r: Except<LString, lean_obj::Obj>| -> lean_types::Option<lean_obj::Obj> {
+        match r.view() {
+            ExceptView::Ok { a0 } => lean_types::Option::some(a0.clone()),
+            _ => lean_types::Option::none(),
+        }
+    };
+    let process_id = opt(get(&i_int, "processId"));
+    let client_info = opt(get(&i_client_info, "clientInfo"));
+    let root_uri = opt(get(&i_string, "rootUri"));
+    let init_options = opt(get(&i_init_options, "initializationOptions"));
+    let capabilities = match get(&i_capabilities, "capabilities").view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        ExceptView::Error { a0 } => {
+            return Except::<LString, lean_obj::Obj>::error(a0.clone()).into_obj();
+        }
+        _ => unreachable!(),
+    };
+    let trace = match get(&i_trace, "trace").view() {
+        ExceptView::Ok { a0 } => Trace::from_repr(a0.unbox().unwrap_or(0) as u8),
+        _ => Trace::Off,
+    };
+    let workspace_folders = opt(get(&i_workspace_folders, "workspaceFolders"));
+    ok(InitializeParams::mk(
+        Value::from_obj(process_id.into_obj()),
+        Value::from_obj(client_info.into_obj()),
+        Value::from_obj(root_uri.into_obj()),
+        Value::from_obj(init_options.into_obj()),
+        Value::from_obj(capabilities),
+        trace,
+        Value::from_obj(workspace_folders.into_obj()),
+    )
+    .into_obj())
+}
+
+/// `Lean.Lsp.instToJsonDocumentChange._lam_0`: the change's JSON, with its `kind` for the file
+/// operations.
+pub fn to_json_document_change(c: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use lean_types::lean::data::lsp::basic::DocumentChangeView;
+    let enc = |inst: lean_obj::Obj, v: lean_obj::Obj| {
+        Json::from_obj(lean_obj::closure::Closure::from_obj(inst).apply1(v))
+    };
+    let with_kind = |j: Json, k: &str| {
+        lean_calls::lean::data::json::basic::set_obj_val_bang(
+            j,
+            LString::new("kind"),
+            Json::str(LString::new(k)),
+        )
+        .into_obj()
+    };
+    use lean_calls::lean::data::lsp::basic as b;
+    match DocumentChange::from_obj(c).view() {
+        DocumentChangeView::Create { a0 } => with_kind(
+            enc(
+                b::INST_TO_JSON_CREATE_FILE.get().clone().into_obj(),
+                a0.clone().into_obj(),
+            ),
+            "create",
+        ),
+        DocumentChangeView::Rename { a0 } => with_kind(
+            enc(
+                b::INST_TO_JSON_RENAME_FILE.get().clone().into_obj(),
+                a0.clone().into_obj(),
+            ),
+            "rename",
+        ),
+        DocumentChangeView::Delete { a0 } => with_kind(
+            enc(
+                b::INST_TO_JSON_DELETE_FILE.get().clone().into_obj(),
+                a0.clone().into_obj(),
+            ),
+            "delete",
+        ),
+        DocumentChangeView::Edit { a0 } => enc(
+            b::INST_TO_JSON_TEXT_DOCUMENT_EDIT.get().clone().into_obj(),
+            a0.clone().into_obj(),
+        )
+        .into_obj(),
+        _ => unreachable!(),
+    }
+}
