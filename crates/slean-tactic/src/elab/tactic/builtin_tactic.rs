@@ -20,7 +20,7 @@ use crate::names;
 use crate::runtime::{TacticOps, TacticResult};
 use crate::syntax;
 use lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID;
-use lean_obj::LeanStatic;
+use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::{Expr, ExprApi, MVarId};
@@ -55,6 +55,17 @@ pub fn init() {
     NAME_LEFT.set(names::simple("left"));
     NAME_RIGHT.set(names::simple("right"));
     init_intro();
+    N_GO_EVEN_DECL.set(
+        ["Lean", "Elab", "Tactic", "evalSepTactics", "goEven"]
+            .iter()
+            .fold(
+                lean_types::init::prelude::Name::num(
+                    dotted(&["_private", "Lean", "Elab", "Tactic", "BuiltinTactic"]),
+                    lean_obj::Nat::small(0),
+                ),
+                |acc, s| lean_types::init::prelude::Name::str(acc, lean_obj::LString::new(s)),
+            ),
+    );
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -451,8 +462,8 @@ fn eval_sep_tactics_closure() -> lean_obj::Obj {
     use lean_obj::{Obj, Value};
     Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, |t, mut args| {
         let stx = Syntax::from_obj(args.pop().expect("one argument"));
-        lean_calls::lean::elab::tactic::builtin_tactic::eval_sep_tactics(t, stx)
-            .map(|_| Obj::boxed(0))
+        eval_sep_tactics(t, &stx)
+            .map(|()| Obj::boxed(0))
             .map_err(|e| e.into_obj())
     })
     .into_obj()
@@ -465,13 +476,22 @@ fn with_narrowed_arg_tactic_reuse(
     act: lean_obj::Obj,
     stx: &Syntax,
 ) -> TacticResult<()> {
-    lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+    use lean_obj::Value;
+    let act = lean_obj::closure::Closure::from_obj(act);
+    with_narrowed_tactic_reuse(
         t,
-        lean_obj::Nat::from_u64(arg_idx as u64),
-        act,
-        stx.clone(),
+        move |s| {
+            let args: Vec<Syntax> = syntax::args(s).iter().cloned().collect();
+            let n = arg_idx.min(args.len());
+            (mk_null_node(args[..n].to_vec()), syntax::arg(s, arg_idx))
+        },
+        |t, inner| {
+            act.call(t, vec![inner.clone().into_obj()])
+                .map(drop)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        },
+        stx,
     )
-    .map(drop)
 }
 
 /// `evalWithAnnotateState`: `with_annotate_state stx tac`.
@@ -494,8 +514,7 @@ pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResu
 
 /// `evalSeq1`: `evalSepTactics stx[0]`.
 pub fn eval_seq1(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    lean_calls::lean::elab::tactic::builtin_tactic::eval_sep_tactics(t, syntax::arg(stx, 0))
-        .map(drop)
+    eval_sep_tactics(t, &syntax::arg(stx, 0))
 }
 
 /// `evalParen`: `(tac)`.
@@ -1101,6 +1120,435 @@ pub fn eval_intro_match(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
+// ----- evalSepTactics -----
+
+lean_obj::import! {
+    // The `ToSnapshotTree TacticParsedSnapshot` instance (its one field, `go`).
+    pub pap fn to_snapshot_tree_tactic_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
+    fn snapshot_task_get_sep(t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_get___redArg";
+}
+
+type ParsedSnap = lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot;
+
+fn snap_get(t: &lean_types::lean::language::basic::SnapshotTask<ParsedSnap>) -> ParsedSnap {
+    ParsedSnap::from_obj(snapshot_task_get_sep(t.clone().into_obj()))
+}
+
+fn cancel_rec_parsed(t: &lean_types::lean::language::basic::SnapshotTask<ParsedSnap>) {
+    use lean_obj::Value;
+    let inst = lean_types::lean::language::basic::ToSnapshotTree::from_obj(
+        to_snapshot_tree_tactic_pap().into_obj(),
+    );
+    let _ = lean_calls::lean::language::basic::cancel_rec(inst, t.clone());
+}
+
+/// `Term.withReuseContext stx act`: `stx` as the reference, error suppression kept only for
+/// syntax with missing parts.
+fn with_reuse_context<R>(
+    t: &mut TacticM<'_>,
+    stx: &Syntax,
+    act: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::ContextApi as _;
+    let ctx = meta(t).inner().ctx().clone();
+    let suppress = ctx.suppress_elab_errors() && lean_calls::lean::syntax::has_missing(stx);
+    let ctx = ctx
+        .with_ref(stx.clone())
+        .with_suppress_elab_errors(suppress);
+    t.with_inner(
+        |term| term.map_inner(|m| m.map_inner(|c| c.rebind(&ctx))),
+        act,
+    )
+}
+
+/// `Term.withNarrowedTacticReuse split act stx` at `TacticM`: `act` on the inner syntax, the old
+/// snapshot narrowed to the old inner syntax when the outer parts are identical (cancelled when
+/// they are not).
+fn with_narrowed_tactic_reuse(
+    t: &mut TacticM<'_>,
+    split: impl Fn(&Syntax) -> (Syntax, Syntax),
+    act: impl FnOnce(&mut TacticM<'_>, &Syntax) -> TacticResult<()>,
+    stx: &Syntax,
+) -> TacticResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
+    let (outer, inner) = split(stx);
+    let opts = lean_calls::lean::core_m::checked_options(meta(t).inner().ctx());
+    let ctx = t.inner().ctx().clone();
+    let new_snap = match ctx.tac_snap_q().get() {
+        None => lean_types::Option::none(),
+        Some(tac_snap) => {
+            let old = tac_snap.old_q().get().and_then(|old| {
+                let (old_outer, old_inner) = split(old.stx());
+                if lean_calls::lean::syntax::eq_with_info_and_trace_reuse(
+                    &opts,
+                    outer.clone(),
+                    old_outer,
+                ) {
+                    Some(old.clone().with_stx(old_inner))
+                } else {
+                    None
+                }
+            });
+            lean_types::Option::some(
+                tac_snap
+                    .clone()
+                    .with_old_q(lean_types::Option::from_option(old)),
+            )
+        }
+    };
+    let new_has_old = new_snap
+        .get()
+        .map(|s| s.old_q().get().is_some())
+        .unwrap_or(false);
+    with_term_ctx_bt(
+        t,
+        |c| c.with_tac_snap_q(new_snap),
+        |t| {
+            if let Some(old_outer) = ctx
+                .tac_snap_q()
+                .get()
+                .and_then(|s| s.old_q().get().cloned())
+            {
+                if !new_has_old {
+                    cancel_rec_parsed(old_outer.val());
+                }
+            }
+            with_reuse_context(t, &inner, |t| act(t, &inner))
+        },
+    )
+}
+
+/// `f` with `Term.Context` updated by `g`.
+fn with_term_ctx_bt<R>(
+    t: &mut TacticM<'_>,
+    g: impl FnOnce(
+        lean_types::lean::elab::term::term_elab_m::Context,
+    ) -> lean_types::lean::elab::term::term_elab_m::Context,
+    f: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    let ctx = g(t.inner().ctx().clone());
+    t.with_inner(|term| term.rebind(&ctx), f)
+}
+
+/// `stx[0].unsetTrailing` and the rest of the arguments as a null node.
+fn split_first(stx: &Syntax, unset: bool) -> (Syntax, Syntax) {
+    let args: Vec<Syntax> = syntax::args(stx).iter().cloned().collect();
+    let first = args.first().cloned().unwrap_or_else(Syntax::missing);
+    let first = if unset {
+        lean_calls::init::meta::defs::unset_trailing(first)
+    } else {
+        first
+    };
+    let rest = if args.len() > 1 {
+        args[1..].to_vec()
+    } else {
+        Vec::new()
+    };
+    (first, mk_null_node(rest))
+}
+
+/// `evalSepTactics`: a tactic sequence with separators, tactic by tactic, each step with its
+/// incremental snapshots.
+pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    sep_go_even(t, stx)
+}
+
+/// `evalSepTactics.goEven`.
+pub fn sep_go_even(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{
+        TacticParsedSnapshotApi, TacticParsedSnapshotInnerApi,
+    };
+    use lean_types::lean::language::basic::{
+        SnapshotBundleApi, SyntaxGuarded, SyntaxGuardedApi, TransformedSnapApi,
+    };
+    if syntax::args(stx).iter().next().is_none() {
+        if let Some(snap) = t.inner().ctx().tac_snap_q().get() {
+            let dflt = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT.get().clone();
+            let _ = lean_calls::init::system::promise::resolve(dflt, snap.new());
+        }
+        return Ok(());
+    }
+    let untrimmed = syntax::arg(stx, 0);
+    let tac = lean_calls::init::meta::defs::unset_trailing(untrimmed.clone());
+    let mut old_inner: Option<
+        SyntaxGuarded<lean_types::lean::language::basic::SnapshotTask<ParsedSnap>>,
+    > = None;
+    if let Some(snap) = t.inner().ctx().tac_snap_q().get() {
+        if let Some(old) = snap.old_q().get() {
+            let old_parsed = snap_get(old.val());
+            let raw = old_parsed.transformed().raw().clone();
+            old_inner = raw
+                .inner_q()
+                .get()
+                .map(|i| SyntaxGuarded::mk(raw.stx().clone(), i.clone()));
+        }
+    }
+    with_narrowed_tactic_reuse(
+        t,
+        |s| split_first(s, true),
+        move |t, stxs| sep_go_even_body(t, &untrimmed, &tac, old_inner, stxs),
+        stx,
+    )
+}
+
+fn sep_go_even_body(
+    t: &mut TacticM<'_>,
+    untrimmed: &Syntax,
+    tac: &Syntax,
+    old_inner: Option<
+        lean_types::lean::language::basic::SyntaxGuarded<
+            lean_types::lean::language::basic::SnapshotTask<ParsedSnap>,
+        >,
+    >,
+    stxs: &Syntax,
+) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{
+        TacticFinishedSnapshot, TacticFinishedSnapshotApi, TacticParsedSnapshotApi,
+        TacticParsedSnapshotInner, TacticParsedSnapshotInnerApi,
+    };
+    use lean_types::lean::language::basic::{
+        ReportingRange, SnapshotBundle, SnapshotBundleApi, SnapshotTask, SnapshotTaskApi,
+        SyntaxGuarded, SyntaxGuardedApi, TransformedSnap, TransformedSnapApi,
+    };
+    let snap = match t.inner().ctx().tac_snap_q().get() {
+        None => {
+            eval_tactic(t, untrimmed.clone())?;
+            return sep_go_odd(t, stxs);
+        }
+        Some(snap) => snap.clone(),
+    };
+    let mut reusable: Option<(
+        (),
+        lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    )> = None;
+    let mut old_next: Option<SyntaxGuarded<SnapshotTask<ParsedSnap>>> = None;
+    if let Some(old) = snap.old_q().get() {
+        let old_val = snap_get(old.val());
+        let old_parsed = old_val.transformed().raw().clone();
+        let finished = TacticFinishedSnapshot::from_obj(snapshot_task_get_sep(
+            old_parsed.finished().clone().into_obj(),
+        ));
+        if let Some(state) = finished.state_q().get() {
+            reusable = Some(((), state.clone()));
+            old_next = old_val
+                .next()
+                .iter()
+                .next()
+                .map(|n| SyntaxGuarded::mk(old.stx().clone(), n.clone()));
+        }
+    }
+    let next = lean_calls::init::system::promise::new::<ParsedSnap>();
+    let finished = lean_calls::init::system::promise::new::<TacticFinishedSnapshot>();
+    let inner = lean_calls::init::system::promise::new::<ParsedSnap>();
+    let cancel_tk = meta(t).inner().ctx().to_cold().cancel_tk_q().clone();
+    let trailing = lean_calls::init::meta::defs::get_trailing_q(untrimmed)
+        .get()
+        .cloned()
+        .unwrap_or_else(default_substring);
+    let desc = lean_calls::init::data::to_string::name::to_string(
+        lean_calls::init::prelude::get_kind(tac.clone()),
+        true,
+    );
+    let tac_q = lean_types::Option::some(tac.clone());
+    let inner_task = SnapshotTask::<ParsedSnap>::mk(
+        tac_q.clone(),
+        lean_calls::lean::language::basic::default_reporting_range(&tac_q),
+        cancel_tk.clone(),
+        lean_types::Task::from_obj(promise_result_d_parsed(&inner)),
+    );
+    let finished_task = SnapshotTask::<TacticFinishedSnapshot>::mk(
+        tac_q.clone(),
+        ReportingRange::skip(),
+        cancel_tk.clone(),
+        lean_types::Task::from_obj(promise_result_d_finished(&finished)),
+    );
+    let raw = TacticParsedSnapshotInner::<ParsedSnap>::mk(
+        snapshot_with_desc(desc),
+        tac.clone(),
+        lean_types::Option::some(inner_task),
+        finished_task,
+    );
+    let transform = lean_types::lean::language::basic::SnapshotTreeTransform::mk(trailing.clone());
+    let stxs_q = lean_types::Option::some(stxs.clone());
+    let next_range = if syntax::args(stxs).iter().next().is_none() {
+        ReportingRange::skip()
+    } else {
+        lean_calls::lean::language::basic::default_reporting_range(&stxs_q)
+    };
+    let next_task = SnapshotTask::<ParsedSnap>::mk(
+        stxs_q,
+        next_range,
+        cancel_tk,
+        lean_types::Task::from_obj(promise_result_d_parsed(&next)),
+    );
+    let new_snap = ParsedSnap::mk(
+        TransformedSnap::mk(raw, transform),
+        LArray::from_vec(vec![next_task]),
+    );
+    let _ = lean_calls::init::system::promise::resolve(new_snap, snap.new());
+    // getResetInfoTrees
+    let trees = meta(t)
+        .inner()
+        .with_state(|s| s.info_state().trees().clone());
+    meta(t).inner_mut().state().update(|s| {
+        let i = s
+            .info_state()
+            .clone()
+            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        s.with_info_state(i)
+    });
+    let inner_bundle = SnapshotBundle::mk(lean_types::Option::from_option(old_inner), inner);
+    let tac2 = tac.clone();
+    let r: TacticResult<()> = (|| {
+        let (_, state) = crate::elab::tactic::basic::with_restore_or_save_full(
+            t,
+            reusable,
+            lean_types::Option::some(inner_bundle),
+            move |t| with_reuse_context(t, &tac2, |t| eval_tactic(t, tac2.clone())),
+        )?;
+        let log = meta(t).inner().with_state(|s| s.messages().clone());
+        meta(t)
+            .inner_mut()
+            .state()
+            .update(|s| s.with_messages(lean_calls::lean::message::mark_all_reported(log.clone())));
+        let diagnostics = lean_calls::lean::language::basic::of_message_log(log);
+        let info_tree =
+            lean_calls::lean::elab::term::term_elab_m::get_info_tree_with_context_q(t.inner_mut())?;
+        let more = meta(t).inner().with_state(|s| s.snapshot_tasks().clone());
+        meta(t)
+            .inner_mut()
+            .state()
+            .update(|s| s.with_snapshot_tasks(LArray::new()));
+        let fin = TacticFinishedSnapshot::mk(
+            snapshot_with(diagnostics, info_tree),
+            lean_types::Option::some(state),
+            more,
+        );
+        let _ = lean_calls::init::system::promise::resolve(fin, &finished);
+        Ok(())
+    })();
+    // finally
+    let trailing_empty = substring_is_empty(&trailing);
+    if !trailing_empty {
+        meta(t).inner_mut().state().update(|s| {
+            let st = s.info_state().clone();
+            let assignment = st.assignment().clone();
+            let tr = trailing.clone();
+            let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+                let tree =
+                    lean_types::lean::elab::info_tree::types::InfoTree::from_obj(args.remove(0));
+                let tree = lean_calls::lean::elab::info_tree::basic::substitute(tree, &assignment);
+                lean_calls::lean::elab::info_tree::basic::add_trailing(tr.clone(), tree).into_obj()
+            });
+            let trees2 =
+                lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
+            s.with_info_state(st.with_trees(trees2))
+        });
+    }
+    meta(t).inner_mut().state().update(|s| {
+        let st = s.info_state().clone();
+        let merged = lean_calls::lean::data::persistent_array::append(trees.clone(), st.trees());
+        s.with_info_state(st.with_trees(merged))
+    });
+    r?;
+    let next_bundle = SnapshotBundle::mk(lean_types::Option::from_option(old_next), next);
+    with_term_ctx_bt(
+        t,
+        |c| c.with_tac_snap_q(lean_types::Option::some(next_bundle)),
+        |t| sep_go_odd(t, stxs),
+    )
+}
+
+/// `evalSepTactics.goOdd`: the separator's tactic info, then the next tactic.
+pub fn sep_go_odd(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if syntax::args(stx).iter().next().is_none() {
+        return Ok(());
+    }
+    crate::elab::tactic::basic::save_tactic_info_for_token(t, &syntax::arg(stx, 0))?;
+    with_narrowed_tactic_reuse(t, |s| split_first(s, false), |t, s| sep_go_even(t, s), stx)
+}
+
+fn default_substring() -> lean_types::init::prelude::SubstringRaw {
+    use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRaw, SubstringRawApi};
+    SubstringRaw::mk(
+        lean_obj::LString::new(""),
+        PosRaw::mk(lean_obj::Nat::small(0)),
+        PosRaw::mk(lean_obj::Nat::small(0)),
+    )
+}
+
+fn substring_is_empty(s: &lean_types::init::prelude::SubstringRaw) -> bool {
+    use lean_types::init::prelude::{PosRawApi, SubstringRawApi};
+    let (a, b) = (
+        s.start_pos().byte_idx().clone(),
+        s.stop_pos().byte_idx().clone(),
+    );
+    b.sub(&a) == lean_obj::Nat::small(0)
+}
+
+/// The default `Snapshot` fields of a structure instance in `evalSepTactics.goEven`, with `desc`.
+fn snapshot_with_desc(desc: lean_obj::LString) -> lean_types::lean::language::basic::Snapshot {
+    use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    Snapshot::mk(
+        desc,
+        lean_calls::lean::language::basic::EMPTY.get().clone(),
+        lean_types::Option::none(),
+        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        false,
+    )
+}
+
+/// The finished snapshot's `Snapshot` fields: the diagnostics and info tree, `desc` the default.
+fn snapshot_with(
+    diagnostics: lean_types::lean::language::basic::Diagnostics,
+    info_tree: lean_types::Option<lean_types::lean::elab::info_tree::types::InfoTree>,
+) -> lean_types::lean::language::basic::Snapshot {
+    use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    let desc =
+        lean_calls::init::data::to_string::name::to_string(N_GO_EVEN_DECL.get().clone(), true);
+    Snapshot::mk(
+        desc,
+        diagnostics,
+        info_tree,
+        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        false,
+    )
+}
+
+fn promise_result_d_parsed(
+    p: &lean_types::init::system::promise::Promise<ParsedSnap>,
+) -> lean_obj::Obj {
+    let dflt =
+        lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+            .get()
+            .clone();
+    crate::elab::tactic::basic::promise_result_d_with(p, dflt)
+}
+
+fn promise_result_d_finished(
+    p: &lean_types::init::system::promise::Promise<
+        lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
+    >,
+) -> lean_obj::Obj {
+    let inst = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
+        .get()
+        .clone();
+    let dflt = lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot::from_obj(
+        inst.into_obj(),
+    );
+    crate::elab::tactic::basic::promise_result_d_with(p, dflt)
+}
+
+static N_GO_EVEN_DECL: LeanStatic<Name> = LeanStatic::new();
+
 pub mod exports {
     use super::*;
 
@@ -1209,6 +1657,21 @@ pub mod exports {
         eval_unknown,
         eval_intro_match,
     );
+
+    pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_sep_tactics(t, &stx)
+    }
+
+    pub fn sep_go_even(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::sep_go_even(t, &stx)
+    }
+
+    pub fn sep_go_odd(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::sep_go_odd(t, &stx)
+    }
 
     pub fn intro_eval_arg(
         t: &mut TacticM<'_>,

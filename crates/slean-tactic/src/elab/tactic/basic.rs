@@ -1339,6 +1339,116 @@ pub fn log_exception_tactic(t: &mut TacticM<'_>, ex: Exception) -> TacticResult<
     log_exception(t, ex).map(drop)
 }
 
+/// `withRestoreOrSaveFull reusableResult? tacSnap? act` (Tactic, with Term's, Meta's and Core's
+/// layers inlined): with a reusable result, restores its states (resolving the new snapshot with
+/// the old one) and skips `act`; otherwise runs `act` under `tacSnap?` and saves the full state,
+/// the heartbeats `act` used included.
+pub fn with_restore_or_save_full<R: Clone>(
+    t: &mut TacticM<'_>,
+    reusable: Option<(
+        R,
+        lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    )>,
+    tac_snap: lean_types::Option<
+        lean_types::lean::language::basic::SnapshotBundle<
+            lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+        >,
+    >,
+    act: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<(
+    R,
+    lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+)> {
+    use lean_types::lean::core_m::{
+        ContextApi as _, SavedState as CoreSavedState, SavedStateApi as _,
+    };
+    use lean_types::lean::elab::term::term_elab_m::{
+        ContextApi as _, TacticSavedState, TacticSavedStateApi, TermSavedState, TermSavedStateApi,
+    };
+    use lean_types::lean::language::basic::{SnapshotBundleApi, SyntaxGuardedApi};
+    use lean_types::lean::meta::basic::{SavedState as MetaSavedState, SavedStateApi as _};
+    if let Some((_, state)) = &reusable {
+        t.state().set(state.tactic().clone());
+        // Term
+        t.inner_mut().state().set(state.term().elab().clone());
+        if let Some(snap) = tac_snap.get() {
+            match snap.old_q().get() {
+                None => {
+                    return throw_error(
+                        meta(t),
+                        calls::string_to_message_data(
+                            "withRestoreOrSaveFull: expected old snapshot in `tacSnap?`",
+                        ),
+                    );
+                }
+                Some(old) => {
+                    let v =
+                        lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot::from_obj(
+                            snapshot_task_get(old.val().clone().into_obj()),
+                        );
+                    let _ = lean_calls::init::system::promise::resolve(v, snap.new());
+                }
+            }
+        }
+    }
+    let tac_snap2 = tac_snap.clone();
+    let (a, term_meta, core_saved) = with_term_ctx(
+        t,
+        move |c| c.with_tac_snap_q(tac_snap2),
+        |t| {
+            // Meta
+            if let Some((_, state)) = &reusable {
+                meta(t).state().set(state.term().meta().meta().clone());
+            }
+            // Core
+            let (a, core_saved) = match &reusable {
+                Some((val, state)) => {
+                    if core(t).ctx().is_recording_deps() {
+                        calls::lean_panic("assertion violation: !(← read).isRecordingDeps");
+                    }
+                    let saved: CoreSavedState = state.term().meta().core().clone();
+                    core(t).state().set(saved.to_state().clone());
+                    let _ = lean_calls::init::system::io::add_heartbeats(saved.passed_heartbeats());
+                    (val.clone(), saved)
+                }
+                None => {
+                    let start = lean_calls::init::system::io::get_num_heartbeats();
+                    let a = act(t)?;
+                    let s = core(t).with_state(|s| s.clone());
+                    let stop = lean_calls::init::system::io::get_num_heartbeats();
+                    (a, CoreSavedState::mk(s, stop.sub(&start)))
+                }
+            };
+            let meta_state = meta(t).with_state(|s| s.clone());
+            Ok::<_, Exception>((a, meta_state, core_saved))
+        },
+    )?;
+    let meta_saved = MetaSavedState::mk(core_saved, term_meta);
+    let elab = t.inner().with_state(|s| s.clone());
+    let term_saved = TermSavedState::mk(meta_saved, elab);
+    let tactic = t.get_state();
+    Ok((a, TacticSavedState::mk(term_saved, tactic)))
+}
+
+/// `promise.resultD dflt` (`IO.Promise.resultD`, macro-inline: the result task mapped with
+/// `getD`, synchronously).
+pub fn promise_result_d_with<T: lean_obj::Value + Clone + 'static>(
+    promise: &lean_types::init::system::promise::Promise<T>,
+    dflt: T,
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let o = lean_types::Option::<T>::from_obj(args.remove(0));
+        match o.get() {
+            Some(v) => v.clone().into_obj(),
+            None => dflt.clone().into_obj(),
+        }
+    });
+    let p = promise.clone().into_obj();
+    let t = promise_result_opt(&p);
+    task_map_core(f.into_obj(), t, 0, 1, 0)
+}
+
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
 /// has a position.
 pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
@@ -1376,6 +1486,27 @@ static N_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
 
 pub mod exports {
     use super::*;
+
+    pub fn with_restore_or_save_full(
+        t: &mut TacticM<'_>,
+        reusable: lean_types::Option<
+            lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TacticSavedState>,
+        >,
+        tac_snap: lean_types::Option<
+            lean_types::lean::language::basic::SnapshotBundle<
+                lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+            >,
+        >,
+        act: Obj,
+    ) -> TacticResult<
+        lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TacticSavedState>,
+    > {
+        crate::init_ports();
+        let act = Closure::from_obj(act);
+        let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
+        let (a, s) = super::with_restore_or_save_full(t, reusable, tac_snap, |t| run(t, &act))?;
+        Ok(lean_types::Prod::new(a, s))
+    }
 
     pub fn save_state(
         t: &mut TacticM<'_>,

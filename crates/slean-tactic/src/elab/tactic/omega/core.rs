@@ -817,6 +817,34 @@ fn constraint_to_string(c: &Constraint) -> String {
         .to_string()
 }
 
+/// `Problem.proveFalse?_spec._autoParam`: the syntax of the field's `by rfl` (source info
+/// dropped, as `quoteAutoTactic` stores it).
+pub fn prove_false_spec_auto_param() -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
+    let node = |k: &[&str], args: Vec<Syntax>| {
+        Syntax::node(SourceInfo::none(), dotted_name(k), LArray::from_vec(args))
+    };
+    let rfl = node(
+        &["Lean", "Parser", "Tactic", "tacticRfl"],
+        vec![Syntax::atom(
+            SourceInfo::none(),
+            lean_obj::LString::new("rfl"),
+        )],
+    );
+    let null = Syntax::node(
+        SourceInfo::none(),
+        crate::syntax::null_kind().clone(),
+        LArray::from_vec(vec![rfl]),
+    );
+    node(
+        &["Lean", "Parser", "Tactic", "tacticSeq"],
+        vec![node(
+            &["Lean", "Parser", "Tactic", "tacticSeq1Indented"],
+            vec![null],
+        )],
+    )
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;

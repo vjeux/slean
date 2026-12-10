@@ -408,14 +408,12 @@ pub fn build_norm_proof(
         let vars: Vec<Expr> = vars_data.iter().map(|(v, _)| v.clone()).collect();
         let info_ctx = lean_types::Prod::new(pc2.clone(), LArray::from_vec(is_neutrals));
         let normed_list = lean_calls::init::data::ac::norm(
-            lean_calls::lean::meta::tactic::ac::main::INST_CONTEXT_INFORMATION_PROD_PRE_CONTEXT_ARRAY_BOOL.get().clone(),
+            AC_CONTEXT_INFORMATION.get().clone(),
             info_ctx,
             &ac_expr,
         );
         let normed: AcExpr = lean_calls::init::data::ac::eval_list(
-            lean_calls::lean::meta::tactic::ac::main::INST_EVAL_INFORMATION_PRE_CONTEXT_AC_EXPR
-                .get()
-                .clone(),
+            AC_EVAL_INFORMATION.get().clone(),
             pc2.clone(),
             normed_list,
         );
@@ -664,3 +662,118 @@ pub mod exports {
         super::eval_nf0(t, &stx)
     }
 }
+
+// ---- The module's instances, built in Rust (spec 002 FR16): each field the ported lambda ----
+
+lean_obj::import! {
+    pub pap fn ctx_is_comm_pap() -> Closure = "l_Lean_Meta_AC_instContextInformationProdPreContextArrayBool___lam__0___boxed" / 1;
+    pub pap fn ctx_is_idem_pap() -> Closure = "l_Lean_Meta_AC_instContextInformationProdPreContextArrayBool___lam__1___boxed" / 1;
+    pub pap fn ctx_is_neutral_pap(inst: Obj) -> Closure = "l_Lean_Meta_AC_instContextInformationProdPreContextArrayBool___lam__2___boxed" / 3;
+    pub pap fn eval_arbitrary_pap() -> Closure = "l_Lean_Meta_AC_instEvalInformationPreContextACExpr___lam__0___boxed" / 1;
+    pub pap fn eval_op_pap() -> Closure = "l_Lean_Meta_AC_instEvalInformationPreContextACExpr___lam__1___boxed" / 3;
+    pub pap fn eval_var_pap() -> Closure = "l_Lean_Meta_AC_instEvalInformationPreContextACExpr___lam__2___boxed" / 2;
+}
+
+/// `instContextInformationProdPreContextArrayBool`: `isNeutral ctx x := ctx.2[x]!` (over
+/// `Inhabited Bool`), `isComm ctx := ctx.1.comm.isSome`, `isIdem ctx := ctx.1.idem.isSome`.
+pub fn inst_context_information() -> CtxInfo {
+    use lean_types::init::data::ac::ContextInformationApi;
+    CtxInfo::mk(
+        ctx_is_neutral_pap(Obj::boxed(0)).into_obj(),
+        ctx_is_comm_pap().into_obj(),
+        ctx_is_idem_pap().into_obj(),
+    )
+}
+
+/// `instEvalInformationPreContextACExpr`: `arbitrary _ := .var 0`, `evalOp _ := .op`,
+/// `evalVar _ x := .var x`.
+pub fn inst_eval_information() -> EvalInfo {
+    use lean_types::init::data::ac::EvalInformationApi;
+    EvalInfo::mk(
+        eval_arbitrary_pap().into_obj(),
+        eval_op_pap().into_obj(),
+        eval_var_pap().into_obj(),
+    )
+}
+
+static AC_VAR_0: lean_obj::LeanLazy<lean_types::init::data::ac::Expr> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::data::ac::ExprApi;
+        lean_types::init::data::ac::Expr::var(Nat::small(0))
+    });
+
+/// The instances' lambdas.
+pub mod inst_exports {
+    use super::*;
+    use lean_types::lean::meta::tactic::ac::main::{PreContext, PreContextApi};
+
+    fn pre_context_of(ctx: &Obj) -> PreContext {
+        let p =
+            lean_types::Prod::<PreContext, LArray<lean_types::Boxed<bool>>>::from_obj(ctx.clone());
+        p.fst().clone()
+    }
+
+    pub fn is_comm(ctx: &Obj) -> u8 {
+        crate::init_ports();
+        pre_context_of(ctx).comm().get().is_some() as u8
+    }
+
+    pub fn is_idem(ctx: &Obj) -> u8 {
+        crate::init_ports();
+        pre_context_of(ctx).idem().get().is_some() as u8
+    }
+
+    pub fn is_neutral(inst: u8, ctx: &Obj, x: &Obj) -> u8 {
+        crate::init_ports();
+        let p =
+            lean_types::Prod::<PreContext, LArray<lean_types::Boxed<bool>>>::from_obj(ctx.clone());
+        let i = Nat::from_obj(x.clone());
+        match i.to_small().and_then(|i| p.snd().iter().nth(i).cloned()) {
+            Some(b) => {
+                use lean_types::BoxedApi;
+                b.get() as u8
+            }
+            None => {
+                crate::calls::lean_panic("index out of bounds");
+                inst
+            }
+        }
+    }
+
+    pub fn arbitrary(_ctx: &Obj) -> Obj {
+        crate::init_ports();
+        AC_VAR_0.get().clone().into_obj()
+    }
+
+    pub fn eval_op(_ctx: &Obj, a: Obj, b: Obj) -> Obj {
+        use lean_types::init::data::ac::ExprApi;
+        crate::init_ports();
+        lean_types::init::data::ac::Expr::op(
+            lean_types::init::data::ac::Expr::from_obj(a),
+            lean_types::init::data::ac::Expr::from_obj(b),
+        )
+        .into_obj()
+    }
+
+    pub fn eval_var(_ctx: &Obj, x: Obj) -> Obj {
+        use lean_types::init::data::ac::ExprApi;
+        crate::init_ports();
+        lean_types::init::data::ac::Expr::var(Nat::from_obj(x)).into_obj()
+    }
+}
+
+static AC_CONTEXT_INFORMATION: lean_obj::LeanLazy<CtxInfo> =
+    lean_obj::LeanLazy::new(inst_context_information);
+static AC_EVAL_INFORMATION: lean_obj::LeanLazy<EvalInfo> =
+    lean_obj::LeanLazy::new(inst_eval_information);
+
+type CtxInfo = lean_types::init::data::ac::ContextInformation<
+    lean_types::Prod<
+        lean_types::lean::meta::tactic::ac::main::PreContext,
+        LArray<lean_types::Boxed<bool>>,
+    >,
+>;
+type EvalInfo = lean_types::init::data::ac::EvalInformation<
+    lean_types::lean::meta::tactic::ac::main::PreContext,
+    lean_types::init::data::ac::Expr,
+>;
