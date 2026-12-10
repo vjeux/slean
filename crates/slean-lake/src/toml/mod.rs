@@ -6,5 +6,6 @@ pub mod dict;
 pub mod elab_expression;
 pub mod elab_value;
 pub mod grammar;
+pub mod load;
 pub mod parser_util;
 pub mod value;

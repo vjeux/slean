@@ -8,6 +8,7 @@
 pub mod build;
 pub mod cli;
 pub mod config;
+pub mod dsl;
 pub mod load;
 pub mod toml;
 pub mod util;
