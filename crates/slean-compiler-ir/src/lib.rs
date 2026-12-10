@@ -25,6 +25,7 @@ pub mod compiler {
         pub mod compiler_m;
         pub mod emit_util;
         pub mod format;
+        pub mod llvm_bindings;
         pub mod meta;
         pub mod norm_ids;
         pub mod sorry;

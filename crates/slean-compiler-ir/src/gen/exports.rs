@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dced26e01591d45b
+//! ports.txt fingerprint: a310875855dcb392
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -2060,6 +2060,79 @@ lean_obj::export! {
     port "Lean.Compiler.hasWeakSpecializeAttribute" = crate::compiler::specialize::has_weak_specialize_attribute {
         fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_ir_llvmbindings_pending;
+    port "Lean.LLVM.Value.isNull" = crate::compiler::ir::llvm_bindings::value_is_null {
+        fn l_Lean_LLVM_Value_isNull(x0: usize, x1: usize) -> bool;
+        boxed l_Lean_LLVM_Value_isNull___boxed;
+        red_arg l_Lean_LLVM_Value_isNull___redArg(x1) boxed l_Lean_LLVM_Value_isNull___redArg___boxed;
+    }
+    port "Lean.LLVM.i1Type" = crate::compiler::ir::llvm_bindings::i1_type {
+        fn l_Lean_LLVM_i1Type(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_i1Type___boxed;
+    }
+    port "Lean.LLVM.i8Type" = crate::compiler::ir::llvm_bindings::i8_type {
+        fn l_Lean_LLVM_i8Type(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_i8Type___boxed;
+    }
+    port "Lean.LLVM.i16Type" = crate::compiler::ir::llvm_bindings::i16_type {
+        fn l_Lean_LLVM_i16Type(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_i16Type___boxed;
+    }
+    port "Lean.LLVM.i32Type" = crate::compiler::ir::llvm_bindings::i32_type {
+        fn l_Lean_LLVM_i32Type(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_i32Type___boxed;
+    }
+    port "Lean.LLVM.i64Type" = crate::compiler::ir::llvm_bindings::i64_type {
+        fn l_Lean_LLVM_i64Type(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_i64Type___boxed;
+    }
+    port "Lean.LLVM.voidPtrType" = crate::compiler::ir::llvm_bindings::void_ptr_type {
+        fn l_Lean_LLVM_voidPtrType(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_voidPtrType___boxed;
+    }
+    port "Lean.LLVM.i8PtrType" = crate::compiler::ir::llvm_bindings::i8_ptr_type {
+        fn l_Lean_LLVM_i8PtrType(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_i8PtrType___boxed;
+    }
+    port "Lean.LLVM.constTrue" = crate::compiler::ir::llvm_bindings::const_true {
+        fn l_Lean_LLVM_constTrue(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_constTrue___boxed;
+    }
+    port "Lean.LLVM.constFalse" = crate::compiler::ir::llvm_bindings::const_false {
+        fn l_Lean_LLVM_constFalse(x0: usize, x1: void) -> usize;
+        boxed l_Lean_LLVM_constFalse___boxed;
+    }
+    port "Lean.LLVM.constInt'" = crate::compiler::ir::llvm_bindings::const_int_prime {
+        fn l_Lean_LLVM_constInt_x27(x0: usize, x1: u64, x2: u64, x3: bool, x4: void) -> usize;
+        boxed l_Lean_LLVM_constInt_x27___boxed;
+    }
+    port "Lean.LLVM.constInt1" = crate::compiler::ir::llvm_bindings::const_int1 {
+        fn l_Lean_LLVM_constInt1(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
+        boxed l_Lean_LLVM_constInt1___boxed;
+    }
+    port "Lean.LLVM.constInt8" = crate::compiler::ir::llvm_bindings::const_int8 {
+        fn l_Lean_LLVM_constInt8(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
+        boxed l_Lean_LLVM_constInt8___boxed;
+    }
+    port "Lean.LLVM.constInt32" = crate::compiler::ir::llvm_bindings::const_int32 {
+        fn l_Lean_LLVM_constInt32(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
+        boxed l_Lean_LLVM_constInt32___boxed;
+    }
+    port "Lean.LLVM.constInt64" = crate::compiler::ir::llvm_bindings::const_int64 {
+        fn l_Lean_LLVM_constInt64(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
+        boxed l_Lean_LLVM_constInt64___boxed;
+    }
+    port "Lean.LLVM.constIntSizeT" = crate::compiler::ir::llvm_bindings::const_int_size_t {
+        fn l_Lean_LLVM_constIntSizeT(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
+        boxed l_Lean_LLVM_constIntSizeT___boxed;
+    }
+    port "Lean.LLVM.constIntUnsigned" = crate::compiler::ir::llvm_bindings::const_int_unsigned {
+        fn l_Lean_LLVM_constIntUnsigned(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
+        boxed l_Lean_LLVM_constIntUnsigned___boxed;
     }
 }
 
