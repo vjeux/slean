@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7275049560fbb053
+//! ports.txt fingerprint: db167875b91d7fc5
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1162,6 +1162,14 @@ lean_obj::export! {
         fn l_Lean_Doc_instToMessageDataDocArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Doc_instToMessageDataDocArg = crate::elab::doc_string::constants::inst_to_message_data_doc_arg;
+    global l_Lean_Doc_instFromDocArgIdent = crate::elab::doc_string::constants::inst_from_doc_arg_ident;
+    global l_Lean_Doc_instFromDocArgString = crate::elab::doc_string::constants::inst_from_doc_arg_string;
+    global l_Lean_Doc_instFromDocArgStrLit = crate::elab::doc_string::constants::inst_from_doc_arg_str_lit;
+    global l_Lean_Doc_instFromDocArgNat = crate::elab::doc_string::constants::inst_from_doc_arg_nat;
+    global l_Lean_Doc_instFromDocArgNumLit = crate::elab::doc_string::constants::inst_from_doc_arg_num_lit;
+    global l_Lean_Doc_instFromDocArgDataValue = crate::elab::doc_string::constants::inst_from_doc_arg_data_value;
+    global l_Lean_Doc_instFromDocArgBool = crate::elab::doc_string::constants::inst_from_doc_arg_bool;
+    global l_Lean_Doc_instFromDocArgMessageSeverity = crate::elab::doc_string::constants::inst_from_doc_arg_message_severity;
 }
 
 lean_obj::export! {

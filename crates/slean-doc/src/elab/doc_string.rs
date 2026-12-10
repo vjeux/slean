@@ -4296,4 +4296,67 @@ pub mod constants {
             paps::to_message_data_doc_arg().into_obj(),
         )
     }
+
+    mod from_doc_arg_paps {
+        lean_obj::import! {
+            pub pap fn ident() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgIdent___private__1___boxed" / 8;
+            pub pap fn string() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgString___private__1___boxed" / 8;
+            pub pap fn str_lit() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgStrLit___private__1___boxed" / 8;
+            pub pap fn nat() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgNat___private__1___boxed" / 8;
+            pub pap fn num_lit() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgNumLit___private__1___boxed" / 8;
+            pub pap fn data_value() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgDataValue___private__1___boxed" / 8;
+            pub pap fn bool() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgBool___private__1___boxed" / 8;
+            pub pap fn message_severity() -> lean_obj::closure::Closure = "l_Lean_Doc_instFromDocArgMessageSeverity___private__1___boxed" / 8;
+        }
+    }
+
+    /// A `FromDocArg` instance: its method (the ported `fromDocArg`) as a closure.
+    fn from_doc_arg_inst<T: lean_obj::Value>(
+        c: lean_obj::closure::Closure,
+    ) -> lean_types::lean::elab::doc_string::FromDocArg<T> {
+        use lean_obj::Value as _;
+        lean_types::lean::elab::doc_string::FromDocArg::from_obj(c.into_obj())
+    }
+
+    /// `instFromDocArgIdent`.
+    pub fn inst_from_doc_arg_ident()
+    -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::init::prelude::TSyntax> {
+        from_doc_arg_inst(from_doc_arg_paps::ident())
+    }
+    /// `instFromDocArgString`.
+    pub fn inst_from_doc_arg_string() -> lean_types::lean::elab::doc_string::FromDocArg<LString> {
+        from_doc_arg_inst(from_doc_arg_paps::string())
+    }
+    /// `instFromDocArgStrLit`.
+    pub fn inst_from_doc_arg_str_lit()
+    -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::init::prelude::TSyntax> {
+        from_doc_arg_inst(from_doc_arg_paps::str_lit())
+    }
+    /// `instFromDocArgNat`.
+    pub fn inst_from_doc_arg_nat() -> lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Nat>
+    {
+        from_doc_arg_inst(from_doc_arg_paps::nat())
+    }
+    /// `instFromDocArgNumLit`.
+    pub fn inst_from_doc_arg_num_lit()
+    -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::init::prelude::TSyntax> {
+        from_doc_arg_inst(from_doc_arg_paps::num_lit())
+    }
+    /// `instFromDocArgDataValue`.
+    pub fn inst_from_doc_arg_data_value()
+    -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::lean::data::kv_map::DataValue>
+    {
+        from_doc_arg_inst(from_doc_arg_paps::data_value())
+    }
+    /// `instFromDocArgBool`.
+    pub fn inst_from_doc_arg_bool()
+    -> lean_types::lean::elab::doc_string::FromDocArg<lean_types::Boxed<bool>> {
+        from_doc_arg_inst(from_doc_arg_paps::bool())
+    }
+    /// `instFromDocArgMessageSeverity`.
+    pub fn inst_from_doc_arg_message_severity() -> lean_types::lean::elab::doc_string::FromDocArg<
+        lean_types::Boxed<lean_types::lean::message::MessageSeverity>,
+    > {
+        from_doc_arg_inst(from_doc_arg_paps::message_severity())
+    }
 }
