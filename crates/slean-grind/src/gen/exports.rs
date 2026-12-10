@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 01cd1346fd063020
+//! ports.txt fingerprint: 6c555beabb4a44a7
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9647,37 +9647,6 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_main_pending;
-    port "Lean.Meta.Grind.getDefaultExtensionState" = crate::main_driver::exports::get_default_extension_state {
-        fn l_Lean_Meta_Grind_getDefaultExtensionState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::extension::ExtensionState via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_getDefaultExtensionState___boxed;
-        red_arg l_Lean_Meta_Grind_getDefaultExtensionState___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getDefaultExtensionState___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.getOnlyExtensionState" = crate::main_driver::exports::get_only_extension_state {
-        fn l_Lean_Meta_Grind_getOnlyExtensionState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::extension::ExtensionState via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_getOnlyExtensionState___boxed;
-        red_arg l_Lean_Meta_Grind_getOnlyExtensionState___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getOnlyExtensionState___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.getLiaExtensions" = crate::main_driver::exports::get_lia_extensions {
-        fn l_Lean_Meta_Grind_getLiaExtensions(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_getLiaExtensions___boxed;
-        red_arg l_Lean_Meta_Grind_getLiaExtensions___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getLiaExtensions___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.mkParams" = crate::main_driver::exports::mk_params {
-        fn l_Lean_Meta_Grind_mkParams(x0: lean_types::init::grind::config::Config, x1: lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_mkParams___boxed;
-    }
-    port "Lean.Meta.Grind.mkDefaultParams" = crate::main_driver::exports::mk_default_params {
-        fn l_Lean_Meta_Grind_mkDefaultParams(x0: lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_mkDefaultParams___boxed;
-    }
-    port "Lean.Meta.Grind.mkOnlyParams" = crate::main_driver::exports::mk_only_params {
-        fn l_Lean_Meta_Grind_mkOnlyParams(x0: lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_mkOnlyParams___boxed;
     }
 }
 
