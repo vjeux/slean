@@ -338,3 +338,40 @@ pub fn entry_ematch_theorem_kind_to_syntax(
     let s = ematch_theorem_kind_to_syntax(m, kind)?;
     Ok(lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
 }
+
+/// `EMatchTheorems.eraseDecl s declName`: `declName` removed (a definition's equation theorems,
+/// all required present), else the not-marked-with-`[grind]` error.
+pub fn ematch_theorems_erase_decl(
+    m: &mut MetaM<'_>,
+    s: &Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
+    decl_name: &Name,
+) -> Res<Theorems<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>> {
+    use lean_types::lean::meta::tactic::grind::theorems::Origin;
+    let s = Theorems::<lean_obj::Obj>::cast_ref(s.obj()).clone();
+    let back = |t: Theorems<lean_obj::Obj>| Theorems::from_obj(t.into_obj());
+    let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
+    if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
+        let eqns = lean_calls::lean::meta::eqns::get_eqns_for_q(m, decl_name.clone())?;
+        let Some(eqns) = eqns.get().cloned() else {
+            return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
+        };
+        let eqns: Vec<Name> = eqns.iter().cloned().collect();
+        if !eqns
+            .iter()
+            .all(|eqn| crate::theorems::contains(&s, &Origin::decl(eqn.clone())))
+        {
+            return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
+        }
+        let r = eqns
+            .into_iter()
+            .fold(s, |s, eqn| crate::theorems::erase(s, Origin::decl(eqn)));
+        return Ok(back(r));
+    }
+    if !crate::theorems::contains(&s, &Origin::decl(decl_name.clone())) {
+        return lean_calls::lean::meta::tactic::grind::extension::throw_not_marked_with_grind_attribute(m.inner_mut(), decl_name.clone());
+    }
+    Ok(back(crate::theorems::erase(
+        s,
+        Origin::decl(decl_name.clone()),
+    )))
+}

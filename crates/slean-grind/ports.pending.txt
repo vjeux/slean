@@ -69,3 +69,4 @@ Lean.Meta.Grind.Order.Cnstr.pp = order::order_m::entry_cnstr_pp
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments = main_hyps::resolve_delayed_mvar_assignments
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments.go = main_hyps::entry_resolve_delayed_go
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.withProtectedMCtx.finalize = main_hyps::with_protected_mctx_finalize
+Lean.Meta.Grind.EMatchTheorems.eraseDecl = emt_misc::ematch_theorems_erase_decl
