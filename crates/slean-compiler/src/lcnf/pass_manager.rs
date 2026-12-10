@@ -241,11 +241,11 @@ fn per_occurrence(
     p: Obj,
     mk: fn(Phase, Name, Obj, Nat) -> PassInstaller,
 ) -> Obj {
-    Closure::from_fn(1, move |a| {
+    Closure::from_fn_with(vec![target.into_obj(), p], 1, move |c, a| {
         mk(
             phase,
-            target.clone(),
-            p.clone(),
+            Name::from_obj(c[0].clone()),
+            c[1].clone(),
             Nat::from_obj(a[0].clone()),
         )
         .into_obj()
