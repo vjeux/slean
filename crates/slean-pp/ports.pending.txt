@@ -7,3 +7,7 @@ Lean.PrettyPrinter.Delaborator.failure = delab_basic::entries8::failure
 Lean.PrettyPrinter.Delaborator.withBindingBodyUnusedName = delab_basic::entries8::with_binding_body_unused_name
 Lean.PrettyPrinter.Delaborator.withMDataOptions = delab_basic::entries8::with_mdata_options
 Lean.PrettyPrinter.Delaborator.withMDatasOptions = delab_basic::entries8::with_mdatas_options
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze.replaceLPsWithVars = delab_analyze::entries2::replace_lps_with_vars
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isDefEqAssigning = delab_analyze::entries2::is_def_eq_assigning
+Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkpointDefEq = delab_analyze::entries2::checkpoint_def_eq
+Lean.PrettyPrinter.Delaborator.topDownAnalyze = delab_analyze::entries2::top_down_analyze

@@ -2,8 +2,8 @@
 //! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0; see NOTICE): the MetaM helpers the
 //! delaborator and the analysis share (`isNonConstFun`, `isType2Type`, `isFOLike`, `isIdLike`,
 //! `isStructureInstance`, and `TopDownAnalyze`'s predicates on expressions). `returnsPi` and
-//! `isSimpleHOFun` (whose `lambdaTelescope` advances the name generator), `isDefEqAssigning` and
-//! `checkpointDefEq` (a Meta configuration change) and the analysis itself (`AnalyzeM`) stay compiled.
+//! `isSimpleHOFun` (whose `lambdaTelescope` advances the name generator) stay compiled. The analysis
+//! (`topDownAnalyze` and the `AnalyzeM` functions it runs) follows below.
 
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -336,5 +336,974 @@ pub mod entries {
     /// `TopDownAnalyze.containsBadMax`.
     pub fn contains_bad_max(l: &Level) -> bool {
         super::contains_bad_max(l)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The analysis (TopDownAnalyze.lean: replaceLPsWithVars, isDefEqAssigning, checkpointDefEq,
+// tryUnify, inspectOutParams, isTrivialBottomUp, canBottomUp, checkKnowsType, annotateBool(At),
+// analyze, analyzeAppStagedCore, topDownAnalyze). `AnalyzeM`'s reader and state are Rust values
+// threaded through the functions; every Meta operation runs in Lean's order, nested actions of a
+// condition included (they run before it, as `do` notation hoists them).
+
+use lean_containers::tree_map::TreeMapExt;
+use lean_obj::{LArray, Obj, Value};
+use lean_types::lean::data::options::Options;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use slean_core::rt::views::LevelExt as _;
+use slean_meta::basic::MetaOps;
+
+type Annotations = TreeMap<Nat, Options>;
+
+/// `TopDownAnalyze.Context` (its `subExpr` as `expr` and `pos`).
+#[derive(Clone)]
+struct ACtx {
+    knows_type: bool,
+    knows_level: bool,
+    in_bottom_up: bool,
+    parent_is_app: bool,
+    expr: Expr,
+    pos: Nat,
+}
+
+/// `TopDownAnalyze.State`.
+struct AState {
+    annotations: Annotations,
+    postponed: Vec<(Expr, Expr)>,
+}
+
+fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
+    a.cmp(b)
+}
+
+fn pow4(n: usize) -> Nat {
+    let mut r = Nat::small(1);
+    for _ in 0..n {
+        r = r.mul(&Nat::small(4));
+    }
+    r
+}
+
+/// `e.getAppFn` and `e.getAppArgs`.
+fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut args = Vec::new();
+    let mut f = e.clone();
+    loop {
+        let next = match f.view() {
+            ExprView::App { r#fn, arg } => {
+                args.push(arg.clone());
+                r#fn.clone()
+            }
+            _ => break,
+        };
+        f = next;
+    }
+    args.reverse();
+    (f, args)
+}
+
+/// `a[i]!`: the element, or `default` (after Lean's panic message) when out of range.
+fn get_bang(a: &[Expr], i: usize) -> Expr {
+    match a.get(i) {
+        Some(e) => e.clone(),
+        None => {
+            let inst = lean_calls::lean::expr::INST_INHABITED_EXPR.get().clone();
+            let msg =
+                lean_obj::LString::new("PANIC at Array.get! Init.GetElem: index out of bounds");
+            lean_calls::init::prelude::panic_core(&inst, msg)
+        }
+    }
+}
+
+fn mk_app_n(f: &Expr, args: &[Expr]) -> Expr {
+    args.iter()
+        .fold(f.clone(), |acc, a| Expr::app(acc, a.clone()))
+}
+
+impl ACtx {
+    /// `descend child childIdx`.
+    fn descend(&self, child: Expr, idx: usize) -> ACtx {
+        let mut c = self.clone();
+        c.pos = self.pos.mul(&Nat::small(4)).add(&Nat::small(idx));
+        c.expr = child;
+        c
+    }
+    /// `withKnowing knowsType knowsLevel`.
+    fn knowing(&self, knows_type: bool, knows_level: bool) -> ACtx {
+        let mut c = self.clone();
+        c.knows_type = knows_type;
+        c.knows_level = knows_level;
+        c
+    }
+    /// `withNaryFn`.
+    fn nary_fn(&self) -> ACtx {
+        let (f, args) = app_fn_args(&self.expr);
+        let mut c = self.clone();
+        c.pos = self.pos.mul(&pow4(args.len()));
+        c.expr = f;
+        c
+    }
+    /// `withNaryArg argIdx`.
+    fn nary_arg(&self, idx: usize) -> ACtx {
+        let (_, args) = app_fn_args(&self.expr);
+        let mut c = self.clone();
+        c.pos = self
+            .pos
+            .mul(&pow4(args.len().saturating_sub(idx)))
+            .add(&Nat::small(1));
+        c.expr = get_bang(&args, idx);
+        c
+    }
+}
+
+fn analyze_opts(m: &MetaM<'_>) -> Options {
+    lean_calls::lean::core_m::checked_options(m.inner().ctx())
+}
+
+mod tda_opts {
+    pub use lean_calls::lean::pretty_printer::delaborator::options::{
+        get_pp_field_notation, get_pp_field_notation_generalized, get_pp_instance_types,
+        get_pp_instances, get_pp_proofs, get_pp_proofs_with_type,
+    };
+    pub use lean_calls::lean::pretty_printer::delaborator::top_down_analyze::{
+        get_pp_analyze_check_instances, get_pp_analyze_explicit_holes, get_pp_analyze_knows_type,
+        get_pp_analyze_omit_max, get_pp_analyze_trust_id,
+        get_pp_analyze_trust_known_fo_type2_type_ho_funs, get_pp_analyze_trust_of_nat,
+        get_pp_analyze_trust_of_scientific, get_pp_analyze_trust_subst,
+        get_pp_analyze_trust_subtype_mk,
+    };
+}
+
+/// `replaceLPsWithVars e`: each universe parameter replaced by a fresh level metavariable.
+pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+    use lean_types::lean::util::collect_level_params::{State as LpState, StateApi as _};
+    if !e.has_level_param() {
+        return Ok(e);
+    }
+    let st = lean_calls::lean::util::collect_level_params::collect_level_params(
+        LpState::mk(
+            lean_containers::hash_set::HashSetExt::empty(),
+            lean_containers::hash_set::HashSetExt::empty(),
+            LArray::new(),
+        ),
+        e.clone(),
+    );
+    let mut map: Vec<(Name, Level)> = Vec::new();
+    for lp in st.params().iter() {
+        let l = m.mk_fresh_level_mvar()?;
+        match map.iter_mut().find(|(n, _)| n == lp) {
+            Some(entry) => entry.1 = l,
+            None => map.push((lp.clone(), l)),
+        }
+    }
+    // `e.replaceLevel fun | .param n => replaceMap[n]! | l => if !l.hasParam then some l else none`
+    let f = lean_obj::closure::Closure::from_fn(1, move |args: Vec<Obj>| {
+        let l = Level::from_obj(args[0].clone());
+        let r = match l.view() {
+            LevelView::Param { a0: n } => match map.iter().find(|(k, _)| k == n) {
+                Some((_, v)) => Some(v.clone()),
+                None => Some(Level::zero()),
+            },
+            _ if !l.has_param() => Some(l.clone()),
+            _ => None,
+        };
+        match r {
+            Some(v) => lean_types::Option::some(v).into_obj(),
+            None => lean_types::Option::<Level>::none().into_obj(),
+        }
+    });
+    Ok(lean_calls::lean::util::replace_level::replace_level(
+        f.into_obj(),
+        e,
+    ))
+}
+
+/// `isDefEqAssigning t s`: `isDefEq` with `assignSyntheticOpaque`.
+pub fn is_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
+    let cfg = m.config().with_assign_synthetic_opaque(true);
+    slean_meta::imports::with_config(m, cfg, |m| m.is_def_eq(t, s))
+}
+
+/// `TopDownAnalyze.checkpointDefEq t s`.
+pub fn checkpoint_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
+    slean_meta::meta_basic::checkpoint_def_eq(m, false, |m| is_def_eq_assigning(m, t, s))
+}
+
+/// `tryUnify e₁ e₂`: postponed (never read again) when not defeq or failing.
+fn try_unify(m: &mut MetaM<'_>, st: &mut AState, e1: Expr, e2: Expr) -> R<()> {
+    let r = lean_obj::except::try_catch(
+        m,
+        |m| is_def_eq_assigning(m, e1.clone(), e2.clone()).map(Some),
+        |_, _| Ok(None),
+    )?;
+    if r != Some(true) {
+        st.postponed.push((e1, e2));
+    }
+    Ok(())
+}
+
+/// `inspectOutParams arg mvar`: unifies the out-params of `arg`'s and `mvar`'s class types.
+fn inspect_out_params(m: &mut MetaM<'_>, st: &mut AState, arg: &Expr, mvar: &Expr) -> R<()> {
+    let arg_type = m.infer_type(arg.clone())?;
+    let mvar_type = m.infer_type(mvar.clone())?;
+    let (af, args) = app_fn_args(&arg_type);
+    let f_type = m.infer_type(af)?;
+    let (mf, mvars) = app_fn_args(&mvar_type);
+    let m_type = m.infer_type(mf)?;
+    let (mut f_type, mut m_type, mut i) = (f_type, m_type, 0usize);
+    loop {
+        let ft = m.whnf(f_type)?;
+        let mt = m.whnf(m_type)?;
+        if i >= args.len() {
+            return Ok(());
+        }
+        let (fd, fb, mb) = match (ft.view(), mt.view()) {
+            (
+                ExprView::ForallE {
+                    binder_type: fd,
+                    body: fb,
+                    ..
+                },
+                ExprView::ForallE { body: mb, .. },
+            ) => (fd.clone(), fb.clone(), mb.clone()),
+            _ => return Ok(()),
+        };
+        if lean_calls::lean::expr::is_out_param(&fd) {
+            try_unify(m, st, get_bang(&args, i), get_bang(&mvars, i))?;
+        }
+        f_type = lean_calls::lean::expr::instantiate1(&fb, &get_bang(&args, i));
+        m_type = lean_calls::lean::expr::instantiate1(&mb, &get_bang(&mvars, i));
+        i += 1;
+    }
+}
+
+/// `isTrivialBottomUp e`.
+fn is_trivial_bottom_up(m: &MetaM<'_>, e: &Expr) -> bool {
+    use lean_types::lean::expr::LiteralView;
+    let opts = analyze_opts(m);
+    matches!(
+        e.view(),
+        ExprView::Fvar { .. }
+            | ExprView::Const { .. }
+            | ExprView::Mvar { .. }
+            | ExprView::Sort { .. }
+    ) || matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. } | LiteralView::StrVal { .. }))
+        || (tda_opts::get_pp_analyze_trust_of_nat(&opts)
+            && lean_calls::lean::expr::is_app_of_arity(
+                e,
+                &name(&["OfNat", "ofNat"]),
+                Nat::small(3),
+            ))
+        || (tda_opts::get_pp_analyze_trust_of_scientific(&opts)
+            && lean_calls::lean::expr::is_app_of_arity(
+                e,
+                &name(&["OfScientific", "ofScientific"]),
+                Nat::small(5),
+            ))
+}
+
+/// `forallMetaBoundedTelescope fType n`: the metavariables, their binder infos and the result type.
+fn forall_meta_bounded(m: &mut MetaM<'_>, f_type: Expr, n: usize) -> R<(Vec<Expr>, Vec<u8>, Expr)> {
+    use lean_types::ProdApi;
+    let r =
+        lean_calls::lean::meta::basic::forall_meta_bounded_telescope(m, f_type, Nat::small(n), 0)?;
+    let mvars: Vec<Expr> = r.fst().iter().cloned().collect();
+    let rest = r.snd();
+    let binfos: Vec<u8> = rest.fst().iter().map(|b| b.get() as u8).collect();
+    Ok((mvars, binfos, rest.snd().clone()))
+}
+
+const BI_DEFAULT: u8 = 0;
+const BI_IMPLICIT: u8 = 1;
+const BI_STRICT_IMPLICIT: u8 = 2;
+const BI_INST_IMPLICIT: u8 = 3;
+
+/// `canBottomUp e mvar? fuel`: whether `e` elaborates without its expected type (heuristics).
+fn can_bottom_up(
+    m: &mut MetaM<'_>,
+    st: &mut AState,
+    e: &Expr,
+    mvar: Option<&Expr>,
+    fuel: usize,
+) -> R<bool> {
+    if fuel == 0 {
+        return Ok(false);
+    }
+    let fuel = fuel - 1;
+    if is_trivial_bottom_up(m, e) {
+        return Ok(true);
+    }
+    let (f, args) = app_fn_args(e);
+    if !matches!(f.view(), ExprView::Const { .. } | ExprView::Fvar { .. }) {
+        return Ok(false);
+    }
+    let f_type = m.infer_type(f)?;
+    let f_type = replace_lps_with_vars(m, f_type)?;
+    let (mvars, binfos, result_type) = forall_meta_bounded(m, f_type, args.len())?;
+    for i in 0..mvars.len() {
+        if binfos.get(i).copied() == Some(BI_INST_IMPLICIT) {
+            inspect_out_params(m, st, &get_bang(&args, i), &mvars[i])?;
+        } else if binfos.get(i).copied() == Some(BI_DEFAULT) {
+            let a = get_bang(&args, i);
+            if is_trivial_bottom_up(m, &a) {
+                try_unify(m, st, a, mvars[i].clone())?;
+            } else if type_unknown(m, &mvars[i])?
+                && can_bottom_up(m, st, &a, Some(&mvars[i]), fuel)?
+            {
+                try_unify(m, st, a, mvars[i].clone())?;
+            }
+        }
+    }
+    if is_h_bin_op(e)
+        && (val_unknown(m, &get_bang(&mvars, 0))? || val_unknown(m, &get_bang(&mvars, 1))?)
+    {
+        try_unify(m, st, get_bang(&mvars, 0), get_bang(&mvars, 1))?;
+    }
+    if let Some(mv) = mvar {
+        let ty = m.infer_type(mv.clone())?;
+        try_unify(m, st, result_type.clone(), ty)?;
+    }
+    Ok(!val_unknown(m, &result_type)?)
+}
+
+/// `pos.toString`: the coordinates from the root, `/`-separated.
+fn pos_to_string(p: &Nat) -> String {
+    let mut coords = Vec::new();
+    let mut n = p.to_small().unwrap_or(1);
+    while n > 1 {
+        coords.push(n % 4);
+        n /= 4;
+    }
+    coords.reverse();
+    let parts: Vec<String> = coords.iter().map(|c| c.to_string()).collect();
+    format!("/{}", parts.join("/"))
+}
+
+/// `annotateBoolAt n pos`.
+fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R<()> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    let opts = st
+        .annotations
+        .get(nat_cmp, pos)
+        .cloned()
+        .unwrap_or_else(|| lean_calls::lean::data::options::EMPTY.get().clone());
+    let opts = lean_calls::lean::data::options::insert(opts, n.clone(), DataValue::of_bool(true));
+    let cls = name(&["pp", "analyze", "annotate"]);
+    let text = format!(
+        "{} {}",
+        pos_to_string(pos),
+        lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+    );
+    slean_core::rt::trace::trace(m, &cls, move || slean_core::rt::message::of_str(&text))?;
+    let a = std::mem::replace(&mut st.annotations, Annotations::empty());
+    st.annotations = a.insert(nat_cmp, pos.clone(), opts);
+    Ok(())
+}
+
+/// `annotateBool n`.
+fn annotate_bool(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState, n: &[&str]) -> R<()> {
+    annotate_bool_at(m, st, name(n), &cx.pos)
+}
+
+/// `withType x`.
+fn with_type(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    k: impl FnOnce(&mut MetaM<'_>, &ACtx) -> R<()>,
+) -> R<()> {
+    let ty = m.infer_type(cx.expr.clone())?;
+    k(m, &cx.descend(ty, 3))
+}
+
+/// `withBindingBody .anonymous x`: `x` on the body, under a local declaration for the binder.
+fn with_binding_body(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    k: impl FnOnce(&mut MetaM<'_>, &ACtx) -> R<bool>,
+) -> R<bool> {
+    let e = cx.expr.clone();
+    let bi = lean_types::lean::expr::BinderInfo::from_repr(
+        lean_calls::lean::expr::binding_info_bang(&e),
+    );
+    let dom = lean_calls::lean::expr::binding_domain_bang(&e);
+    let body = lean_calls::lean::expr::binding_body_bang(&e);
+    m.with_local_decl(Name::anonymous(), bi, dom, |m, fvar| {
+        k(
+            m,
+            &cx.descend(lean_calls::lean::expr::instantiate1(&body, &fvar), 1),
+        )
+    })
+}
+
+/// `analyze parentIsApp`.
+fn analyze(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState, parent_is_app: bool) -> R<()> {
+    m.check_system("Delaborator.topDownAnalyze")?;
+    let cls = name(&["pp", "analyze"]);
+    let text = format!("{}.{}", cx.knows_type, cx.knows_level);
+    slean_core::rt::trace::trace(m, &cls, move || slean_core::rt::message::of_str(&text))?;
+    let e = cx.expr.clone();
+    let opts = analyze_opts(m);
+    let atomic = matches!(
+        e.view(),
+        ExprView::Const { .. }
+            | ExprView::Sort { .. }
+            | ExprView::Bvar { .. }
+            | ExprView::Lit { .. }
+            | ExprView::Mvar { .. }
+            | ExprView::Fvar { .. }
+    );
+    let is_proof = !atomic
+        && !tda_opts::get_pp_proofs(&opts)
+        && lean_obj::except::try_catch(
+            m,
+            |m| slean_meta::infer_type::is_proof(m, &e),
+            |_, _| Ok(false),
+        )?;
+    if is_proof {
+        if tda_opts::get_pp_proofs_with_type(&opts) {
+            with_type(m, cx, |m, cx| {
+                analyze(m, &cx.knowing(true, true), st, false)
+            })?;
+        }
+        return Ok(());
+    }
+    let mut cx = cx.clone();
+    cx.parent_is_app = parent_is_app;
+    match e.view() {
+        ExprView::App { .. } => analyze_app(m, &cx, st),
+        ExprView::ForallE { .. } => {
+            let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
+            analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
+            with_binding_body(m, &cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
+        }
+        ExprView::Lam { .. } => {
+            if !cx.knows_type {
+                annotate_bool(m, &cx, st, &["pp", "funBinderTypes"])?;
+            }
+            let d = lean_calls::lean::expr::binding_domain_bang(&cx.expr);
+            analyze(m, &cx.descend(d, 0).knowing(true, false), st, false)?;
+            with_binding_body(m, &cx, |m, cx| analyze(m, cx, st, false).map(|_| false)).map(|_| ())
+        }
+        ExprView::Const { us, .. } => {
+            if !cx.knows_level && us.iter().next().is_some() {
+                let omit = tda_opts::get_pp_analyze_omit_max(&analyze_opts(m))
+                    && us.iter().any(contains_bad_max);
+                if !omit {
+                    annotate_bool(m, &cx, st, &["pp", "universes"])?;
+                }
+            }
+            maybe_add_block_implicit(m, &cx, st)
+        }
+        ExprView::Sort { .. } => Ok(()),
+        ExprView::Proj { r#struct, .. } => {
+            let s = r#struct.clone();
+            analyze(m, &cx.descend(s, 0), st, false)
+        }
+        ExprView::Fvar { .. } => maybe_add_block_implicit(m, &cx, st),
+        ExprView::Mdata { expr, .. } => {
+            let mut c = cx.clone();
+            c.expr = expr.clone();
+            analyze(m, &c, st, false)
+        }
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            decl_name,
+            nondep,
+        } => {
+            let (n, t, v, b, nondep) = (
+                decl_name.clone(),
+                r#type.clone(),
+                value.clone(),
+                body.clone(),
+                nondep,
+            );
+            if !can_bottom_up(m, st, &v, None, 10)? {
+                annotate_bool(m, &cx, st, &["pp", "analysis", "letVarType"])?;
+                analyze(m, &cx.descend(t.clone(), 0).knowing(true, false), st, false)?;
+                analyze(m, &cx.descend(v.clone(), 1).knowing(true, true), st, false)?;
+            } else {
+                let mut c = cx.clone();
+                c.in_bottom_up = true;
+                analyze(m, &c.descend(v.clone(), 1).knowing(true, true), st, false)?;
+            }
+            // `withLetBody analyze`
+            m.with_let_decl(n, t, v, nondep, 0, |m, fvar| {
+                analyze(
+                    m,
+                    &cx.descend(lean_calls::lean::expr::instantiate1(&b, &fvar), 2),
+                    st,
+                    false,
+                )
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `analyze.maybeAddBlockImplicit`.
+fn maybe_add_block_implicit(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    if !cx.parent_is_app {
+        let ty = m.infer_type(cx.expr.clone())?;
+        if matches!(ty.view(), ExprView::ForallE { .. })
+            && lean_calls::lean::expr::binding_info_bang(&ty) == BI_IMPLICIT
+        {
+            annotate_bool(m, cx, st, &["pp", "analysis", "blockImplicit"])?;
+        }
+    }
+    Ok(())
+}
+
+/// `analyze.analyzeApp`.
+fn analyze_app(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
+    let mut will_know_type = cx.knows_type;
+    // `canBottomUp` runs before the condition is evaluated (a nested action)
+    let bottom_up = can_bottom_up(m, st, &cx.expr, None, 10)?;
+    if !cx.knows_type && !bottom_up {
+        annotate_bool(m, cx, st, &["pp", "analysis", "needsType"])?;
+        with_type(m, cx, |m, cx| {
+            analyze(m, &cx.knowing(true, false), st, false)
+        })?;
+        will_know_type = true;
+    } else if (!cx.knows_type || cx.in_bottom_up) && is_structure_instance(m, &cx.expr)? {
+        with_type(m, cx, |m, cx| {
+            annotate_bool(m, cx, st, &["pp", "structureInstanceTypes"])?;
+            analyze(m, &cx.knowing(true, false), st, false)
+        })?;
+        will_know_type = true;
+    }
+    let (f, args) = app_fn_args(&cx.expr);
+    analyze_app_staged(m, &cx.knowing(will_know_type, true), st, f, args)
+}
+
+/// `analyze.analyzeAppStaged f args`.
+fn analyze_app_staged(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    st: &mut AState,
+    f: Expr,
+    args: Vec<Expr>,
+) -> R<()> {
+    let f_type = m.infer_type(f.clone())?;
+    let f_type = replace_lps_with_vars(m, f_type)?;
+    let (mvars, binfos, result_type) = forall_meta_bounded(m, f_type.clone(), args.len())?;
+    let rest: Vec<Expr> = args.iter().skip(mvars.len()).cloned().collect();
+    let args: Vec<Expr> = args.into_iter().take(mvars.len()).collect();
+    if cx.knows_type {
+        let ty = m.infer_type(mk_app_n(&f, &args))?;
+        try_unify(m, st, ty, result_type)?;
+    }
+    let opts = analyze_opts(m);
+    if tda_opts::get_pp_field_notation(&opts) {
+        let generalized = tda_opts::get_pp_field_notation_generalized(&analyze_opts(m));
+        if let Some((_, idx)) =
+            crate::delab_field_notation::field_notation_candidate_q(m, &f, &args, generalized)?
+        {
+            if idx < args.len() {
+                let c = cx.knowing(false, false);
+                if !can_bottom_up(m, st, &args[idx], None, 10)? {
+                    annotate_bool(m, &c, st, &["pp", "analysis", "noDot"])?;
+                }
+            } else {
+                annotate_bool(m, cx, st, &["pp", "analysis", "noDot"])?;
+            }
+        }
+    }
+    let opts = analyze_opts(m);
+    let force_regular_app = (tda_opts::get_pp_analyze_trust_subst(&opts)
+        && is_subst_like(&cx.expr))
+        || (tda_opts::get_pp_analyze_trust_subtype_mk(&analyze_opts(m))
+            && lean_calls::lean::expr::is_app_of_arity(
+                &cx.expr,
+                &name(&["Subtype", "mk"]),
+                Nat::small(4),
+            ));
+    let n = args.len();
+    let app = AppCx {
+        f: f.clone(),
+        f_type,
+        args: args.clone(),
+        mvars,
+        binfos,
+        force_regular_app,
+    };
+    let mut ast = AppState {
+        bottom_ups: vec![false; n],
+        higher_orders: vec![false; n],
+        provideds: vec![false; n],
+        fun_binders: vec![false; n],
+        named_args: Vec::new(),
+    };
+    analyze_app_staged_core(m, cx, st, &app, &mut ast)?;
+    if !rest.is_empty() && !args.is_empty() {
+        analyze_app_staged(m, cx, st, mk_app_n(&f, &args), rest)?;
+    }
+    Ok(())
+}
+
+/// `App.Context`.
+struct AppCx {
+    f: Expr,
+    f_type: Expr,
+    args: Vec<Expr>,
+    mvars: Vec<Expr>,
+    binfos: Vec<u8>,
+    force_regular_app: bool,
+}
+
+/// `App.State`.
+struct AppState {
+    bottom_ups: Vec<bool>,
+    higher_orders: Vec<bool>,
+    provideds: Vec<bool>,
+    fun_binders: Vec<bool>,
+    named_args: Vec<Name>,
+}
+
+fn bi(app: &AppCx, i: usize) -> Option<u8> {
+    app.binfos.get(i).copied()
+}
+
+fn set_flag(v: &mut [bool], i: usize, b: bool) {
+    if let Some(x) = v.get_mut(i) {
+        *x = b;
+    }
+}
+
+/// `analyzeAppStagedCore`.
+fn analyze_app_staged_core(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    st: &mut AState,
+    app: &AppCx,
+    ast: &mut AppState,
+) -> R<()> {
+    let n = app.args.len();
+    // collectBottomUps
+    for with_target in [false, true] {
+        for i in 0..n {
+            if bi(app, i) == Some(BI_DEFAULT) {
+                let mv = get_bang(&app.mvars, i);
+                let target = if with_target {
+                    Some(get_bang(&app.mvars, i))
+                } else {
+                    None
+                };
+                if type_unknown(m, &mv)? && can_bottom_up(m, st, &app.args[i], target.as_ref(), 10)?
+                {
+                    try_unify(m, st, get_bang(&app.args, i), mv)?;
+                    set_flag(&mut ast.bottom_ups, i, true);
+                }
+            }
+        }
+    }
+    // checkOutParams
+    for i in 0..n {
+        if bi(app, i) == Some(BI_INST_IMPLICIT) {
+            inspect_out_params(m, st, &app.args[i], &get_bang(&app.mvars, i))?;
+        }
+    }
+    // collectHigherOrders
+    for i in 0..n {
+        if !(bi(app, i) == Some(BI_IMPLICIT) || bi(app, i) == Some(BI_STRICT_IMPLICIT)) {
+            continue;
+        }
+        let ty = m.infer_type(app.args[i].clone())?;
+        if !is_higher_order(m, &ty)? {
+            continue;
+        }
+        if tda_opts::get_pp_analyze_trust_id(&analyze_opts(m))
+            && is_id_like(&get_bang(&app.args, i))
+        {
+            continue;
+        }
+        // the condition's nested actions all run before it is evaluated
+        let trust = tda_opts::get_pp_analyze_trust_known_fo_type2_type_ho_funs(&analyze_opts(m));
+        let vu = val_unknown(m, &get_bang(&app.mvars, i))?;
+        let t2t = is_type2_type(m, &get_bang(&app.args, i))?;
+        let fo = is_fo_like(&get_bang(&app.args, i));
+        if trust && !vu && t2t && fo {
+            continue;
+        }
+        try_unify(m, st, get_bang(&app.args, i), get_bang(&app.mvars, i))?;
+        set_flag(&mut ast.higher_orders, i, true);
+    }
+    // hBinOpHeuristic
+    if is_h_bin_op(&cx.expr)
+        && (val_unknown(m, &get_bang(&app.mvars, 0))? || val_unknown(m, &get_bang(&app.mvars, 1))?)
+    {
+        try_unify(m, st, get_bang(&app.mvars, 0), get_bang(&app.mvars, 1))?;
+    }
+    // collectTrivialBottomUps
+    for i in 0..n {
+        if bi(app, i) == Some(BI_DEFAULT) {
+            if val_unknown(m, &get_bang(&app.mvars, i))? && is_trivial_bottom_up(m, &app.args[i]) {
+                try_unify(m, st, get_bang(&app.args, i), get_bang(&app.mvars, i))?;
+                set_flag(&mut ast.bottom_ups, i, true);
+            }
+        }
+    }
+    let _ = lean_calls::lean::meta::basic::process_postponed(m, true, false)?;
+    // applyFunBinderHeuristic
+    for i in 0..n {
+        if bi(app, i) == Some(BI_DEFAULT) {
+            let mt = m.infer_type(get_bang(&app.mvars, i))?;
+            let b = fun_binder_core(m, &cx.nary_arg(i), st, app, i, mt)?;
+            if b {
+                set_flag(&mut ast.fun_binders, i, true);
+            }
+        }
+    }
+    // analyzeFn
+    if !matches!(app.f.view(), ExprView::App { .. }) {
+        let ft = m.instantiate_mvars(app.f_type.clone());
+        let lv = has_level_mvar_at_curr_depth(m, &ft);
+        let c = cx.knowing(false, app.force_regular_app || !lv);
+        analyze(m, &c.nary_fn(), st, true)?;
+    }
+    for i in 0..n {
+        analyze_arg(m, cx, st, app, ast, i)?;
+    }
+    // maybeSetExplicit
+    if ast.named_args.iter().any(name_not_roundtrippable) {
+        annotate_bool(m, cx, st, &["pp", "explicit"])?;
+        let base = app_fn_args(&app.f).1.len();
+        for i in 0..n {
+            if !ast.provideds.get(i).copied().unwrap_or(false) {
+                annotate_bool(m, &cx.nary_arg(base + i), st, &["pp", "analysis", "hole"])?;
+            }
+            if bi(app, i) == Some(BI_INST_IMPLICIT)
+                && tda_opts::get_pp_instance_types(&analyze_opts(m))
+            {
+                with_type(m, cx, |m, cx| {
+                    analyze(m, &cx.knowing(true, false), st, false)
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `applyFunBinderHeuristic.core argIdx mvarType`.
+fn fun_binder_core(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    st: &mut AState,
+    app: &AppCx,
+    arg_idx: usize,
+    mvar_type: Expr,
+) -> R<bool> {
+    let (t, b) = match (cx.expr.view(), mvar_type.view()) {
+        (
+            ExprView::Lam { .. },
+            ExprView::ForallE {
+                binder_type, body, ..
+            },
+        ) => (binder_type.clone(), body.clone()),
+        _ => return Ok(false),
+    };
+    let mut annotated = false;
+    for i in 0..arg_idx {
+        if bi(app, i) == Some(BI_IMPLICIT) && val_unknown(m, &get_bang(&app.mvars, i))? {
+            let mv = get_bang(&app.mvars, i);
+            let t2 = t.clone();
+            if m.with_new_mctx_depth(false, |m| checkpoint_def_eq_assigning(m, t2, mv))? {
+                annotate_bool(m, cx, st, &["pp", "funBinderTypes"])?;
+                try_unify(m, st, get_bang(&app.args, i), get_bang(&app.mvars, i))?;
+                annotated = true;
+                break;
+            }
+        }
+    }
+    let annotated_body =
+        with_binding_body(m, cx, |m, cx| fun_binder_core(m, cx, st, app, arg_idx, b))?;
+    Ok(annotated || annotated_body)
+}
+
+/// `analyzeAppStagedCore.analyzeArg i`.
+fn analyze_arg(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    st: &mut AState,
+    app: &AppCx,
+    ast: &mut AppState,
+    i: usize,
+) -> R<()> {
+    let bottom_ups = ast.bottom_ups.clone();
+    let higher_orders = ast.higher_orders.clone();
+    let fun_binders = ast.fun_binders.clone();
+    let arg = get_bang(&app.args, i);
+    let arg_type = m.infer_type(arg.clone())?;
+    let base = app_fn_args(&app.f).1.len();
+    let mut c = cx.nary_arg(base + i);
+    c.in_bottom_up = c.in_bottom_up || bottom_ups.get(i).copied().unwrap_or(false);
+    let cx = &c;
+    match bi(app, i) {
+        Some(BI_DEFAULT) => {
+            // the nested actions of the condition run before it; `checkpointDefEq` is short-circuited
+            let explicit_holes = tda_opts::get_pp_analyze_explicit_holes(&analyze_opts(m));
+            let vu = val_unknown(m, &get_bang(&app.mvars, i))?;
+            let in_bottom_up = cx.in_bottom_up;
+            let fun_like = is_fun_like(m, &arg)?;
+            let hole = explicit_holes
+                && !vu
+                && !in_bottom_up
+                && !fun_like
+                && !fun_binders.get(i).copied().unwrap_or(false)
+                && checkpoint_def_eq_assigning(m, get_bang(&app.mvars, i), arg.clone())?;
+            if hole {
+                annotate_bool(m, cx, st, &["pp", "analysis", "hole"])?;
+            } else {
+                set_flag(&mut ast.provideds, i, true);
+            }
+        }
+        Some(BI_IMPLICIT) | Some(BI_STRICT_IMPLICIT) => {
+            // processNaturalImplicit
+            let vu = val_unknown(m, &get_bang(&app.mvars, i))?;
+            if (vu || higher_orders.get(i).copied().unwrap_or(false)) && !app.force_regular_app {
+                let n = mvar_name(m, &get_bang(&app.mvars, i))?;
+                annotate_named_arg(m, cx, st, ast, n)?;
+                set_flag(&mut ast.provideds, i, true);
+            } else {
+                annotate_bool(m, cx, st, &["pp", "analysis", "skip"])?;
+            }
+        }
+        Some(BI_INST_IMPLICIT) => {
+            let mut provided = true;
+            if !tda_opts::get_pp_instances(&analyze_opts(m)) {
+                annotate_bool(m, cx, st, &["pp", "analysis", "skip"])?;
+                provided = false;
+            } else if tda_opts::get_pp_analyze_check_instances(&analyze_opts(m)) {
+                use slean_meta::basic::LOption as MLOption;
+                let inst = lean_obj::except::try_catch(
+                    m,
+                    |m| slean_meta::synth_instance::try_synth_instance(m, arg_type.clone(), None),
+                    |_, _| Ok(MLOption::Undef),
+                )?;
+                match inst {
+                    MLOption::Some(inst) => {
+                        if checkpoint_def_eq_assigning(m, inst, arg.clone())? {
+                            annotate_bool(m, cx, st, &["pp", "analysis", "skip"])?;
+                            provided = false;
+                        } else {
+                            let n = mvar_name(m, &get_bang(&app.mvars, i))?;
+                            annotate_named_arg(m, cx, st, ast, n)?;
+                        }
+                    }
+                    _ => {
+                        let n = mvar_name(m, &get_bang(&app.mvars, i))?;
+                        annotate_named_arg(m, cx, st, ast, n)?;
+                    }
+                }
+            } else {
+                annotate_bool(m, cx, st, &["pp", "analysis", "skip"])?;
+                provided = false;
+            }
+            set_flag(&mut ast.provideds, i, provided);
+        }
+        _ => {}
+    }
+    if ast.provideds.get(i).copied().unwrap_or(false) {
+        let tu = type_unknown(m, &get_bang(&app.mvars, i))?;
+        analyze(m, &cx.knowing(!tu, true), st, false)?;
+    }
+    try_unify(m, st, get_bang(&app.mvars, i), get_bang(&app.args, i))
+}
+
+/// `annotateNamedArg n`.
+fn annotate_named_arg(
+    m: &mut MetaM<'_>,
+    cx: &ACtx,
+    st: &mut AState,
+    ast: &mut AppState,
+    n: Name,
+) -> R<()> {
+    annotate_bool(m, cx, st, &["pp", "analysis", "namedArg"])?;
+    ast.named_args.push(n);
+    Ok(())
+}
+
+/// `topDownAnalyze e`: the options the delaborator needs at each position to print `e` so that it
+/// elaborates back (`pp.analyze`), the Meta state put back afterwards.
+pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<Annotations> {
+    let s0 = m.get_state();
+    let cls = name(&["pp", "analyze"]);
+    let e_msg = e.clone();
+    let r = slean_core::rt::trace::with_trace_node(
+        m,
+        &cls,
+        slean_core::rt::trace::default_trace_result,
+        move |_, _| Ok(lean_calls::lean::message::of_expr(e_msg)),
+        |m| {
+            // `withConfig Elab.Term.setElabConfig` (Lean/Elab/Config.lean)
+            let cfg = m
+                .config()
+                .with_fo_approx(true)
+                .with_ctx_approx(true)
+                .with_quasi_pattern_approx(false)
+                .with_const_approx(false);
+            slean_meta::imports::with_config(m, cfg, |m| {
+                let r = lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        let knows_type = tda_opts::get_pp_analyze_knows_type(&analyze_opts(m));
+                        let cx = ACtx {
+                            knows_type,
+                            knows_level: knows_type,
+                            in_bottom_up: false,
+                            parent_is_app: false,
+                            expr: e.clone(),
+                            pos: Nat::small(1),
+                        };
+                        let mut st = AState {
+                            annotations: Annotations::empty(),
+                            postponed: Vec::new(),
+                        };
+                        m.with_new_mctx_depth(false, |m| analyze(m, &cx, &mut st, false))?;
+                        let _ = &st.postponed;
+                        Ok(st.annotations)
+                    },
+                    |m, ex| {
+                        let cls = name(&["pp", "analyze", "error"]);
+                        slean_core::rt::trace::trace(m, &cls, move || {
+                            lean_types::lean::message::MessageData::compose(
+                                slean_core::rt::message::of_str("failed "),
+                                lean_calls::lean::exception::to_message_data(ex),
+                            )
+                        })?;
+                        Ok(Annotations::empty())
+                    },
+                );
+                // `finally set s₀`, inside the trace node
+                m.state().set(s0);
+                r
+            })
+        },
+        true,
+        "",
+    );
+    r
+}
+
+/// Port entries of the analysis.
+pub mod entries2 {
+    use super::*;
+
+    /// `TopDownAnalyze.replaceLPsWithVars`.
+    pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::replace_lps_with_vars(m, e)
+    }
+    /// `TopDownAnalyze.isDefEqAssigning`.
+    pub fn is_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
+        super::is_def_eq_assigning(m, t, s)
+    }
+    /// `TopDownAnalyze.checkpointDefEq`.
+    pub fn checkpoint_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
+        super::checkpoint_def_eq_assigning(m, t, s)
+    }
+    /// `topDownAnalyze`.
+    pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<TreeMap<Nat, Options>> {
+        super::top_down_analyze(m, e)
     }
 }
