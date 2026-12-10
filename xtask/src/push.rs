@@ -287,11 +287,13 @@ pub fn rebase_with(dir: &Path, start: &[&str]) -> Result<(), String> {
         let mut args = vec!["checkout", "--ours", "--"];
         args.extend(&files);
         git(dir, &args)?;
-        let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
+        // The tree's own generators (`cargo xtask` builds them from the rebased tree): this binary
+        // may predate a generator change the rebase brought in (the merger's did, 21:30).
         // The generators read Lean's toolchain from LEAN_SYSROOT (elan's when unset, as gen-check).
         let sysroot = crate::gen_check::lean_sysroot()?;
         for g in &owners {
-            let st = Command::new(&xtask)
+            let st = Command::new("cargo")
+                .arg("xtask")
                 .args(&g.args)
                 .current_dir(dir)
                 .env("LEAN_SYSROOT", &sysroot)
