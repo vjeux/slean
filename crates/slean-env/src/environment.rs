@@ -2730,3 +2730,49 @@ pub fn commit_check_env(
     );
     Ok(())
 }
+
+// ----- `Environment.ofKernelEnv`, `OLeanLevel`'s `Ord` (Lean source: src/Lean/Environment.lean) -----
+
+/// `Environment.ofKernelEnv env`: `{ base.private := env, base.public := env,
+/// importRealizationCtx? := none }`, every other field its default.
+pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
+    use lean_types::lean::environment::{VisibilityMap, VisibilityMapApi};
+    let consts = lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+        .get()
+        .clone();
+    let exts = env.extensions().clone();
+    let checked = lean_obj::LTask::pure(env.clone());
+    LeanEnvironment::mk(
+        VisibilityMap::mk(env.clone(), env),
+        exts,
+        Task::from_obj(checked.into_obj()),
+        VisibilityMap::mk(consts.clone(), consts),
+        LOption::none(),
+        LOption::none(),
+        // an empty `NameMap` (`Std.DTreeMap.Internal.Impl.leaf`)
+        Obj::boxed(1),
+        Task::from_obj(lean_obj::LTask::pure(Obj::boxed(1)).into_obj()),
+        false,
+        false,
+        LOption::none(),
+        lean_calls::lean::environment::INST_INHABITED_DECL_CHANGE_LOG_DEFAULT
+            .get()
+            .clone(),
+        Nat::small(0),
+        PersistentHashMap::<Name, Nat>::empty().into_obj(),
+        Nat::small(0),
+    )
+}
+
+/// `instOrdOLeanLevel`'s `ord` (derived): the constructors' order.
+pub fn inst_ord_olean_level_ord(
+    a: lean_types::lean::environment::OLeanLevel,
+    b: lean_types::lean::environment::OLeanLevel,
+) -> lean_types::init::data::ord::basic::Ordering {
+    use lean_types::init::data::ord::basic::Ordering;
+    match (a as u8).cmp(&(b as u8)) {
+        std::cmp::Ordering::Less => Ordering::Lt,
+        std::cmp::Ordering::Equal => Ordering::Eq,
+        std::cmp::Ordering::Greater => Ordering::Gt,
+    }
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8370cf4ba2a9c0ad
+//! ports.txt fingerprint: 35189ddfc6914c22
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1123,7 +1123,6 @@ lean_obj::export! {
         l_Lean_Environment_mainModule(O) -> O; // Lean.Environment.mainModule def (@& Object) : TObject
         l_Lean_Environment_mainModule___boxed(O) -> O; // Lean.Environment.mainModule (boxed)
         l_Lean_Environment_markRecordingStart(O) -> O; // Lean.Environment.markRecordingStart def (Object) : Object
-        l_Lean_Environment_ofKernelEnv(O) -> O; // Lean.Environment.ofKernelEnv def (Object) : Object
         l_Lean_Environment_raiseRecordingConstGen(O, O) -> O; // Lean.Environment.raiseRecordingConstGen def (Object, TObject) : Object
         l_Lean_Environment_realizeConst(O, O, O, O) -> O; // Lean.Environment.realizeConst def (Object, TObject, TObject, Object, Void) : Object
         l_Lean_Environment_realizeConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.realizeConst (boxed)
@@ -1239,8 +1238,6 @@ lean_obj::export! {
         l_Lean_instMonadEnvOfMonadLift(O, O, O, O) -> O; // Lean.instMonadEnvOfMonadLift def (Erased, Erased, TObject, Object) : Object
         l_Lean_instMonadEnvOfMonadLift___redArg(O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg def (TObject, Object) : Object
         l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(O, O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg._lam_0 def (TObject, TObject, Object) : TObject
-        l_Lean_instOrdOLeanLevel_ord(u8, u8) -> u8; // Lean.instOrdOLeanLevel.ord def (UInt8, UInt8) : UInt8
-        l_Lean_instOrdOLeanLevel_ord___boxed(O, O) -> O; // Lean.instOrdOLeanLevel.ord (boxed)
         l_Lean_mkDefinitionValInferringUnsafe(O, O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe def (Erased, Object, Object, TObject, TObject, Object, Object, TObject) : TObject
         l_Lean_mkDefinitionValInferringUnsafe___redArg(O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe._redArg def (Object, Object, TObject, TObject, Object, Object, TObject) : TObject
         l_Lean_mkEmptyEnvironment(u32) -> O; // Lean.mkEmptyEnvironment def (UInt32, Void) : Object
@@ -1747,6 +1744,13 @@ lean_obj::export! {
     port "Lean.Environment.AddConstAsyncResult.commitCheckEnv" = crate::environment::commit_check_env {
         fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: void) -> eio ();
         boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed;
+    }
+    port "Lean.Environment.ofKernelEnv" = crate::environment::of_kernel_env {
+        fn l_Lean_Environment_ofKernelEnv(x0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
+        fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Lean_instOrdOLeanLevel_ord___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
