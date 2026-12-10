@@ -1006,3 +1006,5 @@ Lean.Widget.widgetInfosAt? = widget::user_widget::exports::widget_infos_at_q
 # pending (batch off until the landing gate): _private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.mkImportText = server::code_actions::unknown_identifier::exports::mk_import_text
 # pending (batch off until the landing gate): Lean.Server.FileWorker.handleUnknownIdentifierCodeAction = server::code_actions::unknown_identifier::exports::handle_unknown_identifier_code_action
 # pending (batch off until the landing gate): Lean.Server.FileWorker.handleResolveImportAllUnknownIdentifiersCodeAction? = server::code_actions::unknown_identifier::exports::handle_resolve_import_all_unknown_identifiers_code_action_q
+# pending (batch off until the landing gate): _private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore = server::completion::completion_collectors::exports::id_completion_core
+# pending (batch off until the landing gate): _private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.idCompletionCore.searchAlias = server::completion::completion_collectors::exports::search_alias

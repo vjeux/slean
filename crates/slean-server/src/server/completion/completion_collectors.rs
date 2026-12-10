@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 
 use lean_calls::lean::data::name as name_calls;
+use lean_calls::lean::server::completion::completion_collectors as cc_calls;
 use lean_calls::lean::server::completion::completion_utils as utils_calls;
 use lean_containers::TreeSetExt as _;
 use lean_obj::{LArray, LString, Value};
@@ -732,8 +733,344 @@ pub fn field_id_completion(
     })
 }
 
+// ---------------------------------------------------------------------------------------------
+// `forEligibleDeclsWithCancellationM` and `idCompletionCore`
+
+use lean_types::lean::server::completion::eligible_header_decls::EligibleDecl;
+
+/// Propagates an `ExceptT` error (`RequestCancellation`) out of the enclosing function.
+macro_rules! tri {
+    ($e:expr) => {
+        match $e?.view() {
+            ExceptView::Ok { a0 } => a0.clone(),
+            ExceptView::Error { a0 } => return Ok(Except::error(a0.clone())),
+            _ => unreachable!(),
+        }
+    };
+}
+
+/// `RequestCancellation.check` at `M`: `CancellableT.checkCancelled` with the token.
+fn check_cancelled(m: &mut CompletionM<'_>) -> CR<Unit> {
+    let tk = m.inner().ctx().clone();
+    if crate::server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request(&tk) {
+        return Ok(Except::error(RequestCancellation::mk_()));
+    }
+    Ok(Except::ok(unit()))
+}
+
+/// Runs an `EligibleDecl`'s `kind` or `tags` (a `MetaM` action).
+fn run_meta_action(
+    m: &mut CompletionM<'_>,
+    act: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    lean_obj::closure::Closure::from_obj(act.clone())
+        .call(meta(m), vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `forEligibleDeclsWithCancellationM f` at `M`: the eligible header declarations (bucket order),
+/// then the current module's (`env.constants.map₂`, its fold order) that `allowCompletion`
+/// admits, checking for cancellation every 10000 declarations.
+fn for_eligible_decls_with_cancellation(
+    m: &mut CompletionM<'_>,
+    mut f: impl FnMut(&mut CompletionM<'_>, &Name, &EligibleDecl) -> CR<Unit>,
+) -> CR<Unit> {
+    use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
+    use lean_types::lean::data::persistent_hash_map::{
+        PersistentHashMap, PersistentHashMapApi as _,
+    };
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::declaration::ConstantInfo;
+    let env = meta(m).env();
+    let mut count = 0u64;
+    let mut step = |m: &mut CompletionM<'_>, name: &Name, decl: &EligibleDecl| -> CR<Unit> {
+        count += 1;
+        if count >= 10000 {
+            tri!(check_cancelled(m));
+            count = 0;
+        }
+        f(m, name, decl)
+    };
+    let header = ehd_calls::get_eligible_header_decls(meta(m), env.clone())?;
+    let entries: Vec<(Name, EligibleDecl)> =
+        lean_containers::hash_map::raw::fold(header.as_obj(), Vec::new(), |mut v, k, d| {
+            v.push((Name::from_obj(k.clone()), EligibleDecl::from_obj(d.clone())));
+            v
+        });
+    for (n, d) in &entries {
+        tri!(step(m, n, d));
+    }
+    let constants = lean_calls::lean::environment::constants(env.clone());
+    let map2: PersistentHashMap<Name, ConstantInfo> =
+        PersistentHashMap::from_obj(constants.map2().clone());
+    let locals: Vec<(Name, ConstantInfo)> =
+        lean_containers::phash_map::raw::foldl(map2.root().as_obj(), Vec::new(), |mut v, k, c| {
+            v.push((Name::from_obj(k.clone()), ConstantInfo::from_obj(c.clone())));
+            v
+        });
+    for (name, c) in locals {
+        if !lean_calls::lean::meta::completion_name::allow_completion(env.clone(), name.clone()) {
+            continue;
+        }
+        let (c1, n1) = (c.clone(), name.clone());
+        let kind = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+            0,
+            move |mm, _| {
+                ehd_calls::get_completion_kind_for_decl(mm, &c1)
+                    .map(|k| lean_obj::Obj::boxed(k as usize))
+                    .map_err(Value::into_obj)
+            },
+        );
+        let tags = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+            0,
+            move |mm, _| {
+                ehd_calls::get_completion_tags_for_decl(mm, n1.clone())
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            },
+        );
+        let d = EligibleDecl::mk(c, kind.into_obj(), tags.into_obj());
+        tri!(step(m, &name, &d));
+    }
+    Ok(Except::ok(unit()))
+}
+
+lean_obj::import! {
+    /// `Trie.findPrefix t pre` (`Lean.Data.Trie.findPrefix`, the type argument dropped).
+    fn trie_find_prefix(t: &lean_types::lean::data::trie::Trie<LString>, pre: &LString) -> LArray<LString> = "l_Lean_Data_Trie_findPrefix___redArg";
+}
+
+/// `idCompletionCore ctx stx id hoverInfo danglingDot`.
+pub fn id_completion_core(
+    m: &mut CompletionM<'_>,
+    ctx: &ContextInfo,
+    stx: &lean_types::init::prelude::Syntax,
+    id: &Name,
+    hover_info: &lean_types::lean::server::completion::completion_utils::HoverInfo,
+    dangling_dot: bool,
+) -> CR<Unit> {
+    use lean_calls::lean::server::completion::eligible_header_decls as ehd_calls;
+    use lean_types::lean::data::open_decl::OpenDeclView;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfoApi as _, ContextInfoApi as _,
+    };
+    use lean_types::lean::server::completion::completion_utils::HoverInfoView;
+    let mut id = id.clone();
+    if lean_calls::init::prelude::has_macro_scopes(&id) {
+        if matches!(
+            lean_calls::init::prelude::get_head_info(stx).view(),
+            lean_types::init::prelude::SourceInfoView::Original { .. }
+        ) {
+            id = lean_calls::init::prelude::erase_macro_scopes(&id);
+        } else {
+            return Ok(Except::ok(unit()));
+        }
+    }
+    let mut dangling_dot = dangling_dot;
+    if let HoverInfoView::Inside { delta } = hover_info.view() {
+        id = truncate(&id, delta.to_u64().map_or(usize::MAX, |d| d as usize));
+        dangling_dot = false;
+    }
+    if lean_calls::lean::data::name::is_atomic(&id) {
+        use lean_containers::PersistentArrayExt as _;
+        use lean_types::lean::local_context::LocalContextApi as _;
+        let lctx = meta(m).ctx().lctx().clone();
+        let decls: Vec<lean_types::lean::local_context::LocalDecl> =
+            lctx.decls().foldl(Vec::new(), |mut v, d| {
+                if let Some(d) = d.get() {
+                    v.push(d.clone());
+                }
+                v
+            });
+        for d in decls {
+            let user_name = lean_calls::lean::local_context::user_name(&d);
+            if match_atomic(&id, &user_name, dangling_dot) {
+                let fvar = lean_calls::lean::local_context::fvar_id(&d);
+                tri!(add_unresolved_completion_item(
+                    m,
+                    &user_name,
+                    CompletionIdentifier::fvar(fvar),
+                    CompletionItemKind::Variable,
+                    LArray::new()
+                ));
+            }
+        }
+    }
+    let env = meta(m).env();
+    tri!(for_eligible_decls_with_cancellation(
+        m,
+        |m, decl_name, decl| {
+            let best = tri!(best_label_for_decl_q(m, ctx, decl_name, &id, dangling_dot));
+            if let Some(label) = best.get().cloned() {
+                let kind = run_meta_action(m, decl.kind())?;
+                let tags = run_meta_action(m, decl.tags())?;
+                let kind = completion_item_kind_of(
+                    kind.unbox().expect("a CompletionItemKind is boxed") as u8,
+                );
+                tri!(add_unresolved_completion_item(
+                    m,
+                    &label,
+                    CompletionIdentifier::r#const(decl_name.clone()),
+                    kind,
+                    LArray::from_obj(tags)
+                ));
+            }
+            Ok(Except::ok(unit()))
+        }
+    ));
+    tri!(check_cancelled(m));
+    let match_alias = |ns: &Name, alias: &Name| -> bool {
+        if lean_calls::lean::data::name::is_prefix_of(ns, alias) {
+            let alias =
+                lean_calls::init::meta::defs::replace_prefix(alias.clone(), ns, &Name::anonymous());
+            match_atomic(&id, &alias, dangling_dot)
+        } else {
+            false
+        }
+    };
+    let eligible = ehd_calls::get_eligible_header_decls(meta(m), env.clone())?;
+    let allow = |decl: &Name| ehd_calls::allow_completion(&eligible, env.clone(), decl.clone());
+    let mk_simple = |n: &Name| {
+        Name::str(
+            Name::anonymous(),
+            lean_calls::lean::data::name::get_string_bang(n),
+        )
+    };
+    let add_alias =
+        |m: &mut CompletionM<'_>, alias: &Name, decl_names: &lean_types::List<Name>| -> CR<Unit> {
+            for decl_name in decl_names.iter() {
+                if allow(decl_name) {
+                    tri!(add_unresolved_completion_item_for_decl(
+                        m,
+                        &mk_simple(alias),
+                        decl_name
+                    ));
+                }
+            }
+            Ok(Except::ok(unit()))
+        };
+    // `getAliasState env |>.forM`: `map₁` in bucket order, then `map₂` in its fold order.
+    let aliases: Vec<(Name, lean_types::List<Name>)> = {
+        use lean_types::lean::data::persistent_hash_map::{
+            PersistentHashMap, PersistentHashMapApi as _,
+        };
+        use lean_types::lean::data::s_map::SMapApi as _;
+        let st = lean_calls::lean::resolve_name::get_alias_state(env.clone());
+        let mut v =
+            lean_containers::hash_map::raw::fold(st.map1().as_obj(), Vec::new(), |mut v, k, d| {
+                v.push((Name::from_obj(k.clone()), Value::from_obj(d.clone())));
+                v
+            });
+        let map2: PersistentHashMap<Name, lean_types::List<Name>> =
+            PersistentHashMap::from_obj(st.map2().clone());
+        v = lean_containers::phash_map::raw::foldl(map2.root().as_obj(), v, |mut v, k, d| {
+            v.push((Name::from_obj(k.clone()), Value::from_obj(d.clone())));
+            v
+        });
+        v
+    };
+    let cctx = ctx.to_command_context_info();
+    for open_decl in cctx.open_decls().iter() {
+        match open_decl.view() {
+            OpenDeclView::Explicit {
+                id: opened_id,
+                decl_name: resolved_id,
+            } => {
+                if allow(resolved_id) && match_atomic(&id, opened_id, dangling_dot) {
+                    tri!(add_unresolved_completion_item_for_decl(
+                        m,
+                        &mk_simple(opened_id),
+                        resolved_id
+                    ));
+                }
+            }
+            OpenDeclView::Simple { ns, .. } => {
+                for (alias, decl_names) in &aliases {
+                    if match_alias(ns, alias) {
+                        tri!(add_alias(m, alias, decl_names));
+                    }
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+    for (alias, decl_names) in &aliases {
+        // `searchAlias ctx.currNamespace`.
+        let mut ns = cctx.curr_namespace().clone();
+        loop {
+            if match_alias(&ns, alias) {
+                tri!(add_alias(m, alias, decl_names));
+                break;
+            }
+            match ns.view() {
+                NameView::Str { pre, .. } => {
+                    let p = pre.clone();
+                    ns = p;
+                }
+                _ => break,
+            }
+        }
+    }
+    if !dangling_dot {
+        if let NameView::Str { pre, str: s } = id.view() {
+            if matches!(pre.view(), NameView::Anonymous) {
+                let keywords = lean_calls::lean::parser::extension::get_token_table(env.clone());
+                for keyword in trie_find_prefix(&keywords, s).iter() {
+                    tri!(add_keyword_completion_item(m, keyword.clone()));
+                }
+            }
+        }
+    }
+    cc_calls::complete_namespaces(m, ctx.clone(), id, dangling_dot)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn id_completion_core(
+        m: &mut CompletionM<'_>,
+        ctx: ContextInfo,
+        stx: &lean_types::init::prelude::Syntax,
+        id: Name,
+        hover_info: lean_types::lean::server::completion::completion_utils::HoverInfo,
+        dangling_dot: bool,
+    ) -> CR<Unit> {
+        super::id_completion_core(m, &ctx, stx, &id, &hover_info, dangling_dot)
+    }
+    /// `idCompletionCore.searchAlias matchAlias addAlias alias declNames ns`.
+    pub fn search_alias(
+        m: &mut CompletionM<'_>,
+        match_alias: lean_obj::Obj,
+        add_alias: lean_obj::Obj,
+        alias: Name,
+        decl_names: lean_types::List<Name>,
+        ns: Name,
+    ) -> CR<Unit> {
+        let (ma, aa) = (
+            lean_obj::closure::Closure::from_obj(match_alias),
+            lean_obj::closure::Closure::from_obj(add_alias),
+        );
+        let mut ns = ns;
+        loop {
+            let hit = ma.apply(vec![ns.clone().into_obj(), alias.clone().into_obj()]);
+            if hit.unbox().expect("a Bool is boxed") != 0 {
+                let r = aa.call(
+                    m,
+                    vec![alias.clone().into_obj(), decl_names.clone().into_obj()],
+                );
+                return r
+                    .map(Except::from_obj)
+                    .map_err(lean_types::lean::exception::Exception::from_obj);
+            }
+            match ns.view() {
+                NameView::Str { pre, .. } => {
+                    let p = pre.clone();
+                    ns = p;
+                }
+                _ => return Ok(Except::ok(unit())),
+            }
+        }
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn run_m(
