@@ -1255,3 +1255,22 @@ pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
     }
     assign_elim_vars(g)
 }
+
+/// `check`: an assignment searched for when there is none (and the `liaSteps` threshold was not
+/// reached), under `profileitM "grind cutsat"`; whether a search ran.
+pub fn check(g: &mut GoalM<'_>) -> Res<bool> {
+    crate::handles::profileit_goal(g, "grind cutsat", |g| {
+        use lean_types::init::grind::config::ConfigApi;
+        use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
+        if has_assignment(g)? {
+            return Ok(lean_types::Boxed::new(false));
+        }
+        let steps = crate::arith::cutsat::util::get(g)?.steps().clone();
+        if &steps >= crate::handles::config(g).lia_steps() {
+            return Ok(lean_types::Boxed::new(false));
+        }
+        search_assignment(g)?;
+        Ok(lean_types::Boxed::new(true))
+    })
+    .map(|b| b.get())
+}

@@ -122,3 +122,5 @@ Lean.Meta.Grind.Arith.Linear.propagateImpEq = arith::linear::proof::propagate_im
 Lean.Meta.Grind.SolverExtension.getState = solver_ext::solver_extension_get_state
 Lean.Meta.Grind.Arith.Linear.eliminated = arith::linear::linear_m::eliminated
 Lean.Meta.Grind.Arith.Linear.getNatStructId = arith::linear::of_nat_module::get_nat_struct_id
+Lean.Meta.Grind.Arith.Linear.check = arith::linear::search::check
+Lean.Meta.Grind.Arith.Cutsat.check = arith::cutsat::search::check

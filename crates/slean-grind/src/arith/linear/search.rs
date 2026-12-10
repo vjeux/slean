@@ -900,3 +900,31 @@ pub fn entry_reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
 pub fn entry_find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case> {
     find_case(m, dec_vars)
 }
+
+/// `check`: an assignment searched for every structure without one, under `profileitM
+/// "grind linarith"`; whether any work was done (an assignment built or an inconsistency found).
+pub fn check(g: &mut lean_types::monad::GoalM<'_>) -> Res<bool> {
+    crate::handles::profileit_goal(g, "grind linarith", |g| {
+        let n = {
+            use lean_types::lean::meta::tactic::grind::arith::linear::types::StateApi;
+            let st = super::linear_m::get_prime(g)?;
+            st.structs().len()
+        };
+        let mut progress = false;
+        for struct_id in 0..n {
+            let r = super::linear_m::run(g, Nat::small(struct_id), |m| {
+                if has_assignment(m)? {
+                    return Ok(false);
+                }
+                search_assignment(m)?;
+                Ok(true)
+            })?;
+            progress = progress || r;
+            if crate::goal_types::is_inconsistent(g)? {
+                return Ok(lean_types::Boxed::new(true));
+            }
+        }
+        Ok(lean_types::Boxed::new(progress))
+    })
+    .map(|b| b.get())
+}
