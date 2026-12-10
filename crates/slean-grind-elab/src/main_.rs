@@ -1799,11 +1799,11 @@ pub fn entry_mk_grind_params(
     m: &mut lean_types::monad::TermM<'_>,
     config: lean_types::init::grind::config::Config,
     only: bool,
-    ps: Obj,
+    ps: &Obj,
     mvar_id: lean_types::lean::expr::MVarId,
     extensions: lean_types::Option<
         LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>,
     >,
 ) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
-    mk_grind_params(m, config, only, &ps, mvar_id, extensions.get().cloned())
+    mk_grind_params(m, config, only, ps, mvar_id, extensions.get().cloned())
 }
