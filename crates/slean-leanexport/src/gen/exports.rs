@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a8fec50d407a51e4
+//! ports.txt fingerprint: 709fa5a8fb16c331
 
 lean_obj::export! {
     pending leanexport_basic_pending;
@@ -34,6 +34,10 @@ lean_obj::export! {
     port "_private.LeanExport.Basic.0.LeanExport.dumpLevel" = crate::basic::dump_level {
         fn l___private_LeanExport_Basic_0__LeanExport_dumpLevel(x0: lean_types::lean::level::Level, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
         boxed l___private_LeanExport_Basic_0__LeanExport_dumpLevel___boxed;
+    }
+    port "LeanExport.dumpExprAux" = crate::basic::dump_expr_aux {
+        fn l_LeanExport_dumpExprAux(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
+        boxed l_LeanExport_dumpExprAux___boxed;
     }
 }
 

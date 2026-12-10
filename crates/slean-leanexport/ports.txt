@@ -6,3 +6,4 @@
 # pending: _private.LeanExport.Basic.0.LeanExport.removeMData = basic::remove_m_data
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpName = basic::dump_name
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpLevel = basic::dump_level
+# pending: LeanExport.dumpExprAux = basic::dump_expr_aux
