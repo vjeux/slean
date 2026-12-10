@@ -624,14 +624,24 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
     let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_str().cmp(b.as_str());
     ["sorry", "admit", "stop", "#exit"].iter().fold(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
-        |m, k| m.insert(cmp, lean_obj::LString::new(k), lean_types::Boxed::new(SemanticTokenType::LeanSorryLike)),
+        |m, k| {
+            m.insert(
+                cmp,
+                lean_obj::LString::new(k),
+                lean_types::Boxed::new(SemanticTokenType::LeanSorryLike),
+            )
+        },
     )
 }
 
 /// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default` (`deriving Inhabited`).
 pub fn inst_inhabited_handle_overlap_state_default() -> HandleOverlapState {
     use lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapStateApi as _;
-    HandleOverlapState::mk(LArray::new(), lean_types::Option::none(), lean_types::List::nil())
+    HandleOverlapState::mk(
+        LArray::new(),
+        lean_types::Option::none(),
+        lean_types::List::nil(),
+    )
 }
 
 /// `Lean.Server.FileWorker.instInhabitedSemanticTokensState.default`: the empty structure.
@@ -640,12 +650,16 @@ pub fn inst_inhabited_semantic_tokens_state_default() -> SemanticTokensState {
 }
 
 /// `Lean.Server.FileWorker.instInhabitedSemanticTokensState`.
-pub fn inst_inhabited_semantic_tokens_state() -> lean_types::init::prelude::Inhabited<SemanticTokensState> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_semantic_tokens_state_default().into_obj())
+pub fn inst_inhabited_semantic_tokens_state()
+-> lean_types::init::prelude::Inhabited<SemanticTokensState> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_semantic_tokens_state_default().into_obj(),
+    )
 }
 
 /// `Lean.Server.FileWorker.instTypeNameSemanticTokensState` (`deriving TypeName`).
-pub fn inst_type_name_semantic_tokens_state() -> lean_types::init::dynamic::TypeName<SemanticTokensState> {
+pub fn inst_type_name_semantic_tokens_state()
+-> lean_types::init::dynamic::TypeName<SemanticTokensState> {
     lean_types::init::dynamic::TypeName::from_obj(
         support::name(&["Lean", "Server", "FileWorker", "SemanticTokensState"]).into_obj(),
     )
@@ -653,12 +667,16 @@ pub fn inst_type_name_semantic_tokens_state() -> lean_types::init::dynamic::Type
 
 /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken` (`deriving BEq`).
 pub fn inst_beq_absolute_lsp_semantic_token() -> lean_types::init::prelude::BEq<Tok> {
-    lean_types::init::prelude::BEq::from_obj(inst_beq_absolute_lsp_semantic_token_beq_pap().into_obj())
+    lean_types::init::prelude::BEq::from_obj(
+        inst_beq_absolute_lsp_semantic_token_beq_pap().into_obj(),
+    )
 }
 
 /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken` (`deriving Hashable`).
 pub fn inst_hashable_absolute_lsp_semantic_token() -> lean_types::init::prelude::Hashable<Tok> {
-    lean_types::init::prelude::Hashable::from_obj(inst_hashable_absolute_lsp_semantic_token_hash_pap().into_obj())
+    lean_types::init::prelude::Hashable::from_obj(
+        inst_hashable_absolute_lsp_semantic_token_hash_pap().into_obj(),
+    )
 }
 
 /// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken` (`deriving ToJson`).

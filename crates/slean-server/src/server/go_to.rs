@@ -748,12 +748,16 @@ pub fn inst_beq_go_to_kind()
 pub fn inst_from_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
     lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
 > {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst_from_json_go_to_kind_from_json_pap().into_obj())
+    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
+        inst_from_json_go_to_kind_from_json_pap().into_obj(),
+    )
 }
 
 /// `Lean.Server.instToJsonGoToKind` (`deriving ToJson`).
 pub fn inst_to_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
     lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
 > {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst_to_json_go_to_kind_to_json_pap().into_obj())
+    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
+        inst_to_json_go_to_kind_to_json_pap().into_obj(),
+    )
 }

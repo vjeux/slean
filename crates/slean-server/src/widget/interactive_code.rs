@@ -157,14 +157,18 @@ lean_obj::import! {
 pub fn inst_to_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
     lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
 > {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst_to_json_diff_tag_to_json_pap().into_obj())
+    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
+        inst_to_json_diff_tag_to_json_pap().into_obj(),
+    )
 }
 
 /// `Lean.Widget.instFromJsonDiffTag` (`deriving FromJson`).
 pub fn inst_from_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
     lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
 > {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst_from_json_diff_tag_from_json_pap().into_obj())
+    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
+        inst_from_json_diff_tag_from_json_pap().into_obj(),
+    )
 }
 
 /// `Lean.Widget.instRpcEncodableSubexprInfo` (`deriving RpcEncodable`).

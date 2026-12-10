@@ -1401,7 +1401,10 @@ pub fn request_error_request_cancelled() -> RequestError {
 
 /// `Lean.Server.RequestError.rpcNeedsReconnect`.
 pub fn request_error_rpc_needs_reconnect() -> RequestError {
-    RequestError::mk(ErrorCode::RpcNeedsReconnect, LString::new("Outdated RPC session"))
+    RequestError::mk(
+        ErrorCode::RpcNeedsReconnect,
+        LString::new("Outdated RPC session"),
+    )
 }
 
 /// `Lean.Server.instInhabitedRequestError.default` (`deriving Inhabited`: the first error code
@@ -1412,7 +1415,9 @@ pub fn inst_inhabited_request_error_default() -> RequestError {
 
 /// `Lean.Server.instInhabitedRequestError`.
 pub fn inst_inhabited_request_error() -> lean_types::init::prelude::Inhabited<RequestError> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_request_error_default().into_obj())
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_request_error_default().into_obj(),
+    )
 }
 
 /// A `MonadLift m RequestM` instance: its `monadLift` over the erased type, the action, the
@@ -1480,8 +1485,11 @@ pub fn request_task_pure_red_arg(a: Obj) -> Obj {
 
 /// `Lean.Server.instInhabitedServerRequestResponse.default` (`deriving Inhabited`: the first
 /// constructor without an `α`, `.failure default ""`).
-pub fn inst_inhabited_server_request_response_default() -> lean_types::lean::server::requests::ServerRequestResponse<Obj> {
-    use lean_types::lean::server::requests::{ServerRequestResponse, ServerRequestResponseApi as _};
+pub fn inst_inhabited_server_request_response_default()
+-> lean_types::lean::server::requests::ServerRequestResponse<Obj> {
+    use lean_types::lean::server::requests::{
+        ServerRequestResponse, ServerRequestResponseApi as _,
+    };
     static DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
         ServerRequestResponse::<Obj>::failure(ErrorCode::from_repr(0), LString::new("")).into_obj()
     });
@@ -1489,9 +1497,12 @@ pub fn inst_inhabited_server_request_response_default() -> lean_types::lean::ser
 }
 
 /// `Lean.Server.instInhabitedServerRequestResponse`.
-pub fn inst_inhabited_server_request_response()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::ServerRequestResponse<Obj>> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_server_request_response_default().into_obj())
+pub fn inst_inhabited_server_request_response() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::requests::ServerRequestResponse<Obj>,
+> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_server_request_response_default().into_obj(),
+    )
 }
 
 /// `Lean.Server.instInhabitedServerRequestResponse._redArg`.

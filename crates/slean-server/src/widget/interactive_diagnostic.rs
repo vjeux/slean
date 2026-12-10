@@ -703,37 +703,50 @@ lean_obj::import! {
 }
 
 /// `Lean.Widget.instRpcEncodableMsgEmbed` (`deriving RpcEncodable`).
-pub fn inst_rpc_encodable_msg_embed()
--> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> {
+pub fn inst_rpc_encodable_msg_embed() -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+> {
     crate::support::rpc_encodable(msg_embed_enc_pap(), msg_embed_dec_pap())
 }
 
 /// `Lean.Widget.instTypeNameInteractiveMessage` (`deriving TypeName` on the `InteractiveMessage`
 /// abbreviation: its name).
 pub fn inst_type_name_interactive_message() -> lean_types::init::dynamic::TypeName<
-    lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>,
+    lean_types::lean::widget::tagged_text::TaggedText<
+        lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+    >,
 > {
-    lean_types::init::dynamic::TypeName::from_obj(crate::support::name(&["Lean", "Widget", "InteractiveMessage"]).into_obj())
+    lean_types::init::dynamic::TypeName::from_obj(
+        crate::support::name(&["Lean", "Widget", "InteractiveMessage"]).into_obj(),
+    )
 }
 
 /// `Lean.Widget.instTypeNameInteractiveMessage.unsafe_1`: the same name.
 pub fn inst_type_name_interactive_message_unsafe_1() -> lean_types::init::dynamic::TypeName<
-    lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>,
+    lean_types::lean::widget::tagged_text::TaggedText<
+        lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+    >,
 > {
     inst_type_name_interactive_message()
 }
 
 /// `Lean.Widget.instTypeNameLazyTraceChildren` (`deriving TypeName`).
-pub fn inst_type_name_lazy_trace_children()
--> lean_types::init::dynamic::TypeName<lean_types::lean::widget::interactive_diagnostic::LazyTraceChildren> {
-    lean_types::init::dynamic::TypeName::from_obj(crate::support::name(&["Lean", "Widget", "LazyTraceChildren"]).into_obj())
+pub fn inst_type_name_lazy_trace_children() -> lean_types::init::dynamic::TypeName<
+    lean_types::lean::widget::interactive_diagnostic::LazyTraceChildren,
+> {
+    lean_types::init::dynamic::TypeName::from_obj(
+        crate::support::name(&["Lean", "Widget", "LazyTraceChildren"]).into_obj(),
+    )
 }
 
 /// `Lean.Widget.instInhabitedEmbedFmt.default` (`deriving Inhabited`: the first inhabited
 /// constructor, `.trace default default default (.strict #[])`).
-pub fn inst_inhabited_embed_fmt_default() -> lean_types::lean::widget::interactive_diagnostic::EmbedFmt {
+pub fn inst_inhabited_embed_fmt_default()
+-> lean_types::lean::widget::interactive_diagnostic::EmbedFmt {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    use lean_types::lean::widget::interactive_diagnostic::{EmbedFmt, EmbedFmtApi as _, StrictOrLazy, StrictOrLazyApi as _};
+    use lean_types::lean::widget::interactive_diagnostic::{
+        EmbedFmt, EmbedFmtApi as _, StrictOrLazy, StrictOrLazyApi as _,
+    };
     EmbedFmt::trace(
         lean_types::init::prelude::Name::anonymous(),
         Format::nil(),
@@ -744,13 +757,15 @@ pub fn inst_inhabited_embed_fmt_default() -> lean_types::lean::widget::interacti
 
 /// `Lean.Widget.instInhabitedEmbedFmt`.
 pub fn inst_inhabited_embed_fmt()
--> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::EmbedFmt> {
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>
+{
     lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_embed_fmt_default().into_obj())
 }
 
 /// `Lean.Widget.instInhabitedMsgEmbed.default` (`deriving Inhabited`: `.expr default`, the text
 /// `""`).
-pub fn inst_inhabited_msg_embed_default() -> lean_types::lean::widget::interactive_diagnostic::MsgEmbed {
+pub fn inst_inhabited_msg_embed_default()
+-> lean_types::lean::widget::interactive_diagnostic::MsgEmbed {
     use lean_types::lean::widget::interactive_diagnostic::{MsgEmbed, MsgEmbedApi as _};
     use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi as _};
     MsgEmbed::expr(TaggedText::text(lean_obj::LString::new("")))
@@ -758,7 +773,8 @@ pub fn inst_inhabited_msg_embed_default() -> lean_types::lean::widget::interacti
 
 /// `Lean.Widget.instInhabitedMsgEmbed`.
 pub fn inst_inhabited_msg_embed()
--> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> {
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>
+{
     lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_msg_embed_default().into_obj())
 }
 
@@ -780,8 +796,12 @@ pub fn inst_inhabited_strict_or_lazy_default(
 /// `Lean.Widget.instInhabitedStrictOrLazy`.
 pub fn inst_inhabited_strict_or_lazy(
     inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
-) -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>> {
-    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy_default(inst)))
+) -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::Obj, lean_obj::Obj>,
+> {
+    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(
+        inst_inhabited_strict_or_lazy_default(inst),
+    ))
 }
 
 /// `Lean.Widget.instRpcEncodableStrictOrLazy` (`deriving RpcEncodable`).
@@ -802,7 +822,9 @@ pub fn inst_rpc_encodable_strict_or_lazy(
 /// `Lean.Widget.instRpcEncodableDiagnosticWith` (`deriving RpcEncodable`).
 pub fn inst_rpc_encodable_diagnostic_with(
     ia: lean_types::lean::server::rpc::basic::RpcEncodable<lean_obj::Obj>,
-) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>> {
+) -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::Obj>,
+> {
     let ia = lean_obj::Value::into_obj(ia);
     crate::support::rpc_encodable(
         diagnostic_with_enc_pap(lean_obj::Obj::boxed(0), ia.clone()),
@@ -812,10 +834,14 @@ pub fn inst_rpc_encodable_diagnostic_with(
 
 /// `Lean.Widget.instInhabitedStrictOrLazy._redArg`.
 pub fn inst_inhabited_strict_or_lazy_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy(lean_obj::Value::from_obj(inst)))
+    lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy(lean_obj::Value::from_obj(
+        inst,
+    )))
 }
 
 /// `Lean.Widget.instInhabitedStrictOrLazy.default._redArg`.
 pub fn inst_inhabited_strict_or_lazy_default_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy_default(lean_obj::Value::from_obj(inst)))
+    lean_obj::Value::into_obj(inst_inhabited_strict_or_lazy_default(
+        lean_obj::Value::from_obj(inst),
+    ))
 }

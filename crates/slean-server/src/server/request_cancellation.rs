@@ -126,6 +126,7 @@ pub fn cancellable_m_check_cancelled(tk: &RequestCancellationToken) -> Result<Ob
 /// cell, as compiled callers take it.
 pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
     lean_obj::closure::est_out(
-        cancellable_m_run(RequestCancellationToken::from_obj(tk), x).map_err(lean_obj::Value::into_obj),
+        cancellable_m_run(RequestCancellationToken::from_obj(tk), x)
+            .map_err(lean_obj::Value::into_obj),
     )
 }

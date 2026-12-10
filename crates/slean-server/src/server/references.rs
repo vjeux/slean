@@ -1113,7 +1113,8 @@ pub fn inst_inhabited_references()
 }
 
 /// `Lean.Server.instInhabitedModuleImport.default` (`deriving Inhabited`).
-pub fn inst_inhabited_module_import_default() -> lean_types::lean::server::references::ModuleImport {
+pub fn inst_inhabited_module_import_default() -> lean_types::lean::server::references::ModuleImport
+{
     use lean_types::lean::server::references::ModuleImportApi as _;
     lean_types::lean::server::references::ModuleImport::mk(
         Name::anonymous(),
@@ -1127,7 +1128,9 @@ pub fn inst_inhabited_module_import_default() -> lean_types::lean::server::refer
 /// `Lean.Server.instInhabitedModuleImport`.
 pub fn inst_inhabited_module_import()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_module_import_default().into_obj())
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_module_import_default().into_obj(),
+    )
 }
 
 /// `Lean.Server.instEmptyCollectionDirectImports`: `⟨#[], {}⟩`.
@@ -1141,13 +1144,16 @@ pub fn inst_empty_collection_direct_imports()
 }
 
 /// `Lean.Server.instToJsonIlean` (`deriving ToJson`).
-pub fn inst_to_json_ilean()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<Ilean> {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst_to_json_ilean_to_json_pap().into_obj())
+pub fn inst_to_json_ilean() -> lean_types::lean::data::json::from_to_json::basic::ToJson<Ilean> {
+    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
+        inst_to_json_ilean_to_json_pap().into_obj(),
+    )
 }
 
 /// `Lean.Server.instFromJsonIlean` (`deriving FromJson`).
-pub fn inst_from_json_ilean()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<Ilean> {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst_from_json_ilean_from_json_pap().into_obj())
+pub fn inst_from_json_ilean() -> lean_types::lean::data::json::from_to_json::basic::FromJson<Ilean>
+{
+    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
+        inst_from_json_ilean_from_json_pap().into_obj(),
+    )
 }

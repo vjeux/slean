@@ -2565,7 +2565,8 @@ pub fn initialize_worker(
 // The module's constants and instances, built here (spec 002 FR16).
 
 /// `Lean.Server.FileWorker.instInhabitedOutputMessage.default` (`deriving Inhabited`).
-pub fn inst_inhabited_output_message_default() -> lean_types::lean::server::file_worker::OutputMessage {
+pub fn inst_inhabited_output_message_default()
+-> lean_types::lean::server::file_worker::OutputMessage {
     use lean_types::lean::server::file_worker::{OutputMessage, OutputMessageApi as _};
     OutputMessage::mk(LOption::none(), LString::new(""))
 }
@@ -2573,7 +2574,9 @@ pub fn inst_inhabited_output_message_default() -> lean_types::lean::server::file
 /// `Lean.Server.FileWorker.instInhabitedOutputMessage`.
 pub fn inst_inhabited_output_message()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_output_message_default().into_obj())
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_output_message_default().into_obj(),
+    )
 }
 
 /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo.default` (`deriving Inhabited`).
@@ -2586,14 +2589,23 @@ pub fn inst_inhabited_partial_handler_info_default()
 /// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo`.
 pub fn inst_inhabited_partial_handler_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_partial_handler_info_default().into_obj())
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_partial_handler_info_default().into_obj(),
+    )
 }
 
 /// `Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default` (`deriving Inhabited`).
 pub fn inst_inhabited_report_snapshots_state_default()
 -> lean_types::lean::server::file_worker::ReportSnapshotsState {
-    use lean_types::lean::server::file_worker::{ReportSnapshotsState, ReportSnapshotsStateApi as _};
-    ReportSnapshotsState::mk(false, lean_obj::LArray::new(), lean_obj::LArray::new(), false)
+    use lean_types::lean::server::file_worker::{
+        ReportSnapshotsState, ReportSnapshotsStateApi as _,
+    };
+    ReportSnapshotsState::mk(
+        false,
+        lean_obj::LArray::new(),
+        lean_obj::LArray::new(),
+        false,
+    )
 }
 
 /// `Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics` (`deriving TypeName`: the
@@ -2602,6 +2614,12 @@ pub fn inst_type_name_memorized_interactive_diagnostics() -> lean_types::init::d
     lean_types::lean::server::file_worker::MemorizedInteractiveDiagnostics,
 > {
     lean_types::init::dynamic::TypeName::from_obj(
-        crate::support::name(&["Lean", "Server", "FileWorker", "MemorizedInteractiveDiagnostics"]).into_obj(),
+        crate::support::name(&[
+            "Lean",
+            "Server",
+            "FileWorker",
+            "MemorizedInteractiveDiagnostics",
+        ])
+        .into_obj(),
     )
 }

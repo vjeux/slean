@@ -356,7 +356,9 @@ pub fn inst_inhabited_document_meta_default() -> lean_types::lean::server::utils
         lean_obj::LString::new(""),
         lean_types::init::prelude::Name::anonymous(),
         lean_obj::Nat::small(0),
-        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT.get().clone(),
+        lean_calls::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
         lean_types::lean::data::lsp::extra::DependencyBuildMode::from_repr(0),
     )
 }
@@ -364,5 +366,7 @@ pub fn inst_inhabited_document_meta_default() -> lean_types::lean::server::utils
 /// `Lean.Server.instInhabitedDocumentMeta`.
 pub fn inst_inhabited_document_meta()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> {
-    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(inst_inhabited_document_meta_default()))
+    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(
+        inst_inhabited_document_meta_default(),
+    ))
 }

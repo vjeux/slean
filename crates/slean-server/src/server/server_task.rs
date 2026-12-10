@@ -280,23 +280,43 @@ pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
     use lean_types::prelude::*;
     let node = |kind: &[&str], args: Vec<Syntax>| {
-        Syntax::node(SourceInfo::none(), crate::support::name(kind), lean_obj::LArray::from_vec(args))
+        Syntax::node(
+            SourceInfo::none(),
+            crate::support::name(kind),
+            lean_obj::LArray::from_vec(args),
+        )
     };
-    let atom = |s: &str| Syntax::from_obj(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(s)).into_obj());
+    let atom = |s: &str| {
+        Syntax::from_obj(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(s)).into_obj())
+    };
     let ident = Syntax::ident(
         SourceInfo::none(),
-        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new("Nat.zero_lt_succ")),
+        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(
+            "Nat.zero_lt_succ",
+        )),
         crate::support::name(&["Nat", "zero_lt_succ"]),
         lean_types::List::nil(),
     );
     let app = node(
         &["Lean", "Parser", "Term", "app"],
-        vec![ident, node(&["null"], vec![node(&["Lean", "Parser", "Term", "hole"], vec![atom("_")])])],
+        vec![
+            ident,
+            node(
+                &["null"],
+                vec![node(&["Lean", "Parser", "Term", "hole"], vec![atom("_")])],
+            ),
+        ],
     );
-    let exact = node(&["Lean", "Parser", "Tactic", "exact"], vec![atom("exact"), app]);
+    let exact = node(
+        &["Lean", "Parser", "Tactic", "exact"],
+        vec![atom("exact"), app],
+    );
     node(
         &["Lean", "Parser", "Tactic", "tacticSeq"],
-        vec![node(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"], vec![node(&["null"], vec![exact])])],
+        vec![node(
+            &["Lean", "Parser", "Tactic", "tacticSeq1Indented"],
+            vec![node(&["null"], vec![exact])],
+        )],
     )
 }
 
@@ -332,7 +352,9 @@ pub fn as_server_task_red_arg(t: &Obj) -> Obj {
 // The module's instances (spec 002 FR16: closed terms built once per process).
 
 /// `Lean.Server.instInhabitedServerTask.default`: `⟨Task.pure default⟩`.
-pub fn inst_inhabited_server_task_default(inst: lean_types::init::prelude::Inhabited<Obj>) -> ServerTask<Obj> {
+pub fn inst_inhabited_server_task_default(
+    inst: lean_types::init::prelude::Inhabited<Obj>,
+) -> ServerTask<Obj> {
     // `Inhabited` has one field: the instance is the default value.
     pure(inst.into_obj())
 }
@@ -341,7 +363,9 @@ pub fn inst_inhabited_server_task_default(inst: lean_types::init::prelude::Inhab
 pub fn inst_inhabited_server_task(
     inst: lean_types::init::prelude::Inhabited<Obj>,
 ) -> lean_types::init::prelude::Inhabited<ServerTask<Obj>> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_server_task_default(inst).into_obj())
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_server_task_default(inst).into_obj(),
+    )
 }
 
 /// `Lean.Server.instCoeTaskServerTask`: `⟨fun t => ⟨t⟩⟩` (a one-field structure: the task itself).
@@ -359,7 +383,8 @@ pub fn inst_inhabited_server_task_red_arg(inst: Obj) -> Obj {
 
 /// `Lean.Server.instInhabitedServerTask.default._redArg`.
 pub fn inst_inhabited_server_task_default_red_arg(inst: Obj) -> Obj {
-    inst_inhabited_server_task_default(lean_types::init::prelude::Inhabited::from_obj(inst)).into_obj()
+    inst_inhabited_server_task_default(lean_types::init::prelude::Inhabited::from_obj(inst))
+        .into_obj()
 }
 
 /// `Lean.Server.instCoeTaskServerTask._redArg`.

@@ -68,18 +68,23 @@ lean_obj::import! {
 /// `Lean.Server.instCoeCodeActionLazyCodeAction`: `⟨fun c => { eager := c }⟩`.
 pub fn inst_coe_code_action_lazy_code_action()
 -> lean_types::init::coe::Coe<lean_types::lean::server::code_actions::basic::LazyCodeAction> {
-    lean_types::init::coe::Coe::from_obj(inst_coe_code_action_lazy_code_action_lam_0_pap().into_obj())
+    lean_types::init::coe::Coe::from_obj(
+        inst_coe_code_action_lazy_code_action_lam_0_pap().into_obj(),
+    )
 }
 
 /// `Lean.Server.instFileSourceCodeAction`: `CodeAction.getFileSource!`.
 pub fn inst_file_source_code_action() -> lean_types::lean::server::file_source::FileSource<
     lean_types::lean::data::lsp::code_actions::CodeAction,
 > {
-    lean_types::lean::server::file_source::FileSource::from_obj(code_action_get_file_source_bang_pap().into_obj())
+    lean_types::lean::server::file_source::FileSource::from_obj(
+        code_action_get_file_source_bang_pap().into_obj(),
+    )
 }
 
 /// `Lean.Server.instFromJsonCodeActionResolveData` (`deriving FromJson`).
-pub fn inst_from_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
+pub fn inst_from_json_code_action_resolve_data()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
     lean_types::lean::server::code_actions::basic::CodeActionResolveData,
 > {
     lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
@@ -88,7 +93,8 @@ pub fn inst_from_json_code_action_resolve_data() -> lean_types::lean::data::json
 }
 
 /// `Lean.Server.instToJsonCodeActionResolveData` (`deriving ToJson`).
-pub fn inst_to_json_code_action_resolve_data() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
+pub fn inst_to_json_code_action_resolve_data()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
     lean_types::lean::server::code_actions::basic::CodeActionResolveData,
 > {
     lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
@@ -97,6 +103,9 @@ pub fn inst_to_json_code_action_resolve_data() -> lean_types::lean::data::json::
 }
 
 /// `Lean.Server.instInhabitedCodeActionProvider`: a provider returning no actions.
-pub fn inst_inhabited_code_action_provider() -> lean_types::init::prelude::Inhabited<lean_obj::closure::Closure> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_code_action_provider_lam_0_pap().into_obj())
+pub fn inst_inhabited_code_action_provider()
+-> lean_types::init::prelude::Inhabited<lean_obj::closure::Closure> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_code_action_provider_lam_0_pap().into_obj(),
+    )
 }

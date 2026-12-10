@@ -422,25 +422,31 @@ pub fn inst_append_interactive_goals()
 }
 
 /// `Lean.Widget.instEmptyCollectionInteractiveGoals`: `⟨#[]⟩`.
-pub fn inst_empty_collection_interactive_goals()
--> lean_types::init::core::EmptyCollection<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
-    lean_types::init::core::EmptyCollection::from_obj(lean_obj::LArray::<lean_obj::Obj>::new().into_obj())
+pub fn inst_empty_collection_interactive_goals() -> lean_types::init::core::EmptyCollection<
+    lean_types::lean::widget::interactive_goal::InteractiveGoals,
+> {
+    lean_types::init::core::EmptyCollection::from_obj(
+        lean_obj::LArray::<lean_obj::Obj>::new().into_obj(),
+    )
 }
 
 /// `Lean.Widget.instRpcEncodableInteractiveGoal` (`deriving RpcEncodable`).
-pub fn inst_rpc_encodable_interactive_goal()
--> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_goal::InteractiveGoal> {
+pub fn inst_rpc_encodable_interactive_goal() -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::widget::interactive_goal::InteractiveGoal,
+> {
     crate::support::rpc_encodable(interactive_goal_enc_pap(), interactive_goal_dec_pap())
 }
 
 /// `Lean.Widget.instRpcEncodableInteractiveGoals` (`deriving RpcEncodable`).
-pub fn inst_rpc_encodable_interactive_goals()
--> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
+pub fn inst_rpc_encodable_interactive_goals() -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::widget::interactive_goal::InteractiveGoals,
+> {
     crate::support::rpc_encodable(interactive_goals_enc_pap(), interactive_goals_dec_pap())
 }
 
 /// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle` (`deriving RpcEncodable`).
-pub fn inst_rpc_encodable_interactive_hypothesis_bundle() -> lean_types::lean::server::rpc::basic::RpcEncodable<
+pub fn inst_rpc_encodable_interactive_hypothesis_bundle()
+-> lean_types::lean::server::rpc::basic::RpcEncodable<
     lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle,
 > {
     crate::support::rpc_encodable(hypothesis_bundle_enc_pap(), hypothesis_bundle_dec_pap())
@@ -448,14 +454,18 @@ pub fn inst_rpc_encodable_interactive_hypothesis_bundle() -> lean_types::lean::s
 
 /// `Lean.Widget.instRpcEncodableInteractiveTermGoal` (`deriving RpcEncodable`).
 pub fn inst_rpc_encodable_interactive_term_goal()
--> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_goal::InteractiveTermGoal> {
+-> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::widget::interactive_goal::InteractiveTermGoal,
+> {
     crate::support::rpc_encodable(term_goal_enc_pap(), term_goal_dec_pap())
 }
 
 /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default` (`deriving Inhabited`).
 pub fn inst_inhabited_interactive_hypothesis_bundle_default()
 -> lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle {
-    use lean_types::lean::widget::interactive_goal::{InteractiveHypothesisBundle, InteractiveHypothesisBundleApi as _};
+    use lean_types::lean::widget::interactive_goal::{
+        InteractiveHypothesisBundle, InteractiveHypothesisBundleApi as _,
+    };
     use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi as _};
     InteractiveHypothesisBundle::mk(
         lean_obj::LArray::new(),
@@ -470,7 +480,10 @@ pub fn inst_inhabited_interactive_hypothesis_bundle_default()
 }
 
 /// `Lean.Widget.instInhabitedInteractiveHypothesisBundle`.
-pub fn inst_inhabited_interactive_hypothesis_bundle()
--> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_interactive_hypothesis_bundle_default().into_obj())
+pub fn inst_inhabited_interactive_hypothesis_bundle() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle,
+> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_interactive_hypothesis_bundle_default().into_obj(),
+    )
 }

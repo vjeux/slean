@@ -503,11 +503,14 @@ pub fn inst_hashable_rpc_ref() -> lean_types::init::prelude::Hashable<lean_types
 /// `Lean.Lsp.instToStringRpcRef`: `toString r.p`.
 pub fn inst_to_string_rpc_ref()
 -> lean_types::init::data::to_string::basic::ToString<lean_types::Boxed<usize>> {
-    lean_types::init::data::to_string::basic::ToString::from_obj(inst_to_string_rpc_ref_lam_0_pap().into_obj())
+    lean_types::init::data::to_string::basic::ToString::from_obj(
+        inst_to_string_rpc_ref_lam_0_pap().into_obj(),
+    )
 }
 
 /// `Lean.Lsp.instFromJsonRpcWireFormat` (`deriving FromJson`).
-pub fn inst_from_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
+pub fn inst_from_json_rpc_wire_format()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
     lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
 > {
     lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
@@ -535,21 +538,30 @@ pub fn inst_inhabited_with_rpc_ref_default(
     inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
 ) -> lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj> {
     use lean_types::lean::server::rpc::basic::{WithRpcRef, WithRpcRefApi as _};
-    WithRpcRef::mk(lean_obj::Value::into_obj(inst), inst_inhabited_rpc_ref_default())
+    WithRpcRef::mk(
+        lean_obj::Value::into_obj(inst),
+        inst_inhabited_rpc_ref_default(),
+    )
 }
 
 /// `Lean.Server.instInhabitedWithRpcRef`.
 pub fn inst_inhabited_with_rpc_ref(
     inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
-) -> lean_types::init::prelude::Inhabited<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_with_rpc_ref_default(inst).into_obj())
+) -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>,
+> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_with_rpc_ref_default(inst).into_obj(),
+    )
 }
 
 /// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName`: `rpcEncode`/`rpcDecode` through the
 /// object store, under the type's name.
 pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
     inst: lean_types::init::dynamic::TypeName<lean_obj::Obj>,
-) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>> {
+) -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>,
+> {
     let inst = lean_obj::Value::into_obj(inst);
     crate::support::rpc_encodable(
         with_rpc_ref_rpc_encode_pap(lean_obj::Obj::boxed(0), inst.clone()),

@@ -3588,7 +3588,9 @@ pub fn inst_inhabited_log_msg_default() -> lean_types::lean::server::watchdog::L
     use lean_types::lean::server::watchdog::{LogMsg, LogMsgApi as _};
     LogMsg::deserialized(
         lean_types::lean::data::json_rpc::MessageDirection::from_repr(0),
-        lean_calls::lean::data::json_rpc::INST_INHABITED_MESSAGE_DEFAULT.get().clone(),
+        lean_calls::lean::data::json_rpc::INST_INHABITED_MESSAGE_DEFAULT
+            .get()
+            .clone(),
     )
 }
 
@@ -3600,8 +3602,8 @@ pub fn inst_inhabited_log_msg()
 
 /// `Lean.Server.Watchdog.RequestData.empty`.
 pub fn request_data_empty() -> lean_types::lean::server::watchdog::RequestData {
-    use lean_types::lean::server::watchdog::{RequestData, RequestDataApi as _};
     use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::server::watchdog::{RequestData, RequestDataApi as _};
     RequestData::mk(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
@@ -3621,8 +3623,8 @@ pub fn inst_inhabited_request_data()
 
 /// `Lean.Server.Watchdog.RequestQueueMap.empty`: `⟨0, {}, {}⟩`.
 pub fn request_queue_map_empty() -> lean_types::lean::server::watchdog::RequestQueueMap {
-    use lean_types::lean::server::watchdog::{RequestQueueMap, RequestQueueMapApi as _};
     use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::server::watchdog::{RequestQueueMap, RequestQueueMapApi as _};
     RequestQueueMap::mk(
         Nat::small(0),
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
@@ -3645,11 +3647,14 @@ pub fn inst_inhabited_request_queue_map_default()
 /// `Lean.Server.Watchdog.instInhabitedRequestQueueMap`.
 pub fn inst_inhabited_request_queue_map()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_request_queue_map_default().into_obj())
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_request_queue_map_default().into_obj(),
+    )
 }
 
 /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData` (`deriving ToJson`).
-pub fn inst_to_json_call_hierarchy_item_data() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
+pub fn inst_to_json_call_hierarchy_item_data()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
     lean_types::lean::server::watchdog::CallHierarchyItemData,
 > {
     lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
@@ -3658,7 +3663,8 @@ pub fn inst_to_json_call_hierarchy_item_data() -> lean_types::lean::data::json::
 }
 
 /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData` (`deriving FromJson`).
-pub fn inst_from_json_call_hierarchy_item_data() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
+pub fn inst_from_json_call_hierarchy_item_data()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
     lean_types::lean::server::watchdog::CallHierarchyItemData,
 > {
     lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
@@ -3668,13 +3674,17 @@ pub fn inst_from_json_call_hierarchy_item_data() -> lean_types::lean::data::json
 
 /// `Lean.Server.Watchdog.mkLeanServerCapabilities`: what the server announces in its
 /// `initialize` response.
-pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilities::ServerCapabilities {
+pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilities::ServerCapabilities
+{
+    use lean_types::Boxed;
     use lean_types::lean::data::lsp::capabilities::{
         LeanServerCapabilities, LeanServerCapabilitiesApi as _, ServerCapabilities,
         ServerCapabilitiesApi as _,
     };
     use lean_types::lean::data::lsp::code_actions::{CodeActionOptions, CodeActionOptionsApi as _};
-    use lean_types::lean::data::lsp::extra::{HighlightMatchesOptions, ModuleHierarchyOptions, RpcOptions, RpcOptionsApi as _};
+    use lean_types::lean::data::lsp::extra::{
+        HighlightMatchesOptions, ModuleHierarchyOptions, RpcOptions, RpcOptionsApi as _,
+    };
     use lean_types::lean::data::lsp::language_features::{
         CompletionOptions, CompletionOptionsApi as _, InlayHintOptions, InlayHintOptionsApi as _,
         SemanticTokensLegend, SemanticTokensLegendApi as _, SemanticTokensOptions,
@@ -3683,8 +3693,8 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
     use lean_types::lean::data::lsp::text_sync::{
         TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncOptionsApi as _,
     };
-    use lean_types::Boxed;
-    let strs = |xs: &[&str]| lean_obj::LArray::from_vec(xs.iter().map(|s| LString::new(s)).collect());
+    let strs =
+        |xs: &[&str]| lean_obj::LArray::from_vec(xs.iter().map(|s| LString::new(s)).collect());
     let text_document_sync = TextDocumentSyncOptions::mk(
         true,
         TextDocumentSyncKind::Incremental,
@@ -3696,8 +3706,12 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
     let completion = CompletionOptions::mk(LOption::some(strs(&["."])), LOption::none(), true);
     let semantic_tokens = SemanticTokensOptions::mk(
         SemanticTokensLegend::mk(
-            lean_calls::lean::data::lsp::language_features::SEMANTIC_TOKEN_TYPE_NAMES.get().clone(),
-            lean_calls::lean::data::lsp::language_features::SEMANTIC_TOKEN_MODIFIER_NAMES.get().clone(),
+            lean_calls::lean::data::lsp::language_features::SEMANTIC_TOKEN_TYPE_NAMES
+                .get()
+                .clone(),
+            lean_calls::lean::data::lsp::language_features::SEMANTIC_TOKEN_MODIFIER_NAMES
+                .get()
+                .clone(),
         ),
         true,
         true,
@@ -3708,13 +3722,16 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
         LOption::some(Boxed::new(true)),
     );
     let inlay_hint = InlayHintOptions::mk(false, LOption::some(Boxed::new(false)));
-    let signature_help = SignatureHelpOptions::mk(false, LOption::some(strs(&[" "])), LOption::none());
+    let signature_help =
+        SignatureHelpOptions::mk(false, LOption::some(strs(&[" "])), LOption::none());
     // `{}`: the empty structures, and `RpcWireFormat.v1`.
     let experimental = LeanServerCapabilities::mk(
         LOption::some(ModuleHierarchyOptions::from_obj(Obj::boxed(0))),
         LOption::some(RpcOptions::mk(
             LOption::some(HighlightMatchesOptions::from_obj(Obj::boxed(0))),
-            LOption::some(Boxed::new(lean_types::lean::server::rpc::basic::RpcWireFormat::from_repr(1))),
+            LOption::some(Boxed::new(
+                lean_types::lean::server::rpc::basic::RpcWireFormat::from_repr(1),
+            )),
         )),
     );
     ServerCapabilities::mk(

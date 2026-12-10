@@ -680,14 +680,18 @@ lean_obj::import! {
 
 /// `Lean.Server.instInhabitedRpcProcedure.default` (`deriving Inhabited`: a wrapper answering
 /// with the default).
-pub fn inst_inhabited_rpc_procedure_default() -> lean_types::lean::server::rpc::request_handling::RpcProcedure {
+pub fn inst_inhabited_rpc_procedure_default()
+-> lean_types::lean::server::rpc::request_handling::RpcProcedure {
     lean_types::lean::server::rpc::request_handling::RpcProcedure::from_obj(
         inst_inhabited_rpc_procedure_default_lam_0_pap().into_obj(),
     )
 }
 
 /// `Lean.Server.instInhabitedRpcProcedure`.
-pub fn inst_inhabited_rpc_procedure()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::rpc::request_handling::RpcProcedure> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_rpc_procedure_default().into_obj())
+pub fn inst_inhabited_rpc_procedure() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::rpc::request_handling::RpcProcedure,
+> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        inst_inhabited_rpc_procedure_default().into_obj(),
+    )
 }
