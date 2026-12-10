@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e8b9aaaf709854ec
+//! ports.txt fingerprint: 2d487deed1296016
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -2423,9 +2423,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Omega_mkEvalRflProof___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.mkEvalRflProof._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_Omega_bitvec__to__nat, l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig];
+    globals [l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited, l_Lean_Elab_Tactic_Omega_MetaProblem_trivial, l_Lean_Elab_Tactic_Omega_bitvec__to__nat, l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig];
     scalar_globals [];
-    init_steps runtime [constant l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig", constant l_Lean_Elab_Tactic_Omega_MetaProblem_trivial "Lean.Elab.Tactic.Omega.MetaProblem.trivial", constant l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited "Lean.Elab.Tactic.Omega.MetaProblem.instInhabited", init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega__1, init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega_declRange__3, init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Frontend_4145254065____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Omega_bitvec__to__nat] meta [];
     port "Lean.Elab.Tactic.Omega.succ?" = crate::elab::tactic::omega::frontend::exports::succ_q {
         fn l_Lean_Elab_Tactic_Omega_succ_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
     }
@@ -2502,8 +2501,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Omega_evalOmega(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Omega_evalOmega___boxed;
     }
-    global l_Lean_Elab_Tactic_Omega_MetaProblem_trivial = crate::elab::tactic::omega::frontend::meta_problem_trivial;
-    global l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited = crate::elab::tactic::omega::frontend::meta_problem_inst_inhabited;
 }
 
 lean_obj::export! {
@@ -5058,6 +5055,12 @@ lean_obj::export! {
         fn l_Lean_MVarId_isSubsingleton(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_isSubsingleton___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_omega_frontend_pending;
+    global l_Lean_Elab_Tactic_Omega_MetaProblem_trivial = crate::elab::tactic::omega::frontend::meta_problem_trivial;
+    global l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited = crate::elab::tactic::omega::frontend::meta_problem_inst_inhabited;
 }
 
 lean_obj::export! {
