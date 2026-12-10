@@ -168,6 +168,11 @@ impl<'a> JobM<'a> {
         self.trace = t;
     }
 
+    /// The current package (`getCurrPackage?`).
+    pub(crate) fn pkg_q(&self) -> LOption<Obj> {
+        self.pkg.clone()
+    }
+
     /// The job's trace.
     pub(crate) fn trace(&self) -> &Obj {
         &self.trace

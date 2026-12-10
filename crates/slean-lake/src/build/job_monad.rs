@@ -1178,7 +1178,7 @@ pub fn mk_link_order(
 }
 
 /// `mkLinkArgs objs libs linkDeps` within a running `JobM` port.
-fn mk_link_args_in(
+pub(crate) fn mk_link_args_in(
     m: &mut JobM<'_>,
     objs: &LArray<lean_types::init::system::file_path::FilePath>,
     libs: &LArray<Obj>,
