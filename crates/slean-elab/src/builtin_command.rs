@@ -2566,3 +2566,218 @@ fn check_inst_binder(m: &mut CommandM<'_>, new_binder: Syntax) -> CommandResult<
     })
     .map(drop)
 }
+
+static OMIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "omit"]));
+
+/// An `omit` target: a variable's user name, or an instance type to match.
+enum OmitTarget {
+    Name(Name),
+    Type(lean_types::lean::expr::Expr),
+}
+
+/// `runTermElabM fun vars => f vars` in `CommandElabM`, `f` given the section variables.
+fn run_term_elab_m_vars(
+    m: &mut CommandM<'_>,
+    f: impl Fn(
+        &mut lean_types::monad::TermM<'_>,
+        lean_obj::LArray<lean_types::lean::expr::Expr>,
+    ) -> CommandResult<Obj>
+    + 'static,
+) -> CommandResult<Obj> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, args| {
+            let vars = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(
+                args.into_iter().next().expect("the section variables"),
+            );
+            f(m, vars).map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
+}
+
+/// `elabOmit stx`: `omit $omits*` — each omit (an identifier, `[x : _]` or an instance type
+/// `[ty]`) matched against the section variables, which leave the scope's included variables.
+pub fn elab_omit(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Value as _};
+    use lean_types::lean::elab::command::scope::Scope;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), OMIT.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let omits: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&stx, 1))
+        .iter()
+        .cloned()
+        .collect();
+    let omitted = run_term_elab_m_vars(m, move |t, vars| {
+        omitted_vars(t, &omits, &vars).map(|v| LArray::from_vec(v).into_obj())
+    })?;
+    let omitted = LArray::<Name>::from_obj(omitted);
+    let f = Closure::from_fn(1, move |mut args| {
+        let s = Scope::from_obj(args.pop().expect("the scope"));
+        let mut all: Vec<Name> = s.omitted_vars().iter().cloned().collect();
+        all.extend(omitted.iter().cloned());
+        let included: Vec<Name> = s
+            .included_vars()
+            .iter()
+            .filter(|v| {
+                !omitted
+                    .iter()
+                    .any(|o| lean_containers::name::quick_cmp(o, v) == std::cmp::Ordering::Equal)
+            })
+            .cloned()
+            .collect();
+        s.with_omitted_vars(lean_types::List::from_vec(all))
+            .with_included_vars(lean_types::List::from_vec(included))
+            .into_obj()
+    });
+    crate::command::modify_scope(m, f.into_obj())?;
+    Ok(())
+}
+
+/// `elabOmit`'s term part: the unique names of the section variables the omits match, each omit
+/// required to match one.
+fn omitted_vars(
+    t: &mut lean_types::monad::TermM<'_>,
+    omits: &[Syntax],
+    vars: &lean_obj::LArray<lean_types::lean::expr::Expr>,
+) -> CommandResult<Vec<Name>> {
+    use lean_obj::Value as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use slean_meta::basic::{LocalDeclExt as _, MetaOps as _};
+    let name_eq =
+        |a: &Name, b: &Name| lean_containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal;
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(t, false)?;
+    // The messages of re-elaborating the section variables were already logged by `variable`.
+    lean_calls::lean::core_m::reset_message_log(t.inner_mut().inner_mut())?;
+    // Resolve each omit to a variable user name or a type pattern.
+    let mut elaborated: Vec<OmitTarget> = Vec::with_capacity(omits.len());
+    for o in omits {
+        if lean_calls::init::prelude::is_of_kind(o.clone(), IDENT_KIND.get()) {
+            elaborated.push(OmitTarget::Name(lean_calls::init::prelude::get_id(o)));
+        } else if lean_calls::init::prelude::is_of_kind(o.clone(), INST_BINDER.get()) {
+            let a = arg(o, 1);
+            if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(2)) {
+                elaborated.push(OmitTarget::Name(lean_calls::init::prelude::get_id(&arg(
+                    &a, 0,
+                ))));
+            } else if lean_calls::init::prelude::matches_null(a, &Nat::from_u64(0)) {
+                let ty = arg(o, 2);
+                let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                    0,
+                    move |t, _| {
+                        crate::synthetic_m_vars::elab_term_and_synthesize(
+                            t,
+                            ty.clone(),
+                            LOption::none(),
+                        )
+                        .map(|e| e.into_obj())
+                        .map_err(|e| e.into_obj())
+                    },
+                );
+                let e = crate::term::term_elab_m::without_err_to_sorry_imp(t, k.into_obj())?;
+                elaborated.push(OmitTarget::Type(lean_types::lean::expr::Expr::from_obj(e)));
+            } else {
+                return Err(crate::exception::unsupported_syntax_exception());
+            }
+        } else {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+    }
+    // Check that each omit is actually used in the end.
+    let mut omits_used = vec![false; omits.len()];
+    let mut omitted: Vec<Name> = Vec::new();
+    let mut rev_section_fvars: std::collections::HashMap<
+        u64,
+        Vec<(lean_types::lean::expr::FVarId, Name)>,
+    > = std::collections::HashMap::new();
+    let fvar_key = |id: &lean_types::lean::expr::FVarId| {
+        use lean_types::lean::expr::FVarIdApi as _;
+        lean_calls::lean::data::name::hash_ex(id.name().clone())
+    };
+    let section_fvars = t.ctx().section_f_vars().clone();
+    lean_containers::tree_map::raw::foldl(&section_fvars, (), |(), uid, var| {
+        let uid = Name::cast_ref(uid).clone();
+        let id = lean_calls::lean::expr::fvar_id_bang(lean_types::lean::expr::Expr::cast_ref(var));
+        let bucket = rev_section_fvars.entry(fvar_key(&id)).or_default();
+        bucket.retain(|(k, _)| !fvar_eq(k, &id));
+        bucket.push((id, uid));
+    });
+    for var in vars.iter() {
+        let id = lean_calls::lean::expr::fvar_id_bang(var);
+        let ldecl = slean_meta::meta_basic::fvar_id_get_decl(t.inner_mut(), &id)?;
+        let mut found = None;
+        for (idx, o) in elaborated.iter().enumerate() {
+            let hit = match o {
+                OmitTarget::Name(n) => {
+                    name_eq(&lean_calls::lean::local_context::user_name(&ldecl), n)
+                }
+                OmitTarget::Type(ty) => {
+                    let mctx = t.inner().mctx();
+                    let r = lean_calls::lean::meta::basic::is_def_eq(
+                        t.inner_mut(),
+                        ty.clone(),
+                        ldecl.type_().clone(),
+                    )?;
+                    t.inner_mut().set_mctx(mctx);
+                    r
+                }
+            };
+            if hit {
+                found = Some(idx);
+                break;
+            }
+        }
+        if let Some(idx) = found {
+            let uid = rev_section_fvars.get(&fvar_key(&id)).and_then(|b| {
+                b.iter()
+                    .find(|(k, _)| fvar_eq(k, &id))
+                    .map(|(_, u)| u.clone())
+            });
+            match uid {
+                Some(uid) => {
+                    omitted.push(uid);
+                    omits_used[idx] = true;
+                }
+                None => {
+                    let msg = compose(
+                        compose(
+                            lean_calls::lean::message::string_to_message_data(LString::new(
+                                "invalid 'omit', `",
+                            )),
+                            lean_calls::lean::message::of_name(
+                                lean_calls::lean::local_context::user_name(&ldecl),
+                            ),
+                        ),
+                        lean_calls::lean::message::string_to_message_data(LString::new(
+                            "` has not been declared in the current scope",
+                        )),
+                    );
+                    return crate::port_util::throw_error(t, msg);
+                }
+            }
+        }
+    }
+    for (o, used) in omits.iter().zip(omits_used.iter()) {
+        if !used {
+            let msg = compose(
+                compose(
+                    lean_calls::lean::message::string_to_message_data(LString::new("`")),
+                    lean_calls::lean::message::of_syntax(o.clone()),
+                ),
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "` did not match any variables in the current scope",
+                )),
+            );
+            return crate::port_util::throw_error(t, msg);
+        }
+    }
+    Ok(omitted)
+}
+
+/// `a == b` on free variable ids (their names).
+fn fvar_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
+    use lean_types::lean::expr::FVarIdApi as _;
+    lean_containers::name::quick_cmp(a.name(), b.name()) == std::cmp::Ordering::Equal
+}

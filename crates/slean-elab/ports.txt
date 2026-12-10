@@ -1143,3 +1143,4 @@ Lean.Elab.Command.mkDefViewOfInstance = def_view::mk_def_view_of_instance
 Lean.Elab.Command.elabDeclaration = declaration::elab_declaration
 # pending (builtin-command batch 3): Lean.Elab.Command.elabVariable = builtin_command::elab_variable
 # pending (builtin-command batch 3): _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.replaceBinderAnnotation = builtin_command::replace_binder_annotation
+# pending (builtin-command batch 3): Lean.Elab.Command.elabOmit = builtin_command::elab_omit
