@@ -828,3 +828,83 @@ pub fn wrap_async(
     );
     Ok(f.into_obj())
 }
+
+// ----- `Core.wrapAsyncAsSnapshot` (its closures paps of its exported lambdas) -----
+
+/// `wrapAsyncAsSnapshot`'s trace message (`_lam_0`, given `desc`): `fun _ => return desc`.
+pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Exception> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Ok(
+        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::from_obj(desc)))
+            .into_obj(),
+    )
+}
+
+/// `wrapAsyncAsSnapshot`'s isolated action (`_lam_2`, given `act` and the trace message): the
+/// action with its own message log, trace state and snapshot tasks, its output captured, through
+/// the original.
+pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, Exception> {
+    crate::exports::lean_corem::originals::wans_lam_2(m, act, msg, a)
+}
+
+/// `toSnapshotTree (default : SnapshotLeaf)`: the tree of a forked action that reports nothing.
+static WANS_EMPTY_TREE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_calls::lean::language::basic as lb;
+    let leaf = lean_types::lean::language::basic::SnapshotLeaf::from_obj(
+        lb::INST_INHABITED_SNAPSHOT_LEAF.get().clone().into_obj(),
+    );
+    lb::to_snapshot_tree(lb::INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF.get().clone(), leaf).into_obj()
+});
+
+/// `wrapAsyncAsSnapshot`'s closure (`_lam_3`, given the forked function, the context and `desc`;
+/// a `BaseIO` action): the fork's output, messages, traces and snapshot tasks as a snapshot tree
+/// (an empty one when there is nothing to report, the default one on an interrupt or abort).
+pub fn wans_lam_3(f: Obj, ctx: &Obj, desc: Obj, a: Obj) -> Obj {
+    use lean_types::{Prod, ProdApi};
+    // `(f a).toBaseIO`: the `EIO` action applied to its argument and the (erased) world
+    let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f).apply2(a, Obj::boxed(0));
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(p) => {
+            let p = Prod::<lean_obj::LString, lean_types::lean::core_m::State>::from_obj(p);
+            match mk_snapshot_q(
+                p.fst().clone(),
+                Context::cast_ref(ctx).clone(),
+                p.snd().clone(),
+                lean_obj::LString::from_obj(desc),
+            )
+            .get()
+            {
+                Some(t) => t.clone().into_obj(),
+                None => WANS_EMPTY_TREE.get().clone(),
+            }
+        }
+        Err(_) => lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    }
+}
+
+lean_obj::import! {
+    pap fn wans_lam_0_pap(desc: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__0___boxed" / 5;
+    pap fn wans_lam_2_pap(act: Obj, msg: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__2___boxed" / 6;
+    pap fn wans_lam_3_pap(f: Obj, ctx: Obj, desc: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__3___boxed" / 5;
+}
+
+/// `Core.wrapAsyncAsSnapshot act cancelTk? desc`: `wrapAsync` of the isolated action, its result
+/// reported as a snapshot tree.
+pub fn wrap_async_as_snapshot(
+    m: &mut CoreM<'_>,
+    act: Obj,
+    cancel_tk: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+    desc: lean_obj::LString,
+) -> Result<Obj, Exception> {
+    let msg = wans_lam_0_pap(desc.clone().into_obj()).into_obj();
+    let iso = wans_lam_2_pap(act, msg).into_obj();
+    let f = wrap_async(m, iso, cancel_tk)?;
+    let ctx = m.ctx().clone();
+    Ok(wans_lam_3_pap(f, ctx.into_obj(), desc.into_obj()).into_obj())
+}
