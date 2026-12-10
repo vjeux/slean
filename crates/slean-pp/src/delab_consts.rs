@@ -87,3 +87,97 @@ pub mod lam_entries {
         Ok(r.fst().clone())
     }
 }
+
+// `Syntax.MonadTraverser FormatterM` / `ParenthesizerM` (`src/Lean/PrettyPrinter/Formatter.lean`,
+// `Parenthesizer.lean`): `get`/`set`/`modifyGet` on the state's `stxTrav` (the instance is its
+// `MonadState Traverser` field), native closures of their ported lambdas.
+lean_obj::import! {
+    pap fn fmt_trav_get_lam() -> Closure =
+        "l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__0___boxed" / 5;
+    pap fn fmt_trav_set_lam() -> Closure =
+        "l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__1___boxed" / 6;
+    pap fn fmt_trav_modify_get_lam() -> Closure =
+        "l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__2___boxed" / 7;
+    pap fn par_trav_get_lam() -> Closure =
+        "l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__0___boxed" / 5;
+    pap fn par_trav_set_lam() -> Closure =
+        "l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__1___boxed" / 6;
+    pap fn par_trav_modify_get_lam() -> Closure =
+        "l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed" / 7;
+}
+
+fn monad_state(get: Closure, set: Closure, modify_get: Closure) -> Obj {
+    use lean_types::init::prelude::{MonadStateOf, MonadStateOfApi};
+    MonadStateOf::<Obj>::mk(get.into_obj(), set.into_obj(), modify_get.into_obj()).into_obj()
+}
+
+/// `Formatter.instMonadTraverserFormatterM`.
+pub fn inst_monad_traverser_formatter() -> Obj {
+    monad_state(
+        fmt_trav_get_lam(),
+        fmt_trav_set_lam(),
+        fmt_trav_modify_get_lam(),
+    )
+}
+/// `Parenthesizer.instMonadTraverserParenthesizerM`.
+pub fn inst_monad_traverser_parenthesizer() -> Obj {
+    monad_state(
+        par_trav_get_lam(),
+        par_trav_set_lam(),
+        par_trav_modify_get_lam(),
+    )
+}
+
+/// The traverser instances' ported lambdas.
+pub mod trav_entries {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+    use lean_types::lean::exception::Exception;
+    use lean_types::lean::syntax::Traverser;
+    use lean_types::monad::{FormatterM, ParenthesizerM};
+    use lean_types::{Prod, ProdApi as _};
+
+    /// `get := State.stxTrav <$> get` (formatter).
+    pub fn fmt_get(m: &mut FormatterM<'_>) -> Result<Obj, Exception> {
+        use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
+        Ok(m.with_state(|s| s.stx_trav().clone().into_obj()))
+    }
+    /// `set t := modify fun st => { st with stxTrav := t }` (formatter).
+    pub fn fmt_set(m: &mut FormatterM<'_>, t: Obj) -> Result<Obj, Exception> {
+        use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
+        m.state()
+            .update(|s| s.with_stx_trav(Traverser::from_obj(t)));
+        Ok(Obj::boxed(0))
+    }
+    /// `modifyGet f := modifyGet fun st => let (a, t) := f st.stxTrav; (a, { st with stxTrav := t })`
+    /// (formatter).
+    pub fn fmt_modify_get(m: &mut FormatterM<'_>, f: Obj) -> Result<Obj, Exception> {
+        use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
+        let t = m.with_state(|s| s.stx_trav().clone());
+        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).apply1(t.into_obj()));
+        m.state()
+            .update(|s| s.with_stx_trav(Traverser::from_obj(r.snd().clone())));
+        Ok(r.fst().clone())
+    }
+    /// `get` (parenthesizer).
+    pub fn par_get(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> {
+        use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
+        Ok(m.with_state(|s| s.stx_trav().clone().into_obj()))
+    }
+    /// `set t` (parenthesizer).
+    pub fn par_set(m: &mut ParenthesizerM<'_>, t: Obj) -> Result<Obj, Exception> {
+        use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
+        m.state()
+            .update(|s| s.with_stx_trav(Traverser::from_obj(t)));
+        Ok(Obj::boxed(0))
+    }
+    /// `modifyGet f` (parenthesizer).
+    pub fn par_modify_get(m: &mut ParenthesizerM<'_>, f: Obj) -> Result<Obj, Exception> {
+        use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
+        let t = m.with_state(|s| s.stx_trav().clone());
+        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).apply1(t.into_obj()));
+        m.state()
+            .update(|s| s.with_stx_trav(Traverser::from_obj(r.snd().clone())));
+        Ok(r.fst().clone())
+    }
+}
