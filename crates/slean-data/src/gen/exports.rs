@@ -5146,6 +5146,42 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_importingflag = "Lean.ImportingFlag";
+    initializers runtime_initialize_Lean_ImportingFlag, meta_initialize_Lean_ImportingFlag, initialize_Lean_ImportingFlag;
+    imports [
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+    ];
+    phases runtime [runtime_initialize_Init_System_IO] meta [];
+    forward [
+        l_Lean_enableInitializersExecution___boxed(O) -> O; // Lean.enableInitializersExecution (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_ImportingFlag_0__Lean_importingRef, l___private_Lean_ImportingFlag_0__Lean_runInitializersRef];
+    scalar_globals [];
+    port "Lean.enableInitializersExecution" = crate::util::importing_flag::enable_initializers_execution {
+        fn lean_enable_initializer_execution(x0: void) -> ();
+        boxed lean_enable_initializer_execution___boxed;
+    }
+    port "Lean.isInitializerExecutionEnabled" = crate::util::importing_flag::is_initializer_execution_enabled {
+        fn l_Lean_isInitializerExecutionEnabled(x0: void) -> bool;
+        boxed l_Lean_isInitializerExecutionEnabled___boxed;
+    }
+    port "Lean.initializing" = crate::util::importing_flag::initializing {
+        fn l_Lean_initializing(x0: void) -> bool;
+        boxed l_Lean_initializing___boxed;
+    }
+    port "Lean.withImporting" = crate::util::importing_flag::with_importing {
+        fn l_Lean_withImporting(x0: _ O, x1: lean_obj::Obj, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_withImporting___boxed;
+        red_arg l_Lean_withImporting___redArg(x1, void) boxed l_Lean_withImporting___redArg___boxed;
+    }
+    port "_private.Lean.ImportingFlag.0.Lean.setInitializing" = crate::util::importing_flag::set_initializing {
+        fn lean_set_initializing(x0: bool, x1: void) -> ();
+        boxed lean_set_initializing___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_level = "Lean.Level";
     initializers runtime_initialize_Lean_Level, meta_initialize_Lean_Level, initialize_Lean_Level;
     imports [
@@ -7634,5 +7670,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_capabilities, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_expr, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_server_completion_completionutils, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
+    entry_points [lean_data_array, lean_data_assoclist, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_capabilities, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_utf16, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_expr, lean_importingflag, lean_level, lean_localcontext, lean_message, lean_metavarcontext, lean_server_completion_completionutils, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders];
 }

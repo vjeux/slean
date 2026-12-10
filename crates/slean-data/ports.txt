@@ -1216,3 +1216,8 @@ _private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUns
 # pending (batch 18, off until its landing gate): Lean.Diff.lcs = util::diff::lcs
 # pending (batch 18, off until its landing gate): Lean.Diff.diff = util::diff::diff
 # pending (batch 18, off until its landing gate): Lean.Diff.linesToString = util::diff::lines_to_string
+Lean.enableInitializersExecution = util::importing_flag::enable_initializers_execution
+Lean.isInitializerExecutionEnabled = util::importing_flag::is_initializer_execution_enabled
+Lean.initializing = util::importing_flag::initializing
+Lean.withImporting = util::importing_flag::with_importing
+_private.Lean.ImportingFlag.0.Lean.setInitializing = util::importing_flag::set_initializing
