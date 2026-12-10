@@ -469,7 +469,33 @@ fn take_lock(dir: &Path, remote: &str, auth: &[String]) -> Result<String, String
             unix_now(),
         );
     }
-    acquire(dir, remote, auth, MERGER_LOCK_HOLDER, 45 * 60)
+    // Every second: lock pushers poll every 10 s, so a merger waiting behind them takes the lock
+    // as soon as it is released.
+    let start = unix_now();
+    let mut last = String::new();
+    loop {
+        match crate::push::try_acquire(
+            dir,
+            remote,
+            auth,
+            MERGER_LOCK_HOLDER,
+            crate::push::LOCK_LEASE_SECS,
+            unix_now(),
+        ) {
+            Ok(Ok(commit)) => return Ok(commit),
+            Ok(Err((who, _))) => {
+                if who != last {
+                    eprintln!("merge-queue: waiting for the push lock ({who})");
+                    last = who;
+                }
+            }
+            Err(e) => eprintln!("merge-queue: reading the push lock failed: {e}"),
+        }
+        if unix_now().saturating_sub(start) > 45 * 60 {
+            return Err("merge-queue: the push lock stayed held for 45 minutes".into());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
