@@ -357,10 +357,7 @@ fn generate(src: &Path) -> Result<String, String> {
     for (label, prefix) in [
         ("Lean's implementation (`src/Lean`)", "Lean"),
         ("Lake (`src/lake`)", "lake/"),
-        (
-            "LeanExport (stays Lean: replaced by slean-export)",
-            "LeanExport",
-        ),
+        ("LeanExport", "LeanExport"),
         ("Init (stays Lean)", "Init"),
         ("Std (stays Lean)", "Std"),
     ] {
@@ -692,9 +689,8 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Meta.Tactic.BVDecide", "tactics"),
     ("Lean.Elab.Tactic.BVDecide", "tactics"),
     ("Lean.Cadical", "kernel perf"),
-    // LeanExport stays Lean: slean-export replaces it (slean has its own exporter, `slean export`),
-    // and the toolchain's `leanexport` driver is not part of slean (coordinator, Dec 9).
-    ("LeanExport", "stays Lean"),
+    // LeanExport is ported like the rest of Lean (vjeux, Dec 7: the whole implementation in Rust); kernel perf owns slean's exporter.
+    ("LeanExport", "kernel perf"),
     ("Lean.Meta.Tactic.Simp", "elaborator core"),
     ("Lean.Meta.Tactic.FunInd", "tactic-meta"),
     ("Lean.Meta.Tactic.TryThis", "tactic-meta"),
