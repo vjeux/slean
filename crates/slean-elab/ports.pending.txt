@@ -1,2 +1,8 @@
 # Pending port entries (switched off until the next batch's gate)
 Lean.Elab.ConfigEval.makeStringMatcher = config_eval::util::entries::make_string_matcher
+_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.getIndType = config_eval::derive_helpers::entries::get_ind_type
+_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.useCtor = config_eval::derive_helpers::entries::use_ctor
+_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.extraDeps = config_eval::derive_helpers::entries::extra_deps
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.getIndType = config_eval::derive_helpers::entries::get_ind_type
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.useCtor = config_eval::derive_helpers::entries::use_ctor
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.extraDeps = config_eval::derive_helpers::entries::extra_deps
