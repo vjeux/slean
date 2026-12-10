@@ -207,13 +207,12 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let args = elab_d_simp_args(t, &args_stx)?;
         let cache_key = DSimpCacheKey::mk(variant_name.clone(), args.clone());
         let cache = crate::runtime::get(t).cache().clone();
-        let dsimp_state = match lean_calls::lean::elab::tactic::grind::d_simp::dsimp_cache_get_q(
-            cache.dsimp_state().as_obj(),
-            cache_key.as_obj(),
-        )
-        .get()
-        {
-            Some(s) => DState::from_obj(s.clone()),
+        let cached = {
+            use lean_containers::HashMapExt;
+            cache.dsimp_state().get(&cache_key).cloned()
+        };
+        let dsimp_state = match cached {
+            Some(s) => s,
             None => {
                 use lean_containers::PersistentHashMapExt;
                 let phm = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
@@ -253,12 +252,9 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let key = cache_key.clone();
         crate::runtime::modify(t, move |s| {
             let c = s.cache().clone();
-            let m = lean_calls::lean::elab::tactic::grind::d_simp::dsimp_cache_insert(
-                c.dsimp_state().clone().into_obj(),
-                key.into_obj(),
-                dsimp_state.into_obj(),
-            );
-            s.with_cache(c.with_dsimp_state(Value::from_obj(m)))
+            use lean_containers::HashMapExt;
+            let m = c.dsimp_state().clone().insert(key, dsimp_state);
+            s.with_cache(c.with_dsimp_state(m))
         });
         match result.view() {
             ResultView::Rfl { .. } => throw_error(t, m!("`Sym.dsimp` made no progress")),

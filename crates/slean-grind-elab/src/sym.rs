@@ -666,13 +666,12 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let (extras, thms) = (r.fst().clone(), r.snd().clone());
         let cache_key = SimpCacheKey::mk(variant_name.clone(), extras);
         let cache = get(t).cache().clone();
-        let simp_state = match lean_calls::lean::elab::tactic::grind::sym::simp_cache_get_q(
-            cache.simp_state().as_obj(),
-            cache_key.as_obj(),
-        )
-        .get()
-        {
-            Some(s) => SimpState::from_obj(s.clone()),
+        let cached = {
+            use lean_containers::HashMapExt;
+            cache.simp_state().get(&cache_key).cloned()
+        };
+        let simp_state = match cached {
+            Some(s) => s,
             None => {
                 let phm = || {
                     lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
@@ -705,12 +704,9 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let key = cache_key.clone();
         modify(t, move |s| {
             let c = s.cache().clone();
-            let m = lean_calls::lean::elab::tactic::grind::sym::simp_cache_insert(
-                c.simp_state().clone().into_obj(),
-                key.into_obj(),
-                simp_state.into_obj(),
-            );
-            s.with_cache(c.with_simp_state(Value::from_obj(m)))
+            use lean_containers::HashMapExt;
+            let m = c.simp_state().clone().insert(key, simp_state);
+            s.with_cache(c.with_simp_state(m))
         });
         let mv = mvar_id.clone();
         let gr = lift_grind_m(t, move |g| {

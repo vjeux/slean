@@ -1682,13 +1682,10 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 lean_calls::lean::elab::tactic::basic::close_using_or_admit(tac, body.into_obj())
                     .map_err(|e| e.into_obj())
             });
-        lean_calls::lean::elab::tactic::grind::builtin_tactic::tactic_with_case_ref(
-            tac,
-            arr2,
-            seq2,
-            inner.into_obj(),
-        )
-        .map_err(|e| e.into_obj())
+        // `withCaseRef arr seq`: `withRef (mkNullNode #[arr, seq])`.
+        slean_tactic::elab::tactic::basic::with_ref(tac, &mk_null_node(vec![arr2, seq2]), |tac| {
+            inner.call(tac, vec![])
+        })
     });
     lean_calls::lean::elab::tactic::basic::run(term(t), goal.mvar_id().clone(), x.into_obj())?;
     replace_main_goal(t, List::nil())
