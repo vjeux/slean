@@ -7,7 +7,7 @@
 
 use crate::handles::{Res, panic_m, throw_error};
 use lean_calls::lean::meta::app_builder::mk_of_eq_false_core;
-use lean_calls::lean::meta::tactic::grind::diseq::get_diseq_for_q;
+
 use lean_calls::lean::meta::tactic::grind::types::{is_eqv, mk_eq_false_proof, mk_eq_proof};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -102,4 +102,39 @@ pub fn mk_diseq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
             ),
         ),
     }
+}
+
+slean_sym::name! {
+    DUMMY_EQ_HEAD = "Eq",
+}
+
+/// `getDiseqFor? a b`: the equality congruent to `a = b` (the congruence table's lookup through
+/// `dummyEq`, `Eq.{1} default`, whose arguments only matter) when it is known false.
+pub fn get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::Option<Expr>> {
+    use lean_types::lean::level::Level;
+    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone();
+    let dummy = Expr::app(
+        Expr::r#const(
+            DUMMY_EQ_HEAD.get().clone(),
+            lean_types::List::from_vec(vec![Level::succ(Level::zero())]),
+        ),
+        default,
+    );
+    let key = Expr::app(Expr::app(dummy, a), b);
+    let Some(e2) = crate::core::congr_table_find(g, &key) else {
+        return Ok(lean_types::Option::none());
+    };
+    if crate::goal_types::is_eq_false(g, &e2)? {
+        Ok(lean_types::Option::some(e2))
+    } else {
+        Ok(lean_types::Option::none())
+    }
+}
+
+/// `getDiseqFor?`'s C entry signature.
+pub fn entry_get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::Option<Expr>> {
+    get_diseq_for_q(g, a, b)
 }

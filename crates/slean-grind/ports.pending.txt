@@ -18,3 +18,4 @@ _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.getUnassignedLev
 _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.detectOffsets = e_match_theorem::entry_detect_offsets
 _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.expandOffsetPatterns = e_match_theorem::entry_expand_offset_patterns
 _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ppParamsAt = emt_core::entry_pp_params_at
+Lean.Meta.Grind.getDiseqFor? = diseq::entry_get_diseq_for_q

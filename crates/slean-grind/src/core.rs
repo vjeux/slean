@@ -102,7 +102,7 @@ fn congr_table_insert(g: &mut GoalM<'_>, e: &Expr) {
 }
 
 /// `s.congrTable.find? { e }`: the stored congruent term.
-fn congr_table_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
+pub(crate) fn congr_table_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
     g.with_state(|goal| {
         let gs = goal.to_goal_state();
         let enodes = gs.enode_map();
