@@ -199,3 +199,13 @@ pub fn is_abort_term_exception(ex: &Exception) -> bool {
 pub fn unsupported_syntax_exception() -> Exception {
     internal(UNSUPPORTED_SYNTAX_EXCEPTION_ID.get())
 }
+
+/// The exception `throwAutoBoundImplicitLocal n` throws.
+pub fn auto_bound_implicit_local_exception(n: Name) -> Exception {
+    let extra = insert(
+        EMPTY.get().clone(),
+        LOCAL_ID.get().clone(),
+        DataValue::of_name(n),
+    );
+    Exception::internal(AUTO_BOUND_IMPLICIT_EXCEPTION_ID.get().clone(), extra)
+}

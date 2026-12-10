@@ -4884,3 +4884,105 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
     )?;
     unreachable!("throwNamedError returns no value")
 }
+
+/// `elabAppFnId.throwUnknownIdWithSuggestions n` (private in Lean): the unknown-identifier error
+/// at `fIdent`: a private name out of scope, an auto-bound implicit (when allowed), or the
+/// suggestions.
+pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
+    m: &mut TermM<'_>,
+    f_ident: &lean_types::init::prelude::Syntax,
+    n: Name,
+) -> Result<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let ca = lean_calls::lean::identifier_suggestion::throw_unknown_name_with_suggestions_at_resolve_lval_aux;
+    let nil = || lean_calls::lean::message::NIL.get().clone();
+    crate::term::term_elab_m::with_ref(m, f_ident, |m| {
+        let env = m.inner().inner().with_state(|s| s.env().clone());
+        if env.is_exporting() {
+            let n2 = n.clone();
+            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                lean_calls::lean::elab::app::resolve_global_name_at_throw_unknown_id(
+                    m,
+                    n2.clone(),
+                    false,
+                )
+                .map_err(|e| e.into_obj())
+            });
+            let r = lean_types::List::<lean_types::Prod<Name, lean_types::List<LString>>>::from_obj(
+                lean_calls::lean::elab::app::without_exporting_at_resolve_lval_aux(
+                    m,
+                    x.into_obj(),
+                    true,
+                )?,
+            );
+            let v: Vec<_> = r.iter().cloned().collect();
+            if let [p] = v.as_slice() {
+                use lean_types::ProdApi as _;
+                ca(
+                    m,
+                    n.clone(),
+                    LString::new("identifier"),
+                    p.fst().clone(),
+                    LOption::none(),
+                    nil(),
+                )?;
+            }
+        }
+        let forbidden = Closure::cast_ref(m.ctx().auto_bound_implicit_forbidden())
+            .apply1(n.clone().into_obj())
+            .unbox()
+            == Some(1);
+        if !forbidden && m.ctx().auto_bound_implicit_context().get().is_some() {
+            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let allowed = crate::options::get_bool_option(&opts, &name_of(&["autoImplicit"]), true);
+            let relaxed =
+                crate::options::get_bool_option(&opts, &name_of(&["relaxedAutoImplicit"]), true);
+            use lean_types::BoxedApi as _;
+            use lean_types::init::prelude::ExceptView;
+            match crate::auto_bound::check_valid_auto_bound_implicit_name(
+                n.clone(),
+                allowed,
+                relaxed,
+            )
+            .view()
+            {
+                ExceptView::Ok { a0 } if a0.get() => {
+                    return Err(crate::exception::auto_bound_implicit_local_exception(
+                        n.clone(),
+                    ));
+                }
+                ExceptView::Ok { .. } => {
+                    ca(
+                        m,
+                        n.clone(),
+                        LString::new("identifier"),
+                        n.clone(),
+                        LOption::none(),
+                        nil(),
+                    )?;
+                }
+                ExceptView::Error { a0 } => {
+                    ca(
+                        m,
+                        n.clone(),
+                        LString::new("identifier"),
+                        n.clone(),
+                        LOption::none(),
+                        a0.clone(),
+                    )?;
+                }
+                _ => unreachable!("Except has two constructors"),
+            }
+        }
+        ca(
+            m,
+            n.clone(),
+            LString::new("identifier"),
+            n.clone(),
+            LOption::none(),
+            nil(),
+        )?;
+        unreachable!("throwUnknownNameWithSuggestions returns no value")
+    })
+}
