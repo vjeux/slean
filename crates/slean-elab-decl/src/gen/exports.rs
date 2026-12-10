@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e84b98d8d5943c06
+//! ports.txt fingerprint: b699e64da9c4166e
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -978,6 +978,31 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::structure::State, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_idbg_pending;
+    port "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.controlInfoIdbg" = crate::idbg::control_info_idbg {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg(x0: &lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::r#do::infer_control_info::ControlInfo via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___boxed;
+        red_arg l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___redArg(void) boxed l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgCore" = crate::idbg::elab_idbg_core {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgCore(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::TSyntax, x2: lean_types::init::prelude::Syntax, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgCore___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgTerm" = crate::idbg::elab_idbg_term {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabDoIdbg" = crate::idbg::elab_do_idbg {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::elab::r#do::basic::DoElemCont, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::DoElabM<'_>;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgLoadEnv" = crate::idbg::idbg_load_env {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgLoadEnv(x0: lean_obj::LArray<lean_types::lean::setup::Import>, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgLoadEnv___boxed;
     }
 }
 
