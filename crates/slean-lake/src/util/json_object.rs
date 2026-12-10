@@ -166,3 +166,90 @@ pub fn json_object_inst_from_json() -> Obj {
 pub fn json_object_inst_to_json() -> Obj {
     to_json_pap().into_obj()
 }
+
+// ----- The instance-parameterized accessors (`[ToJson α]`, `[FromJson α]`): the instance is
+// the method's closure.
+
+use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
+
+fn apply1(f: &Obj, a: Obj) -> Obj {
+    lean_obj::closure::Closure::cast_ref(f).apply(vec![a])
+}
+
+/// `fromJson? val |>.mapError (s!"{prop}: {·}")`, then `k` on the value.
+fn decode_prop(
+    inst: &FromJson<Obj>,
+    prop: &LString,
+    val: Obj,
+    k: impl Fn(Obj) -> Obj,
+) -> Except<LString, Obj> {
+    let r = apply1(inst.as_obj(), val);
+    let c = r.ctor().expect("an Except");
+    if c.tag() == 0 {
+        let e = LString::cast_ref(c.field(0));
+        Except::error(LString::new(&format!("{}: {}", prop.as_str(), e.as_str())))
+    } else {
+        Except::ok(k(c.field(0).clone()))
+    }
+}
+
+/// `Lake.JsonObject.mk val`: the tree itself.
+pub fn mk(val: &Raw) -> Raw {
+    val.clone()
+}
+
+/// `Lake.JsonObject.get obj prop`: the property decoded, else `property not found: prop`.
+pub fn get(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, Obj> {
+    match get_json_q(obj, &prop).get() {
+        None => Except::error(LString::new(&format!(
+            "property not found: {}",
+            prop.as_str()
+        ))),
+        Some(val) => decode_prop(&inst, &prop, val.clone(), |v| v),
+    }
+}
+
+/// `Lake.JsonObject.getAs α obj prop`: `obj.get prop`.
+pub fn get_as(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, Obj> {
+    get(inst, obj, prop)
+}
+
+/// `Lake.JsonObject.get? obj prop`: the property decoded at `Option α` if present (a `null`
+/// value is `none`), errors prefixed with the property.
+pub fn get_q(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, LOption<Obj>> {
+    match get_json_q(obj, &prop).get() {
+        None => Except::ok(LOption::none()),
+        Some(val) => {
+            let r = lean_calls::lean::data::json::from_to_json::basic::option_from_json_q(
+                inst,
+                Json::from_obj(val.clone()),
+            );
+            match r.as_obj().ctor() {
+                Some(c) if c.tag() == 0 => {
+                    let e = LString::cast_ref(c.field(0));
+                    Except::error(LString::new(&format!("{}: {}", prop.as_str(), e.as_str())))
+                }
+                _ => Except::from_obj(r.into_obj()),
+            }
+        }
+    }
+}
+
+/// `Lake.JsonObject.getAs? α obj prop`: `obj.get? prop`.
+pub fn get_as_q(inst: FromJson<Obj>, obj: &Raw, prop: LString) -> Except<LString, LOption<Obj>> {
+    get_q(inst, obj, prop)
+}
+
+/// `Lake.JsonObject.insert obj prop val`: `obj.insertJson prop (toJson val)`.
+pub fn insert(inst: ToJson<Obj>, obj: Raw, prop: LString, val: Obj) -> Raw {
+    insert_json(obj, prop, Json::from_obj(apply1(inst.as_obj(), val)))
+}
+
+/// `Lake.JsonObject.insertSome obj prop val?`: the value inserted when there is one.
+pub fn insert_some(inst: ToJson<Obj>, obj: Raw, prop: LString, val: LOption<Obj>) -> Raw {
+    match val.get() {
+        Some(v) => insert(inst, obj, prop, v.clone()),
+        None => obj,
+    }
+}
