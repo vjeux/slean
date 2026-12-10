@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 058e8453b36a7205
+//! ports.txt fingerprint: f8728cf71a6740be
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3066,6 +3066,18 @@ lean_obj::export! {
     port "Lean.Parser.instInhabitedParserFn._lam_0" = crate::safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0 {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
+    }
+    global l_Lean_Parser_Error_instToString = crate::safe::constants::error_inst_to_string;
+    global l_Lean_Parser_FirstTokens_instToString = crate::safe::constants::first_tokens_inst_to_string;
+    global l_Lean_Parser_instCoeParserContextInputContext = crate::safe::constants::inst_coe_parser_context_input_context;
+    global l_Lean_Parser_SyntaxStack_instHAppendArraySyntax = crate::safe::constants::syntax_stack_inst_h_append;
+    port "Lean.Parser.instCoeParserContextInputContext._lam_0" = crate::safe::constants::lam_entries::coe_parser_context_input_context_lam_0 {
+        fn l_Lean_Parser_instCoeParserContextInputContext___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_instCoeParserContextInputContext___lam__0___boxed;
+    }
+    port "Lean.Parser.SyntaxStack.instHAppendArraySyntax._lam_0" = crate::safe::constants::lam_entries::h_append_syntax_stack_lam_0 {
+        fn l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0___boxed;
     }
 }
 

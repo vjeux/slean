@@ -48,6 +48,12 @@ lean_obj::import! {
     pap fn coe_unary_lam_pap() -> Closure = "l_Lean_Parser_instCoeForallParserParserAliasValue___lam__0" / 1;
     pap fn coe_binary_lam_pap() -> Closure =
         "l_Lean_Parser_instCoeForallParserForallParserAliasValue___lam__0" / 1;
+    pap fn error_to_string_pap() -> Closure = "l_Lean_Parser_Error_toString" / 1;
+    pap fn first_tokens_to_str_pap() -> Closure = "l_Lean_Parser_FirstTokens_toStr___boxed" / 1;
+    pap fn coe_parser_context_input_context_lam_pap() -> Closure =
+        "l_Lean_Parser_instCoeParserContextInputContext___lam__0___boxed" / 1;
+    pap fn h_append_syntax_stack_lam_pap() -> Closure =
+        "l_Lean_Parser_SyntaxStack_instHAppendArraySyntax___lam__0___boxed" / 2;
 }
 
 /// `maxPrec` (`eval_prec max`).
@@ -219,6 +225,24 @@ pub fn inst_coe_forall_forall_parser_alias_value() -> Obj {
     coe_binary_lam_pap().into_obj()
 }
 
+/// `Error.instToString`: `toString := Error.toString`.
+pub fn error_inst_to_string() -> Obj {
+    error_to_string_pap().into_obj()
+}
+/// `FirstTokens.instToString`: `toString := toStr`.
+pub fn first_tokens_inst_to_string() -> Obj {
+    first_tokens_to_str_pap().into_obj()
+}
+/// `instCoeParserContextInputContext`: `⟨(·.toInputContext)⟩`.
+pub fn inst_coe_parser_context_input_context() -> Obj {
+    coe_parser_context_input_context_lam_pap().into_obj()
+}
+/// `SyntaxStack.instHAppendArraySyntax`: `hAppend stack stxs := { stack with raw := stack.raw ++
+/// stxs }`.
+pub fn syntax_stack_inst_h_append() -> Obj {
+    h_append_syntax_stack_lam_pap().into_obj()
+}
+
 /// The lambdas these constants' closures run (`Lean.Parser.<constant>._lam_N`), ported (an aux
 /// declaration's parameters are untyped objects).
 pub mod lam_entries {
@@ -289,5 +313,26 @@ pub mod lam_entries {
     pub fn coe_binary_lam_0(p: Obj) -> Obj {
         use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
         <AliasValue<Obj> as AliasValueApi<Obj>>::binary(p).into_obj()
+    }
+    /// `instCoeParserContextInputContext`'s `(·.toInputContext)`.
+    pub fn coe_parser_context_input_context_lam_0(c: &Obj) -> Obj {
+        use lean_types::lean::parser::types::{ParserContextApi as _, ParserContextCoreApi as _};
+        ParserContext::cast_ref(c)
+            .to_parser_context_core()
+            .to_input_context()
+            .clone()
+            .into_obj()
+    }
+    /// `SyntaxStack.instHAppendArraySyntax`'s `{ stack with raw := stack.raw ++ stxs }`.
+    pub fn h_append_syntax_stack_lam_0(stack: Obj, stxs: &Obj) -> Obj {
+        use lean_types::lean::parser::types::SyntaxStackApi as _;
+        let st = SyntaxStack::from_obj(stack);
+        let raw: Vec<Syntax> = st
+            .raw()
+            .iter()
+            .cloned()
+            .chain(LArray::<Syntax>::cast_ref(stxs).iter().cloned())
+            .collect();
+        st.with_raw(LArray::from_vec(raw)).into_obj()
     }
 }
