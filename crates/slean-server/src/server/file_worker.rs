@@ -2320,3 +2320,249 @@ pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32
     let _ = r;
     lean_calls::init::system::io::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
 }
+
+// ---------------------------------------------------------------------------------------------
+// Initialization.
+
+lean_obj::import! {
+    /// `Std.Channel.new`
+    pub fn channel_new_<T0: lean_obj::Value>(capacity1: lean_types::Option<lean_obj::Nat>) -> lean_types::lean_std::sync::channel::Channel<T0> = "l_Std_Channel_new"(_, capacity1);
+    /// `Std.Channel.forAsync`
+    pub fn channel_for_async<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>, f2: lean_obj::Obj, ch3: lean_types::lean_std::sync::channel::Channel<T0>, prio4: lean_obj::Nat) -> lean_types::Task<lean_obj::Obj> = "l_Std_Channel_forAsync"(_, inst1, f2, ch3, prio4);
+    pap fn setup_imports_pap(doc: lean_types::lean::server::utils::DocumentMeta, opts: lean_types::lean::data::options::Options, chan_out: lean_types::lean_std::sync::channel::Channel<lean_types::lean::server::file_worker::OutputMessage>) -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_setupImports___boxed" / 6;
+    pap fn lean_process_pap(setup_imports: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_Lean_process___boxed" / 4;
+}
+
+/// The document version a notification is for, if it tells one.
+fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
+    use lean_types::lean::data::json_rpc::MessageView;
+    let msg = msg.get()?;
+    let MessageView::Notification { method, params_q } = msg.view() else {
+        return None;
+    };
+    let params = params_q.get()?;
+    let j = Json::from_obj(
+        Closure::from_obj(
+            lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+                .get()
+                .clone()
+                .into_obj(),
+        )
+        .apply1(params.clone().into_obj()),
+    );
+    let parse = |inst: Obj| match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst).apply1(j.clone().into_obj()),
+    )
+    .view()
+    {
+        ExceptView::Ok { a0 } => Some(a0.clone()),
+        _ => None,
+    };
+    match method.as_str() {
+        "textDocument/publishDiagnostics" => {
+            let p = parse(
+                lean_calls::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams::from_obj(p)
+                .version_q()
+                .get()
+                .cloned()
+        }
+        "$/lean/fileProgress" => {
+            let p = parse(
+                lean_calls::lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            let p = lean_types::lean::data::lsp::extra::LeanFileProgressParams::from_obj(p);
+            p.text_document()
+                .version_q()
+                .get()
+                .map(lean_obj::Int::of_nat)
+        }
+        "$/lean/ileanInfoUpdate" | "$/lean/ileanInfoFinal" => {
+            let p = parse(
+                lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )?;
+            Some(lean_obj::Int::of_nat(
+                LeanIleanInfoParams::from_obj(p).version(),
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// `initializeWorker.mkLspOutputChannel o maxDocVersion` (IO): the output channel, whose reader
+/// writes its messages to `o`, dropping notifications for outdated versions.
+pub fn initialize_worker_mk_lsp_output_channel(
+    o: lean_types::init::system::io::Stream,
+    max_doc_version: Obj,
+) -> Result<lean_types::lean_std::sync::channel::Channel<OutputMessage>, IoError> {
+    let chan_out = channel_new_::<OutputMessage>(LOption::none());
+    let (o, max_doc_version) = (Shared::new(o), Shared::new(max_doc_version));
+    let f = Closure::from_fn(2, move |args| {
+        let m = OutputMessage::from_obj(args.into_iter().next().unwrap());
+        if let Some(version) = notification_version(m.msg_q()) {
+            let max = LeanRef::<lean_obj::Int>::new(max_doc_version.get().clone())
+                .expect("an IO.Ref")
+                .get();
+            if version < max {
+                return Obj::boxed(0);
+            }
+        }
+        let _ = lean_calls::lean::data::lsp::communication::write_serialized_lsp_message(
+            o.get().clone(),
+            m.serialized(),
+        );
+        Obj::boxed(0)
+    });
+    let _ = channel_for_async(
+        lean_calls::lean::server::file_worker::INST_INHABITED_OUTPUT_MESSAGE
+            .get()
+            .clone(),
+        f.into_obj(),
+        chan_out.clone(),
+        Nat::small(9),
+    );
+    Ok(chan_out)
+}
+
+/// `initializeWorker.getImportClosure? snap`: the modules the header imports, once processed.
+pub fn initialize_worker_get_import_closure_q(
+    snap: lean_types::lean::language::lean::types::HeaderParsedSnapshot,
+) -> lean_obj::LArray<lean_types::init::prelude::Name> {
+    let Some(parsed) = snap.result_q().get() else {
+        return lean_obj::LArray::new();
+    };
+    let processed = lean_types::lean::language::lean::types::HeaderProcessedSnapshot::from_obj(
+        crate::server::server_task::wait(ServerTask::from_obj(
+            parsed.processed_snap().task().clone().into_obj(),
+        )),
+    );
+    let Some(result) = processed.result_q().get() else {
+        return lean_obj::LArray::new();
+    };
+    lean_calls::lean::environment::all_imported_module_names(result.cmd_state().env())
+}
+
+/// `Lean.Server.FileWorker.initializeWorker doc o e initParams opts` (IO): the worker's context
+/// and state, its document processed and reported, its import closure sent.
+pub fn initialize_worker(
+    doc: DocumentMeta,
+    o: lean_types::init::system::io::Stream,
+    e: lean_types::init::system::io::Stream,
+    init_params: lean_types::lean::data::lsp::init_shutdown::InitializeParams,
+    opts: lean_types::lean::data::options::Options,
+) -> Result<Prod<WorkerContext, WorkerState>, IoError> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_types::lean::server::file_worker::utils::{DiagnosticsState, EditableDocument};
+    let client_has_widgets = init_params
+        .initialization_options_q()
+        .get()
+        .and_then(|o| o.has_widgets_q().get().map(|b| b.get()))
+        .unwrap_or(false);
+    let max_doc_version_ref = LeanRef::alloc(lean_obj::Int::from_i64(0));
+    let fresh_request_id_ref = LeanRef::alloc(lean_obj::Int::from_i64(0));
+    let sticky_diags_ref =
+        LeanRef::alloc(lean_types::lean::data::persistent_array::PersistentArray::<
+            Obj,
+        >::empty());
+    let pending_server_requests_ref = LeanRef::alloc(PendingServerRequests::empty());
+    let chan_out =
+        initialize_worker_mk_lsp_output_channel(o, max_doc_version_ref.as_obj().clone())?;
+    let timestamp = lean_calls::init::system::io::mono_ms_now();
+    let mut handlers: PartialHandlers = TreeMap::empty();
+    for entry in crate::server::requests::partial_lsp_request_handler_methods()?.iter() {
+        let (method, rest) = entry.view();
+        let refresh_method = rest.view().0.clone();
+        let info = PartialHandlerInfo::mk(
+            refresh_method,
+            Nat::small(0),
+            LOption::some(lean_types::lean::server::file_worker::RefreshInfo::mk(
+                timestamp.clone(),
+                Nat::small(0),
+            )),
+        );
+        handlers = handlers.insert(cmp_str, method.clone(), info);
+    }
+    let partial_handlers_ref = LeanRef::alloc(handlers);
+    let processor =
+        lean_process_pap(setup_imports_pap(doc.clone(), opts.clone(), chan_out.clone()).into_obj());
+    let processor =
+        lean_calls::lean::language::basic::mk_incremental_processor(processor.into_obj());
+    let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
+        crate::support::run_base_io(
+            &processor,
+            vec![crate::server::utils::document_meta_mk_input_context(doc.clone()).into_obj()],
+        ),
+    );
+    let (snap_s, chan_s) = (
+        Shared::new(init_snap.clone()),
+        Shared::new(chan_out.clone()),
+    );
+    let act = Closure::from_fn(1, move |_| {
+        let r: Result<Obj, IoError> = (|| {
+            let closure = initialize_worker_get_import_closure_q(snap_s.get().clone());
+            let mut uris = Vec::new();
+            for m in closure.iter() {
+                if let Some(u) = crate::server::utils::document_uri_from_module_q(m.clone())?.get()
+                {
+                    uris.push(u.clone());
+                }
+            }
+            let n = mk_import_closure_notification(lean_obj::LArray::from_vec(uris));
+            let msg = notification_msg(
+                &n,
+                lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_IMPORT_CLOSURE_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            );
+            let _ = channel_send(chan_s.get().clone(), output_message_of_msg(msg));
+            Ok(Obj::boxed(0))
+        })();
+        lean_obj::closure::est_out(r.map_err(Value::into_obj))
+    });
+    let _ = crate::server::server_task::io_as_task(act.into_obj());
+    let ctx = WorkerContext::mk(
+        chan_out,
+        max_doc_version_ref.as_obj().clone(),
+        fresh_request_id_ref.as_obj().clone(),
+        partial_handlers_ref.as_obj().clone(),
+        pending_server_requests_ref.as_obj().clone(),
+        e,
+        init_params,
+        processor,
+        client_has_widgets,
+        opts,
+    );
+    let diagnostics_mutex = lean_calls::lean_std::sync::mutex::mutex_new(DiagnosticsState::mk(
+        sticky_diags_ref.as_obj().clone(),
+        lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        false,
+        Nat::small(0),
+    ));
+    let core = EditableDocumentCore::mk(
+        doc,
+        init_snap.clone(),
+        crate::server::file_worker::utils::mk_cmd_snaps(init_snap),
+        diagnostics_mutex,
+    );
+    let reporter_cancel_tk = lean_calls::init::system::cancel_token::new();
+    let reporter = report_snapshots(ctx.clone(), core.clone(), reporter_cancel_tk.clone());
+    let st = WorkerState::mk(
+        EditableDocument::mk(core, reporter),
+        reporter_cancel_tk,
+        LOption::none(),
+        TreeMap::empty(),
+        TreeMap::empty(),
+    );
+    Ok(Prod::new(ctx, st))
+}
