@@ -180,4 +180,6 @@ lean_obj::import! {
     pub fn throw_unknown_constant_at_add_const_info(m: &mut lean_types::monad::CoreM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_realizeGlobalConstNoOverloadWithInfo_spec__0_spec__0_spec__1_spec__2___redArg"(const_name, m..2);
     /// `List.toString._at_.Lean.Elab.PartialContextInfo.format.spec_0` (calls-aux.txt)
     pub fn expr_list_to_string_at_partial_context_info_format(xs: &lean_types::List<lean_types::lean::expr::Expr>) -> lean_obj::LString = "l_List_toString___at___00Lean_Elab_PartialContextInfo_format_spec__0"(xs);
+    /// `Option.format._at_.Lean.Elab.CompletionInfo.format.spec_0` (calls-aux.txt)
+    pub fn option_expr_format_at_completion_info_format(e: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::init::data::format::basic::Format = "l_Option_format___at___00Lean_Elab_CompletionInfo_format_spec__0"(e);
 }

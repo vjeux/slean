@@ -629,7 +629,7 @@ pub fn info_format(
         V::OfOptionInfo { i } => option_info_format(ctx, i.clone()),
         V::OfErrorNameInfo { i } => error_name_info_format(ctx, i.clone()),
         V::OfFieldInfo { i } => field_info_format(ctx, i.clone()),
-        V::OfCompletionInfo { i } => lc::completion_info_format(ctx, i.clone()),
+        V::OfCompletionInfo { i } => completion_info_format(ctx, i.clone()),
         V::OfUserWidgetInfo { i } => Ok(lc::user_widget_info_format(i.clone())),
         V::OfCustomInfo { i } => Ok(custom_info_format(i.clone())),
         V::OfFVarAliasInfo { i } => Ok(fvar_alias_info_format(i.clone())),
@@ -899,4 +899,75 @@ pub fn field_info_format(
         lctx,
         k.into_obj(),
     )
+}
+
+/// `CompletionInfo.format ctx info`.
+pub fn completion_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: CompletionInfo,
+) -> IoResult<Format> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::info_tree::types::CompletionInfoView;
+    let opt = |e: &LOption<Expr>| {
+        lean_calls::lean::elab::info_tree::main::option_expr_format_at_completion_info_format(
+            e.clone(),
+        )
+    };
+    match info.view() {
+        CompletionInfoView::Dot {
+            term_info,
+            expected_type_q,
+        } => {
+            let f = term_info_format(ctx, term_info.clone())?;
+            Ok(fapp(
+                fapp(fapp(ftext("[Completion-Dot] "), f), ftext(" : ")),
+                opt(expected_type_q),
+            ))
+        }
+        CompletionInfoView::Id {
+            stx,
+            lctx,
+            expected_type_q,
+            ..
+        } => {
+            let (stx, lctx2, et, ctx2, info2) = (
+                stx.clone(),
+                lctx.clone(),
+                expected_type_q.clone(),
+                ctx.clone(),
+                info.clone(),
+            );
+            let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |_, _| {
+                let s = context_info_pp_syntax(&ctx2, lctx2.clone(), stx.clone())
+                    .map_err(|e| e.into_obj())?;
+                let f = fapp(
+                    fapp(fapp(ftext("[Completion-Id] "), s), ftext(" : ")),
+                    opt(&et),
+                );
+                let range = format_stx_range(
+                    ctx2.clone(),
+                    &crate::info_tree::basic::completion_info_stx(&info2),
+                );
+                Ok(fapp(fapp(f, ftext(" @ ")), range).into_obj())
+            });
+            lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+                ctx,
+                lctx.clone(),
+                k.into_obj(),
+            )
+        }
+        _ => {
+            let stx = crate::info_tree::basic::completion_info_stx(&info);
+            let f = lean_calls::init::data::format::syntax::format_stx(
+                stx.clone(),
+                LOption::none(),
+                false,
+            );
+            Ok(fapp(
+                fapp(fapp(ftext("[Completion] "), f), ftext(" @ ")),
+                format_stx_range(ctx, &stx),
+            ))
+        }
+    }
 }

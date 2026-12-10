@@ -1263,3 +1263,4 @@ Lean.Elab.TacticInfo.format = info_tree::main::tactic_info_format
 Lean.Elab.TermInfo.runMetaM = info_tree::main::term_info_run_meta_m
 Lean.Elab.TermInfo.format = info_tree::main::term_info_format
 Lean.Elab.FieldInfo.format = info_tree::main::field_info_format
+Lean.Elab.CompletionInfo.format = info_tree::main::completion_info_format
