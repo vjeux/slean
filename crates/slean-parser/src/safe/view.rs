@@ -1126,3 +1126,127 @@ pub mod coe_constants {
         paps::metadata().into_obj()
     }
 }
+
+/// The getters of `Lean.DocString.View` (docstring track): each view's syntax, its text through
+/// the Syntax getters, and the `view` functions of Verso inlines and blocks.
+pub mod getters {
+    use super::super::doc_syntax::entries as syn;
+    use lean_obj::{LArray, LString, Nat};
+    use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi as _};
+    use lean_types::lean::doc_string::view::*;
+
+    /// `ArgView.stx`.
+    pub fn arg_view_stx(v: &ArgView) -> TSyntax {
+        match v.view() {
+            ArgViewView::Anon { stx, .. }
+            | ArgViewView::Named { stx, .. }
+            | ArgViewView::Flag { stx, .. } => stx.clone(),
+            ArgViewView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `InlineView.stx`.
+    pub fn inline_view_stx(v: &InlineView) -> TSyntax {
+        match v.view() {
+            InlineViewView::Text { view_ } => view_.stx().clone(),
+            InlineViewView::Emph { view_ } => view_.stx().clone(),
+            InlineViewView::Bold { view_ } => view_.stx().clone(),
+            InlineViewView::Code { view_ } => view_.stx().clone(),
+            InlineViewView::Math { view_ } => view_.stx().clone(),
+            InlineViewView::Link { view_ } => view_.stx().clone(),
+            InlineViewView::Image { view_ } => view_.stx().clone(),
+            InlineViewView::Footnote { view_ } => view_.stx().clone(),
+            InlineViewView::Linebreak { view_ } => view_.stx().clone(),
+            InlineViewView::Role { view_ } => view_.stx().clone(),
+            InlineViewView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `BlockView.stx`.
+    pub fn block_view_stx(v: &BlockView) -> TSyntax {
+        match v.view() {
+            BlockViewView::Para { view_ } => view_.stx().clone(),
+            BlockViewView::Ul { view_ } => view_.stx().clone(),
+            BlockViewView::Ol { view_ } => view_.stx().clone(),
+            BlockViewView::Dl { view_ } => view_.stx().clone(),
+            BlockViewView::Blockquote { view_ } => view_.stx().clone(),
+            BlockViewView::Codeblock { view_ } => view_.stx().clone(),
+            BlockViewView::Directive { view_ } => view_.stx().clone(),
+            BlockViewView::Command { view_ } => view_.stx().clone(),
+            BlockViewView::Header { view_ } => view_.stx().clone(),
+            BlockViewView::LinkRef { view_ } => view_.stx().clone(),
+            BlockViewView::FootnoteRef { view_ } => view_.stx().clone(),
+            BlockViewView::Metadata { view_ } => view_.stx().clone(),
+            BlockViewView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    /// `TextView.getVersoText`.
+    pub fn text_view_get_verso_text(v: &TextView) -> LString {
+        syn::get_verso_text(v.content())
+    }
+    /// `TextView.getVersoTextSource`.
+    pub fn text_view_get_verso_text_source(v: &TextView) -> LString {
+        syn::get_verso_text_source(v.content())
+    }
+    /// `CodeView.getVersoCode`.
+    pub fn code_view_get_verso_code(v: &CodeView) -> LString {
+        syn::get_verso_code(v.content())
+    }
+    /// `MathView.getVersoCode`.
+    pub fn math_view_get_verso_code(v: &MathView) -> LString {
+        code_view_get_verso_code(v.code())
+    }
+    /// `ImageView.getAlt`.
+    pub fn image_view_get_alt(v: &ImageView) -> LString {
+        syn::get_verso_image_alt(v.alt())
+    }
+    /// `FootnoteView.getName`.
+    pub fn footnote_view_get_name(v: &FootnoteView) -> LString {
+        syn::get_verso_ref_name(v.name())
+    }
+    /// `CodeBlockView.getVersoCodeBlock`.
+    pub fn code_block_view_get_verso_code_block(v: &CodeBlockView) -> LString {
+        syn::get_verso_code_block(v.content())
+    }
+    /// `LinkRefView.getName`.
+    pub fn link_ref_view_get_name(v: &LinkRefView) -> LString {
+        syn::get_verso_ref_name(v.name())
+    }
+    /// `LinkRefView.getUrl`.
+    pub fn link_ref_view_get_url(v: &LinkRefView) -> LString {
+        syn::get_verso_link_ref_url(v.url())
+    }
+    /// `FootnoteRefView.getName`.
+    pub fn footnote_ref_view_get_name(v: &FootnoteRefView) -> LString {
+        syn::get_verso_ref_name(v.name())
+    }
+
+    /// `MetadataView.fields`: the contents' separated arguments.
+    pub fn metadata_view_fields(v: &MetadataView) -> LArray<TSyntax> {
+        let first = lean_calls::init::prelude::get_arg(v.contents().raw(), &Nat::small(0));
+        let args: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&first)
+            .iter()
+            .cloned()
+            .collect();
+        LArray::from_vec(args.into_iter().map(TSyntax::mk).collect())
+    }
+
+    /// `VersoInline.view stx`: its view, `default` when it is malformed.
+    pub fn verso_inline_view(stx: TSyntax) -> InlineView {
+        super::inline_view_of(stx.raw()).unwrap_or_else(|| {
+            lean_calls::lean::doc_string::view::INST_INHABITED_INLINE_VIEW_DEFAULT
+                .get()
+                .clone()
+        })
+    }
+
+    /// `VersoBlock.view stx`: its view, `default` when it is malformed.
+    pub fn verso_block_view(stx: TSyntax) -> BlockView {
+        super::block_view_of(stx.raw()).unwrap_or_else(|| {
+            lean_calls::lean::doc_string::view::INST_INHABITED_BLOCK_VIEW_DEFAULT
+                .get()
+                .clone()
+        })
+    }
+}
