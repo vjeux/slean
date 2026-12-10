@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod arith;
+pub mod attr;
 pub mod congr_info;
 pub mod control_flow;
 pub mod discharger;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 771157c0dacf31ba
+//! ports.txt fingerprint: 45dde1b11753f323
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5955,6 +5955,23 @@ lean_obj::export! {
     }
     global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instHashableEnvPtr = crate::lift_let::inst_hashable_env_ptr;
     global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instBEqEnvPtr = crate::lift_let::inst_beq_env_ptr;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_attr_pending;
+    port "Lean.Meta.Sym.Simp.addSymSimpTheorem" = crate::simp::attr::entry_add_sym_simp_theorem {
+        fn l_Lean_Meta_Sym_Simp_addSymSimpTheorem(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_addSymSimpTheorem___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.addSymSimpDecl" = crate::simp::attr::entry_add_sym_simp_decl {
+        fn l_Lean_Meta_Sym_Simp_addSymSimpDecl(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_addSymSimpDecl___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.getSymSimpTheorems" = crate::simp::attr::get_sym_simp_theorems {
+        fn l_Lean_Meta_Sym_Simp_getSymSimpTheorems(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorems via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_getSymSimpTheorems___boxed;
+        red_arg l_Lean_Meta_Sym_Simp_getSymSimpTheorems___redArg(x1 borrowed, void) boxed l_Lean_Meta_Sym_Simp_getSymSimpTheorems___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
