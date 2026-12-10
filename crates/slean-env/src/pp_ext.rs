@@ -157,7 +157,7 @@ pub fn pp_level(ctx: PPContext, l: Level) -> Format {
         Err(ex) => fallback(&ctx, "level", ex, || {
             lean_calls::lean::level::level_format(l, true, {
                 let mctx = ctx.mctx().clone();
-                Closure::from_fn(1, move |mut args| {
+                Closure::from_fn_local(1, move |mut args| {
                     let m = lean_types::lean::level::LevelMVarId::from_obj(
                         args.pop().expect("a level metavariable"),
                     );

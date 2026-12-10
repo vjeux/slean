@@ -2053,7 +2053,7 @@ fn elab_do_elem_core(
                     |m| {
                         let env = dm::env(m);
                         let s2 = raw.clone();
-                        let expand = Closure::from_fn(2, move |args| {
+                        let expand = Closure::from_fn_local(2, move |args| {
                             let ctx = lean_types::init::prelude::Context::cast_ref(&args[0]);
                             let st = lean_types::init::prelude::State::from_obj(args[1].clone());
                             lean_calls::lean::elab::util::expand_macro_impl_q(
@@ -2070,7 +2070,7 @@ fn elab_do_elem_core(
                         if let Some(p) = r.get() {
                             let (decl, stx_new_q) = p.view();
                             let stx_new_q = stx_new_q.clone();
-                            let lift = Closure::from_fn(2, move |args| {
+                            let lift = Closure::from_fn_local(2, move |args| {
                                 use lean_types::init::prelude::{ExceptView, ResultApi};
                                 let st =
                                     lean_types::init::prelude::State::from_obj(args[1].clone());

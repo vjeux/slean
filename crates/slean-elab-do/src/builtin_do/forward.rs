@@ -97,7 +97,7 @@ pub fn try_elab_forward_app_q(
     let binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
-    let x = lean_obj::closure::Closure::from_fn(2, move |args| {
+    let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
         lean_calls::lean::elab::binders::expand_fun_binders(
             &binders,
             hole.clone(),

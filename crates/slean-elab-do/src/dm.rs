@@ -213,7 +213,7 @@ pub fn trace(
 /// A `DoElabM` action of `arity` own arguments running `f` (a `DoElemCont.k`, a `ReturnCont.k`):
 /// Lean may run it any number of times, so `f` keeps what it captures.
 pub fn do_fn(arity: usize, f: impl Fn(&mut DoElabM<'_>, Vec<Obj>) -> R<Obj> + 'static) -> Closure {
-    Closure::from_monadic_fn::<DoElabFamily>(arity, move |m, args| {
+    Closure::from_monadic_fn_local::<DoElabFamily>(arity, move |m, args| {
         f(m, args).map_err(|e| e.into_obj())
     })
 }
@@ -225,7 +225,7 @@ pub fn term_fn(
     arity: usize,
     f: impl Fn(&mut DoElabM<'_>, Vec<Obj>) -> R<Obj> + 'static,
 ) -> Closure {
-    Closure::from_monadic_fn::<TermFamily>(arity, move |t, args| {
+    Closure::from_monadic_fn_local::<TermFamily>(arity, move |t, args| {
         let mut d = ReaderLayer::new(&ctx, t.reborrow());
         f(&mut d, args).map_err(|e| e.into_obj())
     })
@@ -526,7 +526,7 @@ pub fn term_closure(
     arity: usize,
     f: impl Fn(&mut TermM<'_>, Vec<Obj>) -> R<Obj> + 'static,
 ) -> Closure {
-    Closure::from_monadic_fn::<TermFamily>(arity, move |t, args| {
+    Closure::from_monadic_fn_local::<TermFamily>(arity, move |t, args| {
         f(t, args).map_err(|e| e.into_obj())
     })
 }

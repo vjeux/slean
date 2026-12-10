@@ -123,7 +123,7 @@ pub fn control_stack_state_t(
     base: ControlStack,
 ) -> ControlStack {
     let (b, s) = (base.clone(), sigma.clone());
-    let description = Closure::from_fn(1, move |_| {
+    let description = Closure::from_fn_local(1, move |_| {
         msg(vec![
             text("StateT "),
             dm::of_expr(&s),
@@ -262,7 +262,7 @@ pub fn control_stack_option_t(
     base: ControlStack,
 ) -> ControlStack {
     let b = base.clone();
-    let description = Closure::from_fn(1, move |_| {
+    let description = Closure::from_fn_local(1, move |_| {
         msg(vec![text("OptionT over "), description(&b)]).into_obj()
     });
     let (mi, w, b) = (base_monad_info.clone(), option_t_wrapper, base.clone());
@@ -364,7 +364,7 @@ pub fn control_stack_except_t(
     base: ControlStack,
 ) -> ControlStack {
     let (b, eps) = (base.clone(), epsilon.clone());
-    let description = Closure::from_fn(1, move |_| {
+    let description = Closure::from_fn_local(1, move |_| {
         msg(vec![
             text("ExceptT ("),
             dm::of_expr(&eps),
