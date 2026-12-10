@@ -169,15 +169,12 @@ fn mk_global_diag(
         .filter(|(n, _)| !crate::cases::is_builtin_eager_cases(n))
         .collect();
     let mut msgs = Vec::new();
-    if let Some(msg) =
-        lean_calls::lean::meta::tactic::grind::e_match_diagnostics::mk_e_match_diag_messages(
-            m,
+    let trace =
+        PersistentArray::<lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo>::cast_ref(
             ematch_diags,
-            cs,
-        )?
-        .get()
-    {
-        msgs.push(msg.clone());
+        );
+    if let Some(msg) = crate::e_match_diagnostics::mk_ematch_diag_messages(m, trace, cs)? {
+        msgs.push(msg);
     }
     let sa = PersistentArray::<SplitDiagInfo>::cast_ref(ss);
     let splits: Vec<SplitDiagInfo> = (0..PersistentArrayExt::size(sa))

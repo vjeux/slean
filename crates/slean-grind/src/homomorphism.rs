@@ -416,12 +416,8 @@ fn fire_preds(g: &mut GoalM<'_>, e: &Expr, generation: &Nat) -> Res<()> {
     if lean_containers::tree_map::raw::get_entry(&cmp, &preds, decl_name.obj()).is_none() {
         return Ok(());
     }
-    let insts = lean_calls::lean::meta::tactic::grind::homo::mk_homo_pred_instances(
-        crate::handles::meta(g),
-        e.clone(),
-    )?;
-    for pr in insts.iter() {
-        let (proof, prop) = (pr.fst().clone(), pr.snd().clone());
+    let insts = mk_homo_pred_instances(crate::handles::meta(g), &e)?;
+    for (proof, prop) in insts {
         let p = prop.clone();
         crate::handles::trace_goal(g, CLS_HOM_PRED.get(), |_| Ok(m!(p)))?;
         crate::goal_limits::add_new_raw_fact(

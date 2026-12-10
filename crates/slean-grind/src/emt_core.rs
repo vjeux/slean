@@ -261,10 +261,7 @@ pub(crate) fn check_coverage(
 }
 
 fn pp_patterns(patterns: &List<Expr>) -> lean_types::lean::message::MessageData {
-    let pps: Vec<_> = patterns
-        .iter()
-        .map(|p| lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(p.clone()))
-        .collect();
+    let pps: Vec<_> = patterns.iter().map(crate::emt_misc::pp_pattern).collect();
     slean_core::rt::message::of_list(List::from_vec(pps))
 }
 

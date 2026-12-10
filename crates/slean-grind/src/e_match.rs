@@ -684,9 +684,9 @@ pub fn match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
 /// `instantiateGroundTheorem thm`.
 pub fn instantiate_ground_theorem(m: &mut EMatchM<'_>, thm: &EMatchTheorem) -> Res<()> {
     if crate::types_ematch::mark_theorem_instance(goal(m), thm.proof().clone(), LArray::new())? {
-        let proof = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_proof_with_fresh_m_var_levels(
+        let proof = crate::emt_misc::ematch_theorem_get_proof_with_fresh_mvar_levels(
             crate::handles::meta(goal(m)),
-            thm.clone(),
+            thm,
         )?;
         crate::e_match_add::add_new_instance(
             m,

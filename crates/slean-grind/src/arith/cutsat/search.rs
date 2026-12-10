@@ -15,13 +15,14 @@ use super::util::{
     eliminated, eq_throw_unexpected, gcd_coeffs_prime, get, get_var, idx, inconsistent, le_pp,
     le_throw_unexpected, modify, poly_eval_q, poly_satisfied_le, vars,
 };
+use crate::arith::cutsat::proof::{
+    set_inconsistent_safe as set_inconsistent,
+    unsat_proof_to_expr_proof_safe as unsat_proof_to_expr_proof,
+};
 use crate::handles::{Res, config, core, panic_m, throw_error, trace};
 use lean_calls::init::data::int::linear as poly_ops;
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::core_m::check_system;
-use lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::{
-    set_inconsistent, unsat_proof_collect_dec_vars, unsat_proof_to_expr_proof,
-};
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::util::{num_cases, unsat_proof_pp};
 use lean_calls::lean::meta::tactic::grind::arith::util::{gcd_ext, quote_if_arith_term};
 use lean_calls::lean::meta::tactic::grind::types::{close_goal, is_inconsistent};
@@ -1108,19 +1109,11 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
     }
 }
 
-/// `h.collectDecVars.run decVars` (`CollectDecVarsM`: reader of the decision variables, state of
-/// the visited proofs and the collected variables).
-fn unsat_proof_collect_dec_vars_run(h: UnsatProof, dec_vars: &FVarIdSet) -> FVarIdSet {
-    use lean_containers::HashSetExt;
-    use lean_types::lean::meta::tactic::grind::arith::util::State as CollectState;
-    let st = CollectState::mk(
-        lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-        FVarIdSet::empty(),
-    );
-    let r = Prod::<lean_obj::Obj, CollectState>::from_obj(unsat_proof_collect_dec_vars(
-        h, dec_vars, st,
-    ));
-    r.snd().found().clone()
+/// `h.collectDecVars.run decVars`: the decisions `h` depends on, as an `FVarIdSet`.
+fn unsat_proof_collect_dec_vars_run(h: UnsatProof, _dec_vars: &FVarIdSet) -> FVarIdSet {
+    crate::arith::cutsat::proof::unsat_proof_collect_dec_vars(&h)
+        .into_iter()
+        .fold(FVarIdSet::empty(), |s, x| s.insert(fvar_cmp, x))
 }
 
 /// `searchAssignmentMain` (private): the main search loop.

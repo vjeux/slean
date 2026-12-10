@@ -17,7 +17,7 @@ use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::meta::basic::{infer_type, is_def_eq};
 use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::arith::model_util::{assign_eqc, is_interpreted_term};
+use lean_calls::lean::meta::tactic::grind::arith::model_util::is_interpreted_term;
 use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
@@ -221,7 +221,7 @@ pub fn assign_terms(
     for (e, sid) in entries {
         if *struct_id == sid && model.get(&e).is_none() {
             if let Some(v) = eval_go(m, &e, &st, &model)? {
-                model = assign_eqc(goal, e, v, model);
+                model = crate::arith::model_util::assign_eqc(goal, &e, &v, model);
             }
         }
     }
