@@ -66,3 +66,48 @@ pub fn throw_error_meta<T>(
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
+
+/// `ScopedEnvExtension.add ext b kind` in `CoreM`: a global, local or scoped (current namespace)
+/// entry added to the environment.
+pub fn scoped_env_extension_add_core(
+    c: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    b: lean_obj::Obj,
+    kind: lean_types::lean::attributes::AttributeKind,
+) {
+    use lean_types::lean::attributes::AttributeKind;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::from_obj(ext);
+    match kind {
+        AttributeKind::Global => {
+            c.modify_env(|env| slean_env::scoped_env_extension::add_entry(ext, env, b))
+        }
+        AttributeKind::Local => {
+            c.modify_env(|env| slean_env::scoped_env_extension::add_local_entry(ext, env, b))
+        }
+        AttributeKind::Scoped => {
+            let ns = c.ctx().to_cold().curr_namespace().clone();
+            c.modify_env(|env| slean_env::scoped_env_extension::add_scoped_entry(ext, env, ns, b))
+        }
+    }
+}
+
+/// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
+pub fn lift_io_core<T>(
+    c: &CoreM<'_>,
+    r: Result<T, lean_types::init::system::io_error::Error>,
+) -> CoreResult<T> {
+    use lean_types::lean::core_m::ContextApi as _;
+    r.map_err(|e| {
+        let msg = lean_calls::lean::message::of_format(
+            lean_types::init::data::format::basic::Format::text(
+                lean_calls::init::system::io_error::to_string(e),
+            ),
+        );
+        Exception::error(c.ctx().r#ref().clone(), msg)
+    })
+}

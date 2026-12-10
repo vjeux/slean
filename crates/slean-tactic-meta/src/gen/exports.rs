@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2fd7078c95704e24
+//! ports.txt fingerprint: 3e8c1907dc13b937
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1753,6 +1753,22 @@ lean_obj::export! {
     global l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase = crate::meta::tactic::cbv::cbv_simproc::inst_to_expr_cbv_simproc_phase;
     global l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_beq_cbv_simproc_entry;
     global l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_to_format_cbv_simproc_entry;
+    port "Lean.Meta.Tactic.Cbv.getCbvSimprocFromDeclImpl" = crate::meta::tactic::cbv::cbv_simproc::exports::get_cbv_simproc_from_decl_impl {
+        fn l_Lean_Meta_Tactic_Cbv_getCbvSimprocFromDeclImpl(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_Cbv_getCbvSimprocFromDeclImpl___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.toCbvSimprocEntry" = crate::meta::tactic::cbv::cbv_simproc::exports::to_cbv_simproc_entry {
+        fn l_Lean_Meta_Tactic_Cbv_toCbvSimprocEntry(x0: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry, x1: &lean_types::lean::environment::Context, x2: void) -> eio lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocEntry;
+        boxed l_Lean_Meta_Tactic_Cbv_toCbvSimprocEntry___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.addCbvSimprocAttrCore" = crate::meta::tactic::cbv::cbv_simproc::exports::add_cbv_simproc_attr_core {
+        fn l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttrCore(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttrCore___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.addCbvSimprocAttr" = crate::meta::tactic::cbv::cbv_simproc::exports::add_cbv_simproc_attr {
+        fn l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttr(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Syntax, x2: u8 as lean_types::lean::attributes::AttributeKind, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_Cbv_addCbvSimprocAttr___boxed;
+    }
 }
 
 lean_obj::export! {

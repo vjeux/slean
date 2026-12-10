@@ -5,9 +5,8 @@
 //! The hand-written instances (`ToExpr CbvSimprocPhase`, `BEq` and `ToFormat CbvSimprocEntry`) are
 //! Rust constants (spec 002 FR16). Stay compiled: the derived instances (lean-derive), the
 //! extensions and attributes registered by the module's initializers (with their closures),
-//! `getCbvSimprocFromDecl` (`evalConst`, `implemented_by` an unsafe function), and the `ImportM`/
-//! `MetaM.run` attribute handlers `toCbvSimprocEntry`, `addCbvSimprocAttrCore`,
-//! `addCbvSimprocAttr` and `addBuiltinCbvSimproc`.
+//! `addBuiltinCbvSimproc` (its `declareBuiltin` registration, the builtin-registration macros'
+//! work).
 
 use lean_containers::{HashMapExt, PersistentHashMapExt, PersistentHashSetExt};
 use lean_obj::monad::LeanRef;
@@ -41,6 +40,8 @@ slean_sym::name! {
     TRACE_SIMPROCS = "Meta.Tactic.cbv.simprocs",
     PREFIX_SYM_SIMP = "Lean.Meta.Sym.Simp",
     PREFIX_CBV = "Lean.Meta.Tactic.Cbv",
+    N_SYM_SIMPROC = "Lean.Meta.Sym.Simp.Simproc",
+    N_CBV_SIMPROC_ATTR = "cbvSimprocAttr",
 }
 
 type Keys = LArray<Key>;
@@ -461,9 +462,141 @@ pub fn cbv_simproc_dispatch(
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `getCbvSimprocFromDeclImpl declName`: the simproc a declaration of type `Sym.Simp.Simproc`
+/// evaluates to (`Environment.evalConst`, meta-checked), or the `IO.userError` naming why not.
+fn get_cbv_simproc_from_decl(
+    decl_name: &Name,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::environment::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    let (env, opts) = (ctx.env(), ctx.opts());
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return crate::helpers::io_user_error(&format!(
+            "Unknown constant `{}`",
+            crate::helpers::name_to_string(decl_name)
+        ));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    if let ExprView::Const { decl_name: n, .. } = ty.view()
+        && lean_containers::name::quick_cmp(n, N_SYM_SIMPROC.get()) == std::cmp::Ordering::Equal
+    {
+        // `IO.ofExcept`: an evaluation error becomes `IO.userError`.
+        return match lean_calls::lean::environment::eval_const::<Obj>(env, opts, decl_name, true)
+            .view()
+        {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
+            lean_types::init::prelude::ExceptView::Error { a0 } => {
+                crate::helpers::io_user_error(a0.as_str())
+            }
+            _ => unreachable!("Except: two constructors"),
+        };
+    }
+    crate::helpers::io_user_error(&format!(
+        "Cbv simproc `{}` has an unexpected type: Expected `Simproc`, but found `{}`",
+        crate::helpers::name_to_string(&lean_calls::lean::private_name::private_to_user_name(
+            decl_name.clone()
+        )),
+        lean_calls::lean::expr::dbg_to_string(&ty).as_str()
+    ))
+}
+
+/// `toCbvSimprocEntry e`: `{ toCbvSimprocOLeanEntry := e, proc := 'getCbvSimprocFromDecl e.declName' }`.
+fn to_cbv_simproc_entry(
+    e: CbvSimprocOLeanEntry,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<CbvSimprocEntry, IoError> {
+    let proc = get_cbv_simproc_from_decl(e.decl_name(), ctx)?;
+    Ok(CbvSimprocEntry::mk(e, proc))
+}
+
+/// `addCbvSimprocAttrCore declName kind phase`: the declaration's simproc (evaluated through
+/// `ImportM` at the current environment and options) registered under its declared keys.
+fn add_cbv_simproc_attr_core(
+    c: &mut CoreM<'_>,
+    decl_name: Name,
+    kind: lean_types::lean::attributes::AttributeKind,
+    phase: CbvSimprocPhase,
+) -> CoreResult<()> {
+    use lean_types::lean::environment::ContextApi as _;
+    let ctx = lean_types::lean::environment::Context::mk(
+        c.env(),
+        lean_calls::lean::core_m::checked_options(c.ctx()),
+    );
+    let r = get_cbv_simproc_from_decl(&decl_name, &ctx);
+    let proc = crate::helpers::lift_io_core(c, r)?;
+    let Some(keys) = get_cbv_simproc_decl_keys_q(c, &decl_name)? else {
+        let msg = m!(
+            "Invalid `[cbv_simproc]` attribute: `",
+            lean_calls::lean::message::of_const_name(decl_name, false),
+            "` is not a cbv simproc"
+        );
+        return crate::helpers::throw_error_core(c, msg);
+    };
+    let entry = CbvSimprocEntry::mk(CbvSimprocOLeanEntry::mk(decl_name, phase, keys), proc);
+    crate::helpers::scoped_env_extension_add_core(
+        c,
+        lean_calls::lean::meta::tactic::cbv::cbv_simproc::CBV_SIMPROC_EXTENSION
+            .get()
+            .clone()
+            .into_obj(),
+        entry.into_obj(),
+        kind,
+    );
+    Ok(())
+}
+
 pub mod exports {
     use super::*;
     use lean_types::init::prelude::PUnit;
+
+    /// `addCbvSimprocAttrCore declName kind phase` (`CoreM`).
+    pub fn add_cbv_simproc_attr_core(
+        c: &mut CoreM<'_>,
+        decl_name: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+        phase: CbvSimprocPhase,
+    ) -> CoreResult<()> {
+        super::add_cbv_simproc_attr_core(c, decl_name, kind, phase)
+    }
+
+    /// `addCbvSimprocAttr declName stx attrKind` (`AttrM`): the `[cbv_simproc]` attribute's
+    /// handler (its `MetaM.run {} {}` adds no context to the `CoreM` registration).
+    pub fn add_cbv_simproc_attr(
+        c: &mut CoreM<'_>,
+        decl_name: Name,
+        stx: &Syntax,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
+    ) -> CoreResult<()> {
+        lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+            c,
+            N_CBV_SIMPROC_ATTR.get().clone(),
+            decl_name.clone(),
+            attr_kind as u8,
+        )?;
+        let phase = super::parse_cbv_simproc_phase(&slean_tactic::syntax::arg(stx, 1));
+        super::add_cbv_simproc_attr_core(c, decl_name, attr_kind, phase)
+    }
+
+    /// `getCbvSimprocFromDeclImpl declName` (`ImportM`, `implemented_by` of `getCbvSimprocFromDecl`).
+    pub fn get_cbv_simproc_from_decl_impl(
+        decl_name: Name,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> Result<Obj, IoError> {
+        super::get_cbv_simproc_from_decl(&decl_name, ctx)
+    }
+
+    /// `toCbvSimprocEntry e` (`ImportM`): an imported entry with its simproc evaluated.
+    pub fn to_cbv_simproc_entry(
+        e: CbvSimprocOLeanEntry,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> Result<CbvSimprocEntry, IoError> {
+        super::to_cbv_simproc_entry(e, ctx)
+    }
 
     pub fn cbv_simprocs_add_core(
         s: CbvSimprocs,
