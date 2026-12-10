@@ -379,4 +379,6 @@ lean_obj::import! {
     pub fn log_warning_at_check_deprecated_option(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00Lean_Elab_checkDeprecatedOption___at___00Lean_Elab_Command_elabSetOption_spec__1_spec__3"(msg, m..2);
     /// `Lean.Elab.getDeclarationRange?._at_.Lean.Elab.Command.elabModuleDoc.spec_1` (calls-aux.txt)
     pub fn get_declaration_range_q_at_elab_module_doc(m: &mut lean_types::monad::CommandM<'_>, stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::lean::data::declaration_range::DeclarationRange>, lean_types::lean::exception::Exception> = "l_Lean_Elab_getDeclarationRange_x3f___at___00Lean_Elab_Command_elabModuleDoc_spec__1"(stx, m..2);
+    /// `Lean.Elab.addConstInfo._at_.Lean.Elab.Command.elabDocsToVerso.spec_0` (calls-aux.txt)
+    pub fn add_const_info_at_elab_docs_to_verso(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax, n: lean_types::init::prelude::Name, expected_type_q: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addConstInfo___at___00Lean_Elab_Command_elabDocsToVerso_spec__0"(stx, n, expected_type_q, m..2);
 }

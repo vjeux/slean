@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a30ebfbed2667ba7
+//! ports.txt fingerprint: 3aee08b833342602
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5085,6 +5085,18 @@ lean_obj::export! {
     port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.throwUnnecessaryScopeName" = crate::builtin_command::throw_unnecessary_scope_name {
         fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwUnnecessaryScopeName(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_throwUnnecessaryScopeName___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.elabChoiceAux" = crate::builtin_command::elab_choice_aux {
+        fn l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabChoiceAux(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabChoiceAux___boxed;
+    }
+    port "Lean.Elab.Command.elabChoice" = crate::builtin_command::elab_choice {
+        fn l_Lean_Elab_Command_elabChoice(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabChoice___boxed;
+    }
+    port "Lean.Elab.Command.elabDocsToVerso" = crate::builtin_command::elab_docs_to_verso {
+        fn l_Lean_Elab_Command_elabDocsToVerso(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabDocsToVerso___boxed;
     }
 }
 

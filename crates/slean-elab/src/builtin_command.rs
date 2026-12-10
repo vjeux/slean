@@ -1100,12 +1100,12 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
 
 /// `elabChoiceAux choiceStx i`: the first alternative from `i` on that elaborates without
 /// unsupported syntax, recorded as the chosen one.
-pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: &Nat) -> CommandResult<()> {
+pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> CommandResult<()> {
     use lean_types::lean::elab::info_tree::types::{
         ChoiceResolutionInfo, ChoiceResolutionInfoApi as _, Info, InfoApi as _,
     };
     let n = lean_calls::init::prelude::get_num_args(&choice_stx);
-    let mut i = i.clone();
+    let mut i = i;
     loop {
         if !(i < n) {
             return throw_unsupported();
@@ -1134,5 +1134,35 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: &Nat) -> Com
 
 /// `elabChoice stx`.
 pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    elab_choice_aux(m, stx, &Nat::from_u64(0))
+    elab_choice_aux(m, stx, Nat::from_u64(0))
 }
+
+/// `elabDocsToVerso stx`: each named declaration's docstring converted to Verso, then the
+/// constant's info added (so the hover shows the new docstring).
+pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let xs = lean_calls::init::prelude::get_args(&arg(stx, 1));
+    for x in xs.iter() {
+        if lean_calls::init::prelude::get_kind(x.clone()) != *IDENT_KIND.get() {
+            continue;
+        }
+        let xi = x.clone();
+        let decl_name: Name = lift_core_r(m, move |m| {
+            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(m, xi.clone())
+        })?;
+        let (xr, dn) = (x.clone(), decl_name.clone());
+        run_term_elab_m_r(m, move |m| {
+            crate::term::term_elab_m::with_ref(m, &xr, |m| {
+                lean_calls::lean::doc_string::add::make_doc_string_verso(m, dn.clone())
+            })
+        })?;
+        lean_calls::lean::elab::builtin_command::add_const_info_at_elab_docs_to_verso(
+            m,
+            x.clone(),
+            decl_name,
+            LOption::none(),
+        )?;
+    }
+    Ok(())
+}
+
+static IDENT_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
