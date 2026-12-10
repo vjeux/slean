@@ -218,6 +218,49 @@ pub mod exports {
     use super::*;
     use lean_obj::LArray;
 
+    pub fn spec_components_q(
+        concl: Expr,
+    ) -> lean_types::Option<
+        lean_types::Prod<Expr, lean_types::Prod<Expr, lean_types::Prod<Expr, Expr>>>,
+    > {
+        use lean_types::ProdApi;
+        crate::util::init();
+        lean_types::Option::from_option(super::spec_components_q(&concl).map(
+            |(pre, prog, post, eposts)| {
+                lean_types::Prod::new(
+                    pre,
+                    lean_types::Prod::new(prog, lean_types::Prod::new(post, eposts)),
+                )
+            },
+        ))
+    }
+
+    pub fn occurs_mvar(mvar_ids: LArray<MVarId>, e: &Expr) -> bool {
+        crate::util::init();
+        let ids: Vec<MVarId> = mvar_ids.iter().cloned().collect();
+        super::occurs_mvar(&ids, e)
+    }
+
+    pub fn conjunctive_args_q(
+        env: LeanEnvironment,
+        c: Name,
+    ) -> lean_types::Option<lean_types::Prod<Nat, lean_types::List<Nat>>> {
+        use lean_types::ProdApi;
+        crate::util::init();
+        lean_types::Option::from_option(super::conjunctive_args_q(&env, &c).map(|(arity, conj)| {
+            lean_types::Prod::new(
+                Nat::small(arity),
+                lean_types::List::from_vec(conj.into_iter().map(Nat::small).collect()),
+            )
+        }))
+    }
+
+    pub fn is_conjunctive_in(env: LeanEnvironment, qs: LArray<MVarId>, e: Expr) -> bool {
+        crate::util::init();
+        let qs: Vec<MVarId> = qs.iter().cloned().collect();
+        super::is_conjunctive_in(&env, &qs, &e)
+    }
+
     pub fn is_conjunctive_in_posts(
         m: &mut MetaM<'_>,
         concl: Expr,

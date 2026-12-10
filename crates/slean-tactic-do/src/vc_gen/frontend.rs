@@ -387,13 +387,185 @@ pub fn elab_simplifying_assumptions(
     } else {
         lean_types::Option::none()
     };
-    Ok(Some(
-        lean_calls::lean::elab::tactic::vc_gen::frontend::elab_sym_simp_parts(
+    Ok(Some(elab_sym_simp_parts(m, &variant_id_q, &extra_ids_q)?))
+}
+
+type SimprocFn = std::rc::Rc<
+    dyn Fn(
+        &mut lean_types::monad::SimpM<'_>,
+        Expr,
+    )
+        -> slean_meta::imports::MetaResult<lean_types::lean::meta::sym::simp::simp_m::Result>,
+>;
+
+/// `f >> g` for simprocs (`Simproc.andThen`, `Lean/Meta/Sym/Simp/Simproc.lean`): `g` after `f`
+/// unless `f` is done, its context dependence carried over.
+fn simproc_and_then(f: SimprocFn, g: SimprocFn) -> SimprocFn {
+    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
+    std::rc::Rc::new(move |d, e1| {
+        let r = f(d, e1.clone())?;
+        match r.view() {
+            ResultView::Step { done: true, .. } | ResultView::Rfl { done: true, .. } => Ok(r),
+            ResultView::Rfl {
+                done: false,
+                context_dependent: cd1,
+            } => {
+                let r2 = g(d, e1)?;
+                let r2_cd = match r2.view() {
+                    ResultView::Rfl {
+                        context_dependent, ..
+                    }
+                    | ResultView::Step {
+                        context_dependent, ..
+                    } => context_dependent,
+                    _ => false,
+                };
+                Ok(if cd1 && !r2_cd {
+                    slean_sym::simp::simp_m::result_with_context_dependent(r2)
+                } else {
+                    r2
+                })
+            }
+            ResultView::Step {
+                e_prime,
+                proof,
+                done: false,
+                context_dependent: cd1,
+            } => {
+                let (e2, h1) = (e_prime.clone(), proof.clone());
+                let r2 = g(d, e2.clone())?;
+                slean_sym::simp::result::mk_eq_trans_result(
+                    d.inner_mut().inner_mut(),
+                    &e1,
+                    e2,
+                    h1,
+                    &r2,
+                    cd1,
+                )
+            }
+            _ => Ok(r),
+        }
+    })
+}
+
+/// `thms.rewrite` (discharger `dischargeNone`) as a simproc.
+fn theorems_rewrite_simproc(
+    thms: lean_types::lean::meta::sym::simp::theorems::Theorems,
+) -> SimprocFn {
+    use lean_obj::Value;
+    std::rc::Rc::new(move |d, e| {
+        let discharge = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+            1,
+            |d, args| {
+                slean_sym::simp::discharger::discharge_none(
+                    d,
+                    &<Expr as Value>::from_obj(args[0].clone()),
+                )
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+            },
+        );
+        lean_calls::lean::meta::sym::simp::rewrite::theorems_rewrite(
+            d,
+            &thms,
+            discharge.into_obj(),
+            e,
+        )
+    })
+}
+
+/// A simproc as the `Sym.Simp.Simproc` closure the methods carry.
+fn simproc_closure(f: SimprocFn) -> lean_obj::Obj {
+    use lean_obj::Value;
+    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+        1,
+        move |d, args| {
+            f(d, <Expr as Value>::from_obj(args[0].clone()))
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    )
+    .into_obj()
+}
+
+/// `elabSymSimpParts variantId? extraIds?`: the `Sym.Simp.Methods` of the default variant (`pre :=
+/// simpControl >> simpArrowTelescope`, `post := evalGround >> symThms.rewrite`, then the extra
+/// theorems' rewrite); named variants are not supported.
+pub fn elab_sym_simp_parts(
+    m: &mut lean_types::monad::MetaM<'_>,
+    variant_id_q: &lean_types::Option<lean_types::init::prelude::TSyntax>,
+    extra_ids_q: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
+) -> slean_meta::imports::MetaResult<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
+    use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
+    use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
+    let variant_name = variant_id_q
+        .get()
+        .map(lean_calls::init::meta::defs::get_id)
+        .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
+    if !slean_data::data::name::is_anonymous(&variant_name) {
+        return slean_tactic::meta::tactic::util::throw_error(
             m,
-            &variant_id_q,
-            &extra_ids_q,
-        )?,
-    ))
+            slean_core::m!(
+                "named Sym.simp variants are not yet supported in `vcgen`; use `vcgen simplifying_assumptions [thm₁, thm₂, ...]` with the default variant instead"
+            ),
+        );
+    }
+    let mut extra_thms = Vec::new();
+    if let Some(ids) = extra_ids_q.get() {
+        let lctx = m.lctx().clone();
+        for id in ids.iter() {
+            let uname = lean_calls::init::meta::defs::get_id(id);
+            if let Some(decl) =
+                slean_data::vocab::local_context::find_from_user_name_q(&lctx, &uname).get()
+            {
+                let e = lean_calls::lean::expr::mk_f_var(lean_calls::lean::local_context::fvar_id(
+                    decl,
+                ));
+                extra_thms.push(slean_sym::simp::theorems::mk_theorem_from_expr(m, &e)?);
+            } else {
+                let decl_name =
+                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                        m.inner_mut(),
+                        id.raw().clone(),
+                    )?;
+                extra_thms.push(slean_sym::simp::theorems::mk_theorem_from_decl(
+                    m, &decl_name,
+                )?);
+            }
+        }
+    }
+    let sym_thms = lean_calls::lean::meta::sym::simp::attr::get_sym_simp_theorems(m.inner_mut())?;
+    let simp_control: SimprocFn =
+        std::rc::Rc::new(|d, e| slean_sym::simp::control_flow::simp_control(d, e));
+    let arrow: SimprocFn = std::rc::Rc::new(|d, e| {
+        slean_sym::simp::forall::simp_arrow_telescope(
+            d,
+            &mut |d, b| slean_sym::simp::simp_m::simp(d, b),
+            &e,
+        )
+    });
+    let pre = simproc_and_then(simp_control, arrow);
+    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let eval_ground: SimprocFn =
+        std::rc::Rc::new(move |d, e| slean_sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
+    let mut post = simproc_and_then(eval_ground, theorems_rewrite_simproc(sym_thms));
+    if !extra_thms.is_empty() {
+        let empty_tree = || -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::sym::simp::theorems::Theorem> {
+            use lean_containers::phash_map::PersistentHashMapExt;
+            use lean_types::lean::meta::discr_tree::types::DiscrTreeApi;
+            // The empty map's layout does not depend on its key type.
+            let root: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::init::prelude::Name, lean_obj::Obj> =
+                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
+            lean_types::lean::meta::discr_tree::types::DiscrTree::mk(lean_obj::Value::from_obj(lean_obj::Value::into_obj(root)))
+        };
+        let mut thms = Theorems::mk(empty_tree(), empty_tree());
+        for thm in extra_thms {
+            thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm);
+        }
+        post = simproc_and_then(post, theorems_rewrite_simproc(thms));
+    }
+    Ok(Methods::mk(simproc_closure(pre), simproc_closure(post)))
 }
 
 /// `withRef ref k` at `TermElabM`.
@@ -1148,13 +1320,13 @@ pub fn eval_sym_vcgen(
     let args = parse_args(t.inner_mut(), stx, goal.mvar_id())?;
     let (goal2, args2) = (goal.clone(), args.clone());
     let k = Closure::from_monadic_fn::<GrindFamily>(0, move |g, _| {
-        let res = lean_calls::lean::elab::tactic::vc_gen::driver::run(
+        let res = crate::vc_gen::driver::run(
             g,
-            goal2.clone(),
-            args2.ctx().clone(),
-            args2.scope().clone(),
-            args2.config().step_limit().clone(),
-            args2.frame_db().clone(),
+            &goal2,
+            args2.ctx(),
+            args2.scope(),
+            args2.config().step_limit().get(),
+            args2.frame_db(),
         )
         .map_err(Value::into_obj)?;
         if let Some(alts) = args2.invariant_alts_q().get() {
@@ -1230,9 +1402,322 @@ pub fn elab_vcgen_discharge(
     .map(|_| None)
 }
 
+crate::name! {
+    KIND_TACTIC_VCGEN = "Lean.Parser.Tactic.vcgen",
+    KIND_GRIND_VCGEN = "Lean.Parser.Tactic.Grind.vcgen",
+    KIND_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grind_<;>_",
+    KIND_OPT_CONFIG_V = "Lean.Parser.Tactic.optConfig",
+    KIND_CONFIG_ITEM_V = "Lean.Parser.Tactic.configItem",
+    KIND_NEG_CONFIG_ITEM_V = "Lean.Parser.Tactic.negConfigItem",
+    KIND_NULL_V = "null",
+    NAME_INTERNALIZE = "internalize",
+}
+
+/// `{ clean := false }` for `Grind.mkDefaultParams` (the other fields their declared defaults,
+/// `Init/Grind/Config.lean`).
+fn grind_config_no_clean() -> lean_types::init::grind::config::Config {
+    use lean_types::init::grind::config::{Config, ConfigApi};
+    let n = lean_obj::Nat::small;
+    Config::mk(
+        false,
+        false,
+        false,
+        false,
+        false,
+        n(9),
+        n(5),
+        n(8),
+        n(8),
+        n(1000),
+        true,
+        true,
+        true,
+        false,
+        false,
+        n(1000),
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        n(100000),
+        n(1024),
+        true,
+        true,
+        n(10000),
+        true,
+        true,
+        n(1000),
+        n(1048576),
+        true,
+        true,
+        true,
+        n(10),
+        n(50),
+        true,
+        false,
+        true,
+        true,
+        lean_types::Option::none(),
+    )
+}
+
+/// `elabVCGen stx` (tactic `vcgen`): the grind-mode implementation run on the input re-quoted as
+/// `Grind.vcgen …` (with `-internalize` unless a `with` discharger reads the E-graph, and `<;> $g`
+/// for it), in a `GrindTacticM` context at the main goal; the leftover goals become the new
+/// tactic goals.
+pub fn elab_vcgen(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> slean_tactic::runtime::TacticResult<()> {
+    use lean_obj::Value;
+    use lean_types::ProdApi;
+    use lean_types::init::prelude::Syntax;
+    use lean_types::lean::core_m::{ColdApi as CoreColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::elab::tactic::grind::basic::{
+        State as GrindTacticState, StateApi as GrindTacticStateApi,
+    };
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    use slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax;
+    let is_vcgen = lean_calls::init::prelude::is_of_kind(stx.clone(), KIND_TACTIC_VCGEN.get());
+    slean_tactic::elab::tactic::basic::with_main_context(t, |t| {
+        if !is_vcgen {
+            return throw_unsupported_syntax();
+        }
+        let arg =
+            |s: &Syntax, i: usize| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(i));
+        let is_none = |s: &Syntax| lean_calls::init::meta::defs::is_none(s);
+        let matches_null = |s: &Syntax, n: usize| {
+            lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+        };
+        let cfg = arg(stx, 1);
+        if !lean_calls::init::prelude::is_of_kind(cfg.clone(), KIND_OPT_CONFIG_V.get()) {
+            return throw_unsupported_syntax();
+        }
+        let a2 = arg(stx, 2);
+        let lems = if is_none(&a2) {
+            None
+        } else if matches_null(&a2, 3) {
+            Some(lean_calls::init::prelude::get_args(&arg(&a2, 1)))
+        } else {
+            return throw_unsupported_syntax();
+        };
+        let a3 = arg(stx, 3);
+        let until = if is_none(&a3) {
+            None
+        } else if matches_null(&a3, 2) {
+            Some(arg(&a3, 1))
+        } else {
+            return throw_unsupported_syntax();
+        };
+        let a4 = arg(stx, 4);
+        let frames = if is_none(&a4) {
+            None
+        } else if matches_null(&a4, 2) {
+            Some(lean_calls::init::prelude::get_args(&arg(&a4, 1)))
+        } else {
+            return throw_unsupported_syntax();
+        };
+        let invs_node = arg(stx, 5);
+        let a6 = arg(stx, 6);
+        let simp = if is_none(&a6) {
+            None
+        } else if matches_null(&a6, 3) {
+            let sa = arg(&a6, 1);
+            let a62 = arg(&a6, 2);
+            let thms = if is_none(&a62) {
+                None
+            } else if matches_null(&a62, 3) {
+                Some(lean_calls::init::prelude::get_args(&arg(&a62, 1)))
+            } else {
+                return throw_unsupported_syntax();
+            };
+            Some((sa, thms))
+        } else {
+            return throw_unsupported_syntax();
+        };
+        let a7 = arg(stx, 7);
+        let w = if is_none(&a7) {
+            None
+        } else if matches_null(&a7, 2) {
+            Some(arg(&a7, 1))
+        } else {
+            return throw_unsupported_syntax();
+        };
+        let invs = lean_calls::init::prelude::get_optional_q(&invs_node)
+            .get()
+            .cloned();
+        let simp = simp.map(|(sa, thms)| {
+            (
+                lean_calls::init::prelude::get_optional_q(&sa)
+                    .get()
+                    .cloned(),
+                thms,
+            )
+        });
+        let g = elab_vcgen_discharge(t, w.as_ref())?;
+        let core_ctx = t.inner().inner().inner().ctx().clone();
+        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let atom = |v: &str| Syntax::atom(info.clone(), lean_obj::LString::new(v));
+        let null = |args: Vec<Syntax>| {
+            Syntax::node(
+                info.clone(),
+                KIND_NULL_V.get().clone(),
+                lean_obj::LArray::from_vec(args),
+            )
+        };
+        let cfg = match g {
+            Some(_) => cfg,
+            None => {
+                let ident = Syntax::ident(
+                    info.clone(),
+                    lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(
+                        "internalize",
+                    )),
+                    lean_calls::init::prelude::lean_add_macro_scope(
+                        core_ctx.to_cold().quot_context().clone(),
+                        NAME_INTERNALIZE.get().clone(),
+                        core_ctx.to_cold().curr_macro_scope().clone(),
+                    ),
+                    lean_types::List::nil(),
+                );
+                let neg = lean_calls::init::prelude::node2(
+                    info.clone(),
+                    KIND_NEG_CONFIG_ITEM_V.get().clone(),
+                    atom("-"),
+                    ident,
+                );
+                let item = lean_calls::init::prelude::node1(
+                    info.clone(),
+                    KIND_CONFIG_ITEM_V.get().clone(),
+                    neg,
+                );
+                let items =
+                    lean_calls::init::prelude::node1(info.clone(), KIND_NULL_V.get().clone(), item);
+                let off = lean_calls::init::prelude::node1(
+                    info.clone(),
+                    KIND_OPT_CONFIG_V.get().clone(),
+                    items,
+                );
+                lean_calls::init::meta::defs::append_config(off, cfg)
+                    .raw()
+                    .clone()
+            }
+        };
+        let tk = arg(stx, 0);
+        let vcgen_atom = Syntax::atom(
+            lean_calls::init::prelude::from_ref(&tk, true),
+            lean_obj::LString::new("vcgen"),
+        );
+        let lems_node = null(match lems {
+            Some(l) => vec![atom("["), null(l.iter().cloned().collect()), atom("]")],
+            None => vec![],
+        });
+        let until_node = null(match until {
+            Some(u) => vec![atom("until"), u],
+            None => vec![],
+        });
+        let frames_node = null(match frames {
+            Some(f) => vec![atom("frames"), null(f.iter().cloned().collect())],
+            None => vec![],
+        });
+        let invs_node = null(invs.into_iter().collect());
+        let simp_node = null(match simp {
+            Some((sa, thms)) => vec![
+                atom("simplifying_assumptions"),
+                null(sa.into_iter().collect()),
+                null(match thms {
+                    Some(th) => vec![atom("["), null(th.iter().cloned().collect()), atom("]")],
+                    None => vec![],
+                }),
+            ],
+            None => vec![],
+        });
+        let core = Syntax::node(
+            info.clone(),
+            KIND_GRIND_VCGEN.get().clone(),
+            lean_obj::LArray::from_vec(vec![
+                vcgen_atom,
+                cfg,
+                lems_node,
+                until_node,
+                frames_node,
+                invs_node,
+                simp_node,
+            ]),
+        );
+        let step = match g {
+            Some(g) => lean_calls::init::prelude::node3(
+                info.clone(),
+                KIND_GRIND_SEQ.get().clone(),
+                core,
+                atom("<;>"),
+                g,
+            ),
+            None => core,
+        };
+        let goal = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+        let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+            t.inner_mut().inner_mut(),
+            grind_config_no_clean(),
+        )?;
+        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GrindTacticFamily>(
+            0,
+            move |gt, _| {
+                let goals = lean_calls::lean::elab::tactic::grind::basic::get_unsolved_goals(gt)
+                    .map_err(Value::into_obj)?;
+                if goals.iter().next().is_some() {
+                    lean_calls::lean::elab::tactic::grind::basic::eval_grind_tactic(
+                        gt,
+                        step.clone(),
+                    )
+                    .map_err(Value::into_obj)?;
+                }
+                Ok(lean_obj::Obj::boxed(0))
+            },
+        );
+        let p = lean_calls::lean::elab::tactic::grind::basic::run_at_goal::<lean_obj::Obj>(
+            t,
+            goal,
+            params,
+            k.into_obj(),
+            true,
+        )?;
+        let state: GrindTacticState = p.snd().clone();
+        let goals: Vec<lean_types::lean::expr::MVarId> =
+            state.goals().iter().map(|g| g.mvar_id().clone()).collect();
+        slean_tactic::elab::tactic::basic::replace_main_goal(t, &lean_types::List::from_vec(goals))
+    })
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn elab_vcgen(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> slean_tactic::runtime::TacticResult<()> {
+        crate::util::init();
+        super::elab_vcgen(t, &stx)
+    }
+
+    pub fn elab_sym_simp_parts(
+        m: &mut lean_types::monad::MetaM<'_>,
+        variant_id_q: &lean_types::Option<lean_types::init::prelude::TSyntax>,
+        extra_ids_q: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
+    ) -> MetaResult<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+        crate::util::init();
+        super::elab_sym_simp_parts(m, variant_id_q, extra_ids_q)
+    }
 
     pub fn mk_context(
         m: &mut lean_types::monad::TermM<'_>,

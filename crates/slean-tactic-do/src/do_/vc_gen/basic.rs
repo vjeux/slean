@@ -605,9 +605,41 @@ pub fn mk_spec_context(
     ))
 }
 
+/// `knownJP? jp`: the jump-site information registered for the join point `jp`.
+pub fn known_jp_q(
+    v: &mut DoVCGenM<'_>,
+    jp: &lean_types::lean::expr::FVarId,
+) -> Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{
+        ContextApi as DContextApi, JumpSiteInfo,
+    };
+    use lean_types::lean::expr::FVarIdApi;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
+        lean_obj::Value::from_obj(v.ctx().jps().clone());
+    jps.get(
+        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
+            lean_containers::name::quick_cmp(a.name(), b.name())
+        },
+        jp,
+    )
+    .cloned()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn known_jp_q(
+        v: &mut DoVCGenM<'_>,
+        jp: &lean_types::lean::expr::FVarId,
+    ) -> MetaResult<
+        lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo>,
+    > {
+        crate::util::init();
+        Ok(lean_types::Option::from_option(super::known_jp_q(v, jp)))
+    }
 
     pub fn mk_spec_context(
         t: &mut lean_types::monad::TacticM<'_>,

@@ -727,9 +727,488 @@ fn try_hoist_pure_go(e: &Expr) -> Option<(Level, Expr)> {
     None
 }
 
+name! {
+    KIND_TERM_POST = "Std.Do.termPost⟨_,,⟩",
+    KIND_NULL_SI = "null",
+    KIND_BY_TACTIC = "Lean.Parser.Term.byTactic",
+    KIND_TACTIC_SEQ_SI = "Lean.Parser.Tactic.tacticSeq",
+    KIND_TACTIC_SEQ1_INDENTED_SI = "Lean.Parser.Tactic.tacticSeq1Indented",
+    KIND_EXACT_SI = "Lean.Parser.Tactic.exact",
+    KIND_ANONYMOUS_CTOR = "Lean.Parser.Term.anonymousCtor",
+    NAME_EXCEPT_CONDS_FALSE = "ExceptConds.false",
+    NAME_EXCEPT_CONDS_TRUE = "ExceptConds.true",
+    NAME_STD_EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false",
+    NAME_STD_EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true",
+}
+
+/// The quotation context of `MetaM`: the source info of `getRef` and an identifier `n` (written
+/// `raw`) with the current macro scope and the global preresolutions `pre`.
+struct Quot {
+    info: lean_types::init::prelude::SourceInfo,
+    core_ctx: lean_types::lean::core_m::Context,
+}
+
+impl Quot {
+    fn new(m: &MetaM<'_>) -> Quot {
+        use lean_types::lean::core_m::ContextApi as CoreContextApi;
+        let core_ctx = m.inner().ctx().clone();
+        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        Quot { info, core_ctx }
+    }
+    fn atom(&self, v: &str) -> Syntax {
+        Syntax::atom(self.info.clone(), lean_obj::LString::new(v))
+    }
+    fn node(&self, k: &Name, args: Vec<Syntax>) -> Syntax {
+        Syntax::node(self.info.clone(), k.clone(), LArray::from_vec(args))
+    }
+    fn ident(&self, raw: &str, n: &Name, pre: &[Name]) -> Syntax {
+        use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+        use lean_types::lean::core_m::ColdApi as CoreColdApi;
+        let pre: Vec<Preresolved> = pre
+            .iter()
+            .map(|d| Preresolved::decl(d.clone(), List::nil()))
+            .collect();
+        Syntax::ident(
+            self.info.clone(),
+            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
+            lean_calls::init::prelude::lean_add_macro_scope(
+                self.core_ctx.to_cold().quot_context().clone(),
+                n.clone(),
+                self.core_ctx.to_cold().curr_macro_scope().clone(),
+            ),
+            List::from_vec(pre),
+        )
+    }
+}
+
+/// `postCondWithMultipleConditions handlers default`: `post⟨$handlers,*⟩` for a `PUnit.unit`
+/// default, otherwise `by exact ⟨$handlers,*, $default⟩` (`ExceptConds.false`/`ExceptConds.true`
+/// or the delaborated condition).
+pub fn post_cond_with_multiple_conditions(
+    m: &mut MetaM<'_>,
+    handlers: &[Syntax],
+    default: &lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault,
+) -> MetaResult<Syntax> {
+    use lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefaultView;
+    let elems = lean_calls::init::meta::defs::sep_array_of_elems(
+        lean_obj::LString::new(","),
+        &LArray::from_vec(handlers.to_vec()),
+    );
+    // `SepArray` is a structure of one field (`elemsAndSeps : Array Syntax`), the array itself.
+    let elems: LArray<Syntax> = lean_obj::Value::from_obj(lean_obj::Value::into_obj(elems));
+    let elems: Vec<Syntax> = elems.iter().cloned().collect();
+    let by_exact = |m: &mut MetaM<'_>, last: Syntax| -> Syntax {
+        let q = Quot::new(m);
+        let mut args = elems.clone();
+        args.push(q.atom(","));
+        args.push(last);
+        let ctor = q.node(
+            KIND_ANONYMOUS_CTOR.get(),
+            vec![q.atom("⟨"), q.node(KIND_NULL_SI.get(), args), q.atom("⟩")],
+        );
+        let exact = q.node(KIND_EXACT_SI.get(), vec![q.atom("exact"), ctor]);
+        let seq = q.node(KIND_NULL_SI.get(), vec![exact]);
+        let seq = q.node(KIND_TACTIC_SEQ1_INDENTED_SI.get(), vec![seq]);
+        let seq = q.node(KIND_TACTIC_SEQ_SI.get(), vec![seq]);
+        q.node(KIND_BY_TACTIC.get(), vec![q.atom("by"), seq])
+    };
+    Ok(match default.view() {
+        ExceptCondsDefaultView::Punit => {
+            let q = Quot::new(m);
+            q.node(
+                KIND_TERM_POST.get(),
+                vec![
+                    q.atom("post⟨"),
+                    q.node(KIND_NULL_SI.get(), elems.clone()),
+                    q.atom("⟩"),
+                ],
+            )
+        }
+        ExceptCondsDefaultView::False => {
+            let q = Quot::new(m);
+            let id = q.ident(
+                "ExceptConds.false",
+                NAME_EXCEPT_CONDS_FALSE.get(),
+                &[NAME_STD_EXCEPT_CONDS_FALSE.get().clone()],
+            );
+            by_exact(m, id)
+        }
+        ExceptCondsDefaultView::True => {
+            let q = Quot::new(m);
+            let id = q.ident(
+                "ExceptConds.true",
+                NAME_EXCEPT_CONDS_TRUE.get(),
+                &[NAME_STD_EXCEPT_CONDS_TRUE.get().clone()],
+            );
+            by_exact(m, id)
+        }
+        ExceptCondsDefaultView::Other { e } => {
+            let t = delab(m, e.clone())?;
+            by_exact(m, t)
+        }
+        _ => unreachable!(),
+    })
+}
+
+/// `Lean.PrettyPrinter.delab e` (no per-position options).
+fn delab(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Syntax> {
+    let t = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+        m,
+        e,
+        lean_obj::Value::from_obj(lean_obj::Obj::boxed(1)),
+    )?;
+    Ok(t.raw().clone())
+}
+
+name! {
+    KIND_MLEAVE = "Lean.Parser.Tactic.mleave",
+    KIND_APP_SI = "Lean.Parser.Term.app",
+    KIND_NAMED_ARGUMENT = "Lean.Parser.Term.namedArgument",
+    KIND_FUN_SI = "Lean.Parser.Term.fun",
+    KIND_BASIC_FUN_SI = "Lean.Parser.Term.basicFun",
+    KIND_HOLE_SI = "Lean.Parser.Term.hole",
+    KIND_GROUP_SI = "group",
+    KIND_DOWN_ARROW_Q = "Std.Do.term_⇓?_=>_",
+    KIND_DOWN_ARROW = "Std.Do.term_⇓_=>_",
+    NAME_STD_DO_INVARIANT = "Std.Do.Invariant",
+    NAME_LIST_CURSOR = "List.Cursor",
+    NAME_PROD_MK_SI = "Prod.mk",
+    NAME_REDUCE_CTOR_EQ = "reduceCtorEq",
+    NAME_INVARIANT_WITH_EARLY_RETURN = "Invariant.withEarlyReturnNewDo",
+    NAME_STD_INVARIANT_WITH_EARLY_RETURN = "Std.Do.Invariant.withEarlyReturnNewDo",
+    NAME_ON_RETURN = "onReturn",
+    NAME_ON_CONTINUE = "onContinue",
+    NAME_ON_EXCEPT = "onExcept",
+    NAME_XS_SI = "xs",
+    NAME_R_SI = "r",
+    NAME_LET_MUTS_SI = "letMuts",
+}
+
+impl Quot {
+    /// `$id := $t` as a named argument `($id := $t)`.
+    fn named_arg(&self, raw: &str, n: &Name, t: Syntax) -> Syntax {
+        self.node(
+            KIND_NAMED_ARGUMENT.get(),
+            vec![
+                self.atom("("),
+                self.ident(raw, n, &[]),
+                self.atom(":="),
+                t,
+                self.atom(")"),
+            ],
+        )
+    }
+    /// `fun $binders* => $body`.
+    fn fun(&self, binders: Vec<Syntax>, body: Syntax) -> Syntax {
+        let basic = self.node(
+            KIND_BASIC_FUN_SI.get(),
+            vec![
+                self.node(KIND_NULL_SI.get(), binders),
+                self.node(KIND_NULL_SI.get(), vec![]),
+                self.atom("=>"),
+                body,
+            ],
+        );
+        self.node(KIND_FUN_SI.get(), vec![self.atom("fun"), basic])
+    }
+    /// `$f $args*`.
+    fn app(&self, f: Syntax, args: Vec<Syntax>) -> Syntax {
+        self.node(
+            KIND_APP_SI.get(),
+            vec![f, self.node(KIND_NULL_SI.get(), args)],
+        )
+    }
+    fn hole(&self) -> Syntax {
+        self.node(KIND_HOLE_SI.get(), vec![self.atom("_")])
+    }
+    fn xs(&self) -> Syntax {
+        self.ident("xs", NAME_XS_SI.get(), &[])
+    }
+    fn r(&self) -> Syntax {
+        self.ident("r", NAME_R_SI.get(), &[])
+    }
+    fn let_muts(&self) -> Syntax {
+        self.ident("letMuts", NAME_LET_MUTS_SI.get(), &[])
+    }
+    /// `⟨xs, letMuts⟩`.
+    fn xs_let_muts(&self) -> Syntax {
+        self.node(
+            KIND_ANONYMOUS_CTOR.get(),
+            vec![
+                self.atom("⟨"),
+                self.node(
+                    KIND_NULL_SI.get(),
+                    vec![self.xs(), self.atom(","), self.let_muts()],
+                ),
+                self.atom("⟩"),
+            ],
+        )
+    }
+    /// `⇓ ⟨xs, letMuts⟩ => $body` (`⇓? …` with `maybe`).
+    fn down_arrow(&self, maybe: bool, body: Syntax) -> Syntax {
+        let (kind, tk) = if maybe {
+            (KIND_DOWN_ARROW_Q.get(), "⇓?")
+        } else {
+            (KIND_DOWN_ARROW.get(), "⇓")
+        };
+        self.node(
+            kind,
+            vec![
+                self.node(KIND_GROUP_SI.get(), vec![]),
+                self.atom(tk),
+                self.node(KIND_NULL_SI.get(), vec![self.xs_let_muts()]),
+                self.atom("=>"),
+                body,
+            ],
+        )
+    }
+    /// `Invariant.withEarlyReturnNewDo $args*`.
+    fn with_early_return(&self, args: Vec<Syntax>) -> Syntax {
+        let f = self.ident(
+            "Invariant.withEarlyReturnNewDo",
+            NAME_INVARIANT_WITH_EARLY_RETURN.get(),
+            &[],
+        );
+        // The quotation resolved the name to the declaration and the namespace of that name.
+        let f = {
+            use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxView};
+            match f.view() {
+                SyntaxView::Ident {
+                    info, raw_val, val, ..
+                } => Syntax::ident(
+                    info.clone(),
+                    raw_val.clone(),
+                    val.clone(),
+                    List::from_vec(vec![
+                        Preresolved::decl(
+                            NAME_STD_INVARIANT_WITH_EARLY_RETURN.get().clone(),
+                            List::nil(),
+                        ),
+                        Preresolved::namespace(NAME_STD_INVARIANT_WITH_EARLY_RETURN.get().clone()),
+                    ]),
+                ),
+                _ => f,
+            }
+        };
+        self.app(f, args)
+    }
+}
+
+/// `suggestInvariant vcs inv`: an initial assignment for the invariant `inv` suggested from its
+/// uses in `vcs` (after `mleave`), as syntax for the user (`⇓ ⟨xs, letMuts⟩ => …`, the long
+/// postcondition forms, or `Invariant.withEarlyReturnNewDo …` on early return), quotation macro
+/// scopes erased.
+pub fn suggest_invariant(
+    t: &mut lean_types::monad::TacticM<'_>,
+    vcs: &[MVarId],
+    inv: &MVarId,
+) -> slean_tactic::runtime::TacticResult<Syntax> {
+    use lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::{
+        ExceptCondsDefaultView, FailureCondHintsApi, SuccessPointApi,
+    };
+    use slean_core::m;
+    use slean_tactic::runtime::TacticOps;
+    let m = t.inner_mut().inner_mut();
+    let inv_ty = slean_tactic::meta::tactic::util::get_type(m, inv)?;
+    let inv_ty = m.instantiate_mvars(inv_ty);
+    let Some(args) = match_expr(&inv_ty, NAME_STD_DO_INVARIANT.get(), 4) else {
+        return slean_tactic::meta::tactic::util::throw_error(
+            m,
+            m!("Expected invariant type, got ", inv_ty),
+        );
+    };
+    let head = crate::util::get_app_fn(&slean_data::vocab::expr2::cleanup_annotations(
+        inv_ty.clone(),
+    ))
+    .clone();
+    let us: Vec<Level> = match head.view() {
+        ExprView::Const { us, .. } => us.iter().take(1).cloned().collect(),
+        _ => Vec::new(),
+    };
+    let (alpha, l, let_muts_ty) = (args[0].clone(), args[1].clone(), args[2].clone());
+    let mut vcs2: Vec<MVarId> = Vec::new();
+    for vc in vcs {
+        let r = t.try_catch_restore(
+            |t| {
+                let q = Quot::new(t.inner().inner());
+                let tac = q.node(KIND_MLEAVE.get(), vec![q.atom("mleave")]);
+                let dup = duplicate_mvar(t.inner_mut().inner_mut(), vc)?;
+                let gs = lean_calls::lean::elab::tactic::basic::eval_tactic_at(t, tac, dup)?;
+                Ok(gs.iter().cloned().collect::<Vec<MVarId>>())
+            },
+            |_t, _e| Ok(vec![vc.clone()]),
+        )?;
+        vcs2.extend(r);
+    }
+    let vcs = vcs2;
+    let m = t.inner_mut().inner_mut();
+    m.with_mvar_context(inv, |m| {
+        let cursor_ty = lean_calls::lean::expr::mk_app_b(
+            lean_calls::lean::expr::mk_const(NAME_LIST_CURSOR.get().clone(), List::from_vec(us.clone())),
+            alpha.clone(),
+            l.clone(),
+        );
+        let bi = lean_types::lean::expr::BinderInfo::Default;
+        let suggestion = m.with_local_decl(NAME_XS_SI.get().clone(), bi, cursor_ty.clone(), |m, xs| {
+            m.with_local_decl(NAME_LET_MUTS_SI.get().clone(), bi, let_muts_ty.clone(), |m, let_muts| {
+                let Some((prefix, suffix, failure)) = collect_invariant_hints(m, &vcs, inv, &xs, &let_muts)? else {
+                    return Ok(None);
+                };
+                let pred = spred_nil_mk_or(prefix.lvl(), &success_point_clause(&prefix), &success_point_clause(&suffix));
+                let success = slean_meta::imports::mk_lambda_fvars(
+                    m,
+                    &LArray::from_vec(vec![xs.clone(), let_muts.clone()]),
+                    try_hoist_pure(&pred),
+                    false,
+                    true,
+                    false,
+                    true,
+                    lean_types::lean::expr::BinderInfo::Implicit,
+                )?;
+                let on_return = slean_meta::imports::mk_lambda_fvars(
+                    m,
+                    &LArray::from_vec(vec![let_muts.clone()]),
+                    try_hoist_pure(suffix.let_muts_pred()),
+                    false,
+                    true,
+                    false,
+                    true,
+                    lean_types::lean::expr::BinderInfo::Implicit,
+                )?;
+                Ok(Some((success, on_return, failure)))
+            })
+        })?;
+        let stx = if let Some((rho, sigma)) = has_early_return(m, &vcs, inv, &let_muts_ty)? {
+            if let Some((success, on_return, failure)) = suggestion {
+                let (on_continue_stx, on_return_stx) = m.with_local_decl(NAME_XS_SI.get().clone(), bi, cursor_ty.clone(), |m, xs| {
+                    m.with_local_decl(NAME_R_SI.get().clone(), bi, rho.clone(), |m, r| {
+                        m.with_local_decl(NAME_LET_MUTS_SI.get().clone(), bi, sigma.clone(), |m, let_muts| {
+                            let none = slean_meta::app_builder::mk_none(m, rho.clone())?;
+                            let p1 = slean_meta::app_builder::mk_app_m(m, NAME_PROD_MK_SI.get(), &[none, let_muts.clone()])?;
+                            let on_continue = crate::util::beta(success.clone(), &[xs.clone(), p1]);
+                            let some = slean_meta::app_builder::mk_some(m, rho.clone(), r.clone())?;
+                            let p2 = slean_meta::app_builder::mk_app_m(m, NAME_PROD_MK_SI.get(), &[some, let_muts.clone()])?;
+                            let on_return = crate::util::beta(on_return.clone(), &[p2]);
+                            let simp_thms = lean_calls::lean::meta::tactic::simp::attr::get_simp_theorems(m.inner_mut())?;
+                            let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.inner_mut())?;
+                            let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
+                                m,
+                                lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT.get().clone(),
+                                LArray::from_vec(vec![simp_thms]),
+                                congr,
+                                lean_calls::lean::data::options::EMPTY.get().clone(),
+                            )?;
+                            let simprocs = lean_calls::lean::meta::tactic::simp::simproc::simprocs_array_add(
+                                m.inner_mut(),
+                                LArray::new(),
+                                NAME_REDUCE_CTOR_EQ.get().clone(),
+                                false,
+                            )?;
+                            let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get().clone();
+                            let r1 = lean_calls::lean::meta::tactic::simp::main::simp(m, on_continue, ctx.clone(), simprocs.clone(), lean_types::Option::none(), &stats)?;
+                            let r2 = lean_calls::lean::meta::tactic::simp::main::simp(m, on_return, ctx, simprocs, lean_types::Option::none(), &stats)?;
+                            use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
+                            use lean_types::ProdApi;
+                            let a = delab(m, r1.fst().expr().clone())?;
+                            let b = delab(m, r2.fst().expr().clone())?;
+                            Ok((a, b))
+                        })
+                    })
+                })?;
+                if failure.points().is_empty() {
+                    let q = Quot::new(m);
+                    let on_cont_body = match failure.default().view() {
+                        ExceptCondsDefaultView::False | ExceptCondsDefaultView::Punit => on_continue_stx,
+                        ExceptCondsDefaultView::True => q.app(
+                            on_continue_stx,
+                            vec![q.named_arg(
+                                "onExcept",
+                                NAME_ON_EXCEPT.get(),
+                                q.ident("ExceptConds.true", NAME_EXCEPT_CONDS_TRUE.get(), &[NAME_STD_EXCEPT_CONDS_TRUE.get().clone()]),
+                            )],
+                        ),
+                        ExceptCondsDefaultView::Other { e } => {
+                            let e = delab(m, e.clone())?;
+                            let q = Quot::new(m);
+                            q.app(on_continue_stx, vec![q.named_arg("onExcept", NAME_ON_EXCEPT.get(), e)])
+                        }
+                        _ => unreachable!(),
+                    };
+                    let q = Quot::new(m);
+                    q.with_early_return(vec![
+                        q.named_arg("onReturn", NAME_ON_RETURN.get(), q.fun(vec![q.r(), q.let_muts()], on_return_stx)),
+                        q.named_arg("onContinue", NAME_ON_CONTINUE.get(), q.fun(vec![q.xs(), q.let_muts()], on_cont_body)),
+                    ])
+                } else {
+                    let mut terms = Vec::new();
+                    for p in failure.points().iter() {
+                        terms.push(delab(m, p.clone())?);
+                    }
+                    let on_except = post_cond_with_multiple_conditions(m, &terms, failure.default())?;
+                    let q = Quot::new(m);
+                    q.with_early_return(vec![
+                        q.named_arg("onReturn", NAME_ON_RETURN.get(), q.fun(vec![q.r(), q.let_muts()], on_return_stx)),
+                        q.named_arg("onContinue", NAME_ON_CONTINUE.get(), q.fun(vec![q.xs(), q.let_muts()], on_continue_stx)),
+                        q.named_arg("onExcept", NAME_ON_EXCEPT.get(), on_except),
+                    ])
+                }
+            } else {
+                let q = Quot::new(m);
+                q.with_early_return(vec![
+                    q.named_arg("onReturn", NAME_ON_RETURN.get(), q.fun(vec![q.r(), q.let_muts()], q.hole())),
+                    q.named_arg("onContinue", NAME_ON_CONTINUE.get(), q.fun(vec![q.xs(), q.let_muts()], q.hole())),
+                ])
+            }
+        } else if let Some((success, _, failure)) = suggestion {
+            m.with_local_decl(NAME_XS_SI.get().clone(), bi, cursor_ty.clone(), |m, xs| {
+                m.with_local_decl(NAME_LET_MUTS_SI.get().clone(), bi, let_muts_ty.clone(), |m, let_muts| {
+                    let body = delab(m, crate::util::beta(success.clone(), &[xs.clone(), let_muts.clone()]))?;
+                    let is_other = matches!(failure.default().view(), ExceptCondsDefaultView::Other { .. });
+                    if failure.points().is_empty() && !is_other {
+                        let q = Quot::new(m);
+                        let maybe = matches!(failure.default().view(), ExceptCondsDefaultView::True);
+                        Ok(q.down_arrow(maybe, body))
+                    } else {
+                        let q = Quot::new(m);
+                        let mut terms = vec![q.fun(vec![q.xs_let_muts()], body)];
+                        for p in failure.points().iter() {
+                            terms.push(delab(m, p.clone())?);
+                        }
+                        post_cond_with_multiple_conditions(m, &terms, failure.default())
+                    }
+                })
+            })?
+        } else {
+            let q = Quot::new(m);
+            q.down_arrow(false, q.hole())
+        };
+        Ok(erase_quote_macro_scopes_from_syntax(&stx))
+    })
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn suggest_invariant(
+        t: &mut lean_types::monad::TacticM<'_>,
+        vcs: &LArray<MVarId>,
+        inv: MVarId,
+    ) -> slean_tactic::runtime::TacticResult<TSyntax> {
+        crate::util::init();
+        let vcs: Vec<MVarId> = vcs.iter().cloned().collect();
+        super::suggest_invariant(t, &vcs, &inv).map(TSyntax::mk)
+    }
+
+    pub fn post_cond_with_multiple_conditions(
+        m: &mut MetaM<'_>,
+        handlers: &LArray<TSyntax>,
+        default: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault,
+    ) -> MetaResult<TSyntax> {
+        crate::util::init();
+        let hs: Vec<Syntax> = handlers.iter().map(|h| h.raw().clone()).collect();
+        super::post_cond_with_multiple_conditions(m, &hs, &default).map(TSyntax::mk)
+    }
     use lean_types::{Option as LOption, Prod};
 
     pub fn get_ulift_down_level(e: &Expr) -> LOption<Level> {

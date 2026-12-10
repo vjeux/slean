@@ -137,9 +137,68 @@ pub fn burn_one(v: &mut VCGenM<'_>) {
     });
 }
 
+/// `Scope.registerJP s fv info`: `info` registered for the join point `fv`.
+pub fn scope_register_jp(
+    s: Scope,
+    fv: lean_types::lean::expr::FVarId,
+    info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
+) -> Scope {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo;
+    use lean_types::lean::expr::FVarIdApi;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
+        lean_obj::Value::from_obj(s.jps().clone());
+    let jps = jps.insert(
+        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
+            lean_containers::name::quick_cmp(a.name(), b.name())
+        },
+        fv,
+        info,
+    );
+    s.with_jps(lean_obj::Value::into_obj(jps))
+}
+
+/// `Scope.knownJP? s fv`: the jump-site information registered for the join point `fv`.
+pub fn scope_known_jp_q(
+    s: &Scope,
+    fv: &lean_types::lean::expr::FVarId,
+) -> Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo;
+    use lean_types::lean::expr::FVarIdApi;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
+        lean_obj::Value::from_obj(s.jps().clone());
+    jps.get(
+        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
+            lean_containers::name::quick_cmp(a.name(), b.name())
+        },
+        fv,
+    )
+    .cloned()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn scope_register_jp(
+        s: Scope,
+        fv: lean_types::lean::expr::FVarId,
+        info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
+    ) -> Scope {
+        crate::util::init();
+        super::scope_register_jp(s, fv, info)
+    }
+
+    pub fn scope_known_jp_q(
+        s: &Scope,
+        fv: &lean_types::lean::expr::FVarId,
+    ) -> lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
+        crate::util::init();
+        lean_types::Option::from_option(super::scope_known_jp_q(s, fv))
+    }
 
     pub fn scope_insert_spec(s: Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
         super::scope_insert_spec(&s, thm)

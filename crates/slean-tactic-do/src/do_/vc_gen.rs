@@ -335,8 +335,7 @@ fn on_wp_app_body(
         if let Some(val) = val.get().cloned() {
             basic::burn_one(v);
             trace(v, TRACE_VCGEN.get(), || m!("Call site of ", f.clone()))?;
-            let jp = lean_calls::lean::elab::tactic::r#do::vc_gen::basic::known_jp_q(v, fvar_id)?;
-            if let Some(info) = jp.get().cloned() {
+            if let Some(info) = basic::known_jp_q(v, fvar_id) {
                 return on_jump_site(v, &mgoal_with_new_prog(goal, e), &info);
             }
             let e2 = beta_rev(val, &get_app_rev_args(e));
@@ -2112,15 +2111,8 @@ pub fn elab_mvcgen(
             invariants
         };
         trace_tags(t, "before elabInvariants ", &all(&invariants, &vcs))?;
-        let vcs_arr = LArray::from_vec(vcs.clone());
         elab_invariants(t, &crate::util::arg(stx, 3), &invariants, &mut |t, mv| {
-            let r =
-                lean_calls::lean::elab::tactic::r#do::vc_gen::suggest_invariant::suggest_invariant(
-                    t,
-                    &vcs_arr,
-                    mv.clone(),
-                )?;
-            Ok(r.raw().clone())
+            crate::do_::vc_gen::suggest_invariant::suggest_invariant(t, &vcs, mv)
         })?;
         let invariants: Vec<MVarId> = invariants
             .into_iter()

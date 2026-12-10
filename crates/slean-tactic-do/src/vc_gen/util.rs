@@ -411,9 +411,93 @@ pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Option<MVarId
     })
 }
 
+/// `processHypotheses goal`: `Grind.processHypotheses` when `Context.internalize` is set, otherwise
+/// the goal unchanged.
+pub fn process_hypotheses(
+    v: &mut VCGenM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+) -> MetaResult<lean_types::lean::meta::tactic::grind::types::Goal> {
+    if v.ctx().internalize() {
+        lean_calls::lean::meta::tactic::grind::main::process_hypotheses(
+            super::handles::grind_v(v),
+            goal,
+            lean_types::Option::none(),
+        )
+    } else {
+        Ok(goal)
+    }
+}
+
+/// `simpGoalTelescope goal`: the goal's target simplified with the hypothesis simp methods (their
+/// `pre` set to `Sym.Simp.simpTelescope`), the simp state threaded through `VCGenM`'s state;
+/// `.noProgress` without the methods.
+pub fn simp_goal_telescope(
+    v: &mut VCGenM<'_>,
+    goal: &MVarId,
+) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
+    use lean_obj::Value;
+    use lean_types::ProdApi;
+    use lean_types::lean::elab::tactic::vc_gen::context::StateApi as VStateApi;
+    use lean_types::lean::meta::sym::simp::goal::{SimpGoalResult, SimpGoalResultApi};
+    use lean_types::lean::meta::sym::simp::simp_m::{MethodsApi, Result as SResult};
+    let Some(methods) = v.ctx().hyp_simp_methods().get().cloned() else {
+        return Ok(SimpGoalResult::no_progress());
+    };
+    let pre = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+        1,
+        |d, args| {
+            slean_sym::simp::telescope::simp_telescope(
+                d,
+                <Expr as Value>::from_obj(args[0].clone()),
+            )
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+        },
+    );
+    let methods = methods.with_pre(pre.into_obj());
+    let target = get_type(meta_v(v), goal)?;
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
+        0,
+        move |d, _| {
+            slean_sym::simp::simp_m::simp(d, target.clone())
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    let simp_state = v.state().simp_state().clone();
+    let p = lean_calls::lean::meta::sym::simp::simp_m::run::<SResult>(
+        sym_v(v),
+        x.into_obj(),
+        methods,
+        lean_calls::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
+            .get()
+            .clone(),
+        simp_state,
+    )?;
+    let (result, simp_state2) = (p.fst().clone(), p.snd().clone());
+    v.state().update(|st| st.with_simp_state(simp_state2));
+    slean_sym::simp::goal::result_to_simp_goal_result(sym_v(v), &result, goal)
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn process_hypotheses(
+        v: &mut VCGenM<'_>,
+        goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    ) -> MetaResult<lean_types::lean::meta::tactic::grind::types::Goal> {
+        crate::util::init();
+        super::process_hypotheses(v, goal)
+    }
+
+    pub fn simp_goal_telescope(
+        v: &mut VCGenM<'_>,
+        goal: MVarId,
+    ) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
+        crate::util::init();
+        super::simp_goal_telescope(v, &goal)
+    }
     use lean_types::{Option as LOption, Prod};
 
     pub fn synth_instance_opt_q(

@@ -15,6 +15,7 @@ pub mod injection;
 pub mod lets;
 pub mod library_search;
 pub mod location;
+pub mod meta;
 pub mod monotonicity;
 pub mod norm_cast;
 pub mod omega;

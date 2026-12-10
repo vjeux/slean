@@ -351,6 +351,34 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     pub fn get_state(&self) -> S {
         self.st.get()
     }
+
+    /// The layer's state reference itself (a new reference to the same `ST.Ref`), for
+    /// `liftWith`'s `run`: a closure that captures it and the context re-enters this layer later
+    /// with [`Layer::with_state_ref`], its updates landing in the same cell.
+    pub fn state_ref(&self) -> LeanRef<S> {
+        LeanRef {
+            cell: StateCell {
+                cell: self.st.cell.clone(),
+                _s: PhantomData,
+            },
+        }
+    }
+
+    /// `x ctx r` from the inner monad over an existing state reference `r` (`liftWith`'s `run`):
+    /// `f` runs on a layer over `ctx`, `r` and `inner`, and its state updates stay in `r`.
+    pub fn with_state_ref<'b, R>(
+        ctx: &'b C,
+        r: &'b LeanRef<S>,
+        inner: I,
+        f: impl FnOnce(&mut Layer<'b, C, S, I>) -> R,
+    ) -> R {
+        let mut layer = Layer {
+            ctx,
+            st: &r.cell,
+            inner,
+        };
+        f(&mut layer)
+    }
 }
 
 /// A layer's state taken out of its cell; put back when the guard drops.
