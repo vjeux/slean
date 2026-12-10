@@ -342,3 +342,39 @@ defaults! {
         EpochDecls::mk(std_hash_map(), std_hash_map(), std_hash_map())
     };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Types.lean: ENode, ENodeMap
+// ---------------------------------------------------------------------------------------------
+
+defaults! {
+    /// `instInhabitedENode.default`.
+    enode: lean_types::lean::meta::tactic::grind::types::ENode = {
+        use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
+        ENode::mk(
+            expr_default(),
+            expr_default(),
+            expr_default(),
+            expr_default(),
+            LOption::none(),
+            LOption::none(),
+            false,
+            Nat::small(1),
+            false,
+            false,
+            false,
+            false,
+            Nat::small(0),
+            Nat::small(0),
+            Nat::small(0),
+            solver_terms(),
+            true,
+            ematch_diag_source(),
+        )
+    };
+}
+
+/// `instInhabitedENodeMap`: `{}`, an empty `PHashMap ExprPtr ENode`.
+pub fn enode_map() -> Obj {
+    phashmap()
+}

@@ -1539,3 +1539,7 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult = inhabited::cutsat_find_int_val_result
 # pending: Lean.Meta.Grind.Arith.Cutsat.instInhabitedEpochDecls.default = inhabited::cutsat_epoch_decls
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.instInhabitedEpochDecls = inhabited::cutsat_epoch_decls
+# pending: Lean.Meta.Grind.instInhabitedENode.default = inhabited::enode
+# pending: Lean.Meta.Grind.instInhabitedENode = inhabited::enode
+# pending: Lean.Meta.Grind.instInhabitedENodeMap = inhabited::enode_map
+# pending: Lean.Meta.Grind.instInhabitedENodeMap._private_1 = inhabited::enode_map

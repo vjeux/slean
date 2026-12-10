@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0f1031cf908c9596
+//! ports.txt fingerprint: e13b81d27dcae8c9
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9282,6 +9282,10 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Injective_instInhabitedState = crate::inhabited::injective_state;
     global l_Lean_Meta_Grind_instInhabitedParentSet_default = crate::inhabited::parent_set;
     global l_Lean_Meta_Grind_instInhabitedParentSet = crate::inhabited::parent_set;
+    global l_Lean_Meta_Grind_instInhabitedENode_default = crate::inhabited::enode;
+    global l_Lean_Meta_Grind_instInhabitedENode = crate::inhabited::enode;
+    global l_Lean_Meta_Grind_instInhabitedENodeMap = crate::inhabited::enode_map;
+    global l_Lean_Meta_Grind_instInhabitedENodeMap___private__1 = crate::inhabited::enode_map;
 }
 
 lean_obj::export! {
