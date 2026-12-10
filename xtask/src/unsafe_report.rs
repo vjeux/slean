@@ -21,6 +21,7 @@ const PORTING_CRATES: &[&str] = &[
     "slean-grind",
     "slean-grind-elab",
     "slean-sym",
+    "slean-doc",
     "slean-parser",
     "slean-pp",
     "slean-linter",
@@ -268,6 +269,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
 /// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
     "slean-elab",
+    "slean-doc",
     "slean-lean-core",
     "lean-types",
     "slean-grammar",

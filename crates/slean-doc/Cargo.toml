@@ -1,0 +1,25 @@
+[package]
+name = "slean-doc"
+description = "Rust port of Lean's docstring elaboration and docstring queries: Lean.Elab.DocString, Lean.DocString's Add, Types, DeferredCheck and root (docstring track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# Strings and UTF-8 positions as Lean's runtime has them.
+slean-rt-std = { path = "../slean-rt-std" }
+# The monad runtime (CoreOps, messages, `m!`).
+slean-core = { path = "../slean-core" }
+# DocString.View, DocString.Syntax and Parser.Extension on the safe API.
+slean-parser = { path = "../slean-parser" }
+# The info-tree API (InfoTreeM) and TermElabM helpers.
+slean-elab = { path = "../slean-elab" }

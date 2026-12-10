@@ -10,6 +10,7 @@ pub mod decl_modifiers;
 pub mod decl_name_gen;
 pub mod def_view;
 pub mod deriving;
+pub mod doc_string;
 pub mod exception;
 pub mod extra;
 pub mod import;

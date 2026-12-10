@@ -615,3 +615,23 @@ Lean.Util.PPExt
 Lean.Elab.DeclNameGen
 Lean.Elab.LetRec
 Lean.Elab.Calc
+# Docstring track (slean-doc): Lean.Elab.DocString and its Builtin modules, Lean.DocString's
+# Extension, Add, Types, DeferredCheck and root, and the callees of their ports.
+Lean.DocString.Extension
+Lean.DocString
+Lean.DocString.Add
+Lean.DocString.Types
+Lean.DocString.DeferredCheck
+Lean.DocString.Markdown
+Lean.DocString.View
+Lean.Elab.DocString
+Lean.Elab.DocString.Builtin
+Lean.Elab.DocString.Builtin.Keywords
+Lean.Elab.DocString.Builtin.Parsing
+Lean.Elab.DocString.Builtin.Postponed
+Lean.Elab.DocString.Builtin.Scopes
+Lean.Meta.Hint
+Lean.Util.Diff
+Lean.Parser.Tactic.Doc
+Lean.Elab.Tactic.Doc
+Lean.Data.EditDistance
