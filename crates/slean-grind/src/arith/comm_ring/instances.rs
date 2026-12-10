@@ -65,3 +65,36 @@ instances! {
     /// `instMonadSemiringStateNonCommSemiringM`.
     inst_monad_semiring_state_non_comm_semiring_m = (nc_semiring_get_semiring_state, nc_semiring_modify_semiring_state);
 }
+
+// ---------------------------------------------------------------------------------------------
+// `instance : MonadGetStruct M where getStruct := M.getStruct` (a one-field class: the closure)
+// for AC's ACM, linarith's LinearM and OfNatModuleM.
+// ---------------------------------------------------------------------------------------------
+
+mod get_struct_paps {
+    lean_obj::import! {
+        pub pap fn acm_get_struct() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_ACM_getStruct___boxed" / 12;
+        pub pap fn linear_m_get_struct() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_LinearM_getStruct___boxed" / 12;
+        pub pap fn of_nat_module_m_get_struct() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_OfNatModuleM_getStruct___boxed" / 12;
+    }
+}
+
+/// `AC.instMonadGetStructACM` (`AC/Util.lean`): `⟨ACM.getStruct⟩`, built once.
+pub fn inst_monad_get_struct_acm() -> Obj {
+    static V: LeanLazy<Obj> = LeanLazy::new(|| get_struct_paps::acm_get_struct().into_obj());
+    V.get().clone()
+}
+
+/// `Linear.instMonadGetStructLinearM` (`Linear/LinearM.lean`): `⟨LinearM.getStruct⟩`, built once.
+pub fn inst_monad_get_struct_linear_m() -> Obj {
+    static V: LeanLazy<Obj> = LeanLazy::new(|| get_struct_paps::linear_m_get_struct().into_obj());
+    V.get().clone()
+}
+
+/// `Linear.instMonadGetStructOfNatModuleM` (`Linear/OfNatModule.lean`): `⟨OfNatModuleM.getStruct⟩`,
+/// built once.
+pub fn inst_monad_get_struct_of_nat_module_m() -> Obj {
+    static V: LeanLazy<Obj> =
+        LeanLazy::new(|| get_struct_paps::of_nat_module_m_get_struct().into_obj());
+    V.get().clone()
+}

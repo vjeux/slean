@@ -1473,3 +1473,6 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM = arith::comm_ring::instances::inst_monad_ring_state_non_comm_ring_m
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadSemiringNonCommSemiringM = arith::comm_ring::instances::inst_monad_semiring_non_comm_semiring_m
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateNonCommSemiringM = arith::comm_ring::instances::inst_monad_semiring_state_non_comm_semiring_m
+# pending: Lean.Meta.Grind.AC.instMonadGetStructACM = arith::comm_ring::instances::inst_monad_get_struct_acm
+# pending: Lean.Meta.Grind.Arith.Linear.instMonadGetStructLinearM = arith::comm_ring::instances::inst_monad_get_struct_linear_m
+# pending: Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::instances::inst_monad_get_struct_of_nat_module_m

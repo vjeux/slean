@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 39566797a55c07d9
+//! ports.txt fingerprint: 12d7dd547380124e
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8998,6 +8998,7 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_util_pending;
     global l___private_Lean_Meta_Tactic_Grind_AC_Util_0__Lean_Meta_Grind_AC_notAssoc = crate::ac::util::not_assoc_set;
+    global l_Lean_Meta_Grind_AC_instMonadGetStructACM = crate::arith::comm_ring::instances::inst_monad_get_struct_acm;
 }
 
 lean_obj::export! {
@@ -9120,11 +9121,17 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_linearm_pending;
+    global l_Lean_Meta_Grind_Arith_Linear_instMonadGetStructLinearM = crate::arith::comm_ring::instances::inst_monad_get_struct_linear_m;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_linear_ofnatmodule_pending;
     port "Lean.Meta.Grind.Arith.Linear.OfNatModuleM.run" = crate::arith::linear::of_nat_module::entry_of_nat_module_m_run {
         fn l_Lean_Meta_Grind_Arith_Linear_OfNatModuleM_run(x0: _ O, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Linear_OfNatModuleM_run___boxed;
     }
+    global l_Lean_Meta_Grind_Arith_Linear_instMonadGetStructOfNatModuleM = crate::arith::comm_ring::instances::inst_monad_get_struct_of_nat_module_m;
 }
 
 lean_obj::export! {
