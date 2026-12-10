@@ -44,3 +44,23 @@ pub fn format_deprecated_module_warning(
         m.as_str()
     ))
 }
+
+/// `Environment.getDeprecatedModuleByIdx? env idx`: the deprecation entry module `idx` exported
+/// (`deprecatedModuleExt.getStateByIdx? env idx |>.join`).
+pub fn get_deprecated_module_by_idx_q(
+    env: &LeanEnvironment,
+    idx: &Nat,
+) -> lean_types::Option<DeprecatedModuleEntry> {
+    use lean_obj::{Obj, Value};
+    use lean_types::OptionApi;
+    use lean_types::lean::environment::{OLeanLevel, PersistentEnvExtension};
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+    );
+    let inst = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+    let es = crate::environment::get_module_entries(inst, ext, env, idx, OLeanLevel::Exported);
+    match es.iter().next() {
+        Some(o) => lean_types::Option::<DeprecatedModuleEntry>::cast_ref(o).clone(),
+        None => lean_types::Option::none(),
+    }
+}

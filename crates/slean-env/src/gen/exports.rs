@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 75114748182d9aa0
+//! ports.txt fingerprint: 48cfbf315f08d79f
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -627,8 +627,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ModPkgExt] meta [];
     forward [
-        l_Lean_Environment_getDeprecatedModuleByIdx_x3f(O, O) -> O; // Lean.Environment.getDeprecatedModuleByIdx? def (@& Object, @& TObject) : TObject
-        l_Lean_Environment_getDeprecatedModuleByIdx_x3f___boxed(O, O) -> O; // Lean.Environment.getDeprecatedModuleByIdx? (boxed)
         l_Lean_Environment_setDeprecatedModule(O, O) -> O; // Lean.Environment.setDeprecatedModule def (TObject, Object) : Object
     ];
     aliases [l_Lean_instInhabitedDeprecatedModuleEntry, l_Lean_instInhabitedDeprecatedModuleEntry_default];
@@ -637,6 +635,10 @@ lean_obj::export! {
     port "Lean.formatDeprecatedModuleWarning" = crate::deprecated_module::format_deprecated_module_warning {
         fn l_Lean_formatDeprecatedModuleWarning(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat, x2: lean_types::init::prelude::Name, x3: lean_types::lean::deprecated_module::DeprecatedModuleEntry) -> lean_obj::LString;
         boxed l_Lean_formatDeprecatedModuleWarning___boxed;
+    }
+    port "Lean.Environment.getDeprecatedModuleByIdx?" = crate::deprecated_module::get_deprecated_module_by_idx_q {
+        fn l_Lean_Environment_getDeprecatedModuleByIdx_x3f(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> lean_types::Option<lean_types::lean::deprecated_module::DeprecatedModuleEntry>;
+        boxed l_Lean_Environment_getDeprecatedModuleByIdx_x3f___boxed;
     }
 }
 
