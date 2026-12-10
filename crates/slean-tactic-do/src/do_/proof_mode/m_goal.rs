@@ -582,6 +582,11 @@ pub fn add_hyp_info(
     add_local_var_info(m, stx, &lctx, &Expr::fvar(fvar_id), Some(&ty), is_binder)
 }
 
+/// `emptyHypName`: `` `emptyHyp `` (a closed term, spec 002 FR16).
+pub fn empty_hyp_name() -> Name {
+    EMPTY_HYP_NAME.get().clone()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;

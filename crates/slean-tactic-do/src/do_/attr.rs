@@ -917,11 +917,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
     m.with_new_mctx_depth(false, |m| {
-        let ctx = m.ctx().clone().with_keyed_config(
-            lean_calls::lean::elab::tactic::r#do::attr::SIMP_S_PRED_CONFIG
-                .get()
-                .clone(),
-        );
+        let ctx = m.ctx().clone().with_keyed_config(simp_s_pred_config());
         m.with_meta_ctx(&ctx, |m| {
             if xs.is_empty() {
                 return Ok(Nat::small(0));
@@ -1142,9 +1138,204 @@ pub fn spec_erase_proofs(
     Ok(Vec::new())
 }
 
+/// `prio high` (`Init/Prelude`'s priority syntax: `high` is 10000).
+const PRIO_HIGH: usize = 10000;
+
+/// `explicitSpecPrio`: `eval_prio high + 3000`, the band of a spec named in `vcgen [...]`.
+pub fn explicit_spec_prio() -> Nat {
+    Nat::small(PRIO_HIGH + 3000)
+}
+
+/// `starSpecPrio`: `eval_prio high + 2000`.
+pub fn star_spec_prio() -> Nat {
+    Nat::small(PRIO_HIGH + 2000)
+}
+
+/// `unfoldSpecPrio`: `eval_prio high + 1000`.
+pub fn unfold_spec_prio() -> Nat {
+    Nat::small(PRIO_HIGH + 1000)
+}
+
+static SIMP_S_PRED_CONFIG_V: lean_obj::LeanLazy<lean_types::lean::meta::basic::ConfigWithKey> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::lean::meta::basic::{ConfigApi, ConfigWithKeyApi, ProjReductionKind};
+        let base = lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+            .get()
+            .config()
+            .clone();
+        let c = base
+            .with_iota(true)
+            .with_beta(true)
+            .with_zeta(true)
+            .with_zeta_delta(true)
+            .with_proj(ProjReductionKind::YesWithDelta);
+        lean_calls::lean::meta::basic::to_config_with_key(c)
+    });
+
+/// `simpSPredConfig`: `simpGlobalConfig`'s configuration with `iota`, `beta`, `zeta`, `zetaDelta`
+/// and `proj := .yesWithDelta` (built once, spec 002 FR16).
+pub fn simp_s_pred_config() -> lean_types::lean::meta::basic::ConfigWithKey {
+    SIMP_S_PRED_CONFIG_V.get().clone()
+}
+
+/// `toMessageData` of the legacy `SpecProof` (its `ToMessageData` instance).
+pub fn do_spec_proof_to_message_data(
+    p: &DoSpecAttrSpecProof,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProofView;
+    match p.view() {
+        DoSpecAttrSpecProofView::Global { decl_name } => slean_core::m!(
+            "SpecProof.global ",
+            slean_data::vocab::message::message_of_name(decl_name.clone())
+        ),
+        DoSpecAttrSpecProofView::Local { fvar_id } => slean_core::m!(
+            "SpecProof.local ",
+            slean_data::vocab::message_format::of_expr_port(lean_calls::lean::expr::mk_f_var(
+                fvar_id.clone()
+            ))
+        ),
+        DoSpecAttrSpecProofView::Stx { r#ref, proof, .. } => slean_core::m!(
+            "SpecProof.stx _ ",
+            slean_data::vocab::message_format::of_syntax(r#ref.clone()),
+            " ",
+            slean_data::vocab::message_format::of_expr_port(proof.clone())
+        ),
+        _ => unreachable!(),
+    }
+}
+
+/// `toMessageData` of `SpecProof` (its `ToMessageData` instance).
+pub fn spec_proof_to_message_data(
+    p: &VCGenSpecAttrSpecProof,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProofView;
+    match p.view() {
+        VCGenSpecAttrSpecProofView::Global { decl_name } => slean_core::m!(
+            "SpecProof.global ",
+            slean_data::vocab::message::message_of_name(decl_name.clone())
+        ),
+        VCGenSpecAttrSpecProofView::Local { fvar_id } => slean_core::m!(
+            "SpecProof.local ",
+            slean_data::vocab::message_format::of_expr_port(lean_calls::lean::expr::mk_f_var(
+                fvar_id.clone()
+            ))
+        ),
+        VCGenSpecAttrSpecProofView::Stx { r#ref, proof, .. } => slean_core::m!(
+            "SpecProof.stx _ ",
+            slean_data::vocab::message_format::of_syntax(r#ref.clone()),
+            " ",
+            slean_data::vocab::message_format::of_expr_port(proof.clone())
+        ),
+        _ => unreachable!(),
+    }
+}
+
+lean_obj::import! {
+    /// The legacy `instToMessageDataSpecProof`'s method (its lambda, ported).
+    pap fn do_inst_to_message_data_spec_proof_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof___lam__0" / 1;
+    /// `instToMessageDataSpecProof`'s method (its lambda, ported).
+    pap fn inst_to_message_data_spec_proof_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof___lam__0" / 1;
+    /// The legacy `instHashableSpecProof`'s `hash` (its lambda, ported).
+    pap fn do_inst_hashable_spec_proof_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0___boxed" / 1;
+    /// `instHashableSpecProof`'s `hash` (its lambda, ported).
+    pap fn inst_hashable_spec_proof_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0___boxed" / 1;
+    /// `instBEqSpecTheorem`'s `beq` (its lambda, ported).
+    pap fn inst_beq_spec_theorem_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem___lam__0___boxed" / 2;
+}
+
+static DO_INST_TO_MESSAGE_DATA_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_to_message_data_spec_proof_pap()));
+
+/// The legacy `instToMessageDataSpecProof` (the instance is its one method's closure).
+pub fn do_inst_to_message_data_spec_proof() -> lean_obj::Obj {
+    DO_INST_TO_MESSAGE_DATA_SPEC_PROOF_V.get().clone()
+}
+
+static INST_TO_MESSAGE_DATA_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_message_data_spec_proof_pap()));
+
+/// `instToMessageDataSpecProof` (the instance is its one method's closure).
+pub fn inst_to_message_data_spec_proof() -> lean_obj::Obj {
+    INST_TO_MESSAGE_DATA_SPEC_PROOF_V.get().clone()
+}
+
+/// `hash sp.key`: `Name.hash` (its cached hash).
+fn name_hash(n: &Name) -> u64 {
+    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(n.obj())
+}
+
+static DO_INST_HASHABLE_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_hashable_spec_proof_pap()));
+
+/// The legacy `instHashableSpecProof`: `hash sp := hash sp.key` (spec 002 FR16).
+pub fn do_inst_hashable_spec_proof() -> lean_obj::Obj {
+    DO_INST_HASHABLE_SPEC_PROOF_V.get().clone()
+}
+
+static INST_HASHABLE_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_hashable_spec_proof_pap()));
+
+/// `instHashableSpecProof`: `hash sp := hash sp.key`.
+pub fn inst_hashable_spec_proof() -> lean_obj::Obj {
+    INST_HASHABLE_SPEC_PROOF_V.get().clone()
+}
+
+static INST_BEQ_SPEC_THEOREM_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_beq_spec_theorem_pap()));
+
+/// `instBEqSpecTheorem`'s `beq a b`: `a.proof == b.proof` (`SpecProof`'s derived `BEq`).
+pub fn spec_theorem_beq(
+    a: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+    b: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+) -> bool {
+    use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheoremApi;
+    <lean_types::lean::elab::tactic::r#do::attr::kinds::VCGenSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(
+        a.proof().obj(),
+        b.proof().obj(),
+    )
+}
+
+/// `instBEqSpecTheorem`: `beq a b := a.proof == b.proof`.
+pub fn inst_beq_spec_theorem() -> lean_obj::Obj {
+    INST_BEQ_SPEC_THEOREM_V.get().clone()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    /// The legacy `instToMessageDataSpecProof._lam_0`.
+    pub fn do_spec_proof_to_message_data(p: lean_obj::Obj) -> lean_obj::Obj {
+        super::do_spec_proof_to_message_data(&DoSpecAttrSpecProof::from_obj(p)).into_obj()
+    }
+
+    /// `instToMessageDataSpecProof._lam_0`.
+    pub fn spec_proof_to_message_data(p: lean_obj::Obj) -> lean_obj::Obj {
+        super::spec_proof_to_message_data(&VCGenSpecAttrSpecProof::from_obj(p)).into_obj()
+    }
+
+    /// The legacy `instHashableSpecProof._lam_0`: `hash sp.key`.
+    pub fn do_spec_proof_hash(p: &lean_obj::Obj) -> u64 {
+        super::name_hash(&super::do_spec_proof_key(&DoSpecAttrSpecProof::from_obj(
+            p.clone(),
+        )))
+    }
+
+    /// `instHashableSpecProof._lam_0`: `hash sp.key`.
+    pub fn spec_proof_hash(p: &lean_obj::Obj) -> u64 {
+        super::name_hash(&super::spec_proof_key(&VCGenSpecAttrSpecProof::from_obj(
+            p.clone(),
+        )))
+    }
+
+    /// `instBEqSpecTheorem._lam_0`: `a.proof == b.proof`.
+    pub fn spec_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
+        use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem as T;
+        u8::from(super::spec_theorem_beq(
+            &T::from_obj(a.clone()),
+            &T::from_obj(b.clone()),
+        ))
+    }
 
     pub fn get_spec_simp_theorems(
         c: &mut lean_types::monad::CoreM<'_>,

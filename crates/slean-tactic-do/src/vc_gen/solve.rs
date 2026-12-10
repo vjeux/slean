@@ -814,18 +814,9 @@ pub fn stop_or_error_on_missing_spec(
         );
     }
     // `{thms.map (·.proof)}`: the array's `ToMessageData`, each proof by its instance.
-    let inst =
-        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(
-            lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_TO_MESSAGE_DATA_SPEC_PROOF
-                .get()
-                .clone(),
-        ));
     let mut mds = List::nil();
     for t in thms.iter().rev() {
-        let md = lean_types::lean::message::MessageData::from_obj(
-            inst.apply1(lean_obj::Value::into_obj(t.proof().clone())),
-        );
-        mds = List::cons(md, mds);
+        mds = List::cons(crate::do_::attr::spec_proof_to_message_data(t.proof()), mds);
     }
     let proofs_md = lean_calls::lean::message::of_list(mds);
     throw_error(
@@ -1577,14 +1568,7 @@ fn exprs_msg(es: &LArray<Expr>) -> lean_types::lean::message::MessageData {
 fn spec_proof_msg(
     proof: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
 ) -> lean_types::lean::message::MessageData {
-    let inst =
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_TO_MESSAGE_DATA_SPEC_PROOF.get();
-    let f = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(
-        inst.clone(),
-    ));
-    <lean_types::lean::message::MessageData as lean_obj::Value>::from_obj(
-        f.apply1(lean_obj::Value::into_obj(proof.clone())),
-    )
+    crate::do_::attr::spec_proof_to_message_data(proof)
 }
 
 /// `applySpec scope goal info thm fp providedFrame?`: the `@[spec]` theorem `thm` applied to the
@@ -1774,11 +1758,7 @@ pub fn apply_specs(
             ExprView::Const { decl_name, .. } => procs.get(decl_name).cloned(),
             _ => None,
         }
-        .unwrap_or_else(|| {
-            lean_calls::lean::elab::tactic::vc_gen::frame_proc::MEET_FRAME_PROC
-                .get()
-                .clone()
-        });
+        .unwrap_or_else(|| super::frame_proc::meet_frame_proc());
         let provided_frame_q = if candidates.is_empty() {
             None
         } else {

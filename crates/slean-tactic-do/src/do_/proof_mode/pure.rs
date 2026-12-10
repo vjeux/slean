@@ -1,8 +1,7 @@
 //! `Lean.Elab.Tactic.Do.ProofMode.Pure` (`Lean/Elab/Tactic/Do/ProofMode/Pure.lean`): pure
 //! hypotheses and targets (`mpure_intro`, `mPureCore`, `applyRflAndAndIntro`).
 //!
-//! Stays compiled: `MGoal.pureTrivial` (it runs the `trivial` tactic through `runTactic`) and the
-//! monad-generic `mPureCore` and `mPureIntroCore` (their `MetaM` instances are written below).
+//! Stays compiled: the monad-generic `mPureCore` and `mPureIntroCore` (their `MetaM` instances are written below).
 
 use crate::do_::proof_mode::basic::{m_start_main_goal, mk_fresh_expr_mvar};
 use crate::do_::proof_mode::m_goal::{
@@ -199,10 +198,72 @@ pub fn mgoal_pure_rfl_and_and_intro(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResu
     )
 }
 
+crate::name! {
+    KIND_TACTIC_TRIVIAL = "Lean.Parser.Tactic.tacticTrivial",
+}
+
+/// `MGoal.pureTrivial goal`: the goal's pure part closed by `rfl`/`And.intro`, or else by the
+/// `trivial` tactic; `none` when neither closes it (or anything fails).
+pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option<Expr>> {
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    let r = m_pure_intro_core(m, goal, |m, φ| {
+        let mv = mk_fresh_expr_mvar(m, φ)?;
+        let id = lean_calls::lean::expr::mvar_id_bang(&mv);
+        let closed = match mvar_apply_rfl_and_and_intro(m, &id) {
+            Ok(()) => true,
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex);
+                }
+                let core_ctx = m.inner().ctx().clone();
+                let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+                let tac = lean_calls::init::prelude::node1(
+                    info.clone(),
+                    KIND_TACTIC_TRIVIAL.get().clone(),
+                    lean_types::init::prelude::Syntax::atom(
+                        info,
+                        lean_obj::LString::new("trivial"),
+                    ),
+                );
+                let res = lean_calls::lean::elab::tactic::meta::run_tactic_meta(
+                    m,
+                    id.clone(),
+                    tac,
+                    crate::vc_gen::solve::term_context_default(),
+                    crate::vc_gen::solve::term_state_default(),
+                )?;
+                use lean_types::ProdApi;
+                res.fst().iter().next().is_none()
+            }
+        };
+        Ok((closed, mv))
+    });
+    match r {
+        Ok((true, prf)) => Ok(Some(prf)),
+        Ok((false, _)) => Ok(None),
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                Err(ex)
+            } else {
+                Ok(None)
+            }
+        }
+    }
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
+
+    pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: MGoal) -> MetaResult<LOption<Expr>> {
+        crate::util::init();
+        Ok(LOption::from_option(super::m_goal_pure_trivial(m, &goal)?))
+    }
 
     pub fn elab_m_pure(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();

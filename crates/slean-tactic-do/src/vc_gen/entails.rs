@@ -177,6 +177,48 @@ pub fn refold_himp_upper_adjoint_q(
     Ok(Some((g, rhs2)))
 }
 
+/// `splitLatticeOp? goal rhs`: the lattice operator heading `rhs` decomposed by its split
+/// (`latticeOps`): saturated with the split's rewrites and closed by its terminal through the cached
+/// backward rule; `none` when no split applies.
+pub fn split_lattice_op_q(
+    v: &mut VCGenM<'_>,
+    goal: &MVarId,
+    rhs: &Expr,
+) -> MetaResult<Option<List<MVarId>>> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOpApi;
+    // Refold a meet upper adjoint to `F ⇨ Q` up front, so the dispatch takes the clean `⇨` path.
+    let (goal, rhs) =
+        refold_himp_upper_adjoint_q(v, goal, rhs)?.unwrap_or((goal.clone(), rhs.clone()));
+    let Some(head_name) = lean_calls::lean::expr::const_name_q(&get_app_fn(&rhs))
+        .get()
+        .cloned()
+    else {
+        return Ok(None);
+    };
+    let ops = super::lattice_op::lattice_ops();
+    let Some(op) = ops.get(&head_name).cloned() else {
+        return Ok(None);
+    };
+    let applies = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(op.applies_q().clone());
+    let ok = <lean_types::Boxed<bool> as lean_obj::Value>::from_obj(
+        applies.apply1(lean_obj::Value::into_obj(rhs.clone())),
+    );
+    if !lean_types::BoxedApi::get(&ok) {
+        return Ok(None);
+    }
+    let rule = lean_calls::lean::elab::tactic::vc_gen::rule_cache::mk_lattice_op_rule_cached(
+        v,
+        rhs.clone(),
+        op,
+    )?;
+    let r = backward_rule_apply_checked(v, &rule, &goal, None)?;
+    match r.view() {
+        ApplyResultView::Goals { mvar_ids } => Ok(Some(mvar_ids.clone())),
+        _ => Ok(None),
+    }
+}
+
 /// `splitForallLe? goal rhs`: a `∀` on the right decomposed via `le_forall`.
 pub fn split_forall_le_q(
     v: &mut VCGenM<'_>,
@@ -388,6 +430,17 @@ pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn split_lattice_op_q(
+        v: &mut VCGenM<'_>,
+        goal: MVarId,
+        rhs: Expr,
+    ) -> MetaResult<LOption<List<MVarId>>> {
+        crate::util::init();
+        Ok(LOption::from_option(super::split_lattice_op_q(
+            v, &goal, &rhs,
+        )?))
+    }
     use lean_types::{Option as LOption, Prod};
 
     pub fn unfold_triple(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {

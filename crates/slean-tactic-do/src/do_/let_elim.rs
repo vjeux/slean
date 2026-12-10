@@ -393,9 +393,84 @@ pub fn elim_lets(m: &mut MetaM<'_>, mvar: &MVarId, elim_trivial: bool) -> MetaRe
     })
 }
 
+lean_obj::import! {
+    /// `instAddUses`'s `add := Uses.add` (ported).
+    pap fn inst_add_uses_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_Uses_add___boxed" / 2;
+    /// `instAddFVarUses`'s `add := FVarUses.add` (ported below, on Lean's map).
+    pap fn inst_add_fvar_uses_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_FVarUses_add___boxed" / 2;
+}
+
+static INST_ADD_USES_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_add_uses_pap()));
+
+/// `instAddUses`: `⟨Uses.add⟩` (the instance is its one method's closure; spec 002 FR16).
+pub fn inst_add_uses() -> lean_obj::Obj {
+    INST_ADD_USES_V.get().clone()
+}
+
+/// `FVarUses` as Lean holds it: `Std.HashMap FVarId Uses`.
+type LeanFVarUses =
+    lean_types::lean_std::data::hash_map::basic::HashMap<FVarId, lean_types::Boxed<Uses>>;
+
+/// `FVarUses.add a b` on Lean's map: `a.fold (init := b) fun acc k v => acc.alter k fun | none =>
+/// some v | some v' => some (v + v')` (`alter` to `some` replaces in place or inserts, as `insert`
+/// does).
+fn lean_fvar_uses_add(a: &LeanFVarUses, b: LeanFVarUses) -> LeanFVarUses {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::BoxedApi;
+    a.fold(b, |acc, k, v| {
+        let nv = match acc.get(k) {
+            None => v.clone(),
+            Some(v2) => lean_types::Boxed::<Uses>::new(uses_add(v.get(), v2.get())),
+        };
+        acc.insert(k.clone(), nv)
+    })
+}
+
+static INST_ADD_FVAR_USES_V: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_add_fvar_uses_pap()));
+
+/// `instAddFVarUses`: `⟨FVarUses.add⟩`.
+pub fn inst_add_fvar_uses() -> lean_obj::Obj {
+    INST_ADD_FVAR_USES_V.get().clone()
+}
+
+static BVAR_USES_SINGLE_AUTO_V: lean_obj::LeanLazy<lean_types::init::prelude::Syntax> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
+        let node = |k: &str, args: Vec<Syntax>| {
+            Syntax::node(
+                SourceInfo::none(),
+                crate::util::make_name(k),
+                LArray::from_vec(args),
+            )
+        };
+        let atom = lean_calls::init::prelude::mk_atom(lean_obj::LString::new("get_elem_tactic"));
+        node(
+            "Lean.Parser.Tactic.tacticSeq",
+            vec![node(
+                "Lean.Parser.Tactic.tacticSeq1Indented",
+                vec![node(
+                    "null",
+                    vec![node("tacticGet_elem_tactic", vec![atom])],
+                )],
+            )],
+        )
+    });
+
+/// `BVarUses.single`'s auto-parameter: the syntax of its default `by get_elem_tactic`.
+pub fn bvar_uses_single_auto_1() -> lean_types::init::prelude::Syntax {
+    BVAR_USES_SINGLE_AUTO_V.get().clone()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    /// `FVarUses.add a b` on Lean's map.
+    pub fn fvar_uses_add(a: &super::LeanFVarUses, b: super::LeanFVarUses) -> super::LeanFVarUses {
+        super::lean_fvar_uses_add(a, b)
+    }
 
     pub fn uses_add(a: Uses, b: Uses) -> Uses {
         super::uses_add(a, b)

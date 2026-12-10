@@ -148,9 +148,67 @@ pub fn default_frame_inference_proc(
     }
 }
 
+name! {
+    MEET_HEAD = "Lean.Order.meet",
+}
+
+lean_obj::import! {
+    /// `meetOp` (ported): `meetFrameProc.mkOpAppM`.
+    pap fn meet_op_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProc_0__Lean_Elab_Tactic_VCGen_meetOp___boxed" / 6;
+    /// `meetFrameProc`'s `mkResourceTy info := pure info.Pred` (its lambda, ported).
+    pap fn meet_frame_proc_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_meetFrameProc___lam__0___boxed" / 6;
+    /// `defaultFrameInferenceProc` (ported): `meetFrameProc.proc`.
+    pap fn default_frame_inference_proc_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_defaultFrameInferenceProc___boxed" / 11;
+}
+
+static MEET_FRAME_PROC_V: lean_obj::LeanLazy<
+    lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_obj::Value;
+    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProc, FrameProcApi};
+    FrameProc::mk(
+        MEET_HEAD.get().clone(),
+        MEET_HEAD.get().clone(),
+        meet_op_pap().into_obj(),
+        meet_frame_proc_lam_0_pap().into_obj(),
+        default_frame_inference_proc_pap().into_obj(),
+    )
+});
+
+/// `meetFrameProc`: the default frame operator, the lattice meet (a closed term, spec 002 FR16).
+pub fn meet_frame_proc() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc {
+    MEET_FRAME_PROC_V.get().clone()
+}
+
+static INST_INHABITED_FRAME_PROCS_V: lean_obj::LeanLazy<
+    lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcs, FrameProcsApi};
+    // `{}`: the empty map's layout does not depend on its key type.
+    let m: lean_types::lean_std::data::hash_map::basic::HashMap<
+        lean_types::init::prelude::Name,
+        lean_obj::Obj,
+    > = lean_containers::hash_map::HashMapExt::empty();
+    FrameProcs::mk(lean_obj::Value::from_obj(lean_obj::Value::into_obj(m)))
+});
+
+/// `instInhabitedFrameProcs`: `⟨{}⟩`.
+pub fn inst_inhabited_frame_procs() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs
+{
+    INST_INHABITED_FRAME_PROCS_V.get().clone()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    /// `meetFrameProc._lam_0`: `mkResourceTy info := pure info.Pred`.
+    pub fn meet_frame_proc_lam_0(
+        _m: &mut MetaM<'_>,
+        info: &lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        Ok(pred(&WPApp::from_obj(info.clone())).into_obj())
+    }
 
     pub fn frame_procs_insert(
         s: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,

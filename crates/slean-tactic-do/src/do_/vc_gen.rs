@@ -229,12 +229,7 @@ fn name_expr_pairs_message(xs: &[(Name, Expr)]) -> MessageData {
 
 /// `{spec.proof}`: `SpecProof`'s `ToMessageData`.
 fn proof_message(spec: &DoSpecAttrSpecTheorem) -> MessageData {
-    let inst = <Closure as Value>::from_obj(Value::into_obj(
-        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_TO_MESSAGE_DATA_SPEC_PROOF_
-            .get()
-            .clone(),
-    ));
-    MessageData::from_obj(inst.apply1(Value::into_obj(spec.proof().clone())))
+    crate::do_::attr::do_spec_proof_to_message_data(spec.proof())
 }
 
 /// `withLocalDecl `e .default (mkApp m α) fun e => mkLambdaFVars #[e] (goal.withNewProg e).toExpr`.

@@ -286,9 +286,7 @@ pub fn discharge_mgoal(
         m!("dischargeMGoal: ", goal.target().clone())
     })?;
     let prf = if try_trivial {
-        let r =
-            lean_calls::lean::elab::tactic::r#do::proof_mode::pure::pure_trivial(m, goal.clone())?;
-        match r.get().cloned() {
+        match crate::do_::proof_mode::pure::m_goal_pure_trivial(m, goal)? {
             Some(p) => Some(p),
             None => match crate::do_::proof_mode::assumption::mgoal_assumption(m, goal)? {
                 Some(p) => Some(p),

@@ -715,9 +715,7 @@ pub fn mk_context(
     let mut simp_stuff: Vec<Syntax> = Vec::new();
     let mut simp_term_thms: Vec<SimpTheorem> = Vec::new();
     let mut star_arg = false;
-    let explicit_prio = lean_calls::lean::elab::tactic::r#do::attr::EXPLICIT_SPEC_PRIO
-        .get()
-        .clone();
+    let explicit_prio = crate::do_::attr::explicit_spec_prio();
     let default_prio = lean_obj::Nat::small(1000);
     let is_runtime_like = |e: &lean_types::lean::exception::Exception| {
         lean_calls::lean::exception::is_interrupt(e)
@@ -948,9 +946,7 @@ pub fn mk_context(
     }
     if star_arg && !ignore_star_arg {
         let fvars = slean_tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
-        let star_prio = lean_calls::lean::elab::tactic::r#do::attr::STAR_SPEC_PRIO
-            .get()
-            .clone();
+        let star_prio = crate::do_::attr::star_spec_prio();
         for fvar in fvars.iter() {
             if lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased(
                 &spec_thms,

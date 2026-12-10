@@ -64,27 +64,17 @@ fn with_options_meta<R>(
 
 /// `{spec.proof}`: `SpecProof`'s `ToMessageData`.
 fn proof_message(spec: &DoSpecAttrSpecTheorem) -> MessageData {
-    let inst =
-        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(
-            lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_TO_MESSAGE_DATA_SPEC_PROOF_
-                .get()
-                .clone(),
-        ));
-    MessageData::from_obj(inst.apply1(lean_obj::Value::into_obj(spec.proof().clone())))
+    crate::do_::attr::do_spec_proof_to_message_data(spec.proof())
 }
 
 /// `{specs.map (·.proof)}`: the proofs as a message, each by `SpecProof`'s `ToMessageData`.
 fn proofs_message(specs: &[DoSpecAttrSpecTheorem]) -> MessageData {
-    let inst =
-        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(lean_obj::Value::into_obj(
-            lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_TO_MESSAGE_DATA_SPEC_PROOF_
-                .get()
-                .clone(),
-        ));
     let mut mds = List::nil();
     for t in specs.iter().rev() {
-        let md = MessageData::from_obj(inst.apply1(lean_obj::Value::into_obj(t.proof().clone())));
-        mds = List::cons(md, mds);
+        mds = List::cons(
+            crate::do_::attr::do_spec_proof_to_message_data(t.proof()),
+            mds,
+        );
     }
     lean_calls::lean::message::of_list(mds)
 }

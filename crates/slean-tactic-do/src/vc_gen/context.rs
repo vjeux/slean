@@ -179,6 +179,21 @@ pub fn scope_known_jp_q(
     .cloned()
 }
 
+static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
+    lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
+    FrameDB::mk(
+        lean_calls::lean::meta::discr_tree::basic::empty::<Nat>(),
+        lean_obj::LArray::new(),
+    )
+});
+
+/// `instInhabitedFrameDB`: `⟨{}⟩` (a closed term, spec 002 FR16).
+pub fn inst_inhabited_frame_db() -> lean_types::lean::elab::tactic::vc_gen::context::FrameDB {
+    INST_INHABITED_FRAME_DB_V.get().clone()
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
