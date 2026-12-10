@@ -20,6 +20,31 @@ pub const ALLOWED_PERCENT: f64 = 5.0;
 /// The baseline file, relative to the repository root.
 pub const BASELINE: &str = "perf/startup.txt";
 
+/// `slean` itself when it sits in a toolchain (`<bin>/../lib/lean`), else a toolchain made for it
+/// next to it: a hard link (or copy) of the binary in `bin/`, with the reference toolchain's
+/// `lib` and `include` (a bare `target/release/slean` finds no library: kernel-perf, Dec 10).
+fn runnable(slean: &Path) -> Result<PathBuf, String> {
+    let dir = slean.parent().unwrap_or(Path::new("."));
+    if dir.join("../lib/lean").exists() {
+        return Ok(slean.to_path_buf());
+    }
+    let tc = dir.join("slean-startup-toolchain");
+    std::fs::create_dir_all(tc.join("bin")).map_err(|e| e.to_string())?;
+    let lean = tc.join("bin/lean");
+    let _ = std::fs::remove_file(&lean);
+    if std::fs::hard_link(slean, &lean).is_err() {
+        std::fs::copy(slean, &lean).map_err(|e| format!("{}: {e}", lean.display()))?;
+    }
+    let sysroot = crate::gen_check::lean_sysroot()?;
+    for d in ["lib", "include"] {
+        if !tc.join(d).exists() {
+            std::os::unix::fs::symlink(sysroot.join(d), tc.join(d))
+                .map_err(|e| format!("{}: {e}", tc.join(d).display()))?;
+        }
+    }
+    Ok(lean)
+}
+
 /// The fewest retired user-space instructions of `lean` (`slean`) on an empty file over 3 runs,
 /// after 2 warm-up runs that build and load the import image.
 pub fn measure(slean: &Path) -> Result<u64, String> {
@@ -28,6 +53,7 @@ pub fn measure(slean: &Path) -> Result<u64, String> {
 
 /// [`measure`] with `SLEAN_RUST` set to `rust` when given.
 pub fn measure_with(slean: &Path, rust: Option<&str>) -> Result<u64, String> {
+    let slean = &runnable(slean)?;
     let dir = std::env::temp_dir().join(format!("slean-startup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("empty.lean");
