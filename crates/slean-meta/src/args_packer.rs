@@ -845,6 +845,87 @@ pub fn curry_type(m: &mut MetaM<'_>, vn: &[Vec<Name>], t: &Expr) -> R<Vec<Expr>>
     Ok(out)
 }
 
+/// `withCurriedDecl argsPacker name type k` (private): one local declaration per curried motive
+/// type of `type`, named `name` (or `name1`, `name2`, … for several functions), then `k`.
+fn with_curried_decl<T>(
+    m: &mut MetaM<'_>,
+    vn: &[Vec<Name>],
+    name: &Name,
+    ty: &Expr,
+    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+) -> R<T> {
+    let ts = curry_type(m, vn, ty)?;
+    with_curried_decl_go(m, vn.len(), name, &ts, Vec::new(), k)
+}
+
+fn with_curried_decl_go<T>(
+    m: &mut MetaM<'_>,
+    num_funcs: usize,
+    name: &Name,
+    ts: &[Expr],
+    mut acc: Vec<Expr>,
+    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+) -> R<T> {
+    let Some((t, rest)) = ts.split_first() else {
+        return k(m, acc);
+    };
+    let n = if num_funcs == 1 {
+        name.clone()
+    } else {
+        let s = format!(
+            "{}{}",
+            lean_calls::init::data::to_string::name::to_string(name.clone(), true).as_str(),
+            acc.len() + 1
+        );
+        Name::str(Name::anonymous(), lean_obj::LString::new(&s))
+    };
+    with_local_decl_d(m, n, t.clone(), |m, x| {
+        acc.push(x);
+        with_curried_decl_go(m, num_funcs, name, rest, acc, k)
+    })
+}
+
+/// `ArgsPacker.curryParam argsPacker value type k`: for `value : type` with
+/// `type = (m : (x : packed) → s[x]) → r[m]`, the curried motives in scope, their packed motive
+/// applied to `value` and instantiated in `type`, all given to `k`.
+pub fn curry_param(
+    m: &mut MetaM<'_>,
+    vn: &[Vec<Name>],
+    value: Expr,
+    ty: Expr,
+    k: lean_obj::Obj,
+) -> R<lean_obj::Obj> {
+    if !ty.is_forall() {
+        return throw(m, m!("curryParam: expected forall, got ", ty.clone()));
+    }
+    let packed_motive_type = binding_domain(&ty);
+    if !packed_motive_type.is_forall() {
+        return throw(
+            m,
+            m!(
+                "curryParam: unexpected packed motive, not a forall",
+                slean_core::rt::message::indent_expr(&packed_motive_type)
+            ),
+        );
+    }
+    let name = binding_name(&ty);
+    with_curried_decl(m, vn, &name, &packed_motive_type, |m, motives| {
+        let motive = uncurry_with_type(m, vn, &packed_motive_type, &motives)?;
+        let ty = instantiate_forall(m, ty, std::slice::from_ref(&motive))?;
+        let value = Expr::app(value, motive);
+        lean_obj::closure::Closure::from_obj(k)
+            .call(
+                m,
+                vec![
+                    LArray::from_vec(motives).into_obj(),
+                    value.into_obj(),
+                    ty.into_obj(),
+                ],
+            )
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
+
 /// `ArgsPacker.curry argsPacker e`.
 pub fn curry(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr) -> R<Expr> {
     let mut es = Vec::new();
@@ -856,6 +937,17 @@ pub fn curry(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr) -> R<Expr> {
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `ArgsPacker.curryParam argsPacker value type k`.
+    pub fn curry_param(
+        m: &mut MetaM<'_>,
+        p: ArgsPacker,
+        value: Expr,
+        ty: Expr,
+        k: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        super::curry_param(m, &vn(&p), value, ty, k)
+    }
 
     /// `argsPacker.numFuncs`: the number of packed functions.
     pub fn num_funcs(ap: &lean_types::lean::meta::args_packer::basic::ArgsPacker) -> Nat {
