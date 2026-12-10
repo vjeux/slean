@@ -714,3 +714,4 @@ Lean.commandDeclare_sint_simprocs_ = builtin_simprocs::sint::command_declare_sin
 Lean.commandDeclare_uint_simprocs_ = builtin_simprocs::uint::command_declare_uint_simprocs
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeEqnThmHypothesis?.go? = rewrite::exports::discharge_eqn_thm_hypothesis_go_q
 # pending (batch off until the landing gate): Lean.Meta.Simp.dischargeEqnThmHypothesis? = rewrite::exports::discharge_eqn_thm_hypothesis_q
+# pending (batch off until the landing gate): Lean.Meta.Simp.checkLoops = loop_protection::exports::check_loops

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1c0d035be6efa80c
+//! ports.txt fingerprint: ab376202cc37afb6
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3694,6 +3694,14 @@ lean_obj::export! {
     pending lean_meta_tactic_simp_arith_nat_basic_pending;
     global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr = crate::inst_globals::nat_inst_to_expr_linear_expr;
     global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr = crate::inst_globals::nat_inst_to_expr_linear_cnstr;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_loopprotection_pending;
+    port "Lean.Meta.Simp.checkLoops" = crate::loop_protection::exports::check_loops {
+        fn l_Lean_Meta_Simp_checkLoops(x0: bool, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_types::lean::meta::tactic::simp::types::Methods, x3: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_checkLoops___boxed;
+    }
 }
 
 lean_obj::export! {
