@@ -31,6 +31,7 @@ pub mod lcnf {
     pub mod irrelevant;
     pub mod join_points;
     pub mod lambda_lifting;
+    pub mod level;
     pub mod live_vars;
     pub mod main_decls;
     pub mod mono_types;

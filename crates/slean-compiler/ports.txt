@@ -217,3 +217,5 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash = lcnf::aux_decl_cache::entries::key_hash
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq = lcnf::aux_decl_cache::entries::key_beq
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.cacheAuxDecl = lcnf::aux_decl_cache::entries::cache_aux_decl
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.normLevelParams = lcnf::level::entries::norm_level_params
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Decl.setLevelParams = lcnf::level::entries::decl_set_level_params
