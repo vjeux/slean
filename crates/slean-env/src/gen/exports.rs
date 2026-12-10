@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4901d7e859cb2cc4
+//! ports.txt fingerprint: d1d4f16da61924c1
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -591,10 +591,6 @@ lean_obj::export! {
         l_Lean_mapCoreM___redArg(O, O, O, O) -> O; // Lean.mapCoreM._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_mkAuxDeclName(O, O, O, O, O) -> O; // Lean.mkAuxDeclName def (Erased, Object, Object, Object, TObject) : TObject
         l_Lean_mkAuxDeclName___redArg(O, O, O, O) -> O; // Lean.mkAuxDeclName._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_traceBlock(O, O, O, O, O) -> O; // Lean.traceBlock def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_traceBlock___boxed(O, O, O, O, O, O) -> O; // Lean.traceBlock (boxed)
-        l_Lean_traceBlock___redArg(O, O, O, O) -> O; // Lean.traceBlock._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_traceBlock___redArg___boxed(O, O, O, O, O) -> O; // Lean.traceBlock._redArg (boxed)
         l_Lean_withAtLeastMaxRecDepth(O, O, O, O, O) -> O; // Lean.withAtLeastMaxRecDepth def (Erased, Erased, TObject, TObject, TObject) : TObject
         l_Lean_withAtLeastMaxRecDepth___redArg(O, O, O) -> O; // Lean.withAtLeastMaxRecDepth._redArg def (TObject, TObject, TObject) : TObject
         l_Lean_withDeclNameForAuxNaming(O, O, O, O, O, O, O) -> O; // Lean.withDeclNameForAuxNaming def (Erased, Erased, Object, TObject, Object, TObject, TObject) : TObject
@@ -704,6 +700,11 @@ lean_obj::export! {
         fn l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___boxed;
         red_arg l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___redArg___boxed;
+    }
+    port "Lean.traceBlock" = crate::core_m_ops::trace_block {
+        fn l_Lean_traceBlock(x0: _ O, x1: lean_obj::LString, x2: lean_types::Task<lean_obj::Obj>, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_traceBlock___boxed;
+        red_arg l_Lean_traceBlock___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_traceBlock___redArg___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;
@@ -886,12 +887,6 @@ lean_obj::export! {
         fn l_Lean_mkMapDeclarationExtension(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::environment::AsyncMode, x3: bool, x4: lean_obj::Obj, x5: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>;
         boxed l_Lean_mkMapDeclarationExtension___boxed;
         red_arg l_Lean_mkMapDeclarationExtension___redArg(x1, x2, x3, x4, void) boxed l_Lean_mkMapDeclarationExtension___redArg___boxed;
-    }
-    port "Lean.SimplePersistentEnvExtension.setState._redArg._lam_0" = crate::env_extension::spes_lam_0 {
-        fn l_Lean_SimplePersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.SimplePersistentEnvExtension.modifyState._redArg._lam_0" = crate::env_extension::spems_lam_0 {
-        fn l_Lean_SimplePersistentEnvExtension_modifyState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -1616,23 +1611,6 @@ lean_obj::export! {
     port "Lean.setDefHeightOverride" = crate::environment::set_def_height_override {
         fn l_Lean_setDefHeightOverride(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u32) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_setDefHeightOverride___boxed;
-    }
-    port "Lean.Environment.promiseChecked._lam_0" = crate::environment::pc_lam_0 {
-        fn l_Lean_Environment_promiseChecked___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Environment_promiseChecked___lam__0___boxed;
-    }
-    port "Lean.PersistentEnvExtension.addEntry._redArg._lam_0" = crate::environment::pea_lam_0 {
-        fn l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentEnvExtension.modifyState._redArg._lam_0" = crate::environment::pems_lam_0 {
-        fn l_Lean_PersistentEnvExtension_modifyState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentEnvExtension.setState._redArg._lam_0" = crate::environment::pess_lam_0 {
-        fn l_Lean_PersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.EnvExtension.setState._redArg._lam_0" = crate::environment::ees_lam_0 {
-        fn l_Lean_EnvExtension_setState___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_EnvExtension_setState___redArg___lam__0___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;

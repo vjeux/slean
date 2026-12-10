@@ -636,3 +636,21 @@ pub fn with_curr_heartbeats_imp(m: &mut CoreM<'_>, x: Obj) -> Result<Obj, Except
             .map_err(Exception::from_obj)
     })
 }
+
+lean_obj::import! {
+    /// `IO.getTaskState t` (`.waiting`, `.running`, `.finished` = 2).
+    fn io_get_task_state_c(t: &Obj) -> u8 = "lean_io_get_task_state";
+}
+
+/// `traceBlock tag t`: a finished task's value; waiting on an unfinished one (under its trace node
+/// and profile) is done by the original.
+pub fn trace_block(
+    m: &mut CoreM<'_>,
+    tag: lean_obj::LString,
+    t: lean_types::Task<Obj>,
+) -> Result<Obj, Exception> {
+    if io_get_task_state_c(&lean_obj::Value::into_obj(t.clone())) == 2 {
+        return Ok(t.get().clone());
+    }
+    crate::exports::lean_corem::originals::trace_block(m, tag, t)
+}

@@ -358,6 +358,7 @@ Lean.Kernel.getDiagnostics = environment::kernel_get_diagnostics
 _private.Lean.Environment.0.Lean.takeNewEntriesRevUnsafe = environment::take_new_entries_rev_unsafe
 Lean.Core.getAndEmptySnapshotTasks = core_m_ops::get_and_empty_snapshot_tasks
 _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp = core_m_ops::with_curr_heartbeats_imp
+Lean.traceBlock = core_m_ops::trace_block
 Lean.getBuiltinAttributeImpl = attributes::get_builtin_attribute_impl
 Lean.ensureAttrDeclIsPublic = attributes::ensure_attr_decl_is_public
 Lean.ensureAttrDeclIsMeta = attributes::ensure_attr_decl_is_meta
