@@ -287,7 +287,7 @@ impl lean_obj::Kind for kinds::RpcObjectStore {
                 crate::Boxed<usize>,
             > as lean_obj::Value>::cast_ref(c.field(1)),
             next_ref: c.usize(0),
-            wire_format: crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(0)),
+            wire_format: crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(8)),
             _p: core::marker::PhantomData,
         }
     }
@@ -377,7 +377,7 @@ impl RpcObjectStoreApi for RpcObjectStore {
                 9,
             )
             .usize(0, next_ref)
-            .u8(0, wire_format as u8)
+            .u8(8, wire_format as u8)
             .finish(),
         )
     }
@@ -463,13 +463,13 @@ impl RpcObjectStoreApi for RpcObjectStore {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 9))
             .unwrap_or_else(|| panic!("RpcObjectStore: not a RpcObjectStore: {:?}", self.obj()));
-        crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(0))
+        crate::lean::server::rpc::basic::RpcWireFormat::from_repr(c.u8(8))
     }
     fn with_wire_format(self, v: crate::lean::server::rpc::basic::RpcWireFormat) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
+            m.set_u8(8, v as u8);
         }
         lean_obj::Lean::from_obj(o)
     }

@@ -31,7 +31,7 @@ impl lean_obj::Kind for kinds::CompactedRegion {
                 c.field(0),
             ),
             size: c.usize(0),
-            is_memory_mapped: c.u8(0) != 0,
+            is_memory_mapped: c.u8(24) != 0,
             base_addr: c.usize(1),
             buffer_offset: c.usize(2),
             root: <crate::init::core::NonScalar as lean_obj::Value>::cast_ref(c.field(1)),
@@ -102,7 +102,7 @@ impl CompactedRegionApi for CompactedRegion {
                 25,
             )
             .usize(0, size)
-            .u8(0, is_memory_mapped as u8)
+            .u8(24, is_memory_mapped as u8)
             .usize(1, base_addr)
             .usize(2, buffer_offset)
             .finish(),
@@ -146,13 +146,13 @@ impl CompactedRegionApi for CompactedRegion {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 25))
             .unwrap_or_else(|| panic!("CompactedRegion: not a CompactedRegion: {:?}", self.obj()));
-        c.u8(0) != 0
+        c.u8(24) != 0
     }
     fn with_is_memory_mapped(self, v: bool) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
+            m.set_u8(24, v as u8);
         }
         lean_obj::Lean::from_obj(o)
     }

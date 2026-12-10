@@ -139,7 +139,7 @@ impl RpcObjectStore {
             9,
         );
         unsafe { o.set_scalar::<usize>(16, next_ref as usize) };
-        unsafe { o.set_scalar::<u8>(16, wire_format as u8) };
+        unsafe { o.set_scalar::<u8>(24, wire_format as u8) };
         RpcObjectStore(o)
     }
     pub fn alive_refs(
@@ -199,12 +199,12 @@ impl RpcObjectStore {
     }
     pub fn wire_format(&self) -> crate::lean::server::rpc::basic::RpcWireFormat {
         crate::lean::server::rpc::basic::RpcWireFormat::from_repr(unsafe {
-            self.0.scalar::<u8>(16)
+            self.0.scalar::<u8>(24)
         })
     }
     /// `{ self with wireFormat := v }`
     pub fn with_wire_format(self, v: crate::lean::server::rpc::basic::RpcWireFormat) -> Self {
-        RpcObjectStore(unsafe { self.0.with_scalar::<u8>(16, v as u8, 2, 9) })
+        RpcObjectStore(unsafe { self.0.with_scalar::<u8>(24, v as u8, 2, 9) })
     }
 }
 

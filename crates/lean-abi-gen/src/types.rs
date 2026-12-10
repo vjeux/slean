@@ -94,7 +94,8 @@ pub enum Field {
     Object { idx: u32, ty: Impure },
     /// `usize` slot `idx` (counted after the object slots).
     USize { idx: u32 },
-    /// A scalar of `size` bytes at byte `offset` of the scalar area.
+    /// A scalar of `size` bytes at byte `offset` of the scalar area (which the `usize` fields
+    /// begin: `read_layout` adds them to the offset Lean stores).
     Scalar { size: u32, offset: u32, ty: Impure },
     /// Object slot `idx` of the spill object reached by following the last object slot `depth`
     /// times.
@@ -411,11 +412,19 @@ fn read_layout(img: &Image, p: Ptr) -> Result<CtorLayout, String> {
         });
     }
     let f = |i| info.field(i).map_err(err);
+    let num_usize = small(img, f(3)?)?;
+    // Lean stores a scalar field's offset past the `usize` fields (`sset x (objs + usizes)
+    // offset`); `Field::Scalar` counts from the start of the scalar area, which they begin.
+    for fld in &mut fields {
+        if let Field::Scalar { offset, .. } = fld {
+            *offset += 8 * num_usize;
+        }
+    }
     Ok(CtorLayout {
         name: img.name_string(f(0)?).map_err(err)?,
         cidx: small(img, f(1)?)?,
         num_objs: small(img, f(2)?)?,
-        num_usize: small(img, f(3)?)?,
+        num_usize,
         scalar_size: small(img, f(4)?)?,
         fields,
     })

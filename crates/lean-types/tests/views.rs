@@ -86,3 +86,17 @@ fn fieldless_structures_are_boxed_scalars() {
     let _ = le.view();
     assert!(kinds::LE::<lean_obj::Obj>::matches(le.obj()));
 }
+
+/// spec 026 FR10: a scalar field of a constructor with a `usize` field sits past it, where
+/// compiled Lean reads it (`GetGoToLocationParams` is a `GoToKind` and a `USize`).
+#[test]
+fn scalars_follow_usize_fields() {
+    use lean_types::lean::server::go_to::GoToKind;
+    use lean_types::lean::server::test::runner::GetGoToLocationParams;
+    let p = GetGoToLocationParams::mk(GoToKind::Type, 2);
+    assert_eq!((p.kind(), p.info()), (GoToKind::Type, 2));
+    let c = p.obj().ctor().expect("a constructor object");
+    assert_eq!((c.usize(0), c.u8(8)), (2, GoToKind::Type as u8));
+    let q = p.with_kind(GoToKind::Definition);
+    assert_eq!((q.kind(), q.info()), (GoToKind::Definition, 2));
+}

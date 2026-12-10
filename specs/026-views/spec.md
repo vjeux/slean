@@ -31,6 +31,7 @@ with the type's name.
 - **FR6 — No unsafe code.** lean-types MUST compile under `#![forbid(unsafe_code)]`; calls into compiled Lean it needs (computed-field constructors, globals) go through lean-glue, whose files are invocations of lean-obj's `import!`/`global!` only.
 - **FR7 — Computed fields.** Constructors of computed-field types MUST build through Lean's `<ctor>._override`, so that the cached data is Lean's. A nullary constructor's `_override` is a data global of the compiled code and MUST be read as one (`global!`), never called; such a constructor is a boxed scalar, whose computed fields MUST be read through Lean's accessor `<T>.<field>._override`.
 - **FR8 — Lean's hashes and equality.** `Hash` and `Eq` for handles MUST come from Lean's own `Hashable` and `BEq` instances, never chosen by hand: generated for every non-generic type with derived instances (`<ns>.instHashable<T>.hash` / `instBEq<T>.beq`, imported through lean-glue), written by hand for Name, Level and Expr from their definitions (cached hashes; `Name.beq`, `lean_level_eq`, `lean_expr_eqv`). Generic types and types with hand-written instances are not covered yet.
+- **FR10 — Scalars after `usize` fields.** A scalar field of a constructor that also has `usize` fields MUST be read and written at Lean's offset: past the `usize` fields, which begin the scalar area (Lean stores the offset relative to their end).
 - **FR9 — Reproducible.** *(review)* Regenerating with `cargo xtask abi-gen --safe` against the official Lean v4.36.0 release toolchain (the one CI's `LEAN_SYSROOT` names) on a clean tree MUST change nothing. A stage1 build of Lean records layouts for more `Prop`-only types and is not the reference.
 
 ## Verification plan
@@ -46,6 +47,7 @@ with the type's name.
 | FR7 | `nullary_overrides_are_globals_and_the_others_functions`; `computed_fields_of_boxed_constructors_use_lean_accessors`; `review: generated computed-field constructors call lean_glue::overrides` | unit, review |
 | FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances; lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean` | review |
 | FR9 | `review: cargo xtask abi-gen --safe then git status shows no change` | review |
+| FR10 | `scalars_follow_usize_fields` | unit |
 
 ## Decision log
 

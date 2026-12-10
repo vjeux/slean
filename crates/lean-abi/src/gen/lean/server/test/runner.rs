@@ -11,16 +11,16 @@ impl GetGoToLocationParams {
     pub fn mk(kind: crate::lean::server::go_to::GoToKind, info: usize) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, [], 9);
-        unsafe { o.set_scalar::<u8>(0, kind as u8) };
+        unsafe { o.set_scalar::<u8>(8, kind as u8) };
         unsafe { o.set_scalar::<usize>(0, info as usize) };
         GetGoToLocationParams(o)
     }
     pub fn kind(&self) -> crate::lean::server::go_to::GoToKind {
-        crate::lean::server::go_to::GoToKind::from_repr(unsafe { self.0.scalar::<u8>(0) })
+        crate::lean::server::go_to::GoToKind::from_repr(unsafe { self.0.scalar::<u8>(8) })
     }
     /// `{ self with kind := v }`
     pub fn with_kind(self, v: crate::lean::server::go_to::GoToKind) -> Self {
-        GetGoToLocationParams(unsafe { self.0.with_scalar::<u8>(0, v as u8, 0, 9) })
+        GetGoToLocationParams(unsafe { self.0.with_scalar::<u8>(8, v as u8, 0, 9) })
     }
     pub fn info(&self) -> usize {
         unsafe { self.0.scalar::<usize>(0) }

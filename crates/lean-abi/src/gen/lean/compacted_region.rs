@@ -23,7 +23,7 @@ impl CompactedRegion {
             25,
         );
         unsafe { o.set_scalar::<usize>(16, size as usize) };
-        unsafe { o.set_scalar::<u8>(16, is_memory_mapped as u8) };
+        unsafe { o.set_scalar::<u8>(40, is_memory_mapped as u8) };
         unsafe { o.set_scalar::<usize>(24, base_addr as usize) };
         unsafe { o.set_scalar::<usize>(32, buffer_offset as usize) };
         CompactedRegion(o)
@@ -43,11 +43,11 @@ impl CompactedRegion {
         CompactedRegion(unsafe { self.0.with_scalar::<usize>(16, v as usize, 2, 25) })
     }
     pub fn is_memory_mapped(&self) -> bool {
-        (unsafe { self.0.scalar::<u8>(16) } != 0)
+        (unsafe { self.0.scalar::<u8>(40) } != 0)
     }
     /// `{ self with isMemoryMapped := v }`
     pub fn with_is_memory_mapped(self, v: bool) -> Self {
-        CompactedRegion(unsafe { self.0.with_scalar::<u8>(16, v as u8, 2, 25) })
+        CompactedRegion(unsafe { self.0.with_scalar::<u8>(40, v as u8, 2, 25) })
     }
     pub fn base_addr(&self) -> usize {
         unsafe { self.0.scalar::<usize>(24) }

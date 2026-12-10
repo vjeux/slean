@@ -19,7 +19,7 @@ impl lean_obj::Kind for kinds::GetGoToLocationParams {
             .filter(|c| c.tag() == 0 && c.has_shape(0, 9))
             .unwrap_or_else(|| panic!("GetGoToLocationParams: not a GetGoToLocationParams: {o:?}"));
         GetGoToLocationParamsView {
-            kind: crate::lean::server::go_to::GoToKind::from_repr(c.u8(0)),
+            kind: crate::lean::server::go_to::GoToKind::from_repr(c.u8(8)),
             info: c.usize(0),
             _p: core::marker::PhantomData,
         }
@@ -50,7 +50,7 @@ impl GetGoToLocationParamsApi for GetGoToLocationParams {
     fn mk(kind: crate::lean::server::go_to::GoToKind, info: usize) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [], 9)
-                .u8(0, kind as u8)
+                .u8(8, kind as u8)
                 .usize(0, info)
                 .finish(),
         )
@@ -66,13 +66,13 @@ impl GetGoToLocationParamsApi for GetGoToLocationParams {
                     self.obj()
                 )
             });
-        crate::lean::server::go_to::GoToKind::from_repr(c.u8(0))
+        crate::lean::server::go_to::GoToKind::from_repr(c.u8(8))
     }
     fn with_kind(self, v: crate::lean::server::go_to::GoToKind) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(0, v as u8);
+            m.set_u8(8, v as u8);
         }
         lean_obj::Lean::from_obj(o)
     }
