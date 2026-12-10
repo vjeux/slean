@@ -217,8 +217,132 @@ pub fn get_config_with_key(m: &MetaM<'_>) -> ConfigWithKey {
     ConfigWithKey::mk(c, k)
 }
 
+// ---------------------------------------------------------------------------------------------
+// Class tests and transparency-dependent constant lookups
+
+use lean_types::lean::declaration::ConstantInfo;
+
+fn transparency(m: &MetaM<'_>) -> lean_types::init::meta_types::TransparencyMode {
+    use lean_types::lean::meta::basic::ConfigApi as _;
+    m.ctx().keyed_config().config().transparency()
+}
+
+/// `getTheoremInfo info`: the theorem only at `all` transparency.
+pub fn get_theorem_info(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantInfo> {
+    (transparency(m) == lean_types::init::meta_types::TransparencyMode::All).then(|| info.clone())
+}
+
+/// `getDefInfoTemp info`: the definition at `all` or `default` transparency, or when reducible.
+pub fn get_def_info_temp(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantInfo> {
+    use lean_types::init::meta_types::TransparencyMode as T;
+    match transparency(m) {
+        T::All | T::Default => Some(info.clone()),
+        _ => {
+            let name = lean_calls::lean::declaration::name(info);
+            (lean_calls::lean::reducibility_attrs::get_reducibility_status_core(m.env(), name) == 0)
+                .then(|| info.clone())
+        }
+    }
+}
+
+/// `getConstTemp? constName`: theorems are hidden, definitions by transparency.
+pub fn get_const_temp_q(m: &mut MetaM<'_>, const_name: &Name) -> MetaResult<Option<ConstantInfo>> {
+    match crate::imports::environment_find_q(&m.env(), const_name) {
+        Some(c) => Ok(match c.view() {
+            ConstantInfoView::ThmInfo { .. } => None,
+            ConstantInfoView::DefnInfo { .. } => get_def_info_temp(m, &c),
+            _ => Some(c.clone()),
+        }),
+        None => {
+            crate::imports::throw_unknown_constant::<ConstantInfo>(m, const_name.clone()).map(Some)
+        }
+    }
+}
+
+/// `isClassQuickConst? constName`.
+pub fn is_class_quick_const_q(
+    m: &mut MetaM<'_>,
+    const_name: &Name,
+) -> MetaResult<crate::basic::LOption<Name>> {
+    use crate::basic::LOption;
+    if lean_calls::lean::class::is_class(m.env(), const_name) {
+        return Ok(LOption::Some(const_name.clone()));
+    }
+    Ok(match get_const_temp_q(m, const_name)? {
+        Some(c) if matches!(c.view(), ConstantInfoView::DefnInfo { .. }) => LOption::Undef,
+        _ => LOption::None,
+    })
+}
+
+fn to_lean_loption(
+    o: crate::basic::LOption<Name>,
+) -> lean_types::lean::data::l_option::LOption<Name> {
+    use lean_types::lean::data::l_option::{LOption as L, LOptionApi as _};
+    match o {
+        crate::basic::LOption::None => L::none(),
+        crate::basic::LOption::Undef => L::undef(),
+        crate::basic::LOption::Some(n) => L::some(n),
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn get_theorem_info(
+        m: &mut MetaM<'_>,
+        info: ConstantInfo,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(super::get_theorem_info(
+            m, &info,
+        )))
+    }
+    pub fn get_def_info_temp(
+        m: &mut MetaM<'_>,
+        info: ConstantInfo,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(super::get_def_info_temp(
+            m, &info,
+        )))
+    }
+    pub fn get_const_temp_q(
+        m: &mut MetaM<'_>,
+        const_name: Name,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(super::get_const_temp_q(
+            m,
+            &const_name,
+        )?))
+    }
+    pub fn is_class_quick_const_q(
+        m: &mut MetaM<'_>,
+        const_name: Name,
+    ) -> MetaResult<lean_types::lean::data::l_option::LOption<Name>> {
+        Ok(to_lean_loption(super::is_class_quick_const_q(
+            m,
+            &const_name,
+        )?))
+    }
+    pub fn is_class_quick_q(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<lean_types::lean::data::l_option::LOption<Name>> {
+        Ok(to_lean_loption(m.is_class_quick(&ty)?))
+    }
+    pub fn is_class_app_q(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(m.is_class_app(ty)))
+    }
+    pub fn is_class_expensive_q(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(m.is_class_expensive(ty)?))
+    }
+    pub fn is_class_imp_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(m.is_class_imp(ty)?))
+    }
+    pub fn is_class_q(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(m.is_class(ty)?))
+    }
     use super::*;
 
     pub fn get_zeta_delta_fvar_ids(m: &mut MetaM<'_>) -> MetaResult<TreeSet<FVarId>> {
