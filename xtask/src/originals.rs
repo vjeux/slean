@@ -542,6 +542,68 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    // --closures: every `Closure::from_fn` / `from_monadic_fn` call site of the ported crates, per
+    // owner, marked `captures` when its closure is a `move` closure (it captures values: a use-
+    // after-free when the closure crosses threads before elab-do's tier-1 fix, Dec 10).
+    if args.iter().any(|a| a == "--closures") {
+        let mut rows: Vec<(String, String, bool, String)> = vec![];
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                let name = d.file_name().to_string_lossy().to_string();
+                if matches!(
+                    name.as_str(),
+                    "lean-obj" | "lean-obj-macros" | "slean-leanobj"
+                ) {
+                    continue;
+                }
+                let mut files = vec![];
+                crate::util::walk(&d.path().join("src"), &mut files);
+                for f in files
+                    .iter()
+                    .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+                    .filter(|f| !f.components().any(|c| c.as_os_str() == "gen"))
+                {
+                    let Ok(text) = std::fs::read_to_string(f) else {
+                        continue;
+                    };
+                    let owner = crate::remaining::ported_modules_of(&text)
+                        .first()
+                        .map_or_else(
+                            || format!("({name})"),
+                            |m| crate::porting::owner(m).to_string(),
+                        );
+                    let lines: Vec<&str> = text.lines().collect();
+                    for (i, l) in lines.iter().enumerate() {
+                        let Some(p) = l
+                            .find("Closure::from_fn(")
+                            .or_else(|| l.find("Closure::from_monadic_fn("))
+                        else {
+                            continue;
+                        };
+                        // The closure literal: on this line after the call, or on the next.
+                        let after =
+                            format!("{} {}", &l[p..], lines.get(i + 1).copied().unwrap_or(""));
+                        let captures = after.contains("move |") || after.contains("move ||");
+                        let rel = f.strip_prefix(&root).unwrap_or(f).display().to_string();
+                        rows.push((
+                            owner.clone(),
+                            format!("{rel}:{}", i + 1),
+                            captures,
+                            l.trim().chars().take(100).collect(),
+                        ));
+                    }
+                }
+            }
+        }
+        rows.sort();
+        for (o, at, c, src) in rows {
+            println!(
+                "{o}\t{at}\t{}\t{src}",
+                if c { "captures" } else { "no-move" }
+            );
+        }
+        return Ok(());
+    }
     // --globals: every global copied from an original, per owner (owner, module, kind, symbol).
     if args.iter().any(|a| a == "--globals") {
         let mut rows = vec![];
