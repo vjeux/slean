@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4ba17cffd96d371a
+//! ports.txt fingerprint: c34079ce3baae717
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1154,6 +1154,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>, lean_obj::Obj> via lean_types::monad::DocM<'_>;
         boxed l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27___boxed;
     }
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec = crate::elab::doc_string::constants::role_view_spec;
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec = crate::elab::doc_string::constants::directive_view_spec;
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec = crate::elab::doc_string::constants::code_block_view_spec;
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec = crate::elab::doc_string::constants::command_view_spec;
 }
 
 lean_obj::export! {

@@ -207,3 +207,7 @@ _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.throwOrNest = elab::doc_string::
 _private.Lean.Elab.DocString.0.Lean.Doc.mkMdRendererWrapper = elab::doc_string::mk_md_renderer_wrapper
 Lean.Doc.lean = elab::doc_string::builtin::lean_entry
 _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand = elab::doc_string::builtin::lean_run_command_entry
+# pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec = elab::doc_string::constants::role_view_spec
+# pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec = elab::doc_string::constants::directive_view_spec
+# pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec = elab::doc_string::constants::code_block_view_spec
+# pending (constants): _private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec = elab::doc_string::constants::command_view_spec

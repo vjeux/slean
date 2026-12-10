@@ -4219,3 +4219,51 @@ pub fn mk_md_renderer_wrapper(
     )?;
     Ok(Prod::new(key, wrapper_name))
 }
+
+/// The constants of `Lean.Elab.DocString` (spec 002 FR16): built once, by the generated
+/// globals.
+pub mod constants {
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Name, NameApi};
+    use lean_types::lean::expr::{Expr, ExprApi};
+    use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+
+    fn name(parts: &[&str]) -> Name {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    }
+
+    fn view_spec(ty: &[&str], f: &[&str]) -> LOption<Prod<Expr, Name>> {
+        LOption::some(Prod::new(Expr::r#const(name(ty), List::nil()), name(f)))
+    }
+
+    /// `roleViewSpec`: `some (.const ``RoleView [], ``Lean.Doc.roleView)`.
+    pub fn role_view_spec() -> LOption<Prod<Expr, Name>> {
+        view_spec(&["Lean", "Doc", "RoleView"], &["Lean", "Doc", "roleView"])
+    }
+
+    /// `directiveViewSpec`.
+    pub fn directive_view_spec() -> LOption<Prod<Expr, Name>> {
+        view_spec(
+            &["Lean", "Doc", "DirectiveView"],
+            &["Lean", "Doc", "directiveView"],
+        )
+    }
+
+    /// `codeBlockViewSpec`.
+    pub fn code_block_view_spec() -> LOption<Prod<Expr, Name>> {
+        view_spec(
+            &["Lean", "Doc", "CodeBlockView"],
+            &["Lean", "Doc", "codeBlockView"],
+        )
+    }
+
+    /// `commandViewSpec`.
+    pub fn command_view_spec() -> LOption<Prod<Expr, Name>> {
+        view_spec(
+            &["Lean", "Doc", "CommandView"],
+            &["Lean", "Doc", "commandView"],
+        )
+    }
+}
