@@ -89,3 +89,5 @@ Lean.Elab.ConfigEval.elabEnsureEvalTermInstance = config_eval::builtins::entries
 Lean.Elab.ConfigEval.elabEnsureEvalExprInstance = config_eval::builtins::entries::elab_ensure_eval_expr_instance
 Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta = config_eval::builtins::entries::elab_derive_eval_expr_using_meta
 Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance = config_eval::builtins::macro_entries::expand_ensure_eval_term_expr_instance
+Lean.Elab.ConfigEval.mkEvalConfigItemView = config_eval::builtins::def_entries::mk_eval_config_item_view
+Lean.Elab.ConfigEval.elabDefEvalConfigItemCmd = config_eval::builtins::def_entries::elab_def_eval_config_item_cmd
