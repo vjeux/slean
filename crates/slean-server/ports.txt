@@ -440,3 +440,12 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Elab.InlayHintTextEdit.toLspTextEdit = server::file_worker::inlay_hints::inlay_hint_text_edit_to_lsp_text_edit
 # pending (batch off until the landing gate): Lean.Elab.InlayHintInfo.toLspInlayHint = server::file_worker::inlay_hints::inlay_hint_info_to_lsp_inlay_hint
 # pending (batch off until the landing gate): Lean.Server.FileWorker.applyEditToHint? = server::file_worker::inlay_hints::apply_edit_to_hint_q
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch = server::file_worker::widget_requests::kmp_search
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch.buildKMPTable = server::file_worker::widget_requests::kmp_search_build_kmp_table
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.contains = server::file_worker::widget_requests::widget_contains
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.matchEndPos = server::file_worker::widget_requests::match_end_pos
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatches? = server::file_worker::widget_requests::highlight_string_matches_q
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatches?.nonMatch? = server::file_worker::widget_requests::highlight_string_matches_q_non_match_q
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateMatches = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_matches
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateState = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_state
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState = server::file_worker::widget_requests::advance_tagged_text_highlight_state
