@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4fbcf9b49ce7e93c
+//! ports.txt fingerprint: fd4c5355ccc451aa
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -3988,8 +3988,8 @@ lean_obj::export! {
         l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl___redArg(O, O, O) -> O; // _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl._redArg def (@& Object, TObject, @& TObject, Void) : Object
         l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl___redArg___boxed(O, O, O, O) -> O; // _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Sym_SymExtensionStateSpec, l_Lean_Meta_Sym_instInhabitedConfig, l_Lean_Meta_Sym_instInhabitedConfig_default, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default, l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
-    globals [l_Lean_Meta_Sym_instInhabitedSymExtensionState, l_Lean_Meta_Sym_sym_debug, l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef];
+    aliases [l_Lean_Meta_Sym_instInhabitedConfig, l_Lean_Meta_Sym_instInhabitedConfig_default, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default, l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
+    globals [l_Lean_Meta_Sym_sym_debug, l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef];
     scalar_globals [];
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;
@@ -4129,6 +4129,8 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_isDebugEnabled___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_isDebugEnabled___redArg___boxed;
     }
+    global l_Lean_Meta_Sym_SymExtensionStateSpec = crate::sym_m::sym_extension_state_spec;
+    global l_Lean_Meta_Sym_instInhabitedSymExtensionState = crate::sym_m::inst_inhabited_sym_extension_state;
 }
 
 lean_obj::export! {
@@ -6035,33 +6037,7 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_sym_dsimp_dsimpm_pending;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig_default = crate::d_simp::d_simp_m::inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedConfig = crate::d_simp::d_simp_m::inst_inhabited_config;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedResult_default = crate::d_simp::d_simp_m::inst_inhabited_result_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedResult = crate::d_simp::d_simp_m::inst_inhabited_result;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::d_simp::d_simp_m::inst_inhabited_methods_default;
-    global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::d_simp::d_simp_m::inst_inhabited_methods;
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_simp_simpm_pending;
-    global l_Lean_Meta_Sym_Simp_instInhabitedConfig_default = crate::simp::simp_m::inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedConfig = crate::simp::simp_m::inst_inhabited_config;
-    global l_Lean_Meta_Sym_Simp_instInhabitedResult_default = crate::simp::simp_m::inst_inhabited_result_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedResult = crate::simp::simp_m::inst_inhabited_result;
-    global l_Lean_Meta_Sym_Simp_instInhabitedMethods_default = crate::simp::simp_m::inst_inhabited_methods_default;
-    global l_Lean_Meta_Sym_Simp_instInhabitedMethods = crate::simp::simp_m::inst_inhabited_methods;
-}
-
-lean_obj::export! {
     pending lean_meta_sym_symm_pending;
-    global l_Lean_Meta_Sym_instInhabitedConfig_default = crate::sym_m::inst_inhabited_config_default;
-    global l_Lean_Meta_Sym_instInhabitedConfig = crate::sym_m::inst_inhabited_config;
-    global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default = crate::sym_m::inst_inhabited_proof_inst_arg_info_default;
-    global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo = crate::sym_m::inst_inhabited_proof_inst_arg_info;
-    global l_Lean_Meta_Sym_instInhabitedProofInstInfo_default = crate::sym_m::inst_inhabited_proof_inst_info_default;
-    global l_Lean_Meta_Sym_instInhabitedProofInstInfo = crate::sym_m::inst_inhabited_proof_inst_info;
     global l_Lean_Meta_Sym_SymExtensionStateSpec = crate::sym_m::sym_extension_state_spec;
     global l_Lean_Meta_Sym_instInhabitedSymExtensionState = crate::sym_m::inst_inhabited_sym_extension_state;
 }
