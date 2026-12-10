@@ -2555,3 +2555,144 @@ pub fn inst_to_string_code_liveness() -> lean_obj::Obj {
 pub fn inst_to_message_data_code_liveness() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_CODE_LIVENESS.get().clone()
 }
+
+// ----- `DoOps.default` (spec 002 FR16): its five closures as exported functions, in paps -----
+
+static N_PURE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Pure"]));
+static N_PURE_PURE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Pure", "pure"]));
+static N_BIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Bind"]));
+static N_BIND_BIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Bind", "bind"]));
+
+fn app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
+}
+
+fn monad_consts(info: &MonadInfo, n: &Name) -> Expr {
+    lean_calls::lean::expr::mk_const(
+        n.clone(),
+        List::from_vec(vec![info.u().clone(), info.v().clone()]),
+    )
+}
+
+/// `DoOps.default.mkPureApp α e` (`_lam_4`): `pure (α:=α) e`, or a fresh metavariable in
+/// syntactically dead code.
+pub fn do_ops_default_mk_pure_app(m: &mut DoElabM<'_>, a: Obj, e: Obj) -> R<Obj> {
+    let (a, e) = (Expr::from_obj(a), Expr::from_obj(e));
+    let info = dm::ctx(m).monad_info().clone();
+    if matches!(dm::ctx(m).dead_code(), CodeLiveness::DeadSyntactically) {
+        let t = Expr::app(info.m().clone(), a);
+        return Ok(mk_fresh_expr_mvar(m, LOption::some(t), 0, Name::anonymous())?.into_obj());
+    }
+    let sort =
+        lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(info.u().clone()));
+    let a = ensure_has_type(m, sort, a)?;
+    let e = ensure_has_type(m, a.clone(), e)?;
+    let inst_ty = Expr::app(monad_consts(&info, N_PURE.get()), info.m().clone());
+    let inst = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
+        dm::term(m),
+        inst_ty,
+        LOption::none(),
+    )?;
+    let inst =
+        lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(dm::term(m), inst)?;
+    let f = monad_consts(&info, N_PURE_PURE.get());
+    Ok(app_n(f, &[info.m().clone(), inst, a, e]).into_obj())
+}
+
+/// `DoOps.default.mkBindApp α β e k` (`_lam_3`): `bind (α:=α) (β:=β) e k`.
+pub fn do_ops_default_mk_bind_app(m: &mut DoElabM<'_>, a: Obj, b: Obj, e: Obj, k: Obj) -> R<Obj> {
+    let (a, b, e, k) = (
+        Expr::from_obj(a),
+        Expr::from_obj(b),
+        Expr::from_obj(e),
+        Expr::from_obj(k),
+    );
+    let info = dm::ctx(m).monad_info().clone();
+    let sort =
+        lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(info.u().clone()));
+    let a = ensure_has_type(m, sort, a)?;
+    let ma = Expr::app(info.m().clone(), a.clone());
+    let e = ensure_has_type(m, ma, e)?;
+    let arrow = lean_calls::lean::core_m::mk_arrow(
+        dm::core(m),
+        a.clone(),
+        Expr::app(info.m().clone(), b.clone()),
+    )?;
+    let k = ensure_has_type(m, arrow, k)?;
+    let inst_ty = Expr::app(monad_consts(&info, N_BIND.get()), info.m().clone());
+    let inst = lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(
+        dm::term(m),
+        inst_ty,
+        LOption::none(),
+    )?;
+    let f = monad_consts(&info, N_BIND_BIND.get());
+    Ok(app_n(f, &[info.m().clone(), inst, a, b, e, k]).into_obj())
+}
+
+/// `DoOps.default.isPureApp? e` (`_lam_2`): the value of a `Pure.pure` application.
+pub fn do_ops_default_is_pure_app_q(e: &Obj) -> Obj {
+    let e = Expr::cast_ref(e);
+    let r = if lean_calls::lean::expr::is_app_of_arity(e, N_PURE_PURE.get(), Nat::small(4)) {
+        let n = lean_calls::lean::expr::get_app_num_args_aux(e, Nat::small(0));
+        LOption::some(lean_calls::lean::expr::get_arg_bang(e, &Nat::small(3), &n))
+    } else {
+        LOption::none()
+    };
+    r.into_obj()
+}
+
+fn term_meta<'b, 'a>(m: &'b mut TermM<'a>) -> &'b mut lean_types::monad::MetaM<'a> {
+    m.inner_mut()
+}
+
+/// `DoOps.default.splitMonadApp? type` (`_lam_1`, `TermElabM`): `m` and `α` of a type `m α`.
+pub fn do_ops_default_split_monad_app_q(m: &mut TermM<'_>, ty: Obj) -> Result<Obj, Exception> {
+    use lean_types::lean::expr::ExprView;
+    let ty = Expr::from_obj(ty);
+    let c = lean_calls::lean::expr::consume_m_data(&ty);
+    let (mm, result_type) = match c.view() {
+        ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+        _ => return Ok(LOption::<Obj>::none().into_obj()),
+    };
+    if !lean_calls::lean::meta::infer_type::is_type(term_meta(m), result_type.clone())? {
+        return Ok(LOption::<Obj>::none().into_obj());
+    }
+    let u = lean_calls::lean::meta::dec_level::get_dec_level(term_meta(m), result_type.clone())?;
+    let v = lean_calls::lean::meta::dec_level::get_dec_level(term_meta(m), ty)?;
+    let info = mk_monad_info(
+        mm,
+        lean_calls::lean::level::normalize(&u),
+        lean_calls::lean::level::normalize(&v),
+    );
+    let pair = lean_types::Prod::new(info, result_type);
+    Ok(LOption::some(pair).into_obj())
+}
+
+/// `DoOps.default.mkMonadApp α` (`_lam_0`): `m α`.
+pub fn do_ops_default_mk_monad_app(m: &mut DoElabM<'_>, a: Obj) -> R<Obj> {
+    let mm = dm::ctx(m).monad_info().m().clone();
+    Ok(Expr::app(mm, Expr::from_obj(a)).into_obj())
+}
+
+lean_obj::import! {
+    pap fn do_ops_default_lam_0_pap() -> Closure = "l_Lean_Elab_Do_DoOps_default___lam__0___boxed" / 9;
+    pap fn do_ops_default_lam_1_pap() -> Closure = "l_Lean_Elab_Do_DoOps_default___lam__1___boxed" / 8;
+    pap fn do_ops_default_lam_2_pap() -> Closure = "l_Lean_Elab_Do_DoOps_default___lam__2___boxed" / 1;
+    pap fn do_ops_default_lam_3_pap() -> Closure = "l_Lean_Elab_Do_DoOps_default___lam__3___boxed" / 12;
+    pap fn do_ops_default_lam_4_pap() -> Closure = "l_Lean_Elab_Do_DoOps_default___lam__4___boxed" / 10;
+}
+
+static DO_OPS_DEFAULT: LeanLazy<DoOps> = LeanLazy::new(|| {
+    DoOps::mk(
+        do_ops_default_lam_4_pap().into_obj(),
+        do_ops_default_lam_3_pap().into_obj(),
+        do_ops_default_lam_2_pap().into_obj(),
+        do_ops_default_lam_1_pap().into_obj(),
+        do_ops_default_lam_0_pap().into_obj(),
+    )
+});
+
+/// `DoOps.default`: `Pure.pure`/`Bind.bind` and the default monad matching.
+pub fn do_ops_default() -> DoOps {
+    DO_OPS_DEFAULT.get().clone()
+}
