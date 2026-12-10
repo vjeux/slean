@@ -221,8 +221,8 @@ pub mod entries {
     }
     /// `unreachableTacticLinter._lam_0` (`run`'s body under `withSetOptionIn`, given the parser
     /// extension's `Inhabited` state).
-    pub fn lam_0(m: &mut CommandM<'_>, inst: Obj, stx: Obj) -> Result<Obj, Exception> {
-        run(m, &inst, &Syntax::from_obj(stx))?;
+    pub fn lam_0(m: &mut CommandM<'_>, inst: &Obj, stx: Obj) -> Result<Obj, Exception> {
+        run(m, inst, &Syntax::from_obj(stx))?;
         Ok(Obj::boxed(0))
     }
 }
@@ -233,8 +233,10 @@ pub mod m_entries {
     use super::*;
     use lean_obj::Value;
 
-    fn state(r: &Obj) -> IoResult<lean_obj::monad::LeanRef<TacMap>> {
-        lean_obj::monad::LeanRef::<TacMap>::new(r.clone()).ok_or_else(|| {
+    type StateRef = lean_types::init::system::st::Ref<Obj, TacMap>;
+
+    fn state(r: &StateRef) -> IoResult<lean_obj::monad::LeanRef<TacMap>> {
+        lean_obj::monad::LeanRef::<TacMap>::new(r.obj().clone()).ok_or_else(|| {
             lean_calls::init::system::io_error::user_error(LString::new("not an ST.Ref"))
         })
     }
@@ -244,7 +246,7 @@ pub mod m_entries {
         ignore: HashSet<Name>,
         is_tac_kind: Obj,
         stx: Syntax,
-        r: &Obj,
+        r: &StateRef,
     ) -> IoResult<()> {
         let f = lean_obj::closure::Closure::from_obj(is_tac_kind);
         let is_tac = |k: &Name| f.apply1(k.clone().into_obj()).unbox().unwrap_or(0) != 0;
@@ -253,13 +255,13 @@ pub mod m_entries {
         Ok(())
     }
     /// `UnreachableTactic.eraseUsedTactics`.
-    pub fn erase_used_tactics(t: InfoTree, r: &Obj) -> IoResult<()> {
+    pub fn erase_used_tactics(t: InfoTree, r: &StateRef) -> IoResult<()> {
         let st = state(r)?;
         st.modify(|m| super::erase_used_tactics(&t, m));
         Ok(())
     }
     /// `UnreachableTactic.eraseUsedTacticsList`.
-    pub fn erase_used_tactics_list(trees: PersistentArray<InfoTree>, r: &Obj) -> IoResult<()> {
+    pub fn erase_used_tactics_list(trees: PersistentArray<InfoTree>, r: &StateRef) -> IoResult<()> {
         let st = state(r)?;
         st.modify(|m| super::erase_used_tactics_list(&trees, m));
         Ok(())
