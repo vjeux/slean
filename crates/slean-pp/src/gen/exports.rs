@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ee2cbcf4268bb6ac
+//! ports.txt fingerprint: a93fbb55e2c4e10d
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2110,6 +2110,14 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe" = crate::for_kind::entries::parenthesizer_for_kind_unsafe {
         fn l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_delaborator_topdownanalyze_pending;
+    port "Lean.PrettyPrinter.Delaborator.returnsPi" = crate::delab_analyze::returns_pi {
+        fn l_Lean_PrettyPrinter_Delaborator_returnsPi(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_returnsPi___boxed;
     }
 }
 

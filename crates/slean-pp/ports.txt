@@ -411,3 +411,4 @@ Lean.PrettyPrinter.Formatter.mkAntiquot.formatter = pp_hand::mk_antiquot_formatt
 Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer = pp_hand::mk_antiquot_parenthesizer
 Lean.PrettyPrinter.Formatter.interpretParserDescr = interp_descr::entries::formatter_interpret_parser_descr
 Lean.PrettyPrinter.Parenthesizer.interpretParserDescr = interp_descr::entries::parenthesizer_interpret_parser_descr
+# pending (runtime, pp-gen batch 3): Lean.PrettyPrinter.Delaborator.returnsPi = delab_analyze::returns_pi

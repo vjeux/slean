@@ -1307,3 +1307,20 @@ pub mod entries2 {
         super::top_down_analyze(m, e)
     }
 }
+
+/// `returnsPi motive` (`src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`): whether the
+/// motive's body under its lambdas is a function type.
+pub fn returns_pi(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
+    // `lambdaTelescope` = `lambdaTelescopeImp e true false true false none k`
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        motive,
+        true,
+        false,
+        true,
+        false,
+        None,
+        false,
+        |_, _, b| Ok(matches!(b.view(), ExprView::ForallE { .. })),
+    )
+}
