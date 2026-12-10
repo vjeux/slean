@@ -465,3 +465,6 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateMatches = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_matches
 # pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateState = server::file_worker::widget_requests::advance_tagged_text_highlight_state_update_state
 # pending (batch off until the landing gate): _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState = server::file_worker::widget_requests::advance_tagged_text_highlight_state
+# pending (batch off until the landing gate): Lean.Server.Watchdog.handleWorkspaceSymbol = server::watchdog::handle_workspace_symbol
+# pending (batch off until the landing gate): Lean.Server.Watchdog.handleDidChangeWatchedFiles = server::watchdog::handle_did_change_watched_files
+# pending (batch off until the landing gate): Lean.Server.Watchdog.startLoadingReferences = server::watchdog::start_loading_references
