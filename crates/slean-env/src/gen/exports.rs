@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 99cddc5cc1f9bb17
+//! ports.txt fingerprint: 232155678eaee7e2
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -634,9 +634,6 @@ lean_obj::export! {
         l_Lean_SimplePersistentEnvExtension_instInhabited___boxed(O, O, O) -> O; // Lean.SimplePersistentEnvExtension.instInhabited (boxed)
         l_Lean_SimplePersistentEnvExtension_instInhabited___redArg() -> O; // Lean.SimplePersistentEnvExtension.instInhabited._redArg def (Void) : Object
         l_Lean_SimplePersistentEnvExtension_instInhabited___redArg___boxed(O) -> O; // Lean.SimplePersistentEnvExtension.instInhabited._redArg (boxed)
-        l_Lean_SimplePersistentEnvExtension_replayOfFilter(O, O, O, O, O, O, O) -> O; // Lean.SimplePersistentEnvExtension.replayOfFilter def (Erased, Erased, Object, TObject, TObject, @& TObject, TObject) : Object
-        l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed(O, O, O, O, O, O, O) -> O; // Lean.SimplePersistentEnvExtension.replayOfFilter (boxed)
-        l_Lean_SimplePersistentEnvExtension_replayOfFilter___redArg(O, O, O, O) -> O; // Lean.SimplePersistentEnvExtension.replayOfFilter._redArg def (Object, TObject, TObject, TObject) : Object
         l_Lean_instInhabitedMapDeclarationExtension(O) -> O; // Lean.instInhabitedMapDeclarationExtension def (Erased) : Object
         l_Lean_instInhabitedMapDeclarationExtension___redArg() -> O; // Lean.instInhabitedMapDeclarationExtension._redArg def (Void) : Object
         l_Lean_instInhabitedMapDeclarationExtension___redArg___boxed(O) -> O; // Lean.instInhabitedMapDeclarationExtension._redArg (boxed)
@@ -700,6 +697,11 @@ lean_obj::export! {
         fn l_Lean_MapDeclarationExtension_contains(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::init::prelude::Name, x5: &lean_types::lean::environment::AsyncMode) -> bool;
         boxed l_Lean_MapDeclarationExtension_contains___boxed;
         red_arg l_Lean_MapDeclarationExtension_contains___redArg(x1, x2 borrowed, x3, x4, x5 borrowed) boxed l_Lean_MapDeclarationExtension_contains___redArg___boxed;
+    }
+    port "Lean.SimplePersistentEnvExtension.replayOfFilter" = crate::env_extension::replay_of_filter {
+        fn l_Lean_SimplePersistentEnvExtension_replayOfFilter(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_types::List<lean_obj::Obj>, x5: &lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_obj::Obj>;
+        boxed l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed;
+        red_arg l_Lean_SimplePersistentEnvExtension_replayOfFilter___redArg(x2, x3, x4, x6);
     }
 }
 
