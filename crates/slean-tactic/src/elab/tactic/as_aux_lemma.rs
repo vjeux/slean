@@ -31,6 +31,11 @@ fn meta<'m, 'a>(t: &'m mut TacticM<'a>) -> &'m mut MetaM<'a> {
 
 /// `elabAsAuxLemma`: `as_aux_lemma => s` runs `s` on the main goal, then assigns it an auxiliary
 /// theorem whose value is the proof `s` built.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.as_aux_lemma",
+    decl = "Lean.Elab.Tactic.elabAsAuxLemma",
+    lean_src = "Lean/Elab/Tactic/AsAuxLemma.lean:17"
+)]
 pub fn elab_as_aux_lemma(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_AS_AUX_LEMMA.get()) {
         return throw_error(
