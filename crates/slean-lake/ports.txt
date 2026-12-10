@@ -3256,3 +3256,18 @@ Lake.instMonadWorkspaceJobM = build::consts::job_monad::inst_monad_workspace_job
 # Lake.Config.Context (lake-config): running LakeT/LakeM.
 # pending (batch off until the landing gate): Lake.LakeT.run = config::context::lake_t_run
 # pending (batch off until the landing gate): Lake.LakeM.run = config::context::lake_m_run
+# Lake.Util.Cli (lake-config): the argument-list accessors.
+# pending (batch off until the landing gate): Lake.ArgList.mk = util::cli::arg_list_mk
+# pending (batch off until the landing gate): Lake.ArgsT.run = util::cli::args_t_run
+# pending (batch off until the landing gate): Lake.ArgsT.run' = util::cli::args_t_run_prime
+# pending (batch off until the landing gate): Lake.ArgsT.run'._redArg._lam_0 = util::cli::args_t_run_prime_lam_0
+# pending (batch off until the landing gate): Lake.getArgs = util::cli::get_args
+# pending (batch off until the landing gate): Lake.setArgs = util::cli::set_args
+# pending (batch off until the landing gate): Lake.takeArg? = util::cli::take_arg_q
+# pending (batch off until the landing gate): Lake.takeArg?._redArg._lam_0 = util::cli::take_arg_q_lam_0
+# pending (batch off until the landing gate): Lake.takeArgD = util::cli::take_arg_d
+# pending (batch off until the landing gate): Lake.takeArgD._redArg._lam_0 = util::cli::take_arg_d_lam_0
+# pending (batch off until the landing gate): Lake.takeArgs = util::cli::take_args
+# pending (batch off until the landing gate): Lake.takeArgs._redArg._lam_0 = util::cli::take_args_lam_0
+# pending (batch off until the landing gate): Lake.consArg = util::cli::cons_arg
+# pending (batch off until the landing gate): Lake.consArg._redArg._lam_0 = util::cli::cons_arg_lam_0
