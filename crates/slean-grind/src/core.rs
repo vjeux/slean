@@ -812,13 +812,9 @@ pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         _ => false,
     };
     let proof = if symm {
-        lean_calls::lean::meta::tactic::grind::types::EQ_CONGR_SYMM_PLACEHOLDER_PROOF
-            .get()
-            .clone()
+        crate::types_misc::eq_congr_symm_placeholder_proof()
     } else {
-        lean_calls::lean::meta::tactic::grind::types::CONGR_PLACEHOLDER_PROOF
-            .get()
-            .clone()
+        crate::types_misc::congr_placeholder_proof()
     };
     crate::goal_types::push_eq_heq(g, e.clone(), e2.clone(), proof)?;
     // `addCongrTable.swapCgrRepr`

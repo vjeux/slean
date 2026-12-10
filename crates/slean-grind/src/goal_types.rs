@@ -12,8 +12,7 @@ use lean_calls::lean::meta::sym::sym_m::{
     get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr,
 };
 use lean_calls::lean::meta::tactic::grind::types::{
-    CONGR_PLACEHOLDER_PROOF, EQ_CONGR_SYMM_PLACEHOLDER_PROOF, is_interpreted, mk_eq_proof,
-    mk_h_eq_proof as mk_heq_proof,
+    is_interpreted, mk_eq_proof, mk_h_eq_proof as mk_heq_proof,
 };
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
@@ -273,8 +272,8 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
             );
         }
         let eqv = |a: &Expr, b: &Expr| lean_glue::instances::lean_expr_eqv(a.obj(), b.obj());
-        if !eqv(&proof, CONGR_PLACEHOLDER_PROOF.get())
-            && !eqv(&proof, EQ_CONGR_SYMM_PLACEHOLDER_PROOF.get())
+        if !eqv(&proof, &crate::types_misc::congr_placeholder_proof())
+            && !eqv(&proof, &crate::types_misc::eq_congr_symm_placeholder_proof())
         {
             let expected = if is_heq {
                 mk_heq(meta(g), lhs.clone(), rhs.clone())?

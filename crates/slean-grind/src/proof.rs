@@ -19,8 +19,7 @@ use lean_calls::lean::meta::basic::{infer_type, mk_lambda_f_vars, whnf_d};
 use lean_calls::lean::meta::fun_info::{get_arity, get_fun_info};
 use lean_calls::lean::meta::infer_type::get_level;
 use lean_calls::lean::meta::tactic::grind::types::{
-    CONGR_PLACEHOLDER_PROOF, EQ_CONGR_SYMM_PLACEHOLDER_PROOF, get_root_e_node, goal_has_same_root,
-    has_same_type, mk_h_congr_with_arity, use_fun_cc,
+    get_root_e_node, goal_has_same_root, has_same_type, mk_h_congr_with_arity, use_fun_cc,
 };
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
@@ -553,9 +552,9 @@ fn realize_eq_proof(
     heq: bool,
 ) -> Res<Expr> {
     let eqv = |a: &Expr, b: &Expr| lean_glue::instances::lean_expr_eqv(a.obj(), b.obj());
-    if eqv(&h, CONGR_PLACEHOLDER_PROOF.get()) {
+    if eqv(&h, &crate::types_misc::congr_placeholder_proof()) {
         mk_congr_proof(g, lhs, rhs, heq)
-    } else if eqv(&h, EQ_CONGR_SYMM_PLACEHOLDER_PROOF.get()) {
+    } else if eqv(&h, &crate::types_misc::eq_congr_symm_placeholder_proof()) {
         let r = mk_eq_congr_symm_proof(g, lhs.clone(), rhs.clone())?;
         if heq {
             mk_h_eq_of_eq(meta(g), r)

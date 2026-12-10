@@ -23,11 +23,6 @@ use lean_types::{Boxed, Option as LOption, Prod};
 use slean_sym::expr_match::safe::{app_of, is_const_of, spine};
 use slean_sym::name;
 
-lean_obj::global! {
-    /// `getIntModuleVirtualParent`, the closed term its module's initializer builds.
-    pub static INT_MODULE_VIRTUAL_PARENT: Expr = "l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent";
-}
-
 name! {
     OF_NAT = "OfNat.ofNat",
     INST_OF_NAT_NAT = "instOfNatNat",
@@ -276,7 +271,7 @@ pub fn collect_dec_vars_run(x: Obj, dec_vars: TreeSet<FVarId>) -> TreeSet<FVarId
 pub fn is_int_module_virtual_parent(parent: &LOption<Expr>) -> bool {
     parent
         .get()
-        .is_some_and(|p| p == INT_MODULE_VIRTUAL_PARENT.get())
+        .is_some_and(|p| *p == get_int_module_virtual_parent())
 }
 
 /// `split cs getCoeff`: the elements with a zero coefficient, and the others with theirs.

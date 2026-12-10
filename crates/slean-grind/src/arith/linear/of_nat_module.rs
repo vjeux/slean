@@ -12,7 +12,6 @@ use lean_calls::lean::meta::app_builder::mk_eq_trans;
 use lean_calls::lean::meta::basic::is_def_eq_d;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::arith::util::GET_INT_MODULE_VIRTUAL_PARENT;
 use lean_calls::lean::meta::tactic::grind::types::{
     grind_get_generation, grind_internalize, mark_term, preprocess,
 };
@@ -297,7 +296,7 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
         m.inner_mut(),
         e2.clone(),
         generation,
-        LOption::some(GET_INT_MODULE_VIRTUAL_PARENT.get().clone()),
+        LOption::some(crate::arith::util::get_int_module_virtual_parent()),
     )?;
     set_term_nat_struct_id(m, e.clone())?;
     insert_term(m, e, Prod::new(e2.clone(), h.clone()));
