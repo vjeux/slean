@@ -250,9 +250,10 @@ pub mod entries {
         m: &mut TermM<'_>,
         ctor: Name,
         expected: lean_obj::Nat,
-        args: lean_obj::LArray<lean_types::init::prelude::TSyntax>,
+        args: &Obj,
     ) -> R<()> {
-        super::check_expected_number_of_arguments(m, &ctor, &expected, args.len())
+        let n = lean_obj::LArray::<Obj>::from_obj(args.clone()).len();
+        super::check_expected_number_of_arguments(m, &ctor, &expected, n)
     }
 }
 
