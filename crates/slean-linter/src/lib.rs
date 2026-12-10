@@ -20,6 +20,7 @@ pub mod init;
 pub mod internal_module;
 pub mod missing_docs;
 pub mod omit;
+pub mod unnecessary_seq_focus;
 pub mod unreachable_tactic;
 pub mod unused_simp_args;
 pub mod unused_variables;
