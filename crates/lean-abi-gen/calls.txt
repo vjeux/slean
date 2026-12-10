@@ -168,6 +168,7 @@ Lean.Meta.Tactic.Simp.LoopProtection
 Lean.Meta.TryThis
 Lean.Meta.LazyDiscrTree
 Lean.Meta.MkIffOfInductiveProp
+Lean.Meta.Tactic.Revert
 Lean.Meta.DiscrTree.Util
 Lean.Meta.SplitSparseCasesOn
 Lean.Meta.MethodSpecs
