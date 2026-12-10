@@ -528,3 +528,41 @@ pub fn entry_grind_step_get_tactic(step: Syntax) -> TSyntax {
 pub fn entry_ungroup(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
     ungroup(m, goal, &kp)
 }
+
+/// `Action.skip goal kna kp`: `kp goal`.
+pub fn entry_skip(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
+    call_k(m, &kp, goal)
+}
+
+/// `Action.done goal kna kp`: `.closed []` when the goal is inconsistent, else `kna goal`.
+pub fn entry_done(m: &mut GrindM<'_>, goal: Goal, kna: Obj, _kp: Obj) -> Res<ActionResult> {
+    if inconsistent(&goal) {
+        Ok(ActionResult::closed(List::nil()))
+    } else {
+        call_k(m, &kna, goal)
+    }
+}
+
+/// `Action.notApplicable goal kna kp` (`Types.lean`): `kna goal`.
+pub fn entry_not_applicable(
+    m: &mut GrindM<'_>,
+    goal: Goal,
+    kna: Obj,
+    _kp: Obj,
+) -> Res<ActionResult> {
+    call_k(m, &kna, goal)
+}
+
+/// `Action.skipIfNA x goal kna kp`: `x goal kp kp`.
+pub fn entry_skip_if_na(
+    m: &mut GrindM<'_>,
+    x: Obj,
+    goal: Goal,
+    _kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    let r = Closure::cast_ref(&x)
+        .call(m, vec![goal.into_obj(), kp.clone(), kp])
+        .map_err(Exception::from_obj)?;
+    Ok(ActionResult::from_obj(r))
+}
