@@ -541,3 +541,35 @@ pub(crate) fn command_throw_error<T>(
         lean_types::lean::message::MessageData::with_context(ctx, msg),
     ))
 }
+
+/// The default `Term.Context` (`{}`, as `TermElabM.run'` takes it): every field at its default
+/// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
+pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    TermContext::mk(
+        lean_types::Option::none(),
+        lean_types::List::nil(),
+        true,
+        true,
+        lean_types::Option::none(),
+        // `autoBoundImplicitForbidden := fun _ => false`
+        lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
+        TreeMap::<lean_types::init::prelude::Name, lean_types::init::prelude::Name>::empty()
+            .into_obj(),
+        TreeMap::<lean_types::init::prelude::Name, lean_types::lean::expr::Expr>::empty()
+            .into_obj(),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        lean_types::Option::none(),
+        true,
+        false,
+        true,
+        lean_obj::LArray::new(),
+    )
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 04a2f6bd6e3c6390
+//! ports.txt fingerprint: ea5ebe40fdc6a886
 
 lean_obj::export! {
     module lean_elab_computedfields = "Lean.Elab.ComputedFields";
@@ -875,6 +875,82 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::elab::structure::State, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___boxed;
         red_arg l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_runStructElabM___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_coinductive_pending;
+    port "Lean.Elab.Command.addFunctorPostfix" = crate::coinductive::add_functor_postfix {
+        fn l_Lean_Elab_Command_addFunctorPostfix(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Elab.Command.removeFunctorPostfix" = crate::coinductive::remove_functor_postfix {
+        fn l_Lean_Elab_Command_removeFunctorPostfix(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Elab.Command.removeFunctorPostfixInCtor" = crate::coinductive::remove_functor_postfix_in_ctor {
+        fn l_Lean_Elab_Command_removeFunctorPostfixInCtor(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.rewriteGoalUsingEq" = crate::coinductive::rewrite_goal_using_eq {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_rewriteGoalUsingEq(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_rewriteGoalUsingEq___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateEqLemmas" = crate::coinductive::generate_eq_lemmas {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateEqLemmas(x0: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateEqLemmas___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructor" = crate::coinductive::generate_coinductive_constructor {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructor(x0: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Nat, x3: lean_types::init::prelude::Name, x4: lean_types::lean::declaration::ConstructorVal, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructor___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructors" = crate::coinductive::generate_coinductive_constructors {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructors(x0: lean_obj::Nat, x1: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x2: lean_obj::LArray<lean_types::lean::elab::coinductive::CoinductiveElabData>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructors___boxed;
+    }
+    port "_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.mkCasesOnCoinductive" = crate::coinductive::mk_cases_on_coinductive {
+        fn l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_mkCasesOnCoinductive(x0: lean_obj::LArray<lean_types::lean::declaration::InductiveVal>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_mkCasesOnCoinductive___boxed;
+    }
+    port "Lean.Elab.Command.elabCoinductive" = crate::coinductive::elab_coinductive {
+        fn l_Lean_Elab_Command_elabCoinductive(x0: lean_obj::LArray<lean_types::lean::elab::coinductive::CoinductiveElabData>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Command_elabCoinductive___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_idbg_pending;
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.nameToJson" = crate::idbg::name_to_json {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_nameToJson(x0: lean_types::init::prelude::Name) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.nameFromJson?" = crate::idbg::name_from_json_q {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_nameFromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::init::prelude::Name>;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.binderInfoToJson" = crate::idbg::binder_info_to_json {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_binderInfoToJson(x0: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::data::json::basic::Json;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_binderInfoToJson___boxed;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.binderInfoFromJson?" = crate::idbg::binder_info_from_json_q {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_binderInfoFromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.literalToJson" = crate::idbg::literal_to_json {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_literalToJson(x0: lean_types::lean::expr::Literal) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.literalFromJson?" = crate::idbg::literal_from_json_q {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_literalFromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::expr::Literal>;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.levelToJson" = crate::idbg::level_to_json {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_levelToJson(x0: lean_types::lean::level::Level) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.levelFromJson?" = crate::idbg::level_from_json_q {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_levelFromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::level::Level>;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.exprToJson" = crate::idbg::expr_to_json {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_exprToJson(x0: lean_types::lean::expr::Expr) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.exprFromJson?" = crate::idbg::expr_from_json_q {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_exprFromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::expr::Expr>;
+    }
+    port "_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgPort" = crate::idbg::idbg_port {
+        fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgPort(x0: &lean_obj::LString) -> u16;
+        boxed l___private_Lean_Elab_Idbg_0__Lean_Idbg_idbgPort___boxed;
     }
 }
 
