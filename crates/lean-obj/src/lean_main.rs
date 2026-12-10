@@ -1,0 +1,112 @@
+//! The C `main` that Lean's compiler generates for a program's main module, for toolchain
+//! binaries whose `main` is Rust (`leanir`, `leanexport`, later `lean` and `lake`):
+//! [`run_lean_main`] does what the generated `main` does, line for line. It sets up the
+//! arguments, initializes the program's modules, marks the end of initialization, starts the
+//! task manager, and runs `main` on Lean's main thread with the argument list. Then it stops the
+//! task manager and turns the `IO UInt32` result into the exit code (an error is shown and gives
+//! 1).
+
+use crate::obj::{Obj, Value};
+use slean_rt::lean::lean_object;
+use std::ffi::{CString, c_char, c_int};
+use std::sync::OnceLock;
+
+unsafe extern "C-unwind" {
+    fn lean_setup_args(argc: c_int, argv: *mut *mut c_char) -> *mut *mut c_char;
+    fn lean_io_mark_end_initialization();
+    fn lean_init_task_manager();
+    fn lean_finalize_task_manager();
+    fn lean_run_main(
+        main: unsafe extern "C-unwind" fn(c_int, *mut *mut c_char) -> *mut lean_object,
+        argc: c_int,
+        argv: *mut *mut c_char,
+    ) -> *mut lean_object;
+    fn lean_io_result_show_error(r: *mut lean_object);
+    #[link_name = "lean_initialize"]
+    fn lean_initialize_c();
+    fn lean_initialize_minimal();
+}
+
+/// `lean_initialize()`: the runtime and the `Init`, `Std` and `Lean` packages, which the module
+/// initializer of a program's main module (`runtime_initialize_<Main>`) runs first. With
+/// `minimal`, `lean_initialize_minimal()`: of `Lean`, only the modules the runtime calls into, the
+/// rest left to the program's own imports (Lean's `leanir` gets it through `init_minimal_shim.c`).
+/// Initialization is idempotent, so whichever runs first decides.
+pub fn lean_initialize(minimal: bool) {
+    // SAFETY: run before the modules' initializers, as the generated initializer does.
+    unsafe {
+        if minimal {
+            lean_initialize_minimal()
+        } else {
+            lean_initialize_c()
+        }
+    }
+}
+
+/// The program's `main : List String → IO UInt32`, for [`run_main`] (one per process).
+static MAIN: OnceLock<fn(Obj) -> Result<Obj, Obj>> = OnceLock::new();
+
+/// The generated `_lean_main` wrapper: the arguments after the program name as a `List String`,
+/// then `main` on them, as an `IO` result.
+unsafe extern "C-unwind" fn run_main(argc: c_int, argv: *mut *mut c_char) -> *mut lean_object {
+    let mut args: Vec<String> = Vec::new();
+    for i in 1..usize::try_from(argc).unwrap_or(0) {
+        // SAFETY: `argv` holds `argc` NUL-terminated strings (`lean_run_main` passes ours on).
+        let s = unsafe { std::ffi::CStr::from_ptr(*argv.add(i)) };
+        args.push(s.to_string_lossy().into_owned());
+    }
+    let list = args.into_iter().rev().fold(Obj::boxed(0), |tail, a| {
+        Obj::new_ctor(1, [crate::LString::new(&a).into_obj(), tail], 0).finish()
+    });
+    let main = MAIN
+        .get()
+        .expect("run_lean_main sets the main function first");
+    crate::ffi::into_raw(crate::closure::est_out(main(list)))
+}
+
+/// `main` of a Lean program whose main module is Rust: `init` initializes the modules the program
+/// imports (`builtin` = 1, as the generated `main` passes) and returns their `IO` result; `main`
+/// gets the arguments (a `List String`) and returns the exit code (a boxed `UInt32`) or the
+/// `IO.Error`. Returns the process's exit code.
+pub fn run_lean_main(init: impl FnOnce(u8) -> Obj, main: fn(Obj) -> Result<Obj, Obj>) -> i32 {
+    use std::os::unix::ffi::OsStrExt;
+    let cargs: Vec<CString> = std::env::args_os()
+        .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+        .collect();
+    let mut argv: Vec<*mut c_char> = cargs.iter().map(|a| a.as_ptr().cast_mut()).collect();
+    argv.push(std::ptr::null_mut());
+    let argc = c_int::try_from(cargs.len()).expect("too many arguments");
+    // SAFETY: `argv` holds `argc` NUL-terminated strings and a null pointer, alive (`cargs`) for
+    // the whole run, as `main`'s arguments would be.
+    let argv = unsafe { lean_setup_args(argc, argv.as_mut_ptr()) };
+    let res = init(1);
+    // SAFETY: initialization has run, as the generated `main` marks its end next.
+    unsafe { lean_io_mark_end_initialization() };
+    let res = match crate::closure::decode_est_out(res) {
+        Ok(_) => {
+            let _ = MAIN.set(main);
+            // SAFETY: the runtime is initialized; `run_main` matches `lean_run_main`'s callback
+            // and `argv` is what `lean_setup_args` returned.
+            unsafe {
+                lean_init_task_manager();
+                crate::ffi::from_raw::<Obj>(lean_run_main(run_main, argc, argv))
+            }
+        }
+        Err(e) => crate::closure::est_out(Err(e)),
+    };
+    // SAFETY: the task manager was started (or never started, which finalizing allows).
+    unsafe { lean_finalize_task_manager() };
+    match crate::closure::decode_est_out(res) {
+        Ok(v) => v.unbox().map_or(0, |c| c as i32),
+        Err(e) => {
+            let r = crate::closure::est_out(Err(e));
+            let p = crate::ffi::into_raw(r);
+            // SAFETY: `p` is an owned `IO` error result: shown (borrowed), then released.
+            unsafe {
+                lean_io_result_show_error(p);
+                drop(crate::ffi::from_raw::<Obj>(p));
+            }
+            1
+        }
+    }
+}
