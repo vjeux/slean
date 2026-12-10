@@ -2197,7 +2197,7 @@ fn block_custom(type_name: &Obj, val: Obj, content: Vec<Blk>) -> Blk {
 /// A `Data.LeanTerm` of the highlighted syntax.
 fn lean_term_data(m: &mut DocM<'_>, trees: Trees, stx: Syntax) -> R<Obj> {
     use lean_types::lean::elab::doc_string::builtin::{LeanTerm, LeanTermApi};
-    let code = c::doc_highlight_syntax(m, trees, stx)?;
+    let code = highlight::highlight_syntax(m, trees, stx)?;
     Ok(LeanTerm::mk(code).into_obj())
 }
 
@@ -2872,11 +2872,11 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
         ty_text
     ));
     if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
-        let hl = c::doc_highlight_syntax(m, trees.clone(), lhs_stx)?;
-        let hr = c::doc_highlight_syntax(m, trees.clone(), rhs_stx)?;
+        let hl = highlight::highlight_syntax(m, trees.clone(), lhs_stx)?;
+        let hr = highlight::highlight_syntax(m, trees.clone(), rhs_stx)?;
         let mut code = doc_code_append(doc_code_append_str(hl, " = "), &hr);
         if let Some(ty_stx) = ty_stx_q {
-            let ht = c::doc_highlight_syntax(m, trees, ty_stx)?;
+            let ht = highlight::highlight_syntax(m, trees, ty_stx)?;
             code = doc_code_append(doc_code_append_str(code, " : "), &ht);
         }
         let inst = c::INST_TYPE_NAME_LEAN_TERM.get();
@@ -2959,6 +2959,7 @@ pub fn lean_flag_hint(
 
 pub mod contents;
 pub mod get_args;
+pub mod highlight;
 pub mod keywords;
 pub mod parsing;
 pub mod postponed;
@@ -3297,7 +3298,7 @@ pub fn lean(
     if show {
         if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
             let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(cmds));
-            let hl = LeanBlock::mk(c::doc_highlight_syntax(m, trees, null)?);
+            let hl = LeanBlock::mk(highlight::highlight_syntax(m, trees, null)?);
             let inst = c::INST_TYPE_NAME_LEAN_BLOCK.get();
             Ok(block_custom(
                 inst.data(),
