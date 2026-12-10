@@ -2961,3 +2961,347 @@ pub fn throw_or_nest<T>(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Excepti
 pub fn throw_or_nest_entry(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exception>) -> R<Obj> {
     throw_or_nest(m, msg, exns)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The `lean` code block (Lean/Elab/DocString/Builtin.lean): Lean commands elaborated as examples.
+
+mod lean_paps {
+    lean_obj::import! {
+        /// `fun w => EIO.toIO' ((act.run cctx).run cmdState)` (`lean.runCommand`'s action).
+        pub pap fn run_command_action(cmd_state: lean_obj::Obj, act: lean_obj::Obj, cctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_runCommand___lam__0___boxed" / 4;
+        /// `Command.elabCommand stx`, a `CommandElabM Unit` closure.
+        pub pap fn elab_command(stx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabCommand___boxed" / 4;
+    }
+}
+
+type CmdContext = lean_types::lean::elab::command::Context;
+type CmdState = lean_types::lean::elab::command::State;
+
+/// An `IO` result in `DocM`: an error becomes an error at the current reference.
+fn doc_lift_io<T>(m: &DocM<'_>, r: Result<T, lean_types::init::system::io_error::Error>) -> R<T> {
+    use lean_types::lean::exception::ExceptionApi;
+    match r {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            let r = ds::get_ref(m);
+            let s = lean_calls::init::system::io_error::to_string(e);
+            Err(Exception::error(r, msg::of_text_string(s)))
+        }
+    }
+}
+
+/// `lean.runCommand act stx cctx cmdState`: `act` run from `cmdState` with the standard streams
+/// captured (an exception is logged and leaves the state); any output is then logged as
+/// information at the command's first token.
+pub fn lean_run_command(
+    m: &mut DocM<'_>,
+    act: Obj,
+    stx: &Syntax,
+    cctx: CmdContext,
+    cmd_state: CmdState,
+) -> R<CmdState> {
+    use lean_types::init::prelude::ExceptView;
+    let action =
+        lean_paps::run_command_action(cmd_state.clone().into_obj(), act, cctx.clone().into_obj());
+    let r = doc_lift_io(
+        m,
+        c::doc_with_isolated_streams_run_command(action.into_obj(), true),
+    )?;
+    let output = r.fst().clone();
+    let cmd_state = match r.snd().view() {
+        ExceptView::Error { a0: e } => {
+            ds::log_error(m, lean_calls::lean::exception::to_message_data(e.clone()))?;
+            cmd_state
+        }
+        ExceptView::Ok { a0: p } => p.snd().clone(),
+        _ => unreachable!("an Except is an error or a value"),
+    };
+    if trim_ascii(output.as_str()).is_empty() {
+        return Ok(cmd_state);
+    }
+    let out_msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(output),
+    );
+    let tok = first_token_q(stx.clone());
+    let io = ds::io(m);
+    let (r, st) = lean_obj::monad::Layer::run(&cctx, cmd_state.clone(), io, |cm| {
+        use lean_obj::monad::MonadHandle as _;
+        let mut cm = cm.reborrow();
+        match tok.get() {
+            Some(tok) => c::cmd_log_info_at_run_command(&mut cm, tok, out_msg),
+            None => c::cmd_log_info_run_command(&mut cm, out_msg),
+        }
+    });
+    match r {
+        Err(_) => Ok(cmd_state),
+        Ok(_) => Ok(st),
+    }
+}
+
+/// `lean.runCommand`'s entry.
+pub fn lean_run_command_entry(
+    m: &mut DocM<'_>,
+    act: Obj,
+    stx: Syntax,
+    cctx: CmdContext,
+    cmd_state: CmdState,
+) -> R<CmdState> {
+    lean_run_command(m, act, &stx, cctx, cmd_state)
+}
+
+/// `lean name error warning show code`: the code block's commands elaborated in a fresh top-level
+/// scope, their environment kept for the rest of the docstring; their messages are expected
+/// errors or warnings (by the flags) or logged silently, and saved under `name`; with `show`, the
+/// block highlighted by the elaboration's info.
+pub fn lean(
+    m: &mut DocM<'_>,
+    name: LOption<TSyntax>,
+    error: bool,
+    warning: bool,
+    show: bool,
+    code: &TSyntax,
+) -> R<Blk> {
+    use lean_types::init::prelude::{PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SyntaxApi};
+    use lean_types::lean::data::position::FileMapApi;
+    use lean_types::lean::elab::command::scope::ScopeApi;
+    use lean_types::lean::elab::command::{ContextApi, StateApi};
+    use lean_types::lean::elab::doc_string::StateApi as _;
+    use lean_types::lean::elab::doc_string::builtin::{LeanBlock, LeanBlockApi};
+    use lean_types::lean::message::{BaseMessageApi, MessageSeverity};
+    use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi};
+    use lean_types::lean::parser::types::{
+        InputContextApi, ParserModuleContext, ParserModuleContextApi,
+    };
+    let env = ds::get_env(m);
+    let file_name = ds::get_file_name(m);
+    let (text, ictx, pos) = match lean_calls::init::prelude::syntax_get_pos_q(code.raw(), true)
+        .get()
+        .cloned()
+    {
+        Some(pos) => {
+            let text = ds::get_file_map(m);
+            let source = text.source().clone();
+            let src_end = PosRaw::mk(Nat::small(source.as_str().len()));
+            let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(code.raw(), true)
+                .get()
+                .cloned()
+                .unwrap_or_else(|| src_end.clone());
+            let end_pos = if end_pos.byte_idx() <= src_end.byte_idx() {
+                end_pos
+            } else {
+                src_end
+            };
+            let ictx = lean_calls::lean::parser::extension::mk_input_context(
+                source,
+                file_name.clone(),
+                true,
+                end_pos,
+            );
+            (text, ictx, pos)
+        }
+        None => {
+            let s = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
+            let end = PosRaw::mk(Nat::small(s.as_str().len()));
+            let ictx = lean_calls::lean::parser::extension::mk_input_context(
+                s,
+                file_name.clone(),
+                true,
+                end,
+            );
+            (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
+        }
+    };
+    let cctx = CmdContext::mk(
+        file_name,
+        text.clone(),
+        Nat::small(0),
+        PosRaw::mk(Nat::small(0)),
+        List::nil(),
+        LOption::none(),
+        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        Syntax::missing(),
+        LOption::none(),
+        LOption::none(),
+        false,
+    );
+    let scopes = ds::get_state(m).scopes().clone();
+    let ((cmds, cmd_state), trees) = with_highlighting_info_trees(m, |m| {
+        let max_rec_depth = {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            ds::core(m).ctx().to_cold().max_rec_depth().clone()
+        };
+        // `{ env, maxRecDepth, scopes }`: the other fields' defaults are `mkState`'s.
+        let mut cmd_state = lean_calls::lean::elab::command::mk_state(
+            env.clone(),
+            lean_calls::lean::message::EMPTY.get().clone(),
+            lean_calls::lean::data::options::EMPTY.get().clone(),
+        )
+        .with_scopes(scopes)
+        .with_max_rec_depth(max_rec_depth);
+        let mut pstate = ModuleParserState::mk(pos.clone(), false, false);
+        let mut cmds: Vec<Syntax> = Vec::new();
+        loop {
+            let scope = lean_calls::init::data::list::basic_aux::head_bang(
+                lean_calls::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+                cmd_state.scopes(),
+            );
+            let pmctx = ParserModuleContext::mk(
+                cmd_state.env().clone(),
+                scope.opts().clone(),
+                scope.curr_namespace().clone(),
+                scope.open_decls().clone(),
+            );
+            let r = lean_calls::lean::parser::module::parse_command(
+                ictx.clone(),
+                pmctx,
+                pstate,
+                cmd_state.messages().clone(),
+            );
+            let cmd = r.fst().clone();
+            pstate = r.snd().fst().clone();
+            cmds.push(cmd.clone());
+            cmd_state = cmd_state.with_messages(r.snd().snd().clone());
+            let act = lean_paps::elab_command(cmd.clone().into_obj());
+            cmd_state = lean_run_command(m, act.into_obj(), &cmd, cctx.clone(), cmd_state)?;
+            if lean_calls::lean::parser::module::is_terminal_command(cmd) {
+                break;
+            }
+        }
+        ds::set_env(m, cmd_state.env().clone());
+        let sc = cmd_state.scopes().clone();
+        ds::modify_state(m, |st| st.with_scopes(sc));
+        for t in lean_calls::lean::data::persistent_array::to_array(cmd_state.info_state().trees())
+            .iter()
+        {
+            ds::push_info_tree(m, t.clone());
+        }
+        Ok((cmds, cmd_state))
+    })?;
+    let mut output: Vec<Prod<lean_types::Boxed<u8>, LString>> = Vec::new();
+    for msg in lean_calls::lean::message::to_array(cmd_state.messages()).iter() {
+        let source = text.source();
+        let b = lean_calls::lean::data::position::of_position(&text, msg.pos().clone());
+        let e = match msg.end_pos().get() {
+            Some(p) => lean_calls::lean::data::position::of_position(&text, p.clone()),
+            None => lean_calls::init::data::string::basic::raw_next(source, &b),
+        };
+        let msg_str = lean_calls::init::data::string::basic::raw_extract(source, &b, &e);
+        let msg_stx =
+            lean_calls::init::meta::defs::mk_str_lit(msg_str, SourceInfo::synthetic(b, e, true));
+        if !msg.is_silent() {
+            if name.get().is_some() {
+                let s = lean_calls::lean::message::message_data_to_string(msg.data().clone());
+                output.push(Prod::new(
+                    lean_types::Boxed::<u8>::new(msg.severity() as u8),
+                    s,
+                ));
+            }
+            if msg.severity() == MessageSeverity::Error && !error {
+                let hint = lean_flag_hint(
+                    m,
+                    m!("The `+error` flag indicates that errors are expected:"),
+                    LArray::from_vec(vec![LString::new(" +error")]),
+                )?;
+                let hint = hint.get().cloned().unwrap_or_else(|| m!(""));
+                ds::log_error_at(
+                    m,
+                    msg_stx.raw(),
+                    m!(
+                        "Unexpected error:",
+                        lean_calls::lean::message::indent_d(msg.data().clone()),
+                        hint
+                    ),
+                )?;
+            }
+            if msg.severity() == MessageSeverity::Warning && !warning {
+                let hint = lean_flag_hint(
+                    m,
+                    m!("The `+warning` flag indicates that warnings are expected:"),
+                    LArray::from_vec(vec![LString::new(" +warning")]),
+                )?;
+                let hint = hint.get().cloned().unwrap_or_else(|| m!(""));
+                ds::log_error_at(
+                    m,
+                    msg_stx.raw(),
+                    m!(
+                        "Unexpected warning:",
+                        lean_calls::lean::message::indent_d(msg.data().clone()),
+                        hint
+                    ),
+                )?;
+            } else {
+                lean_calls::lean::elab::doc_string::doc_log_at(
+                    m,
+                    msg_stx.raw(),
+                    msg.data().clone(),
+                    0,
+                    true,
+                )?;
+            }
+        }
+        if let Some(x) = name.get() {
+            let key = lean_calls::init::meta::defs::get_id(x);
+            let out = LArray::from_vec(output.clone());
+            let f = lean_obj::closure::Closure::from_fn(1, move |args| {
+                let cmp = |a: &Obj, b: &Obj| {
+                    lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+                };
+                lean_containers::tree_map::raw::insert(
+                    &cmp,
+                    args[0].clone(),
+                    key.clone().into_obj(),
+                    out.clone().into_obj(),
+                )
+            });
+            let ext = c::LEAN_OUTPUT_EXT.get().clone();
+            let env = ds::get_env(m);
+            use lean_types::lean::environment::EnvExtensionApi as _;
+            let env = if ext.log_writes() {
+                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
+            } else {
+                env
+            };
+            let am = ext.async_mode().clone();
+            let env = lean_calls::lean::environment::modify_state_core(
+                ext,
+                env,
+                f.into_obj(),
+                &am,
+                Name::anonymous(),
+                true,
+            );
+            ds::set_env(m, env);
+        }
+    }
+    let block = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
+    if show {
+        if lean_containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
+            let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(cmds));
+            let hl = LeanBlock::mk(c::doc_highlight_syntax(m, trees, null)?);
+            let inst = c::INST_TYPE_NAME_LEAN_BLOCK.get();
+            Ok(block_custom(
+                inst.data(),
+                hl.into_obj(),
+                vec![Blk::code(block)],
+            ))
+        } else {
+            Ok(Blk::code(block))
+        }
+    } else {
+        Ok(block_empty())
+    }
+}
+
+/// `lean`'s entry (flags as `u8`).
+pub fn lean_entry(
+    m: &mut DocM<'_>,
+    name: LOption<TSyntax>,
+    error: u8,
+    warning: u8,
+    show: u8,
+    code: &TSyntax,
+) -> R<Blk> {
+    lean(m, name, error != 0, warning != 0, show != 0, code)
+}

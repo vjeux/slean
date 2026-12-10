@@ -624,12 +624,10 @@ lean_obj::export! {
         l_Lean_Doc_givenInstance_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.givenInstance.getArgs (boxed)
         l_Lean_Doc_given_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.given.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_given_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.given.getArgs (boxed)
-        l_Lean_Doc_lean(O, u8, u8, u8, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean def (TObject, UInt8, UInt8, UInt8, @& TObject, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_leanRole_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanRole.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_leanRole_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanRole.getArgs (boxed)
         l_Lean_Doc_leanTerm_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanTerm.getArgs def (@& TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_leanTerm_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.leanTerm.getArgs (boxed)
-        l_Lean_Doc_lean___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean (boxed)
         l_Lean_Doc_lean_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean.getArgs def (@& TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_lean_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lean.getArgs (boxed)
         l_Lean_Doc_lit_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.lit.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -865,6 +863,14 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest(x0: _ O, x1: lean_types::lean::message::MessageData, x2: lean_obj::LArray<lean_types::lean::exception::Exception>, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::DocM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest___boxed;
         red_arg l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void) boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_throwOrNest___redArg___boxed;
+    }
+    port "Lean.Doc.lean" = crate::elab::doc_string::builtin::lean_entry {
+        fn l_Lean_Doc_lean(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: u8, x2: u8, x3: u8, x4: &lean_types::init::prelude::TSyntax, x5: slot scalar u8, x6: slot cell, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_lean___boxed;
+    }
+    port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand" = crate::elab::doc_string::builtin::lean_run_command_entry {
+        fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_runCommand(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::elab::command::Context, x3: lean_types::lean::elab::command::State, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::elab::command::State via lean_types::monad::DocM<'_>;
+        boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_runCommand___boxed;
     }
 }
 
