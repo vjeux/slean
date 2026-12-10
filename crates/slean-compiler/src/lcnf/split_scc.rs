@@ -36,14 +36,13 @@ fn find_scc_calls(scc: &HashMap<Name, Decl>, decl: &Decl) -> LeanHashSet<Name> {
     calls
 }
 
-/// `Std.HashSet.toList`: `fold (fun acc k => k :: acc) []`.
+/// `Std.HashSet.toList` (`DHashMap.Raw.keys`): `foldRev (fun acc k _ => k :: acc) []`, the
+/// `fold` order itself.
 fn hash_set_to_list(s: &LeanHashSet<Name>) -> Vec<Name> {
-    let mut v = s.fold(Vec::new(), |mut v, k| {
+    s.fold(Vec::new(), |mut v, k| {
         v.push(k.clone());
         v
-    });
-    v.reverse();
-    v
+    })
 }
 
 /// `Lean.SCC.scc vertices successorsOf` (Tarjan's algorithm, in Lean's order).
