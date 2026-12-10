@@ -3,6 +3,7 @@
 //! same modules are in `slean-elab`'s `pre_definition`; the two are called through each other's
 //! compiled symbols.
 
+pub mod eqns;
 pub mod mk_inhabitant;
 pub mod structural;
 pub(crate) mod util;

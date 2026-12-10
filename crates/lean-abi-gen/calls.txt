@@ -482,6 +482,8 @@ Lean.Meta.ArgsPacker
 Lean.Elab.PreDefinition.Structural.Eqns
 Lean.Elab.PreDefinition.EqnsUtils
 Lean.Meta.Tactic.Replace
+Lean.Elab.PreDefinition.WF.PackMutual
+Lean.Elab.PreDefinition.Eqns
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
 Lean.Elab.PreDefinition.Basic

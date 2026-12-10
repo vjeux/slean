@@ -444,7 +444,7 @@ fn with_fun_types<R>(
 
 /// `FixedParamPerm.forallTelescope perm type k` (`FixedParams.lean`'s `forallTelescopeImpl`):
 /// `k` on the fixed parameters of `type`, in the order the permutation gives them.
-fn fixed_forall_telescope<R>(
+pub(crate) fn fixed_forall_telescope<R>(
     m: &mut MetaM<'_>,
     perm: &LArray<lean_types::Option<Nat>>,
     ty: Expr,

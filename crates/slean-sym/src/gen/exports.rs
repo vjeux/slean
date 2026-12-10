@@ -220,6 +220,44 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_predefinition_eqns = "Lean.Elab.PreDefinition.Eqns";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_Eqns, meta_initialize_Lean_Elab_PreDefinition_Eqns, initialize_Lean_Elab_PreDefinition_Eqns;
+    imports [
+        Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
+        Lean_Meta_Match_NamedPatterns: runtime_initialize_Lean_Meta_Match_NamedPatterns, initialize_Lean_Meta_Match_NamedPatterns;
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+        Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
+        Lean_Meta_Tactic_CasesOnStuckLHS: runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, initialize_Lean_Meta_Tactic_CasesOnStuckLHS;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Match_NamedPatterns, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS" = crate::elab::pre_definition::eqns::entry_unfold_lhs {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_unfoldLHS(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_unfoldLHS___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn" = crate::elab::pre_definition::eqns::entry_lhs_depends_on {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_lhsDependsOn(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_lhsDependsOn___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expand" = crate::elab::pre_definition::eqns::entry_expand {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_expand(x0: bool, x1: lean_types::lean::expr::Expr) -> lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_expand___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expandRHS?" = crate::elab::pre_definition::eqns::entry_expand_rhs_q {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_expandRHS_x3f(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_expandRHS_x3f___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses" = crate::elab::pre_definition::eqns::entry_remove_unused_eqn_hypotheses {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_removeUnusedEqnHypotheses(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_removeUnusedEqnHypotheses___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_elab_predefinition_mkinhabitant = "Lean.Elab.PreDefinition.MkInhabitant";
     initializers runtime_initialize_Lean_Elab_PreDefinition_MkInhabitant, meta_initialize_Lean_Elab_PreDefinition_MkInhabitant, initialize_Lean_Elab_PreDefinition_MkInhabitant;
     imports [
@@ -292,6 +330,44 @@ lean_obj::export! {
     port "Lean.Elab.Structural.mkBRecOnApp" = crate::elab::pre_definition::structural::b_rec_on::entry_mk_brec_on_app {
         fn l_Lean_Elab_Structural_mkBRecOnApp(x0: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x1: lean_obj::Nat, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Structural_mkBRecOnApp___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_predefinition_structural_eqns = "Lean.Elab.PreDefinition.Structural.Eqns";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_Structural_Eqns, meta_initialize_Lean_Elab_PreDefinition_Structural_Eqns, initialize_Lean_Elab_PreDefinition_Structural_Eqns;
+    imports [
+        Lean_Elab_PreDefinition_FixedParams: runtime_initialize_Lean_Elab_PreDefinition_FixedParams, initialize_Lean_Elab_PreDefinition_FixedParams;
+        Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
+        Lean_Meta_Tactic_CasesOnStuckLHS: runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, initialize_Lean_Meta_Tactic_CasesOnStuckLHS;
+        Lean_Meta_Tactic_Delta: runtime_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
+        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
+        Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Split] meta [];
+    forward [
+        l_Lean_Elab_Structural_registerEqnsInfo(O, O, O, O, O, O) -> O; // Lean.Elab.Structural.registerEqnsInfo def (Object, Object, TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Structural_registerEqnsInfo___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.registerEqnsInfo (boxed)
+        lean_get_structural_rec_arg_pos(O, O, O) -> O; // _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getStructuralRecArgPosImp? def (TObject, Object, TObject, Void) : Object
+    ];
+    aliases [];
+    globals [l_Lean_Elab_Structural_eqnInfoExt, l_Lean_Elab_Structural_instInhabitedEqnInfo, l_Lean_Elab_Structural_instInhabitedEqnInfo_default];
+    scalar_globals [];
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.findBRecOnLHS" = crate::elab::pre_definition::structural::eqns::entry_find_brec_on_lhs {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_findBRecOnLHS(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_findBRecOnLHS___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.deltaRHS?" = crate::elab::pre_definition::structural::eqns::entry_delta_rhs_q {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_deltaRHS_x3f(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_deltaRHS_x3f___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof" = crate::elab::pre_definition::structural::eqns::entry_mk_proof {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_mkProof(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_mkProof___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold" = crate::elab::pre_definition::structural::eqns::entry_go_unfold {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_mkProof_goUnfold(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_mkProof_goUnfold___boxed;
     }
 }
 
@@ -414,6 +490,41 @@ lean_obj::export! {
     port "Lean.Elab.WF.isNatLtWF" = crate::elab::pre_definition::wf::fix::entry_is_nat_lt_wf {
         fn l_Lean_Elab_WF_isNatLtWF(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_isNatLtWF___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_predefinition_wf_packmutual = "Lean.Elab.PreDefinition.WF.PackMutual";
+    initializers runtime_initialize_Lean_Elab_PreDefinition_WF_PackMutual, meta_initialize_Lean_Elab_PreDefinition_WF_PackMutual, initialize_Lean_Elab_PreDefinition_WF_PackMutual;
+    imports [
+        Lean_Meta_ArgsPacker: runtime_initialize_Lean_Meta_ArgsPacker, initialize_Lean_Meta_ArgsPacker;
+        Lean_Elab_PreDefinition_WF_Eqns: runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns, initialize_Lean_Elab_PreDefinition_WF_Eqns;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns] meta [];
+    forward [
+        l_Lean_Elab_WF_packCalls(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls def (Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_WF_packCalls___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.packCalls (boxed)
+        l_Lean_Elab_WF_withAppN(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_WF_withAppN___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.withAppN (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.WF.mutualName" = crate::elab::pre_definition::wf::pack_mutual::entry_mutual_name {
+        fn l_Lean_Elab_WF_mutualName(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: &lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Elab_WF_mutualName___boxed;
+    }
+    port "Lean.Elab.WF.packMutual" = crate::elab::pre_definition::wf::pack_mutual::entry_pack_mutual {
+        fn l_Lean_Elab_WF_packMutual(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::pre_definition::basic::PreDefinition via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_packMutual___boxed;
+    }
+    port "Lean.Elab.WF.varyingVarNames" = crate::elab::pre_definition::wf::pack_mutual::entry_varying_var_names {
+        fn l_Lean_Elab_WF_varyingVarNames(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_obj::Nat, x2: lean_types::lean::elab::pre_definition::basic::PreDefinition, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_varyingVarNames___boxed;
+    }
+    port "Lean.Elab.WF.preDefsFromUnaryNonRec" = crate::elab::pre_definition::wf::pack_mutual::entry_pre_defs_from_unary_non_rec {
+        fn l_Lean_Elab_WF_preDefsFromUnaryNonRec(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: lean_types::lean::meta::args_packer::basic::ArgsPacker, x2: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x3: lean_types::lean::elab::pre_definition::basic::PreDefinition, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_preDefsFromUnaryNonRec___boxed;
     }
 }
 
@@ -5110,5 +5221,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_basic, lean_elab_deriving_util, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_wf_fix, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical];
+    entry_points [lean_cadical_basic, lean_elab_deriving_util, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_packmutual, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_insts, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_simpm, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical];
 }

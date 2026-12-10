@@ -134,3 +134,51 @@ pub(crate) fn array_repr(reprs: Vec<Format>) -> Format {
         LString::new("]"),
     )
 }
+
+/// `withoutModifyingEnv x` in `MetaM` (`withEnv (← getEnv).unlockAsync x`): `x` on the unlocked
+/// environment, the saved one restored afterwards, also on error. MetaM's `setEnv` resets the
+/// `MetaM` cache too.
+pub(crate) fn without_modifying_env<R>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> Res<R>,
+) -> Res<R> {
+    use slean_core::rt::core_m::CoreOps;
+    let saved = m.inner().env();
+    let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
+    slean_meta::imports::meta_modify_env(m, |_| unlocked);
+    let r = x(m);
+    slean_meta::imports::meta_modify_env(m, |_| saved);
+    r
+}
+
+/// `mkFreshFVarId` in `CoreM` (`{ name := ← mkFreshId }`: the name generator's current name,
+/// the generator advanced).
+pub(crate) fn core_mk_fresh_fvar_id(
+    m: &mut lean_types::monad::CoreM<'_>,
+) -> lean_types::lean::expr::FVarId {
+    let mut out = None;
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let g = lean_types::init::meta_types::NameGenerator::from_obj(sm.take(2));
+            let idx = g.idx().clone();
+            out = Some(Name::num(g.name_prefix().clone(), idx.clone()));
+            let next = Nat::small(idx.to_small().expect("fresh name index") + 1);
+            sm.set(2, g.with_idx(next).into_obj());
+        }
+        lean_types::lean::core_m::State::from_obj(o)
+    });
+    lean_types::lean::expr::FVarId::mk(out.expect("set by the update"))
+}
+
+/// `s.fvarSet.contains fvarId` for a `CollectFVars.State` (its `fvarIds` hold the same set).
+pub(crate) fn fvar_state_contains(
+    s: &lean_types::lean::util::collect_f_vars::State,
+    id: &lean_types::lean::expr::FVarId,
+) -> bool {
+    use lean_types::lean::util::collect_f_vars::StateApi;
+    s.fvar_ids()
+        .iter()
+        .any(|x| lean_calls::init::prelude::name_beq(x.name(), id.name()))
+}
