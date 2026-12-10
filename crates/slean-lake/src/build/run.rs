@@ -1009,7 +1009,7 @@ pub fn finalize_build(
 /// `IO.CancelToken.new` when the configuration fails fast (`BuildConfig.failFast`, byte 3).
 fn cancel_token_for(cfg: &Obj) -> LOption<CancelToken> {
     if cfg.ctor().expect("a BuildConfig").u8(3) != 0 {
-        LOption::some(CancelToken::from_obj(st_mk_ref_c(Obj::boxed(0))))
+        LOption::some(lean_calls::init::system::cancel_token::new())
     } else {
         LOption::none()
     }

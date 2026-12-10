@@ -756,3 +756,10 @@ pub fn build_trace_compute(to_string: Obj, ch: Obj, lift: Obj, get_mtime: Obj, i
     let r = crate::build::trace_generics::build_trace_compute(to_string, ch, lift, get_mtime, info);
     lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
 }
+
+/// `Lake.BuildTrace.checkAgainstTime._redArg` (the `Bool` result as a byte).
+pub fn check_against_time(get_mtime: Obj, info: Obj, this: &Obj) -> u8 {
+    u8::from(crate::build::trace_generics::check_against_time(
+        get_mtime, info, this,
+    ))
+}
