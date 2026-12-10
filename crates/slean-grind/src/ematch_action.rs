@@ -127,8 +127,8 @@ fn mk_instantiate_tactic(
 ) -> Res<TSyntax> {
     let id = goal.mvar_id().clone();
     let ctx = grind_meta(m).with_mvar_context(&id, |mm| Ok(mm.ctx().clone()))?;
-    let mut m = m.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
-    let m = &mut m.reborrow();
+    let mut m2 = m.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
+    let m = &mut m2;
     let entries = crate::split_anchor::get_local_theorem_anchors(m, goal)?;
     let anchors: Vec<u64> = entries.iter().map(|e| e.anchor()).collect();
     let num_digits = Nat::small(crate::split_anchor::num_digits_for_anchors(&anchors));
@@ -143,7 +143,7 @@ fn mk_instantiate_tactic(
         }
         match origin.view() {
             OriginView::Decl { decl_name } => {
-                let env = grind_core(m).env().clone();
+                let env = slean_core::rt::core_m::CoreOps::env(grind_core(m)).clone();
                 if let Some(fn_name) = slean_meta::eqns::is_eqn_thm_q(&env, decl_name) {
                     if !found_fns.contains(&fn_name) {
                         found_fns.push(fn_name);
@@ -166,7 +166,9 @@ fn mk_instantiate_tactic(
                 {
                     let msg = slean_core::m!(
                         "anchor `#",
-                        crate::types_misc2::anchor_to_string(&num_digits, anchor),
+                        slean_core::rt::imports::string_to_message_data(
+                            crate::types_misc2::anchor_to_string(&num_digits, anchor)
+                        ),
                         "` is ambiguous, distinct local theorems have the same anchor",
                         slean_core::rt::message::indent_expr(&ty),
                         "\nall of them are instantiated by the generated `instantiate` tactic"
@@ -311,11 +313,11 @@ fn mask_to_thms(thms: &[EMatchTheorem], mask: &[bool]) -> Vec<EMatchTheorem> {
         .collect()
 }
 
-/// `ParamMinimizer.Status`.
+/// `ParamMinimizer.Status` (without a call budget the search never stops early, so it is never
+/// `.approx`).
 #[derive(PartialEq)]
 enum Status {
     Missing,
-    Approx,
     Precise,
 }
 
@@ -402,7 +404,6 @@ pub fn instantiate_prime(
     let (status, mask) = param_minimizer_search(m, init_mask, &mut test)?;
     let new_seq = match status {
         Status::Missing => mk_new_seq(m, &goal, &[], &seq, true)?,
-        Status::Approx => mk_new_seq(m, &goal, &mask_to_thms(&all_thms, &mask), &seq, true)?,
         Status::Precise => mk_new_seq(m, &goal, &mask_to_thms(&all_thms, &mask), &seq, false)?,
     };
     Ok(ActionResult::closed(new_seq))
@@ -431,4 +432,42 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
     let r = m.ref_();
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
+}
+
+/// `collect`'s C entry signature.
+pub fn entry_collect(e: Expr, map: &InstanceMap) -> LArray<EMatchTheorem> {
+    LArray::from_vec(collect(&e, map))
+}
+
+/// `maskToThms`'s C entry signature.
+pub fn entry_mask_to_thms(
+    thms: &LArray<EMatchTheorem>,
+    mask: &LArray<lean_types::Boxed<bool>>,
+) -> LArray<EMatchTheorem> {
+    let thms: Vec<EMatchTheorem> = thms.iter().cloned().collect();
+    let mask: Vec<bool> = mask.iter().map(|b| b.get()).collect();
+    LArray::from_vec(mask_to_thms(&thms, &mask))
+}
+
+/// `mkNewSeq`'s C entry signature.
+pub fn entry_mk_new_seq(
+    m: &mut GrindM<'_>,
+    goal: Goal,
+    thms: LArray<EMatchTheorem>,
+    seq: List<TSyntax>,
+    approx: bool,
+) -> Res<List<TSyntax>> {
+    let thms: Vec<EMatchTheorem> = thms.iter().cloned().collect();
+    mk_new_seq(m, &goal, &thms, &seq, approx)
+}
+
+/// `mkInstantiateTactic`'s C entry signature.
+pub fn entry_mk_instantiate_tactic(
+    m: &mut GrindM<'_>,
+    goal: Goal,
+    used_thms: LArray<EMatchTheorem>,
+    approx: bool,
+) -> Res<TSyntax> {
+    let thms: Vec<EMatchTheorem> = used_thms.iter().cloned().collect();
+    mk_instantiate_tactic(m, &goal, &thms, approx)
 }
