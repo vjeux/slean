@@ -34,6 +34,8 @@ Init.Data.Nat.Internal.Linear
 Init.Grind.Ring.CommSolver
 Init.Grind.AC
 Init.Grind.Config
+Init.ShareCommon
+Lean.Util.ShareCommon
 Init.Data.Rat.Basic
 Lean.Data.PersistentHashMap
 Lean.Meta.AppBuilder

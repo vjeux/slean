@@ -466,3 +466,16 @@ pub fn methods_ref_to_methods(
 ) -> lean_types::lean::meta::tactic::grind::types::Methods {
     lean_types::lean::meta::tactic::grind::types::Methods::from_obj(m.clone())
 }
+
+/// `emptySC` (private, `Types.lean`): `ShareCommon.State.mk _` over `ShareCommon.objectFactory`
+/// (`State.mk` is implemented by `mkStateImpl`), built once.
+pub fn empty_sc() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_calls::init::share_common::mk_state_impl(
+            lean_calls::lean::util::share_common::OBJECT_FACTORY
+                .get()
+                .clone(),
+        )
+    });
+    V.get().clone()
+}

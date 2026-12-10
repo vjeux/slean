@@ -1588,3 +1588,4 @@ _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection? = intro:
 # pending: Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommSemiringM = arith::comm_ring::instances::inst_monad_mk_var_non_comm_semiring_m
 # pending: Lean.Meta.Grind.Theorems.eraseDecl = theorems::erase_decl
 # pending: Lean.Meta.Grind.getProofWithFreshMVarLevels = theorems::get_proof_with_fresh_mvar_levels
+# pending: _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC = types_misc::empty_sc

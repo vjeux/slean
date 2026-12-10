@@ -20,6 +20,7 @@ pub mod recognizers;
 pub mod replace_expr;
 pub mod replace_level;
 pub mod safe_exponentiation;
+pub mod share_common;
 pub mod sorry;
 pub mod sort_exprs;
 pub mod trace;

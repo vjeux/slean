@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: af31bc4adf2de3fc
+//! ports.txt fingerprint: 3246fa1799d4bf03
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9452,6 +9452,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_getProofWithFreshMVarLevels___boxed;
         red_arg l_Lean_Meta_Grind_getProofWithFreshMVarLevels___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Grind_getProofWithFreshMVarLevels___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_types_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_emptySC = crate::types_misc::empty_sc;
 }
 
 lean_obj::export! {

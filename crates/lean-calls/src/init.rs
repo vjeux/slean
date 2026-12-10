@@ -7,6 +7,7 @@ pub mod meta;
 pub mod meta_types;
 pub mod omega;
 pub mod prelude;
+pub mod share_common;
 pub mod syntax;
 pub mod system;
 pub mod util;
