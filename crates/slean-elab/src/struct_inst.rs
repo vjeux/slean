@@ -456,12 +456,9 @@ pub fn get_parent_struct_type(
     m: &mut StructInstM<'_>,
     parent_struct_name: Name,
 ) -> Result<lean_types::Prod<Expr, LOption<Name>>> {
-    if let Some(res) = lean_calls::lean::elab::struct_inst::get_parent_struct_type_q(
-        m,
-        parent_struct_name.clone(),
-    )?
-    .get()
-    .cloned()
+    if let Some(res) = get_parent_struct_type_q(m, parent_struct_name.clone())?
+        .get()
+        .cloned()
     {
         return Ok(res);
     }
@@ -1870,16 +1867,120 @@ fn name_map_get_bang(map: &Obj, k: &Name) -> Expr {
 /// `reduceSelfProjs self e`: the subobject projections of `self` to parents whose fields are all
 /// defined replaced by constructor applications.
 pub fn reduce_self_projs(m: &mut StructInstM<'_>, self_: Expr, e: Expr) -> Result<Expr> {
-    use slean_meta::basic::MetaOps;
     let st = m.with_state(|s| SelfProjs {
         names: s.struct_name_set().clone(),
         field_map: s.field_map().clone(),
     });
-    let meta = m.inner_mut().inner_mut();
+    reduce_self_projs_in(m.inner_mut().inner_mut(), &st, &self_, e)
+}
+
+/// [`reduce_self_projs`] in `MetaM`, over the state's `structNameSet` and `fieldMap`.
+fn reduce_self_projs_in(
+    meta: &mut lean_types::monad::MetaM<'_>,
+    st: &SelfProjs,
+    self_: &Expr,
+    e: Expr,
+) -> Result<Expr> {
+    use slean_meta::basic::MetaOps;
     let e = meta.instantiate_mvars(e);
     let mut pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| {
-        reduce_self_projs_replace_parent_proj_in(m, &st, &self_, e)
+        reduce_self_projs_replace_parent_proj_in(m, st, self_, e)
     };
     let mut post = slean_meta::transform::meta_done;
     slean_meta::transform::transform(meta, &e, &mut pre, &mut post, false, true)
+}
+
+/// `getParentStructType? parentStructName`: the parent's type computed from the structure's
+/// through the projections to it (with the last one), unless it depends on the structure's own
+/// fields.
+pub fn get_parent_struct_type_q(
+    m: &mut StructInstM<'_>,
+    parent_struct_name: Name,
+) -> Result<LOption<lean_types::Prod<Expr, LOption<Name>>>> {
+    use lean_types::lean::elab::struct_inst::StructInstContextApi as _;
+    use slean_core::rt::CoreOps;
+    use slean_meta::basic::MetaOps;
+    let env = m.inner().inner().inner().env();
+    let struct_name = m.ctx().struct_name().clone();
+    let struct_type = m.ctx().struct_type().clone();
+    let st = m.with_state(|s| SelfProjs {
+        names: s.struct_name_set().clone(),
+        field_map: s.field_map().clone(),
+    });
+    let Some(path) = lean_calls::lean::structure::get_path_to_base_structure_q(
+        env,
+        &parent_struct_name,
+        struct_name,
+    )
+    .get()
+    .cloned() else {
+        return Ok(LOption::none());
+    };
+    let self_name = name_of(&["self"]);
+    m.inner_mut().inner_mut().with_local_decl(
+        self_name,
+        lean_types::lean::expr::BinderInfo::Default,
+        struct_type,
+        |meta, self_| {
+            let mut proj = self_.clone();
+            for proj_fn in path.iter() {
+                let ty = slean_meta::imports::infer_type(meta, proj.clone())?;
+                let ty = slean_meta::imports::whnf(meta, ty)?;
+                let f = lean_calls::lean::expr::get_app_fn(&ty);
+                let us = match f.view() {
+                    ExprView::Const { us, .. } => us.clone(),
+                    _ => {
+                        // `unreachable!` in the fold: the panic's message, then `default`
+                        // (`Expr`'s, the action's value).
+                        panic_unit(
+                            "getParentStructType?",
+                            1010,
+                            39,
+                            "unreachable code has been reached",
+                        );
+                        proj = {
+                            use lean_types::init::prelude::InhabitedApi as _;
+                            lean_calls::lean::expr::INST_INHABITED_EXPR
+                                .get()
+                                .default()
+                                .clone()
+                        };
+                        continue;
+                    }
+                };
+                let params = lean_calls::lean::expr::get_app_args(ty);
+                proj = lean_calls::lean::expr::mk_app(
+                    lean_calls::lean::expr::mk_app_n(
+                        lean_calls::lean::expr::mk_const(proj_fn.clone(), us),
+                        &params,
+                    ),
+                    proj,
+                );
+            }
+            let proj_ty = slean_meta::imports::infer_type(meta, proj)?;
+            let proj_ty = slean_meta::imports::whnf(meta, proj_ty)?;
+            let proj_ty = normalize_expr_in(meta, &st.names, proj_ty, true)?;
+            let proj_ty = reduce_self_projs_in(meta, &st, &self_, proj_ty)?;
+            let proj_ty = normalize_expr_in(meta, &st.names, proj_ty, true)?;
+            let self_fvar = lean_calls::lean::expr::fvar_id_bang(&self_);
+            if lean_calls::lean::expr::contains_f_var(&proj_ty, &self_fvar) {
+                let (n, s, t) = (parent_struct_name.clone(), self_.clone(), proj_ty.clone());
+                slean_core::rt::trace::trace(meta, ELAB_STRUCT_INST.get(), move || {
+                    slean_core::m!(
+                        "getParentStructType? `",
+                        lean_calls::lean::message::of_name(n),
+                        "`, failed, computed type depends on ",
+                        lean_calls::lean::message::of_expr(s),
+                        lean_calls::lean::message::indent_expr(t)
+                    )
+                })?;
+                return Ok(LOption::none());
+            }
+            let last = match path.iter().last() {
+                Some(n) => LOption::some(n.clone()),
+                None => LOption::none(),
+            };
+            Ok(LOption::some(lean_types::Prod::new(proj_ty, last)))
+        },
+    )
 }
