@@ -244,7 +244,7 @@ pub mod entries {
     use super::*;
 
     /// `indexLinter._lam_0` (the linter body under `withSetOptionIn`).
-    pub fn index_linter_lam_0(m: &mut CommandM<'_>, _stx: Obj) -> R<Obj> {
+    pub fn index_linter_lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> R<Obj> {
         super::index_linter(m).map(|()| Obj::boxed(0))
     }
     /// `stripBinderName`.
@@ -380,7 +380,7 @@ pub mod list_entries {
     use super::*;
 
     /// `listVariablesLinter._lam_0` (the linter body under `withSetOptionIn`).
-    pub fn list_variables_linter_lam_0(m: &mut CommandM<'_>, _stx: Obj) -> R<Obj> {
+    pub fn list_variables_linter_lam_0(m: &mut CommandM<'_>, _stx: &Obj) -> R<Obj> {
         super::list_variables_linter(m).map(|()| Obj::boxed(0))
     }
 }

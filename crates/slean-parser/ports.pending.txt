@@ -1,13 +1,1 @@
 # Ported declarations waiting for their batch's landing gate (spec 004 FR3).
-Lean.Parser.compileParserDescr = safe::extension::descr_entries::compile_parser_descr
-Lean.Parser.mkParserOfConstant = safe::extension::olean_entries::mk_parser_of_constant
-_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.OLeanEntry.toEntry = safe::extension::olean_entries::olean_entry_to_entry
-_private.Lean.Parser.Extension.0.Lean.Parser.ParserAttribute.add = safe::extension::attr_entries::parser_attribute_add
-Lean.Parser.declareBuiltinParser = safe::extension::declare_entries::declare_builtin_parser
-Lean.Parser.declareLeadingBuiltinParser = safe::extension::declare_entries::declare_leading_builtin_parser
-Lean.Parser.declareTrailingBuiltinParser = safe::extension::declare_entries::declare_trailing_builtin_parser
-Lean.Parser.Term.Doc.getRecommendedSpellingString = safe::term_doc::entries::get_recommended_spelling_string
-_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet = safe::term_doc::entries::bullet
-_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine = safe::term_doc::entries::indent_line
-Lean.Parser.Tactic.Doc.isTactic = safe::tactic_doc::entries::is_tactic
-Lean.Parser.Tactic.Doc.getTacticExtensionString = safe::tactic_doc::entries::get_tactic_extension_string

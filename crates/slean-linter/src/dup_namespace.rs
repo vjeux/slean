@@ -247,8 +247,11 @@ pub mod entries {
     use super::*;
 
     /// `dupNamespace._lam_0`: the `export` predicate of `Syntax.find?`.
-    pub fn lam_0(x: Syntax) -> bool {
-        lean_calls::init::prelude::is_of_kind(x, &name(&["Lean", "Parser", "Command", "export"]))
+    pub fn lam_0(x: Obj) -> u8 {
+        lean_calls::init::prelude::is_of_kind(
+            Syntax::from_obj(x),
+            &name(&["Lean", "Parser", "Command", "export"]),
+        ) as u8
     }
     /// `dupNamespace._lam_1` (the linter body under `withSetOptionIn`).
     pub fn lam_1(m: &mut CommandM<'_>, _f: Obj, stx: Obj) -> R<Obj> {

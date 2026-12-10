@@ -6,6 +6,49 @@
 //! ports.txt fingerprint: d497727d9756e983
 
 lean_obj::export! {
+    module lean_linter_basic = "Lean.Linter.Basic";
+    initializers runtime_initialize_Lean_Linter_Basic, meta_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
+    imports [
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.withSetOptionIn" = crate::basic::entries::with_set_option_in {
+        fn l_Lean_withSetOptionIn(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::Syntax, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_withSetOptionIn___boxed;
+        red_arg l_Lean_withSetOptionIn___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_withSetOptionIn___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_builtin = "Lean.Linter.Builtin";
+    initializers runtime_initialize_Lean_Linter_Builtin, meta_initialize_Lean_Linter_Builtin, initialize_Lean_Linter_Builtin;
+    imports [
+        Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Linter_suspiciousUnexpanderPatterns];
+    globals [l_Lean_Linter_linter_suspiciousUnexpanderPatterns];
+    scalar_globals [];
+    port "Lean.Linter.getLinterSuspiciousUnexpanderPatterns" = crate::builtin::entries::get_linter_suspicious_unexpander_patterns {
+        fn l_Lean_Linter_getLinterSuspiciousUnexpanderPatterns(x0: &lean_types::lean::linter::init::LinterOptions) -> bool;
+        boxed l_Lean_Linter_getLinterSuspiciousUnexpanderPatterns___boxed;
+    }
+    port "Lean.Linter.suspiciousUnexpanderPatterns._lam_0" = crate::builtin::entries::lam_0 {
+        fn l_Lean_Linter_suspiciousUnexpanderPatterns___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_suspiciousUnexpanderPatterns___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_linter_checkunivs = "Lean.Linter.CheckUnivs";
     initializers runtime_initialize_Lean_Linter_CheckUnivs, meta_initialize_Lean_Linter_CheckUnivs, initialize_Lean_Linter_CheckUnivs;
     imports [
@@ -171,6 +214,136 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_linter_envlinter_frontend = "Lean.Linter.EnvLinter.Frontend";
+    initializers runtime_initialize_Lean_Linter_EnvLinter_Frontend, meta_initialize_Lean_Linter_EnvLinter_Frontend, initialize_Lean_Linter_EnvLinter_Frontend;
+    imports [
+        Lean_Linter_EnvLinter_Basic: runtime_initialize_Lean_Linter_EnvLinter_Basic, initialize_Lean_Linter_EnvLinter_Basic;
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+        Lean_DeclarationRange: runtime_initialize_Lean_DeclarationRange, initialize_Lean_DeclarationRange;
+        Lean_Util_Path: runtime_initialize_Lean_Util_Path, initialize_Lean_Util_Path;
+        Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_EnvLinter_Basic, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_CoreM, runtime_initialize_Lean_Elab_Command] meta [];
+    forward [
+        l_Lean_Linter_EnvLinter_formatLinterResults(O, O, u8, O, O, u8, O, O) -> O; // Lean.Linter.EnvLinter.formatLinterResults def (Object, @& Object, UInt8, Object, TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_formatLinterResults___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Linter.EnvLinter.formatLinterResults (boxed)
+        l_Lean_Linter_EnvLinter_getEnvLinters(O, O, O) -> O; // Lean.Linter.EnvLinter.getEnvLinters def (@& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_getEnvLinters___boxed(O, O, O, O) -> O; // Lean.Linter.EnvLinter.getEnvLinters (boxed)
+        l_Lean_Linter_EnvLinter_groupedByFilename(O, u8, O, O) -> O; // Lean.Linter.EnvLinter.groupedByFilename def (@& Object, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_groupedByFilename___boxed(O, O, O, O, O) -> O; // Lean.Linter.EnvLinter.groupedByFilename (boxed)
+        l_Lean_Linter_EnvLinter_lintCore(O, O, O, O) -> O; // Lean.Linter.EnvLinter.lintCore def (@& Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_lintCore___boxed(O, O, O, O, O) -> O; // Lean.Linter.EnvLinter.lintCore (boxed)
+        l_Lean_Linter_EnvLinter_printWarning(O, O, u8, O, O, O) -> O; // Lean.Linter.EnvLinter.printWarning def (TObject, Object, UInt8, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_printWarning___boxed(O, O, O, O, O, O, O) -> O; // Lean.Linter.EnvLinter.printWarning (boxed)
+        l_Lean_Linter_EnvLinter_printWarnings(O, O, u8, O, O) -> O; // Lean.Linter.EnvLinter.printWarnings def (@& Object, Object, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_printWarnings___boxed(O, O, O, O, O, O) -> O; // Lean.Linter.EnvLinter.printWarnings (boxed)
+        l_Lean_Linter_EnvLinter_sortResults(O, O, O, O) -> O; // Lean.Linter.EnvLinter.sortResults def (Erased, @& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_sortResults___boxed(O, O, O, O, O) -> O; // Lean.Linter.EnvLinter.sortResults (boxed)
+        l_Lean_Linter_EnvLinter_sortResults___redArg(O, O, O) -> O; // Lean.Linter.EnvLinter.sortResults._redArg def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Linter_EnvLinter_sortResults___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.EnvLinter.sortResults._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Linter.EnvLinter.isLinterEnabledFor" = crate::env_linter_frontend::entries::is_linter_enabled_for {
+        fn l_Lean_Linter_EnvLinter_isLinterEnabledFor(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::linter::env_linter::basic::NamedEnvLinter, x2: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Linter_EnvLinter_isLinterEnabledFor___boxed;
+    }
+    port "Lean.Linter.EnvLinter.getDeclsInCurrModule" = crate::env_linter_frontend::entries::get_decls_in_curr_module {
+        fn l_Lean_Linter_EnvLinter_getDeclsInCurrModule(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_EnvLinter_getDeclsInCurrModule___boxed;
+        red_arg l_Lean_Linter_EnvLinter_getDeclsInCurrModule___redArg(x1 borrowed, void) boxed l_Lean_Linter_EnvLinter_getDeclsInCurrModule___redArg___boxed;
+    }
+    port "Lean.Linter.EnvLinter.getAllDecls" = crate::env_linter_frontend::entries::get_all_decls {
+        fn l_Lean_Linter_EnvLinter_getAllDecls(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_EnvLinter_getAllDecls___boxed;
+        red_arg l_Lean_Linter_EnvLinter_getAllDecls___redArg(x1 borrowed, void) boxed l_Lean_Linter_EnvLinter_getAllDecls___redArg___boxed;
+    }
+    port "Lean.Linter.EnvLinter.getDeclsInPackage" = crate::env_linter_frontend::entries::get_decls_in_package {
+        fn l_Lean_Linter_EnvLinter_getDeclsInPackage(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Linter_EnvLinter_getDeclsInPackage___boxed;
+        red_arg l_Lean_Linter_EnvLinter_getDeclsInPackage___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Linter_EnvLinter_getDeclsInPackage___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_extra_dupnamespace = "Lean.Linter.Extra.DupNamespace";
+    initializers runtime_initialize_Lean_Linter_Extra_DupNamespace, meta_initialize_Lean_Linter_Extra_DupNamespace, initialize_Lean_Linter_Extra_DupNamespace;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Basic] meta [];
+    forward [
+        l_Lean_Linter_Extra_DupNamespaceLinter_getAliasSyntax(O, O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax def (Erased, Object, Object, TObject) : TObject
+        l_Lean_Linter_Extra_DupNamespaceLinter_getAliasSyntax___redArg(O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax._redArg def (Object, Object, TObject) : TObject
+        l_Lean_Linter_Extra_DupNamespaceLinter_getNamesFrom(O, O, O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom def (Erased, Object, Object, TObject, TObject) : TObject
+        l_Lean_Linter_Extra_DupNamespaceLinter_getNamesFrom___redArg(O, O, O, O) -> O; // Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom._redArg def (Object, Object, TObject, TObject) : TObject
+    ];
+    aliases [l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace];
+    globals [l_Lean_Linter_Extra_linter_extra_dupNamespace, l_Lean_Linter_Extra_linter_extra_dupNamespace_consecutiveOnly];
+    scalar_globals [];
+    port "Lean.Linter.Extra.DupNamespaceLinter.dupNamespace._lam_0" = crate::dup_namespace::entries::lam_0 {
+        fn l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace___lam__0(x0: lean_obj::Obj) -> u8;
+        boxed l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace___lam__0___boxed;
+    }
+    port "Lean.Linter.Extra.DupNamespaceLinter.dupNamespace._lam_1" = crate::dup_namespace::entries::lam_1 {
+        fn l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_extra_unnecessaryseqfocus = "Lean.Linter.Extra.UnnecessarySeqFocus";
+    initializers runtime_initialize_Lean_Linter_Extra_UnnecessarySeqFocus, meta_initialize_Lean_Linter_Extra_UnnecessarySeqFocus, initialize_Lean_Linter_Extra_UnnecessarySeqFocus;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Basic] meta [];
+    forward [
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_getPath(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getPath def (Object, Object, @& TObject) : TObject
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_getPath___boxed(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getPath (boxed)
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics def (Erased, TObject, @& TObject, Void) : Tagged
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics___boxed(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics (boxed)
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics___redArg(O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics._redArg def (TObject, @& TObject, Void) : Tagged
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_getTactics___redArg___boxed(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.getTactics._redArg (boxed)
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics def (@& TObject, Erased, Object, @& TObject, Void) : Tagged
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList def (@& TObject, Erased, @& Object, @& TObject, Void) : Tagged
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList___boxed(O, O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList (boxed)
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList___redArg(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList._redArg def (@& TObject, @& Object, @& TObject, Void) : Tagged
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTacticsList___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList._redArg (boxed)
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics___boxed(O, O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics (boxed)
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics___redArg(O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics._redArg def (@& TObject, Object, @& TObject, Void) : Tagged
+        l_Lean_Linter_Extra_UnnecessarySeqFocus_markUsedTactics___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics._redArg (boxed)
+    ];
+    aliases [l_Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter];
+    globals [l_Lean_Linter_Extra_UnnecessarySeqFocus_multigoalKindsRef, l_Lean_Linter_Extra_linter_extra_unnecessarySeqFocus];
+    scalar_globals [];
+    port "Lean.Linter.Extra.UnnecessarySeqFocus.addBuiltinMultigoalKind" = crate::unnecessary_seq_focus::entries::add_builtin_multigoal_kind {
+        fn l_Lean_Linter_Extra_UnnecessarySeqFocus_addBuiltinMultigoalKind(x0: lean_types::init::prelude::Name, x1: void) -> eio ();
+        boxed l_Lean_Linter_Extra_UnnecessarySeqFocus_addBuiltinMultigoalKind___boxed;
+    }
+    port "Lean.Linter.Extra.UnnecessarySeqFocus.addBuiltinMultigoalKinds" = crate::unnecessary_seq_focus::entries::add_builtin_multigoal_kinds {
+        fn l_Lean_Linter_Extra_UnnecessarySeqFocus_addBuiltinMultigoalKinds(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: void) -> eio ();
+        boxed l_Lean_Linter_Extra_UnnecessarySeqFocus_addBuiltinMultigoalKinds___boxed;
+    }
+    port "Lean.Linter.Extra.UnnecessarySeqFocus.isMultigoalKind" = crate::unnecessary_seq_focus::entries::is_multigoal_kind {
+        fn l_Lean_Linter_Extra_UnnecessarySeqFocus_isMultigoalKind(x0: &lean_types::init::prelude::Name, x1: void) -> bool;
+        boxed l_Lean_Linter_Extra_UnnecessarySeqFocus_isMultigoalKind___boxed;
+    }
+    port "Lean.Linter.Extra.UnnecessarySeqFocus.isSeqFocus" = crate::unnecessary_seq_focus::entries::is_seq_focus {
+        fn l_Lean_Linter_Extra_UnnecessarySeqFocus_isSeqFocus(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Linter_Extra_UnnecessarySeqFocus_isSeqFocus___boxed;
+    }
+    port "Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter._lam_1" = crate::unnecessary_seq_focus::entries::lam_1 {
+        fn l_Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter___lam__1___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_linter_extra_unreachabletactic = "Lean.Linter.Extra.UnreachableTactic";
     initializers runtime_initialize_Lean_Linter_Extra_UnreachableTactic, meta_initialize_Lean_Linter_Extra_UnreachableTactic, initialize_Lean_Linter_Extra_UnreachableTactic;
     imports [
@@ -212,6 +385,57 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_linter_extra_unuseddecidableintype = "Lean.Linter.Extra.UnusedDecidableInType";
+    initializers runtime_initialize_Lean_Linter_Extra_UnusedDecidableInType, meta_initialize_Lean_Linter_Extra_UnusedDecidableInType, initialize_Lean_Linter_Extra_UnusedDecidableInType;
+    imports [
+        Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
+        Lean_Meta_ForEachExpr: runtime_initialize_Lean_Meta_ForEachExpr, initialize_Lean_Meta_ForEachExpr;
+        Lean_Meta_Sorry: runtime_initialize_Lean_Meta_Sorry, initialize_Lean_Meta_Sorry;
+        Lean_PrivateName: runtime_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
+        Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
+        Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Meta_ForEachExpr, runtime_initialize_Lean_Meta_Sorry, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Util] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter];
+    globals [l_Lean_Linter_Extra_linter_extra_unusedDecidableInType];
+    scalar_globals [];
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.isAppOrForallOfConstP" = crate::unused_decidable_in_type::entries::is_app_or_forall_of_const_p {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_isAppOrForallOfConstP(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_isAppOrForallOfConstP___boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.hasInstanceBinderOf" = crate::unused_decidable_in_type::entries::has_instance_binder_of {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_hasInstanceBinderOf(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_hasInstanceBinderOf___boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere.go" = crate::unused_decidable_in_type::entries::get_unused_forall_instance_binder_idxs_where_go {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_getUnusedForallInstanceBinderIdxsWhere_go(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: lean_obj::Nat, x3: lean_obj::LArray<lean_obj::Nat>) -> lean_obj::LArray<lean_obj::Nat>;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere" = crate::unused_decidable_in_type::entries::get_unused_forall_instance_binder_idxs_where {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Expr_getUnusedForallInstanceBinderIdxsWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> lean_obj::LArray<lean_obj::Nat>;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findTheoremConstVal?" = crate::unused_decidable_in_type::entries::find_theorem_const_val_q {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findTheoremConstVal_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantVal>;
+        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findTheoremConstVal_x3f___boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.getTheorems" = crate::unused_decidable_in_type::entries::get_theorems {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_getTheorems(x0: lean_types::lean::elab::info_tree::types::InfoTree, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::List<lean_types::lean::declaration::ConstantVal>;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant" = crate::unused_decidable_in_type::entries::is_decidable_variant {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_isDecidableVariant(x0: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_isDecidableVariant___boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.unusedInstancesMsg" = crate::unused_decidable_in_type::entries::unused_instances_msg {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_unusedInstancesMsg(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::linter::extra::unused_decidable_in_type::Parameter>) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0" = crate::unused_decidable_in_type::entries::lam_0 {
+        fn l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_linter_globalattributein = "Lean.Linter.GlobalAttributeIn";
     initializers runtime_initialize_Lean_Linter_GlobalAttributeIn, meta_initialize_Lean_Linter_GlobalAttributeIn, initialize_Lean_Linter_GlobalAttributeIn;
     imports [
@@ -244,10 +468,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_MonadEnv, runtime_initialize_Lean_EnvExtension, runtime_initialize_Init_Data_Function] meta [];
     forward [
         l_Lean_Linter_LinterOptions_get(O, O, O, O, O) -> O; // Lean.Linter.LinterOptions.get def (Erased, Object, @& Object, @& TObject, @& TObject) : TObject
-        l_Lean_Linter_LinterOptions_getSet(O, O, O) -> O; // Lean.Linter.LinterOptions.getSet def (Erased, @& Object, @& Object) : Object
-        l_Lean_Linter_LinterOptions_getSet___boxed(O, O, O) -> O; // Lean.Linter.LinterOptions.getSet (boxed)
-        l_Lean_Linter_LinterOptions_getSet___redArg(O, O) -> O; // Lean.Linter.LinterOptions.getSet._redArg def (@& Object, @& Object) : TObject
-        l_Lean_Linter_LinterOptions_getSet___redArg___boxed(O, O) -> O; // Lean.Linter.LinterOptions.getSet._redArg (boxed)
         l_Lean_Linter_LinterOptions_get___boxed(O, O, O, O, O) -> O; // Lean.Linter.LinterOptions.get (boxed)
         l_Lean_Linter_LinterOptions_get___redArg(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get._redArg def (Object, @& Object, @& TObject, @& TObject) : TObject
         l_Lean_Linter_LinterOptions_get___redArg___boxed(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get._redArg (boxed)
@@ -255,25 +475,18 @@ lean_obj::export! {
         l_Lean_Linter_LinterOptions_get_x3f___boxed(O, O, O, O) -> O; // Lean.Linter.LinterOptions.get? (boxed)
         l_Lean_Linter_LinterOptions_get_x3f___redArg(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg def (Object, @& Object, @& TObject) : TObject
         l_Lean_Linter_LinterOptions_get_x3f___redArg___boxed(O, O, O) -> O; // Lean.Linter.LinterOptions.get?._redArg (boxed)
-        l_Lean_Linter_addBuiltinLinterSet(O, O) -> O; // Lean.Linter.addBuiltinLinterSet def (TObject, TObject, Void) : Object
-        l_Lean_Linter_addBuiltinLinterSet___boxed(O, O, O) -> O; // Lean.Linter.addBuiltinLinterSet (boxed)
-        l_Lean_Linter_addEnvLinterOption(O) -> O; // Lean.Linter.addEnvLinterOption def (Object, Void) : Object
-        l_Lean_Linter_addEnvLinterOption___boxed(O, O) -> O; // Lean.Linter.addEnvLinterOption (boxed)
         l_Lean_Linter_getEnvLinterSnapshotEntry_x3f(O, O, O) -> O; // Lean.Linter.getEnvLinterSnapshotEntry? def (Object, TObject, @& TObject) : TObject
         l_Lean_Linter_getEnvLinterSnapshotEntry_x3f___boxed(O, O, O) -> O; // Lean.Linter.getEnvLinterSnapshotEntry? (boxed)
         l_Lean_Linter_getLinterOptions(O, O, O, O) -> O; // Lean.Linter.getLinterOptions def (Erased, Object, Object, Object) : TObject
         l_Lean_Linter_getLinterOptions___redArg(O, O, O) -> O; // Lean.Linter.getLinterOptions._redArg def (Object, Object, Object) : TObject
-        l_Lean_Linter_insertLinterSetEntry(O, O, O) -> O; // Lean.Linter.insertLinterSetEntry def (TObject, TObject, TObject) : TObject
         l_Lean_Linter_logLint(O, O, O, O, O, O, O, O) -> O; // Lean.Linter.logLint def (Erased, Object, Object, TObject, Object, Object, TObject, Object) : TObject
         l_Lean_Linter_logLintIf(O, O, O, O, O, O, O, O, O) -> O; // Lean.Linter.logLintIf def (Erased, Object, Object, TObject, Object, Object, Object, TObject, Object) : TObject
         l_Lean_Linter_logLintIf___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Linter.logLintIf._redArg def (Object, Object, TObject, Object, Object, Object, TObject, Object) : TObject
         l_Lean_Linter_logLint___redArg(O, O, O, O, O, O, O) -> O; // Lean.Linter.logLint._redArg def (Object, Object, TObject, Object, Object, TObject, Object) : TObject
-        l_Lean_MessageData_isLinterMessage(O) -> u8; // Lean.MessageData.isLinterMessage def (Object) : UInt8
-        l_Lean_MessageData_isLinterMessage___boxed(O) -> O; // Lean.MessageData.isLinterMessage (boxed)
         l_Lean_Options_toLinterOptions(O, O, O, O) -> O; // Lean.Options.toLinterOptions def (Erased, Object, Object, Object) : TObject
         l_Lean_Options_toLinterOptions___redArg(O, O, O) -> O; // Lean.Options.toLinterOptions._redArg def (Object, Object, Object) : TObject
     ];
-    aliases [l_Lean_Linter_instInhabitedLinterSetsState, l_Lean_Linter_instInhabitedLinterSetsState_default, l_Lean_Linter_linterMessageTag];
+    aliases [l_Lean_Linter_instInhabitedLinterSetsState, l_Lean_Linter_instInhabitedLinterSetsState_default];
     globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_instEmptyCollectionLinterSets, l_Lean_Linter_instInhabitedLinterSets, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra, l_Lean_Linter_instEmptyCollectionLinterSets___aux__1, l_Lean_Linter_instInhabitedLinterSets___aux__1];
     scalar_globals [];
     port "Lean.Linter.getLinterAll" = crate::entries::get_linter_all {
@@ -287,6 +500,27 @@ lean_obj::export! {
     port "Lean.Linter.isLinterEnabledByOptions" = crate::entries::is_linter_enabled_by_options {
         fn l_Lean_Linter_isLinterEnabledByOptions(x0: &lean_types::init::prelude::Name, x1: &lean_types::lean::linter::init::LinterOptions) -> bool;
         boxed l_Lean_Linter_isLinterEnabledByOptions___boxed;
+    }
+    port "Lean.Linter.insertLinterSetEntry" = crate::init::set_entries::insert_linter_set_entry {
+        fn l_Lean_Linter_insertLinterSetEntry(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj;
+    }
+    port "Lean.Linter.addBuiltinLinterSet" = crate::init::set_entries::add_builtin_linter_set {
+        fn l_Lean_Linter_addBuiltinLinterSet(x0: lean_types::init::prelude::Name, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x2: void) -> eio ();
+        boxed l_Lean_Linter_addBuiltinLinterSet___boxed;
+    }
+    port "Lean.Linter.LinterOptions.getSet" = crate::init::set_entries::get_set {
+        fn l_Lean_Linter_LinterOptions_getSet(x0: _ O, x1: &lean_types::lean::linter::init::LinterOptions, x2: &lean_types::lean::data::options::Option<lean_obj::Obj>) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lean_Linter_LinterOptions_getSet___boxed;
+        red_arg l_Lean_Linter_LinterOptions_getSet___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Linter_LinterOptions_getSet___redArg___boxed;
+    }
+    port "Lean.Linter.addEnvLinterOption" = crate::init::tag_entries::add_env_linter_option {
+        fn l_Lean_Linter_addEnvLinterOption(x0: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>, x1: void) -> eio ();
+        boxed l_Lean_Linter_addEnvLinterOption___boxed;
+    }
+    global l_Lean_Linter_linterMessageTag = crate::init::tag_entries::linter_message_tag;
+    port "Lean.MessageData.isLinterMessage" = crate::init::tag_entries::is_linter_message {
+        fn l_Lean_MessageData_isLinterMessage(x0: lean_types::lean::message::MessageData) -> bool;
+        boxed l_Lean_MessageData_isLinterMessage___boxed;
     }
 }
 
@@ -319,6 +553,38 @@ lean_obj::export! {
     port "Lean.Linter.InternalModule.internalModuleLinter._lam_0" = crate::internal_module::entries::lam_0 {
         fn l_Lean_Linter_InternalModule_internalModuleLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_list = "Lean.Linter.List";
+    initializers runtime_initialize_Lean_Linter_List, meta_initialize_Lean_Linter_List, initialize_Lean_Linter_List;
+    imports [
+        Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
+        Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Init] meta [];
+    forward [
+        l_Lean_Linter_List_binders(O, O) -> O; // Lean.Linter.List.binders def (Object, Object, Void) : Object
+        l_Lean_Linter_List_binders___boxed(O, O, O) -> O; // Lean.Linter.List.binders (boxed)
+        l_Lean_Linter_List_bitVecWidths(O) -> O; // Lean.Linter.List.bitVecWidths def (Object) : TObject
+        l_Lean_Linter_List_numericalIndices(O) -> O; // Lean.Linter.List.numericalIndices def (Object) : TObject
+        l_Lean_Linter_List_numericalWidths(O) -> O; // Lean.Linter.List.numericalWidths def (Object) : TObject
+    ];
+    aliases [l_Lean_Linter_List_allowedArrayNames, l_Lean_Linter_List_allowedBitVecWidths, l_Lean_Linter_List_allowedIndices, l_Lean_Linter_List_allowedListNames, l_Lean_Linter_List_allowedVectorNames, l_Lean_Linter_List_allowedWidths, l_Lean_Linter_List_indexLinter, l_Lean_Linter_List_listVariablesLinter];
+    globals [l_Lean_Linter_List_linter_indexVariables, l_Lean_Linter_List_linter_listVariables];
+    scalar_globals [];
+    port "Lean.Linter.List.indexLinter._lam_0" = crate::list::entries::index_linter_lam_0 {
+        fn l_Lean_Linter_List_indexLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_List_indexLinter___lam__0___boxed;
+    }
+    port "Lean.Linter.List.stripBinderName" = crate::list::entries::strip_binder_name {
+        fn l_Lean_Linter_List_stripBinderName(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Lean.Linter.List.listVariablesLinter._lam_0" = crate::list::list_entries::list_variables_linter_lam_0 {
+        fn l_Lean_Linter_List_listVariablesLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_List_listVariablesLinter___lam__0___boxed;
     }
 }
 
@@ -504,6 +770,59 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_linter_persistentlintlog = "Lean.Linter.PersistentLintLog";
+    initializers runtime_initialize_Lean_Linter_PersistentLintLog, meta_initialize_Lean_Linter_PersistentLintLog, initialize_Lean_Linter_PersistentLintLog;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_Message: runtime_initialize_Lean_Message, initialize_Lean_Message;
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+        Lean_Linter_CodeQuality_Basic: runtime_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
+        Lean_Elab_DeclarationRange: runtime_initialize_Lean_Elab_DeclarationRange, initialize_Lean_Elab_DeclarationRange;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Message, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Linter_CodeQuality_Basic, runtime_initialize_Lean_Elab_DeclarationRange] meta [];
+    forward [
+        l_Lean_Linter_logCodeQualityEntry(O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntry def (Erased, @& Object, Object, Object) : TObject
+        l_Lean_Linter_logCodeQualityEntryIf(O, O, O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntryIf def (Erased, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Linter_logCodeQualityEntryIf___redArg(O, O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntryIf._redArg def (Object, Object, Object, Object, Object) : TObject
+        l_Lean_Linter_logCodeQualityEntry___boxed(O, O, O, O) -> O; // Lean.Linter.logCodeQualityEntry (boxed)
+        l_Lean_Linter_logCodeQualityEntry___redArg(O, O) -> O; // Lean.Linter.logCodeQualityEntry._redArg def (Object, Object) : TObject
+        l_Lean_Linter_recordLints(O, O, O) -> O; // Lean.Linter.recordLints def (@& Object, Object, @& Object, Void) : Object
+        l_Lean_Linter_recordLints___boxed(O, O, O, O) -> O; // Lean.Linter.recordLints (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Linter_codeQualityLogExt, l_Lean_Linter_instMonadFileMapReaderTFileMapBaseIO, l_Lean_Linter_lintLogExt];
+    scalar_globals [];
+    port "Lean.Linter.getAllLints" = crate::persistent_lint_log::entries::get_all_lints {
+        fn l_Lean_Linter_getAllLints(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::LintEntry>>>;
+        boxed l_Lean_Linter_getAllLints___boxed;
+    }
+    port "Lean.Linter.getAllCodeQualityEntries" = crate::persistent_lint_log::entries::get_all_code_quality_entries {
+        fn l_Lean_Linter_getAllCodeQualityEntries(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>;
+        boxed l_Lean_Linter_getAllCodeQualityEntries___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_unusedsimpargs = "Lean.Linter.UnusedSimpArgs";
+    initializers runtime_initialize_Lean_Linter_UnusedSimpArgs, meta_initialize_Lean_Linter_UnusedSimpArgs, initialize_Lean_Linter_UnusedSimpArgs;
+    imports [
+        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
+        Lean_Elab_Tactic_Simp: runtime_initialize_Lean_Elab_Tactic_Simp, initialize_Lean_Elab_Tactic_Simp;
+        Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Simp, runtime_initialize_Lean_Linter_Util] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Linter_unusedSimpArgs];
+    globals [];
+    scalar_globals [];
+    port "Lean.Linter.unusedSimpArgs._lam_0" = crate::unused_simp_args::entries::lam_0 {
+        fn l_Lean_Linter_unusedSimpArgs___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Linter_unusedSimpArgs___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_linter_unusedvariables = "Lean.Linter.UnusedVariables";
     initializers runtime_initialize_Lean_Linter_UnusedVariables, meta_initialize_Lean_Linter_UnusedVariables, initialize_Lean_Linter_UnusedVariables;
     imports [
@@ -606,5 +925,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_linter_checkunivs, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_extra_unreachabletactic, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_missingdocs, lean_linter_omit, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }

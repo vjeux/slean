@@ -119,11 +119,11 @@ pub mod set_entries {
 
     /// `insertLinterSetEntry`.
     pub fn insert_linter_set_entry(
-        map: LinterSets,
+        map: lean_obj::Obj,
         set_name: Name,
         options: NameSet,
-    ) -> LinterSets {
-        super::insert_linter_set_entry(map, &set_name, &options)
+    ) -> lean_obj::Obj {
+        super::insert_linter_set_entry(LinterSets::from_obj(map), &set_name, &options).into_obj()
     }
     /// `addBuiltinLinterSet`.
     pub fn add_builtin_linter_set(

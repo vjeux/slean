@@ -472,10 +472,10 @@ pub mod attribute_entries {
 
     /// `CombinatorAttribute.getDeclFor?`.
     pub fn get_decl_for_q(
-        attr: &Obj,
+        attr: &lean_types::lean::parser_compiler::attribute::CombinatorAttribute,
         env: lean_types::lean::environment::LeanEnvironment,
         parser_decl: &Name,
     ) -> lean_types::Option<Name> {
-        super::get_decl_for(attr, env, parser_decl)
+        super::get_decl_for(attr.as_obj(), env, parser_decl)
     }
 }

@@ -1941,9 +1941,9 @@ pub mod descr_entries {
     pub fn compile_parser_descr(
         categories: ParserCategories,
         d: lean_types::init::prelude::ParserDescr,
-        ctx: &Obj,
+        ctx: &lean_types::lean::environment::Context,
     ) -> IoResult<Parser> {
-        super::compile_parser_descr(&categories, &d, ctx)
+        super::compile_parser_descr(&categories, &d, ctx.as_obj())
     }
 }
 
@@ -2002,19 +2002,19 @@ pub mod olean_entries {
     pub fn mk_parser_of_constant(
         categories: ParserCategories,
         const_name: Name,
-        ctx: &Obj,
+        ctx: &lean_types::lean::environment::Context,
     ) -> IoResult<Prod<lean_types::Boxed<bool>, Parser>> {
         use lean_types::BoxedApi as _;
-        let (leading, p) = super::mk_parser_of_constant(&categories, const_name, ctx)?;
+        let (leading, p) = super::mk_parser_of_constant(&categories, const_name, ctx.as_obj())?;
         Ok(Prod::new(lean_types::Boxed::new(leading), p))
     }
     /// `ParserExtension.OLeanEntry.toEntry` (private).
     pub fn olean_entry_to_entry(
         s: State,
         e: lean_types::lean::parser::extension::OLeanEntry,
-        ctx: &Obj,
+        ctx: &lean_types::lean::environment::Context,
     ) -> IoResult<Entry> {
-        super::olean_entry_to_entry(&s, &e, ctx)
+        super::olean_entry_to_entry(&s, &e, ctx.as_obj())
     }
 }
 
@@ -2137,7 +2137,7 @@ pub mod attr_entries {
     /// `ParserAttribute.add` (private).
     pub fn parser_attribute_add(
         m: &mut lean_types::monad::CoreM<'_>,
-        _attr_name: Name,
+        _attr_name: &Name,
         cat_name: Name,
         decl_name: Name,
         stx: lean_types::init::prelude::Syntax,
