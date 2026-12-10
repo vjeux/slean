@@ -745,7 +745,9 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.MacroRules", "grind-elab"),
     ("Lean.Elab.Mixfix", "grind-elab"),
     ("Lean.Elab.Notation", "grind-elab"),
-    ("Lean.Elab.ConfigEval", "runtime"),
+    // 14:12 (runtime): ConfigEval to tactic-meta but Basic (DeriveEval* are docstring's above).
+    ("Lean.Elab.ConfigEval.Basic", "runtime"),
+    ("Lean.Elab.ConfigEval", "tactic-meta"),
     // The coordinator's 11:07 split (Dec 10): PreDefinition is kernel perf's.
     ("Lean.Elab.PreDefinition", "elab-decl"),
     // Moved Dec 9 20:15 (the coordinator, Dec 10): completion, code actions and widgets to
