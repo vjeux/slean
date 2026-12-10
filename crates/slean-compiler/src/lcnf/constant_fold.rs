@@ -1723,3 +1723,24 @@ fn name_to_string(n: &Name) -> Option<String> {
 pub fn get_folders_entry(m: &mut lean_types::monad::CoreM<'_>) -> Result<Obj, Exception> {
     get_folders(m)
 }
+
+lean_obj::import! {
+    pap fn uint_get_lit(match_lit: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg___lam__0___boxed" / 7;
+    pap fn uint_mk_lit(lit_value_ctor: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg___lam__1___boxed" / 8;
+}
+
+/// `mkUIntInstance matchLit litValueCtor : Literal α` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean):
+/// `getLit` reads a literal let value through `matchLit`, `mkLit` builds one with
+/// `litValueCtor`; both native closures of their lambdas (Lean's), as the UInt `Literal`
+/// instances built at startup keep them.
+pub fn mk_uint_instance(match_lit: Obj, lit_value_ctor: Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::simp::constant_fold::{Literal, LiteralApi as _};
+    Literal::<Obj>::mk(
+        uint_get_lit(match_lit).into_obj(),
+        uint_mk_lit(lit_value_ctor).into_obj(),
+    )
+    .into_obj()
+}
