@@ -2,24 +2,8 @@
 //! (`ctorElim`, `<ctor>.elim`), `ofNat`, and the derived `DecidableEq` and `Ord` instances
 //! (`Lake/Build/Job/Basic.lean`, `Lake/Build/Common.lean`, `Lake/Build/Key.lean`).
 
-use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-
-/// An enumeration's `ctorElim` / `<ctor>.elim` (reduced): the continuation itself.
-pub fn enum_elim(k: &Obj) -> Obj {
-    k.clone()
-}
-
-/// An enumeration's `ctorElim motive ctorIdx t h k`: the continuation.
-pub fn enum_ctor_elim(_idx: &Nat, _t: u8, k: &Obj) -> Obj {
-    k.clone()
-}
-
-/// An enumeration's `<ctor>.elim motive t h k`: the continuation.
-pub fn enum_ctor_case_elim(_t: u8, k: &Obj) -> Obj {
-    k.clone()
-}
 
 /// `ofNat n` of an enumeration of `count` constructors: `n` itself, the last for larger `n`.
 fn of_nat(n: &Nat, count: u8) -> u8 {
@@ -52,45 +36,6 @@ pub fn job_action_ord(x: u8, y: u8) -> u8 {
     }
 }
 
-/// `Lake.SavedTrace.ctorElim t k` (reduced): `k` applied to an `ok` trace's data (tag 2), else
-/// `k` itself.
-pub fn saved_trace_elim(t: Obj, k: Obj) -> Obj {
-    match t.ctor().filter(|c| c.tag() == 2) {
-        Some(c) => Closure::cast_ref(&k).apply1(c.field(0).clone()),
-        None => k,
-    }
-}
-
-/// `Lake.SavedTrace.ctorElim motive ctorIdx t h k`.
-pub fn saved_trace_ctor_elim(_idx: &Nat, t: Obj, k: Obj) -> Obj {
-    saved_trace_elim(t, k)
-}
-
-/// `Lake.SavedTrace.<ctor>.elim motive t h k`.
-pub fn saved_trace_case_elim(t: Obj, k: Obj) -> Obj {
-    saved_trace_elim(t, k)
-}
-
-/// `Lake.BuildKey.ctorElim t k` (reduced): `k` applied to the constructor's fields (one for
-/// `module` and `package`, two for the others).
-pub fn build_key_elim(t: Obj, k: Obj) -> Obj {
-    let c = t.ctor().expect("a BuildKey");
-    match c.tag() {
-        2..=4 => Closure::cast_ref(&k).apply2(c.field(0).clone(), c.field(1).clone()),
-        _ => Closure::cast_ref(&k).apply1(c.field(0).clone()),
-    }
-}
-
-/// `Lake.BuildKey.ctorElim motive ctorIdx t h k`.
-pub fn build_key_ctor_elim(_idx: &Nat, t: Obj, k: Obj) -> Obj {
-    build_key_elim(t, k)
-}
-
-/// `Lake.BuildKey.<ctor>.elim motive t h k`.
-pub fn build_key_case_elim(t: Obj, k: Obj) -> Obj {
-    build_key_elim(t, k)
-}
-
 fn name_eq(a: &Obj, b: &Obj) -> bool {
     lean_calls::init::prelude::name_beq(Name::cast_ref(a), Name::cast_ref(b))
 }
@@ -107,26 +52,6 @@ pub fn build_key_dec_eq(x: &Obj, y: &Obj) -> bool {
         2 | 3 => name_eq(a.field(0), b.field(0)) && name_eq(a.field(1), b.field(1)),
         _ => build_key_dec_eq(a.field(0), b.field(0)) && name_eq(a.field(1), b.field(1)),
     }
-}
-
-/// `Lake.BuildInfo.ctorElim t k` (reduced): `k` applied to a target's package and name (tag 0)
-/// or a facet's target, kind, data and facet name.
-pub fn build_info_elim(t: Obj, k: Obj) -> Obj {
-    let c = t.ctor().expect("a BuildInfo");
-    let f: Vec<Obj> = (0..if c.tag() == 0 { 2 } else { 4 })
-        .map(|i| c.field(i).clone())
-        .collect();
-    Closure::cast_ref(&k).apply(f)
-}
-
-/// `Lake.BuildInfo.ctorElim motive ctorIdx t h k`.
-pub fn build_info_ctor_elim(_idx: &Nat, t: Obj, k: Obj) -> Obj {
-    build_info_elim(t, k)
-}
-
-/// `Lake.BuildInfo.<ctor>.elim motive t h k`.
-pub fn build_info_case_elim(t: Obj, k: Obj) -> Obj {
-    build_info_elim(t, k)
 }
 
 /// `Lake.Package.key self`: `BuildKey.package self.keyName`.

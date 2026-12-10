@@ -1,0 +1,124 @@
+//! The constants of `Lake/Build/Job/Basic.lean` (spec 002 FR16): `JobAction`'s order instances,
+//! `Job`'s `Functor` and `Pure`, and the default `JobState`.
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
+
+use crate::build::{job_basic, job_monad, trace};
+
+lean_obj::import! {
+    /// `JobAction`'s derived `Ord`.
+    pap fn job_action_ord_pap() -> Closure = "l_Lake_instOrdJobAction_ord___boxed" / 2;
+    /// `compare` on `JobAction` (`Ordering`: lt 0, eq 1, gt 2).
+    fn job_action_ord(a: u8, b: u8) -> u8 = "l_Lake_instOrdJobAction_ord";
+    /// `JobAction`'s derived `Repr`.
+    pap fn job_action_repr_pap() -> Closure = "l_Lake_instReprJobAction_repr___boxed" / 2;
+}
+
+/// `Lake.JobAction.instMax` (`maxOfLe`): the first when it is greater, else the second.
+pub fn job_action_inst_max() -> Obj {
+    job_action_max_lam_0_pap().into_obj()
+}
+
+/// `Lake.JobAction.instMin` (`minOfLe`): the second when the first is greater, else the first.
+pub fn job_action_inst_min() -> Obj {
+    job_action_min_lam_0_pap().into_obj()
+}
+
+/// `Lake.JobAction.instLT` (`ltOfOrd`): erased.
+pub fn job_action_inst_lt() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lake.JobAction.instLE` (`leOfOrd`): erased.
+pub fn job_action_inst_le() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lake.instOrdJobAction`.
+pub fn inst_ord_job_action() -> Obj {
+    job_action_ord_pap().into_obj()
+}
+
+/// `Lake.instReprJobAction`.
+pub fn inst_repr_job_action() -> Obj {
+    job_action_repr_pap().into_obj()
+}
+
+/// `Lake.Job.instFunctor`: `map := Job.map` (anonymous kind, default priority, asynchronous) and
+/// `mapConst a := map (Function.const _ a)`.
+pub fn job_inst_functor() -> Obj {
+    let map = functor_map_lam_1_pap().into_obj();
+    let map_const = functor_map_const_lam_0_pap(map.clone()).into_obj();
+    Obj::new_ctor(0, [map, map_const], 0).finish()
+}
+
+/// `Lake.Job.instPure`: `⟨Job.pure⟩` (empty log, empty caption).
+pub fn job_inst_pure() -> Obj {
+    pure_lam_0_pap().into_obj()
+}
+
+static JOB_STATE_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
+    job_basic::job_state(
+        LArray::<Obj>::new().into_obj(),
+        trace::build_trace_nil(LString::new("<nil>")),
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    )
+});
+
+/// `Lake.instInhabitedJobState.default`: an empty log, the nil trace, no build time.
+pub fn inst_inhabited_job_state_default() -> Obj {
+    JOB_STATE_DEFAULT.get().clone()
+}
+
+/// `Lake.instInhabitedJobState`: `⟨default⟩`, the same state.
+pub fn inst_inhabited_job_state() -> Obj {
+    JOB_STATE_DEFAULT.get().clone()
+}
+
+// ----- The instances' lambdas, ported and exported (see `trace`'s note).
+
+/// `Lake.JobAction.instMax._lam_0` (`maxOfLe`).
+pub fn job_action_max_lam_0(a: u8, b: u8) -> u8 {
+    if job_action_ord(a, b) == 2 { a } else { b }
+}
+
+/// `Lake.JobAction.instMin._lam_0` (`minOfLe`).
+pub fn job_action_min_lam_0(a: u8, b: u8) -> u8 {
+    if job_action_ord(a, b) == 2 { b } else { a }
+}
+
+/// `Lake.Job.instFunctor._lam_1`: `map := Job.map` (anonymous kind, default priority,
+/// asynchronous).
+pub fn functor_map_lam_1(f: Obj, this: Obj) -> Obj {
+    job_monad::job_map(Obj::boxed(0), f, this, Nat::from_u64(0), false)
+}
+
+/// `Lake.Job.instFunctor._lam_0`: `mapConst a := map (Function.const _ a)`, over `map`.
+pub fn functor_map_const_lam_0(map: Obj, a: Obj, x: Obj) -> Obj {
+    let k = function_const_pap(Obj::boxed(0), Obj::boxed(0), a).into_obj();
+    Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), k, x])
+}
+
+/// `Lake.Job.instPure._lam_0`: `Job.pure a` (empty log, empty caption).
+pub fn pure_lam_0(a: Obj) -> Obj {
+    job_monad::job_pure(
+        Obj::boxed(0),
+        a,
+        LArray::<Obj>::new().into_obj(),
+        LString::new(""),
+    )
+}
+
+lean_obj::import! {
+    pap fn job_action_max_lam_0_pap() -> Closure = "l_Lake_JobAction_instMax___lam__0___boxed" / 2;
+    pap fn job_action_min_lam_0_pap() -> Closure = "l_Lake_JobAction_instMin___lam__0___boxed" / 2;
+    pap fn functor_map_lam_1_pap() -> Closure = "l_Lake_Job_instFunctor___lam__1" / 4;
+    pap fn functor_map_const_lam_0_pap(map: Obj) -> Closure = "l_Lake_Job_instFunctor___lam__0" / 5;
+    pap fn pure_lam_0_pap() -> Closure = "l_Lake_Job_instPure___lam__0" / 2;
+    /// `Function.const`.
+    pap fn function_const_pap(a: Obj, b: Obj, x: Obj) -> Closure = "l_Function_const___boxed" / 4;
+}
