@@ -127,9 +127,15 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
         let success = approx_def_eq(m, |m| calls::is_def_eq_guarded(m, lhs.clone(), rhs.clone()))?;
         if !success {
             let config = approx_def_eq(m, |m| calls::meta_config(m));
-            let (l2, r2) = (lhs.clone(), rhs.clone());
-            let lazy = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-                let r: MetaResult<MessageData> = calls::with_meta_config(m, &config, |m| {
+            let caps = vec![
+                config.into_obj(),
+                lhs.clone().into_obj(),
+                rhs.clone().into_obj(),
+            ];
+            let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, |m, caps, _| {
+                let config = lean_types::lean::meta::basic::Config::cast_ref(&caps[0]);
+                let (l2, r2) = (Expr::cast_ref(&caps[1]), Expr::cast_ref(&caps[2]));
+                let r: MetaResult<MessageData> = calls::with_meta_config(m, config, |m| {
                     let pair = lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
                         m,
                         l2.clone(),

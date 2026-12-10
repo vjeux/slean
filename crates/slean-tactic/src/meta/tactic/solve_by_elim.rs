@@ -93,9 +93,10 @@ fn with_proc_obj(cfg: SolveByElimConfig, p: Obj) -> SolveByElimConfig {
 /// `cfg.accept test`: goals passing `test` are returned as subgoals.
 pub fn accept(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
     let old = bt(&cfg).discharge().clone();
-    let d = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+    let d = Closure::from_monadic_fn_with::<MetaFamily>(vec![test, old], 1, |m, caps, mut args| {
+        let (test, old) = (&caps[0], &caps[1]);
         let g = args.pop().expect("one argument");
-        let passes = call_meta(m, &test, vec![g.clone()]).map_err(|e| e.into_obj())?;
+        let passes = call_meta(m, test, vec![g.clone()]).map_err(|e| e.into_obj())?;
         if passes.unbox() == Some(1) {
             Ok(lean_types::Option::<List<MVarId>>::none().into_obj())
         } else {
@@ -108,29 +109,31 @@ pub fn accept(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
 /// `cfg.mainGoalProc proc`: `proc` on the main goal, falling back to the old `proc`.
 pub fn main_goal_proc(cfg: SolveByElimConfig, proc_: Obj) -> SolveByElimConfig {
     let old = bt(&cfg).proc().clone();
-    let p = Closure::from_monadic_fn::<MetaFamily>(2, move |m, mut args| {
-        let goals = List::<MVarId>::from_obj(args.pop().expect("two arguments"));
-        let orig = args.pop().expect("two arguments");
-        let gv: Vec<MVarId> = goals.iter().cloned().collect();
-        let Some((g, gs)) = gv.split_first() else {
-            return Closure::from_obj(old.clone())
-                .call(m, vec![orig, List::<MVarId>::nil().into_obj()]);
-        };
-        let gs = list(gs.to_vec());
-        let r = lean_obj::except::try_catch(
-            m,
-            |m| {
-                let new = call_meta(m, &proc_, vec![g.clone().into_obj()])?;
-                Ok(Some(append(&List::from_obj(new), &gs)))
-            },
-            |_, _| Ok(None),
-        )
-        .map_err(|e: Exception| e.into_obj())?;
-        match r {
-            Some(l) => Ok(some_list(l)),
-            None => Closure::from_obj(old.clone()).call(m, vec![orig, goals.into_obj()]),
-        }
-    });
+    let p =
+        Closure::from_monadic_fn_with::<MetaFamily>(vec![proc_, old], 2, |m, caps, mut args| {
+            let (proc_, old) = (&caps[0], &caps[1]);
+            let goals = List::<MVarId>::from_obj(args.pop().expect("two arguments"));
+            let orig = args.pop().expect("two arguments");
+            let gv: Vec<MVarId> = goals.iter().cloned().collect();
+            let Some((g, gs)) = gv.split_first() else {
+                return Closure::from_obj(old.clone())
+                    .call(m, vec![orig, List::<MVarId>::nil().into_obj()]);
+            };
+            let gs = list(gs.to_vec());
+            let r = lean_obj::except::try_catch(
+                m,
+                |m| {
+                    let new = call_meta(m, &proc_, vec![g.clone().into_obj()])?;
+                    Ok(Some(append(&List::from_obj(new), &gs)))
+                },
+                |_, _| Ok(None),
+            )
+            .map_err(|e: Exception| e.into_obj())?;
+            match r {
+                Some(l) => Ok(some_list(l)),
+                None => Closure::from_obj(old.clone()).call(m, vec![orig, goals.into_obj()]),
+            }
+        });
     with_proc_obj(cfg, p.into_obj())
 }
 
@@ -166,19 +169,24 @@ pub fn synth_instance(cfg: SolveByElimConfig) -> SolveByElimConfig {
 /// `cfg.withDischarge discharge`: `discharge`, falling back to the old one.
 pub fn with_discharge(cfg: SolveByElimConfig, discharge: Obj) -> SolveByElimConfig {
     let old = bt(&cfg).discharge().clone();
-    let d = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
-        let g = args.pop().expect("one argument");
-        let r = lean_obj::except::try_catch(
-            m,
-            |m| call_meta(m, &discharge, vec![g.clone()]).map(Some),
-            |_, _| Ok(None),
-        )
-        .map_err(|e: Exception| e.into_obj())?;
-        match r {
-            Some(o) => Ok(o),
-            None => Closure::from_obj(old.clone()).call(m, vec![g]),
-        }
-    });
+    let d = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![discharge, old],
+        1,
+        |m, caps, mut args| {
+            let (discharge, old) = (&caps[0], &caps[1]);
+            let g = args.pop().expect("one argument");
+            let r = lean_obj::except::try_catch(
+                m,
+                |m| call_meta(m, discharge, vec![g.clone()]).map(Some),
+                |_, _| Ok(None),
+            )
+            .map_err(|e: Exception| e.into_obj())?;
+            match r {
+                Some(o) => Ok(o),
+                None => Closure::from_obj(old.clone()).call(m, vec![g]),
+            }
+        },
+    );
     with_discharge_obj(cfg, d.into_obj())
 }
 
@@ -228,7 +236,8 @@ pub fn synth_instance_after(cfg: SolveByElimConfig) -> SolveByElimConfig {
 /// `cfg.testPartialSolutions test`.
 pub fn test_partial_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
     let old = bt(&cfg).proc().clone();
-    let p = Closure::from_monadic_fn::<MetaFamily>(2, move |m, mut args| {
+    let p = Closure::from_monadic_fn_with::<MetaFamily>(vec![test, old], 2, |m, caps, mut args| {
+        let (test, old) = (&caps[0], &caps[1]);
         let goals = args.pop().expect("two arguments");
         let orig = args.pop().expect("two arguments");
         let r: MetaResult<()> = (|| {
@@ -238,7 +247,7 @@ pub fn test_partial_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimC
                     m.with_mvar_context(g, |m| Ok(m.instantiate_mvars(Expr::mvar(g.clone()))))?;
                 sols.push(e);
             }
-            let passed = call_meta(m, &test, vec![List::from_vec(sols).into_obj()])?;
+            let passed = call_meta(m, test, vec![List::from_vec(sols).into_obj()])?;
             if passed.unbox() != Some(1) {
                 return failed(m);
             }
@@ -252,7 +261,8 @@ pub fn test_partial_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimC
 
 /// `cfg.testSolutions test`: `test` on complete solutions only.
 pub fn test_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
-    let f = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+    let f = Closure::from_monadic_fn_with::<MetaFamily>(vec![test], 1, |m, caps, mut args| {
+        let test = &caps[0];
         let sols_obj = args.pop().expect("one argument");
         let sols = List::<Expr>::from_obj(sols_obj.clone());
         if sols.iter().any(lean_calls::lean::expr::has_m_var) {
@@ -266,14 +276,19 @@ pub fn test_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
 
 /// `cfg.requireUsingAll use`: solutions must mention every expression of `use`.
 pub fn require_using_all(cfg: SolveByElimConfig, use_: List<Expr>) -> SolveByElimConfig {
-    let f = Closure::from_monadic_fn::<MetaFamily>(1, move |_, mut args| {
-        let sols = List::<Expr>::from_obj(args.pop().expect("one argument"));
-        let all = use_.iter().all(|e| {
-            sols.iter()
-                .any(|s| lean_calls::lean::util::find_expr::occurs(e.clone(), s))
-        });
-        Ok(Obj::boxed(all as usize))
-    });
+    let f = Closure::from_monadic_fn_with::<MetaFamily>(
+        vec![use_.into_obj()],
+        1,
+        |_, caps, mut args| {
+            let use_ = List::<Expr>::cast_ref(&caps[0]);
+            let sols = List::<Expr>::from_obj(args.pop().expect("one argument"));
+            let all = use_.iter().all(|e| {
+                sols.iter()
+                    .any(|s| lean_calls::lean::util::find_expr::occurs(e.clone(), s))
+            });
+            Ok(Obj::boxed(all as usize))
+        },
+    );
     test_solutions(cfg, f.into_obj())
 }
 
@@ -303,8 +318,10 @@ pub fn apply_tactics(
     g: &MVarId,
 ) -> MetaResult<lean_types::lean::meta::iterator::Iterator<List<MVarId>>> {
     let iter = lean_calls::lean::meta::iterator::of_list(m, lemmas)?;
-    let (cfg, g) = (cfg.clone(), g.clone());
-    let f = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+    let caps = vec![cfg.clone().into_obj(), g.clone().into_obj()];
+    let f = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, move |m, caps, mut args| {
+        let cfg = ApplyConfig::cast_ref(&caps[0]);
+        let g = MVarId::cast_ref(&caps[1]);
         let e = Expr::from_obj(args.pop().expect("one argument"));
         let saved = m.save_state().map_err(|e| e.into_obj())?;
         let r: MetaResult<List<MVarId>> = with_trace_node(
@@ -317,7 +334,7 @@ pub fn apply_tactics(
             },
             |m| {
                 let goals = m.with_transparency(transparency, |m| {
-                    crate::meta::tactic::apply::apply(m, &g, e.clone(), &cfg, None)
+                    crate::meta::tactic::apply::apply(m, g, e.clone(), cfg, None)
                 })?;
                 let mut kept = Vec::new();
                 for g in goals.iter() {
@@ -403,11 +420,18 @@ pub fn elab_context_lemmas(
     use lean_types::ProdApi as _;
     let (cfg, lemmas, ctx) = (cfg.clone(), lemmas.clone(), ctx.clone());
     m.with_mvar_context(g, move |m| {
-        let go = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+        let caps = vec![
+            ctx.clone(),
+            cfg.clone().into_obj(),
+            lemmas.clone().into_obj(),
+        ];
+        let go = Closure::from_monadic_fn_with::<TermFamily>(caps, 0, |t, caps, _| {
+            let (ctx, cfg) = (&caps[0], &caps[1]);
+            let lemmas = List::<Obj>::cast_ref(&caps[2]);
             (|| -> Result<List<Expr>, Exception> {
                 let hyps = List::<Expr>::from_obj(
-                    Closure::cast_ref(&ctx)
-                        .call(t, vec![cfg.clone().into_obj()])
+                    Closure::cast_ref(ctx)
+                        .call(t, vec![cfg.clone()])
                         .map_err(Exception::from_obj)?,
                 );
                 let mut es: Vec<Expr> = hyps.iter().cloned().collect();
@@ -486,10 +510,16 @@ fn run(
     goals: List<MVarId>,
 ) -> MetaResult<List<MVarId>> {
     if cfg.backtracking() {
-        let (c, l, x) = (cfg.clone(), lemmas.clone(), ctx.clone());
-        let next = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        let caps = vec![
+            cfg.clone().into_obj(),
+            lemmas.clone().into_obj(),
+            ctx.clone(),
+        ];
+        let next = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, |m, caps, mut args| {
+            let c = SolveByElimConfig::cast_ref(&caps[0]);
+            let l = List::<Obj>::cast_ref(&caps[1]);
             let g = MVarId::from_obj(args.pop().expect("one argument"));
-            ok(apply_lemmas(m, &c, &l, &x, &g))
+            ok(apply_lemmas(m, c, l, &caps[2], &g))
         });
         crate::meta::tactic::backtrack::backtrack(
             m,
@@ -499,10 +529,16 @@ fn run(
             goals,
         )
     } else {
-        let (c, l, x) = (cfg.clone(), lemmas.clone(), ctx.clone());
-        let f = Closure::from_monadic_fn::<MetaFamily>(1, move |m, mut args| {
+        let caps = vec![
+            cfg.clone().into_obj(),
+            lemmas.clone().into_obj(),
+            ctx.clone(),
+        ];
+        let f = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, |m, caps, mut args| {
+            let c = SolveByElimConfig::cast_ref(&caps[0]);
+            let l = List::<Obj>::cast_ref(&caps[1]);
             let g = MVarId::from_obj(args.pop().expect("one argument"));
-            ok(apply_first_lemma(m, &c, &l, &x, &g))
+            ok(apply_first_lemma(m, c, l, &caps[2], &g))
         });
         let max_depth = bt(cfg).max_depth().clone();
         lean_calls::lean::meta::tactic::solve_by_elim::repeat1_prime_at_solve_by_elim(
@@ -608,10 +644,10 @@ pub fn apply_rules(
 
 /// `elab' t`: `Term.elabTerm t none` as a `TermElabM Expr` thunk.
 fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
-    Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+    Closure::from_monadic_fn_with::<TermFamily>(vec![t.into_obj()], 0, |m, caps, _args| {
         lean_calls::lean::elab::term::term_elab_m::elab_term(
             m,
-            t.clone(),
+            lean_types::init::prelude::Syntax::from_obj(caps[0].clone()),
             lean_types::Option::none(),
             true,
             true,
@@ -624,10 +660,13 @@ fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
 
 /// `liftM (mkConstWithFreshMVarLevels n)` as a `TermElabM Expr` thunk.
 fn const_thunk(n: Name) -> Obj {
-    Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
-        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(m.inner_mut(), n.clone())
-            .map(|e| e.into_obj())
-            .map_err(|ex| ex.into_obj())
+    Closure::from_monadic_fn_with::<TermFamily>(vec![n.into_obj()], 0, |m, caps, _args| {
+        lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+            m.inner_mut(),
+            Name::from_obj(caps[0].clone()),
+        )
+        .map(|e| e.into_obj())
+        .map_err(|ex| ex.into_obj())
     })
     .into_obj()
 }
@@ -711,37 +750,42 @@ pub fn mk_assumption_set(
             ),
         );
     }
-    let locals = Closure::from_monadic_fn::<TermFamily>(1, move |m, mut args| {
-        let cfg = SolveByElimConfig::from_obj(args.pop().expect("one argument"));
-        (|| -> MetaResult<List<Expr>> {
-            if no_defaults && !star {
-                return Ok(List::nil());
-            }
-            let hyps = local_hyps(m.inner());
-            let mut removed = Vec::new();
-            for t in remove.iter() {
-                removed.push(lean_calls::lean::elab::term::term_elab_m::elab_term(
-                    m,
-                    t.clone(),
-                    lean_types::Option::none(),
-                    true,
-                    true,
-                )?);
-            }
-            // `List.removeAll` (`BEq Expr`: `Expr.eqv`).
-            let kept: Vec<Expr> = hyps
-                .into_iter()
-                .filter(|h| !removed.iter().any(|r| lean_calls::lean::expr::eqv(h, r)))
-                .collect();
-            saturate_symm(
-                m.inner_mut(),
-                cfg.to_apply_rules_config().symm(),
-                List::from_vec(kept),
-            )
-        })()
-        .map(|l| l.into_obj())
-        .map_err(|ex| ex.into_obj())
-    })
+    let locals = Closure::from_monadic_fn_with::<TermFamily>(
+        vec![remove.into_obj()],
+        1,
+        move |m, caps, mut args| {
+            let remove = List::<lean_types::init::prelude::Syntax>::cast_ref(&caps[0]);
+            let cfg = SolveByElimConfig::from_obj(args.pop().expect("one argument"));
+            (|| -> MetaResult<List<Expr>> {
+                if no_defaults && !star {
+                    return Ok(List::nil());
+                }
+                let hyps = local_hyps(m.inner());
+                let mut removed = Vec::new();
+                for t in remove.iter() {
+                    removed.push(lean_calls::lean::elab::term::term_elab_m::elab_term(
+                        m,
+                        t.clone(),
+                        lean_types::Option::none(),
+                        true,
+                        true,
+                    )?);
+                }
+                // `List.removeAll` (`BEq Expr`: `Expr.eqv`).
+                let kept: Vec<Expr> = hyps
+                    .into_iter()
+                    .filter(|h| !removed.iter().any(|r| lean_calls::lean::expr::eqv(h, r)))
+                    .collect();
+                saturate_symm(
+                    m.inner_mut(),
+                    cfg.to_apply_rules_config().symm(),
+                    List::from_vec(kept),
+                )
+            })()
+            .map(|l| l.into_obj())
+            .map_err(|ex| ex.into_obj())
+        },
+    )
     .into_obj();
     Ok(lean_types::Prod::new(List::from_vec(lemmas), locals))
 }

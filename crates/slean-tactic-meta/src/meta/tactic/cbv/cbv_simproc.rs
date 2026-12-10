@@ -260,10 +260,14 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
     c.modify_env(|env| {
         let ext = decl_ext();
         let mode = ext.to_env_extension().async_mode().clone();
-        let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let caps = vec![n.clone().into_obj(), ks.clone().into_obj()];
+        let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |caps, mut args| {
             let s = CbvSimprocDeclExtState::from_obj(args.pop().expect("one argument"));
             let entries = PersistentHashMap::<Name, Keys>::from_obj(s.new_entries().clone());
-            let entries = entries.insert(n.clone(), ks.clone());
+            let entries = entries.insert(
+                Name::from_obj(caps[0].clone()),
+                Keys::from_obj(caps[1].clone()),
+            );
             s.with_new_entries(entries.into_obj()).into_obj()
         });
         lean_calls::lean::environment::persistent_env_extension_modify_state(

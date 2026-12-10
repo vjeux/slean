@@ -147,14 +147,16 @@ pub fn with_cbv_opaque_guard<R>(
     let ctx = m.context().clone();
     let prev_custom: Option<Obj> = ctx.custom_can_unfold_predicate_q().get().cloned();
     let prev_at_matcher = ctx.keyed_config().config().can_unfold_predicate_config();
-    let p = Closure::from_monadic_fn::<CoreFamily>(2, move |c, mut args| {
+    let caps: Vec<Obj> = prev_custom.into_iter().collect();
+    let p = Closure::from_monadic_fn_with::<CoreFamily>(caps, 2, move |c, caps, mut args| {
+        let prev_custom = caps.first();
         let info = ConstantInfo::from_obj(args.pop().expect("two arguments"));
         let cfg = Config::from_obj(args.pop().expect("two arguments"));
         let name = lean_calls::lean::declaration::name(&info);
         if super::opaque::is_cbv_opaque(c, &name).map_err(|e| e.into_obj())? {
             return Ok(Boxed::new(false).into_obj());
         }
-        let r = match &prev_custom {
+        let r = match prev_custom {
             Some(f) => {
                 return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
             }

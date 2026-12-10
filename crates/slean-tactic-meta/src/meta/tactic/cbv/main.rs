@@ -705,19 +705,26 @@ pub fn cbv_post(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: &Expr) -> Res<SRes
 
 /// `mkCbvMethods simprocs`: `{ pre := cbvPre simprocs, post := cbvPost simprocs }`.
 pub fn mk_cbv_methods(simprocs: &CbvSimprocs) -> Methods {
-    let (s1, s2) = (simprocs.clone(), simprocs.clone());
-    let pre = Closure::from_monadic_fn::<SimpFamily>(1, move |d, mut args| {
-        let e = Expr::from_obj(args.pop().expect("one argument"));
-        cbv_pre(d, &s1, &e)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
-    let post = Closure::from_monadic_fn::<SimpFamily>(1, move |d, mut args| {
-        let e = Expr::from_obj(args.pop().expect("one argument"));
-        cbv_post(d, &s2, &e)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
+    let pre = Closure::from_monadic_fn_with::<SimpFamily>(
+        vec![simprocs.clone().into_obj()],
+        1,
+        |d, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            cbv_pre(d, CbvSimprocs::cast_ref(&caps[0]), &e)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    let post = Closure::from_monadic_fn_with::<SimpFamily>(
+        vec![simprocs.clone().into_obj()],
+        1,
+        |d, caps, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            cbv_post(d, CbvSimprocs::cast_ref(&caps[0]), &e)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
     Methods::mk(pre.into_obj(), post.into_obj())
 }
 

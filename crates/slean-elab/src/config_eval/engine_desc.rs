@@ -20,7 +20,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
@@ -297,7 +297,7 @@ pub struct Handler {
 }
 
 /// A handler's body: `fun config item => …` (`item` as the generated matcher passes it).
-pub type HandlerFn = Rc<dyn Fn(&mut TermM<'_>, Obj, &ConfigItem) -> R<Obj>>;
+pub type HandlerFn = Arc<dyn Fn(&mut TermM<'_>, Obj, &ConfigItem) -> R<Obj> + Send + Sync>;
 
 /// What `def_eval_config_item … where …` says besides the structure: the `omit`ted keys (dotted)
 /// and the explicit handlers.
@@ -617,12 +617,12 @@ fn run<'t>(
 // The per-structure evaluator and the elaborators.
 
 thread_local! {
-    static TRIES: RefCell<HashMap<String, Rc<Trie>>> = RefCell::new(HashMap::new());
+    static TRIES: RefCell<HashMap<String, Arc<Trie>>> = RefCell::new(HashMap::new());
 }
 
 /// The handler trie of the structure `ty` for `view`, built once per thread (explicit handlers
 /// are placeholders, so the trie does not depend on their closures).
-fn trie_of(ty: &'static ConfigTy, view: &View) -> Rc<Trie> {
+fn trie_of(ty: &'static ConfigTy, view: &View) -> Arc<Trie> {
     let desc = structure_of(ty).expect("a configuration structure");
     let handlers: Vec<(&'static str, bool)> =
         view.handlers.iter().map(|h| (h.key, h.wildcard)).collect();
@@ -639,7 +639,7 @@ fn trie_of(ty: &'static ConfigTy, view: &View) -> Rc<Trie> {
     if let Some(t) = TRIES.with(|c| c.borrow().get(&key).cloned()) {
         return t;
     }
-    let t = Rc::new(mk_trie(ty, &view.omit, &handlers));
+    let t = Arc::new(mk_trie(ty, &view.omit, &handlers));
     TRIES.with(|c| c.borrow_mut().insert(key, t.clone()));
     t
 }
