@@ -157,16 +157,8 @@ pub fn add_struct_field_mvar(
 /// `normalizeExpr e zetaDeltaImpl`: implementation-detail `let`s unfolded in propositions, field
 /// projections reduced and structure eta applied.
 pub fn normalize_expr(m: &mut StructInstM<'_>, e: Expr, zeta_delta_impl: bool) -> Result<Expr> {
-    let e = if zeta_delta_impl {
-        lean_calls::lean::elab::struct_inst::zeta_delta_impl_details_in_props(
-            m.inner_mut().inner_mut(),
-            e,
-        )?
-    } else {
-        e
-    };
-    let e = lean_calls::lean::elab::struct_inst::reduce_field_projs(m, e)?;
-    lean_calls::lean::elab::struct_inst::eta_struct_reduce_prime(m, e)
+    let names = m.with_state(|s| s.struct_name_set().clone());
+    normalize_expr_in(m.inner_mut().inner_mut(), &names, e, zeta_delta_impl)
 }
 
 /// `getFieldDefaultValueUsingInhabited fieldType`: with `useInhabited`, `default` at the field's
@@ -1487,4 +1479,407 @@ pub fn elab_struct_inst_view(
         });
         r
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The field normalizations, default values' bookkeeping and the pending fields (docstring track).
+
+/// `reduceFieldProjs e`: projections of the structures of `structNameSet` applied to their
+/// constructor reduced to the field.
+pub fn reduce_field_projs(m: &mut StructInstM<'_>, e: Expr) -> Result<Expr> {
+    let names = m.with_state(|s| s.struct_name_set().clone());
+    reduce_field_projs_in(m.inner_mut().inner_mut(), &names, e)
+}
+
+/// [`reduce_field_projs`] in `MetaM`, over the state's `structNameSet` (which it only reads).
+fn reduce_field_projs_in(
+    m: &mut lean_types::monad::MetaM<'_>,
+    names: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    e: Expr,
+) -> Result<Expr> {
+    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    use slean_core::rt::CoreOps;
+    use slean_meta::basic::MetaOps;
+    let e = m.instantiate_mvars(e);
+    let mut pre = slean_meta::transform::meta_continue;
+    let mut post = |m: &mut lean_types::monad::MetaM<'_>,
+                    e: &Expr|
+     -> Result<slean_meta::transform::Step> {
+        use slean_meta::transform::Step;
+        let f = lean_calls::lean::expr::get_app_fn(e);
+        if let ExprView::Const {
+            decl_name: proj_name,
+            ..
+        } = f.view()
+        {
+            let env = m.inner().env();
+            if let Some(proj_info) =
+                lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(
+                    env.clone(),
+                    proj_name.clone(),
+                )
+                .get()
+            {
+                let ci = lean_calls::lean::environment::environment_find_q_(
+                    env.clone(),
+                    proj_info.ctor_name().clone(),
+                    false,
+                )
+                .get()
+                .cloned();
+                let cval = match ci.as_ref().map(|c| c.view()) {
+                    Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
+                    _ => {
+                        panic_unit(
+                            "reduceFieldProjs",
+                            686,
+                            79,
+                            "unreachable code has been reached",
+                        );
+                        return Ok(Step::Continue(None));
+                    }
+                };
+                if lean_calls::lean::data::name_map::basic::name_set_contains(names, cval.induct())
+                {
+                    let args = lean_calls::lean::expr::get_app_args(e.clone());
+                    let np = proj_info.num_params().to_small().unwrap_or(usize::MAX);
+                    if let Some(major) = args.iter().nth(np) {
+                        // An application has far fewer than `usize::MAX` arguments.
+                        let arity =
+                            match (cval.num_params().to_small(), cval.num_fields().to_small()) {
+                                (Some(a), Some(b)) => a.checked_add(b),
+                                _ => None,
+                            };
+                        if arity.is_some_and(|n| {
+                            lean_calls::lean::expr::is_app_of_arity(
+                                major,
+                                proj_info.ctor_name(),
+                                lean_obj::Nat::small(n),
+                            )
+                        }) {
+                            let i = proj_info.i().to_small().unwrap_or(usize::MAX);
+                            let margs = lean_calls::lean::expr::get_app_args(major.clone());
+                            if let Some(arg) = np.checked_add(i).and_then(|k| margs.iter().nth(k)) {
+                                let rest: Vec<Expr> = args.iter().skip(np + 1).cloned().collect();
+                                return Ok(Step::Visit(lean_calls::lean::expr::mk_app_n(
+                                    arg.clone(),
+                                    &lean_obj::LArray::from_vec(rest),
+                                )));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(Step::Continue(None))
+    };
+    slean_meta::transform::transform(m, &e, &mut pre, &mut post, false, false)
+}
+
+/// `panic! msg` (or `unreachable!`) in the private declaration `decl` of this module, at Lean's line
+/// and column, of a `Unit`-valued action: the message is printed and the action does nothing.
+fn panic_unit(decl: &str, line: u64, col: u64, msg: &str) {
+    let m = lean_calls::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new("Lean.Elab.StructInst"),
+        &lean_obj::LString::new(&format!(
+            "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.{decl}"
+        )),
+        lean_obj::Nat::small(line as usize),
+        lean_obj::Nat::small(col as usize),
+        &lean_obj::LString::new(msg),
+    );
+    let _ = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::<Obj>::mk(Obj::boxed(0)),
+        m,
+    );
+}
+
+/// `zetaDeltaImplDetailsInProps e`: in the propositions of `e`, the `let` variables that are
+/// implementation details replaced by their values.
+pub fn zeta_delta_impl_details_in_props(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> Result<Expr> {
+    use slean_meta::basic::MetaOps;
+    use slean_meta::transform::Step;
+    let mut unfold_pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> Result<Step> {
+        let f = lean_calls::lean::expr::get_app_fn(e);
+        if !matches!(f.view(), ExprView::Fvar { .. }) {
+            return Ok(Step::Continue(None));
+        }
+        let decl = m.get_fvar_local_decl(&f)?;
+        // `LocalDeclKind.implDetail`.
+        if lean_calls::lean::local_context::is_let(&decl, false)
+            && lean_calls::lean::local_context::kind(&decl) == 1
+        {
+            let v = m.instantiate_mvars(lean_calls::lean::local_context::value(&decl, false));
+            let args = lean_calls::lean::expr::get_app_args(e.clone());
+            Ok(Step::Visit(lean_calls::lean::expr::beta(v, args)))
+        } else {
+            Ok(Step::Continue(None))
+        }
+    };
+    let mut pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| -> Result<Step> {
+        if slean_meta::infer_type::is_prop(m, e)? {
+            let mut post = slean_meta::transform::meta_done;
+            let e =
+                slean_meta::transform::transform(m, e, &mut unfold_pre, &mut post, false, false)?;
+            Ok(Step::Done(e))
+        } else {
+            Ok(Step::Continue(None))
+        }
+    };
+    let mut post = slean_meta::transform::meta_done;
+    let e = m.instantiate_mvars(e);
+    slean_meta::transform::transform(m, &e, &mut pre, &mut post, false, false)
+}
+
+/// `etaStructReduce' e`: structure eta for the structures of `structNameSet`.
+pub fn eta_struct_reduce_prime(m: &mut StructInstM<'_>, e: Expr) -> Result<Expr> {
+    let names = m.with_state(|s| s.struct_name_set().clone());
+    eta_struct_reduce_in(m.inner_mut().inner_mut(), names, e)
+}
+
+/// [`eta_struct_reduce_prime`] in `MetaM`, over the state's `structNameSet`.
+fn eta_struct_reduce_in(
+    m: &mut lean_types::monad::MetaM<'_>,
+    names: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    e: Expr,
+) -> Result<Expr> {
+    let p = Closure::from_fn(1, move |args| {
+        let n = Name::cast_ref(&args[0]);
+        Obj::boxed(lean_calls::lean::data::name_map::basic::name_set_contains(&names, n) as usize)
+    });
+    lean_calls::lean::meta::structure::eta_struct_reduce(m, e, p.into_obj())
+}
+
+/// `normalizeExpr e zetaDeltaImpl` in `MetaM`, over the state's `structNameSet` (which it only reads).
+fn normalize_expr_in(
+    m: &mut lean_types::monad::MetaM<'_>,
+    names: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    e: Expr,
+    zeta_delta_impl: bool,
+) -> Result<Expr> {
+    let e = if zeta_delta_impl {
+        zeta_delta_impl_details_in_props(m, e)?
+    } else {
+        e
+    };
+    let e = reduce_field_projs_in(m, names, e)?;
+    eta_struct_reduce_in(m, names.clone(), e)
+}
+
+/// `PendingField.val! f`: the pending field's default value (a panic without one).
+pub fn pending_field_val_bang(f: &lean_types::lean::elab::struct_inst::PendingField) -> Expr {
+    use lean_types::lean::elab::struct_inst::PendingFieldApi as _;
+    match f.val_q().get() {
+        Some(p) => p.snd().clone(),
+        None => {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &lean_obj::LString::new("Lean.Elab.StructInst"),
+                &lean_obj::LString::new(
+                    "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.val!",
+                ),
+                lean_obj::Nat::small(799),
+                lean_obj::Nat::small(21),
+                &lean_obj::LString::new("PendingField has no value"),
+            );
+            lean_calls::init::prelude::panic_core(
+                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                msg,
+            )
+        }
+    }
+}
+
+/// `ExpandedField.isNested f`.
+pub fn expanded_field_is_nested(f: &lean_types::lean::elab::struct_inst::ExpandedField) -> bool {
+    use lean_types::lean::elab::struct_inst::{ExpandedFieldApi as _, ExpandedFieldValView};
+    matches!(f.val().view(), ExpandedFieldValView::Nested { .. })
+}
+
+/// `getConstInfo n` in `MetaM`.
+fn meta_get_const_info(
+    m: &mut lean_types::monad::MetaM<'_>,
+    n: &Name,
+) -> Result<lean_types::lean::declaration::ConstantInfo> {
+    use slean_core::rt::CoreOps;
+    match slean_meta::imports::environment_find_q(&m.inner().env(), n) {
+        Some(c) => Ok(c),
+        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
+    }
+}
+
+/// What `reduceSelfProjs` reads of the state: `structNameSet` and `fieldMap`.
+struct SelfProjs {
+    names: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    field_map: Obj,
+}
+
+/// `reduceSelfProjs.parentProjInfo? e`: for a subobject projection of a structure of
+/// `structNameSet`, the parent structure and the projected object.
+fn reduce_self_projs_parent_proj_info_in(
+    m: &mut lean_types::monad::MetaM<'_>,
+    st: &SelfProjs,
+    e: &Expr,
+) -> Option<(Name, Expr)> {
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    use slean_core::rt::CoreOps;
+    let env = m.inner().env();
+    let f = lean_calls::lean::expr::get_app_fn(e);
+    let ExprView::Const { decl_name: c, .. } = f.view() else {
+        return None;
+    };
+    let NameView::Str { str: field, .. } = c.view() else {
+        return None;
+    };
+    let info =
+        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env.clone(), c.clone())
+            .get()
+            .cloned()?;
+    let ci = lean_calls::lean::environment::environment_find_q_(
+        env.clone(),
+        info.ctor_name().clone(),
+        false,
+    )
+    .get()
+    .cloned()?;
+    let ConstantInfoView::CtorInfo { val: cval } = ci.view() else {
+        return None;
+    };
+    let num_args = lean_calls::lean::expr::get_app_num_args(e);
+    if num_args.to_small().is_none()
+        || num_args.to_small() != cval.num_params().to_small().and_then(|n| n.checked_add(1))
+    {
+        return None;
+    }
+    if !lean_calls::lean::data::name_map::basic::name_set_contains(&st.names, cval.induct()) {
+        return None;
+    }
+    let parent = lean_calls::lean::structure::is_subobject_field_q(
+        env,
+        cval.induct().clone(),
+        lean_calls::init::prelude::mk_simple(field.clone()),
+    )
+    .get()
+    .cloned()?;
+    Some((parent, lean_calls::lean::expr::app_arg_bang(e)))
+}
+
+/// `reduceSelfProjs.withoutParentProj? e`: [`reduce_self_projs_parent_proj_info_in`] down to the
+/// innermost projected object.
+fn reduce_self_projs_without_parent_proj_in(
+    m: &mut lean_types::monad::MetaM<'_>,
+    st: &SelfProjs,
+    e: &Expr,
+) -> Option<(Name, Expr)> {
+    let (field, e1) = reduce_self_projs_parent_proj_info_in(m, st, e)?;
+    match reduce_self_projs_without_parent_proj_in(m, st, &lean_calls::lean::expr::app_arg_bang(e))
+    {
+        None => Some((field, e1)),
+        Some((_, e2)) => Some((field, e2)),
+    }
+}
+
+/// `reduceSelfProjs.replaceParentProj e`: a projection of `self` to a parent whose fields are all
+/// defined, replaced by the parent's flat constructor applied to them.
+fn reduce_self_projs_replace_parent_proj_in(
+    m: &mut lean_types::monad::MetaM<'_>,
+    st: &SelfProjs,
+    self_: &Expr,
+    e: &Expr,
+) -> Result<slean_meta::transform::Step> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::declaration::ConstructorValApi as _;
+    use slean_core::rt::CoreOps;
+    use slean_meta::transform::Step;
+    let Some((parent_name, x)) = reduce_self_projs_without_parent_proj_in(m, st, e) else {
+        return Ok(Step::Continue(None));
+    };
+    if !lean_calls::lean::expr::eqv(&x, self_) {
+        return Ok(Step::Continue(None));
+    }
+    let env = m.inner().env();
+    let parent_fields = lean_calls::lean::structure::get_structure_fields_flattened(
+        env.clone(),
+        parent_name.clone(),
+        false,
+    );
+    let all = parent_fields.iter().all(|n| {
+        lean_calls::lean::data::name_map::basic::find_q::<Expr>(&st.field_map, n)
+            .get()
+            .is_some()
+    });
+    if !all {
+        return Ok(Step::Done(e.clone()));
+    }
+    let ty = slean_meta::imports::infer_type(m, e.clone())?;
+    let ty = slean_meta::imports::whnf(m, ty)?;
+    let ty_fn = lean_calls::lean::expr::get_app_fn(&ty);
+    let ExprView::Const { us, .. } = ty_fn.view() else {
+        return Ok(Step::Done(e.clone()));
+    };
+    let us = us.clone();
+    let params = lean_calls::lean::expr::get_app_args(ty.clone());
+    let ctor = lean_calls::lean::structure::get_structure_ctor(m.inner().env(), parent_name);
+    if Some(params.len()) != ctor.num_params().to_small() {
+        return Ok(Step::Done(e.clone()));
+    }
+    let flat_ctor_name = lean_calls::lean::structure::mk_flat_ctor_of_struct_ctor_name(
+        ctor.to_constant_val().name().clone(),
+    );
+    let cinfo = meta_get_const_info(m, &flat_ctor_name)?;
+    let ctor_val =
+        lean_calls::lean::core_m::instantiate_value_level_params(m.inner_mut(), &cinfo, us, false)?;
+    let field_args: Vec<Expr> = parent_fields
+        .iter()
+        .map(|n| name_map_get_bang(&st.field_map, n))
+        .collect();
+    let mut nparams = Vec::with_capacity(params.len());
+    for p in params.iter() {
+        nparams.push(normalize_expr_in(m, &st.names, p.clone(), true)?);
+    }
+    let e1 = lean_calls::lean::expr::beta(ctor_val, lean_obj::LArray::from_vec(nparams));
+    let e1 = lean_calls::lean::expr::beta(e1, lean_obj::LArray::from_vec(field_args));
+    Ok(Step::Continue(Some(e1)))
+}
+
+/// `m.get! k` on a `NameMap Expr`: the panic's default when missing.
+fn name_map_get_bang(map: &Obj, k: &Name) -> Expr {
+    match lean_calls::lean::data::name_map::basic::find_q::<Expr>(map, k).get() {
+        Some(v) => v.clone(),
+        None => {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &lean_obj::LString::new("Std.Data.DTreeMap.Internal.Queries"),
+                &lean_obj::LString::new("Std.DTreeMap.Internal.Impl.Const.get!"),
+                lean_obj::Nat::small(227),
+                lean_obj::Nat::small(13),
+                &lean_obj::LString::new("Key is not present in map"),
+            );
+            lean_calls::init::prelude::panic_core(
+                lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                msg,
+            )
+        }
+    }
+}
+
+/// `reduceSelfProjs self e`: the subobject projections of `self` to parents whose fields are all
+/// defined replaced by constructor applications.
+pub fn reduce_self_projs(m: &mut StructInstM<'_>, self_: Expr, e: Expr) -> Result<Expr> {
+    use slean_meta::basic::MetaOps;
+    let st = m.with_state(|s| SelfProjs {
+        names: s.struct_name_set().clone(),
+        field_map: s.field_map().clone(),
+    });
+    let meta = m.inner_mut().inner_mut();
+    let e = meta.instantiate_mvars(e);
+    let mut pre = |m: &mut lean_types::monad::MetaM<'_>, e: &Expr| {
+        reduce_self_projs_replace_parent_proj_in(m, &st, &self_, e)
+    };
+    let mut post = slean_meta::transform::meta_done;
+    slean_meta::transform::transform(meta, &e, &mut pre, &mut post, false, true)
 }
