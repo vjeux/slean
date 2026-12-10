@@ -333,3 +333,12 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.Watchdog.parseRequestParams? = server::watchdog::parse_request_params_q
 # pending (batch off until the landing gate): Lean.Server.Watchdog.parseNotificationParams? = server::watchdog::parse_notification_params_q
 # pending (batch off until the landing gate): Lean.Server.Watchdog.parseResponseResult? = server::watchdog::parse_response_result_q
+# pending (batch off until the landing gate): Lean.Server.Watchdog.bendLocationLinks = server::watchdog::bend_location_links
+# pending (batch off until the landing gate): Lean.Server.Watchdog.handleResponseSpecialCases = server::watchdog::handle_response_special_cases
+# pending (batch off until the landing gate): _private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.forwardMessages = server::watchdog::forward_messages
+# pending (batch off until the landing gate): _private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.forwardMessages.loop = server::watchdog::forward_messages_loop
+# pending (batch off until the landing gate): _private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.forwardMessages.handleMessage = server::watchdog::forward_messages_handle_message
+# pending (batch off until the landing gate): Lean.Server.Watchdog.startFileWorker = server::watchdog::start_file_worker
+# pending (batch off until the landing gate): Lean.Server.Watchdog.terminateFileWorker = server::watchdog::terminate_file_worker
+# pending (batch off until the landing gate): Lean.Server.Watchdog.tryWriteMessage = server::watchdog::try_write_message
+# pending (batch off until the landing gate): Lean.Server.Watchdog.notifyAboutStaleDependency = server::watchdog::notify_about_stale_dependency

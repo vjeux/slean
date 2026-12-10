@@ -79,7 +79,10 @@ pub fn request_queue_map_enqueue(m: RequestQueueMap, req: Req) -> RequestQueueMa
         .reqs()
         .clone()
         .insert(cmp_id, id.clone(), Prod::new(i.clone(), req.clone()));
-    let queue = m.queue().clone().insert(cmp_nat, i.clone(), Prod::new(id, req));
+    let queue = m
+        .queue()
+        .clone()
+        .insert(cmp_nat, i.clone(), Prod::new(id, req));
     RequestQueueMap::mk(i.add(&Nat::small(1)), reqs, queue)
 }
 
@@ -189,12 +192,17 @@ pub fn request_data_get_request_queue(d: &RequestData, uri: &LString) -> Request
 
 /// `Lean.Server.Watchdog.RequestDataMutex.new` (BaseIO).
 pub fn request_data_mutex_new() -> Mutex<RequestData> {
-    lean_calls::lean_std::sync::mutex::mutex_new(RequestData::mk(TreeMap::empty(), TreeMap::empty()))
+    lean_calls::lean_std::sync::mutex::mutex_new(RequestData::mk(
+        TreeMap::empty(),
+        TreeMap::empty(),
+    ))
 }
 
 /// `Lean.Server.Watchdog.RequestDataMutex.clearWorkerRequestData m uri` (BaseIO).
 pub fn request_data_mutex_clear_worker_request_data(m: Mutex<RequestData>, uri: LString) {
-    atomically(&m, |r| r.modify(|d| request_data_clear_worker_request_data(d, &uri)))
+    atomically(&m, |r| {
+        r.modify(|d| request_data_clear_worker_request_data(d, &uri))
+    })
 }
 
 /// `Lean.Server.Watchdog.RequestDataMutex.enqueue m uri req` (BaseIO).
@@ -218,7 +226,10 @@ pub fn request_data_mutex_get_uri_q(m: Mutex<RequestData>, id: RequestID) -> LOp
 }
 
 /// `Lean.Server.Watchdog.RequestDataMutex.getRequestQueue m uri` (BaseIO).
-pub fn request_data_mutex_get_request_queue(m: Mutex<RequestData>, uri: LString) -> RequestQueueMap {
+pub fn request_data_mutex_get_request_queue(
+    m: Mutex<RequestData>,
+    uri: LString,
+) -> RequestQueueMap {
     atomically(&m, |r| request_data_get_request_queue(&r.get(), &uri))
 }
 
@@ -280,7 +291,11 @@ pub fn import_data_update(
     imports: UriSet,
 ) -> lean_types::lean::server::watchdog::ImportData {
     use lean_containers::tree_set::TreeSetExt;
-    let old_imports = d.imports().get(cmp_str, &uri).cloned().unwrap_or_else(UriSet::empty);
+    let old_imports = d
+        .imports()
+        .get(cmp_str, &uri)
+        .cloned()
+        .unwrap_or_else(UriSet::empty);
     // `oldImports.eraseMany imports`, `imports.eraseMany oldImports`.
     let removed = imports.foldl(old_imports.clone(), |acc, k| acc.erase(cmp_str, k));
     let added = old_imports.foldl(imports.clone(), |acc, k| acc.erase(cmp_str, k));
@@ -370,10 +385,22 @@ pub fn server_request_data_track_outbound_request(
 pub fn server_request_data_translate_inbound_response(
     data: lean_types::lean::server::watchdog::ServerRequestData,
     global_id: RequestID,
-) -> Prod<LOption<lean_types::lean::server::watchdog::RequestIDTranslation>, lean_types::lean::server::watchdog::ServerRequestData> {
-    let translation = data.pending_server_requests().get(cmp_id, &global_id).cloned();
-    let pending = data.pending_server_requests().clone().erase(cmp_id, &global_id);
-    Prod::new(LOption::from_option(translation), data.with_pending_server_requests(pending))
+) -> Prod<
+    LOption<lean_types::lean::server::watchdog::RequestIDTranslation>,
+    lean_types::lean::server::watchdog::ServerRequestData,
+> {
+    let translation = data
+        .pending_server_requests()
+        .get(cmp_id, &global_id)
+        .cloned();
+    let pending = data
+        .pending_server_requests()
+        .clone()
+        .erase(cmp_id, &global_id);
+    Prod::new(
+        LOption::from_option(translation),
+        data.with_pending_server_requests(pending),
+    )
 }
 
 type ReferenceData = lean_types::lean::server::watchdog::ReferenceData;
@@ -395,7 +422,10 @@ pub fn reference_data_modify_references(rd: ReferenceData, f: Obj) -> ReferenceD
 }
 
 /// `Lean.Server.Watchdog.ReferenceData.modifyPendingWaitForILeanRequests rd f`.
-pub fn reference_data_modify_pending_wait_for_i_lean_requests(rd: ReferenceData, f: Obj) -> ReferenceData {
+pub fn reference_data_modify_pending_wait_for_i_lean_requests(
+    rd: ReferenceData,
+    f: Obj,
+) -> ReferenceData {
     let pending = rd.pending_wait_for_i_lean_requests().clone();
     let rd = rd.with_pending_wait_for_i_lean_requests(lean_obj::LArray::new());
     let pending = lean_obj::LArray::from_obj(Closure::from_obj(f).apply1(pending.into_obj()));
@@ -403,7 +433,10 @@ pub fn reference_data_modify_pending_wait_for_i_lean_requests(rd: ReferenceData,
 }
 
 /// `Lean.Server.Watchdog.ReferenceData.modifyFinalizedWorkerILeanVersions rd f`.
-pub fn reference_data_modify_finalized_worker_i_lean_versions(rd: ReferenceData, f: Obj) -> ReferenceData {
+pub fn reference_data_modify_finalized_worker_i_lean_versions(
+    rd: ReferenceData,
+    f: Obj,
+) -> ReferenceData {
     let finalized = rd.finalized_worker_i_lean_versions().clone();
     let rd = rd.with_finalized_worker_i_lean_versions(TreeMap::empty());
     let finalized = TreeMap::from_obj(Closure::from_obj(f).apply1(finalized.into_obj()));
@@ -421,7 +454,8 @@ use lean_types::lean::server::watchdog::{ServerContext, WaitForILeanRequest, Wor
 type FileWorkers = TreeMap<LString, FileWorker>;
 
 fn file_workers_ref(ctx: &ServerContext) -> lean_obj::monad::LeanRef<FileWorkers> {
-    lean_obj::monad::LeanRef::new(ctx.file_workers_ref().clone()).expect("fileWorkersRef is an IO.Ref")
+    lean_obj::monad::LeanRef::new(ctx.file_workers_ref().clone())
+        .expect("fileWorkersRef is an IO.Ref")
 }
 
 fn write_message(msg: Message, ctx: &ServerContext) -> Result<(), IoError> {
@@ -442,7 +476,9 @@ pub fn update_file_workers(val: FileWorker, ctx: &ServerContext) -> Result<Obj, 
 
 /// `Lean.Server.Watchdog.getReferences` (ServerM).
 pub fn get_references(ctx: &ServerContext) -> Result<References, IoError> {
-    Ok(atomically(ctx.reference_data(), |r| r.get().references().clone()))
+    Ok(atomically(ctx.reference_data(), |r| {
+        r.get().references().clone()
+    }))
 }
 
 /// `Lean.Server.Watchdog.modifyReferences f` (ServerM).
@@ -479,8 +515,13 @@ pub fn modify_references_io(f: Obj, ctx: &ServerContext) -> Result<Obj, IoError>
 }
 
 /// `Lean.Server.Watchdog.getFileWorker? uri` (ServerM).
-pub fn get_file_worker_q(uri: &LString, ctx: &ServerContext) -> Result<LOption<FileWorker>, IoError> {
-    Ok(LOption::from_option(file_workers_ref(ctx).get().get(cmp_str, uri).cloned()))
+pub fn get_file_worker_q(
+    uri: &LString,
+    ctx: &ServerContext,
+) -> Result<LOption<FileWorker>, IoError> {
+    Ok(LOption::from_option(
+        file_workers_ref(ctx).get().get(cmp_str, uri).cloned(),
+    ))
 }
 
 /// `Lean.Server.Watchdog.fileWorkerExists uri` (ServerM).
@@ -491,10 +532,11 @@ pub fn file_worker_exists(uri: &LString, ctx: &ServerContext) -> Result<bool, Io
 /// `Lean.Server.Watchdog.eraseFileWorker uri` (ServerM): the worker forgotten with its imports,
 /// references and pending `$/lean/waitForILeans` requests (answered `contentModified`).
 pub fn erase_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, IoError> {
-    let import_data = lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
-        ctx.import_data().clone(),
-    )
-    .expect("importData is an IO.Ref");
+    let import_data =
+        lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
+            ctx.import_data().clone(),
+        )
+        .expect("importData is an IO.Ref");
     import_data.modify(|d| import_data_erase_imports_of(d, uri.clone()));
     let mut module = None;
     file_workers_ref(ctx).modify(|fws| {
@@ -509,7 +551,9 @@ pub fn erase_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, IoErr
         r.modify(|rd| {
             let refs = rd.references().clone();
             let rd = rd.with_references(references_empty());
-            let rd = rd.with_references(lean_calls::lean::server::references::remove_worker_refs(refs, &module));
+            let rd = rd.with_references(lean_calls::lean::server::references::remove_worker_refs(
+                refs, &module,
+            ));
             let (p, rest): (Vec<_>, Vec<_>) = rd
                 .pending_wait_for_i_lean_requests()
                 .iter()
@@ -539,7 +583,11 @@ pub fn erase_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, IoErr
 }
 
 /// `Lean.Server.Watchdog.setWorkerState fw s` (ServerM).
-pub fn set_worker_state(fw: FileWorker, s: WorkerState, _ctx: &ServerContext) -> Result<Obj, IoError> {
+pub fn set_worker_state(
+    fw: FileWorker,
+    s: WorkerState,
+    _ctx: &ServerContext,
+) -> Result<Obj, IoError> {
     atomically(fw.state(), |r| r.set(lean_types::Boxed::new(s)));
     Ok(Obj::boxed(0))
 }
@@ -584,7 +632,11 @@ pub fn erase_get_pending_request(
 }
 
 /// `Lean.Server.Watchdog.erasePendingRequest uri id` (ServerM).
-pub fn erase_pending_request(uri: LString, id: RequestID, ctx: &ServerContext) -> Result<bool, IoError> {
+pub fn erase_pending_request(
+    uri: LString,
+    id: RequestID,
+    ctx: &ServerContext,
+) -> Result<bool, IoError> {
     Ok(erase_get_pending_request(uri, id, ctx)?.get().is_some())
 }
 
@@ -668,7 +720,9 @@ pub fn handle_ilean_info_final(
         r.set(rd);
         for w in pending {
             if w.uri().as_bytes() == uri.as_bytes() && w.version() <= params.version() {
-                let to_json = lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS.get().clone();
+                let to_json = lean_calls::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
+                    .get()
+                    .clone();
                 let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(Obj::boxed(0)));
                 write_message(Message::response(w.id().clone(), j), ctx)?;
             }
@@ -687,7 +741,10 @@ use lean_types::lean::server::watchdog::{ModuleQueryMatch, ModuleQueryMatchScore
 
 /// `Lean.Server.Watchdog.ModuleQueryMatchScore.compare ms1 ms2`: exact matches first, then the
 /// score (equal within `0.0001`).
-pub fn module_query_match_score_compare(ms1: &ModuleQueryMatchScore, ms2: &ModuleQueryMatchScore) -> LOrdering {
+pub fn module_query_match_score_compare(
+    ms1: &ModuleQueryMatchScore,
+    ms2: &ModuleQueryMatchScore,
+) -> LOrdering {
     let (e1, s1) = (ms1.is_exact_match(), ms1.score());
     let (e2, s2) = (ms2.is_exact_match(), ms2.score());
     if e1 && !e2 {
@@ -708,7 +765,10 @@ pub fn module_query_match_score_compare(ms1: &ModuleQueryMatchScore, ms2: &Modul
 
 /// `Lean.Server.Watchdog.ModuleQueryMatch.fastCompare m1 m2`: the score, then the shorter name.
 pub fn module_query_match_fast_compare(m1: &ModuleQueryMatch, m2: &ModuleQueryMatch) -> LOrdering {
-    let r = module_query_match_score_compare(m1.to_module_query_match_score(), m2.to_module_query_match_score());
+    let r = module_query_match_score_compare(
+        m1.to_module_query_match_score(),
+        m2.to_module_query_match_score(),
+    );
     if r != LOrdering::Eq {
         return r;
     }
@@ -742,25 +802,44 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
     if lean_calls::lean::private_name::is_private_name(&decl) {
         return LOption::none();
     }
-    let mut best = match_against_query_match_decl_q(query, decl.clone(), &crate::support::name_to_string(&decl));
+    let mut best = match_against_query_match_decl_q(
+        query,
+        decl.clone(),
+        &crate::support::name_to_string(&decl),
+    );
     for open_namespace in query.open_namespaces().iter() {
         match open_namespace.view() {
-            OpenNamespaceView::AllExcept { namespace, exceptions } => {
+            OpenNamespaceView::AllExcept {
+                namespace,
+                exceptions,
+            } => {
                 if exceptions.iter().any(|e| *e == decl) {
                     continue;
                 }
                 if !lean_calls::lean::data::name::is_prefix_of(namespace, &decl) {
                     continue;
                 }
-                let namespaced = lean_calls::init::meta::defs::replace_prefix(decl.clone(), namespace, &Name::anonymous());
-                let m = match_against_query_match_decl_q(query, decl.clone(), &crate::support::name_to_string(&namespaced));
+                let namespaced = lean_calls::init::meta::defs::replace_prefix(
+                    decl.clone(),
+                    namespace,
+                    &Name::anonymous(),
+                );
+                let m = match_against_query_match_decl_q(
+                    query,
+                    decl.clone(),
+                    &crate::support::name_to_string(&namespaced),
+                );
                 best = match_against_query_choose_best_match_q(&best, &m);
             }
             OpenNamespaceView::Renamed { from, to } => {
                 if decl != *from {
                     continue;
                 }
-                let m = match_against_query_match_decl_q(query, decl.clone(), &crate::support::name_to_string(to));
+                let m = match_against_query_match_decl_q(
+                    query,
+                    decl.clone(),
+                    &crate::support::name_to_string(to),
+                );
                 best = match_against_query_choose_best_match_q(&best, &m);
             }
             _ => unreachable!(),
@@ -783,7 +862,13 @@ pub fn match_against_query_match_decl_q(
             decl_as_string,
         ));
     }
-    match lean_calls::lean::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(query.identifier(), identifier, 0.2).get() {
+    match lean_calls::lean::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
+        query.identifier(),
+        identifier,
+        0.2,
+    )
+    .get()
+    {
         Some(score) => LOption::some(ModuleQueryMatch::mk(
             ModuleQueryMatchScore::mk(false, score.get()),
             decl,
@@ -818,10 +903,11 @@ pub fn handle_import_closure(
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
     use lean_containers::tree_set::TreeSetExt;
-    let import_data = lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
-        ctx.import_data().clone(),
-    )
-    .expect("importData is an IO.Ref");
+    let import_data =
+        lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
+            ctx.import_data().clone(),
+        )
+        .expect("importData is an IO.Ref");
     // `.ofList params.importClosure.toList`.
     let set = params
         .import_closure()
@@ -841,8 +927,18 @@ pub fn find_definitions(
     let module = fw.doc().r#mod().clone();
     let references = get_references(ctx)?;
     let mut definitions = Vec::new();
-    for ident in lean_calls::lean::server::references::references_find_at(references.clone(), &module, p.position(), true).iter() {
-        if let Some(info) = lean_calls::lean::server::references::definition_of_q(references.clone(), ident.clone()).get() {
+    for ident in lean_calls::lean::server::references::references_find_at(
+        references.clone(),
+        &module,
+        p.position(),
+        true,
+    )
+    .iter()
+    {
+        if let Some(info) =
+            lean_calls::lean::server::references::definition_of_q(references.clone(), ident.clone())
+                .get()
+        {
             definitions.push(info.location().clone());
         }
     }
@@ -861,7 +957,12 @@ fn parse_message(s: LString) -> Result<Message, LString> {
         ExceptView::Error { a0 } => return Err(a0.clone()),
         _ => unreachable!(),
     };
-    let inst = FromJson::from_obj(lean_calls::lean::data::json_rpc::INST_FROM_JSON_MESSAGE.get().clone().into_obj());
+    let inst = FromJson::from_obj(
+        lean_calls::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
+            .get()
+            .clone()
+            .into_obj(),
+    );
     match from_json_with(&inst, j).view() {
         ExceptView::Ok { a0 } => Ok(Message::from_obj(a0.clone())),
         ExceptView::Error { a0 } => Err(a0.clone()),
@@ -872,7 +973,9 @@ fn parse_message(s: LString) -> Result<Message, LString> {
 /// `toJson params` of a message's `Option Structured` parameters.
 fn params_to_json(params: &LOption<lean_types::lean::data::json::basic::Structured>) -> Json {
     lean_calls::lean::data::json::from_to_json::basic::option_to_json(
-        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED.get().clone(),
+        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_STRUCTURED
+            .get()
+            .clone(),
         params.clone(),
     )
 }
@@ -884,20 +987,31 @@ pub fn parse_request_params_q(inst: FromJson<Obj>, request: LString) -> Except<L
         Err(e) => return Except::error(e),
     };
     match msg.view() {
-        lean_types::lean::data::json_rpc::MessageView::Request { params_q, .. } => from_json_with(&inst, params_to_json(params_q)),
-        _ => Except::error(LString::new("Got message that isn't a request in `parseRequestParams?`.")),
+        lean_types::lean::data::json_rpc::MessageView::Request { params_q, .. } => {
+            from_json_with(&inst, params_to_json(params_q))
+        }
+        _ => Except::error(LString::new(
+            "Got message that isn't a request in `parseRequestParams?`.",
+        )),
     }
 }
 
 /// `Lean.Server.Watchdog.parseNotificationParams? α notification`.
-pub fn parse_notification_params_q(inst: FromJson<Obj>, notification: LString) -> Except<LString, Obj> {
+pub fn parse_notification_params_q(
+    inst: FromJson<Obj>,
+    notification: LString,
+) -> Except<LString, Obj> {
     let msg = match parse_message(notification) {
         Ok(m) => m,
         Err(e) => return Except::error(e),
     };
     match msg.view() {
-        lean_types::lean::data::json_rpc::MessageView::Notification { params_q, .. } => from_json_with(&inst, params_to_json(params_q)),
-        _ => Except::error(LString::new("Got message that isn't a notification in `parseNotificationParams?`.")),
+        lean_types::lean::data::json_rpc::MessageView::Notification { params_q, .. } => {
+            from_json_with(&inst, params_to_json(params_q))
+        }
+        _ => Except::error(LString::new(
+            "Got message that isn't a notification in `parseNotificationParams?`.",
+        )),
     }
 }
 
@@ -908,7 +1022,641 @@ pub fn parse_response_result_q(inst: FromJson<Obj>, response: LString) -> Except
         Err(e) => return Except::error(e),
     };
     match msg.view() {
-        lean_types::lean::data::json_rpc::MessageView::Response { result, .. } => from_json_with(&inst, result.clone()),
-        _ => Except::error(LString::new("Got message that isn't a response in `parseResponseResult?`.")),
+        lean_types::lean::data::json_rpc::MessageView::Response { result, .. } => {
+            from_json_with(&inst, result.clone())
+        }
+        _ => Except::error(LString::new(
+            "Got message that isn't a response in `parseResponseResult?`.",
+        )),
     }
 }
+
+use lean_types::lean::data::lsp::basic::{Location, LocationLink, TextDocumentPositionParams};
+use lean_types::lean::data::lsp::internal::{LeanLocationLink, RefIdent};
+
+/// `Lean.Server.Watchdog.bendLocationLinks fw req r` (ServerM): the links' targets moved to the
+/// definitions the .ilean data has; the .ilean definitions when every link is a fallback.
+pub fn bend_location_links(
+    fw: &FileWorker,
+    req: Req,
+    r: &lean_obj::LArray<LeanLocationLink>,
+    ctx: &ServerContext,
+) -> Result<Json, IoError> {
+    let refs = get_references(ctx)?;
+    let r: Vec<LeanLocationLink> = r
+        .iter()
+        .map(|ll| {
+            let Some(ident) = ll.ident_q().get() else {
+                return ll.clone();
+            };
+            let ident = RefIdent::r#const(
+                crate::support::name_to_string(ident.module()),
+                crate::support::name_to_string(ident.decl()),
+            );
+            let Some(info) =
+                lean_calls::lean::server::references::definition_of_q(refs.clone(), ident)
+                    .get()
+                    .cloned()
+            else {
+                return ll.clone();
+            };
+            let new_target_range = info.location().range().clone();
+            ll.clone().with_to_location_link(LocationLink::mk(
+                ll.to_location_link().origin_selection_range_q().clone(),
+                info.location().uri().clone(),
+                new_target_range.clone(),
+                new_target_range,
+            ))
+        })
+        .collect();
+    if r.iter().all(|ll| ll.is_default()) {
+        // The file worker produced fallback location links: better ones from the .ileans, if any.
+        let params = parse_params(
+            FromJson::from_obj(
+                lean_calls::lean::data::lsp::basic::INST_FROM_JSON_TEXT_DOCUMENT_POSITION_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+            req.param().clone(),
+        )?;
+        let definitions = find_definitions(fw, TextDocumentPositionParams::cast_ref(&params), ctx)?;
+        if !definitions.is_empty() {
+            let to_json = Closure::from_obj(
+                lean_calls::lean::data::lsp::basic::INST_TO_JSON_LOCATION
+                    .get()
+                    .clone()
+                    .into_obj(),
+            );
+            let items: Vec<Json> = definitions
+                .iter()
+                .map(|d: &Location| Json::from_obj(to_json.clone().apply1(d.clone().into_obj())))
+                .collect();
+            return Ok(Json::arr(lean_obj::LArray::from_vec(items)));
+        }
+    }
+    let to_json = Closure::from_obj(
+        lean_calls::lean::data::lsp::basic::INST_TO_JSON_LOCATION_LINK
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let items: Vec<Json> = r
+        .iter()
+        .map(|ll| {
+            Json::from_obj(
+                to_json
+                    .clone()
+                    .apply1(ll.to_location_link().clone().into_obj()),
+            )
+        })
+        .collect();
+    Ok(Json::arr(lean_obj::LArray::from_vec(items)))
+}
+
+/// `Lean.Server.Watchdog.handleResponseSpecialCases fw req resp` (ServerM): go-to responses
+/// bent to the .ilean data, the others as they are.
+pub fn handle_response_special_cases(
+    fw: &FileWorker,
+    req: Req,
+    resp: LString,
+    ctx: &ServerContext,
+) -> Result<LString, IoError> {
+    match req.method().as_str() {
+        "textDocument/definition" | "textDocument/declaration" | "textDocument/typeDefinition" => {
+            // `parseResponseResult? (Array LeanLocationLink) resp`.
+            let r = match parse_message(resp.clone()) {
+                Ok(msg) => match msg.view() {
+                    lean_types::lean::data::json_rpc::MessageView::Response { result, .. } => {
+                        match lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<LeanLocationLink>(
+                            lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_LOCATION_LINK.get().clone(),
+                            result.clone(),
+                        )
+                        .view()
+                        {
+                            ExceptView::Ok { a0 } => Some(a0.clone()),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                },
+                Err(_) => None,
+            };
+            match r {
+                Some(r) => {
+                    let result = bend_location_links(fw, req.clone(), &r, ctx)?;
+                    let msg = Message::response(req.id().clone(), result);
+                    let to_json = Closure::from_obj(
+                        lean_calls::lean::data::json_rpc::INST_TO_JSON_MESSAGE
+                            .get()
+                            .clone()
+                            .into_obj(),
+                    );
+                    Ok(printer_calls::compress(Json::from_obj(
+                        to_json.apply1(msg.into_obj()),
+                    )))
+                }
+                None => Ok(resp),
+            }
+        }
+        _ => Ok(resp),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forwarding a worker's messages.
+
+use lean_types::init::system::cancel_token::CancelToken;
+use lean_types::lean::data::json_rpc::{MessageMetaData, MessageMetaDataView};
+use lean_types::lean::server::server_task::ServerTask;
+use lean_types::lean::server::watchdog::WorkerEvent;
+
+type PendingMap = TreeMap<RequestID, Prod<ServerTask<Obj>, CancelToken>>;
+
+fn write_serialized_message(msg: LString, ctx: &ServerContext) -> Result<(), IoError> {
+    lean_calls::lean::server::watchdog::write_serialized_message(msg, ctx).map(|_| ())
+}
+
+/// `Lean.Server.Watchdog.forwardMessages fw` (ServerM): a task forwarding the worker's messages
+/// until something the main thread must handle happens.
+pub fn forward_messages(
+    fw: FileWorker,
+    ctx: &ServerContext,
+) -> Result<ServerTask<WorkerEvent>, IoError> {
+    let (fw, ctx) = (
+        lean_obj::Shared::new(fw),
+        lean_obj::Shared::new(ctx.clone()),
+    );
+    let act = Closure::from_fn(1, move |_| {
+        lean_obj::closure::est_out(
+            forward_messages_loop(fw.get().clone(), ctx.get())
+                .map(Value::into_obj)
+                .map_err(Value::into_obj),
+        )
+    });
+    let task = crate::server::server_task::io_as_task(act.into_obj());
+    let f = Closure::from_fn(1, |a| {
+        let r = crate::support::arg1(a);
+        match Except::<IoError, WorkerEvent>::cast_ref(&r).view() {
+            ExceptView::Ok { a0 } => a0.clone().into_obj(),
+            ExceptView::Error { a0 } => WorkerEvent::io_error(a0.clone()).into_obj(),
+            _ => unreachable!(),
+        }
+    });
+    Ok(ServerTask::from_obj(
+        crate::server::server_task::map_cheap(f.into_obj(), task).into_obj(),
+    ))
+}
+
+/// `forwardMessages.loop` (ServerM): reads and handles the worker's messages until it exits.
+pub fn forward_messages_loop(fw: FileWorker, ctx: &ServerContext) -> Result<WorkerEvent, IoError> {
+    let mut pending: PendingMap = TreeMap::empty();
+    loop {
+        let msg = match lean_calls::lean::data::lsp::communication::read_lsp_message_as_string(
+            file_worker_stdout(fw.clone()),
+        ) {
+            Ok(m) => m,
+            Err(_) => {
+                let exit_code = file_worker_wait_for_proc(fw.clone())?;
+                // Remove surviving descendant processes, if any, such as from nested builds.
+                let _ = io_calls::kill(&worker_cfg(), fw.proc());
+                return Ok(match exit_code {
+                    0 => WorkerEvent::terminated(),
+                    2 => WorkerEvent::imports_changed(),
+                    c => WorkerEvent::crashed(c),
+                });
+            }
+        };
+        let meta_data =
+            match lean_calls::lean::data::json_rpc::parse_message_meta_data(msg.clone()).view() {
+                ExceptView::Ok { a0 } => a0.clone(),
+                _ => continue,
+            };
+        let r = forward_messages_handle_message(fw.clone(), msg, meta_data, pending, ctx)?;
+        let pending2 = r.view().1.clone();
+        pending = TreeMap::empty();
+        for (id, entry) in pending2.foldl(Vec::new(), |mut v, k, e| {
+            v.push((k.clone(), e.clone()));
+            v
+        }) {
+            let task = entry.view().0;
+            if io_calls::has_finished(&lean_types::Task::<Obj>::from_obj(task.clone().into_obj())) {
+                continue;
+            }
+            pending = pending.insert(cmp_id, id, entry);
+        }
+    }
+}
+
+/// `forwardMessages.handleMessage msg metaData` (`StateT PendingMap ServerM`): one message of the
+/// worker, under its state's mutex (nothing once it is terminating).
+pub fn forward_messages_handle_message(
+    fw: FileWorker,
+    msg: LString,
+    meta_data: MessageMetaData,
+    pending: PendingMap,
+    ctx: &ServerContext,
+) -> Result<Prod<Obj, PendingMap>, IoError> {
+    atomically(fw.state(), |st| {
+        let mut pending = pending;
+        if st.get().get() == WorkerState::Terminating {
+            return Ok(Prod::new(Obj::boxed(0), pending));
+        }
+        let uri = fw.doc().uri().clone();
+        match meta_data.view() {
+            MessageMetaDataView::Response { id } => {
+                let req = erase_get_pending_request(uri, id.clone(), ctx)?;
+                // Only responses to requests still pending are emitted.
+                if let Some(req) = req.get() {
+                    let resp = handle_response_special_cases(&fw, req.clone(), msg, ctx)?;
+                    write_serialized_message(resp, ctx)?;
+                }
+            }
+            MessageMetaDataView::ResponseError { id, code, .. } => {
+                let was_pending = erase_pending_request(uri, id.clone(), ctx)?;
+                if code == ErrorCode::RequestCancelled
+                    && let Some(entry) = pending.get(cmp_id, id)
+                {
+                    let _ = lean_calls::init::system::cancel_token::set(entry.view().1);
+                }
+                if was_pending {
+                    write_serialized_message(msg, ctx)?;
+                }
+            }
+            MessageMetaDataView::Request { id, method } => {
+                if method.as_str() == "$/lean/queryModule" {
+                    let inst = FromJson::from_obj(
+                        lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_QUERY_MODULE_PARAMS.get().clone().into_obj(),
+                    );
+                    if let ExceptView::Ok { a0: params } =
+                        parse_request_params_q(inst, msg.clone()).view()
+                    {
+                        let params =
+                            lean_types::lean::data::lsp::internal::LeanQueryModuleParams::cast_ref(
+                                params,
+                            )
+                            .clone();
+                        let source_id = params.source_request_id().clone();
+                        let r = handle_query_module(fw.clone(), id.clone(), params, ctx)?;
+                        pending = pending.insert(cmp_id, source_id, r);
+                    }
+                } else {
+                    // `parseRequestParams? (Option Json.Structured) msg`.
+                    let params = parse_message(msg.clone()).ok().and_then(|m| match m.view() {
+                        lean_types::lean::data::json_rpc::MessageView::Request { params_q, .. } => {
+                            let j = params_to_json(params_q);
+                            match lean_calls::lean::data::json::from_to_json::basic::option_from_json_q::<lean_types::lean::data::json::basic::Structured>(
+                                lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED.get().clone(),
+                                j,
+                            )
+                            .view()
+                            {
+                                ExceptView::Ok { a0 } => Some(a0.clone()),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    });
+                    if let Some(params) = params {
+                        let srd = lean_obj::monad::LeanRef::<
+                            lean_types::lean::server::watchdog::ServerRequestData,
+                        >::new(ctx.server_request_data().clone())
+                        .expect("serverRequestData is an IO.Ref");
+                        let mut global_id = None;
+                        srd.modify(|d| {
+                            let r = server_request_data_track_outbound_request(
+                                d,
+                                uri.clone(),
+                                id.clone(),
+                            );
+                            let (g, d) = r.view();
+                            global_id = Some(g.clone());
+                            d.clone()
+                        });
+                        let global_id = global_id.expect("set by modify");
+                        write_message(Message::request(global_id, method.clone(), params), ctx)?;
+                    }
+                }
+            }
+            MessageMetaDataView::Notification { method } => {
+                let parse =
+                    |inst: Obj| parse_notification_params_q(FromJson::from_obj(inst), msg.clone());
+                match method.as_str() {
+                    "$/lean/ileanHeaderSetupInfo" => {
+                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_I_LEAN_HEADER_SETUP_INFO_PARAMS.get().clone().into_obj();
+                        if let ExceptView::Ok { a0 } = parse(inst).view() {
+                            handle_i_lean_header_setup_info(
+                                fw.clone(),
+                                LeanILeanHeaderSetupInfoParams::cast_ref(a0).clone(),
+                                ctx,
+                            )?;
+                        }
+                    }
+                    "$/lean/ileanInfoUpdate" => {
+                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
+                        if let ExceptView::Ok { a0 } = parse(inst).view() {
+                            handle_ilean_info_update(
+                                fw.clone(),
+                                LeanIleanInfoParams::cast_ref(a0).clone(),
+                                ctx,
+                            )?;
+                        }
+                    }
+                    "$/lean/ileanInfoFinal" => {
+                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
+                        if let ExceptView::Ok { a0 } = parse(inst).view() {
+                            handle_ilean_info_final(
+                                fw.clone(),
+                                LeanIleanInfoParams::cast_ref(a0).clone(),
+                                ctx,
+                            )?;
+                        }
+                    }
+                    "$/lean/importClosure" => {
+                        let inst = lean_calls::lean::data::lsp::internal::INST_FROM_JSON_LEAN_IMPORT_CLOSURE_PARAMS.get().clone().into_obj();
+                        if let ExceptView::Ok { a0 } = parse(inst).view() {
+                            handle_import_closure(
+                                fw.clone(),
+                                lean_types::lean::data::lsp::internal::LeanImportClosureParams::cast_ref(a0).clone(),
+                                ctx,
+                            )?;
+                        }
+                    }
+                    _ => write_serialized_message(msg, ctx)?,
+                }
+            }
+            _ => unreachable!(),
+        }
+        Ok(Prod::new(Obj::boxed(0), pending))
+    })
+}
+
+/// `Lean.Server.Watchdog.handleQueryModule fw id params` (ServerM, compiled): the query answered in its
+/// own task (cancellable).
+pub fn handle_query_module(
+    fw: FileWorker,
+    id: RequestID,
+    params: lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+    ctx: &ServerContext,
+) -> Result<Prod<ServerTask<Obj>, CancelToken>, IoError> {
+    lean_calls::lean::server::watchdog::handle_query_module(fw, id, params, ctx)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Starting, terminating and writing to workers.
+
+use lean_types::lean::data::json_rpc::{Notification, Request as JRequest};
+use lean_types::lean::data::lsp::extra::{
+    DependencyBuildMode, LeanDidOpenTextDocumentParams, LeanFileProgressKind,
+};
+use lean_types::lean::server::utils::DocumentMeta;
+
+/// `(toStructured? j).toOption`: the JSON as structured parameters, when it is an object or an
+/// array.
+fn to_structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structured> {
+    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
+        .get()
+        .clone();
+    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
+        .view()
+    {
+        ExceptView::Ok { a0 } => {
+            LOption::some(lean_types::lean::data::json::basic::Structured::cast_ref(a0).clone())
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `toJson x` at the instance global `inst`.
+fn to_json_at(inst: Obj, x: Obj) -> Json {
+    Json::from_obj(Closure::from_obj(inst).apply1(x))
+}
+
+/// A `Notification α` as a message (`CoeOut`), its parameters encoded by `to_json`.
+fn notification_message(method: LString, param_json: Json) -> Message {
+    Message::notification(method, to_structured_q(param_json))
+}
+
+/// A `Request Json` as a message (`CoeOut`).
+fn request_message(req: &Req) -> Message {
+    Message::request(
+        req.id().clone(),
+        req.method().clone(),
+        to_structured_q(req.param().clone()),
+    )
+}
+
+/// `Lean.Server.Watchdog.startFileWorker m` (ServerM): spawns the worker, starts forwarding its
+/// messages, initializes it and replays the document's queued requests.
+pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, IoError> {
+    let progress = crate::server::utils::mk_file_progress_at_pos_notification(
+        m.clone(),
+        &lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
+        LeanFileProgressKind::Processing,
+    );
+    let progress_json = to_json_at(
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        progress.param().clone().into_obj(),
+    );
+    write_message(
+        notification_message(progress.method().clone(), progress_json),
+        ctx,
+    )?;
+    let mut args = vec![LString::new("--worker")];
+    args.extend(ctx.args().iter().cloned());
+    args.push(m.uri().clone());
+    let spawn_args = lean_types::init::system::io::SpawnArgs::mk(
+        worker_cfg(),
+        ctx.worker_path().to_string().clone(),
+        lean_obj::LArray::from_vec(args),
+        LOption::none(),
+        lean_obj::LArray::new(),
+        true,
+        // Open a session for `kill`.
+        true,
+    );
+    let worker_proc = io_calls::spawn(spawn_args)?;
+    let exit_code = lean_calls::lean_std::sync::mutex::mutex_new::<LOption<lean_types::Boxed<u32>>>(
+        LOption::none(),
+    );
+    let initial_mode = m.dependency_build_mode();
+    // Sending the first `didOpen` builds the dependencies once: no builds after.
+    let updated_mode = if initial_mode == DependencyBuildMode::Once {
+        DependencyBuildMode::Never
+    } else {
+        initial_mode
+    };
+    let state =
+        lean_calls::lean_std::sync::mutex::mutex_new(lean_types::Boxed::new(WorkerState::Running));
+    let fw = FileWorker::mk(
+        m.clone().with_dependency_build_mode(updated_mode),
+        worker_proc,
+        exit_code,
+        LOption::none(),
+        state,
+    );
+    // Added without `commTask` so that `forwardMessages` can find it.
+    update_file_workers(fw.clone(), ctx)?;
+    let comm_task = forward_messages(fw.clone(), ctx)?;
+    let fw = fw.with_comm_task_q(LOption::some(comm_task));
+    let init_json = to_json_at(
+        lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        ctx.init_params().clone().into_obj(),
+    );
+    let init = Message::request(
+        request_id_of_nat(Nat::small(0)),
+        LString::new("initialize"),
+        to_structured_q(init_json),
+    );
+    lean_calls::lean::data::lsp::communication::write_lsp_message(
+        file_worker_stdin(fw.clone()),
+        init,
+    )?;
+    let item = lean_types::lean::data::lsp::basic::TextDocumentItem::mk(
+        m.uri().clone(),
+        LString::new("lean"),
+        m.version().clone(),
+        m.text().source().clone(),
+    );
+    let did_open = LeanDidOpenTextDocumentParams::mk(
+        lean_types::lean::data::lsp::text_sync::DidOpenTextDocumentParams::mk(item),
+        LOption::some(lean_types::Boxed::new(initial_mode)),
+    );
+    let did_open_json = to_json_at(
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_DID_OPEN_TEXT_DOCUMENT_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        did_open.into_obj(),
+    );
+    lean_calls::lean::data::lsp::communication::write_lsp_message(
+        file_worker_stdin(fw.clone()),
+        notification_message(LString::new("textDocument/didOpen"), did_open_json),
+    )?;
+    update_file_workers(fw.clone(), ctx)?;
+    let req_queue =
+        request_data_mutex_get_request_queue(ctx.request_data().clone(), m.uri().clone());
+    for (_, msg) in queue_entries(&req_queue) {
+        if lean_calls::lean::data::lsp::communication::write_lsp_message(
+            file_worker_stdin(fw.clone()),
+            request_message(&msg),
+        )
+        .is_err()
+        {
+            set_worker_state(fw.clone(), WorkerState::CannotWrite, ctx)?;
+            break;
+        }
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.terminateFileWorker uri` (ServerM): the worker forgotten, its pending
+/// requests answered `contentModified`, its diagnostics cleared, then `exit` sent.
+pub fn terminate_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, IoError> {
+    let Some(fw) = get_file_worker_q(&uri, ctx)?.get().cloned() else {
+        return Ok(Obj::boxed(0));
+    };
+    set_worker_state(fw.clone(), WorkerState::Terminating, ctx)?;
+    erase_file_worker(uri.clone(), ctx)?;
+    let r: Result<(), IoError> = (|| {
+        error_pending_requests(
+            uri.clone(),
+            ErrorCode::ContentModified,
+            LString::new(&format!(
+                "The file worker for {} has been terminated.",
+                uri.as_str()
+            )),
+            ctx,
+        )?;
+        // Clear the diagnostics so that stale errors do not stay in the editor.
+        let n = crate::server::utils::mk_publish_diagnostics_notification(
+            fw.doc().clone(),
+            lean_obj::LArray::new(),
+            LOption::none(),
+        );
+        let j = to_json_at(
+            lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+            n.param().clone().into_obj(),
+        );
+        write_message(notification_message(n.method().clone(), j), ctx)
+    })();
+    // The client closed stdout: the worker is still terminated.
+    let _ = r;
+    // A worker crashing during termination counts as terminated.
+    let _ = lean_calls::lean::data::lsp::communication::write_lsp_message(
+        file_worker_stdin(fw),
+        Message::notification(LString::new("exit"), LOption::none()),
+    );
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.tryWriteMessage uri msg` (ServerM): a request queued, then the message
+/// written to a running worker (a crashed one restarted on `didChange`).
+pub fn try_write_message(uri: LString, msg: Message, ctx: &ServerContext) -> Result<Obj, IoError> {
+    let Some(fw) = get_file_worker_q(&uri, ctx)?.get().cloned() else {
+        return Ok(Obj::boxed(0));
+    };
+    if let Some(req) = lean_calls::lean::data::json_rpc::request_of_message_q(msg.clone()).get() {
+        request_data_mutex_enqueue(ctx.request_data().clone(), uri.clone(), req.clone());
+    }
+    match get_worker_state(fw.clone(), ctx)? {
+        WorkerState::CannotWrite | WorkerState::Terminating => {}
+        WorkerState::Crashed => {
+            let is_did_change = matches!(
+                msg.view(),
+                lean_types::lean::data::json_rpc::MessageView::Notification { method, .. }
+                    if method.as_str() == "textDocument/didChange"
+            );
+            // Only `didChange` restarts a crashed worker.
+            if is_did_change {
+                erase_file_worker(uri, ctx)?;
+                start_file_worker(fw.doc().clone(), ctx)?;
+            }
+        }
+        WorkerState::Running => {
+            if lean_calls::lean::data::lsp::communication::write_lsp_message(
+                file_worker_stdin(fw.clone()),
+                msg,
+            )
+            .is_err()
+            {
+                set_worker_state(fw, WorkerState::CannotWrite, ctx)?;
+            }
+        }
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.notifyAboutStaleDependency uri staleDependency` (ServerM).
+pub fn notify_about_stale_dependency(
+    uri: LString,
+    stale_dependency: LString,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    let params =
+        lean_types::lean::data::lsp::internal::LeanStaleDependencyParams::mk(stale_dependency);
+    let j = to_json_at(
+        lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_STALE_DEPENDENCY_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+        params.into_obj(),
+    );
+    try_write_message(
+        uri,
+        notification_message(LString::new("$/lean/staleDependency"), j),
+        ctx,
+    )
+}
+
+#[allow(dead_code)]
+fn _unused_watchdog(_: Notification<Obj>, _: JRequest<Obj>) {}

@@ -1,6 +1,7 @@
 //! `Lean.Server.*` (`src/Lean/Server`).
 
 pub mod async_list;
+pub mod code_actions;
 pub mod completion;
 pub mod file_source;
 pub mod file_worker;
@@ -11,5 +12,4 @@ pub mod rpc;
 pub mod server_task;
 pub mod snapshots;
 pub mod utils;
-pub mod code_actions;
 pub mod watchdog;
