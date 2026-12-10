@@ -374,16 +374,7 @@ pub fn add_entry(
     }
     // `ext.toEnvExtension.modifyState env fun s => { s with state := ext.addEntryFn s.state b }`
     let add = ext.add_entry_fn().clone();
-    let f = Closure::from_fn(1, move |args| {
-        use lean_types::lean::environment::{
-            PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
-        };
-        let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(
-            args.into_iter().next().expect("one argument"),
-        );
-        let st = Closure::cast_ref(&add).apply2(s.state().clone(), b.clone());
-        s.with_state(st).into_obj()
-    });
+    let f = pea_lam_0_pap(add, b);
     let e = EnvExtension::<Obj>::from_obj(ext.to_env_extension().clone().into_obj());
     env_ext_modify_state(e, env, f.into_obj(), async_mode, async_decl, true, log)
 }
@@ -1358,7 +1349,7 @@ pub fn env_ext_set_state(
     async_mode: &AsyncMode,
     log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
-    let f = Closure::from_fn(1, move |_| s.clone()).into_obj();
+    let f = ees_lam_0_pap(s).into_obj();
     env_ext_modify_state(ext, env, f, async_mode, Name::anonymous(), true, log)
 }
 /// `EnvExtension.isGenTracked ext`.
@@ -1440,15 +1431,7 @@ pub fn persistent_modify_state(
     bump_gen: bool,
     log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
-    use lean_types::lean::environment::{
-        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
-    };
-    let g = Closure::from_fn(1, move |mut args| {
-        let ps = PersistentEnvExtensionState::<Obj, Obj>::from_obj(args.pop().expect("the state"));
-        let s = Closure::cast_ref(&f).apply1(ps.state().clone());
-        PersistentEnvExtensionState::<Obj, Obj>::mk(ps.imported_entries().clone(), s).into_obj()
-    })
-    .into_obj();
+    let g = pems_lam_0_pap(f).into_obj();
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
     env_ext_modify_state(e, env, g, async_mode, async_decl, bump_gen, log)
 }
@@ -1459,9 +1442,10 @@ pub fn persistent_set_state(
     s: Obj,
     log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
-    let f = Closure::from_fn(1, move |_| s.clone()).into_obj();
+    let g = pess_lam_0_pap(s).into_obj();
     let mode = ext.to_env_extension().async_mode().clone();
-    persistent_modify_state(ext, env, f, &mode, Name::anonymous(), true, log)
+    let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
+    env_ext_modify_state(e, env, g, &mode, Name::anonymous(), true, log)
 }
 /// `takeNewEntriesRev newEntries oldEntries` (its `implemented_by`): the entries in front of the
 /// physical suffix `oldEntries`, oldest first; without that suffix, the leading
@@ -1841,19 +1825,16 @@ pub fn promise_checked(
     let promise: lean_types::init::system::promise::Promise<KernelEnvironment> =
         lean_calls::init::system::promise::new();
     let result = lean_calls::init::system::promise::result_q(&promise);
-    let checked = env.checked().clone();
-    // `fun | some kenv => .pure kenv | none => env.checked`, run as a `BaseIO` closure.
-    let f = Closure::from_fn(
-        2,
-        move |args| match LOption::<KernelEnvironment>::cast_ref(&args[0]).get() {
-            Some(k) => lean_obj::LTask::pure(k.clone()).into_obj(),
-            None => checked.clone().into_obj(),
-        },
-    );
-    let main_checked = lean_calls::init::system::io::base_io_bind_task::<
-        LOption<KernelEnvironment>,
-        KernelEnvironment,
-    >(result, f.into_obj(), Nat::small(0), true);
+    // `Task.bind (sync := true)` of `fun | some kenv => .pure kenv | none => env.checked`: a pap
+    // of the exported lambda, so the environment it holds is marked for the thread resolving the
+    // promise, as a Lean closure's fixed arguments are (a Rust closure's captures are not).
+    let main_checked = Task::from_obj(task_bind_core_e(
+        result.into_obj(),
+        pc_lam_0_pap(env.clone().into_obj()).into_obj(),
+        0,
+        1,
+        0,
+    ));
     let main_env = env.clone().with_checked(main_checked);
     let reserved = Name::str(
         Name::anonymous(),
@@ -2193,4 +2174,68 @@ pub fn set_def_height_override(
         true,
         WriteLog::decl(decl_name),
     )
+}
+
+// ---- The state updates handed to `modifyStateCore`, as paps of their exported lambdas ----
+//
+// An asynchronous extension's update runs in `modifyCheckedAsync`'s task, possibly on the thread
+// that finishes the kernel check: as a Lean closure its fixed arguments are marked multi-threaded
+// with it, which a Rust closure's captures are not (their reference counts would race).
+
+lean_obj::import! {
+    /// `Task.bind x f prio sync` (lean.h's `lean_task_bind`: not kept alive).
+    fn task_bind_core_e(x: Obj, f: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_bind_core";
+    pap fn pc_lam_0_pap(env: Obj) -> Closure = "l_Lean_Environment_promiseChecked___lam__0___boxed" / 2;
+    pap fn pea_lam_0_pap(add: Obj, b: Obj) -> Closure =
+        "l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0" / 3;
+    pap fn pems_lam_0_pap(f: Obj) -> Closure =
+        "l_Lean_PersistentEnvExtension_modifyState___redArg___lam__0" / 2;
+    pap fn pess_lam_0_pap(s: Obj) -> Closure =
+        "l_Lean_PersistentEnvExtension_setState___redArg___lam__0" / 2;
+    pap fn ees_lam_0_pap(s: Obj) -> Closure = "l_Lean_EnvExtension_setState___redArg___lam__0___boxed" / 2;
+}
+
+/// `promiseChecked`'s `checked` (`_lam_0`, given the environment): the committed kernel
+/// environment, or the environment's own.
+pub fn pc_lam_0(env: &Obj, kenv: Obj) -> Obj {
+    match LOption::<KernelEnvironment>::from_obj(kenv).get() {
+        Some(k) => lean_obj::LTask::pure(k.clone()).into_obj(),
+        None => LeanEnvironment::cast_ref(env).checked().clone().into_obj(),
+    }
+}
+
+/// `PersistentEnvExtension.addEntry`'s update (`_lam_0`, given `addEntryFn` and the entry):
+/// `{ s with state := addEntryFn s.state b }`.
+pub fn pea_lam_0(add: Obj, b: Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
+    let st = Closure::from_obj(add).apply2(s.state().clone(), b);
+    s.with_state(st).into_obj()
+}
+
+/// `PersistentEnvExtension.modifyState`'s update (`_lam_0`, given `f`): `{ s with state := f s.state }`.
+pub fn pems_lam_0(f: Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
+    let st = Closure::from_obj(f).apply1(s.state().clone());
+    s.with_state(st).into_obj()
+}
+
+/// `PersistentEnvExtension.setState`'s update (`_lam_0`, given the state): `{ s with state }`.
+pub fn pess_lam_0(st: Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    PersistentEnvExtensionState::<Obj, Obj>::from_obj(s)
+        .with_state(st)
+        .into_obj()
+}
+
+/// `EnvExtension.setState`'s update (`_lam_0`, given the state): `fun _ => s`.
+pub fn ees_lam_0(st: &Obj, _s: &Obj) -> Obj {
+    st.clone()
 }
