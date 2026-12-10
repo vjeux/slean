@@ -700,3 +700,122 @@ pub fn mk_tag_declaration_extension(
     );
     register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)
 }
+
+// ----- `mkMapDeclarationExtension` (Lean/EnvExtension.lean; closures paps of its exported lambdas) -----
+
+type DeclMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj>;
+
+static MMDE_NO_ENTRIES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::LArray::<Obj>::new().into_obj());
+
+/// `mkMapDeclarationExtension`'s `addEntryFn` (`_lam_0`): `fun s (n, v) => s.insert n v`.
+pub fn mmde_add_entry_lam(s: Obj, p: Obj) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::ProdApi;
+    let p = lean_types::Prod::<Name, Obj>::from_obj(p);
+    DeclMap::from_obj(s)
+        .insert(
+            lean_containers::name::quick_cmp,
+            p.fst().clone(),
+            p.snd().clone(),
+        )
+        .into_obj()
+}
+
+/// `mkMapDeclarationExtension`'s `exportEntriesFnEx` (`_lam_1`, given `exportEntriesFn`):
+/// `exportEntriesFn env s`.
+pub fn mmde_export_entries_lam(export_entries_fn: Obj, env: Obj, s: Obj) -> Obj {
+    lean_obj::closure::Closure::from_obj(export_entries_fn).apply2(env, s)
+}
+
+/// `mkMapDeclarationExtension`'s `exportEntriesFn` (`_lam_2`): `fun _ => #[]`.
+pub fn mmde_no_entries_lam(_s: &Obj) -> Obj {
+    MMDE_NO_ENTRIES.get().clone()
+}
+
+/// `mkMapDeclarationExtension`'s `replay?` (`_lam_3`): the new constants' values in `newState`,
+/// added to `s`.
+pub fn mmde_replay_lam(_old: &Obj, new: &Obj, consts: Obj, s: Obj) -> Obj {
+    use lean_containers::TreeMapExt;
+    let new = DeclMap::cast_ref(new);
+    lean_types::List::<Name>::from_obj(consts)
+        .iter()
+        .fold(DeclMap::from_obj(s), |s, c| {
+            match new.get(lean_containers::name::quick_cmp, c) {
+                Some(a) => s.insert(lean_containers::name::quick_cmp, c.clone(), a.clone()),
+                None => s,
+            }
+        })
+        .into_obj()
+}
+
+/// `mkMapDeclarationExtension`'s `mkInitial` (`_lam_4`, given `{}`; an `IO` action returning its
+/// `EST.Out` cell).
+pub fn mmde_mk_initial_lam(empty: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(empty))
+}
+
+/// `mkMapDeclarationExtension`'s `addImportedFn` (`_lam_5`, given `{}`; an `ImportM` action
+/// returning its `EST.Out` cell).
+pub fn mmde_add_imported_lam(empty: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(empty))
+}
+
+lean_obj::import! {
+    pap fn mmde_add_entry_lam_pap() -> Closure =
+        "l_Lean_mkMapDeclarationExtension___redArg___lam__0" / 2;
+    pap fn mmde_export_entries_lam_pap(export_entries_fn: Obj) -> Closure =
+        "l_Lean_mkMapDeclarationExtension___redArg___lam__1" / 3;
+    pap fn mmde_no_entries_lam_pap() -> Closure =
+        "l_Lean_mkMapDeclarationExtension___redArg___lam__2___boxed" / 1;
+    pap fn mmde_replay_lam_pap() -> Closure =
+        "l_Lean_mkMapDeclarationExtension___redArg___lam__3___boxed" / 4;
+    pap fn mmde_mk_initial_lam_pap(empty: Obj) -> Closure =
+        "l_Lean_mkMapDeclarationExtension___redArg___lam__4___boxed" / 2;
+    pap fn mmde_add_imported_lam_pap(empty: Obj) -> Closure =
+        "l_Lean_mkMapDeclarationExtension___redArg___lam__5___boxed" / 4;
+    // The descriptor's default `statsFn` (`fun _ => .nil`), the `deriving Inhabited` default's
+    // lambda that Lean's compiled code shares.
+    pap fn mmde_stats_pap() -> Closure =
+        "l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__3___boxed" / 1;
+}
+
+/// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`: a persistent extension
+/// of a value per declaration.
+pub fn mk_map_declaration_extension(
+    name: Name,
+    async_mode: lean_types::lean::environment::AsyncMode,
+    log_writes: bool,
+    export_entries_fn: Obj,
+) -> Result<
+    lean_types::lean::env_extension::MapDeclarationExtension<Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+    };
+    let empty = || DeclMap::empty().into_obj();
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        name,
+        mmde_mk_initial_lam_pap(empty()).into_obj(),
+        mmde_add_imported_lam_pap(empty()).into_obj(),
+        mmde_add_entry_lam_pap().into_obj(),
+        mmde_export_entries_lam_pap(export_entries_fn).into_obj(),
+        mmde_stats_pap().into_obj(),
+        async_mode,
+        lean_types::Option::some(mmde_replay_lam_pap().into_obj()),
+        false,
+        log_writes,
+    );
+    let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        core,
+        mmde_no_entries_lam_pap().into_obj(),
+    );
+    let ext = crate::environment::register_persistent_env_extension_unsafe(
+        &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
+        d,
+    )?;
+    Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
+}

@@ -611,7 +611,7 @@ pub fn register_attribute_impl_builder(
 
 // ----- The attribute errors of `AttrM` (`throwAttrMustBeGlobal`, ... in `CoreM`) -----
 
-type Md = lean_types::lean::message::MessageData;
+pub(crate) type Md = lean_types::lean::message::MessageData;
 
 macro_rules! md_lazy {
     ($name:ident, $s:expr) => {
@@ -652,7 +652,7 @@ fn md_compose(a: Md, b: Md) -> Md {
 }
 
 /// `throwError msg` in `CoreM`: the message in the current context, at the current reference.
-fn core_throw_error<T>(m: &mut lean_types::monad::CoreM<'_>, msg: Md) -> CoreResult<T> {
+pub(crate) fn core_throw_error<T>(m: &mut lean_types::monad::CoreM<'_>, msg: Md) -> CoreResult<T> {
     use lean_types::lean::exception::{Exception, ExceptionApi};
     let r = m.ctx().r#ref().clone();
     let act = lean_obj::closure::Closure::cast_ref(
