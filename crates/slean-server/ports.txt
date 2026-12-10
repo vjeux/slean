@@ -272,6 +272,7 @@ Lean.Server.Completion.getCompletionKindForDecl = server::completion::eligible_h
 Lean.Server.Completion.getCompletionTagsForDecl = server::completion::eligible_header_decls::get_completion_tags_for_decl
 Lean.Server.Completion.getEligibleHeaderDecls = server::completion::eligible_header_decls::get_eligible_header_decls
 Lean.Server.Completion.allowCompletion = server::completion::eligible_header_decls::allow_completion
+Lean.Server.Completion.forEligibleDeclsM = server::completion::eligible_header_decls::for_eligible_decls_m
 Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie = server::completion::import_completion::available_imports_to_import_trie
 Lean.Lsp.ImportCompletion.isImportCompletionRequest = server::completion::import_completion::is_import_completion_request
 Lean.Lsp.ImportCompletion.collectAvailableImportsFromLake = server::completion::import_completion::collect_available_imports_from_lake

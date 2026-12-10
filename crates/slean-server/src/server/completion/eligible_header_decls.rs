@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.Completion.EligibleHeaderDecls`
 //! (`src/Lean/Server/Completion/EligibleHeaderDecls.lean`): the declarations completion may
-//! offer, the header's cached once. The cache (a `builtin_initialize` mutex) and the
-//! monad-generic `forEligibleDeclsM` stay compiled.
+//! offer, the header's cached once. The cache is a `builtin_initialize` mutex
+//! (compiler-ir's); `forEligibleDeclsM` is plain Rust over the caller's dictionaries.
 
 use crate::server::file_worker::utils::atomically;
 use lean_calls::lean::class as class_calls;
@@ -187,4 +187,74 @@ pub fn allow_completion(
         )
         .contains(&decl_name)
             && completion_name_calls::allow_completion(env, decl_name))
+}
+
+lean_obj::import! {
+    pap fn get_eligible_header_decls_pap(env: Obj) -> Closure = "l_Lean_Server_Completion_getEligibleHeaderDecls___boxed" / 6;
+    pap fn get_completion_kind_for_decl_pap(c: Obj) -> Closure = "l_Lean_Server_Completion_getCompletionKindForDecl___boxed" / 6;
+    pap fn get_completion_tags_for_decl_pap(n: Obj) -> Closure = "l_Lean_Server_Completion_getCompletionTagsForDecl___boxed" / 6;
+}
+
+/// `Lean.Server.Completion.forEligibleDeclsM f` (monad-generic, over the caller's dictionaries):
+/// `f` on the header's eligible declarations (the cached map's order), then on the current
+/// file's declarations completion allows, whose kind and tags are computed lazily (`MetaM`
+/// actions).
+pub fn for_eligible_decls_m(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    f: Obj,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi as _;
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let d1 = d.clone();
+    d.bind(inst_env.get_env().clone(), move |env| {
+        let lifted = Closure::from_obj(inst_lift.clone().into_obj()).apply2(
+            Obj::boxed(0),
+            get_eligible_header_decls_pap(env.clone()).into_obj(),
+        );
+        let (d2, inst_monad, f, env) = (d1.clone(), inst_monad.clone(), f.clone(), env.clone());
+        d1.bind(lifted, move |decls| {
+            let beq = lean_calls::init::prelude::INST_B_EQ.get().clone();
+            let hash = lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone();
+            let header =
+                lean_calls::lean_std::data::hash_map::basic::for_m::<Name, EligibleDecl, Obj>(
+                    &beq,
+                    &hash,
+                    inst_monad.clone(),
+                    f.clone(),
+                    EligibleHeaderDecls::from_obj(decls),
+                );
+            let (inst_monad, f, env) = (inst_monad.clone(), f.clone(), env.clone());
+            d2.bind(header, move |_| {
+                let (f, env2) = (f.clone(), env.clone());
+                let im = inst_monad.clone();
+                // `map₂` holds the current file's declarations.
+                let g = Closure::from_fn(2, move |a| {
+                    let (name, c) = (Name::from_obj(a[0].clone()), a[1].clone());
+                    if completion_name_calls::allow_completion(
+                        LeanEnvironment::from_obj(env2.clone()),
+                        name.clone(),
+                    ) {
+                        let decl = EligibleDecl::mk(
+                            ConstantInfo::from_obj(c.clone()),
+                            get_completion_kind_for_decl_pap(c).into_obj(),
+                            get_completion_tags_for_decl_pap(name.clone().into_obj()).into_obj(),
+                        );
+                        Closure::from_obj(f.clone()).apply2(name.into_obj(), decl.into_obj())
+                    } else {
+                        slean_data::monad::Dict::new(&im).pure(Obj::boxed(0))
+                    }
+                });
+                let constants = env_calls::constants(LeanEnvironment::from_obj(env.clone()));
+                lean_calls::lean::data::persistent_hash_map::for_m::<Obj, Name, ConstantInfo>(
+                    inst_monad.clone(),
+                    &lean_calls::init::prelude::INST_B_EQ.get().clone(),
+                    &lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+                    Value::from_obj(constants.map2().clone()),
+                    g.into_obj(),
+                )
+            })
+        })
+    })
 }

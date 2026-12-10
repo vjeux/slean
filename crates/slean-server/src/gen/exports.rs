@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2bd451a570fdd8aa
+//! ports.txt fingerprint: 9fae02665f4df457
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -448,8 +448,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Data_Lsp_LanguageFeatures, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_ProjFns, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Lean_Linter_Deprecated] meta [];
     forward [
-        l_Lean_Server_Completion_forEligibleDeclsM(O, O, O, O, O) -> O; // Lean.Server.Completion.forEligibleDeclsM def (Erased, Object, Object, TObject, TObject) : TObject
-        l_Lean_Server_Completion_forEligibleDeclsM___redArg(O, O, O, O) -> O; // Lean.Server.Completion.forEligibleDeclsM._redArg def (Object, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Server_Completion_eligibleHeaderDeclsMutex];
@@ -470,6 +468,10 @@ lean_obj::export! {
     port "Lean.Server.Completion.allowCompletion" = crate::server::completion::eligible_header_decls::allow_completion {
         fn l_Lean_Server_Completion_allowCompletion(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::server::completion::eligible_header_decls::EligibleDecl>, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Server_Completion_allowCompletion___boxed;
+    }
+    port "Lean.Server.Completion.forEligibleDeclsM" = crate::server::completion::eligible_header_decls::for_eligible_decls_m {
+        fn l_Lean_Server_Completion_forEligibleDeclsM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Completion_forEligibleDeclsM___redArg(x1, x2, x3, x4);
     }
 }
 
