@@ -594,3 +594,21 @@ pub fn error_name_info_format(
     );
     Ok(fapp(f, format_stx_range(ctx, info.stx())))
 }
+
+/// `PartialContextInfo.format ctx`: `command`, `parent[name]` or `autoImplicits[#[…]]`.
+pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
+    use lean_types::lean::elab::info_tree::types::PartialContextInfoView;
+    match ctx.view() {
+        PartialContextInfoView::CommandCtx { .. } => ftext("command"),
+        PartialContextInfoView::ParentDeclCtx { parent_decl } => {
+            let n = lean_calls::init::data::to_string::name::to_string(parent_decl.clone(), true);
+            ftext(&format!("parent[{}]", n.as_str()))
+        }
+        PartialContextInfoView::AutoImplicitCtx { auto_implicits } => {
+            let l = List::from_vec(auto_implicits.iter().cloned().collect());
+            let s = lean_calls::lean::elab::info_tree::main::expr_list_to_string_at_partial_context_info_format(&l);
+            ftext(&format!("autoImplicits[#{}]", s.as_str()))
+        }
+        _ => unreachable!("PartialContextInfo has three constructors"),
+    }
+}
