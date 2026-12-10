@@ -31,6 +31,7 @@ pub mod norm_cast;
 pub mod refl;
 pub mod repeat;
 pub mod replace;
+pub mod revert;
 pub mod rewrite;
 pub mod rewrites;
 pub mod rfl;

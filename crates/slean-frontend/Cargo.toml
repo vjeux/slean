@@ -26,6 +26,7 @@ slean-linter = { path = "../slean-linter" }
 slean-tactic = { path = "../slean-tactic" }
 slean-tactic-meta = { path = "../slean-tactic-meta" }
 slean-tactic-do = { path = "../slean-tactic-do" }
+slean-meta-match = { path = "../slean-meta-match" }
 slean-simp = { path = "../slean-simp" }
 slean-compiler = { path = "../slean-compiler" }
 slean-rt = { path = "../slean-rt" }

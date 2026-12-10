@@ -1095,6 +1095,7 @@ dependencies = [
  "slean-leanobj",
  "slean-linter",
  "slean-meta",
+ "slean-meta-match",
  "slean-olean-abi",
  "slean-parser",
  "slean-pp",
@@ -1286,6 +1287,20 @@ dependencies = [
  "slean-core",
  "slean-data",
  "slean-leanobj",
+ "slean-rt",
+]
+
+[[package]]
+name = "slean-meta-match"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-core",
+ "slean-leanobj",
+ "slean-meta",
  "slean-rt",
 ]
 

@@ -45,6 +45,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(legacy_entry_points());
     std::hint::black_box(parser_entry_points());
     std::hint::black_box(tactic_entry_points());
+    std::hint::black_box(meta_match_entry_points());
     std::hint::black_box(simp_entry_points());
     std::hint::black_box(compiler_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
@@ -104,6 +105,13 @@ pub fn tactic_entry_points() -> Vec<*const ()> {
     v.extend(slean_tactic_meta::entry_points());
     v.extend(slean_tactic_do::entry_points());
     v
+}
+
+/// The match compiler's ports (slean-meta-match: `Lean.Meta.Match.*`, `Lean.Meta.Constructions.*`,
+/// `Lean.Meta.IndPredBelow`, `Lean.Meta.SizeOf`), which `lake` links too. A reference from code
+/// the binary runs keeps them in the link.
+pub fn meta_match_entry_points() -> Vec<*const ()> {
+    slean_meta_match::entry_points()
 }
 
 /// The elaborator core's port of `simp` (slean-simp: `Lean.Meta.Tactic.Simp.*`), which `lake`

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 const PORTING_CRATES: &[&str] = &[
     "slean-core",
     "slean-meta",
+    "slean-meta-match",
     "slean-simp",
     "slean-elab",
     "slean-tactic",
@@ -286,6 +287,7 @@ pub(crate) const FORBID: &[&str] = &[
     "lean-containers",
     "slean-sym",
     "slean-grind-elab",
+    "slean-meta-match",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).

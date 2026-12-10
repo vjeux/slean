@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str = "  lint-exceptions [--report] [CRATE...]
       Ported code catches Lean exceptions only through Lean's combinators (spec 021 FR5): list
       `Err(..)` matches and `.ok()`, `.err()`, `.is_err()`, `.is_ok()` in the elaborator's crates (default: slean-core,
-      slean-meta, slean-simp, slean-elab, slean-tactic, slean-grind, slean-sym); fails if any.
+      slean-meta, slean-meta-match, slean-simp, slean-elab, slean-tactic, slean-grind, slean-sym); fails if any.
       A line marked `// not a Lean exception` is skipped. --report: list without failing.
 ";
 
@@ -24,6 +24,7 @@ pub const USAGE: &str = "  lint-exceptions [--report] [CRATE...]
 const CRATES: &[&str] = &[
     "slean-core",
     "slean-meta",
+    "slean-meta-match",
     "slean-simp",
     "slean-elab",
     "slean-tactic",

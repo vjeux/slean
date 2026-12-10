@@ -5,6 +5,7 @@ pub mod export_attr;
 pub mod ffi;
 pub mod implemented_by_attr;
 pub mod init_attr;
+pub mod inline_attrs;
 pub mod ir;
 pub mod lcnf;
 pub mod meta_attr;

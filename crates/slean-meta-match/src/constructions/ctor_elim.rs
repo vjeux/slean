@@ -1,0 +1,365 @@
+//! `Lean.Meta.Constructions.CtorElim` (`Lean/Meta/Constructions/CtorElim.lean`): the
+//! constructor-index eliminator `T.ctorElim` and its motive `T.ctorElimType`. The
+//! per-constructor `T.ctor.elim` (`mkConstructorElim`, which sets the `elab_as_elim` tag) stays
+//! compiled.
+
+use super::*;
+use lean_obj::LString;
+use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
+use lean_types::lean::level::{Level, LevelView};
+use slean_core::m;
+
+crate::name! {
+    PULIFT = "PULift",
+    PULIFT_UP = "PULift.up",
+    PULIFT_DOWN = "PULift.down",
+    NAT = "Nat",
+    EQ = "Eq",
+    CTOR_IDX = "ctorIdx",
+    H = "h",
+    K = "k",
+}
+
+/// `reassocMax l`: a right-nested `max`.
+pub fn reassoc_max(l: &Level) -> Level {
+    fn max_args(l: &Level, lvls: &mut Vec<Level>) {
+        match l.view() {
+            LevelView::Max { a0: lhs, a1: rhs } => {
+                max_args(lhs, lvls);
+                max_args(rhs, lvls);
+            }
+            _ => lvls.push(l.clone()),
+        }
+    }
+    let mut lvls = Vec::new();
+    max_args(l, &mut lvls);
+    let last = lvls.pop().expect("back!");
+    lvls.into_iter()
+        .rev()
+        .fold(last, |acc, u| Level::max(u, acc))
+}
+
+/// `maxLevels es`: the normalized `max` of the universe levels of `es`.
+pub fn max_levels(m: &mut MetaM<'_>, es: &[Expr]) -> R<Level> {
+    let mut max_level = get_level(m, &es[0])?;
+    for e in &es[1..] {
+        let l = get_level(m, e)?;
+        max_level = lean_calls::lean::level::mk_level_max_prime(max_level, l);
+    }
+    Ok(reassoc_max(&lean_calls::lean::level::normalize(&max_level)))
+}
+
+/// `mkPULift r t`.
+pub fn mk_pulift(m: &mut MetaM<'_>, r: &Level, t: &Expr) -> R<Expr> {
+    let s = get_level(m, t)?;
+    Ok(Expr::app(
+        mk_const(PULIFT.get().clone(), list(vec![r.clone(), s])),
+        t.clone(),
+    ))
+}
+
+/// `withMkPULiftUp t k`: `PULift.up (k t')` for `t = PULift t'`.
+pub fn with_mk_pulift_up(
+    m: &mut MetaM<'_>,
+    t: &Expr,
+    k: impl FnOnce(&mut MetaM<'_>, Expr) -> R<Expr>,
+) -> R<Expr> {
+    let t = whnf(m, t)?;
+    if is_app_of_arity(&t, PULIFT.get(), 1) {
+        let t2 = app_arg(&t);
+        let e = k(m, t2.clone())?;
+        Ok(mk_app_n(
+            mk_const(PULIFT_UP.get().clone(), const_levels(&app_fn(&t))),
+            &[t2, e],
+        ))
+    } else {
+        throw_error(m, m!("withMkPULiftUp: expected PULift type, got ", t))
+    }
+}
+
+/// `mkPULiftDown e`.
+pub fn mk_pulift_down(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
+    let t = infer_type(m, e)?;
+    let t = whnf(m, &t)?;
+    if is_app_of_arity(&t, PULIFT.get(), 1) {
+        let t2 = app_arg(&t);
+        Ok(mk_app_n(
+            mk_const(PULIFT_DOWN.get().clone(), const_levels(&app_fn(&t))),
+            &[t2, e.clone()],
+        ))
+    } else {
+        throw_error(m, m!("mkULiftDown: expected ULift type, got ", t))
+    }
+}
+
+/// `mkNatLookupTableLifting n es`.
+pub fn mk_nat_lookup_table_lifting(m: &mut MetaM<'_>, n: &Expr, es: &[Expr]) -> R<Expr> {
+    let u = max_levels(m, es)?;
+    let one = Level::succ(Level::zero());
+    let u2 = reassoc_max(&lean_calls::lean::level::normalize(
+        &lean_calls::lean::level::mk_level_max_prime(u.clone(), one),
+    ));
+    let mut lifted = Vec::new();
+    for e in es {
+        lifted.push(mk_pulift(m, &u, e)?);
+    }
+    lean_calls::lean::meta::nat_table::mk_nat_lookup_table(
+        m,
+        n.clone(),
+        Expr::sort(u2),
+        &larray(&lifted),
+    )
+}
+
+/// `mkCtorElimTypeName indName`.
+pub fn mk_ctor_elim_type_name(ind_name: &Name) -> Name {
+    Name::str(ind_name.clone(), LString::new("ctorElimType"))
+}
+
+/// `addAndCompile decl`.
+pub fn add_and_compile(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
+    lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, false).map(drop)
+}
+
+fn raw_nat(i: usize) -> Expr {
+    Expr::lit(lean_types::lean::expr::Literal::nat_val(nat(i)))
+}
+
+/// `mkCtorElimType indName`: declares `indName.ctorElimType`.
+fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+    use super::ConstantInfoOwnedExt;
+    let c = get_const_info(m, ind_name)?;
+    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+        unreachable!()
+    };
+    if info.ctors().len() == 0 {
+        return Ok(());
+    }
+    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_info = get_const_val(m, &cases_on_name)?;
+    let np = small(info.num_params());
+    let ni = small(info.num_indices());
+    let e = m.forall_telescope(cases_on_info.r#type().clone(), false, |m, xs, _| {
+        let params = xs[..np.min(xs.len())].to_vec();
+        let motive = xs.get(np).cloned().unwrap_or_else(default_expr);
+        let alts = xs[(np + 1 + ni + 1).min(xs.len())..].to_vec();
+        with_local_decl_d(
+            m,
+            CTOR_IDX.get().clone(),
+            mk_const0(NAT.get()),
+            |m, ctor_idx| {
+                let mut es = Vec::new();
+                for a in &alts {
+                    es.push(infer_type(m, a)?);
+                }
+                let e = mk_nat_lookup_table_lifting(m, &ctor_idx, &es)?;
+                let mut ys = params.clone();
+                ys.extend([motive.clone(), ctor_idx.clone()]);
+                mk_lambda_fvars(m, &ys, e)
+            },
+        )
+    })?;
+    let decl_name = mk_ctor_elim_type_name(ind_name);
+    let ty = infer_type(m, &e)?;
+    let dv = mk_definition_val_inferring_unsafe(
+        m,
+        decl_name.clone(),
+        cases_on_info.level_params().clone(),
+        ty,
+        e,
+        ReducibilityHints::abbrev(),
+    );
+    add_and_compile(m, Declaration::defn_decl(dv))?;
+    let n = decl_name.clone();
+    modify_env(m, |env| {
+        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+    });
+    add_protected(m, &decl_name);
+    set_reducible_attribute(m, &decl_name);
+    Ok(())
+}
+
+/// `mkIndCtorElim indName`: declares `indName.ctorElim`.
+fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+    use super::ConstantInfoOwnedExt;
+    let c = get_const_info(m, ind_name)?;
+    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+        unreachable!()
+    };
+    let ctor_elim_type_name = mk_ctor_elim_type_name(ind_name);
+    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_info = get_const_val(m, &cases_on_name)?;
+    let lv: Vec<Level> = vec_of(cases_on_info.level_params())
+        .into_iter()
+        .map(Level::param)
+        .collect();
+    let Some((v, us)) = lv.split_first() else {
+        panic!("unexpected universe levels on `casesOn`")
+    };
+    let (v, us) = (v.clone(), us.to_vec());
+    let vus = |v: &Level| {
+        let mut l = vec![v.clone()];
+        l.extend(us.iter().cloned());
+        list(l)
+    };
+    let np = small(info.num_params());
+    let ni = small(info.num_indices());
+    let ctors = vec_of(info.ctors());
+    let e = m.forall_telescope(cases_on_info.r#type().clone(), false, |m, xs, _| {
+        let params = xs[..np.min(xs.len())].to_vec();
+        let motive = xs.get(np).cloned().unwrap_or_else(default_expr);
+        let indices = xs[(np + 1).min(xs.len())..(np + 1 + ni).min(xs.len())].to_vec();
+        let major_arg = xs.get(np + 1 + ni).cloned().unwrap_or_else(default_expr);
+        let mut ism = indices.clone();
+        ism.push(major_arg);
+        with_local_decl_d(
+            m,
+            CTOR_IDX.get().clone(),
+            mk_const0(NAT.get()),
+            |m, ctor_idx| {
+                let mut pm = params.clone();
+                pm.push(motive.clone());
+                let k_type_f = mk_app_n(mk_const(ctor_elim_type_name.clone(), vus(&v)), &pm);
+                let k_type = Expr::app(k_type_f.clone(), ctor_idx.clone());
+                let mut pi = params.clone();
+                pi.extend(ism.iter().cloned());
+                let ctor_app = mk_app_n(mk_const(ctor_idx_name(ind_name), list(us.clone())), &pi);
+                let h_type = mk_eq(m, ctor_idx.clone(), ctor_app)?;
+                with_local_decl_d(m, H.get().clone(), h_type.clone(), |m, h| {
+                    with_local_decl_d(m, K.get().clone(), k_type.clone(), |m, k| {
+                        let body = mk_arrow(m, h_type.clone(), mk_app_n(motive.clone(), &ism))?;
+                        let motive2 = mk_lambda_fvars(m, &ism, body)?;
+                        let mut e = mk_const(cases_on_info.name().clone(), vus(&v));
+                        e = mk_app_n(e, &params);
+                        e = Expr::app(e, motive2);
+                        e = mk_app_n(e, &ism);
+                        let mut alts = Vec::new();
+                        for (i, ctor_name) in ctors.iter().enumerate() {
+                            let ctor =
+                                mk_app_n(mk_const(ctor_name.clone(), list(us.clone())), &params);
+                            let ctor_type = infer_type(m, &ctor)?;
+                            alts.push(m.forall_telescope(ctor_type, false, |m, zs, _| {
+                                let one = Level::succ(Level::zero());
+                                let heq = mk_app_n(
+                                    mk_const(EQ.get().clone(), list(vec![one])),
+                                    &[mk_const0(NAT.get()), ctor_idx.clone(), raw_nat(i)],
+                                );
+                                with_local_decl_d(m, H.get().clone(), heq, |m, h2| {
+                                    let e = lean_calls::lean::meta::app_builder::mk_eq_nd_rec(
+                                        m,
+                                        k_type_f.clone(),
+                                        k.clone(),
+                                        h2.clone(),
+                                    )?;
+                                    let e = mk_pulift_down(m, &e)?;
+                                    let e = mk_app_n(e, zs);
+                                    let mut ys = zs.to_vec();
+                                    ys.push(h2);
+                                    mk_lambda_fvars(m, &ys, e)
+                                })
+                            })?);
+                        }
+                        let e = mk_app_n(e, &alts);
+                        let e = Expr::app(e, h.clone());
+                        let mut ys = params.clone();
+                        ys.extend([motive.clone(), ctor_idx.clone()]);
+                        ys.extend(ism.iter().cloned());
+                        ys.extend([h.clone(), k.clone()]);
+                        mk_lambda_fvars(m, &ys, e)
+                    })
+                })
+            },
+        )
+    })?;
+    let decl_name = ctor_elim_name(ind_name);
+    let ty = infer_type(m, &e)?;
+    let dv = mk_definition_val_inferring_unsafe(
+        m,
+        decl_name.clone(),
+        cases_on_info.level_params().clone(),
+        ty,
+        e,
+        ReducibilityHints::abbrev(),
+    );
+    add_and_compile(m, Declaration::defn_decl(dv))?;
+    mark_aux_recursor(m, &decl_name);
+    let n = decl_name.clone();
+    modify_env(m, |env| {
+        lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+    });
+    add_protected(m, &decl_name);
+    set_reducible_attribute(m, &decl_name);
+    Ok(())
+}
+
+/// `mkCtorElim indName`: `T.ctorElimType`, `T.ctorElim` and the `T.ctor.elim`s.
+pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+    use super::ConstantInfoOwnedExt;
+    if !has_const(m, &ctor_idx_name(ind_name)) {
+        return Ok(());
+    }
+    let c = get_const_info(m, ind_name)?;
+    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+        return Ok(());
+    };
+    if ind_val.ctors().len() <= 1 {
+        return Ok(());
+    }
+    if lean_calls::lean::meta::infer_type::is_prop_former_type(
+        m,
+        ind_val.to_constant_val().r#type().clone(),
+    )? {
+        return Ok(());
+    }
+    if !super::cases_on::is_large_eliminating(m, ind_name)? {
+        return Ok(());
+    }
+    let exporting = !is_private_name(ind_name);
+    super::ctor_idx::with_exporting(m, exporting, |m| {
+        mk_ctor_elim_type(m, ind_name)?;
+        mk_ind_ctor_elim(m, ind_name)?;
+        lean_calls::lean::meta::constructions::ctor_elim::mk_constructor_elim(m, ind_name.clone())
+            .map(drop)
+    })
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    pub fn reassoc_max(l: Level) -> Level {
+        super::reassoc_max(&l)
+    }
+
+    pub fn max_levels(m: &mut MetaM<'_>, es: lean_obj::LArray<Expr>) -> R<Level> {
+        super::max_levels(m, &vec_of_array(&es))
+    }
+
+    pub fn mk_pulift(m: &mut MetaM<'_>, r: Level, t: Expr) -> R<Expr> {
+        super::mk_pulift(m, &r, &t)
+    }
+
+    pub fn mk_pulift_down(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::mk_pulift_down(m, &e)
+    }
+
+    pub fn mk_nat_lookup_table_lifting(
+        m: &mut MetaM<'_>,
+        n: Expr,
+        es: lean_obj::LArray<Expr>,
+    ) -> R<Expr> {
+        super::mk_nat_lookup_table_lifting(m, &n, &vec_of_array(&es))
+    }
+
+    pub fn mk_ctor_elim_type_name(ind_name: Name) -> Name {
+        super::mk_ctor_elim_type_name(&ind_name)
+    }
+
+    pub fn mk_ctor_elim_name(ind_name: Name) -> Name {
+        ctor_elim_name(&ind_name)
+    }
+
+    pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
+        super::mk_ctor_elim(m, &ind_name)
+    }
+}
