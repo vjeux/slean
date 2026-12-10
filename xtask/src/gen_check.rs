@@ -63,6 +63,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             args: strs(&[
                 "abi-gen",
                 "--exports",
+                "--force",
                 "--lean-build",
                 "target/lean4/build/release/stage1",
             ]),

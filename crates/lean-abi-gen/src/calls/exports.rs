@@ -30,15 +30,43 @@ pub struct Port {
     pub unchecked: bool,
     pub value_only: bool,
     pub via: Option<String>,
+    /// A `# pending (reason): entry` line: its glue is generated and type-checked, but it is
+    /// neither exported nor swapped in (spec 016 FR27).
+    pub pending: bool,
+}
+
+/// A port's Rust path as the generated exports name it: a path relative to the crate under
+/// `crate::`, or a `::`-absolute path (another crate's function, e.g. lean-types' derived
+/// instances) as it is.
+pub fn rust_path(p: &str) -> String {
+    if p.starts_with("::") {
+        p.to_string()
+    } else {
+        format!("crate::{p}")
+    }
 }
 
 /// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(via Monad)] [(unchecked)|(value-only)]`,
-/// `#` comments).
+/// `#` comments), with the pending ones (`# pending (reason): entry`, spec 016 FR27).
 pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
     text.lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| {
+        .filter_map(|l| {
+            if l.is_empty() {
+                return None;
+            }
+            let Some(comment) = l.strip_prefix('#') else {
+                return Some((l, false));
+            };
+            // `# pending: entry` or `# pending (reason): entry`; any other comment is skipped.
+            let rest = comment.trim_start().strip_prefix("pending")?;
+            let entry = match rest.trim_start().strip_prefix('(') {
+                Some(r) => r.split_once("):")?.1,
+                None => rest.trim_start().strip_prefix(':')?,
+            };
+            Some((entry.trim(), true))
+        })
+        .map(|(l, pending)| {
             let (lean, rust) = l
                 .split_once('=')
                 .ok_or_else(|| format!("ports.txt: `{l}` is not `Lean.Name = rust::path`"))?;
@@ -61,6 +89,7 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
                 unchecked,
                 value_only,
                 via,
+                pending,
             })
         })
         .collect()
@@ -145,7 +174,7 @@ pub fn port_items(
                 ));
             }
             let sym = c_name(d.name());
-            let _ = writeln!(code, "    global {sym} = crate::{};", p.rust);
+            let _ = writeln!(code, "    global {sym} = {};", rust_path(&p.rust));
             symbols.push(sym);
             continue;
         }
@@ -162,9 +191,9 @@ pub fn port_items(
             let sym = c_name(d.name());
             let _ = writeln!(
                 code,
-                "    port \"{}\" = crate::{}{}{} {{\n        fn {sym}({}) -> {ret}{via};",
+                "    port \"{}\" = {}{}{} {{\n        fn {sym}({}) -> {ret}{via};",
                 p.lean,
-                p.rust,
+                rust_path(&p.rust),
                 if p.unchecked { " unchecked" } else { "" },
                 if p.value_only { " value_only" } else { "" },
                 params.join(", ")
@@ -277,18 +306,18 @@ pub fn port_items(
             };
             let _ = writeln!(
                 natives,
-                "    native fn {csym}({}) -> {ret}{via} = crate::{};",
+                "    native fn {csym}({}) -> {ret}{via} = {};",
                 params.join(", "),
-                p.rust
+                rust_path(&p.rust)
             );
             continue;
         }
         let sym = c_name(d.name());
         let _ = writeln!(
             code,
-            "    port \"{}\" = crate::{}{}{} {{\n        fn {sym}({}) -> {ret}{via};",
+            "    port \"{}\" = {}{}{} {{\n        fn {sym}({}) -> {ret}{via};",
             p.lean,
-            p.rust,
+            rust_path(&p.rust),
             if p.unchecked { " unchecked" } else { "" },
             if p.value_only { " value_only" } else { "" },
             params.join(", ")
@@ -495,6 +524,42 @@ mod tests {
                 Some("Lean.Meta.MetaM")
             )
             .is_err()
+        );
+    }
+
+    /// spec 016 FR27: `# pending` entries are read as pending ports (a reason may hold colons);
+    /// other comments are skipped.
+    #[test]
+    fn pending_entries_are_read_as_pending_ports() {
+        let text = "A.f = crate::f\n\
+                    # a comment = not an entry\n\
+                    # pending (net loss: core/simp, Dec 9): B.g = crate::g (unchecked)\n\
+                    # pending: C.h = crate::h\n";
+        let ports = super::read_ports(text).unwrap();
+        let got: Vec<(&str, &str, bool, bool)> = ports
+            .iter()
+            .map(|p| (p.lean.as_str(), p.rust.as_str(), p.pending, p.unchecked))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("A.f", "crate::f", false, false),
+                ("B.g", "crate::g", true, true),
+                ("C.h", "crate::h", true, false),
+            ]
+        );
+    }
+
+    /// spec 016 FR29: a port path is relative to the crate unless it starts with `::`.
+    #[test]
+    fn rust_paths_are_crate_relative_or_absolute() {
+        assert_eq!(
+            super::rust_path("lcnf::to_lcnf::visit"),
+            "crate::lcnf::to_lcnf::visit"
+        );
+        assert_eq!(
+            super::rust_path("::lean_types::lean::derived::inst_to_json"),
+            "::lean_types::lean::derived::inst_to_json"
         );
     }
 }

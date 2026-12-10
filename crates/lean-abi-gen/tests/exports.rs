@@ -28,6 +28,7 @@ fn extern_declarations_become_native_entries() {
         unchecked: false,
         value_only: false,
         via: None,
+        pending: false,
     };
     let only_externs = port_items(
         &tdb,

@@ -503,4 +503,4 @@ Int.Internal.Linear.Poly.gcdAll = arith::exports::int_poly_gcd_all
 Lean.Meta.Simp.reportDiag = diagnostics::exports::report_diag
 Lean.Meta.Simp.mkDiagMessages = diagnostics::exports::mk_diag_messages
 Lean.Meta.Simp.mkSimpDiagSummary = diagnostics::exports::mk_simp_diag_summary
-# pending (batch off until the landing gate): Lean.Meta.addDeclToUnfold = attr::exports::add_decl_to_unfold
+# draft (batch off until the landing gate; its glue does not type-check yet, spec 016 FR27: the kind is an AttributeKind, not a u8): Lean.Meta.addDeclToUnfold = attr::exports::add_decl_to_unfold

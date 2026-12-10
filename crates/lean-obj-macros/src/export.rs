@@ -856,6 +856,9 @@ pub(crate) enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
     Natives(Option<Ident>, Vec<Native>, Vec<Port>),
+    /// `pending <name>;` and one module's pending ports (`# pending` in `ports.txt`, spec 016
+    /// FR27).
+    Pending(Ident, Vec<Port>),
 }
 
 impl Parse for Export {
@@ -865,6 +868,26 @@ impl Parse for Export {
             let ms = idents(input)?;
             input.parse::<Token![;]>()?;
             return Ok(Export::EntryPoints(ms));
+        }
+        if peek_kw(input, "pending") {
+            input.parse::<Ident>()?;
+            let name: Ident = input.parse()?;
+            input.parse::<Token![;]>()?;
+            let mut ports = Vec::new();
+            while !input.is_empty() {
+                if peek_kw(input, "global") {
+                    // A pending ported constant: its glue is the module's initializer, which a
+                    // pending port does not swap.
+                    input.parse::<Ident>()?;
+                    input.parse::<Ident>()?;
+                    input.parse::<Token![=]>()?;
+                    input.parse::<Path>()?;
+                    input.parse::<Token![;]>()?;
+                } else {
+                    ports.push(input.parse()?);
+                }
+            }
+            return Ok(Export::Pending(name, ports));
         }
         let name = if peek_kw(input, "natives") {
             input.parse::<Ident>()?;
@@ -1379,6 +1402,58 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
     Some((def, reg))
 }
 
+/// A pending port's entry (spec 016 FR27): the body an exported entry runs (its arguments bound,
+/// the Rust function called, the result encoded), type-checked inside a plain function that has no
+/// symbol of its own, is never swapped in and never runs. It is the module's `index`th pending
+/// entry, named `pending_entry_<index>` (its C symbol is not a Rust function name).
+fn expand_pending(port: &Port, index: usize) -> syn::Result<Tokens> {
+    let mut cps = Vec::new();
+    let mut args = Vec::new();
+    let mut borrows = Vec::new();
+    for p in &port.params {
+        let borrowed = match &p.kind {
+            Kind::Slot { owned, .. } => !owned,
+            Kind::Object { borrowed, .. } => *borrowed,
+            _ => true,
+        };
+        borrows.push(borrowed);
+        if matches!(p.kind, Kind::Void) {
+            args.push(None);
+            continue;
+        }
+        let n = &p.name;
+        cps.push((n.clone(), p.kind.cty()));
+        args.push(Some(quote!(#n)));
+    }
+    let body = call_body(
+        &port.params,
+        &port.rust,
+        port.handle.as_ref(),
+        &port.ret,
+        &args,
+        &borrows,
+    )?;
+    let name = format_ident!("pending_entry_{}", index);
+    let doc = format!("The glue of `{}` (`{}`).", port.symbol, port.lean.value());
+    let decl: Vec<Tokens> = cps
+        .iter()
+        .map(|(n, t)| {
+            let t = t.tokens();
+            quote!(#n: #t)
+        })
+        .collect();
+    let names: Vec<&Ident> = cps.iter().map(|(n, _)| n).collect();
+    Ok(quote! {
+        #[doc = #doc]
+        pub unsafe extern "C" fn #name(#(#decl),*) {
+            let _ = (#(&#names,)*);
+            let _rust = move || { #body };
+        }
+    })
+}
+
+/// One ported function's items: its slot, entry, original and boxed forms, with the symbols they
+/// define and the slot's registration.
 fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
@@ -2015,6 +2090,19 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
+        Export::Pending(name, ports) => {
+            let fns = ports
+                .iter()
+                .enumerate()
+                .map(|(i, p)| expand_pending(p, i))
+                .collect::<syn::Result<Vec<_>>>()?;
+            Ok(quote! {
+                #[doc = "This module's pending ports (`# pending` in `ports.txt`): the glue of their entries, type-checked but neither exported nor swapped in (spec 016 FR27)."]
+                pub mod #name {
+                    #(#fns)*
+                }
+            })
+        }
         Export::Natives(name, ns, hooks) => {
             let mut out = Tokens::new();
             let mut syms = Vec::new();
