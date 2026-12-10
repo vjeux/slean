@@ -4637,3 +4637,37 @@ pub fn elab_term_aux(
         })
     })
 }
+
+mod parent_decl_paps {
+    lean_obj::import! {
+        pub pap fn get_decl_name_q() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_getDeclName_x3f___boxed" / 7;
+        pub pap fn get_auto_implicits() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadAutoImplicitsTermElabM___lam__0___boxed" / 7;
+    }
+}
+
+/// `instMonadParentDeclTermElabM`: `MonadParentDecl TermElabM` (a one-field structure:
+/// `getParentDeclName? := getDeclName?`).
+pub fn inst_monad_parent_decl_term_elab_m() -> Obj {
+    parent_decl_paps::get_decl_name_q().into_obj()
+}
+
+/// `instMonadAutoImplicitsTermElabM`: `MonadAutoImplicits TermElabM` (a one-field structure).
+pub fn inst_monad_auto_implicits_term_elab_m() -> Obj {
+    parent_decl_paps::get_auto_implicits().into_obj()
+}
+
+/// `instMonadAutoImplicitsTermElabM`'s `getAutoImplicits`: the auto-bound implicits collected so
+/// far (none outside an auto-bound context).
+pub fn inst_monad_auto_implicits_get(m: &mut TermM<'_>) -> TermResult<Obj> {
+    use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    Ok(match m.ctx().auto_bound_implicit_context().get() {
+        Some(c) => {
+            let vars = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::from_obj(
+                c.bound_variables().clone(),
+            );
+            lean_calls::lean::data::persistent_array::to_array(&vars).into_obj()
+        }
+        None => LArray::<Expr>::new().into_obj(),
+    })
+}
