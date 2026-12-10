@@ -1140,3 +1140,48 @@ fn let_decl_body(
         )?,
     ))
 }
+
+/// `elabLetDecl`: `let` (the default configuration).
+pub fn elab_let_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
+    let config = LetConfig::mk(false, false, false, false, false, LOption::none());
+    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+}
+
+/// `elabHaveDecl`: `have`, a nondependent `let`.
+pub fn elab_have_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
+    let config = LetConfig::mk(true, false, false, false, false, LOption::none());
+    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+}
+
+/// `elabLetFunDecl`: the deprecated `let_fun`, a `have` (with a deprecation lint).
+pub fn elab_let_fun_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
+    let kw = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::from_u64(0));
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    let msg = lean_calls::lean::message::of_format(Format::text(LString::new(
+        "`let_fun` has been deprecated in favor of `have`",
+    )));
+    let opt = lean_calls::lean::linter::deprecated::DEPRECATED
+        .get()
+        .clone();
+    crate::term::term_elab_m::with_ref(m, &stx.clone(), move |m| {
+        lean_calls::lean::elab::binders::log_lint_if_at_elab_let_fun_decl(m, opt, kw, msg)
+            .map(|_| ())
+    })?;
+    let config = LetConfig::mk(true, false, false, false, false, LOption::none());
+    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+}
