@@ -1075,3 +1075,79 @@ pub fn references_imported_by(this: References, requested_mod: &Name) -> LArray<
     }
     LArray::from_vec(result)
 }
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn inst_to_json_ilean_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonIlean_toJson" / 1;
+    pap fn inst_from_json_ilean_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonIlean_fromJson" / 1;
+}
+
+/// `Lean.Lsp.RefInfo.empty`: no definition, no usages.
+pub fn ref_info_empty() -> lean_types::lean::data::lsp::internal::RefInfo {
+    use lean_types::lean::data::lsp::internal::RefInfoApi as _;
+    lean_types::lean::data::lsp::internal::RefInfo::mk(LOption::none(), LArray::new())
+}
+
+/// `Lean.Server.RefInfo.empty`: no definition, no usages.
+pub fn server_ref_info_empty() -> RefInfo {
+    use lean_types::lean::server::references::RefInfoApi as _;
+    RefInfo::mk(LOption::none(), LArray::new())
+}
+
+/// `Lean.Server.References.empty`: no loaded or worker ILeans.
+pub fn references_empty() -> lean_types::lean::server::references::References {
+    use lean_types::lean::server::references::ReferencesApi as _;
+    lean_types::lean::server::references::References::mk(TreeMap::empty(), TreeMap::empty())
+}
+
+/// `Lean.Server.instInhabitedReferences.default` (`deriving Inhabited`: empty maps).
+pub fn inst_inhabited_references_default() -> lean_types::lean::server::references::References {
+    references_empty()
+}
+
+/// `Lean.Server.instInhabitedReferences`.
+pub fn inst_inhabited_references()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::References> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_references_default().into_obj())
+}
+
+/// `Lean.Server.instInhabitedModuleImport.default` (`deriving Inhabited`).
+pub fn inst_inhabited_module_import_default() -> lean_types::lean::server::references::ModuleImport {
+    use lean_types::lean::server::references::ModuleImportApi as _;
+    lean_types::lean::server::references::ModuleImport::mk(
+        Name::anonymous(),
+        LString::new(""),
+        false,
+        false,
+        lean_types::lean::data::lsp::extra::LeanImportMetaKind::from_repr(0),
+    )
+}
+
+/// `Lean.Server.instInhabitedModuleImport`.
+pub fn inst_inhabited_module_import()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_module_import_default().into_obj())
+}
+
+/// `Lean.Server.instEmptyCollectionDirectImports`: `⟨#[], {}⟩`.
+pub fn inst_empty_collection_direct_imports()
+-> lean_types::init::core::EmptyCollection<lean_types::lean::server::references::DirectImports> {
+    use lean_types::lean::server::references::DirectImportsApi as _;
+    lean_types::init::core::EmptyCollection::from_obj(
+        lean_types::lean::server::references::DirectImports::mk(LArray::new(), TreeMap::empty())
+            .into_obj(),
+    )
+}
+
+/// `Lean.Server.instToJsonIlean` (`deriving ToJson`).
+pub fn inst_to_json_ilean()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<Ilean> {
+    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst_to_json_ilean_to_json_pap().into_obj())
+}
+
+/// `Lean.Server.instFromJsonIlean` (`deriving FromJson`).
+pub fn inst_from_json_ilean()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<Ilean> {
+    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst_from_json_ilean_from_json_pap().into_obj())
+}

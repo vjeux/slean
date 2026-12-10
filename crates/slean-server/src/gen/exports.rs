@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7a683ba6a8eb80b3
+//! ports.txt fingerprint: ff0a0de558127a08
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3572,6 +3572,20 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_references_pending;
+    global l_Lean_Lsp_RefInfo_empty = crate::server::references::ref_info_empty;
+    global l_Lean_Server_RefInfo_empty = crate::server::references::server_ref_info_empty;
+    global l_Lean_Server_References_empty = crate::server::references::references_empty;
+    global l_Lean_Server_instInhabitedReferences_default = crate::server::references::inst_inhabited_references_default;
+    global l_Lean_Server_instInhabitedReferences = crate::server::references::inst_inhabited_references;
+    global l_Lean_Server_instInhabitedModuleImport_default = crate::server::references::inst_inhabited_module_import_default;
+    global l_Lean_Server_instInhabitedModuleImport = crate::server::references::inst_inhabited_module_import;
+    global l_Lean_Server_instEmptyCollectionDirectImports = crate::server::references::inst_empty_collection_direct_imports;
+    global l_Lean_Server_instToJsonIlean = crate::server::references::inst_to_json_ilean;
+    global l_Lean_Server_instFromJsonIlean = crate::server::references::inst_from_json_ilean;
+}
+
+lean_obj::export! {
     pending lean_server_requests_pending;
     port "Lean.Server.RequestError.methodNotFound" = crate::server::requests::request_error_method_not_found {
         fn l_Lean_Server_RequestError_methodNotFound(x0: &lean_obj::LString) -> lean_types::lean::server::requests::RequestError;
@@ -3786,6 +3800,14 @@ lean_obj::export! {
         boxed l_Lean_Server_RequestM_sendServerRequest___boxed;
         red_arg l_Lean_Server_RequestM_sendServerRequest___redArg(x1, x3, x5, x6, x7 borrowed, void) boxed l_Lean_Server_RequestM_sendServerRequest___redArg___boxed;
     }
+    global l_Lean_Server_RequestError_fileChanged = crate::server::requests::request_error_file_changed;
+    global l_Lean_Server_RequestError_requestCancelled = crate::server::requests::request_error_request_cancelled;
+    global l_Lean_Server_RequestError_rpcNeedsReconnect = crate::server::requests::request_error_rpc_needs_reconnect;
+    global l_Lean_Server_instInhabitedRequestError_default = crate::server::requests::inst_inhabited_request_error_default;
+    global l_Lean_Server_instInhabitedRequestError = crate::server::requests::inst_inhabited_request_error;
+    global l_Lean_Server_instMonadLiftIORequestM = crate::server::requests::inst_monad_lift_io_request_m;
+    global l_Lean_Server_instMonadLiftEIOExceptionRequestM = crate::server::requests::inst_monad_lift_eio_exception_request_m;
+    global l_Lean_Server_instMonadLiftCancellableMRequestM = crate::server::requests::inst_monad_lift_cancellable_m_request_m;
 }
 
 lean_obj::export! {
