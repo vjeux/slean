@@ -18,29 +18,29 @@ use lean_types::prelude::*;
 
 type CoreResult<T> = Result<T, Exception>;
 
-fn name(parts: &[&str]) -> Name {
+pub(crate) fn name(parts: &[&str]) -> Name {
     parts
         .iter()
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
 }
-fn html_kind(k: &str) -> Name {
+pub(crate) fn html_kind(k: &str) -> Name {
     name(&["Lean", "Html", "Syntax", k])
 }
 fn text(s: &str) -> MessageData {
     lean_calls::lean::message::string_to_message_data(LString::new(s))
 }
-fn kind_is(stx: &Syntax, k: &Name) -> bool {
+pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     lean_calls::init::prelude::name_beq(&lean_calls::init::prelude::get_kind(stx.clone()), k)
 }
-fn arg(stx: &Syntax, i: usize) -> Syntax {
+pub(crate) fn arg(stx: &Syntax, i: usize) -> Syntax {
     lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
 }
-fn num_args(stx: &Syntax) -> usize {
+pub(crate) fn num_args(stx: &Syntax) -> usize {
     lean_calls::init::prelude::get_num_args(stx)
         .to_u64()
         .unwrap_or(0) as usize
 }
-fn args(stx: &Syntax) -> Vec<Syntax> {
+pub(crate) fn args(stx: &Syntax) -> Vec<Syntax> {
     lean_calls::init::prelude::get_args(stx)
         .iter()
         .cloned()
