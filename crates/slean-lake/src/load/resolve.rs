@@ -1225,3 +1225,57 @@ pub fn materialize_deps(
 fn stdio_default() -> StdioConfig {
     StdioConfig::mk(inherit(), inherit(), inherit())
 }
+
+// ----- The resolution state's helpers, at their compiled types (the Rust resolution above keeps
+// its own state).
+
+/// `Lake.ResolveState.init ws size` (private): `{ws, depIdxs := Array.mkEmpty size}`.
+pub fn resolve_state_init(ws: Obj, _size: &Nat) -> Obj {
+    // `Array.mkEmpty size`: an empty array (the capacity is a hint).
+    Obj::new_ctor(0, [ws, LArray::<Obj>::new().into_obj()], 0).finish()
+}
+
+/// `Lake.ResolveState.reuseDep s wsIdx` (private): the index pushed to `depIdxs`.
+pub fn resolve_state_reuse_dep(
+    _start: &Nat,
+    s: Obj,
+    ws_idx: lean_types::init::prelude::Fin,
+) -> Obj {
+    let c = s.ctor().expect("a ResolveState");
+    let ws = c.field(0).clone();
+    let idxs = LArray::<Obj>::cast_ref(c.field(1))
+        .clone()
+        .push(ws_idx.into_obj());
+    Obj::new_ctor(0, [ws, idxs.into_obj()], 0).finish()
+}
+
+/// `Lake.UpdateT.run x init` (private): `x.run init` (the state transformer applied).
+pub fn update_t_run(x: Obj, init: Obj) -> Obj {
+    lean_obj::closure::Closure::cast_ref(&x).apply(vec![init])
+}
+
+/// `Lake.ToolchainState.replace src tc? fixed self` (private): `{self with src, tc?, fixed}`
+/// (`src`, `tc?`, `clashes`, then the `fixed` byte).
+pub fn toolchain_state_replace(src: Name, tc: LOption<Obj>, fixed: bool, s: Obj) -> Obj {
+    let clashes = s.ctor().expect("a ToolchainState").field(2).clone();
+    Obj::new_ctor(0, [src.into_obj(), tc.into_obj(), clashes], 1)
+        .u8(0, fixed as u8)
+        .finish()
+}
+
+/// `Lake.ToolchainState.addClash src ver fixed self` (private): `{src, ver, fixed}` pushed to
+/// `clashes`.
+pub fn toolchain_state_add_clash(src: Name, ver: Obj, fixed: bool, s: Obj) -> Obj {
+    let c = s.ctor().expect("a ToolchainState");
+    let candidate = Obj::new_ctor(0, [src.into_obj(), ver], 1)
+        .u8(0, fixed as u8)
+        .finish();
+    let clashes = LArray::<Obj>::cast_ref(c.field(2)).clone().push(candidate);
+    Obj::new_ctor(
+        0,
+        [c.field(0).clone(), c.field(1).clone(), clashes.into_obj()],
+        1,
+    )
+    .u8(0, c.u8(0))
+    .finish()
+}
