@@ -249,13 +249,17 @@ fn build_stubbed(
         stubs_source(syms)
     };
     std::fs::write(&src, text).map_err(|e| e.to_string())?;
-    let stubs = tmp.join(format!("libslean_stubs_{tag}.a"));
+    // One object file, not a staticlib: linked whole (the originals' stubs are found by dlsym, so
+    // nothing references them), without the staticlib's core and compiler_builtins objects.
+    let stubs = tmp.join(format!("slean_stubs_{tag}.o"));
     let st = Command::new("rustc")
         .args([
             "--edition",
             "2024",
             "--crate-type",
-            "staticlib",
+            "lib",
+            "--emit",
+            "obj",
             "-C",
             "panic=abort",
             "-O",
@@ -299,16 +303,7 @@ fn build_stubbed(
     }
     let bin = toolchain.join("bin/lean");
     let _ = std::fs::remove_file(&bin);
-    // Every stub is linked (whole archive): the originals' stubs are found by dlsym at run time
-    // (the binary exports its symbols), not by a reference the link sees.
-    let (ok, err) = link.link(
-        &bin,
-        &[
-            "-Wl,--whole-archive".into(),
-            stubs.to_string_lossy().to_string(),
-            "-Wl,--no-whole-archive".into(),
-        ],
-    )?;
+    let (ok, err) = link.link(&bin, &[stubs.to_string_lossy().to_string()])?;
     if !ok {
         return Err(format!(
             "link-check: the all-Rust link with stubs failed:\n{}",

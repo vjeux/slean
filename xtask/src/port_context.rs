@@ -433,6 +433,34 @@ fn callees(decl: &Decl, local: &BTreeMap<String, &Decl>) -> Vec<String> {
     out
 }
 
+/// Whether a callee runs a closure it is given on another thread (a task combinator:
+/// `IO.asTask`, `BaseIO.mapTask`, `Task.spawn`, `TacticM.par`, `wrapAsync`, ...): a Rust closure
+/// handed to it must wrap the Lean objects it captures in `lean_obj::Shared`, or concurrent
+/// reference counting frees them (tactic-meta, Dec 10: `try?` freed its `Try.Config`).
+fn task_note(name: &str) -> Option<&'static str> {
+    // The declaration's own last component, past aux ones (`TacticM.par._redArg`).
+    let last = name
+        .rsplit('.')
+        .find(|p| !p.starts_with('_'))
+        .unwrap_or(name);
+    let task = matches!(
+        last,
+        "asTask"
+            | "mapTask"
+            | "bindTask"
+            | "mapTasks"
+            | "par"
+            | "par'"
+            | "parIter"
+            | "parFirst"
+            | "parIterGreedy"
+    ) || (name.starts_with("Task.") && matches!(last, "spawn" | "map" | "bind"))
+        || name.contains("wrapAsync");
+    task.then_some(
+        "task combinator: a Rust closure handed to it runs on another thread, so wrap the Lean objects it captures in `lean_obj::Shared` (else concurrent refcounting frees them)",
+    )
+}
+
 /// The IO convention of a declaration's result and closure parameters (4.36's IR: a `BaseIO`
 /// function or closure returns its value directly, with no `EST.Out` cell; only `IO`/`EIO` return
 /// `EST.Out`, so reading a `BaseIO` result as `EST.Out` misreads one-field values).
@@ -846,9 +874,18 @@ pub fn generate(root: &Path, lean: &Path, lib: &Path, module: &str) -> Result<St
                 } else {
                     "no compiled declaration found".into()
                 };
-                let io = io_note(&tdb, shown)
+                let mut notes: Vec<String> = io_note(&tdb, shown)
                     .or_else(|| io_note(&tdb, c))
-                    .map_or(String::new(), |n| format!(" ({n})"));
+                    .into_iter()
+                    .collect();
+                if let Some(t) = task_note(shown) {
+                    notes.push(t.to_string());
+                }
+                let io = if notes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", notes.join("; "))
+                };
                 let _ = writeln!(out, "- `{shown}` → {line}{io}");
             }
             let _ = writeln!(out);
@@ -884,6 +921,30 @@ pub fn generate(root: &Path, lean: &Path, lib: &Path, module: &str) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR25: task combinators are flagged (a Rust closure handed to one must wrap its
+    /// captured Lean objects in `lean_obj::Shared`), aux forms included; other callees are not.
+    #[test]
+    fn task_combinators_are_flagged() {
+        for n in [
+            "IO.asTask",
+            "BaseIO.mapTask",
+            "EIO.bindTask",
+            "Task.spawn",
+            "Lean.Elab.Tactic.TacticM.par._redArg",
+            "Lean.Elab.Tactic.TacticM.parFirst",
+            "Lean.Core.wrapAsyncAsSnapshot",
+        ] {
+            assert!(task_note(n).is_some(), "{n}");
+        }
+        for n in [
+            "Lean.Elab.Term.elabTerm",
+            "Lean.Parser.parenthesizer",
+            "List.map",
+        ] {
+            assert!(task_note(n).is_none(), "{n}");
+        }
+    }
 
     /// spec 040 FR25: a compiled declaration's kind comes from its name; private declarations match
     /// their source names.
