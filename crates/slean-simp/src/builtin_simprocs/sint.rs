@@ -680,3 +680,12 @@ pub mod exports {
         Ok(Step::done(mk_result(v, Some(p), true)))
     }
 }
+
+/// `Lean.commandDeclare_sint_simprocs_`: the syntax of `declare_sint_simprocs typeName`.
+pub fn command_declare_sint_simprocs() -> lean_types::init::prelude::ParserDescr {
+    static S: lean_obj::LeanLazy<lean_types::init::prelude::ParserDescr> =
+        lean_obj::LeanLazy::new(|| {
+            super::declare_simprocs_syntax("commandDeclare_sint_simprocs_", "declare_sint_simprocs")
+        });
+    S.get().clone()
+}

@@ -710,3 +710,5 @@ Lean.Meta.Simp.dsimpMain = main::exports::dsimp_main
 # pending (batch off until the landing gate): Lean.Meta.Simp.mkCongrSimp? = types::exports::mk_congr_simp_q_e
 # pending (batch off until the landing gate): Lean.Meta.addSimpTheorem = simp_theorems::exports::meta_add_simp_theorem
 # pending (batch off until the landing gate): Lean.Meta.getSimpExtension? = simp_theorems::exports::get_simp_extension_q
+# pending (batch 7, written, not yet gated): Lean.commandDeclare_sint_simprocs_ = builtin_simprocs::sint::command_declare_sint_simprocs
+# pending (batch 7, written, not yet gated): Lean.commandDeclare_uint_simprocs_ = builtin_simprocs::uint::command_declare_uint_simprocs
