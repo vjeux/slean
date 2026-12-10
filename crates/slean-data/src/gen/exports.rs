@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8bcfc56279494ac5
+//! ports.txt fingerprint: bc7977defbf0a204
 
 lean_obj::export! {
     module lean = "Lean";
@@ -6254,10 +6254,6 @@ lean_obj::export! {
     forward [
         l_Lean_Doc_Block_blockquote_elim(O, O, O, O, O, O) -> O; // Lean.Doc.Block.blockquote.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Block_blockquote_elim___redArg(O, O) -> O; // Lean.Doc.Block.blockquote.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_Block_cast(O, O, O, O, O, O, O) -> O; // Lean.Doc.Block.cast def (Erased, Erased, Erased, Erased, Erased, Erased, @& Object) : Object
-        l_Lean_Doc_Block_cast___boxed(O, O, O, O, O, O, O) -> O; // Lean.Doc.Block.cast (boxed)
-        l_Lean_Doc_Block_cast___redArg(O) -> O; // Lean.Doc.Block.cast._redArg def (@& Object) : Object
-        l_Lean_Doc_Block_cast___redArg___boxed(O) -> O; // Lean.Doc.Block.cast._redArg (boxed)
         l_Lean_Doc_Block_code_elim(O, O, O, O, O, O) -> O; // Lean.Doc.Block.code.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Block_code_elim___redArg(O, O) -> O; // Lean.Doc.Block.code.elim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Block_concat_elim(O, O, O, O, O, O) -> O; // Lean.Doc.Block.concat.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
@@ -6267,9 +6263,6 @@ lean_obj::export! {
         l_Lean_Doc_Block_ctorElim___redArg(O, O) -> O; // Lean.Doc.Block.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Block_dl_elim(O, O, O, O, O, O) -> O; // Lean.Doc.Block.dl.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Block_dl_elim___redArg(O, O) -> O; // Lean.Doc.Block.dl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_Block_empty(O, O) -> O; // Lean.Doc.Block.empty def (Erased, Erased) : Object
-        l_Lean_Doc_Block_empty___redArg() -> O; // Lean.Doc.Block.empty._redArg def (Void) : Object
-        l_Lean_Doc_Block_empty___redArg___boxed(O) -> O; // Lean.Doc.Block.empty._redArg (boxed)
         l_Lean_Doc_Block_ol_elim(O, O, O, O, O, O) -> O; // Lean.Doc.Block.ol.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Block_ol_elim___redArg(O, O) -> O; // Lean.Doc.Block.ol.elim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Block_other_elim(O, O, O, O, O, O) -> O; // Lean.Doc.Block.other.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
@@ -6280,10 +6273,6 @@ lean_obj::export! {
         l_Lean_Doc_Block_ul_elim___redArg(O, O) -> O; // Lean.Doc.Block.ul.elim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Inline_bold_elim(O, O, O, O, O) -> O; // Lean.Doc.Inline.bold.elim def (Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Inline_bold_elim___redArg(O, O) -> O; // Lean.Doc.Inline.bold.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_Inline_cast(O, O, O, O) -> O; // Lean.Doc.Inline.cast def (Erased, Erased, Erased, @& Object) : Object
-        l_Lean_Doc_Inline_cast___boxed(O, O, O, O) -> O; // Lean.Doc.Inline.cast (boxed)
-        l_Lean_Doc_Inline_cast___redArg(O) -> O; // Lean.Doc.Inline.cast._redArg def (@& Object) : Object
-        l_Lean_Doc_Inline_cast___redArg___boxed(O) -> O; // Lean.Doc.Inline.cast._redArg (boxed)
         l_Lean_Doc_Inline_code_elim(O, O, O, O, O) -> O; // Lean.Doc.Inline.code.elim def (Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Inline_code_elim___redArg(O, O) -> O; // Lean.Doc.Inline.code.elim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Inline_concat_elim(O, O, O, O, O) -> O; // Lean.Doc.Inline.concat.elim def (Erased, Erased, Object, Erased, TObject) : TObject
@@ -6293,9 +6282,6 @@ lean_obj::export! {
         l_Lean_Doc_Inline_ctorElim___redArg(O, O) -> O; // Lean.Doc.Inline.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Inline_emph_elim(O, O, O, O, O) -> O; // Lean.Doc.Inline.emph.elim def (Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Inline_emph_elim___redArg(O, O) -> O; // Lean.Doc.Inline.emph.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_Inline_empty(O) -> O; // Lean.Doc.Inline.empty def (Erased) : Object
-        l_Lean_Doc_Inline_empty___redArg() -> O; // Lean.Doc.Inline.empty._redArg def (Void) : Object
-        l_Lean_Doc_Inline_empty___redArg___boxed(O) -> O; // Lean.Doc.Inline.empty._redArg (boxed)
         l_Lean_Doc_Inline_footnote_elim(O, O, O, O, O) -> O; // Lean.Doc.Inline.footnote.elim def (Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Doc_Inline_footnote_elim___redArg(O, O) -> O; // Lean.Doc.Inline.footnote.elim._redArg def (Object, TObject) : TObject
         l_Lean_Doc_Inline_image_elim(O, O, O, O, O) -> O; // Lean.Doc.Inline.image.elim def (Erased, Erased, Object, Erased, TObject) : TObject
@@ -6322,13 +6308,6 @@ lean_obj::export! {
         l_Lean_Doc_MathMode_inline_elim___boxed(O, O, O, O) -> O; // Lean.Doc.MathMode.inline.elim (boxed)
         l_Lean_Doc_MathMode_inline_elim___redArg(O) -> O; // Lean.Doc.MathMode.inline.elim._redArg def (@& TObject) : TObject
         l_Lean_Doc_MathMode_inline_elim___redArg___boxed(O) -> O; // Lean.Doc.MathMode.inline.elim._redArg (boxed)
-        l_Lean_Doc_Part_cast(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.Part.cast def (Erased, Erased, Erased, Erased, Erased, Erased, Erased, Erased, Erased, @& Object) : Object
-        l_Lean_Doc_Part_cast___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.Part.cast (boxed)
-        l_Lean_Doc_Part_cast___redArg(O) -> O; // Lean.Doc.Part.cast._redArg def (@& Object) : Object
-        l_Lean_Doc_Part_cast___redArg___boxed(O) -> O; // Lean.Doc.Part.cast._redArg (boxed)
-        l_Lean_Doc_instAppendInline(O) -> O; // Lean.Doc.instAppendInline def (Erased) : Object
-        l_Lean_Doc_instAppendInline___redArg() -> O; // Lean.Doc.instAppendInline._redArg def (Void) : Object
-        l_Lean_Doc_instAppendInline___redArg___boxed(O) -> O; // Lean.Doc.instAppendInline._redArg (boxed)
         l_Lean_Doc_instBEqBlock(O, O, O, O) -> O; // Lean.Doc.instBEqBlock def (Erased, Erased, Object, Object) : Object
         l_Lean_Doc_instBEqBlock___redArg(O, O) -> O; // Lean.Doc.instBEqBlock._redArg def (Object, Object) : Object
         l_Lean_Doc_instBEqBlock_beq(O, O, O, O, O, O) -> u8; // Lean.Doc.instBEqBlock.beq def (Erased, Erased, Object, Object, Object, Object) : UInt8
@@ -6453,6 +6432,36 @@ lean_obj::export! {
     aliases [l_Lean_Doc_instBEqMathMode, l_Lean_Doc_instHashableMathMode, l_Lean_Doc_instOrdMathMode, l_Lean_Doc_instReprMathMode];
     globals [];
     scalar_globals [];
+    port "Lean.Doc.Inline.cast" = crate::doc_string_types::inline_cast {
+        fn l_Lean_Doc_Inline_cast(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::doc_string::types::Inline<lean_obj::Obj>) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
+        boxed l_Lean_Doc_Inline_cast___boxed;
+        red_arg l_Lean_Doc_Inline_cast___redArg(x3 borrowed) boxed l_Lean_Doc_Inline_cast___redArg___boxed;
+    }
+    port "Lean.Doc.Block.cast" = crate::doc_string_types::block_cast {
+        fn l_Lean_Doc_Block_cast(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: _ O, x5: _ O, x6: &lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_Doc_Block_cast___boxed;
+        red_arg l_Lean_Doc_Block_cast___redArg(x6 borrowed) boxed l_Lean_Doc_Block_cast___redArg___boxed;
+    }
+    port "Lean.Doc.Part.cast" = crate::doc_string_types::part_cast {
+        fn l_Lean_Doc_Part_cast(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: _ O, x5: _ O, x6: _ O, x7: _ O, x8: _ O, x9: &lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::doc_string::types::Part<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_Doc_Part_cast___boxed;
+        red_arg l_Lean_Doc_Part_cast___redArg(x9 borrowed) boxed l_Lean_Doc_Part_cast___redArg___boxed;
+    }
+    port "Lean.Doc.Inline.empty" = crate::doc_string_types::inline_empty {
+        fn l_Lean_Doc_Inline_empty(x0: _ O) -> lean_types::lean::doc_string::types::Inline<lean_obj::Obj>;
+        red_arg l_Lean_Doc_Inline_empty___redArg(void) boxed l_Lean_Doc_Inline_empty___redArg___boxed;
+    }
+    port "Lean.Doc.Block.empty" = crate::doc_string_types::block_empty {
+        fn l_Lean_Doc_Block_empty(x0: _ O, x1: _ O) -> lean_types::lean::doc_string::types::Block<lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_Doc_Block_empty___redArg(void) boxed l_Lean_Doc_Block_empty___redArg___boxed;
+    }
+    port "Lean.Doc.instAppendInline._redArg._lam_0" = crate::doc_string_types::inline_append {
+        fn l_Lean_Doc_instAppendInline___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Doc.instAppendInline" = crate::doc_string_types::inst_append_inline {
+        fn l_Lean_Doc_instAppendInline(x0: _ O) -> lean_types::init::prelude::Append<lean_types::lean::doc_string::types::Inline<lean_obj::Obj>>;
+        red_arg l_Lean_Doc_instAppendInline___redArg(void) boxed l_Lean_Doc_instAppendInline___redArg___boxed;
+    }
     port "Lean.Doc.instBEqMathMode.beq" = crate::derived::lean_doc_inst_beq_math_mode_beq {
         fn l_Lean_Doc_instBEqMathMode_beq(x0: u8 as lean_types::lean::doc_string::types::MathMode, x1: u8 as lean_types::lean::doc_string::types::MathMode) -> bool;
         boxed l_Lean_Doc_instBEqMathMode_beq___boxed;
