@@ -126,4 +126,16 @@ Lean.Doc.MarkdownM	MarkdownM	3	c-c
 # `ToParserDescrM := ReaderT ToParserDescrContext (StateRefT (Option Nat) TermElabM)`
 # (grind-elab: Lean/Elab/Syntax.lean's checkLeftRec).
 Lean.Elab.Term.ToParserDescrM	ToParserDescrM	8	-c-c-c-c
+# tactic-do's LCNF modules (the coordinator's 14:00 rebalance), over CompilerM: the passes' own
+# states are restored rather than compared (their Rust ports may keep them).
+Lean.Compiler.LCNF.ScopeM	LcnfScopeM	5	r-c-c
+Lean.Compiler.LCNF.UnreachableBranches.InterpM	ElimDeadInterpM	6	-r-c-c
+Lean.Compiler.LCNF.JoinPointFinder.FindM	JpFindM	6	-r-c-c
+Lean.Compiler.LCNF.JoinPointFinder.ReplaceM	JpReplaceM	5	--c-c
+Lean.Compiler.LCNF.JoinPointContextExtender.ExtendM	JpExtendM	7	-rr-c-c
+Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceAnalysisM	JpReduceAnalysisM	7	-rr-c-c
+Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceActionM	JpReduceActionM	5	--c-c
+Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	BaseFloatM	5	--c-c
+Lean.Compiler.LCNF.FloatLetIn.FloatM	FloatM	6	r--c-c
+Lean.Compiler.LCNF.ReduceJpArity.ReduceM	ReduceJpArityM	5	--c-c
 Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c

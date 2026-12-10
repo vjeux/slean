@@ -654,3 +654,81 @@ pub type ToParserDescrM<'a> = Layer<
     crate::Option<lean_obj::Nat>,
     TermM<'a>,
 >;
+
+// tactic-do's LCNF modules (the coordinator's 14:00 rebalance): their monads over CompilerM. The
+// passes' own states are restored rather than compared (import-handles.txt).
+
+/// `ScopeM := StateRefT FVarIdSet CompilerM` (`Lean/Compiler/LCNF/ScopeM.lean`).
+pub type LcnfScopeM<'a> = StateLayer<
+    'a,
+    crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    CompilerM<'a>,
+>;
+
+/// `UnreachableBranches.InterpM := ReaderT InterpContext StateRefT InterpState CompilerM`
+/// (`Lean/Compiler/LCNF/ElimDeadBranches.lean`).
+pub type ElimDeadInterpM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::elim_dead_branches::InterpContext,
+    crate::lean::compiler::lcnf::elim_dead_branches::InterpState,
+    CompilerM<'a>,
+>;
+
+/// `JoinPointFinder.FindM := ReaderT FindCtx StateRefT FindState CompilerM`
+/// (`Lean/Compiler/LCNF/JoinPoints.lean`).
+pub type JpFindM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::join_points::FindCtx,
+    crate::lean::compiler::lcnf::join_points::FindState,
+    CompilerM<'a>,
+>;
+
+/// `JoinPointFinder.ReplaceM := ReaderT ReplaceCtx CompilerM`, `ReplaceCtx := HashMap FVarId Name`.
+pub type JpReplaceM<'a> = ReaderLayer<
+    'a,
+    crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::expr::FVarId,
+        crate::init::prelude::Name,
+    >,
+    CompilerM<'a>,
+>;
+
+/// `JoinPointContextExtender.ExtendM := ReaderT ExtendContext StateRefT ExtendState ScopeM`.
+pub type JpExtendM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::join_points::ExtendContext,
+    crate::lean::compiler::lcnf::join_points::ExtendState,
+    LcnfScopeM<'a>,
+>;
+
+/// `JoinPointCommonArgs.ReduceAnalysisM := ReaderT AnalysisCtx StateRefT AnalysisState ScopeM`.
+pub type JpReduceAnalysisM<'a> = Layer<
+    'a,
+    crate::lean::compiler::lcnf::join_points::AnalysisCtx,
+    crate::lean::compiler::lcnf::join_points::AnalysisState,
+    LcnfScopeM<'a>,
+>;
+
+/// `JoinPointCommonArgs.ReduceActionM := ReaderT AnalysisState CompilerM`.
+pub type JpReduceActionM<'a> =
+    ReaderLayer<'a, crate::lean::compiler::lcnf::join_points::AnalysisState, CompilerM<'a>>;
+
+/// `FloatLetIn.BaseFloatM := ReaderT BaseFloatContext CompilerM`
+/// (`Lean/Compiler/LCNF/FloatLetIn.lean`).
+pub type BaseFloatM<'a> =
+    ReaderLayer<'a, crate::lean::compiler::lcnf::float_let_in::BaseFloatContext, CompilerM<'a>>;
+
+/// `FloatLetIn.FloatM := StateRefT FloatState BaseFloatM`.
+pub type FloatM<'a> =
+    StateLayer<'a, crate::lean::compiler::lcnf::float_let_in::FloatState, BaseFloatM<'a>>;
+
+/// `ReduceJpArity.ReduceM := ReaderT (FVarIdMap (Array Bool)) CompilerM`
+/// (`Lean/Compiler/LCNF/ReduceJpArity.lean`).
+pub type ReduceJpArityM<'a> = ReaderLayer<
+    'a,
+    crate::lean_std::data::tree_map::basic::TreeMap<
+        crate::lean::expr::FVarId,
+        lean_obj::LArray<crate::Boxed<bool>>,
+    >,
+    CompilerM<'a>,
+>;
