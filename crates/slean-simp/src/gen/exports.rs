@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: df1710351e4cf54c
+//! ports.txt fingerprint: 8d396f1d051f256f
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3500,6 +3500,8 @@ lean_obj::export! {
     port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
         fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }
+    global l_Lean_Meta_instToFormatSimpTheorem = crate::inst_globals::inst_to_format_simp_theorem;
+    global l_Lean_Meta_instLTOrigin = crate::inst_globals::inst_lt_origin;
 }
 
 lean_obj::export! {
@@ -3542,6 +3544,7 @@ lean_obj::export! {
         boxed l_Lean_Meta_Simp_isSimproc___boxed;
         red_arg l_Lean_Meta_Simp_isSimproc___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_isSimproc___redArg___boxed;
     }
+    global l_Lean_Meta_Simp_instToFormatSimprocEntry = crate::inst_globals::inst_to_format_simproc_entry;
 }
 
 lean_obj::export! {
@@ -3554,6 +3557,8 @@ lean_obj::export! {
         boxed l_Lean_Meta_Simp_recordSimpTheorem___boxed;
         red_arg l_Lean_Meta_Simp_recordSimpTheorem___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Simp_recordSimpTheorem___redArg___boxed;
     }
+    global l_Lean_Meta_Simp_instAndThenSimproc = crate::inst_globals::inst_and_then_simproc;
+    global l_Lean_Meta_Simp_instAndThenDSimproc = crate::inst_globals::inst_and_then_dsimproc;
 }
 
 lean_obj::export! {

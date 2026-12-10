@@ -11,6 +11,7 @@ pub mod attr;
 pub mod builtin_simprocs;
 pub mod diagnostics;
 pub mod have_telescope;
+pub mod inst_globals;
 pub mod loop_protection;
 pub mod main;
 pub mod rewrite;
