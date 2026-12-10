@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 11391ea90738d58b
+//! ports.txt fingerprint: ec387bac9bd6747a
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1063,7 +1063,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_SubExpr] meta [];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_OptionsPerPos_insertAt(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt def (TObject, TObject, TObject, Object) : TObject
         l_Lean_PrettyPrinter_Delaborator_OptionsPerPos_merge(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OptionsPerPos.merge def (TObject, TObject) : TObject
         l_Lean_PrettyPrinter_Delaborator_SubExpr_HoleIterator_toPos(O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.toPos def (@& Object) : TObject
         l_Lean_PrettyPrinter_Delaborator_SubExpr_HoleIterator_toPos___boxed(O) -> O; // Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.toPos (boxed)
@@ -1113,6 +1112,9 @@ lean_obj::export! {
     scalar_globals [];
     port "Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.next" = crate::delab_basic::entries::hole_iterator_next {
         fn l_Lean_PrettyPrinter_Delaborator_SubExpr_HoleIterator_next(x0: lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator) -> lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator;
+    }
+    port "Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt" = crate::delab_consts::options_per_pos_insert_at {
+        fn l_Lean_PrettyPrinter_Delaborator_OptionsPerPos_insertAt(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x1: lean_obj::Nat, x2: lean_types::init::prelude::Name, x3: lean_types::lean::data::kv_map::DataValue) -> lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>;
     }
 }
 
@@ -2173,16 +2175,9 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_delabLevel(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_delabLevel___boxed;
     }
-    port "Lean.PrettyPrinter.delab" = crate::delab_basic::entries7::delab {
+    port "Lean.PrettyPrinter.delab" = crate::delab_basic::entries7::delab_at_meta {
         fn l_Lean_PrettyPrinter_delab(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_delab___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_delaborator_subexpr_pending;
-    port "Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt" = crate::delab_consts::options_per_pos_insert_at {
-        fn l_Lean_PrettyPrinter_Delaborator_OptionsPerPos_insertAt(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x1: lean_obj::Nat, x2: lean_types::init::prelude::Name, x3: lean_types::lean::data::kv_map::DataValue) -> lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>;
     }
 }
 

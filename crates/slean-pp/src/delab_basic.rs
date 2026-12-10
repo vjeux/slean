@@ -1529,7 +1529,7 @@ pub mod entries7 {
         Ok(lean_types::Prod::new(r, infos))
     }
     /// `delab` (at `MetaM`).
-    pub fn delab(
+    pub fn delab_at_meta(
         m: &mut lean_types::monad::MetaM<'_>,
         e: Expr,
         options_per_pos: TreeMap<Nat, Options>,
