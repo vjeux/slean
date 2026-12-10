@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8021ced46b710456
+//! ports.txt fingerprint: 2a57b4b2cacad41c
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6192,6 +6192,14 @@ lean_obj::export! {
     }
     port "Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion._lam_0" = crate::inst_globals::lams::try_this_coe_suggestion_text_suggestion {
         fn l_Lean_Meta_Tactic_TryThis_instCoeSuggestionTextSuggestion___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Tactic.TryThis.SuggestionStyle.error" = crate::try_this::exports::suggestion_style_error {
+        fn l_Lean_Meta_Tactic_TryThis_SuggestionStyle_error(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Meta_Tactic_TryThis_SuggestionStyle_error___boxed;
+    }
+    port "Lean.Meta.Tactic.TryThis.SuggestionStyle.warning" = crate::try_this::exports::suggestion_style_warning {
+        fn l_Lean_Meta_Tactic_TryThis_SuggestionStyle_warning(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Meta_Tactic_TryThis_SuggestionStyle_warning___boxed;
     }
 }
 

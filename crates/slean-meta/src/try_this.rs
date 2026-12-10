@@ -118,8 +118,71 @@ pub fn suggestion_to_message_data(s: &Suggestion) -> MessageData {
     }
 }
 
+/// `json% { k₁: v₁, … }`: `Json.mkObj` over the fields in order.
+fn json_obj(
+    fields: Vec<(&str, lean_types::lean::data::json::basic::Json)>,
+) -> lean_types::lean::data::json::basic::Json {
+    let list = fields
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |acc, (k, v)| {
+            lean_types::List::cons(lean_types::Prod::new(lean_obj::LString::new(k), v), acc)
+        });
+    slean_data::data::json::mk_obj(&list)
+}
+
+fn json_str(s: &str) -> lean_types::lean::data::json::basic::Json {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    Json::str(lean_obj::LString::new(s))
+}
+
+/// `SuggestionStyle.error decorated`: the editor's error color, with a wavy underline when
+/// decorated.
+pub fn suggestion_style_error(decorated: bool) -> lean_types::lean::data::json::basic::Json {
+    let style = if decorated {
+        json_obj(vec![
+            ("color", json_str("var(--vscode-errorForeground)")),
+            (
+                "textDecoration",
+                json_str("underline wavy var(--vscode-editorError-foreground) 1pt"),
+            ),
+        ])
+    } else {
+        json_obj(vec![("color", json_str("var(--vscode-errorForeground)"))])
+    };
+    json_obj(vec![
+        ("className", json_str("pointer dim")),
+        ("style", style),
+    ])
+}
+
+/// `SuggestionStyle.warning decorated`: the `gold` class, with a wavy underline when decorated.
+pub fn suggestion_style_warning(decorated: bool) -> lean_types::lean::data::json::basic::Json {
+    if decorated {
+        json_obj(vec![
+            ("className", json_str("gold pointer dim")),
+            (
+                "style",
+                json_obj(vec![(
+                    "textDecoration",
+                    json_str("underline wavy var(--vscode-editorWarning-foreground) 1pt"),
+                )]),
+            ),
+        ])
+    } else {
+        json_obj(vec![("className", json_str("gold pointer dim"))])
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn suggestion_style_error(decorated: bool) -> lean_types::lean::data::json::basic::Json {
+        super::suggestion_style_error(decorated)
+    }
+    pub fn suggestion_style_warning(decorated: bool) -> lean_types::lean::data::json::basic::Json {
+        super::suggestion_style_warning(decorated)
+    }
     use super::*;
     use lean_types::Prod;
 

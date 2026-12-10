@@ -916,3 +916,5 @@ Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
 # pending (batch off until the landing gate): Lean.FVarId.hasForwardDeps = basic_misc::exports::fvar_id_has_forward_deps
 # pending (batch off until the landing gate): Lean.Meta.mkAuxMVar = expr_def_eq::exports::mk_aux_mvar
 # pending (batch off until the landing gate): Lean.Meta.respectTransparencyAtTypes = expr_def_eq::exports::respect_transparency_at_types_core
+# pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.SuggestionStyle.error = try_this::exports::suggestion_style_error
+# pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.SuggestionStyle.warning = try_this::exports::suggestion_style_warning
