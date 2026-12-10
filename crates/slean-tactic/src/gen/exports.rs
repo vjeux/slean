@@ -2657,9 +2657,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Simp_DischargeWrapper_custom_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Simp.DischargeWrapper.custom.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Elab_Tactic_Simp_DischargeWrapper_default_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Simp.DischargeWrapper.default.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Simp_DischargeWrapper_default_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Simp.DischargeWrapper.default.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_elabSimpArgs(O, O, O, u8, u8, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpArgs def (TObject, Object, Object, UInt8, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabSimpArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpArgs (boxed)
-        l_Lean_Elab_Tactic_elabSimpConfig(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfig def (TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabSimpConfigCore(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCore def (TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabSimpConfigCore___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCore (boxed)
         l_Lean_Elab_Tactic_elabSimpConfigCore___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCore._redArg def (TObject, Object, Object, @& Object, @& Object, @& TObject, Void) : Object
@@ -2668,31 +2665,10 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabSimpConfigCtxCore___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCtxCore (boxed)
         l_Lean_Elab_Tactic_elabSimpConfigCtxCore___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCtxCore._redArg def (TObject, Object, Object, @& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabSimpConfigCtxCore___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCtxCore._redArg (boxed)
-        l_Lean_Elab_Tactic_elabSimpConfig___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfig (boxed)
-        l_Lean_Elab_Tactic_elabSimpConfig___redArg(O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfig._redArg def (TObject, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabSimpConfig___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfig._redArg (boxed)
-        l_Lean_Elab_Tactic_elabSimpLocals(O, u8, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpLocals def (Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabSimpLocals___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpLocals (boxed)
-        l_Lean_Elab_Tactic_evalSimp(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalSimp def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_evalSimpAll(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalSimpAll def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_evalSimpAll___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalSimpAll (boxed)
-        l_Lean_Elab_Tactic_evalSimp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalSimp (boxed)
         l_Lean_Elab_Tactic_instBEqSimpKind_beq(u8, u8) -> u8; // Lean.Elab.Tactic.instBEqSimpKind.beq def (UInt8, UInt8) : UInt8
         l_Lean_Elab_Tactic_instBEqSimpKind_beq___boxed(O, O) -> O; // Lean.Elab.Tactic.instBEqSimpKind.beq (boxed)
-        l_Lean_Elab_Tactic_mkSimpContext(O, u8, u8, u8, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.mkSimpContext def (@& TObject, UInt8, UInt8, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_mkSimpContext___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.mkSimpContext (boxed)
-        l_Lean_Elab_Tactic_mkSimpOnly(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.mkSimpOnly def (TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_mkSimpOnly___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.mkSimpOnly (boxed)
         l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo(O, O, O, O, O) -> O; // Lean.Elab.Tactic.pushUnusedSimpArgsInfo def (Erased, Object, Object, TObject, Object) : TObject
         l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.pushUnusedSimpArgsInfo._redArg def (Object, Object, TObject, Object) : TObject
-        l_Lean_Elab_Tactic_tacticToDischarge(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.tacticToDischarge def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_tacticToDischarge___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.tacticToDischarge (boxed)
-        l_Lean_Elab_Tactic_tacticToDischarge___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.tacticToDischarge._redArg def (TObject, @& Object, @& TObject, @& Object, Void) : Object
-        l_Lean_Elab_Tactic_tacticToDischarge___redArg___boxed(O, O, O, O, O) -> O; // Lean.Elab.Tactic.tacticToDischarge._redArg (boxed)
-        l_Lean_Elab_Tactic_traceSimpCall(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.traceSimpCall def (TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_traceSimpCall___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.traceSimpCall (boxed)
-        l_Lean_Elab_Tactic_warnUnusedSimpArgs(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.warnUnusedSimpArgs def (@& Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_warnUnusedSimpArgs___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.warnUnusedSimpArgs (boxed)
         l_Lean_Elab_Tactic_withLoopChecking(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withLoopChecking def (Erased, Erased, Object, Object, TObject, TObject, Object, TObject) : TObject
         l_Lean_Elab_Tactic_withLoopChecking___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withLoopChecking._redArg def (Object, Object, TObject, TObject, Object, TObject) : TObject
     ];
@@ -2753,6 +2729,83 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.evalDSimp" = crate::elab::tactic::simp::exports::eval_dsimp {
         fn l_Lean_Elab_Tactic_evalDSimp(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalDSimp___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.mkDischargeWrapper" = crate::elab::tactic::simp::exports::mk_discharge_wrapper {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_mkDischargeWrapper(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::elab::tactic::simp::DischargeWrapper via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_mkDischargeWrapper___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_mkDischargeWrapper___redArg(x0 borrowed, x3 borrowed, x4 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_mkDischargeWrapper___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.resolveSimpIdTheorem?" = crate::elab::tactic::simp::exports::resolve_simp_id_theorem_q {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::tactic::simp::ResolveSimpIdResult via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.resolveSimpIdTheorem?.isSimproc?" = crate::elab::tactic::simp::exports::resolve_simp_id_theorem_q_is_simproc_q {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f_isSimproc_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f_isSimproc_x3f___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f_isSimproc_x3f___redArg(x0, x4 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_resolveSimpIdTheorem_x3f_isSimproc_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDeclToUnfoldOrTheorem" = crate::elab::tactic::simp::exports::elab_decl_to_unfold_or_theorem {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDeclToUnfoldOrTheorem(x0: lean_types::lean::meta::basic::ConfigWithKey, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x2: lean_types::lean::expr::Expr, x3: bool, x4: bool, x5: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::elab::tactic::simp::ElabSimpArgResult via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDeclToUnfoldOrTheorem___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpTheorem" = crate::elab::tactic::simp::exports::elab_simp_theorem {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpTheorem(x0: lean_types::lean::meta::basic::ConfigWithKey, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x2: lean_types::init::prelude::Syntax, x3: bool, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::elab::tactic::simp::ElabSimpArgResult via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpTheorem___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg" = crate::elab::tactic::simp::exports::elab_simp_arg {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg(x0: lean_types::lean::meta::basic::ConfigWithKey, x1: bool, x2: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x3: lean_types::init::prelude::Syntax, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::elab::tactic::simp::ElabSimpArgResult via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg___boxed;
+    }
+    port "Lean.Elab.Tactic.elabSimpArgs" = crate::elab::tactic::simp::exports::elab_simp_args {
+        fn l_Lean_Elab_Tactic_elabSimpArgs(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: bool, x4: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::elab::tactic::simp::ElabSimpArgsResult via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabSimpArgs___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArgs.toZetaDeltaSet" = crate::elab::tactic::simp::exports::elab_simp_args_to_zeta_delta_set {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArgs_toZetaDeltaSet(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::lean::meta::tactic::simp::types::Context, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArgs_toZetaDeltaSet___boxed;
+    }
+    port "Lean.Elab.Tactic.mkSimpContext" = crate::elab::tactic::simp::exports::mk_simp_context {
+        fn l_Lean_Elab_Tactic_mkSimpContext(x0: &lean_types::init::prelude::Syntax, x1: bool, x2: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x3: bool, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::elab::tactic::simp::MkSimpContextResult via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_mkSimpContext___boxed;
+    }
+    port "Lean.Elab.Tactic.mkSimpOnly" = crate::elab::tactic::simp::exports::mk_simp_only {
+        fn l_Lean_Elab_Tactic_mkSimpOnly(x0: lean_types::init::prelude::Syntax, x1: &lean_types::lean::meta::tactic::simp::types::UsedSimps, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_mkSimpOnly___boxed;
+    }
+    port "Lean.Elab.Tactic.traceSimpCall" = crate::elab::tactic::simp::exports::trace_simp_call {
+        fn l_Lean_Elab_Tactic_traceSimpCall(x0: lean_types::init::prelude::Syntax, x1: &lean_types::lean::meta::tactic::simp::types::UsedSimps, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_traceSimpCall___boxed;
+    }
+    port "Lean.Elab.Tactic.warnUnusedSimpArgs" = crate::elab::tactic::simp::exports::warn_unused_simp_args {
+        fn l_Lean_Elab_Tactic_warnUnusedSimpArgs(x0: &lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::lean::elab::tactic::simp::ElabSimpArgResult>>, x1: &lean_types::lean::meta::tactic::simp::types::UsedSimps, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_warnUnusedSimpArgs___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.warnUnusedSimpArgs.usedThmIdOfSimpTheorem" = crate::elab::tactic::simp::exports::warn_unused_simp_args_used_thm_id_of_simp_theorem {
+        fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_warnUnusedSimpArgs_usedThmIdOfSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::simp_theorems::Origin via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_warnUnusedSimpArgs_usedThmIdOfSimpTheorem___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_warnUnusedSimpArgs_usedThmIdOfSimpTheorem___redArg(x0, x4 borrowed, void) boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_warnUnusedSimpArgs_usedThmIdOfSimpTheorem___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.evalSimp" = crate::elab::tactic::simp::exports::eval_simp {
+        fn l_Lean_Elab_Tactic_evalSimp(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_evalSimp___boxed;
+    }
+    port "Lean.Elab.Tactic.evalSimpAll" = crate::elab::tactic::simp::exports::eval_simp_all {
+        fn l_Lean_Elab_Tactic_evalSimpAll(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_evalSimpAll___boxed;
+    }
+    port "Lean.Elab.Tactic.elabSimpLocals" = crate::elab::tactic::simp::exports::elab_simp_locals {
+        fn l_Lean_Elab_Tactic_elabSimpLocals(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Tactic_elabSimpLocals___boxed;
+    }
+    port "Lean.Elab.Tactic.tacticToDischarge" = crate::elab::tactic::simp::exports::tactic_to_discharge {
+        fn l_Lean_Elab_Tactic_tacticToDischarge(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_obj::Obj, lean_obj::Obj> via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_tacticToDischarge___boxed;
+        red_arg l_Lean_Elab_Tactic_tacticToDischarge___redArg(x0, x3 borrowed, x4 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Tactic_tacticToDischarge___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.elabSimpConfig" = crate::elab::tactic::simp::exports::elab_simp_config {
+        fn l_Lean_Elab_Tactic_elabSimpConfig(x0: lean_types::init::prelude::Syntax, x1: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::elab::tactic::simp::SimpConfigWithOptions via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_elabSimpConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_elabSimpConfig___redArg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_elabSimpConfig___redArg___boxed;
     }
 }
 
