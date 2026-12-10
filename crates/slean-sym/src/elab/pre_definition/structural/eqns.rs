@@ -386,3 +386,76 @@ pub fn entry_register_eqns_info(
 ) -> Res<()> {
     register_eqns_info(m, &pre_def, &decl_names, &rec_arg_pos, &fixed_param_perms)
 }
+
+/// `eqnInfoExt.find? env declName`.
+fn eqn_info_find(
+    env: lean_types::lean::environment::LeanEnvironment,
+    n: &Name,
+) -> Option<lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo> {
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi;
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    let ext = lean_calls::lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
+        .get()
+        .clone();
+    let inst = lean_calls::lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
+        .get()
+        .clone();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    lean_calls::lean::env_extension::find_q(inst, &ext, env, n.clone(), &mode, 0)
+        .get()
+        .cloned()
+}
+
+/// `getUnfoldFor? declName`: the unfold theorem of a structurally recursive definition.
+pub fn get_unfold_for_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: &Name,
+) -> Res<Option<Name>> {
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    match eqn_info_find(env, decl_name) {
+        Some(info) => Ok(Some(
+            lean_calls::lean::elab::pre_definition::structural::eqns::mk_unfold_eq(
+                m,
+                decl_name.clone(),
+                info,
+            )?,
+        )),
+        None => Ok(None),
+    }
+}
+
+/// `getStructuralRecArgPosImp? declName`: the recursive argument's position.
+pub fn get_structural_rec_arg_pos_imp_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: &Name,
+) -> Res<Option<Nat>> {
+    use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.env();
+    Ok(eqn_info_find(env, decl_name).map(|i| i.rec_arg_pos().clone()))
+}
+
+/// `getUnfoldFor? declName`.
+pub fn entry_get_unfold_for_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::Option<Name>> {
+    Ok(lean_types::Option::from_option(get_unfold_for_q(
+        m, &decl_name,
+    )?))
+}
+
+/// `getStructuralRecArgPosImp? declName`.
+pub fn entry_get_structural_rec_arg_pos_imp_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::Option<Nat>> {
+    Ok(lean_types::Option::from_option(
+        get_structural_rec_arg_pos_imp_q(m, &decl_name)?,
+    ))
+}

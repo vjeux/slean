@@ -31,3 +31,6 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.collectDeps = ela
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes = elab::pre_definition::eqns::entry_mk_eqn_types
 # Batch Q (kernel-perf): WF.FloatRecApp.
 Lean.Elab.WF.floatRecApp = elab::pre_definition::wf::float_rec_app::entry_float_rec_app
+# Batch Q (kernel-perf): Structural.Eqns' unfold-theorem lookup.
+Lean.Elab.Structural.getUnfoldFor? = elab::pre_definition::structural::eqns::entry_get_unfold_for_q
+Lean.Elab.Structural.getStructuralRecArgPosImp? = elab::pre_definition::structural::eqns::entry_get_structural_rec_arg_pos_imp_q
