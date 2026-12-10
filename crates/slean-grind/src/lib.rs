@@ -48,6 +48,7 @@ pub mod internalize;
 pub mod internalize_thms;
 pub mod intro;
 
+pub mod main_result;
 pub mod mark_accessible;
 pub mod mark_nested_subsingletons;
 pub mod match_cond;

@@ -874,3 +874,5 @@ Lean.Elab.Quotation.Util
 # kernel (slean-grind): Homomorphism's private hooks (init, applyHomo?) and Homo's theorem sets
 Lean.Meta.Tactic.Grind.Homomorphism
 Lean.Meta.Tactic.Grind.Homo
+# kernel (slean-grind): Main's mkGlobalDiag calls mkEMatchDiagMessages
+Lean.Meta.Tactic.Grind.EMatchDiagnostics

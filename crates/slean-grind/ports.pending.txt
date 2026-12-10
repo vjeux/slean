@@ -16,3 +16,6 @@ Lean.Meta.Grind.Arith.Linear.eliminated = arith::linear::linear_m::eliminated
 Lean.Meta.Grind.Arith.Linear.getNatStructId = arith::linear::of_nat_module::get_nat_struct_id
 Lean.Meta.Grind.Arith.Linear.check = arith::linear::search::check
 Lean.Meta.Grind.Arith.Cutsat.check = arith::cutsat::search::check
+Lean.Meta.Grind.Result.hasFailed = main_result::entry_result_has_failed
+Lean.Meta.Grind.Result.toMessageData = main_result::entry_result_to_message_data
+_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.countersToMessageData = main_result::entry_counters_to_message_data

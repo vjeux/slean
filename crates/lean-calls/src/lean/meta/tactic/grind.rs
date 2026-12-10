@@ -11,6 +11,7 @@ pub mod core;
 pub mod ctor;
 pub mod diseq;
 pub mod e_match;
+pub mod e_match_diagnostics;
 pub mod e_match_theorem;
 pub mod e_match_theorem_param;
 pub mod extension;
