@@ -183,3 +183,87 @@ pub mod entries {
         super::mvar_id_set_insert(s, m)
     }
 }
+
+/// `panic! msg` at `declName line:col` of `Lean.Expr`, returning `default : Expr`.
+fn expr_panic(decl: &str, line: u64, col: u64, msg: &str) -> Expr {
+    let m = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.Expr"),
+        &LString::new(decl),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &LString::new(msg),
+    );
+    lean_calls::init::prelude::panic_core(lean_calls::lean::expr::INST_INHABITED_EXPR.get(), m)
+}
+
+/// `updateMData!Impl e newExpr`: `e` itself when its body is `newExpr` (pointer-equal).
+pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
+    match e.view() {
+        ExprView::Mdata {
+            data_0: data, expr, ..
+        } => {
+            if expr.ptr_eq(&new_expr) {
+                e.clone()
+            } else {
+                Expr::mdata(data.clone(), new_expr)
+            }
+        }
+        _ => expr_panic(
+            "_private.Lean.Expr.0.Lean.Expr.updateMData!Impl",
+            1902,
+            17,
+            "mdata expected",
+        ),
+    }
+}
+
+/// `updateProj!Impl e newExpr`.
+pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
+    match e.view() {
+        ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => {
+            if r#struct.ptr_eq(&new_expr) {
+                e.clone()
+            } else {
+                Expr::proj(type_name.clone(), idx.clone(), new_expr)
+            }
+        }
+        _ => expr_panic(
+            "_private.Lean.Expr.0.Lean.Expr.updateProj!Impl",
+            1913,
+            18,
+            "proj expected",
+        ),
+    }
+}
+
+/// `getArg! e i n`: `getRevArg! e (n - i - 1)`.
+pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
+    let (i, n) = (
+        i.to_u64().unwrap_or(u64::MAX),
+        n.to_u64().unwrap_or(u64::MAX),
+    );
+    let k = n.saturating_sub(i).saturating_sub(1);
+    super::expr::get_rev_arg_bang(e, Nat::from_u64(k))
+}
+
+/// Port entries of the update/arg helpers.
+pub mod more_entries {
+    use super::*;
+
+    /// `Lean.Expr.updateMData!Impl` (private).
+    pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
+        super::update_mdata_bang_impl(e, new_expr)
+    }
+    /// `Lean.Expr.updateProj!Impl` (private).
+    pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
+        super::update_proj_bang_impl(e, new_expr)
+    }
+    /// `Lean.Expr.getArg!`.
+    pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
+        super::get_arg_bang(e, i, n)
+    }
+}

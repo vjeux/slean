@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f0980d4c88667024
+//! ports.txt fingerprint: 3c0008d69543c2fa
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10100,6 +10100,16 @@ lean_obj::export! {
     }
     port "Lean.MVarIdSet.insert" = crate::vocab::expr_odb::entries::mvar_id_set_insert {
         fn l_Lean_MVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>, x1: lean_types::lean::expr::MVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::MVarId>;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateMData!Impl" = crate::vocab::expr_odb::more_entries::update_mdata_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateMData_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateProj!Impl" = crate::vocab::expr_odb::more_entries::update_proj_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateProj_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.getArg!" = crate::vocab::expr_odb::more_entries::get_arg_bang {
+        fn l_Lean_Expr_getArg_x21(x0: &lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_getArg_x21___boxed;
     }
 }
 
