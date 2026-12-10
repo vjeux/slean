@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 09027b67bed632ee
+//! ports.txt fingerprint: 5385f71f086db77e
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9226,6 +9226,11 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM___lam__1___boxed;
     }
     global l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM = crate::arith::comm_ring::instances::inst_monad_canon_linear_m;
+    port "Lean.Meta.Grind.Arith.Linear.instMonadRingLinearM._lam_1" = crate::arith::comm_ring::instances::entry_monad_ring_linear_modify_lam {
+        fn l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM___lam__1___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM = crate::arith::comm_ring::instances::inst_monad_ring_linear_m;
 }
 
 lean_obj::export! {
@@ -9270,6 +9275,8 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM___lam__0___boxed;
     }
     global l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM = crate::action::inst_monad_backtrack_saved_state_grind_m;
+    global l_Lean_Meta_Grind_instInhabitedAction = crate::action::inst_inhabited_action;
+    global l_Lean_Meta_Grind_instToStringAnchorRef = crate::action::inst_to_string_anchor_ref;
 }
 
 lean_obj::export! {

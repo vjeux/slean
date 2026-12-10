@@ -1038,3 +1038,25 @@ pub fn inst_monad_backtrack_saved_state_grind_m() -> Obj {
     });
     V.get().clone()
 }
+
+mod inhabited_paps {
+    lean_obj::import! {
+        pub pap fn not_applicable() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_notApplicable___boxed" / 13;
+        pub pap fn anchor_ref_to_string() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AnchorRef_toString___boxed" / 1;
+    }
+}
+
+/// `instInhabitedAction` (`Types.lean`: `default := Action.notApplicable`, a one-field class),
+/// built once.
+pub fn inst_inhabited_action() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| inhabited_paps::not_applicable().into_obj());
+    V.get().clone()
+}
+
+/// `instToStringAnchorRef` (`Types.lean`: `⟨AnchorRef.toString⟩`), built once.
+pub fn inst_to_string_anchor_ref() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| inhabited_paps::anchor_ref_to_string().into_obj());
+    V.get().clone()
+}

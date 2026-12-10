@@ -217,3 +217,46 @@ set_term_id_instances! {
         crate::arith::comm_ring::non_comm::set_term_non_comm_semiring_id,
         "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommSemiringM___lam__0___boxed";
 }
+
+// ---------------------------------------------------------------------------------------------
+// `instance : MonadRing LinearM where getRing := LinearM.getRing; modifyRing f := withRingM do
+// Sym.Arith.modifyRing f` (`Linear/LinearM.lean`).
+// ---------------------------------------------------------------------------------------------
+
+/// `instMonadRingLinearM`'s `modifyRing` lambda: `fun f => withRingM do Sym.Arith.modifyRing f`,
+/// where `Sym.Arith.modifyRing f` in `RingM` is `modifyCommRing fun s => { s with toRing := f
+/// s.toRing }` (`Sym/Arith/MonadRing.lean`'s instance from `MonadCommRing`).
+pub fn entry_monad_ring_linear_modify_lam(
+    m: &mut lean_types::monad::LinearM<'_>,
+    f: Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::sym::arith::types::{CommRingApi, Ring};
+    crate::arith::linear::linear_m::with_ring_m(m, |r| {
+        crate::arith::comm_ring::ring_m::modify_comm_ring(r, |cr| {
+            let ring = Ring::from_obj(
+                lean_obj::closure::Closure::cast_ref(&f).apply1(cr.to_ring().clone().into_obj()),
+            );
+            cr.with_to_ring(ring)
+        });
+        Ok(())
+    })?;
+    Ok(Obj::boxed(0))
+}
+
+mod monad_ring_linear_paps {
+    lean_obj::import! {
+        pub pap fn get_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_LinearM_getRing___boxed" / 12;
+        pub pap fn modify_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM___lam__1___boxed" / 13;
+    }
+}
+
+/// `Linear.instMonadRingLinearM`, built once.
+pub fn inst_monad_ring_linear_m() -> Obj {
+    static V: LeanLazy<Obj> = LeanLazy::new(|| {
+        dict2(
+            monad_ring_linear_paps::get_ring(),
+            monad_ring_linear_paps::modify_lam(),
+        )
+    });
+    V.get().clone()
+}
