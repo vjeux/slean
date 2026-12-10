@@ -1166,3 +1166,69 @@ pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<(
 }
 
 static IDENT_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
+
+/// `failIfSucceeds x`: `x` must fail (its errors become infos, an exception is logged), else
+/// "unexpected success".
+pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    // `resetMessages`
+    let prev_messages = m.with_state(|s| s.messages().clone());
+    m.state()
+        .update(|s| s.with_messages(lean_calls::lean::message::EMPTY.get().clone()));
+    let restore = |m: &mut CommandM<'_>, prev: lean_types::lean::message::MessageLog| {
+        m.state().update(move |s| {
+            let msgs = lean_calls::lean::message::append(
+                prev,
+                lean_calls::lean::message::errors_to_infos(s.messages().clone()),
+            );
+            s.with_messages(msgs)
+        });
+    };
+    let body = (|| -> CommandResult<bool> {
+        run(m, &x)?;
+        has_no_error_messages(m)
+    })();
+    let r: CommandResult<bool> = match body {
+        Ok(b) => Ok(b),
+        Err(ex) if lean_calls::lean::exception::is_interrupt(&ex) => Err(ex),
+        Err(ex) => match ex.view() {
+            ExceptionView::Error { .. } => {
+                lean_calls::lean::elab::builtin_command::log_exception_at_fail_if_succeeds(
+                    m,
+                    ex.clone(),
+                )
+                .map(|_| false)
+            }
+            ExceptionView::Internal { id, .. } => {
+                let id = id.clone();
+                match lean_calls::lean::internal_exception_id::get_name(&id) {
+                    Ok(name) => {
+                        lean_calls::lean::elab::builtin_command::log_error_at_fail_if_succeeds(
+                            m,
+                            lean_calls::lean::message::of_name(name),
+                        )
+                        .map(|_| false)
+                    }
+                    Err(e) => {
+                        use lean_types::init::data::format::basic::FormatApi as _;
+                        use lean_types::lean::elab::command::ContextApi as _;
+                        let r = m.ctx().r#ref().clone();
+                        let msg = lean_calls::lean::message::of_format(
+                            lean_types::init::data::format::basic::Format::text(
+                                lean_calls::init::system::io_error::to_string(e),
+                            ),
+                        );
+                        Err(lean_types::lean::exception::Exception::error(r, msg))
+                    }
+                }
+            }
+            _ => unreachable!("Exception has two constructors"),
+        },
+    };
+    // `finally restoreMessages prevMessages`
+    restore(m, prev_messages);
+    if r? {
+        return throw(m, "unexpected success");
+    }
+    Ok(())
+}

@@ -381,4 +381,8 @@ lean_obj::import! {
     pub fn get_declaration_range_q_at_elab_module_doc(m: &mut lean_types::monad::CommandM<'_>, stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::lean::data::declaration_range::DeclarationRange>, lean_types::lean::exception::Exception> = "l_Lean_Elab_getDeclarationRange_x3f___at___00Lean_Elab_Command_elabModuleDoc_spec__1"(stx, m..2);
     /// `Lean.Elab.addConstInfo._at_.Lean.Elab.Command.elabDocsToVerso.spec_0` (calls-aux.txt)
     pub fn add_const_info_at_elab_docs_to_verso(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax, n: lean_types::init::prelude::Name, expected_type_q: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addConstInfo___at___00Lean_Elab_Command_elabDocsToVerso_spec__0"(stx, n, expected_type_q, m..2);
+    /// `Lean.Elab.logException._at_.Lean.Elab.Command.failIfSucceeds.spec_0` (calls-aux.txt)
+    pub fn log_exception_at_fail_if_succeeds(m: &mut lean_types::monad::CommandM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Command_failIfSucceeds_spec__0"(ex, m..2);
+    /// `Lean.logError._at_.Lean.Elab.Command.failIfSucceeds.spec_1` (calls-aux.txt)
+    pub fn log_error_at_fail_if_succeeds(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Elab_Command_failIfSucceeds_spec__1"(msg, m..2);
 }
