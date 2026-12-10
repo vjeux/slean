@@ -1192,3 +1192,15 @@ pub fn perm_instantiate_lambda_go(
 ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
     instantiate_lambda_go(m, &list_mask(&mask), value, &xs)
 }
+
+lean_obj::import! {
+    pap fn info_format_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_FixedParams_Info_format" / 1;
+}
+
+static INST_TO_FORMAT_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(info_format_pap()));
+
+/// `instToFormatInfo`: `Info.format` as a closure.
+pub fn inst_to_format_info() -> lean_obj::Obj {
+    INST_TO_FORMAT_INFO.get().clone()
+}

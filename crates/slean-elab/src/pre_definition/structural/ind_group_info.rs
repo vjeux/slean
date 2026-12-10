@@ -76,3 +76,16 @@ pub fn ind_group_inst_brec_on(group: &IndGroupInst, lvl: Level, idx: &Nat) -> Ex
     let n = brec_on_name(group.to_ind_group_info(), idx);
     head(group, n, List::cons(lvl, group.levels().clone()))
 }
+
+lean_obj::import! {
+    pap fn ind_group_inst_to_message_data_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Structural_IndGroupInst_toMessageData" / 1;
+}
+
+static INST_TO_MESSAGE_DATA_IND_GROUP_INST: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| ind_group_inst_to_message_data_pap().into_obj());
+
+/// `instToMessageDataIndGroupInst`: `IndGroupInst.toMessageData` as a closure.
+pub fn inst_to_message_data_ind_group_inst() -> lean_obj::Obj {
+    INST_TO_MESSAGE_DATA_IND_GROUP_INST.get().clone()
+}
