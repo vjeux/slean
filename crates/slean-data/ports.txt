@@ -1491,14 +1491,6 @@ _private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCas
 # pending (batch off until the landing gate): _private.Lean.Data.Lsp.Utf16.0.Lean.String.codepointPosToUtf16PosFromAux = data::lsp_utf16::codepoint_pos_to_utf16_pos_from_aux
 # pending (batch off until the landing gate): _private.Lean.Data.Lsp.Utf16.0.Lean.String.utf16PosToCodepointPosFromAux = data::lsp_utf16::utf16_pos_to_codepoint_pos_from_aux
 # pending (batch off until the landing gate): _private.Lean.Data.Lsp.Utf16.0.Lean.FileMap.lineStartPos = data::lsp_utf16::line_start_pos_port
-# pending (batch off until the landing gate): _private.Lean.Data.Lsp.Communication.0.Lean.IO.FS.Stream.readHeaderFields = data::stream_io::read_header_fields_port
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.readLspRequestAs = data::stream_io::read_lsp_request_as
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.readLspNotificationAs = data::stream_io::read_lsp_notification_as
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.readLspResponseAs = data::stream_io::read_lsp_response_as
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.writeLspRequest = data::stream_io::write_lsp_request
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.writeLspNotification = data::stream_io::write_lsp_notification
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.writeLspResponse = data::stream_io::write_lsp_response
-# pending (batch off until the landing gate): Lean.IO.FS.Stream.writeLspResponseErrorWithData = data::stream_io::write_lsp_response_error_with_data
 # pending (batch off until the landing gate): Lean.getMaxHeartbeats = util::heartbeats::get_max_heartbeats
 # pending (batch off until the landing gate): Lean.getInitHeartbeats = util::heartbeats::get_init_heartbeats
 # pending (batch off until the landing gate): Lean.getRemainingHeartbeats = util::heartbeats::get_remaining_heartbeats
