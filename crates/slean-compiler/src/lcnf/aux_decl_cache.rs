@@ -85,12 +85,15 @@ pub mod entries {
     use super::*;
 
     /// `instHashableAuxDeclCacheKey.hash`.
-    pub fn key_hash(k: &Obj) -> u64 {
-        super::key_hash(k)
+    pub fn key_hash(k: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey) -> u64 {
+        super::key_hash(lean_obj::Value::as_obj(k))
     }
     /// `instBEqAuxDeclCacheKey.beq`.
-    pub fn key_beq(a: &Obj, b: &Obj) -> bool {
-        super::key_beq(a, b)
+    pub fn key_beq(
+        a: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey,
+        b: &lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey,
+    ) -> bool {
+        super::key_beq(lean_obj::Value::as_obj(a), lean_obj::Value::as_obj(b))
     }
     /// `cacheAuxDecl`: `.new` is the boxed scalar 0, `.alreadyCached n` a constructor.
     pub fn cache_aux_decl(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Result<Obj, Exception> {

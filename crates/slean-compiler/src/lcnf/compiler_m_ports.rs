@@ -362,6 +362,11 @@ pub fn get_config(m: &CompilerM<'_>) -> ConfigOptions {
     m.ctx().config().clone()
 }
 
+/// A substitution passed as an object.
+fn subst(s: &Obj) -> FVarSubst {
+    FVarSubst::from_obj(s.clone())
+}
+
 /// A Lean `Option` of a Rust one.
 fn opt<T: Value>(x: Option<T>) -> lean_types::Option<T> {
     match x {
@@ -438,14 +443,14 @@ pub mod entries {
     ) -> Res<lean_types::Option<LetValue>> {
         Ok(opt(super::find_let_value(m, pu, f)))
     }
-    /// `isConstructorApp`.
-    pub fn is_constructor_app(m: &mut CompilerM<'_>, pu: Purity, f: &FVarId) -> Res<bool> {
-        Ok(super::is_constructor_app(m, pu, f))
+    /// `isConstructorApp` (at `.pure`, as its compiled code resolves `findLetValue?`).
+    pub fn is_constructor_app(m: &mut CompilerM<'_>, f: &FVarId) -> Res<bool> {
+        Ok(super::is_constructor_app(m, Purity::Pure, f))
     }
     /// `Arg.isConstructorApp`.
-    pub fn arg_is_constructor_app(m: &mut CompilerM<'_>, pu: Purity, a: &Arg) -> Res<bool> {
+    pub fn arg_is_constructor_app(m: &mut CompilerM<'_>, _pu: Purity, a: &Arg) -> Res<bool> {
         Ok(match a.view() {
-            ArgView::Fvar { fvar_id } => super::is_constructor_app(m, pu, fvar_id),
+            ArgView::Fvar { fvar_id } => super::is_constructor_app(m, Purity::Pure, fvar_id),
             _ => false,
         })
     }
@@ -511,39 +516,40 @@ pub mod entries {
         Ok(())
     }
     /// `eraseDecl`.
-    pub fn erase_decl(m: &mut CompilerM<'_>, pu: Purity, d: &Decl) -> Res<()> {
-        super::erase_decl(m, pu, d);
+    pub fn erase_decl(m: &mut CompilerM<'_>, pu: Purity, d: Decl) -> Res<()> {
+        super::erase_decl(m, pu, &d);
         Ok(())
     }
     /// `normExprImp`.
-    pub fn norm_expr_imp(_pu: Purity, s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
-        crate::lcnf::compiler_m::norm_expr_imp(s, e, translator)
+    pub fn norm_expr_imp(_pu: Purity, s: &Obj, e: Expr, translator: bool) -> Expr {
+        crate::lcnf::compiler_m::norm_expr_imp(&subst(s), &e, translator)
     }
     /// `normFVarImp`.
-    pub fn norm_fvar_imp(_pu: Purity, s: &FVarSubst, f: &FVarId, translator: bool) -> Obj {
-        norm_fvar_result_obj(crate::lcnf::compiler_m::norm_fvar_imp(s, f, translator))
+    pub fn norm_fvar_imp(
+        _pu: Purity,
+        s: &Obj,
+        f: FVarId,
+        translator: bool,
+    ) -> lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult {
+        lean_types::lean::compiler::lcnf::compiler_m::NormFVarResult::from_obj(
+            norm_fvar_result_obj(crate::lcnf::compiler_m::norm_fvar_imp(
+                &subst(s),
+                &f,
+                translator,
+            )),
+        )
     }
     /// `normArgImp`.
-    pub fn norm_arg_imp(_pu: Purity, s: &FVarSubst, a: &Arg, translator: bool) -> Arg {
-        crate::lcnf::compiler_m::norm_arg_imp(s, a, translator)
+    pub fn norm_arg_imp(_pu: Purity, s: &Obj, a: Arg, translator: bool) -> Arg {
+        crate::lcnf::compiler_m::norm_arg_imp(&subst(s), &a, translator)
     }
     /// `normArgsImp`.
-    pub fn norm_args_imp(
-        _pu: Purity,
-        s: &FVarSubst,
-        args: &LArray<Arg>,
-        translator: bool,
-    ) -> LArray<Arg> {
-        crate::lcnf::compiler_m::norm_args_imp(s, args, translator)
+    pub fn norm_args_imp(_pu: Purity, s: &Obj, args: LArray<Arg>, translator: bool) -> LArray<Arg> {
+        crate::lcnf::compiler_m::norm_args_imp(&subst(s), &args, translator)
     }
     /// `normLetValueImp`.
-    pub fn norm_let_value_imp(
-        _pu: Purity,
-        s: &FVarSubst,
-        v: &LetValue,
-        translator: bool,
-    ) -> LetValue {
-        crate::lcnf::compiler_m::norm_let_value_imp(s, v, translator)
+    pub fn norm_let_value_imp(_pu: Purity, s: &Obj, v: LetValue, translator: bool) -> LetValue {
+        crate::lcnf::compiler_m::norm_let_value_imp(&subst(s), &v, translator)
     }
     /// `mkFreshBinderName`.
     pub fn mk_fresh_binder_name(m: &mut CompilerM<'_>, binder_name: Name) -> Res<Name> {
@@ -661,22 +667,26 @@ pub mod entries {
     pub fn replace_expr_fvars(
         m: &mut CompilerM<'_>,
         _pu: Purity,
-        e: &Expr,
-        s: &FVarSubst,
+        e: Expr,
+        s: &Obj,
         translator: bool,
     ) -> Res<Expr> {
         let _ = m;
-        Ok(crate::lcnf::compiler_m::norm_expr_imp(s, e, translator))
+        Ok(crate::lcnf::compiler_m::norm_expr_imp(
+            &subst(s),
+            &e,
+            translator,
+        ))
     }
     /// `replaceFVars`.
     pub fn replace_fvars(
         m: &mut CompilerM<'_>,
         _pu: Purity,
-        code: &Code,
-        s: &FVarSubst,
+        code: Code,
+        s: &Obj,
         translator: bool,
     ) -> Res<Code> {
-        norm_code(m, s, code, translator)
+        norm_code(m, &subst(s), &code, translator)
     }
     /// `mkFreshJpName`.
     pub fn mk_fresh_jp_name(m: &mut CompilerM<'_>) -> Res<Name> {
