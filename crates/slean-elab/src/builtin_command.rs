@@ -2173,3 +2173,86 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
     }
     Ok(())
 }
+
+static VARIABLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "variable"]));
+
+/// `elabVariable stx`: `$[$_:visibility]? variable%$tk $binders*` — the binders (annotation
+/// updates of earlier variables replaced) elaborated as a check, then added to the scope with
+/// fresh hygienic names.
+pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Value as _};
+    use lean_types::init::prelude::TSyntaxApi as _;
+    use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
+    use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
+    use lean_types::monad::TermFamily;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), VARIABLE.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    if opt_part(&stx, 0, 1, 0).is_err() {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let tk = arg(&stx, 1);
+    let mut binders: Vec<TSyntax> = Vec::new();
+    for b in lean_calls::init::prelude::get_args(&arg(&stx, 2)).iter() {
+        let r = lean_calls::lean::elab::builtin_command::replace_binder_annotation(
+            m,
+            TSyntax::mk(b.clone()),
+        )?;
+        binders.extend(r.iter().cloned());
+    }
+    let raw: LArray<Syntax> = LArray::from_vec(binders.iter().map(|b| b.raw().clone()).collect());
+    // Try to elaborate `binders` for sanity checking.
+    run_term_elab_m_r(m, move |t| {
+        let tk = tk.clone();
+        let raw = raw.clone();
+        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+            let tk = tk.clone();
+            let k = Closure::from_monadic_fn::<TermFamily>(1, move |t, args| {
+                let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(
+                    args.into_iter().next().expect("the binders' variables"),
+                );
+                let pos = lean_calls::init::prelude::syntax_get_tail_pos_q(&tk, true);
+                crate::term::term_elab_m::add_auto_bound_implicits(t, &xs, pos)
+                    .map(|_| Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+            });
+            let raw = raw.clone();
+            let body = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+                crate::binders::elab_binders(t, raw.clone(), k.clone().into_obj())
+                    .map_err(|e| e.into_obj())
+            });
+            crate::term::term_elab_m::with_auto_bound_implicit(t, body.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        crate::synthetic_m_vars::with_synthesize_imp(t, k.into_obj(), PostponeBehavior::No)
+    })?;
+    for binder in binders {
+        let ids = crate::command::get_bracketed_binder_ids(m, binder.raw().clone())?;
+        let mut uids: Vec<Name> = Vec::new();
+        for id in ids.iter() {
+            // `withFreshMacroScope (MonadQuotation.addMacroScope id)`
+            let fresh = m.with_state(|s| s.next_macro_scope().clone());
+            let next = fresh.add(&lean_obj::Nat::from_u64(1));
+            m.state().update(|s| s.with_next_macro_scope(next));
+            let main = quot_main_module(m);
+            uids.push(lean_calls::init::prelude::lean_add_macro_scope(
+                main,
+                id.clone(),
+                fresh,
+            ));
+        }
+        let f = Closure::from_fn(1, move |mut args| {
+            let s = Scope::from_obj(args.pop().expect("the scope"));
+            let decls = s.var_decls().clone().push(binder.clone());
+            let mut all: Vec<Name> = s.var_u_ids().iter().cloned().collect();
+            all.extend(uids.iter().cloned());
+            s.with_var_decls(decls)
+                .with_var_u_ids(LArray::from_vec(all))
+                .into_obj()
+        });
+        crate::command::modify_scope(m, f.into_obj())?;
+    }
+    Ok(())
+}

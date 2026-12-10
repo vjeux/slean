@@ -1141,3 +1141,4 @@ _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.typelessBinder? = builtin_
 Lean.Elab.Term.StructInst.elabStructInst = struct_inst::elab_struct_inst
 Lean.Elab.Command.mkDefViewOfInstance = def_view::mk_def_view_of_instance
 Lean.Elab.Command.elabDeclaration = declaration::elab_declaration
+# pending (builtin-command batch 3): Lean.Elab.Command.elabVariable = builtin_command::elab_variable
