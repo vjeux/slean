@@ -10,7 +10,7 @@
 
 use crate::runtime::Res;
 use crate::runtime::{stx_is_none as is_none, stx_kind as kind};
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::expr::MVarId;
@@ -1277,4 +1277,432 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         )
         .map(drop)
     }
+}
+
+/// `elabResetGrindAttrs`: `reset_grind_attrs%`, grind's `cases` types, injectivity and
+/// E-matching theorems emptied (symbol priorities and homomorphisms kept).
+pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: Syntax) -> Res<()> {
+    use lean_obj::Value;
+    use lean_types::lean::meta::tactic::grind::extension::{ExtensionState, ExtensionStateApi};
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        |m, _| {
+            slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+                let f = lean_obj::closure::Closure::from_fn(1, |mut args| {
+                    let ext = ExtensionState::from_obj(args.remove(0));
+                    ext.with_cases_types(lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_CASES_TYPES_DEFAULT.get().clone())
+                    .with_inj(lean_calls::lean::meta::tactic::grind::theorems::mk_empty())
+                    .with_ematch(lean_calls::lean::meta::tactic::grind::theorems::mk_empty())
+                    .into_obj()
+                });
+                let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+                    Obj,
+                    Obj,
+                    ExtensionState,
+                >::from_obj(
+                    lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+                        .get()
+                        .clone(),
+                );
+                lean_calls::lean::scoped_env_extension::modify_state(ext, env, f.into_obj())
+            });
+            Ok(Obj::boxed(0))
+        },
+    );
+    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
+}
+
+slean_sym::name! {
+    K_GRIND_PATTERN = "Lean.Parser.Command.grindPattern",
+    K_GRIND_PATTERN_CNSTRS = "Lean.Parser.Command.grindPatternCnstrs",
+    K_SCOPED = "Lean.Parser.Term.scoped",
+    K_LOCAL = "Lean.Parser.Term.local",
+    C_NOT_DEF_EQ = "Lean.Parser.Command.GrindCnstr.notDefEq",
+    C_DEF_EQ = "Lean.Parser.Command.GrindCnstr.defEq",
+    C_GEN_LT = "Lean.Parser.Command.GrindCnstr.genLt",
+    C_SIZE_LT = "Lean.Parser.Command.GrindCnstr.sizeLt",
+    C_DEPTH_LT = "Lean.Parser.Command.GrindCnstr.depthLt",
+    C_MAX_INSTS = "Lean.Parser.Command.GrindCnstr.maxInsts",
+    C_IS_VALUE = "Lean.Parser.Command.GrindCnstr.isValue",
+    C_IS_STRICT_VALUE = "Lean.Parser.Command.GrindCnstr.isStrictValue",
+    C_NOT_VALUE = "Lean.Parser.Command.GrindCnstr.notValue",
+    C_NOT_STRICT_VALUE = "Lean.Parser.Command.GrindCnstr.notStrictValue",
+    C_IS_GROUND = "Lean.Parser.Command.GrindCnstr.isGround",
+    C_CHECK = "Lean.Parser.Command.GrindCnstr.check",
+    C_GUARD = "Lean.Parser.Command.GrindCnstr.guard",
+    ATTR_GRIND = "grind",
+}
+
+type TermM<'a> = lean_types::monad::TermM<'a>;
+type Constraint = lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint;
+
+/// `elabGrindPattern.findLHS xs lhs`: the theorem's local `lhs` and its de Bruijn index.
+pub fn elab_grind_pattern_find_lhs(
+    m: &mut TermM<'_>,
+    xs: &LArray<lean_types::lean::expr::Expr>,
+    lhs: &Syntax,
+) -> Res<(lean_types::lean::local_context::LocalDecl, Nat)> {
+    use lean_types::lean::expr::ExprView;
+
+    let lhs_id = get_id(lhs);
+    for (i, x) in xs.iter().enumerate() {
+        let ExprView::Fvar { fvar_id } = x.view() else {
+            // `x.fvarId!` on a non-variable panics; the telescope's binders are variables.
+            unreachable!("a telescope binder")
+        };
+        let decl =
+            lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+        if lean_calls::lean::local_context::user_name(&decl) == lhs_id {
+            return Ok((decl, Nat::small(xs.len() - i - 1)));
+        }
+    }
+    slean_tactic::calls::throw_error_at(
+        m.inner_mut(),
+        lhs,
+        slean_core::m!(
+            "invalid constraint, `",
+            slean_core::rt::message::of_name(&lhs_id),
+            "` is not local variable of the theorem"
+        ),
+    )
+}
+
+/// `elabGrindPattern.elabCnstrRHS xs rhs expectedType`.
+pub fn elab_grind_pattern_elab_cnstr_rhs(
+    m: &mut TermM<'_>,
+    xs: &LArray<lean_types::lean::expr::Expr>,
+    rhs: &Syntax,
+    expected_type: lean_types::lean::expr::Expr,
+) -> Res<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> {
+    use lean_types::lean::meta::basic::AbstractMVarsResultApi;
+    use lean_types::lean::meta::tactic::grind::extension::{CnstrRHS, CnstrRHSApi};
+    use slean_meta::basic::MetaOps;
+    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        m,
+        rhs.clone(),
+        lean_types::Option::some(expected_type),
+        true,
+        true,
+    )?;
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 1, true)?;
+    let e = m.inner_mut().instantiate_mvars(e);
+    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+        return slean_tactic::calls::throw_error_at(
+            m.inner_mut(),
+            rhs,
+            slean_core::m!("invalid constraint, rhs contains a synthetic `sorry`"),
+        );
+    }
+    let e = lean_calls::lean::expr::eta(e);
+    let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m.inner_mut(), e, true)?;
+    let num_mvars = Nat::small(r.mvars().len());
+    let rhs = lean_calls::lean::expr::r_abstract(r.expr(), xs);
+    Ok(CnstrRHS::mk(r.param_names().clone(), num_mvars, rhs))
+}
+
+/// `elabGrindPattern.elabProp xs term`.
+pub fn elab_grind_pattern_elab_prop(
+    m: &mut TermM<'_>,
+    xs: &LArray<lean_types::lean::expr::Expr>,
+    term: &Syntax,
+) -> Res<lean_types::lean::expr::Expr> {
+    use slean_meta::basic::MetaOps;
+    let prop = lean_types::lean::expr::Expr::sort(lean_types::lean::level::Level::zero());
+    let e = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(
+        m,
+        term.clone(),
+        lean_types::Option::some(prop),
+    )?;
+    let e = m.inner_mut().instantiate_mvars(e);
+    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+        return slean_tactic::calls::throw_error_at(
+            m.inner_mut(),
+            term,
+            slean_core::m!("invalid proposition, it contains a synthetic `sorry`"),
+        );
+    }
+    if slean_core::rt::views::ExprExt::has_mvar(&e) {
+        return slean_tactic::calls::throw_error_at(
+            m.inner_mut(),
+            term,
+            slean_core::m!(
+                "invalid proposition, it contains metavariables",
+                slean_core::rt::message::indent_expr(&e)
+            ),
+        );
+    }
+    Ok(lean_calls::lean::expr::r_abstract(&e, xs))
+}
+
+/// `elabGrindPattern.elabNotDefEq xs lhs rhs`.
+pub fn elab_grind_pattern_elab_not_def_eq(
+    m: &mut TermM<'_>,
+    xs: &LArray<lean_types::lean::expr::Expr>,
+    lhs: &Syntax,
+    rhs: &Syntax,
+) -> Res<Constraint> {
+    use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraintApi;
+    use slean_meta::basic::LocalDeclExt;
+    let (decl, idx) = elab_grind_pattern_find_lhs(m, xs, lhs)?;
+    let rhs = elab_grind_pattern_elab_cnstr_rhs(m, xs, rhs, decl.type_().clone())?;
+    Ok(Constraint::not_def_eq(idx, rhs))
+}
+
+/// `elabGrindPattern.elabDefEq xs lhs rhs`.
+pub fn elab_grind_pattern_elab_def_eq(
+    m: &mut TermM<'_>,
+    xs: &LArray<lean_types::lean::expr::Expr>,
+    lhs: &Syntax,
+    rhs: &Syntax,
+) -> Res<Constraint> {
+    use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraintApi;
+    use slean_meta::basic::LocalDeclExt;
+    let (decl, idx) = elab_grind_pattern_find_lhs(m, xs, lhs)?;
+    let rhs = elab_grind_pattern_elab_cnstr_rhs(m, xs, rhs, decl.type_().clone())?;
+    Ok(Constraint::def_eq(idx, rhs))
+}
+
+/// `elabGrindPattern.elabCnstrs xs cnstrs?`.
+pub fn elab_grind_pattern_elab_cnstrs(
+    m: &mut TermM<'_>,
+    xs: &LArray<lean_types::lean::expr::Expr>,
+    cnstrs: Option<&Syntax>,
+) -> Res<lean_types::List<Constraint>> {
+    use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraintApi;
+    let Some(cnstrs) = cnstrs else {
+        return Ok(lean_types::List::nil());
+    };
+    let to_nat = |s: &Syntax| lean_calls::init::meta::defs::to_nat(s);
+    let mut out = Vec::new();
+    for c in args(&arg(cnstrs, 1)).iter() {
+        let k = kind(c);
+        let lhs_idx =
+            |m: &mut TermM<'_>| elab_grind_pattern_find_lhs(m, xs, &arg(c, 1)).map(|(_, i)| i);
+        let r = if &k == C_NOT_DEF_EQ.get() {
+            elab_grind_pattern_elab_not_def_eq(m, xs, &arg(c, 0), &arg(c, 2))?
+        } else if &k == C_DEF_EQ.get() {
+            elab_grind_pattern_elab_def_eq(m, xs, &arg(c, 0), &arg(c, 2))?
+        } else if &k == C_GEN_LT.get() {
+            Constraint::gen_lt(to_nat(&arg(c, 2)))
+        } else if &k == C_SIZE_LT.get() {
+            let lhs = lhs_idx(m)?;
+            Constraint::size_lt(lhs, to_nat(&arg(c, 3)))
+        } else if &k == C_DEPTH_LT.get() {
+            let lhs = lhs_idx(m)?;
+            Constraint::depth_lt(lhs, to_nat(&arg(c, 3)))
+        } else if &k == C_MAX_INSTS.get() {
+            Constraint::max_insts(to_nat(&arg(c, 2)))
+        } else if &k == C_IS_VALUE.get() {
+            Constraint::is_value(lhs_idx(m)?, false)
+        } else if &k == C_IS_STRICT_VALUE.get() {
+            Constraint::is_value(lhs_idx(m)?, true)
+        } else if &k == C_NOT_VALUE.get() {
+            Constraint::not_value(lhs_idx(m)?, false)
+        } else if &k == C_NOT_STRICT_VALUE.get() {
+            Constraint::not_value(lhs_idx(m)?, true)
+        } else if &k == C_IS_GROUND.get() {
+            Constraint::is_ground(lhs_idx(m)?)
+        } else if &k == C_CHECK.get() {
+            Constraint::check(elab_grind_pattern_elab_prop(m, xs, &arg(c, 1))?)
+        } else if &k == C_GUARD.get() {
+            Constraint::guard(elab_grind_pattern_elab_prop(m, xs, &arg(c, 1))?)
+        } else {
+            return slean_tactic::calls::throw_error_at(
+                m.inner_mut(),
+                c,
+                slean_core::m!("unexpected constraint"),
+            );
+        };
+        out.push(r);
+    }
+    Ok(lean_types::List::from_vec(out))
+}
+
+/// `elabGrindPattern.go attrName? thmName terms cnstrs? kind`: the theorem registered as an
+/// E-matching theorem of the attribute with the given patterns and constraints.
+pub fn elab_grind_pattern_go(
+    c: &mut lean_types::monad::CommandM<'_>,
+    attr_name: Option<Syntax>,
+    thm_name: Syntax,
+    terms: Vec<Syntax>,
+    cnstrs: Option<Syntax>,
+    attr_kind: u8,
+) -> Res<()> {
+    use lean_obj::Value;
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            elab_grind_pattern_go_term(
+                m,
+                attr_name.clone(),
+                thm_name.clone(),
+                terms.clone(),
+                cnstrs.clone(),
+                attr_kind,
+            )
+            .map(|()| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
+}
+
+/// The `liftTermElabM` body of `elabGrindPattern.go`.
+fn elab_grind_pattern_go_term(
+    m: &mut TermM<'_>,
+    attr_name: Option<Syntax>,
+    thm_name: Syntax,
+    terms: Vec<Syntax>,
+    cnstrs: Option<Syntax>,
+    attr_kind: u8,
+) -> Res<()> {
+    use lean_obj::Value;
+    use lean_types::lean::declaration::ConstantValApi;
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremKind, EMatchTheoremKindApi,
+    };
+    use slean_core::rt::core_m::CoreOps;
+    use slean_meta::basic::MetaOps;
+    let attr = match &attr_name {
+        Some(a) => get_id(a),
+        None => ATTR_GRIND.get().clone(),
+    };
+    let Some(ext) = lean_calls::lean::meta::tactic::grind::attr::get_extension_q(
+        m.inner_mut().inner_mut(),
+        &attr,
+    )?
+    .get()
+    .cloned() else {
+        return slean_tactic::meta::tactic::util::throw_error(
+            m.inner_mut(),
+            slean_core::m!(
+                "unknown `grind` attribute `",
+                slean_core::rt::message::of_name(&attr),
+                "`"
+            ),
+        );
+    };
+    let decl_name =
+        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            m.inner_mut().inner_mut(),
+            thm_name,
+            lean_types::Option::none(),
+        )?;
+    // `getConstVal declName`
+    let env = m.inner().inner().env();
+    let info = match lean_calls::lean::environment::find_const_val_q(env, decl_name.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(v) => v,
+        None => {
+            return slean_meta::imports::throw_unknown_constant::<Obj>(m.inner_mut(), decl_name)
+                .map(drop);
+        }
+    };
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        2,
+        move |m, mut args| {
+            let _ty = args.pop();
+            let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(args.remove(0));
+            let r: Res<()> = (|| {
+                let mut patterns = Vec::new();
+                for term in &terms {
+                    let p = lean_calls::lean::elab::term::term_elab_m::elab_term(
+                        m,
+                        term.clone(),
+                        lean_types::Option::none(),
+                        true,
+                        true,
+                    )?;
+                    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
+                    let p = m.inner_mut().instantiate_mvars(p);
+                    let p =
+                        lean_calls::lean::meta::tactic::grind::e_match_theorem::preprocess_pattern(
+                            m.inner_mut(),
+                            p,
+                            true,
+                        )?;
+                    patterns.push(lean_calls::lean::expr::r_abstract(&p, &xs));
+                }
+                let cnstrs = elab_grind_pattern_elab_cnstrs(m, &xs, cnstrs.as_ref())?;
+                lean_calls::lean::meta::tactic::grind::e_match_theorem::add_e_match_theorem(
+                    m.inner_mut(),
+                    ext.clone(),
+                    decl_name.clone(),
+                    Nat::small(xs.len()),
+                    lean_types::List::from_vec(patterns),
+                    EMatchTheoremKind::user(),
+                    false,
+                    attr_kind,
+                    cnstrs,
+                )
+                .map(drop)
+            })();
+            r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::tactic::grind::main::term_forall_telescope(
+        m,
+        info.r#type().clone(),
+        k.into_obj(),
+        false,
+    )
+    .map(drop)
+}
+
+/// `elabGrindPattern`: `(scoped|local)? grind_pattern [attr]? thm => terms,* (where cnstrs)?`.
+pub fn elab_grind_pattern(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::attributes::AttributeKind;
+    if &kind(&stx) != K_GRIND_PATTERN.get() {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let attr_kind_stx = arg(&arg(&stx, 0), 0);
+    let attr_kind = if num_args_of(&attr_kind_stx) == 0
+        && crate::runtime::stx_is_of_kind(&attr_kind_stx, K_NULL.get())
+    {
+        AttributeKind::Global
+    } else if crate::runtime::stx_is_of_kind(&attr_kind_stx, K_NULL.get())
+        && num_args_of(&attr_kind_stx) == 1
+    {
+        let k = arg(&attr_kind_stx, 0);
+        if crate::runtime::stx_is_of_kind(&k, K_SCOPED.get()) {
+            AttributeKind::Scoped
+        } else if crate::runtime::stx_is_of_kind(&k, K_LOCAL.get()) {
+            AttributeKind::Local
+        } else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+    } else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    // `$[[ $attr?:ident ]]?`
+    let attr_opt = arg(&stx, 2);
+    let attr = if crate::runtime::stx_is_none(&attr_opt) {
+        None
+    } else {
+        Some(arg(&attr_opt, 1))
+    };
+    let thm_name = arg(&stx, 3);
+    let attr_ok = attr.as_ref().is_none_or(slean_tactic::syntax::is_ident);
+    // `$[$cnstrs?:grindPatternCnstrs]?`
+    let cnstrs_opt = arg(&stx, 6);
+    let cnstrs = if crate::runtime::stx_is_none(&cnstrs_opt) {
+        None
+    } else {
+        Some(arg(&cnstrs_opt, 0))
+    };
+    let cnstrs_ok = cnstrs
+        .as_ref()
+        .is_none_or(|c| crate::runtime::stx_is_of_kind(c, K_GRIND_PATTERN_CNSTRS.get()));
+    if !attr_ok || !slean_tactic::syntax::is_ident(&thm_name) || !cnstrs_ok {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    // `terms.getElems`
+    let terms: Vec<Syntax> = args(&arg(&stx, 5)).iter().step_by(2).cloned().collect();
+    elab_grind_pattern_go(c, attr, thm_name, terms, cnstrs, attr_kind as u8)
+}
+
+fn num_args_of(stx: &Syntax) -> usize {
+    args(stx).len()
 }
