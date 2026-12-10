@@ -1722,8 +1722,602 @@ pub fn dsimp_main(
     Ok((r, stats_of_state(&s)))
 }
 
+slean_core::static_name! {
+    N_TRUE_INTRO = "True.intro";
+}
+
+/// `e.isTrue`: the constant `True`.
+fn is_true(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == N_TRUE_APPLY.get())
+}
+
+type Stats = lean_types::lean::meta::tactic::simp::types::Stats;
+
+/// `Lean.Meta.simp e ctx simprocs discharge? stats` (compiled: it runs under `profileitM`).
+fn meta_simp(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    stats: &Stats,
+) -> R<(SimpResult, Stats)> {
+    let r = lc::meta::tactic::simp::main::simp(m, e, ctx, simprocs, discharge_q, stats)?;
+    Ok((r.fst().clone(), r.snd().clone()))
+}
+
+/// `Lean.Meta.dsimp e ctx simprocs stats` (compiled: `profileitM`).
+fn meta_dsimp(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    stats: Stats,
+) -> R<(Expr, Stats)> {
+    let r = lc::meta::tactic::simp::main::dsimp(m, e, ctx, simprocs, stats)?;
+    Ok((r.fst().clone(), r.snd().clone()))
+}
+
+/// `simpTargetCore mvarId ctx simprocs discharge? mayCloseGoal stats`: the instantiated target
+/// simplified; a `True` result closes the goal (`of_eq_true` or `True.intro`), otherwise the
+/// result is applied to the target.
+pub fn simp_target_core(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    may_close_goal: bool,
+    stats: &Stats,
+) -> R<(Option<MVarId>, Stats)> {
+    let target = mvar_type(m, &mvar_id)?;
+    let target = m.instantiate_mvars(target);
+    let (r, stats) = meta_simp(m, target.clone(), ctx, simprocs, discharge_q, stats)?;
+    if may_close_goal && is_true(r.expr()) {
+        match r.proof_q().get() {
+            Some(proof) => {
+                let p = slean_meta::app_builder::mk_of_eq_true(m, proof.clone())?;
+                slean_meta::imports::mvar_id_assign(m, mvar_id, p)?;
+            }
+            None => {
+                slean_meta::imports::mvar_id_assign(
+                    m,
+                    mvar_id,
+                    Expr::r#const(N_TRUE_INTRO.get().clone(), lean_types::List::nil()),
+                )?;
+            }
+        }
+        return Ok((None, stats));
+    }
+    let g = apply_simp_result_to_target(m, mvar_id, &target, &r)?;
+    Ok((Some(g), stats))
+}
+
+/// `simpTarget …`: `simpTargetCore` in the goal's context, the goal checked unassigned.
+pub fn simp_target(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    may_close_goal: bool,
+    stats: Stats,
+) -> R<(Option<MVarId>, Stats)> {
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        lc::meta::tactic::util::check_not_assigned(
+            m,
+            mvar_id.clone(),
+            N_SIMP_TACTIC.get().clone(),
+        )?;
+        simp_target_core(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            &stats,
+        )
+    })
+}
+
+/// `Lean.Meta.simpStep mvarId proof prop …`: `prop` simplified and the result applied to
+/// `proof`.
+pub fn meta_simp_step(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    proof: Expr,
+    prop: Expr,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    may_close_goal: bool,
+    stats: &Stats,
+) -> R<(Option<(Expr, Expr)>, Stats)> {
+    let (r, stats) = meta_simp(m, prop.clone(), ctx, simprocs, discharge_q, stats)?;
+    let res = apply_simp_result(m, &mvar_id, proof, prop, &r, may_close_goal)?;
+    Ok((res, stats))
+}
+
+/// `simpLocalDecl mvarId fvarId …`: the hypothesis' instantiated type simplified, in the goal's
+/// context, the result applied to the local declaration.
+pub fn simp_local_decl(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    fvar_id: FVarId,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    may_close_goal: bool,
+    stats: Stats,
+) -> R<(Option<(FVarId, MVarId)>, Stats)> {
+    use slean_meta::basic::LocalDeclExt as _;
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        lc::meta::tactic::util::check_not_assigned(
+            m,
+            mvar_id.clone(),
+            N_SIMP_TACTIC.get().clone(),
+        )?;
+        let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+        let ty = m.instantiate_mvars(decl.type_().clone());
+        let (r, stats) = meta_simp_step(
+            m,
+            mvar_id.clone(),
+            Expr::fvar(fvar_id.clone()),
+            ty,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            &stats,
+        )?;
+        let res = apply_simp_result_to_local_decl_core(m, mvar_id, fvar_id, r)?;
+        Ok((res, stats))
+    })
+}
+
+/// `simpGoal mvarId ctx simprocs discharge? simplifyTarget fvarIdsToSimp stats`: each listed
+/// hypothesis simplified (without itself as a theorem) and asserted anew, or replaced
+/// definitionally; then the target; the old hypotheses cleared. `none` once the goal is closed.
+pub fn simp_goal(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    simplify_target: bool,
+    fvar_ids_to_simp: LArray<FVarId>,
+    stats: Stats,
+) -> R<(Option<(LArray<FVarId>, MVarId)>, Stats)> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean::meta::tactic::assert::HypothesisApi as _;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    use slean_meta::basic::LocalDeclExt as _;
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        lc::meta::tactic::util::check_not_assigned(
+            m,
+            mvar_id.clone(),
+            N_SIMP_TACTIC.get().clone(),
+        )?;
+        let mut mvar_id_new = mvar_id.clone();
+        let mut to_assert: Vec<lean_types::lean::meta::tactic::assert::Hypothesis> = Vec::new();
+        let mut replaced: Vec<FVarId> = Vec::new();
+        let mut stats = stats;
+        for fvar_id in fvar_ids_to_simp.iter() {
+            let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+            let ty = m.instantiate_mvars(decl.type_().clone());
+            let thms = crate::simp_theorems::simp_theorems_array_erase_theorem(
+                ctx.simp_theorems(),
+                &lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
+                    decl.fvar_id().clone(),
+                ),
+            );
+            let ctx_h = ctx.clone().with_simp_theorems(thms);
+            let (r, stats2) = meta_simp(
+                m,
+                ty.clone(),
+                ctx_h,
+                simprocs.clone(),
+                discharge_q.clone(),
+                &stats,
+            )?;
+            stats = stats2;
+            match r.proof_q().get() {
+                Some(_) => {
+                    match apply_simp_result(
+                        m,
+                        &mvar_id_new,
+                        Expr::fvar(fvar_id.clone()),
+                        ty,
+                        &r,
+                        true,
+                    )? {
+                        None => return Ok((None, stats)),
+                        Some((value, ty)) => {
+                            to_assert.push(lean_types::lean::meta::tactic::assert::Hypothesis::mk(
+                                lean_calls::lean::local_context::user_name(&decl),
+                                ty,
+                                value,
+                                lean_types::lean::expr::BinderInfo::Default,
+                                lean_types::lean::local_context::LocalDeclKind::Default,
+                            ));
+                        }
+                    }
+                }
+                None => {
+                    if is_false(r.expr()) {
+                        let goal_ty = mvar_type(m, &mvar_id_new)?;
+                        let pf = slean_meta::app_builder::mk_false_elim(
+                            m,
+                            goal_ty,
+                            Expr::fvar(fvar_id.clone()),
+                        )?;
+                        slean_meta::imports::mvar_id_assign(m, mvar_id_new, pf)?;
+                        return Ok((None, stats));
+                    }
+                    mvar_id_new = lc::meta::tactic::replace::replace_local_decl_def_eq(
+                        m,
+                        mvar_id_new,
+                        fvar_id.clone(),
+                        r.expr().clone(),
+                    )?;
+                    replaced.push(fvar_id.clone());
+                }
+            }
+        }
+        if simplify_target {
+            match simp_target(
+                m,
+                mvar_id_new.clone(),
+                ctx.clone(),
+                simprocs.clone(),
+                discharge_q.clone(),
+                true,
+                stats.clone(),
+            )? {
+                (None, stats2) => return Ok((None, stats2)),
+                (Some(g), stats2) => {
+                    mvar_id_new = g;
+                    stats = stats2;
+                }
+            }
+        }
+        let p = lc::meta::tactic::assert::assert_hypotheses(
+            m,
+            mvar_id_new,
+            LArray::from_vec(to_assert),
+        )?;
+        let (fvar_ids_new, g) = (p.fst().clone(), p.snd().clone());
+        let to_clear: LArray<FVarId> = fvar_ids_to_simp
+            .iter()
+            .filter(|f| !replaced.contains(f))
+            .cloned()
+            .collect();
+        let mvar_id_new = lc::meta::tactic::clear::try_clear_many(m, g, &to_clear)?;
+        if ctx.config().fail_if_unchanged() && mvar_id == mvar_id_new {
+            return slean_meta::imports::throw_error_meta(m, m!("`simp` made no progress"));
+        }
+        Ok((Some((fvar_ids_new, mvar_id_new)), stats))
+    })
+}
+
+/// `simpTargetStar mvarId ctx simprocs discharge? stats`: the target simplified with every
+/// propositional hypothesis as a theorem; closed, unchanged (the incoming statistics) or modified.
+pub fn simp_target_star(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    discharge_q: lean_types::Option<lean_obj::Obj>,
+    stats: Stats,
+) -> R<(lean_types::lean::meta::tactic::util::TacticResultCNM, Stats)> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    use lean_types::lean::meta::tactic::util::TacticResultCNMApi as _;
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        let mut ctx = ctx;
+        for h in lc::meta::tactic::util::get_prop_hyps(m)?.iter() {
+            let _decl = slean_meta::imports::fvar_id_get_decl(m, h.clone())?;
+            let proof = Expr::fvar(h.clone());
+            let thms = crate::simp_theorems::simp_theorems_array_add_theorem(
+                m,
+                ctx.simp_theorems().clone(),
+                lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(h.clone()),
+                proof,
+                ctx.index_config().clone(),
+            )?;
+            ctx = ctx.with_simp_theorems(thms);
+        }
+        match simp_target(
+            m,
+            mvar_id.clone(),
+            ctx,
+            simprocs,
+            discharge_q,
+            true,
+            stats.clone(),
+        )? {
+            (None, stats) => Ok((
+                lean_types::lean::meta::tactic::util::TacticResultCNM::closed(),
+                stats,
+            )),
+            (Some(g), stats2) => {
+                let t1 = mvar_type(m, &mvar_id)?;
+                let t2 = mvar_type(m, &g)?;
+                if t1 == t2 {
+                    Ok((
+                        lean_types::lean::meta::tactic::util::TacticResultCNM::no_change(),
+                        stats,
+                    ))
+                } else {
+                    Ok((
+                        lean_types::lean::meta::tactic::util::TacticResultCNM::modified(g),
+                        stats2,
+                    ))
+                }
+            }
+        }
+    })
+}
+
+/// `dsimpGoal mvarId ctx simprocs simplifyTarget fvarIdsToSimp stats`: each listed hypothesis'
+/// type `dsimp`ed (a `False` closes the goal), then the target (`True` or a reducibly-defeq
+/// equation closes it). `none` once the goal is closed.
+pub fn dsimp_goal(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    ctx: Context,
+    simprocs: crate::simproc::SimprocsArray,
+    simplify_target: bool,
+    fvar_ids_to_simp: LArray<FVarId>,
+    stats: Stats,
+) -> R<(Option<MVarId>, Stats)> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    use slean_meta::basic::LocalDeclExt as _;
+    m.with_mvar_context(&mvar_id.clone(), |m| {
+        lc::meta::tactic::util::check_not_assigned(
+            m,
+            mvar_id.clone(),
+            N_SIMP_TACTIC.get().clone(),
+        )?;
+        let mut mvar_id_new = mvar_id.clone();
+        let mut stats = stats;
+        for fvar_id in fvar_ids_to_simp.iter() {
+            let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+            let ty = m.instantiate_mvars(decl.type_().clone());
+            let empty_stats =
+                lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                    .get()
+                    .clone();
+            let (type_new, stats2) =
+                meta_dsimp(m, ty.clone(), ctx.clone(), simprocs.clone(), empty_stats)?;
+            stats = stats2;
+            if is_false(&type_new) {
+                let goal_ty = mvar_type(m, &mvar_id_new)?;
+                let pf = slean_meta::app_builder::mk_false_elim(
+                    m,
+                    goal_ty,
+                    Expr::fvar(fvar_id.clone()),
+                )?;
+                slean_meta::imports::mvar_id_assign(m, mvar_id_new, pf)?;
+                return Ok((None, stats));
+            }
+            if type_new != ty {
+                mvar_id_new = lc::meta::tactic::replace::replace_local_decl_def_eq(
+                    m,
+                    mvar_id_new,
+                    fvar_id.clone(),
+                    type_new,
+                )?;
+            }
+        }
+        if simplify_target {
+            let target = mvar_type(m, &mvar_id_new)?;
+            let (target_new, stats2) = meta_dsimp(
+                m,
+                target.clone(),
+                ctx.clone(),
+                simprocs.clone(),
+                stats.clone(),
+            )?;
+            stats = stats2;
+            if is_true(&target_new) {
+                slean_meta::imports::mvar_id_assign(
+                    m,
+                    mvar_id_new,
+                    Expr::r#const(N_TRUE_INTRO.get().clone(), lean_types::List::nil()),
+                )?;
+                return Ok((None, stats));
+            }
+            if let Some((_, lhs, rhs)) = lean_calls::lean::util::recognizers::eq_q(
+                &lean_calls::lean::expr::consume_m_data(&target_new),
+            )
+            .get()
+            .map(|t| {
+                (
+                    t.fst().clone(),
+                    t.snd().fst().clone(),
+                    t.snd().snd().clone(),
+                )
+            }) {
+                if m.with_reducible(|m| m.is_def_eq(lhs.clone(), rhs.clone()))? {
+                    let pf = slean_meta::app_builder::mk_eq_refl(m, lhs)?;
+                    slean_meta::imports::mvar_id_assign(m, mvar_id_new, pf)?;
+                    return Ok((None, stats));
+                }
+            }
+            if target != target_new {
+                mvar_id_new =
+                    lc::meta::tactic::replace::replace_target_def_eq(m, mvar_id_new, target_new)?;
+            }
+        }
+        if ctx.config().fail_if_unchanged() && mvar_id == mvar_id_new {
+            return slean_meta::imports::throw_error_meta(m, m!("`dsimp` made no progress"));
+        }
+        Ok((Some(mvar_id_new), stats))
+    })
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    type SimprocsArray = crate::simproc::SimprocsArray;
+    type StatsT = lean_types::lean::meta::tactic::simp::types::Stats;
+    type Discharge = lean_types::Option<lean_obj::Obj>;
+    fn opt<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
+        lean_types::Option::from_option(o)
+    }
+    pub fn simp_target_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        may_close_goal: bool,
+        stats: &StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
+        let (g, s) = super::simp_target_core(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            stats,
+        )?;
+        Ok(lean_types::Prod::new(opt(g), s))
+    }
+    pub fn simp_target(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        may_close_goal: bool,
+        stats: StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
+        let (g, s) = super::simp_target(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            stats,
+        )?;
+        Ok(lean_types::Prod::new(opt(g), s))
+    }
+    pub fn meta_simp_step(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        proof: Expr,
+        prop: Expr,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        may_close_goal: bool,
+        stats: &StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<Expr, Expr>>, StatsT>> {
+        let (r, s) = super::meta_simp_step(
+            m,
+            mvar_id,
+            proof,
+            prop,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            stats,
+        )?;
+        Ok(lean_types::Prod::new(
+            opt(r.map(|(a, b)| lean_types::Prod::new(a, b))),
+            s,
+        ))
+    }
+    pub fn simp_local_decl(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        may_close_goal: bool,
+        stats: StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<FVarId, MVarId>>, StatsT>> {
+        let (r, s) = super::simp_local_decl(
+            m,
+            mvar_id,
+            fvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            may_close_goal,
+            stats,
+        )?;
+        Ok(lean_types::Prod::new(
+            opt(r.map(|(a, b)| lean_types::Prod::new(a, b))),
+            s,
+        ))
+    }
+    pub fn simp_goal(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        simplify_target: bool,
+        fvar_ids_to_simp: LArray<FVarId>,
+        stats: StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<lean_types::Prod<LArray<FVarId>, MVarId>>, StatsT>>
+    {
+        let (r, s) = super::simp_goal(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            discharge_q,
+            simplify_target,
+            fvar_ids_to_simp,
+            stats,
+        )?;
+        Ok(lean_types::Prod::new(
+            opt(r.map(|(a, b)| lean_types::Prod::new(a, b))),
+            s,
+        ))
+    }
+    pub fn simp_target_star(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        discharge_q: Discharge,
+        stats: StatsT,
+    ) -> R<lean_types::Prod<lean_types::lean::meta::tactic::util::TacticResultCNM, StatsT>> {
+        let (r, s) = super::simp_target_star(m, mvar_id, ctx, simprocs, discharge_q, stats)?;
+        Ok(lean_types::Prod::new(r, s))
+    }
+    pub fn dsimp_goal(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        ctx: Context,
+        simprocs: SimprocsArray,
+        simplify_target: bool,
+        fvar_ids_to_simp: LArray<FVarId>,
+        stats: StatsT,
+    ) -> R<lean_types::Prod<lean_types::Option<MVarId>, StatsT>> {
+        let (g, s) = super::dsimp_goal(
+            m,
+            mvar_id,
+            ctx,
+            simprocs,
+            simplify_target,
+            fvar_ids_to_simp,
+            stats,
+        )?;
+        Ok(lean_types::Prod::new(opt(g), s))
+    }
 
     pub fn with_catching_runtime_ex(m: &mut SimpM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
         super::with_catching_runtime_ex(m, |m| {
