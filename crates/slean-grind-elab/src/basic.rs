@@ -1,0 +1,625 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Basic.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): the `GrindTacticM` monad's goal list, backtracking, info trees and
+//! the lifts of `GrindM`, `SymM`, `GoalM` and grind actions.
+//!
+//! Stay Lean's: the data types (derived instances), the attribute, `evalGrindTactic` (snapshots,
+//! macro expansion and the elaborator attribute, called through lean-calls), `mkInitialTacticInfo`
+//! and `adaptExpander` (they return actions), `mkEvalTactic'`/`mkEvalTactic` and
+//! `GrindTacticM.runAtGoal` (they build closures compiled `GrindM` code applies).
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::runtime::{
+    Res, core_ctx, get, goals, log_error, log_error_at, log_exception, meta, modify, set, term,
+    throw_error, throw_error_at, with_ctx, with_info_context, with_macro_expansion_info,
+    with_mvar_context, with_term_ctx,
+};
+use lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID;
+use lean_obj::closure::Closure;
+use lean_obj::except::{try_catch, try_catch_runtime};
+use lean_obj::monad::{Layer, MonadHandle, ReaderLayer, StateLayer};
+use lean_obj::{Obj, Value};
+use lean_types::List;
+use lean_types::containers::ListView;
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::core_m::ContextApi as CoreContextApi;
+use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
+use lean_types::lean::elab::info_tree::types::{
+    ElabInfo, ElabInfoApi, Info, InfoApi, TacticInfo, TacticInfoApi,
+};
+use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
+use lean_types::lean::elab::tactic::grind::basic::{
+    ContextApi, LiftActionCoreResult, SavedState, SavedStateApi, State, StateApi,
+};
+use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
+use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::expr::MVarId;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::grind::types::{
+    ActionResult, ActionResultApi, ActionResultView, ContextApi as GrindContextApi, Goal, GoalApi,
+    GoalStateApi,
+};
+use lean_types::lean::metavar_context::MetavarContext;
+use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_meta::basic::MetaOps;
+use slean_meta::term::TermOps;
+use slean_sym::name;
+
+name! {
+    TACTIC_UNSOLVED_GOALS = "Tactic.unsolvedGoals",
+}
+
+/// `getGoals`: the goal list, solved goals included.
+pub fn get_goals(t: &mut GrindTacticM<'_>) -> Res<List<Goal>> {
+    Ok(goals(t))
+}
+
+/// `setGoals goals`.
+pub fn set_goals(t: &mut GrindTacticM<'_>, gs: List<Goal>) -> Res<()> {
+    modify(t, move |s| s.with_goals(gs));
+    Ok(())
+}
+
+/// `pruneSolvedGoals`: drops the inconsistent goals and those whose metavariable is assigned.
+pub fn prune_solved_goals(t: &mut GrindTacticM<'_>) -> Res<()> {
+    let gs = goals(t);
+    let mut kept = Vec::new();
+    for g in gs.iter() {
+        if g.to_goal_state().inconsistent() {
+            continue;
+        }
+        if meta(t).get_expr_mvar_assignment(g.mvar_id()).is_some() {
+            continue;
+        }
+        kept.push(g.clone());
+    }
+    set_goals(t, List::from_vec(kept))
+}
+
+/// `getUnsolvedGoals`.
+pub fn get_unsolved_goals(t: &mut GrindTacticM<'_>) -> Res<List<Goal>> {
+    prune_solved_goals(t)?;
+    get_goals(t)
+}
+
+/// `getUnsolvedGoalMVarIds`.
+pub fn get_unsolved_goal_mvar_ids(t: &mut GrindTacticM<'_>) -> Res<List<MVarId>> {
+    prune_solved_goals(t)?;
+    let gs = get_goals(t)?;
+    Ok(List::from_vec(
+        gs.iter().map(|g| g.mvar_id().clone()).collect(),
+    ))
+}
+
+/// `Grind.saveState`: the `TermElabM` state and this layer's.
+pub fn save_state(t: &mut GrindTacticM<'_>) -> Res<SavedState> {
+    let term_s = term(t).save_state()?;
+    Ok(SavedState::mk(term_s, get(t)))
+}
+
+/// `SavedState.restore b restoreInfo`.
+pub fn saved_state_restore(
+    t: &mut GrindTacticM<'_>,
+    b: &SavedState,
+    restore_info: bool,
+) -> Res<()> {
+    TermOps::restore(term(t), b.term(), restore_info)?;
+    set(t, b.tactic().clone());
+    Ok(())
+}
+
+/// The export of `SavedState.restore` (the saved state owned).
+pub fn entry_saved_state_restore(
+    t: &mut GrindTacticM<'_>,
+    b: SavedState,
+    restore_info: bool,
+) -> Res<()> {
+    saved_state_restore(t, &b, restore_info)
+}
+
+/// `mkTacticInfo mctxBefore goalsBefore stx`.
+pub fn mk_tactic_info(
+    t: &mut GrindTacticM<'_>,
+    mctx_before: MetavarContext,
+    goals_before: List<MVarId>,
+    stx: Syntax,
+) -> Res<Info> {
+    let elaborator = t.ctx().to_context().elaborator().clone();
+    let mctx_after = meta(t).mctx();
+    let goals_after = get_unsolved_goal_mvar_ids(t)?;
+    Ok(Info::of_tactic_info(TacticInfo::mk(
+        ElabInfo::mk(elaborator, stx),
+        mctx_before,
+        goals_before,
+        mctx_after,
+        goals_after,
+    )))
+}
+
+/// `withTacticInfoContext stx x`: `mkInitialTacticInfo stx` (the metavariable context and the
+/// unsolved goals before), then `x` as a new info node.
+pub fn with_tactic_info_context<R>(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    let mctx_before = meta(t).mctx();
+    let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    let stx = stx.clone();
+    with_info_context(t, x, move |t| {
+        mk_tactic_info(t, mctx_before, goals_before, stx)
+    })
+}
+
+/// `evalGrindTactic stx` (the compiled original).
+pub fn eval_grind_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    lean_calls::lean::elab::tactic::grind::basic::eval_grind_tactic(t, stx).map(drop)
+}
+
+/// `throwNoGoalsToBeSolved`.
+pub fn throw_no_goals_to_be_solved<T>(t: &mut GrindTacticM<'_>) -> Res<T> {
+    throw_error(t, m!("No goals to be solved"))
+}
+
+/// `focus k`: `k` with the first unsolved goal as the only goal, the rest appended after.
+pub fn focus<R>(
+    t: &mut GrindTacticM<'_>,
+    k: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    let gs = get_unsolved_goals(t)?;
+    let (goal, rest) = match gs.view() {
+        ListView::Nil => return throw_no_goals_to_be_solved(t),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    set_goals(t, List::cons(goal, List::nil()))?;
+    let a = k(t)?;
+    let gs2 = get_unsolved_goals(t)?;
+    set_goals(t, append(&gs2, rest))?;
+    Ok(a)
+}
+
+/// `xs ++ ys`.
+fn append<T: Value + Clone>(xs: &List<T>, ys: List<T>) -> List<T> {
+    let v: Vec<T> = xs.iter().cloned().collect();
+    v.into_iter().rev().fold(ys, |acc, x| List::cons(x, acc))
+}
+
+/// `Grind.tryCatch x h`: the non-backtracking `try`/`catch`.
+pub fn try_catch_grind<R>(
+    t: &mut GrindTacticM<'_>,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+    h: impl FnOnce(&mut GrindTacticM<'_>, Exception) -> Res<R>,
+) -> Res<R> {
+    try_catch(t, |t| x(t), |t, e| h(t, e))
+}
+
+/// `Grind.tryCatchRestore x h`, the `MonadExcept Exception GrindTacticM` instance: the state
+/// saved before `x` is restored (without info) before `h` runs.
+pub fn try_catch_restore<R>(
+    t: &mut GrindTacticM<'_>,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+    h: impl FnOnce(&mut GrindTacticM<'_>, Exception) -> Res<R>,
+) -> Res<R> {
+    let b = save_state(t)?;
+    try_catch(
+        t,
+        |t| x(t),
+        |t, e| {
+            saved_state_restore(t, &b, false)?;
+            h(t, e)
+        },
+    )
+}
+
+/// `withoutRecover x`.
+pub fn without_recover<R>(
+    t: &mut GrindTacticM<'_>,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> R,
+) -> R {
+    let c = t.ctx().clone();
+    let tc = c.to_context().clone().with_recover(false);
+    let c = c.with_to_context(tc);
+    with_ctx(t, &c, x)
+}
+
+/// `throwOrLogErrorAt ref msg`: logged when error recovery is on.
+pub fn throw_or_log_error_at(t: &mut GrindTacticM<'_>, r: &Syntax, msg: MessageData) -> Res<()> {
+    if t.ctx().to_context().recover() {
+        log_error_at(t, r, msg)
+    } else {
+        throw_error_at(t, r, msg)
+    }
+}
+
+/// `throwOrLogError msg`.
+pub fn throw_or_log_error(t: &mut GrindTacticM<'_>, msg: MessageData) -> Res<()> {
+    let r = core_ctx(t).r#ref().clone();
+    throw_or_log_error_at(t, &r, msg)
+}
+
+/// `Grind.orElse x y` (`x <|> y`): `x` without recovery, backtracking to `y` on failure.
+pub fn or_else<R>(
+    t: &mut GrindTacticM<'_>,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+    y: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    try_catch_restore(t, |t| without_recover(t, x), |t, _| y(t))
+}
+
+/// `saveTacticInfoForToken stx`: the tactic state at `stx` when it has a position.
+pub fn save_tactic_info_for_token(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    if lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+        .get()
+        .is_some()
+    {
+        with_tactic_info_context(t, stx, |_| Ok(()))?;
+    }
+    Ok(())
+}
+
+/// The export of `saveTacticInfoForToken`.
+pub fn entry_save_tactic_info_for_token(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    save_tactic_info_for_token(t, &stx)
+}
+
+/// `withMacroExpansion beforeStx afterStx x`: `x` with the expansion on the macro stack.
+pub fn with_macro_expansion<R>(
+    t: &mut GrindTacticM<'_>,
+    before: &Syntax,
+    after: &Syntax,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    let (b, a) = (before.clone(), after.clone());
+    with_macro_expansion_info(t, before, after, move |t| {
+        let tc = t.inner().ctx().clone();
+        let stack = List::cons(MacroStackElem::mk(b, a), tc.macro_stack().clone());
+        let tc = tc.with_macro_stack(stack);
+        with_term_ctx(t, &tc, x)
+    })
+}
+
+/// `getMainGoal`: the first consistent goal (the inconsistent ones before it are dropped).
+pub fn get_main_goal(t: &mut GrindTacticM<'_>) -> Res<Goal> {
+    let gs = get_goals(t)?;
+    get_main_goal_loop(t, gs)
+}
+
+/// `getMainGoal.loop goals`.
+pub fn get_main_goal_loop(t: &mut GrindTacticM<'_>, mut gs: List<Goal>) -> Res<Goal> {
+    loop {
+        let (goal, rest) = match gs.view() {
+            ListView::Nil => return throw_no_goals_to_be_solved(t),
+            ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+        };
+        if goal.to_goal_state().inconsistent() {
+            gs = rest;
+            continue;
+        }
+        // `setGoals (goal :: goals)` rebuilds the list it matched: the list itself.
+        set_goals(t, gs)?;
+        return Ok(goal);
+    }
+}
+
+/// `withMainContext x`: `x` in the main goal's local context and instances.
+pub fn with_main_context<R>(
+    t: &mut GrindTacticM<'_>,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    let g = get_main_goal(t)?;
+    with_mvar_context(t, g.mvar_id(), x)
+}
+
+/// `tryTactic? tac`: `none`, and the state before, when `tac` fails.
+pub fn try_tactic_q<R>(
+    t: &mut GrindTacticM<'_>,
+    tac: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<Option<R>> {
+    try_catch_restore(t, |t| tac(t).map(Some), |_, _| Ok(None))
+}
+
+/// `tryTactic tac`: whether `tac` succeeded (its state undone when it failed).
+pub fn try_tactic<R>(
+    t: &mut GrindTacticM<'_>,
+    tac: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<bool> {
+    try_catch_restore(t, |t| tac(t).map(|_| true), |_, _| Ok(false))
+}
+
+/// `withGTransparency k` at `GrindM`: `k` at reducible transparency when `Config.reducible`,
+/// default otherwise.
+fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) -> Res<R>) -> Res<R> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use slean_meta::basic::TransparencyMode;
+    let reducible = g.inner().ctx().config().reducible();
+    let mode = if reducible {
+        TransparencyMode::Reducible
+    } else {
+        TransparencyMode::Default
+    };
+    let m = g.inner().inner().inner();
+    if m.transparency() == mode {
+        return k(g);
+    }
+    let keyed = lean_calls::lean::meta::basic::config_with_key_set_transparency(
+        mode as u8,
+        m.ctx().keyed_config().clone(),
+    );
+    let ctx = m.ctx().clone().with_keyed_config(keyed);
+    let mut g2 = g.map_inner(|gl| gl.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
+    k(&mut g2)
+}
+
+/// `liftGrindM k`: `k` run on this layer's grind and Sym states (with grind's transparency),
+/// which are written back when it succeeds.
+pub fn lift_grind_m<R>(
+    t: &mut GrindTacticM<'_>,
+    k: impl FnOnce(&mut GrindM<'_>) -> Res<R>,
+) -> Res<R> {
+    let c = t.ctx().clone();
+    let s = get(t);
+    let meta = meta(t);
+    let ((r, grind_state), sym_state) =
+        Layer::run(c.sctx(), s.sym_state().clone(), meta.reborrow(), |sym| {
+            Layer::run(c.ctx(), s.grind_state().clone(), sym.reborrow(), |gl| {
+                let mut g = ReaderLayer::new(c.methods(), gl.reborrow());
+                with_g_transparency(&mut g, k)
+            })
+        });
+    let a = r?;
+    modify(t, move |s| {
+        s.with_grind_state(grind_state).with_sym_state(sym_state)
+    });
+    Ok(a)
+}
+
+/// `liftSymM k`.
+pub fn lift_sym_m<R>(t: &mut GrindTacticM<'_>, k: impl FnOnce(&mut SymM<'_>) -> Res<R>) -> Res<R> {
+    lift_grind_m(t, |g| k(g.inner_mut().inner_mut()))
+}
+
+/// `ensureSym`: fails outside `sym =>` mode.
+pub fn ensure_sym(t: &mut GrindTacticM<'_>) -> Res<()> {
+    if !t.ctx().sym() {
+        return throw_error(t, m!("tactic is only available in `sym =>` mode"));
+    }
+    Ok(())
+}
+
+/// `replaceMainGoal goals`: the main goal replaced by the consistent `goals`.
+pub fn replace_main_goal(t: &mut GrindTacticM<'_>, gs: List<Goal>) -> Res<()> {
+    let kept: Vec<Goal> = gs
+        .iter()
+        .filter(|g| !g.to_goal_state().inconsistent())
+        .cloned()
+        .collect();
+    let cur = get_goals(t)?;
+    let rest = match cur.view() {
+        ListView::Nil => return throw_no_goals_to_be_solved(t),
+        ListView::Cons { tail, .. } => tail.clone(),
+    };
+    let new = append(&List::from_vec(kept), rest);
+    modify(t, move |s| s.with_goals(new));
+    Ok(())
+}
+
+/// `liftGoalM k`: `k` on the main goal, which it replaces.
+pub fn lift_goal_m<R>(
+    t: &mut GrindTacticM<'_>,
+    k: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
+) -> Res<R> {
+    let goal = get_main_goal(t)?;
+    let (a, goal) = lift_grind_m(t, |g| {
+        let (r, goal) = StateLayer::run(goal, g.reborrow(), |sl| k(&mut sl.reborrow()));
+        r.map(|a| (a, goal))
+    })?;
+    replace_main_goal(t, List::cons(goal, List::nil()))?;
+    Ok(a)
+}
+
+/// `liftActionCore a`: the action on the main goal, failing when it does not apply.
+pub fn lift_action_core(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<LiftActionCoreResult> {
+    let goal = get_main_goal(t)?;
+    let ka = Closure::from_monadic_fn::<GrindFamily>(1, |g, _| {
+        let r: Res<()> = slean_tactic::meta::tactic::util::throw_error(
+            g.inner_mut().inner_mut().inner_mut(),
+            m!("tactic is not applicable"),
+        );
+        r.map(|_| Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    let kp = Closure::from_monadic_fn::<GrindFamily>(1, |_, mut args| {
+        let goal = Goal::from_obj(args.remove(0));
+        Ok(ActionResult::stuck(List::cons(goal, List::nil())).into_obj())
+    });
+    let r = lift_grind_m(t, |g| {
+        a.call(g, vec![goal.into_obj(), ka.into_obj(), kp.into_obj()])
+            .map(ActionResult::from_obj)
+            .map_err(Exception::from_obj)
+    })?;
+    match r.view() {
+        ActionResultView::Closed { .. } => {
+            replace_main_goal(t, List::nil())?;
+            Ok(LiftActionCoreResult::Closed)
+        }
+        ActionResultView::Stuck { gs } => {
+            replace_main_goal(t, gs.clone())?;
+            Ok(LiftActionCoreResult::Subgoals)
+        }
+    }
+}
+
+/// The export of `liftActionCore` (the action owned).
+pub fn entry_lift_action_core(t: &mut GrindTacticM<'_>, a: Obj) -> Res<LiftActionCoreResult> {
+    lift_action_core(t, &Closure::from_obj(a))
+}
+
+/// `liftAction a`.
+pub fn lift_action(t: &mut GrindTacticM<'_>, a: &Closure) -> Res<()> {
+    lift_action_core(t, a).map(drop)
+}
+
+/// The export of `liftAction` (the action owned).
+pub fn entry_lift_action(t: &mut GrindTacticM<'_>, a: Obj) -> Res<()> {
+    lift_action(t, &Closure::from_obj(a))
+}
+
+/// `done`: reports the unsolved goals (admitting them) and aborts when there are any.
+pub fn done(t: &mut GrindTacticM<'_>) -> Res<()> {
+    prune_solved_goals(t)?;
+    let gs = get_goals(t)?;
+    if matches!(gs.view(), ListView::Nil) {
+        return Ok(());
+    }
+    let params = t.ctx().params().clone();
+    let gs2 = gs.clone();
+    let results = lift_grind_m(t, move |g| {
+        let mut rs = Vec::new();
+        for goal in gs2.iter() {
+            rs.push(lean_calls::lean::meta::tactic::grind::main::mk_result(
+                g,
+                &params,
+                lean_types::Option::some(goal.clone()),
+            )?);
+        }
+        Ok(rs)
+    })?;
+    let mut msgs = Vec::new();
+    for r in results {
+        msgs.push(lean_calls::lean::meta::tactic::grind::main::to_message_data(meta(t), r)?);
+    }
+    let msg = lean_calls::lean::message::join_sep(List::from_vec(msgs), m!("\n\n"));
+    let msg = MessageData::tagged(
+        TACTIC_UNSOLVED_GOALS.get().clone(),
+        m!("unsolved goals\n", msg),
+    );
+    log_error(t, msg)?;
+    for goal in gs.iter() {
+        slean_tactic::elab::tactic::basic::admit_goal(meta(t), goal.mvar_id(), true)?;
+    }
+    Err(Exception::internal(
+        ABORT_TACTIC_EXCEPTION_ID.get().clone(),
+        KVMap::mk(List::nil()),
+    ))
+}
+
+/// `focusAndDone tactic`: `tactic` on the first unsolved goal, which it must close.
+pub fn focus_and_done<R>(
+    t: &mut GrindTacticM<'_>,
+    tactic: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    focus(t, |t| {
+        let a = tactic(t)?;
+        done(t)?;
+        Ok(a)
+    })
+}
+
+/// `closeUsingOrAdmit tac`: the main goal closed by `tac`; on failure with recovery on, the error
+/// is logged and the goal admitted.
+pub fn close_using_or_admit(
+    t: &mut GrindTacticM<'_>,
+    tac: impl FnOnce(&mut GrindTacticM<'_>) -> Res<()>,
+) -> Res<()> {
+    let gs = get_unsolved_goals(t)?;
+    let (goal, rest) = match gs.view() {
+        ListView::Nil => return throw_no_goals_to_be_solved(t),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    try_catch_runtime(
+        t,
+        |t| focus_and_done(t, tac),
+        |t, ex| {
+            if t.ctx().to_context().recover() {
+                log_exception(t, ex)?;
+                slean_tactic::elab::tactic::basic::admit_goal(meta(t), goal.mvar_id(), true)?;
+                set_goals(t, rest)
+            } else {
+                Err(ex)
+            }
+        },
+    )
+}
+
+/// `GrindTacticM.run x ctx s` from `TermElabM`: `x`'s result and final state.
+pub fn grind_tactic_m_run<R>(
+    m: &mut lean_types::monad::TermM<'_>,
+    ctx: &lean_types::lean::elab::tactic::grind::basic::Context,
+    s: State,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<(R, State)> {
+    let (r, s) = Layer::run(ctx, s, m.reborrow(), |l| x(&mut l.reborrow()));
+    r.map(|a| (a, s))
+}
+
+/// The entries taking a `GrindTacticM α` closure: the Lean closure run on the handle.
+pub mod exports {
+    use super::*;
+
+    /// Runs a `GrindTacticM α` closure.
+    fn run(t: &mut GrindTacticM<'_>, x: &Closure) -> Res<Obj> {
+        x.call(t, vec![]).map_err(Exception::from_obj)
+    }
+
+    /// `focus k`.
+    pub fn focus(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
+        let k = Closure::from_obj(k);
+        super::focus(t, |t| run(t, &k))
+    }
+
+    /// `withoutRecover x`.
+    pub fn without_recover(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
+        let x = Closure::from_obj(x);
+        super::without_recover(t, |t| run(t, &x))
+    }
+
+    /// `withMainContext x`.
+    pub fn with_main_context(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
+        let x = Closure::from_obj(x);
+        super::with_main_context(t, |t| run(t, &x))
+    }
+
+    /// `tryTactic? tac`.
+    pub fn try_tactic_q(t: &mut GrindTacticM<'_>, tac: Obj) -> Res<lean_types::Option<Obj>> {
+        let tac = Closure::from_obj(tac);
+        super::try_tactic_q(t, |t| run(t, &tac)).map(lean_types::Option::from_option)
+    }
+
+    /// `tryTactic tac`.
+    pub fn try_tactic(t: &mut GrindTacticM<'_>, tac: Obj) -> Res<bool> {
+        let tac = Closure::from_obj(tac);
+        super::try_tactic(t, |t| run(t, &tac))
+    }
+
+    /// `liftGrindM k`.
+    pub fn lift_grind_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
+        let k = Closure::from_obj(k);
+        super::lift_grind_m(t, |g| k.call(g, vec![]).map_err(Exception::from_obj))
+    }
+
+    /// `liftSymM k`.
+    pub fn lift_sym_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
+        let k = Closure::from_obj(k);
+        super::lift_sym_m(t, |s| k.call(s, vec![]).map_err(Exception::from_obj))
+    }
+
+    /// `liftGoalM k`.
+    pub fn lift_goal_m(t: &mut GrindTacticM<'_>, k: Obj) -> Res<Obj> {
+        let k = Closure::from_obj(k);
+        super::lift_goal_m(t, |g| k.call(g, vec![]).map_err(Exception::from_obj))
+    }
+
+    /// `focusAndDone tactic`.
+    pub fn focus_and_done(t: &mut GrindTacticM<'_>, tactic: Obj) -> Res<Obj> {
+        let tactic = Closure::from_obj(tactic);
+        super::focus_and_done(t, |t| run(t, &tactic))
+    }
+
+    /// `closeUsingOrAdmit tac`.
+    pub fn close_using_or_admit(t: &mut GrindTacticM<'_>, tac: Obj) -> Res<()> {
+        let tac = Closure::from_obj(tac);
+        super::close_using_or_admit(t, |t| run(t, &tac).map(drop))
+    }
+}

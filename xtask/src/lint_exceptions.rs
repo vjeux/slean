@@ -29,6 +29,7 @@ const CRATES: &[&str] = &[
     "slean-tactic",
     "slean-grind",
     "slean-sym",
+    "slean-grind-elab",
 ];
 
 const MARK: &str = "not a Lean exception";

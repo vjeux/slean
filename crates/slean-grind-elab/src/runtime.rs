@@ -1,0 +1,272 @@
+//! The `GrindTacticM` layer (`Lean/Elab/Tactic/Grind/Basic.lean`'s monad parts) on lean-types'
+//! handle: `GrindTacticM := ReaderT Grind.Context (StateRefT Grind.State TermElabM)`.
+//!
+//! - the inner layers (`TermElabM`, `MetaM`, `CoreM`), for compiled callees and their contexts;
+//! - the state (goals, grind's and Sym's states, the caches) through the state guard;
+//! - context rebuilds seen from `GrindTacticM` (`withReader`, `withTheReader`, `withRef`,
+//!   `mvarId.withContext`), each `f` run on a reborrowed handle;
+//! - the info tree (`MonadInfoTree` lifted from `CoreM`): slean-elab's `withInfoContext` over the
+//!   handle.
+//!
+//! Safe code over lean-types handles.
+
+use lean_types::init::prelude::Syntax;
+use lean_types::lean::core_m::{Context as CoreContext, ContextApi as CoreContextApi};
+use lean_types::lean::elab::info_tree::types::{Info, InfoState};
+use lean_types::lean::elab::tactic::grind::basic::{Context, State, StateApi};
+use lean_types::lean::elab::term::term_elab_m::Context as TermContext;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::MVarId;
+use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as MetaContextApi};
+use lean_types::lean::metavar_context::MetavarDeclApi;
+use lean_types::monad::{CoreM, GrindTacticM, MetaM, TermM};
+use lean_types::prelude::*;
+use slean_elab::info_tree::main::InfoTreeM;
+use slean_meta::basic::MetaOps;
+
+/// A monadic result: the value, or Lean's exception.
+pub type Res<T> = Result<T, Exception>;
+
+/// The `TermElabM` layer of a `GrindTacticM` handle.
+pub fn term<'b, 'a>(t: &'b mut GrindTacticM<'a>) -> &'b mut TermM<'a> {
+    t.inner_mut()
+}
+
+/// The `MetaM` layer of a `GrindTacticM` handle.
+pub fn meta<'b, 'a>(t: &'b mut GrindTacticM<'a>) -> &'b mut MetaM<'a> {
+    t.inner_mut().inner_mut()
+}
+
+/// The `CoreM` layer of a `GrindTacticM` handle.
+pub fn core<'b, 'a>(t: &'b mut GrindTacticM<'a>) -> &'b mut CoreM<'a> {
+    t.inner_mut().inner_mut().inner_mut()
+}
+
+/// The `CoreM` context (`readThe Core.Context`).
+pub fn core_ctx<'a>(t: &GrindTacticM<'a>) -> &'a CoreContext {
+    t.inner().inner().inner().ctx()
+}
+
+/// `get`: the `GrindTacticM` state.
+pub fn get(t: &GrindTacticM<'_>) -> State {
+    t.get_state()
+}
+
+/// `set s`.
+pub fn set(t: &mut GrindTacticM<'_>, s: State) {
+    t.state().set(s);
+}
+
+/// `modify f`, the state exclusive when nothing else holds it.
+pub fn modify(t: &mut GrindTacticM<'_>, f: impl FnOnce(State) -> State) {
+    t.state().update(f);
+}
+
+/// The goal list of the state (`(← get).goals`).
+pub fn goals(
+    t: &GrindTacticM<'_>,
+) -> lean_types::List<lean_types::lean::meta::tactic::grind::types::Goal> {
+    t.with_state(|s| s.goals().clone())
+}
+
+/// `withReader (fun _ => ctx) f`.
+pub fn with_ctx<R>(
+    t: &mut GrindTacticM<'_>,
+    ctx: &Context,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> R,
+) -> R {
+    t.with_ctx(ctx, f)
+}
+
+/// `withTheReader Term.Context (fun _ => ctx) f`.
+pub fn with_term_ctx<R>(
+    t: &mut GrindTacticM<'_>,
+    ctx: &TermContext,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> R,
+) -> R {
+    t.with_inner(|term| term.rebind(ctx), f)
+}
+
+/// `withTheReader Meta.Context (fun _ => ctx) f`.
+pub fn with_meta_ctx<R>(
+    t: &mut GrindTacticM<'_>,
+    ctx: &MetaContext,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> R,
+) -> R {
+    t.with_inner(|term| term.map_inner(|meta| meta.rebind(ctx)), f)
+}
+
+/// `withTheReader Core.Context (fun _ => ctx) f`.
+pub fn with_core_ctx<R>(
+    t: &mut GrindTacticM<'_>,
+    ctx: &CoreContext,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> R,
+) -> R {
+    t.with_inner(
+        |term| term.map_inner(|meta| meta.map_inner(|core| core.rebind(ctx))),
+        f,
+    )
+}
+
+/// `withRef ref f`: the reference replaced when `ref` has a position (`replaceRef`).
+pub fn with_ref<R>(
+    t: &mut GrindTacticM<'_>,
+    r: &Syntax,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> R,
+) -> R {
+    let core = core_ctx(t);
+    let r = slean_tactic::syntax::replace_ref(r, core.r#ref());
+    let ctx = core.clone().with_ref(r);
+    with_core_ctx(t, &ctx, f)
+}
+
+/// `mvarId.withContext x` at `GrindTacticM`: `x` in the goal's local context and instances.
+pub fn with_mvar_context<R>(
+    t: &mut GrindTacticM<'_>,
+    id: &MVarId,
+    f: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    let m = meta(t);
+    let d = m.get_mvar_decl(id)?;
+    let ctx = m
+        .ctx()
+        .clone()
+        .with_lctx(d.lctx().clone())
+        .with_local_instances(d.local_instances().clone());
+    with_meta_ctx(t, &ctx, f)
+}
+
+/// A `GrindTacticM` handle seen as a `MonadInfoTree` (the instance lifted from `CoreM`'s
+/// `Core.State.infoState`).
+pub struct InfoHandle<'b, 'a>(pub &'b mut GrindTacticM<'a>);
+
+impl InfoTreeM for InfoHandle<'_, '_> {
+    fn get_info_state(&self) -> InfoState {
+        self.0
+            .inner()
+            .inner()
+            .inner()
+            .with_state(|s| s.info_state().clone())
+    }
+    fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
+        core(self.0).state().update(|s| {
+            let i = s.info_state().clone();
+            s.with_info_state(f(i))
+        })
+    }
+}
+
+/// `withInfoContext x mkInfo` at `GrindTacticM`: `x` run as a new child node with header
+/// `mkInfo`.
+pub fn with_info_context<R>(
+    t: &mut GrindTacticM<'_>,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+    mk_info: impl FnOnce(&mut GrindTacticM<'_>) -> Res<Info>,
+) -> Res<R> {
+    slean_elab::info_tree::main::with_info_context(
+        &mut InfoHandle(t),
+        |h| x(&mut *h.0),
+        |h| mk_info(&mut *h.0),
+    )
+}
+
+/// `withMacroExpansionInfo stx output x` at `GrindTacticM`.
+pub fn with_macro_expansion_info<R>(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    output: &Syntax,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::elab::info_tree::types::{
+        InfoApi, MacroExpansionInfo, MacroExpansionInfoApi,
+    };
+    let lctx = meta(t).ctx().lctx().clone();
+    let (stx, output) = (stx.clone(), output.clone());
+    with_info_context(t, x, move |_| {
+        Ok(Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+            lctx, stx, output,
+        )))
+    })
+}
+
+/// `logErrorAt ref msg` (the `TermElabM` instance `GrindTacticM` lifts).
+pub fn log_error_at(
+    t: &mut GrindTacticM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<()> {
+    lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(term(t), r, msg).map(drop)
+}
+
+/// `logError msg`: at the current reference.
+pub fn log_error(t: &mut GrindTacticM<'_>, msg: lean_types::lean::message::MessageData) -> Res<()> {
+    let r = core_ctx(t).r#ref().clone();
+    log_error_at(t, &r, msg)
+}
+
+/// `logException ex`.
+pub fn log_exception(t: &mut GrindTacticM<'_>, ex: Exception) -> Res<()> {
+    lean_calls::lean::elab::synthetic_m_vars::term_log_exception(term(t), ex).map(drop)
+}
+
+/// `throwError msg`: an error at the current reference with the full message context.
+pub fn throw_error<T>(
+    t: &mut GrindTacticM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<T> {
+    slean_tactic::meta::tactic::util::throw_error(meta(t), msg)
+}
+
+/// `throwErrorAt ref msg`.
+pub fn throw_error_at<T>(
+    t: &mut GrindTacticM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<T> {
+    slean_tactic::calls::throw_error_at(meta(t), r, msg)
+}
+
+/// `throwAbortTactic`.
+pub fn throw_abort_tactic<T>() -> Res<T> {
+    use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
+    use lean_types::lean::exception::ExceptionApi;
+    Err(Exception::internal(
+        lean_calls::lean::elab::exception::ABORT_TACTIC_EXCEPTION_ID
+            .get()
+            .clone(),
+        KVMap::mk(lean_types::List::nil()),
+    ))
+}
+
+/// `addRawTrace msg`: the message, with the full message context, pushed at the current
+/// reference.
+pub fn add_raw_trace(
+    t: &mut GrindTacticM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<()> {
+    use lean_containers::PersistentArrayExt;
+    use lean_types::lean::util::trace::{TraceElem, TraceElemApi, TraceStateApi};
+    use slean_core::rt::trace::TraceM;
+    let r = core_ctx(t).r#ref().clone();
+    let msg = TraceM::add_message_context(t, msg)?;
+    let elem = TraceElem::mk(r, msg);
+    core(t).state().update(|s| {
+        let ts = s.trace_state().clone();
+        let traces = ts.traces().clone().push(elem);
+        s.with_trace_state(ts.with_traces(traces))
+    });
+    Ok(())
+}
+
+/// `Core.getMessageLog`.
+pub fn get_message_log(t: &GrindTacticM<'_>) -> lean_types::lean::message::MessageLog {
+    t.inner()
+        .inner()
+        .inner()
+        .with_state(|s| s.messages().clone())
+}
+
+/// `Core.setMessageLog log`.
+pub fn set_message_log(t: &mut GrindTacticM<'_>, log: lean_types::lean::message::MessageLog) {
+    core(t).state().update(|s| s.with_messages(log));
+}

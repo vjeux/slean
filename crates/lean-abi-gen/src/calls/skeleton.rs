@@ -533,6 +533,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Meta.MetaM", "MetaM", 4, "-c-c"),
     ("Lean.Elab.Term.TermElabM", "TermM", 6, "-c-c-c"),
     ("Lean.Elab.Tactic.TacticM", "TacticM", 8, "-c-c-c-c"),
+    // `ReaderT Grind.Context (StateRefT Grind.State TermElabM)` (grind-elab): the state holds
+    // grind's and Sym's states, restored rather than compared (spec 025 FR5).
+    (
+        "Lean.Elab.Tactic.Grind.GrindTacticM",
+        "GrindTacticM",
+        8,
+        "-r-c-c-c",
+    ),
     // `ReaderT Context (StateRefT State TermElabM)` (frontend: Lean/Elab/App.lean).
     (
         "Lean.Elab.Term.ElabAppArgs.M",

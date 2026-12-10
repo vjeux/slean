@@ -388,3 +388,18 @@ pub struct StructInstFamily;
 impl lean_obj::closure::MonadFamily for StructInstFamily {
     type Handle<'a> = StructInstM<'a>;
 }
+
+/// `Lean.Elab.Tactic.Grind.GrindTacticM := ReaderT Grind.Context (StateRefT Grind.State
+/// TermElabM)` (`Lean/Elab/Tactic/Grind/Basic.lean`; grind-elab track). Its state holds grind's
+/// and Sym's states, whose address-keyed maps differ between runs: restored, not compared
+/// (spec 025 FR5).
+pub type GrindTacticM<'a> = Layer<
+    'a,
+    crate::lean::elab::tactic::grind::basic::Context,
+    crate::lean::elab::tactic::grind::basic::State,
+    TermM<'a>,
+>;
+pub struct GrindTacticFamily;
+impl lean_obj::closure::MonadFamily for GrindTacticFamily {
+    type Handle<'a> = GrindTacticM<'a>;
+}

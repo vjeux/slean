@@ -1,0 +1,677 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/BuiltinTactic.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): the built-in `grind` tactics (sequences, `done`,
+//! `sorry`, the solver checks, `focus`, `all_goals`, `any_goals`, `next`, `first`, `fail`, ...).
+//!
+//! The quotation patterns are matched by hand on the parser's node shapes. Stay Lean's:
+//! `showStateAt` (it logs at `GrindTacticM`), `evalFinish`, `evalInstantiate`, `logAnchor`,
+//! `split?`, `evalCases`, `mkCasesSuggestions` (quotations), `evalCasesTrace`, the `case` tag
+//! search, `evalNestedTactic`, `elabSetOption` and `elabSetConfig`.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::basic::{
+    close_using_or_admit, done, eval_grind_tactic, focus, get_goals, get_main_goal,
+    get_unsolved_goal_mvar_ids, get_unsolved_goals, lift_action_core, lift_goal_m, lift_grind_m,
+    mk_tactic_info, or_else, replace_main_goal, save_state, save_tactic_info_for_token,
+    saved_state_restore, set_goals, throw_no_goals_to_be_solved, try_catch_grind,
+    try_catch_restore, with_tactic_info_context, without_recover,
+};
+use crate::runtime::{
+    Res, add_raw_trace, get_message_log, log_exception, meta, set_message_log, term,
+    throw_abort_tactic, throw_error, with_info_context, with_ref, with_term_ctx,
+};
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::List;
+use lean_types::containers::ListView;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
+use lean_types::lean::elab::tactic::grind::basic::{ContextApi, LiftActionCoreResult};
+use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal, GoalApi, GoalStateApi};
+use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::{indent_d, of_name, of_syntax, of_text_string};
+use slean_meta::basic::MetaOps;
+use slean_sym::name;
+use slean_tactic::syntax::{arg, args, is_of_kind, num_args};
+
+name! {
+    GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
+    NEXT = "Lean.Parser.Tactic.Grind.next",
+    FIRST = "Lean.Parser.Tactic.Grind.first",
+    FAIL = "Lean.Parser.Tactic.Grind.fail",
+    RENAME_I = "Lean.Parser.Tactic.Grind.renameI",
+    LIA = "lia",
+    LINARITH = "linarith",
+    RING = "ring",
+    AC = "ac",
+}
+
+/// `throwUnsupportedSyntax`.
+fn throw_unsupported_syntax<T>() -> Res<T> {
+    slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+}
+
+/// `mkNullNode args`.
+fn mk_null_node(xs: Vec<Syntax>) -> Syntax {
+    lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(xs))
+}
+
+/// `showStateAt ref filter?` (the compiled original).
+fn show_state_at(
+    t: &mut GrindTacticM<'_>,
+    r: &Syntax,
+    filter: lean_types::Option<Syntax>,
+) -> Res<()> {
+    let filter = lean_types::Option::from_option(
+        filter
+            .get()
+            .map(|f| lean_types::init::prelude::TSyntax::from_obj(f.clone().into_obj())),
+    );
+    lean_calls::lean::elab::tactic::grind::builtin_tactic::show_state_at(t, r, filter).map(drop)
+}
+
+/// `evalSepTactics stx`: the steps at even positions, the separators' tactic states saved.
+pub fn eval_sep_tactics(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    let xs = args(stx);
+    for (i, a) in xs.iter().enumerate() {
+        if i % 2 == 0 {
+            if !is_of_kind(a, GRIND_STEP.get()) || num_args(a) != 2 {
+                return throw_unsupported_syntax();
+            }
+            let tac = arg(a, 0);
+            let opt = arg(a, 1);
+            match num_args(&opt) {
+                // `$tac:grind`
+                0 => eval_grind_tactic(t, tac)?,
+                // `$tac:grind | $[$filter?]?`
+                2 => {
+                    let f = arg(&opt, 1);
+                    let filter = match num_args(&f) {
+                        0 => lean_types::Option::none(),
+                        _ => lean_types::Option::some(arg(&f, 0)),
+                    };
+                    show_state_at(t, a, filter.clone())?;
+                    eval_grind_tactic(t, tac)?;
+                    show_state_at(t, &arg(a, 1), filter)?;
+                }
+                _ => return throw_unsupported_syntax(),
+            }
+        } else {
+            save_tactic_info_for_token(t, a)?;
+        }
+    }
+    Ok(())
+}
+
+/// `evalGrindSeq1Indented`.
+pub fn eval_grind_seq1_indented(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    eval_sep_tactics(t, &arg(&stx, 0))
+}
+
+/// `evalGrindSeqBracketed`: the steps between the braces, which must close the goal.
+pub fn eval_grind_seq_bracketed(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let mctx_before = meta(t).mctx();
+    let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    let open = arg(&stx, 0);
+    let body = arg(&stx, 1);
+    with_ref(t, &arg(&stx, 2), move |t| {
+        close_using_or_admit(t, move |t| {
+            with_info_context(
+                t,
+                |_| Ok(()),
+                move |t| mk_tactic_info(t, mctx_before, goals_before, open),
+            )?;
+            eval_sep_tactics(t, &body)
+        })
+    })
+}
+
+/// `evalGrindSeq`.
+pub fn eval_grind_seq(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    eval_grind_tactic(t, arg(&stx, 0))
+}
+
+/// `evalDone`.
+pub fn eval_done(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    done(t)
+}
+
+/// `evalSorry`: the main goal admitted.
+pub fn eval_sorry(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    let goal = get_main_goal(t)?;
+    slean_tactic::meta::tactic::util::admit(meta(t), goal.mvar_id(), true)?;
+    replace_main_goal(t, List::nil())
+}
+
+/// `evalSkip`.
+pub fn eval_skip(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    Ok(())
+}
+
+/// `evalShowGoals`: the unsolved goals as a raw trace.
+pub fn eval_show_goals(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    let goals = get_unsolved_goal_mvar_ids(t)?;
+    let msg = lean_calls::lean::elab::tactic::basic::goals_to_message_data(goals);
+    add_raw_trace(t, msg)
+}
+
+/// `evalParen`.
+pub fn eval_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    eval_grind_tactic(t, arg(&stx, 1))
+}
+
+/// A grind `Action` from a Rust function of the goal and the two continuations, in `GrindM`.
+fn action(f: impl Fn(&mut GrindM<'_>, Goal, Obj, Obj) -> Res<ActionResult> + 'static) -> Closure {
+    Closure::from_monadic_fn::<GrindFamily>(3, move |g, mut args| {
+        let kp = args
+            .pop()
+            .unwrap_or_else(|| unreachable!("three arguments"));
+        let kna = args
+            .pop()
+            .unwrap_or_else(|| unreachable!("three arguments"));
+        let goal = Goal::from_obj(
+            args.pop()
+                .unwrap_or_else(|| unreachable!("three arguments")),
+        );
+        f(g, goal, kna, kp)
+            .map(|r| r.into_obj())
+            .map_err(|e| e.into_obj())
+    })
+}
+
+/// `Action.intros generation >> Action.assertAll`.
+fn intros_assert_all(generation: Nat) -> Closure {
+    let intros = action(move |g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::intro::intros(g, generation.clone(), goal, kna, kp)
+    });
+    let assert_all = assert_all_action();
+    action(move |g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::action::and_then(
+            g,
+            intros.clone().into_obj(),
+            assert_all.clone().into_obj(),
+            goal,
+            kna,
+            kp,
+        )
+    })
+}
+
+/// `Action.assertAll`.
+fn assert_all_action() -> Closure {
+    action(|g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::intro::assert_all(g, goal, &kna, kp)
+    })
+}
+
+/// `evalCheck tacticName k pp?`: the check `k` on the main goal, which must make progress; its
+/// state printed by `pp?` when `verbose` (outside `sym =>` mode, after introducing and asserting
+/// the remaining hypotheses).
+pub fn eval_check(
+    t: &mut GrindTacticM<'_>,
+    tactic_name: &Name,
+    k: impl FnOnce(&mut GoalM<'_>) -> Res<bool>,
+    pp: impl FnOnce(&mut SymM<'_>, &Goal) -> Res<lean_types::Option<MessageData>>,
+) -> Res<()> {
+    if t.ctx().sym() {
+        match lift_action_core(t, &intros_assert_all(Nat::small(0)))? {
+            LiftActionCoreResult::Closed => return Ok(()),
+            LiftActionCoreResult::Subgoals => {}
+        }
+    }
+    let recover = t.ctx().to_context().recover();
+    let tactic_name = tactic_name.clone();
+    lift_goal_m(t, move |g| {
+        let progress = k(g)?;
+        if !progress {
+            return slean_grind::handles::throw_error(
+                g,
+                m!("`", of_name(&tactic_name), "` failed"),
+            );
+        }
+        lean_calls::lean::meta::tactic::grind::types::process_to_do(g)?;
+        if !slean_grind::handles::config(g).verbose() {
+            return Ok(());
+        }
+        if !recover {
+            return Ok(());
+        }
+        let goal = slean_grind::handles::get_goal(g);
+        if goal.to_goal_state().inconsistent() {
+            return Ok(());
+        }
+        let Some(msg) = pp(slean_grind::handles::sym(g), &goal)?.get().cloned() else {
+            return Ok(());
+        };
+        lean_calls::lean::elab::tactic::grind::builtin_tactic::goal_log_info(g, msg).map(drop)
+    })
+}
+
+/// `evalLIA`.
+pub fn eval_lia(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    eval_check(
+        t,
+        LIA.get(),
+        |g| lean_calls::lean::meta::tactic::grind::arith::cutsat::search::check(g),
+        |s, goal| lean_calls::lean::meta::tactic::grind::pp::pp_q(s.inner_mut(), goal),
+    )
+}
+
+/// `evalLinarith`.
+pub fn eval_linarith(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    eval_check(
+        t,
+        LINARITH.get(),
+        |g| lean_calls::lean::meta::tactic::grind::arith::linear::search::check(g),
+        |s, goal| {
+            lean_calls::lean::meta::tactic::grind::arith::linear::pp::pp_q(s.inner_mut(), goal)
+        },
+    )
+}
+
+/// `evalRing`.
+pub fn eval_ring(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    eval_check(
+        t,
+        RING.get(),
+        slean_grind::arith::comm_ring::eq_cnstr::check_prime,
+        |s, goal| {
+            use lean_types::lean::meta::sym::arith::types::StateApi;
+            let st = lean_calls::lean::meta::sym::arith::types::get_arith_state(s)?;
+            lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(
+                s.inner_mut(),
+                goal,
+                st.rings(),
+            )
+        },
+    )
+}
+
+/// `evalAC`.
+pub fn eval_ac(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    eval_check(
+        t,
+        AC.get(),
+        |g| lean_calls::lean::meta::tactic::grind::ac::eq::check_prime(g),
+        |s, goal| lean_calls::lean::meta::tactic::grind::ac::pp::pp_q(s.inner_mut(), goal),
+    )
+}
+
+/// `logTheoremAnchor proof`: term info for `proof` at the current reference.
+pub fn log_theorem_anchor(m: &mut lean_types::monad::TermM<'_>, proof: Expr) -> Res<()> {
+    use slean_core::rt::core_m::CoreOps;
+    let stx = m.inner().inner().ref_();
+    slean_elab::term::term_elab_m::add_term_info_prime(
+        m,
+        stx,
+        proof,
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        Name::anonymous(),
+        false,
+        false,
+    )
+}
+
+/// `ematchThms only thms`: the theorems instantiated on the main goal (only them with `only`),
+/// then the new facts asserted.
+pub fn ematch_thms(
+    t: &mut GrindTacticM<'_>,
+    only: bool,
+    thms: lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
+) -> Res<()> {
+    let progress = lift_goal_m(t, move |g| {
+        let mut pre = Vec::with_capacity(thms.len());
+        for thm in thms.iter() {
+            pre.push(
+                lean_calls::lean::meta::tactic::grind::internalize::preprocess_theorem(
+                    g,
+                    thm.clone(),
+                    Nat::small(0),
+                )?,
+            );
+        }
+        let pre = lean_obj::LArray::from_vec(pre);
+        if only {
+            lean_calls::lean::meta::tactic::grind::e_match::ematch_only(g, pre)
+        } else {
+            lean_calls::lean::meta::tactic::grind::e_match::ematch(g, pre)
+        }
+    })?;
+    if !progress {
+        return throw_error(
+            t,
+            m!(
+                "`instantiate` tactic failed to instantiate new facts, use `show_patterns` to see active theorems and their patterns."
+            ),
+        );
+    }
+    lift_action_core(t, &assert_all_action()).map(drop)
+}
+
+/// `drainRawFacts`: the pending raw facts asserted; `true` when that closed the goal.
+pub fn drain_raw_facts(t: &mut GrindTacticM<'_>) -> Res<bool> {
+    match lift_action_core(t, &assert_all_action())? {
+        LiftActionCoreResult::Closed => Ok(true),
+        LiftActionCoreResult::Subgoals => Ok(false),
+    }
+}
+
+/// `evalCasesNext`: the next case split (failing when there is none).
+pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    if drain_raw_facts(t)? {
+        return Ok(());
+    }
+    let split_next = action(|g, goal, kna, kp| {
+        lean_calls::lean::meta::tactic::grind::split::split_next(g, false, true, goal, kna, kp)
+    });
+    lift_action_core(t, &split_next).map(drop)
+}
+
+/// `evalFocus`.
+pub fn eval_focus(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let mctx_before = meta(t).mctx();
+    let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    let head = arg(&stx, 0);
+    focus(t, move |t| {
+        with_info_context(
+            t,
+            |_| Ok(()),
+            move |t| mk_tactic_info(t, mctx_before, goals_before, head),
+        )?;
+        eval_grind_tactic(t, arg(&stx, 1))
+    })
+}
+
+/// `evalAllGoals`: the tactic on every unassigned goal; with recovery, a failing goal is
+/// admitted (its messages kept) and the tactic aborts at the end.
+pub fn eval_all_goals(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    let goals = get_goals(t)?;
+    let mut goals_new: Vec<Goal> = Vec::new();
+    let mut abort = false;
+    let tac = arg(&stx, 1);
+    for goal in goals.iter() {
+        if meta(t).get_expr_mvar_assignment(goal.mvar_id()).is_some() {
+            continue;
+        }
+        set_goals(t, List::cons(goal.clone(), List::nil()))?;
+        let saved = save_state(t)?;
+        let tac = tac.clone();
+        let cur = abort;
+        abort = try_catch_grind(
+            t,
+            move |t| {
+                eval_grind_tactic(t, tac)?;
+                Ok(cur)
+            },
+            |t, ex| {
+                if t.ctx().to_context().recover() {
+                    log_exception(t, ex)?;
+                    let msg_log = get_message_log(t);
+                    saved_state_restore(t, &saved, false)?;
+                    set_message_log(t, msg_log);
+                    slean_tactic::elab::tactic::basic::admit_goal(meta(t), goal.mvar_id(), true)?;
+                    Ok(true)
+                } else {
+                    Err(ex)
+                }
+            },
+        )?;
+        goals_new.extend(get_unsolved_goals(t)?.iter().cloned());
+    }
+    if abort {
+        return throw_abort_tactic();
+    }
+    set_goals(t, List::from_vec(goals_new))
+}
+
+/// `evalWithAnnotateState`.
+pub fn eval_with_annotate_state(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    let tac = arg(&stx, 2);
+    with_tactic_info_context(t, &arg(&stx, 1), move |t| eval_grind_tactic(t, tac))
+}
+
+/// `evalAnyGoals`: the tactic on every unassigned goal, which must succeed on one.
+pub fn eval_any_goals(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    let goals = get_goals(t)?;
+    let mut goals_new: Vec<Goal> = Vec::new();
+    let mut succeeded = false;
+    let tac = arg(&stx, 1);
+    for goal in goals.iter() {
+        if meta(t).get_expr_mvar_assignment(goal.mvar_id()).is_some() {
+            continue;
+        }
+        set_goals(t, List::cons(goal.clone(), List::nil()))?;
+        let tac = tac.clone();
+        let r = try_catch_restore(
+            t,
+            move |t| {
+                eval_grind_tactic(t, tac)?;
+                Ok(Some(get_unsolved_goals(t)?))
+            },
+            |_, _| Ok(None),
+        )?;
+        match r {
+            Some(gs) => {
+                goals_new.extend(gs.iter().cloned());
+                succeeded = true;
+            }
+            None => goals_new.push(goal.clone()),
+        }
+    }
+    if !succeeded {
+        return throw_error(
+            t,
+            m!(
+                "Tactic failed on all goals:",
+                indent_d(of_syntax(&arg(&stx, 1)))
+            ),
+        );
+    }
+    set_goals(t, List::from_vec(goals_new))
+}
+
+/// `renameInaccessibles mvarId hs`: the inaccessible names renamed (resetting the cached
+/// anchors when any is given).
+pub fn rename_inaccessibles(t: &mut GrindTacticM<'_>, mvar_id: MVarId, hs: Obj) -> Res<MVarId> {
+    let empty = lean_obj::LArray::<Syntax>::from_obj(hs.clone()).len() == 0;
+    let mvar_id = lean_calls::lean::elab::tactic::rename_inaccessibles::rename_inaccessibles(
+        term(t),
+        mvar_id,
+        hs,
+    )?;
+    if !empty {
+        lift_grind_m(t, |g| {
+            lean_calls::lean::meta::tactic::grind::types::reset_anchors(g).map(drop)
+        })?;
+    }
+    Ok(mvar_id)
+}
+
+/// `withCaseRef arrow body x`: `x` at the reference `mkNullNode #[arrow, body]`.
+fn with_case_ref<R>(
+    t: &mut GrindTacticM<'_>,
+    arrow: &Syntax,
+    body: &Syntax,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    let r = mk_null_node(vec![arrow.clone(), body.clone()]);
+    with_ref(t, &r, x)
+}
+
+/// `evalNext`: `next hs* => seq` on the first unsolved goal, which `seq` must close.
+pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    if !is_of_kind(&stx, NEXT.get()) || num_args(&stx) != 4 {
+        return throw_unsupported_syntax();
+    }
+    let (next_tk, hs, arr, seq) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2), arg(&stx, 3));
+    let gs = get_unsolved_goals(t)?;
+    let (goal, goals) = match gs.view() {
+        ListView::Nil => return throw_no_goals_to_be_solved(t),
+        ListView::Cons { head, tail } => (head.clone(), tail.clone()),
+    };
+    let mvar_id = rename_inaccessibles(t, goal.mvar_id().clone(), args(&hs).into_obj())?;
+    let goal = goal.with_mvar_id(mvar_id);
+    set_goals(t, List::cons(goal.clone(), List::nil()))?;
+    lean_calls::lean::meta::tactic::util::set_tag(
+        meta(t),
+        goal.mvar_id().clone(),
+        Name::anonymous(),
+    )?;
+    let info_stx = mk_null_node(vec![next_tk, arr.clone()]);
+    let tac = arg(&stx, 3);
+    with_case_ref(t, &arr, &seq, move |t| {
+        close_using_or_admit(t, move |t| {
+            with_tactic_info_context(t, &info_stx, move |t| eval_grind_tactic(t, tac))
+        })
+    })?;
+    set_goals(t, goals)
+}
+
+/// `evalFirst`: the first of the alternatives that succeeds.
+pub fn eval_first(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    if !is_of_kind(&stx, FIRST.get()) || num_args(&stx) != 2 {
+        return throw_unsupported_syntax();
+    }
+    let s: Vec<Syntax> = args(&arg(&stx, 1)).iter().map(|g| arg(g, 1)).collect();
+    eval_first_loop(t, &s, 0)
+}
+
+/// `evalFirst.loop s i`.
+pub fn eval_first_loop(t: &mut GrindTacticM<'_>, s: &[Syntax], i: usize) -> Res<()> {
+    let get = |i: usize| {
+        s.get(i)
+            .cloned()
+            .unwrap_or_else(slean_tactic::syntax::missing)
+    };
+    if i == s.len().saturating_sub(1) {
+        eval_grind_tactic(t, get(i))
+    } else {
+        or_else(
+            t,
+            |t| eval_grind_tactic(t, get(i)),
+            |t| eval_first_loop(t, s, i + 1),
+        )
+    }
+}
+
+/// The export of `evalFirst.loop`.
+pub fn entry_eval_first_loop(
+    t: &mut GrindTacticM<'_>,
+    s: &lean_obj::LArray<lean_types::init::prelude::TSyntax>,
+    i: Nat,
+) -> Res<()> {
+    let s: Vec<Syntax> = s
+        .iter()
+        .map(|x| Syntax::from_obj(x.clone().into_obj()))
+        .collect();
+    match i.to_small() {
+        Some(i) => eval_first_loop(t, &s, i),
+        // An index past every alternative: `s[i]!` is `missing`, which evaluates to nothing.
+        None => Ok(()),
+    }
+}
+
+/// `evalFailIfSuccess`: fails when the tactic succeeds.
+pub fn eval_fail_if_success(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
+    let tc = t.inner().ctx().clone().with_err_to_sorry(false);
+    with_term_ctx(t, &tc, move |t| {
+        without_recover(t, move |t| {
+            let tactic = arg(&stx, 1);
+            let ok = try_catch_restore(
+                t,
+                |t| eval_grind_tactic(t, tactic).map(|_| true),
+                |_, _| Ok(false),
+            )?;
+            if ok {
+                return throw_error(
+                    t,
+                    m!(
+                        "The tactic provided to `fail_if_success` succeeded but was expected to fail:",
+                        indent_d(of_syntax(&arg(&stx, 1)))
+                    ),
+                );
+            }
+            Ok(())
+        })
+    })
+}
+
+/// `evalFail`.
+pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let goals = get_goals(t)?;
+    let goals_msg = lean_calls::lean::message::join_sep(
+        List::from_vec(
+            goals
+                .iter()
+                .map(|g| MessageData::of_goal(g.mvar_id().clone()))
+                .collect(),
+        ),
+        m!("\n\n"),
+    );
+    if !is_of_kind(&stx, FAIL.get()) || num_args(&stx) != 2 {
+        return throw_unsupported_syntax();
+    }
+    let opt = arg(&stx, 1);
+    match num_args(&opt) {
+        0 => throw_error(t, m!("Failed: `fail` tactic was invoked\n", goals_msg)),
+        1 => {
+            let msg = arg(&opt, 0);
+            let s = lean_calls::init::meta::defs::get_string(
+                &lean_types::init::prelude::TSyntax::from_obj(msg.into_obj()),
+            );
+            throw_error(t, m!(of_text_string(s), "\n", goals_msg))
+        }
+        _ => throw_unsupported_syntax(),
+    }
+}
+
+/// `evalRenameInaccessibles`.
+pub fn eval_rename_inaccessibles(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    if !is_of_kind(&stx, RENAME_I.get()) || num_args(&stx) != 2 {
+        return throw_unsupported_syntax();
+    }
+    let hs = args(&arg(&stx, 1));
+    let goal = get_main_goal(t)?;
+    let mvar_id = rename_inaccessibles(t, goal.mvar_id().clone(), hs.into_obj())?;
+    replace_main_goal(t, List::cons(goal.with_mvar_id(mvar_id), List::nil()))
+}
+
+/// `evalExposeNames`.
+pub fn eval_expose_names(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    let goal = get_main_goal(t)?;
+    let mvar_id = lean_calls::lean::meta::tactic::expose_names::expose_names(
+        meta(t),
+        goal.mvar_id().clone(),
+    )?;
+    lift_grind_m(t, |g| {
+        lean_calls::lean::meta::tactic::grind::types::reset_anchors(g).map(drop)
+    })?;
+    replace_main_goal(t, List::cons(goal.with_mvar_id(mvar_id), List::nil()))
+}
+
+/// `elabMBTC`: model-based theory combination on the main goal, which must propose new splits.
+pub fn elab_mbtc(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
+    lift_goal_m(t, |g| {
+        lean_calls::lean::meta::tactic::grind::types::solvers_check(g)?;
+        if slean_grind::handles::get_goal(g)
+            .to_goal_state()
+            .inconsistent()
+        {
+            return Ok(());
+        }
+        let progress = lean_calls::lean::meta::tactic::grind::types::mbtc(g)?;
+        if !progress {
+            return slean_grind::handles::throw_error(
+                g,
+                m!("`mbtc` tactic failed to generate new candidate case-splits."),
+            );
+        }
+        Ok(())
+    })
+}

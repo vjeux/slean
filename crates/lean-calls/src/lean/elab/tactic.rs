@@ -7,6 +7,7 @@ pub mod decide;
 pub mod elab_term;
 pub mod ext;
 pub mod generalize;
+pub mod grind;
 pub mod induction;
 pub mod injection;
 pub mod lets;
