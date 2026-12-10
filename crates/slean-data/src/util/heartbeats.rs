@@ -1,6 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Util/Heartbeats.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the heartbeat budget of the current `CoreM` computation. `withHeartbeats` is
-//! monad-generic and stays compiled.
+//! monad-generic: plain Rust over the caller's dictionaries.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -72,4 +72,38 @@ pub fn report_out_of_heartbeats(
     Closure::from_obj(act)
         .call(m, vec![])
         .map_err(Exception::from_obj)
+}
+
+lean_obj::import! {
+    pap fn io_get_num_heartbeats_pap() -> lean_obj::closure::Closure = "l_IO_getNumHeartbeats___boxed" / 1;
+}
+
+/// `Lean.withHeartbeats x` (monad-generic, over the caller's dictionaries): `x` and the heartbeats
+/// it took (`IO.getNumHeartbeats` before and after, through the `MonadLiftT BaseIO m` lift).
+pub fn with_heartbeats(
+    inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let d = std::rc::Rc::new(crate::monad::Dict::new(&inst_monad));
+    // One lifted `IO.getNumHeartbeats` action, run before and after `x`.
+    let get = lean_obj::closure::Closure::from_obj(inst_lift.into_obj()).apply2(
+        lean_obj::Obj::boxed(0),
+        io_get_num_heartbeats_pap().into_obj(),
+    );
+    let (d1, get1) = (d.clone(), get.clone());
+    d.bind(get, move |start| {
+        let (d2, get2, start) = (d1.clone(), get1.clone(), start.clone());
+        d1.bind(x.clone(), move |r| {
+            let (d3, start) = (d2.clone(), start.clone());
+            d2.bind(get2.clone(), move |finish| {
+                let used = lean_obj::Nat::cast_ref(&finish).sub(lean_obj::Nat::cast_ref(&start));
+                d3.pure(
+                    lean_types::Prod::<lean_obj::Obj, lean_obj::Nat>::new(r.clone(), used)
+                        .into_obj(),
+                )
+            })
+        })
+    })
 }
