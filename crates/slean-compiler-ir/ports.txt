@@ -75,6 +75,10 @@ Lean.cacheClosedTermName = compiler::closed_term_cache::cache_closed_term_name
 # pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn
 # pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_0
 # pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_1
+Lean.cacheClosedTermName._lam_0 = compiler::closed_term_cache::cache_closed_term_name_lam_0
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_0
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_1
 Lean.getClosedTermName? = compiler::closed_term_cache::get_closed_term_name_q
 Lean.isClosedTermName = compiler::closed_term_cache::is_closed_term_name
 # Lean.Compiler.Specialize:
@@ -266,6 +270,7 @@ Lean.Name.Demangle.demangleBtLine = compiler::name_demangling::demangle_bt_line
 _private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.demangleBtLineCStr = compiler::name_demangling::demangle_bt_line_c_str
 # Lean.Compiler.LCNF.SimpleGroundExpr:
 Lean.Compiler.LCNF.addSimpleGroundDecl = compiler::lcnf::simple_ground_expr::add_simple_ground_decl
+Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0 = compiler::lcnf::simple_ground_expr::add_simple_ground_decl_lam_0
 Lean.Compiler.LCNF.getSimpleGroundExpr = compiler::lcnf::simple_ground_expr::get_simple_ground_expr
 Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs = compiler::lcnf::simple_ground_expr::get_simple_ground_expr_with_resolved_refs_entry
 Lean.Compiler.LCNF.isSimpleGroundDecl = compiler::lcnf::simple_ground_expr::is_simple_ground_decl

@@ -40,15 +40,7 @@ pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnv
     } else {
         env
     };
-    let f = Closure::from_fn(1, move |mut args| {
-        let s = ClosedTermCache::from_obj(args.pop().expect("one argument"));
-        let map =
-            PersistentHashMap::<Expr, Name>::from_obj(s.map().clone()).insert(e.clone(), n.clone());
-        let const_names = s.const_names().clone().insert(quick_cmp, n.clone());
-        let rev_exprs = List::cons(e.clone(), s.rev_exprs().clone());
-        drop(s);
-        ClosedTermCache::mk(map.into_obj(), const_names, rev_exprs).into_obj()
-    });
+    let f = cache_closed_term_name_modify(e.into_obj(), n.into_obj());
     slean_env::environment::modify_state_core(
         x.clone(),
         env,
@@ -135,4 +127,21 @@ pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj
 lean_obj::import! {
     pap fn init_fn_mk_initial(initial: Obj) -> Closure = "l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2____boxed" / 2;
     pap fn init_fn_replay() -> Closure = "l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `cacheClosedTermName`'s `modifyState` function: `fun s => { s with map := s.map.insert e n,
+/// constNames := s.constNames.insert n, revExprs := e :: s.revExprs }`.
+pub fn cache_closed_term_name_lam_0(e: Obj, n: Obj, s: Obj) -> Obj {
+    let (e, n) = (Expr::from_obj(e), Name::from_obj(n));
+    let s = ClosedTermCache::from_obj(s);
+    let map =
+        PersistentHashMap::<Expr, Name>::from_obj(s.map().clone()).insert(e.clone(), n.clone());
+    let const_names = s.const_names().clone().insert(quick_cmp, n);
+    let rev_exprs = List::cons(e, s.rev_exprs().clone());
+    drop(s);
+    ClosedTermCache::mk(map.into_obj(), const_names, rev_exprs).into_obj()
+}
+
+lean_obj::import! {
+    pap fn cache_closed_term_name_modify(e: Obj, n: Obj) -> Closure = "l_Lean_cacheClosedTermName___lam__0" / 3;
 }
