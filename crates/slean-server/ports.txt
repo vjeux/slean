@@ -379,3 +379,17 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.Watchdog.shutdown = server::watchdog::shutdown
 # pending (batch off until the landing gate): Lean.Server.Watchdog.runClientTask = server::watchdog::run_client_task
 # pending (batch off until the landing gate): Lean.Server.Watchdog.mainLoop = server::watchdog::main_loop
+# pending (batch off until the landing gate): Lean.Server.Watchdog.findWorkerPath = server::watchdog::find_worker_path
+# pending (batch off until the landing gate): Lean.Server.FileWorker.OutputMessage.ofLspResponse = server::file_worker::output_message_of_lsp_response
+# pending (batch off until the landing gate): Lean.Server.FileWorker.OutputMessage.ofMsg = server::file_worker::output_message_of_msg
+# pending (batch off until the landing gate): Lean.Server.FileWorker.WorkerContext.modifyGetPartialHandler = server::file_worker::worker_context_modify_get_partial_handler
+# pending (batch off until the landing gate): Lean.Server.FileWorker.WorkerContext.modifyPartialHandler = server::file_worker::worker_context_modify_partial_handler
+# pending (batch off until the landing gate): Lean.Server.FileWorker.WorkerContext.updateRequestsInFlight = server::file_worker::worker_context_update_requests_in_flight
+# pending (batch off until the landing gate): Lean.Server.FileWorker.WorkerContext.initPendingServerRequest = server::file_worker::worker_context_init_pending_server_request
+# pending (batch off until the landing gate): Lean.Server.FileWorker.WorkerContext.resolveServerRequestResponse = server::file_worker::worker_context_resolve_server_request_response
+# pending (batch off until the landing gate): Lean.Server.FileWorker.updatePendingRequests = server::file_worker::update_pending_requests
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleCancelRequest = server::file_worker::handle_cancel_request
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleRpcKeepAlive = server::file_worker::handle_rpc_keep_alive
+# pending (batch off until the landing gate): Lean.Server.FileWorker.handleRpcConnect = server::file_worker::handle_rpc_connect
+# pending (batch off until the landing gate): Lean.Server.FileWorker.parseParams = server::file_worker::parse_params
+# pending (batch off until the landing gate): Lean.Server.FileWorker.queueRequest = server::file_worker::queue_request
