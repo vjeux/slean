@@ -1,8 +1,7 @@
 //! Port of `Lean.Server.FileWorker.SemanticHighlighting`
 //! (`src/Lean/Server/FileWorker/SemanticHighlighting.lean`): semantic tokens with LSP positions,
 //! made non-overlapping and delta-encoded, and the semantic token requests. The token collectors
-//! (they match syntax quotations) and the Verso docstring tokens stay compiled; the constants
-//! are built here, the derived instances are lean-derive's.
+//! and `dbgShowTokens` are here too; the derived instances are lean-derive's.
 
 use crate::server::async_list::{get_finished_prefix_with_timeout, wait_until};
 use crate::server::request_cancellation::request_cancellation_token_cancellation_tasks;
@@ -625,4 +624,63 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
             )
         },
     )
+}
+
+/// `Lean.Server.FileWorker.dbgShowTokens text toks`: the tokens by line (lines ascending, a line's
+/// tokens by start column, stably), one line `l:\t[(c1, (c2, (stx, (type, prio)))), ...]` each,
+/// as `toString` prints the tuples.
+pub fn dbg_show_tokens(
+    text: FileMap,
+    toks: &LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>,
+) -> lean_obj::LString {
+    use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, RangeApi as _};
+    use lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticTokenApi as _;
+    type Entry = (
+        Nat,
+        Nat,
+        lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken,
+    );
+    // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).
+    let mut by_line: Vec<(Nat, Vec<Entry>)> = Vec::new();
+    for tok in toks.iter() {
+        let Some(r) = utf16::lsp_range_of_stx_q(text.clone(), tok.stx(), false)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let (l, c1, c2) = (
+            r.start().line().clone(),
+            r.start().character().clone(),
+            r.end().character().clone(),
+        );
+        let e = (c1, c2, tok.clone());
+        match by_line.iter_mut().find(|(k, _)| *k == l) {
+            Some((_, v)) => v.push(e),
+            None => by_line.push((l, vec![e])),
+        }
+    }
+    let by_line = support::merge_sort(&by_line, &mut |x, y| x.0 <= y.0);
+    let mut out = String::new();
+    for (l, vals) in by_line {
+        let vals = support::merge_sort(&vals, &mut |x, y| x.0 <= y.0);
+        let items: Vec<String> = vals
+            .iter()
+            .map(|(c1, c2, tok)| {
+                let stx = lean_calls::init::data::format::basic::pretty(
+                    lean_calls::init::data::format::syntax::format_stx(tok.stx().clone(), LOption::none(), false),
+                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    Nat::small(0),
+                    Nat::small(0),
+                );
+                let json = lean_calls::lean::data::json::printer::pretty(
+                    lean_calls::lean::data::lsp::language_features::inst_to_json_semantic_token_type_to_json(tok.r#type() as u8),
+                    &Nat::small(80),
+                );
+                format!("({}, ({}, ({}, ({}, {}))))", c1, c2, stx.as_str(), json.as_str(), tok.priority())
+            })
+            .collect();
+        out.push_str(&format!("{}:\t[{}]\n", l, items.join(", ")));
+    }
+    lean_obj::LString::new(&out)
 }

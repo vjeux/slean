@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2ee256ad30c7f2d9
+//! ports.txt fingerprint: 4432d544c35c829c
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -1001,8 +1001,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Requests, runtime_initialize_Lean_DocString_View] meta [];
     forward [
-        l_Lean_Server_FileWorker_dbgShowTokens(O, O) -> O; // Lean.Server.FileWorker.dbgShowTokens def (Object, @& Object) : Object
-        l_Lean_Server_FileWorker_dbgShowTokens___boxed(O, O) -> O; // Lean.Server.FileWorker.dbgShowTokens (boxed)
         l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq(O, O) -> u8; // Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq def (@& Object, @& Object) : UInt8
         l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed(O, O) -> O; // Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq (boxed)
         l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson(O) -> O; // Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson def (TObject) : Object
@@ -1061,6 +1059,10 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.handleSemanticTokensRange" = crate::server::file_worker::semantic_highlighting::handle_semantic_tokens_range {
         fn l_Lean_Server_FileWorker_handleSemanticTokensRange(x0: lean_types::lean::data::lsp::language_features::SemanticTokensRangeParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_FileWorker_handleSemanticTokensRange___boxed;
+    }
+    port "Lean.Server.FileWorker.dbgShowTokens" = crate::server::file_worker::semantic_highlighting::dbg_show_tokens {
+        fn l_Lean_Server_FileWorker_dbgShowTokens(x0: lean_types::lean::data::position::FileMap, x1: &lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::LString;
+        boxed l_Lean_Server_FileWorker_dbgShowTokens___boxed;
     }
     port "Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens" = crate::server::file_worker::semantic_highlighting::collect_syntax_based_semantic_tokens {
         fn l_Lean_Server_FileWorker_collectSyntaxBasedSemanticTokens(x0: lean_types::lean::data::position::FileMap, x1: lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>;
