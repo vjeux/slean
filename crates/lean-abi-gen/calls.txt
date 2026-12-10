@@ -88,7 +88,15 @@ Lean.Meta.Tactic.Grind.Split
 Lean.Meta.Tactic.Grind.Intro
 Lean.Meta.Tactic.Grind.Attr
 Lean.Meta.Tactic.Grind.Theorems
+Lean.Meta.Tactic.Grind.ForallProp
+Lean.Meta.Tactic.Grind.Filter
+Lean.Meta.Tactic.Grind.Anchor
+Lean.Meta.Tactic.Grind.EMatchTheoremParam
 Lean.Meta.Tactic.ExposeNames
+Lean.Meta.Sym.LetToHave
+Lean.Meta.Sym.LiftLet
+Lean.Meta.Sym.Grind
+Lean.Meta.Sym.Apply
 Lean.Elab.Tactic.Grind.Basic
 Lean.Elab.Tactic.Grind.Anchor
 Lean.Elab.Tactic.Grind.Filter
