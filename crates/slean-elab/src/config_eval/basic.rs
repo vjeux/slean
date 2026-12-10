@@ -234,7 +234,7 @@ pub fn strip_parens(mut t: Syntax) -> Syntax {
             return t;
         }
         let hi = arg(&lp, 1);
-        if !is(&hi, &["Lean", "Parser", "Term", "hygieneInfo"]) {
+        if !is(&hi, &["hygieneInfo"]) {
             return t;
         }
         if !lean_calls::init::prelude::matches_ident(&arg(&hi, 0), &Name::anonymous()) {

@@ -242,7 +242,7 @@ impl Quot {
             vec![
                 self.atom("("),
                 self.node(
-                    term("hygieneInfo"),
+                    name(&["hygieneInfo"]),
                     vec![self.hygiene_ident(open_namespaces)],
                 ),
             ],
