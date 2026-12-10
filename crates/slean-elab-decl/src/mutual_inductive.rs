@@ -4066,10 +4066,7 @@ pub fn elab_inductives(
         is_coinductive,
     )?;
     for e in elabs.iter() {
-        lean_calls::lean::elab::mutual_inductive::check_valid_inductive_modifier_at_elab_inductives(
-            m,
-            e.view_().modifiers(),
-        )?;
+        check_valid_inductive_modifier(m, e.view_().modifiers())?;
     }
     let e2 = elabs.clone();
     lift_term_elab_m(m, move |m| -> R<Obj> {
@@ -4784,5 +4781,25 @@ pub fn apply_computed_fields(
             Ok(unit())
         })
     })?;
+    Ok(())
+}
+
+/// `checkValidInductiveModifier modifiers` in `CommandElabM` (its caller's monad).
+fn check_valid_inductive_modifier(
+    m: &mut lean_types::monad::CommandM<'_>,
+    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+) -> R<()> {
+    if lean_calls::lean::elab::decl_modifiers::is_noncomputable(modifiers) {
+        return term::command_throw_error(
+            m,
+            text("Invalid modifier: Inductive declarations cannot be marked as `noncomputable`"),
+        );
+    }
+    if lean_calls::lean::elab::decl_modifiers::is_partial(modifiers) {
+        return term::command_throw_error(
+            m,
+            text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
+        );
+    }
     Ok(())
 }
