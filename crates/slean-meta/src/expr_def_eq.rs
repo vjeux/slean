@@ -3385,6 +3385,230 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The helpers' own entries (the module's sweep).
+
+    use lean_types::lean::data::l_bool::LBool as LeanLBool;
+    fn ll(b: LBool) -> LeanLBool {
+        match b {
+            LBool::False => LeanLBool::False,
+            LBool::True => LeanLBool::True,
+            LBool::Undef => LeanLBool::Undef,
+        }
+    }
+    fn arr(a: &LArray<Expr>) -> Vec<Expr> {
+        a.iter().cloned().collect()
+    }
+    pub fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_def_eq_eta_struct(m, &a, &b)
+    }
+    pub fn is_def_eq_binding_e(m: &mut MetaM<'_>, a: Expr, b: &Expr) -> MetaResult<bool> {
+        super::is_def_eq_binding(m, &a, b)
+    }
+    pub fn check_types_and_assign_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::check_types_and_assign(m, &a, &b)
+    }
+    pub fn synth_instance_typed_mvar_and_unify_e(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<bool> {
+        super::synth_instance_typed_mvar_and_unify(m, &a, &b)
+    }
+    pub fn process_assignment_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::process_assignment(m, &a, &b)
+    }
+    pub fn process_assignment_prime_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::process_assignment_prime(m, &a, &b)
+    }
+    pub fn try_heuristic_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::try_heuristic(m, &a, &b)
+    }
+    pub fn is_def_eq_on_failure_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_def_eq_on_failure(m, &a, &b)
+    }
+    pub fn is_def_eq_proj_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_def_eq_proj(m, &a, &b)
+    }
+    pub fn is_def_eq_app_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_def_eq_app(m, &a, &b)
+    }
+    pub fn is_def_eq_unit_like_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_def_eq_unit_like(m, &a, &b)
+    }
+    pub fn is_def_eq_app_fallback_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_def_eq_app_fallback(m, &a, &b)
+    }
+    pub fn is_expr_def_eq_expensive_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
+        super::is_expr_def_eq_expensive(m, &a, &b)
+    }
+    pub fn is_def_eq_eta_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_eta(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_delta_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_delta(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_proof_irrel_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_proof_irrel(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_quick_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_quick(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_quick_other_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_quick_other(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_quick_mvar_mvar_e(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<LeanLBool> {
+        super::is_def_eq_quick_mvar_mvar(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_proj_inst_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_proj_inst(m, &a, &b).map(ll)
+    }
+    pub fn is_def_eq_late_special_cases_e(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<LeanLBool> {
+        super::is_def_eq_late_special_cases(m, &a, &b).map(ll)
+    }
+    pub fn try_synth_pending_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
+        super::try_synth_pending(m, &e)
+    }
+    pub fn is_def_eq_args_e(
+        m: &mut MetaM<'_>,
+        f: Expr,
+        args1: &LArray<Expr>,
+        args2: &LArray<Expr>,
+    ) -> MetaResult<bool> {
+        super::is_def_eq_args(m, &f, &arr(args1), &arr(args2))
+    }
+    pub fn check_types_for_instance_typed_mvar_assignment_e(
+        m: &mut MetaM<'_>,
+        mvar_type: Expr,
+        v_type: Expr,
+        v: Expr,
+    ) -> MetaResult<bool> {
+        super::check_types_for_instance_typed_mvar_assignment(m, &mvar_type, &v_type, &v)
+    }
+    pub fn process_assignment_fo_approx_aux_e(
+        m: &mut MetaM<'_>,
+        mvar: Expr,
+        args: &LArray<Expr>,
+        v: Expr,
+    ) -> MetaResult<bool> {
+        super::process_assignment_fo_approx_aux(m, &mvar, &arr(args), &v)
+    }
+    pub fn process_assignment_fo_approx_e(
+        m: &mut MetaM<'_>,
+        mvar: Expr,
+        args: LArray<Expr>,
+        v: Expr,
+    ) -> MetaResult<bool> {
+        super::process_assignment_fo_approx(m, &mvar, &arr(&args), &v)
+    }
+    pub fn simp_assignment_arg_e(m: &mut MetaM<'_>, arg: Expr) -> MetaResult<Expr> {
+        super::simp_assignment_arg(m, &arg)
+    }
+    pub fn assign_const_e(
+        m: &mut MetaM<'_>,
+        mvar: Expr,
+        num_args: Nat,
+        v: Expr,
+    ) -> MetaResult<bool> {
+        super::assign_const(m, &mvar, super::nat_usize(&num_args), &v)
+    }
+    pub fn is_delta_candidate_q_e(
+        m: &mut MetaM<'_>,
+        t: &Expr,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(
+            super::is_delta_candidate_q(m, t)?,
+        ))
+    }
+    pub fn is_def_eq_left_e(m: &mut MetaM<'_>, f: Name, t: Expr, s: Expr) -> MetaResult<LeanLBool> {
+        super::is_def_eq_left(m, &f, t, s).map(ll)
+    }
+    pub fn is_def_eq_right_e(
+        m: &mut MetaM<'_>,
+        f: Name,
+        t: Expr,
+        s: Expr,
+    ) -> MetaResult<LeanLBool> {
+        super::is_def_eq_right(m, &f, t, s).map(ll)
+    }
+    pub fn is_def_eq_left_right_e(
+        m: &mut MetaM<'_>,
+        f: Name,
+        t: Expr,
+        s: Expr,
+    ) -> MetaResult<LeanLBool> {
+        super::is_def_eq_left_right(m, &f, t, s).map(ll)
+    }
+    pub fn unfold_both_def_eq_e(
+        m: &mut MetaM<'_>,
+        f: Name,
+        t: Expr,
+        s: Expr,
+    ) -> MetaResult<LeanLBool> {
+        super::unfold_both_def_eq(m, &f, &t, &s).map(ll)
+    }
+    pub fn same_head_symbol_e(t: &Expr, s: &Expr) -> bool {
+        super::same_head_symbol(t, s)
+    }
+    pub fn is_assigned_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+        Ok(super::is_assigned(m, e))
+    }
+    pub fn expand_delayed_assigned_q_e(
+        m: &mut MetaM<'_>,
+        t: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::expand_delayed_assigned_q(m, &t)?,
+        ))
+    }
+    pub fn is_assignable_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
+        super::is_assignable(m, &e)
+    }
+    pub fn eta_eq_e(t: Expr, s: &Expr) -> bool {
+        super::eta_eq(&t, s)
+    }
+    pub fn is_def_eq_mvar_self_e(
+        m: &mut MetaM<'_>,
+        mvar: Expr,
+        args1: &LArray<Expr>,
+        args2: &LArray<Expr>,
+    ) -> MetaResult<bool> {
+        super::is_def_eq_mvar_self(m, &mvar, &arr(args1), &arr(args2))
+    }
+    pub fn consume_let_if_zeta_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        Ok(super::consume_let_if_zeta(m, &e))
+    }
+    pub fn is_def_eq_proj_delta_e(
+        m: &mut MetaM<'_>,
+        t: Expr,
+        s: Expr,
+        i: &Nat,
+    ) -> MetaResult<bool> {
+        super::is_def_eq_proj_delta(m, &t, &s, super::nat_usize(i))
+    }
+    pub fn whnf_core_at_def_eq_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_core_at_def_eq(m, e)
+    }
+    pub fn is_non_trivial_regular_e(
+        m: &mut MetaM<'_>,
+        info: lean_types::lean::declaration::DefinitionVal,
+    ) -> MetaResult<bool> {
+        super::is_non_trivial_regular(m, &info)
+    }
+    pub fn is_simple_e(e: &Expr, allow_app: bool) -> bool {
+        super::is_simple(e, allow_app)
+    }
+    pub fn type_occurs_check_e(mctx: MetavarContext, id: &MVarId, v: Expr) -> bool {
+        super::type_occurs_check(&mctx, id, &v)
+    }
     use super::*;
 
     fn lbool_u8(b: LBool) -> u8 {
