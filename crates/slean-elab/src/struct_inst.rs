@@ -1984,3 +1984,396 @@ pub fn get_parent_struct_type_q(
         },
     )
 }
+
+static STRUCT_INST_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInst"]));
+static STRUCT_INST_FIELDS_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstFields"]));
+static OPT_ELLIPSIS_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "optEllipsis"]));
+static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
+
+/// `xs.getElems` of a `$xs,*` splice: the elements with `mkAtom ","` separators (no source
+/// information, as `Syntax.SepArray.ofElems` makes them).
+fn sep_elems(elems: Vec<Syntax>) -> Vec<Syntax> {
+    let mut out = Vec::with_capacity(elems.len() * 2);
+    for (i, e) in elems.into_iter().enumerate() {
+        if i > 0 {
+            out.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
+                ",",
+            )));
+        }
+        out.push(e);
+    }
+    out
+}
+
+/// `{ $sourceStxs,* with $fieldStxs,* $[..%$ellipsis]? }`, the quotation's syntax at the current
+/// reference.
+fn struct_inst_quote(
+    r: &Syntax,
+    sources: Vec<Syntax>,
+    fields: Vec<Syntax>,
+    ellipsis: Option<&Syntax>,
+) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    let info = lean_calls::init::prelude::from_ref(r, false);
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let node = |k: &Name, args: Vec<Syntax>| {
+        Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
+    };
+    let srcs = node(
+        NULL_KIND.get(),
+        vec![node(NULL_KIND.get(), sep_elems(sources)), atom("with")],
+    );
+    let flds = node(
+        STRUCT_INST_FIELDS_KIND.get(),
+        vec![node(NULL_KIND.get(), sep_elems(fields))],
+    );
+    let dots: Vec<Syntax> = match ellipsis {
+        Some(e) => vec![Syntax::atom(
+            lean_calls::init::prelude::from_ref(e, true),
+            lean_obj::LString::new(".."),
+        )],
+        None => Vec::new(),
+    };
+    let ell = node(OPT_ELLIPSIS_KIND.get(), vec![node(NULL_KIND.get(), dots)]);
+    node(
+        STRUCT_INST_KIND.get(),
+        vec![
+            atom("{"),
+            srcs,
+            flds,
+            ell,
+            node(NULL_KIND.get(), vec![]),
+            atom("}"),
+        ],
+    )
+}
+
+/// The current reference (`getRef`).
+fn get_ref(m: &StructInstM<'_>) -> Syntax {
+    use lean_types::lean::core_m::ContextApi as _;
+    m.inner().inner().inner().ctx().r#ref().clone()
+}
+
+/// `processField loop field fieldType`: the provided field elaborated (a term, a nested structure
+/// instance over the projected sources, a source's projection, or a parent's projection), added,
+/// then `loop`.
+pub fn process_field(
+    m: &mut StructInstM<'_>,
+    r#loop: Obj,
+    field: lean_types::lean::elab::struct_inst::ExpandedField,
+    field_type: Expr,
+) -> Result<Obj> {
+    use lean_types::lean::elab::struct_inst::{
+        ExpandedFieldApi as _, ExpandedFieldValView, ExplicitSourceViewApi as _,
+        SourcesViewApi as _,
+    };
+    let fref = field.r#ref().clone();
+    with_ref(m, &fref, |m| {
+        let field_type = lean_calls::lean::expr::consume_type_annotations(field_type.clone());
+        let (n, t) = (field.name().clone(), field_type.clone());
+        slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+            slean_core::m!(
+                "processing provided field `",
+                lean_calls::lean::message::of_name(n),
+                "` : ",
+                lean_calls::lean::message::of_expr(t)
+            )
+        })?;
+        match field.val().view() {
+            ExpandedFieldValView::Term { stx: val } => {
+                let val = val.clone();
+                with_ref(m, &val.raw().clone(), |m| {
+                    let e = elab_struct_field(
+                        m,
+                        field.name().clone(),
+                        val.clone(),
+                        field_type.clone(),
+                    )?;
+                    add_struct_field(m, field.clone(), e)?;
+                    run(m, &r#loop)
+                })
+            }
+            ExpandedFieldValView::Nested {
+                field_views,
+                sources,
+                ..
+            } => {
+                let source_stxs: Vec<Syntax> = sources
+                    .iter()
+                    .map(|s| mk_proj_stx(s.stx().clone(), field.name().clone()))
+                    .collect();
+                let field_stxs: Vec<Syntax> = field_views
+                    .iter()
+                    .map(|f| field_view_to_syntax(f.clone()))
+                    .collect();
+                let ellipsis = m.ctx().view_().sources().implicit().get().cloned();
+                let stx =
+                    struct_inst_quote(&get_ref(m), source_stxs, field_stxs, ellipsis.as_ref());
+                let e = elab_struct_field(
+                    m,
+                    field.name().clone(),
+                    lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
+                    field_type.clone(),
+                )?;
+                add_struct_field(m, field.clone(), e)?;
+                run(m, &r#loop)
+            }
+            ExpandedFieldValView::Source { fvar } => {
+                let e = lean_calls::lean::meta::app_builder::mk_projection(
+                    m.inner_mut().inner_mut(),
+                    fvar.clone(),
+                    field.name().clone(),
+                )?;
+                let e = lean_calls::lean::elab::term::term_elab_m::ensure_has_type(
+                    m.inner_mut(),
+                    LOption::some(field_type.clone()),
+                    e,
+                    LOption::none(),
+                    LOption::none(),
+                )?;
+                add_struct_field_aux(m, field.name().clone(), e)?;
+                run(m, &r#loop)
+            }
+            ExpandedFieldValView::Proj {
+                fvar_id,
+                stx: val,
+                parent_struct_name,
+                parent_field_name,
+            } => process_field_proj(
+                m,
+                r#loop.clone(),
+                field.clone(),
+                field_type.clone(),
+                fvar_id.clone(),
+                val.clone(),
+                parent_struct_name.clone(),
+                parent_field_name.clone(),
+            ),
+            ExpandedFieldValView::_Phantom(..) => unreachable!(),
+        }
+    })
+}
+
+/// `processProjAux fvarId` in `processField`: the field projected out of the parent's local
+/// variable (an exception is a sorry under `errToSorry`), then `loop`.
+fn process_proj_aux(
+    m: &mut StructInstM<'_>,
+    r#loop: &Obj,
+    field_name: &Name,
+    field_type: &Expr,
+    parent_struct_name: &Name,
+    fvar_id: lean_types::lean::expr::FVarId,
+) -> Result<Obj> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let r = (|| -> Result<()> {
+        let meta = m.inner_mut().inner_mut();
+        let e = lean_calls::lean::meta::app_builder::mk_projection(
+            meta,
+            {
+                use lean_types::lean::expr::ExprApi as _;
+                Expr::fvar(fvar_id.clone())
+            },
+            field_name.clone(),
+        )?;
+        let e_type = slean_meta::imports::infer_type(meta, e.clone())?;
+        if !lean_calls::lean::meta::basic::is_def_eq(meta, e_type.clone(), field_type.clone())? {
+            let msg = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                meta,
+                e_type,
+                field_type.clone(),
+                LOption::none(),
+                &lean_obj::LArray::new(),
+            )?;
+            let msg = slean_core::m!(
+                "type of field `",
+                lean_calls::lean::message::of_name(field_name.clone()),
+                "` from structure `",
+                lean_calls::lean::message::of_const_name(parent_struct_name.clone(), false),
+                "` ",
+                msg
+            );
+            return Err(throw_struct_inst_error(m, msg));
+        }
+        add_struct_field_aux(m, field_name.clone(), e)
+    })();
+    match r {
+        Ok(()) => {}
+        Err(ex)
+            if !(lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())) =>
+        {
+            if m.inner().ctx().err_to_sorry() {
+                let e = lean_calls::lean::elab::term::term_elab_m::exception_to_sorry(
+                    m.inner_mut(),
+                    ex,
+                    LOption::some(field_type.clone()),
+                )?;
+                add_struct_field_aux(m, field_name.clone(), e)?;
+            } else {
+                return Err(ex);
+            }
+        }
+        Err(ex) => return Err(ex),
+    }
+    run(m, r#loop)
+}
+
+/// `throwError msg` in `StructInstM`, as the exception it throws.
+fn throw_struct_inst_error(m: &mut StructInstM<'_>, msg: MessageData) -> Exception {
+    match lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg) {
+        Err(e) => e,
+        Ok(_) => unreachable!("throwError returned"),
+    }
+}
+
+/// `processField`'s `.proj` case: the parent's value, elaborated once (or the remapped or
+/// existing local variable), bound to `fvarId` as an implementation detail, then
+/// [`process_proj_aux`].
+#[allow(clippy::too_many_arguments)]
+fn process_field_proj(
+    m: &mut StructInstM<'_>,
+    r#loop: Obj,
+    field: lean_types::lean::elab::struct_inst::ExpandedField,
+    field_type: Expr,
+    fvar_id: lean_types::lean::expr::FVarId,
+    val: lean_types::init::prelude::TSyntax,
+    parent_struct_name: Name,
+    parent_field_name: Name,
+) -> Result<Obj> {
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::elab::struct_inst::ExpandedFieldApi as _;
+    use lean_types::lean::expr::FVarIdApi;
+    use lean_types::lean::local_context::{LocalDecl, LocalDeclApi as _, LocalDeclKind};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use slean_meta::basic::MetaOps;
+    let field_name = field.name().clone();
+    let cmp = |a: &Obj, b: &Obj| {
+        lean_containers::name::quick_cmp(FVarId::cast_ref(a).name(), FVarId::cast_ref(b).name())
+    };
+    type FVarId = lean_types::lean::expr::FVarId;
+    let remap = m.with_state(|s| s.lifted_f_var_remap().clone());
+    if let Some((_, v)) = lean_containers::tree_map::raw::get_entry(&cmp, &remap, fvar_id.as_obj())
+    {
+        let fvar_id2 = FVarId::cast_ref(v).clone();
+        return process_proj_aux(
+            m,
+            &r#loop,
+            &field_name,
+            &field_type,
+            &parent_struct_name,
+            fvar_id2,
+        );
+    }
+    let lctx = m.inner().inner().ctx().lctx().clone();
+    if lean_calls::lean::local_context::contains(&lctx, &fvar_id) {
+        return process_proj_aux(
+            m,
+            &r#loop,
+            &field_name,
+            &field_type,
+            &parent_struct_name,
+            fvar_id,
+        );
+    }
+    let pr = get_parent_struct_type(m, parent_struct_name.clone())?;
+    let (parent_ty, proj_name_q) = (pr.fst().clone(), pr.snd().clone());
+    let parent_val = lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+        m.inner_mut(),
+        val.raw().clone(),
+        LOption::some(parent_ty.clone()),
+        true,
+        true,
+        LOption::none(),
+    )?;
+    if let Some(proj_name) = proj_name_q.get() {
+        let lctx = m.inner().inner().ctx().lctx().clone();
+        use lean_types::lean::elab::info_tree::types::{
+            FieldInfo, FieldInfoApi as _, Info, InfoApi as _, InfoTree, InfoTreeApi as _,
+        };
+        let info = FieldInfo::mk(
+            proj_name.clone(),
+            parent_field_name.clone(),
+            lctx,
+            parent_val.clone(),
+            field.r#ref().clone(),
+        );
+        let tree = InfoTree::node(
+            Info::of_field_info(info),
+            <lean_types::lean::data::persistent_array::PersistentArray<InfoTree> as lean_containers::persistent_array::PersistentArrayExt<InfoTree>>::empty(),
+        );
+        crate::info_tree::main::push_info_tree(m.inner_mut(), tree);
+    }
+    let parent_val = m.inner_mut().inner_mut().instantiate_mvars(parent_val);
+    if lean_calls::lean::expr::is_f_var(&parent_val) {
+        let fvar_id2 = lean_calls::lean::expr::fvar_id_bang(&parent_val);
+        let (k, v) = (fvar_id.clone(), fvar_id2.clone());
+        m.state().update(|s| {
+            let remap = lean_containers::tree_map::raw::insert(
+                &cmp,
+                s.lifted_f_var_remap().clone(),
+                k.into_obj(),
+                v.into_obj(),
+            );
+            s.with_lifted_f_var_remap(remap)
+        });
+        return process_proj_aux(
+            m,
+            &r#loop,
+            &field_name,
+            &field_type,
+            &parent_struct_name,
+            fvar_id2,
+        );
+    }
+    let parent_struct_name2 = lean_calls::init::prelude::erase_macro_scopes(&parent_struct_name);
+    let decl_name_str = match parent_struct_name2.view() {
+        NameView::Str { .. } => {
+            format!(
+                "__{}",
+                lean_calls::lean::data::name::get_string_bang(&parent_struct_name2).as_str()
+            )
+        }
+        _ => "__psrc".to_string(),
+    };
+    let decl_name = lean_calls::lean::core_m::mk_fresh_user_name(
+        m.inner_mut().inner_mut().inner_mut(),
+        lean_calls::init::prelude::mk_simple(lean_obj::LString::new(&decl_name_str)),
+    )?;
+    let decl = LocalDecl::ldecl(
+        lean_obj::Nat::small(0),
+        fvar_id.clone(),
+        decl_name,
+        parent_ty,
+        parent_val,
+        false,
+        LocalDeclKind::ImplDetail,
+    );
+    let fv = {
+        use lean_types::lean::expr::ExprApi as _;
+        Expr::fvar(fvar_id.clone())
+    };
+    m.state().update(|s| {
+        let v = s.lifted_f_vars().clone().push(fv);
+        s.with_lifted_f_vars(v)
+    });
+    let k = {
+        let (l, fname, fty, pname, fid) = (
+            r#loop.clone(),
+            field_name.clone(),
+            field_type.clone(),
+            parent_struct_name.clone(),
+            fvar_id.clone(),
+        );
+        Closure::from_monadic_fn::<lean_types::monad::StructInstFamily>(0, move |m, _| {
+            process_proj_aux(m, &l, &fname, &fty, &pname, fid.clone()).map_err(|e| e.into_obj())
+        })
+    };
+    lean_calls::lean::elab::struct_inst::struct_inst_with_existing_local_decls_process_field(
+        m,
+        lean_types::List::cons(decl, lean_types::List::nil()),
+        k.into_obj(),
+    )
+}
