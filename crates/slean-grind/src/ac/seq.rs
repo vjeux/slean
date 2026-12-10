@@ -506,3 +506,8 @@ pub fn entry_last_var(s: &Seq) -> Nat {
 pub fn entry_ends_with_var(s: &Seq, x: &Nat) -> bool {
     x == last_var(s)
 }
+
+/// `a` (private, `AC/Seq.lean`): `1`.
+pub fn a() -> lean_obj::Nat {
+    lean_obj::Nat::small(1)
+}

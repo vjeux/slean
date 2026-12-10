@@ -111,19 +111,7 @@ slean_sym::name! {
 /// `getDiseqFor? a b`: the equality congruent to `a = b` (the congruence table's lookup through
 /// `dummyEq`, `Eq.{1} default`, whose arguments only matter) when it is known false.
 pub fn get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::Option<Expr>> {
-    use lean_types::lean::level::Level;
-    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
-        .get()
-        .default()
-        .clone();
-    let dummy = Expr::app(
-        Expr::r#const(
-            DUMMY_EQ_HEAD.get().clone(),
-            lean_types::List::from_vec(vec![Level::succ(Level::zero())]),
-        ),
-        default,
-    );
-    let key = Expr::app(Expr::app(dummy, a), b);
+    let key = Expr::app(Expr::app(dummy_eq(), a), b);
     let Some(e2) = crate::core::congr_table_find(g, &key) else {
         return Ok(lean_types::Option::none());
     };
@@ -137,4 +125,19 @@ pub fn get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::O
 /// `getDiseqFor?`'s C entry signature.
 pub fn entry_get_diseq_for_q(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<lean_types::Option<Expr>> {
     get_diseq_for_q(g, a, b)
+}
+
+static DUMMY_EQ: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::InhabitedApi;
+    use lean_types::lean::level::Level;
+    let default = lean_calls::lean::expr::INST_INHABITED_EXPR.get().default().clone();
+    Expr::app(
+        Expr::r#const(DUMMY_EQ_HEAD.get().clone(), lean_types::List::from_vec(vec![Level::succ(Level::zero())])),
+        default,
+    )
+});
+
+/// `dummyEq` (private): `mkApp (mkConst ``Eq [1]) default`, built once.
+pub fn dummy_eq() -> Expr {
+    DUMMY_EQ.get().clone()
 }

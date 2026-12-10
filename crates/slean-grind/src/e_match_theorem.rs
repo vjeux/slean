@@ -272,3 +272,11 @@ pub fn entry_expand_offset_patterns(
     let pat = &pat;
     expand_offset_patterns(m, pat)
 }
+
+static DONT_CARE_EXPR: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(DONT_CARE.get().clone(), lean_types::List::nil()));
+
+/// `dontCare` (private): `mkConst (Name.mkSimple "[grind_dontcare]")`, built once.
+pub fn dont_care() -> Expr {
+    DONT_CARE_EXPR.get().clone()
+}

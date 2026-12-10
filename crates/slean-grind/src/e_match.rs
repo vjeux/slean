@@ -39,17 +39,13 @@ name! {
 }
 
 /// `unassigned` (private): the placeholder of an unassigned pattern variable.
-pub(crate) fn unassigned() -> Expr {
-    lean_calls::lean::meta::tactic::grind::e_match::UNASSIGNED
-        .get()
-        .clone()
+pub fn unassigned() -> Expr {
+    UNASSIGNED_EXPR.get().clone()
 }
 
 /// `delayedEqProof` (private): the placeholder of a generalized pattern's delayed proof.
-pub(crate) fn delayed_eq_proof() -> Expr {
-    lean_calls::lean::meta::tactic::grind::e_match::DELAYED_EQ_PROOF
-        .get()
-        .clone()
+pub fn delayed_eq_proof() -> Expr {
+    DELAYED_EQ_PROOF_EXPR.get().clone()
 }
 
 fn goal<'b, 'a>(m: &'b mut EMatchM<'a>) -> &'b mut GoalM<'a> {
@@ -945,3 +941,7 @@ pub fn entry_assignment_to_message_data(
     let assignment = &assignment;
     LArray::from_vec(assignment_to_message_data(assignment))
 }
+
+static UNASSIGNED_EXPR: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| Expr::r#const(UNASSIGNED_NAME.get().clone(), List::nil()));
+static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| Expr::r#const(DELAYED_EQ_PROOF_NAME.get().clone(), List::nil()));

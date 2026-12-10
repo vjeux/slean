@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c42419424031a5e8
+//! ports.txt fingerprint: b1b1bd80063bd4b4
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8985,6 +8985,16 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_seq_pending;
+    global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a = crate::ac::seq::a;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_util_pending;
+    global l___private_Lean_Meta_Tactic_Grind_AC_Util_0__Lean_Meta_Grind_AC_notAssoc = crate::ac::util::not_assoc_set;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_commring_eqcnstr_pending;
     port "Lean.Meta.Grind.Arith.CommRing.withCheckingNumEq0" = crate::arith::comm_ring::types::entry_with_checking_num_eq0 {
         fn l_Lean_Meta_Grind_Arith_CommRing_withCheckingNumEq0(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::RingM<'_>;
@@ -9006,6 +9016,11 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_CommRing_modify_x27(x0: lean_obj::Obj, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_CommRing_modify_x27___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_cutsat_nat_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat_0__Lean_Meta_Grind_Arith_Cutsat_intIte = crate::arith::cutsat::nat::int_ite;
 }
 
 lean_obj::export! {
@@ -9079,12 +9094,44 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_propagate_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_supportedSemiring = crate::arith::propagate::supported_semiring;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_simproc_pending;
     port "Lean.Meta.Grind.Arith.normPowRatInt" = crate::arith::simproc::norm_pow_rat_int {
         fn l_Lean_Meta_Grind_Arith_normPowRatInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Grind_Arith_normPowRatInt___boxed;
         red_arg l_Lean_Meta_Grind_Arith_normPowRatInt___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Grind_Arith_normPowRatInt___redArg___boxed;
     }
+    global l___private_Lean_Meta_Tactic_Grind_Arith_Simproc_0__Lean_Meta_Grind_Arith_notField = crate::arith::simproc::not_field;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_util_pending;
+    global l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent = crate::arith::util::get_int_module_virtual_parent;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_cases_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Cases_0__Lean_Meta_Grind_builtinEagerCases = crate::cases::builtin_eager_cases;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_diseq_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Diseq_0__Lean_Meta_Grind_dummyEq = crate::diseq::dummy_eq;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ematch_pending;
+    global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_unassigned = crate::e_match::unassigned;
+    global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_delayedEqProof = crate::e_match::delayed_eq_proof;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ematchtheorem_pending;
+    global l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_dontCare = crate::e_match_theorem::dont_care;
 }
 
 lean_obj::export! {
@@ -9119,6 +9166,8 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_EvalTactic_skip___boxed;
         red_arg l_Lean_Meta_Grind_EvalTactic_skip___redArg(x0, void) boxed l_Lean_Meta_Grind_EvalTactic_skip___redArg___boxed;
     }
+    global l_Lean_Meta_Grind_congrPlaceholderProof = crate::types_misc::congr_placeholder_proof;
+    global l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof = crate::types_misc::eq_congr_symm_placeholder_proof;
 }
 
 lean_obj::export! {

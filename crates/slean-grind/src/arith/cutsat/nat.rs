@@ -338,3 +338,21 @@ pub fn assert_nonneg(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
     le_cnstr_assert(g, c)?;
     Ok(())
 }
+
+static INT_ITE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::level::Level;
+    let n = |parts: &[&str]| {
+        parts.iter().fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        })
+    };
+    Expr::app(
+        Expr::r#const(n(&["ite"]), lean_types::List::from_vec(vec![Level::succ(Level::zero())])),
+        Expr::r#const(n(&["Int"]), lean_types::List::nil()),
+    )
+});
+
+/// `intIte` (private): `mkApp (mkConst ``ite [1]) Int.mkType`, built once.
+pub fn int_ite() -> Expr {
+    INT_ITE.get().clone()
+}

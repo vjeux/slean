@@ -528,3 +528,35 @@ pub fn entry_run(g: &mut GoalM<'_>, op_id: Nat, x: lean_obj::Obj) -> Res<lean_ob
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;
+
+static NOT_ASSOC_SET: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
+    use lean_containers::HashSetExt;
+    let n = |parts: &[&str]| {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, lean_obj::LString::new(s)))
+    };
+    [
+        n(&["Eq"]),
+        n(&["And"]),
+        n(&["Or"]),
+        n(&["Iff"]),
+        n(&["GetElem", "getElem"]),
+        n(&["OfNat", "ofNat"]),
+        n(&["ite"]),
+        n(&["dite"]),
+        n(&["cond"]),
+        n(&["LT", "lt"]),
+        n(&["LE", "le"]),
+    ]
+    .into_iter()
+    .fold(<NameHashSet as HashSetExt<Name>>::empty(), |s, x| s.insert(x))
+});
+
+/// `notAssoc` (private): `Std.HashSet.ofList [``Eq, ``And, ``Or, ``Iff, ``getElem, ``OfNat.ofNat,
+/// ``ite, ``dite, ``cond, ``LT.lt, ``LE.le]`, built once.
+pub fn not_assoc_set() -> NameHashSet {
+    NOT_ASSOC_SET.get().clone()
+}

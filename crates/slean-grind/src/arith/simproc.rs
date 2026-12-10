@@ -597,3 +597,21 @@ pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
         crate::arith::field_norm_num::rat_to_expr(&p),
     ))
 }
+
+type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;
+
+static NOT_FIELD: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
+    use lean_containers::HashSetExt;
+    [
+        "Nat", "Int", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32", "Int64",
+    ]
+    .iter()
+    .fold(<NameHashSet as HashSetExt<Name>>::empty(), |s, x| {
+        s.insert(Name::str(Name::anonymous(), lean_obj::LString::new(x)))
+    })
+});
+
+/// `notField` (private): the `foldl` insert of its names into `{}`, built once.
+pub fn not_field() -> NameHashSet {
+    NOT_FIELD.get().clone()
+}

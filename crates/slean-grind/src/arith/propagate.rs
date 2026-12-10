@@ -320,3 +320,26 @@ pub fn entry_propagate_nat_bin_op(
         e,
     )
 }
+
+type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>;
+
+fn name_hash_set(names: &[&str]) -> NameHashSet {
+    use lean_containers::HashSetExt;
+    names.iter().fold(<NameHashSet as HashSetExt<lean_types::init::prelude::Name>>::empty(), |s, x| {
+        s.insert(lean_types::init::prelude::Name::str(
+            lean_types::init::prelude::Name::anonymous(),
+            lean_obj::LString::new(x),
+        ))
+    })
+}
+
+static SUPPORTED_SEMIRING: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(|| {
+    name_hash_set(&[
+        "Nat", "Int", "Rat", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32", "Int64",
+    ])
+});
+
+/// `supportedSemiring` (private): the `foldl` insert of its names into `{}`, built once.
+pub fn supported_semiring() -> NameHashSet {
+    SUPPORTED_SEMIRING.get().clone()
+}
