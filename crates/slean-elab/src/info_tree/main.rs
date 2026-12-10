@@ -622,13 +622,13 @@ pub fn info_format(
     use lean_types::lean::elab::info_tree::types::InfoView as V;
     match info.view() {
         V::OfTacticInfo { i } => tactic_info_format(ctx, i.clone()),
-        V::OfTermInfo { i } => lc::term_info_format(ctx, i.clone()),
+        V::OfTermInfo { i } => term_info_format(ctx, i.clone()),
         V::OfPartialTermInfo { i } => Ok(partial_term_info_format(ctx, i.clone())),
         V::OfCommandInfo { i } => command_info_format(ctx, i.clone()),
         V::OfMacroExpansionInfo { i } => macro_expansion_info_format(&ctx, i.clone()),
         V::OfOptionInfo { i } => option_info_format(ctx, i.clone()),
         V::OfErrorNameInfo { i } => error_name_info_format(ctx, i.clone()),
-        V::OfFieldInfo { i } => lc::field_info_format(ctx, i.clone()),
+        V::OfFieldInfo { i } => field_info_format(ctx, i.clone()),
         V::OfCompletionInfo { i } => lc::completion_info_format(ctx, i.clone()),
         V::OfUserWidgetInfo { i } => Ok(lc::user_widget_info_format(i.clone())),
         V::OfCustomInfo { i } => Ok(custom_info_format(i.clone())),
@@ -800,4 +800,103 @@ pub fn tactic_info_format(
         fapp(fapp(fapp(f, ftext("\nbefore ")), before), ftext("\nafter ")),
         after,
     ))
+}
+
+/// `TermInfo.runMetaM info ctx x`: `x` under the term's local context.
+pub fn term_info_run_meta_m(
+    info: TermInfo,
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    x: lean_obj::Obj,
+) -> IoResult<lean_obj::Obj> {
+    use lean_types::lean::elab::info_tree::types::TermInfoApi as _;
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<lean_obj::Obj>(
+        ctx,
+        info.lctx().clone(),
+        x,
+    )
+}
+
+/// `TermInfo.format ctx info`: `[Term] e : type @ range` (the type `<failed-to-infer-type>` when
+/// inference fails).
+pub fn term_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: TermInfo,
+) -> IoResult<Format> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::info_tree::types::TermInfoApi as _;
+    let lctx = info.lctx().clone();
+    let ctx2 = ctx.clone();
+    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
+        use lean_calls::lean::meta::basic::{infer_type, pp_expr};
+        let e = info.expr().clone();
+        let ty = match infer_type(mm, e.clone()).and_then(|t| pp_expr(mm, t)) {
+            Ok(f) => f,
+            Err(ex) => {
+                if lean_calls::lean::exception::is_interrupt(&ex)
+                    || lean_calls::lean::core_m::is_runtime(ex.clone())
+                {
+                    return Err(ex.into_obj());
+                }
+                ftext("<failed-to-infer-type>")
+            }
+        };
+        let fe = pp_expr(mm, e).map_err(|ex| ex.into_obj())?;
+        let binder = if info.is_binder() {
+            "(isBinder := true) "
+        } else {
+            ""
+        };
+        let f = fapp(
+            fapp(fapp(fapp(ftext("[Term] "), fe), ftext(" ")), ftext(binder)),
+            ftext(": "),
+        );
+        let f = fapp(
+            fapp(fapp(f, ty), ftext(" @ ")),
+            format_elab_info(ctx2.clone(), info.to_elab_info().clone()),
+        );
+        Ok(f.into_obj())
+    });
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+        ctx,
+        lctx,
+        k.into_obj(),
+    )
+}
+
+/// `FieldInfo.format ctx info`: `[Field] name : type := value @ range`.
+pub fn field_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::FieldInfo,
+) -> IoResult<Format> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::info_tree::types::FieldInfoApi as _;
+    let lctx = info.lctx().clone();
+    let ctx2 = ctx.clone();
+    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
+        use lean_calls::lean::meta::basic::{infer_type, pp_expr};
+        let val = info.val().clone();
+        let ty = infer_type(mm, val.clone())
+            .and_then(|t| pp_expr(mm, t))
+            .map_err(|e| e.into_obj())?;
+        let fv = pp_expr(mm, val).map_err(|e| e.into_obj())?;
+        let f = fapp(
+            fapp(
+                fapp(ftext("[Field] "), fname(info.field_name().clone())),
+                ftext(" : "),
+            ),
+            ty,
+        );
+        let f = fapp(
+            fapp(fapp(fapp(f, ftext(" := ")), fv), ftext(" @ ")),
+            format_stx_range(ctx2.clone(), info.stx()),
+        );
+        Ok(f.into_obj())
+    });
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
+        ctx,
+        lctx,
+        k.into_obj(),
+    )
 }

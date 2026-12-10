@@ -1260,3 +1260,6 @@ Lean.Elab.ContextInfo.ppSyntax = info_tree::main::context_info_pp_syntax
 Lean.Elab.MacroExpansionInfo.format = info_tree::main::macro_expansion_info_format
 Lean.Elab.ContextInfo.ppGoals = info_tree::main::context_info_pp_goals
 Lean.Elab.TacticInfo.format = info_tree::main::tactic_info_format
+Lean.Elab.TermInfo.runMetaM = info_tree::main::term_info_run_meta_m
+Lean.Elab.TermInfo.format = info_tree::main::term_info_format
+Lean.Elab.FieldInfo.format = info_tree::main::field_info_format
