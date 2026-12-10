@@ -806,3 +806,10 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.instBEqAlphaKey = alpha_share_common_safe::inst_beq_alpha_key
 # pending: Lean.Meta.Sym.Simp.instBEqTheorem._lam_0 = simp::theorems::entry_inst_beq_theorem_lam_0
 # pending: Lean.Meta.Sym.Simp.instBEqTheorem = simp::theorems::inst_beq_theorem
+# Batch T (kernel-perf): Canon's Repr and LiftLet's EnvPtr instances.
+# pending: _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0 = canon::entry_inst_repr_should_canon_result_lam_0
+# pending: _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult = canon::inst_repr_should_canon_result
+# pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr._lam_0 = lift_let::entry_inst_hashable_env_ptr_lam_0
+# pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr._lam_0 = lift_let::entry_inst_beq_env_ptr_lam_0
+# pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr = lift_let::inst_hashable_env_ptr
+# pending: _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr = lift_let::inst_beq_env_ptr

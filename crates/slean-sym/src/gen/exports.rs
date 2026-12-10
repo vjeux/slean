@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4dbae5816fdb06b6
+//! ports.txt fingerprint: 0955a0727e9b3dda
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5862,6 +5862,15 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_canon_pending;
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instReprShouldCanonResult._lam_0" = crate::canon::entry_inst_repr_should_canon_result_lam_0 {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instReprShouldCanonResult___lam__0(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instReprShouldCanonResult___lam__0___boxed;
+    }
+    global l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instReprShouldCanonResult = crate::canon::inst_repr_should_canon_result;
+}
+
+lean_obj::export! {
     pending lean_meta_sym_dsimp_dsimpm_pending;
     global l___private_Lean_Meta_Sym_DSimp_DSimpM_0__Lean_Meta_Sym_DSimp_MethodsRefPointed = crate::d_simp::d_simp_m::methods_ref_pointed;
     port "Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl" = crate::d_simp::d_simp_m::methods_to_methods_ref_impl {
@@ -5912,6 +5921,20 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_instHashableExprPtr = crate::expr_ptr::inst_hashable_expr_ptr;
     global l_Lean_Meta_Sym_instBEqExprPtr = crate::expr_ptr::inst_beq_expr_ptr;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_liftlet_pending;
+    port "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr._lam_0" = crate::lift_let::entry_inst_hashable_env_ptr_lam_0 {
+        fn l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instHashableEnvPtr___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instHashableEnvPtr___lam__0___boxed;
+    }
+    port "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr._lam_0" = crate::lift_let::entry_inst_beq_env_ptr_lam_0 {
+        fn l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instBEqEnvPtr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instBEqEnvPtr___lam__0___boxed;
+    }
+    global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instHashableEnvPtr = crate::lift_let::inst_hashable_env_ptr;
+    global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instBEqEnvPtr = crate::lift_let::inst_beq_env_ptr;
 }
 
 lean_obj::export! {

@@ -319,3 +319,31 @@ pub fn lift_lets(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let r = st.go(s, &empty, &e)?;
     st.mk_lets(s, r)
 }
+
+// ----- `instHashableEnvPtr`, `instBEqEnvPtr` (private; `EnvPtr` is its one field, unboxed):
+// `hashPtrEnv` and `isSameEnv` on the `PArray Expr`, closures of their exported lambdas.
+
+/// `instHashableEnvPtr._lam_0 k`: `hashPtrEnv k.env` (the address shifted right by 3).
+pub fn entry_inst_hashable_env_ptr_lam_0(k: &lean_obj::Obj) -> u64 {
+    (k.addr() >> 3) as u64
+}
+
+/// `instBEqEnvPtr._lam_0 k₁ k₂`: `isSameEnv k₁.env k₂.env` (pointer equality).
+pub fn entry_inst_beq_env_ptr_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+    a.ptr_eq(b)
+}
+
+lean_obj::import! {
+    pap fn hashable_env_ptr_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instHashableEnvPtr___lam__0___boxed" / 1;
+    pap fn beq_env_ptr_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instBEqEnvPtr___lam__0___boxed" / 2;
+}
+
+/// `instHashableEnvPtr`.
+pub fn inst_hashable_env_ptr() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(hashable_env_ptr_pap())
+}
+
+/// `instBEqEnvPtr`.
+pub fn inst_beq_env_ptr() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(beq_env_ptr_pap())
+}
