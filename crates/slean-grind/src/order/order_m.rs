@@ -386,3 +386,104 @@ pub fn entry_weight_compare(a: &Weight, b: &Weight) -> u8 {
 pub fn entry_weight_add(a: &Weight, b: Weight) -> Weight {
     weight_add(a, &b)
 }
+
+/// `toString` of a `Weight`: `k`, or `k-ε` when strict.
+fn weight_string(w: &Weight) -> String {
+    if w.strict() {
+        format!("{}-ε", w.k())
+    } else {
+        w.k().to_string()
+    }
+}
+
+/// `ToPropagate.pp todo`: the pending propagation's trace message.
+pub fn to_propagate_pp(
+    m: &mut OrderM<'_>,
+    todo: &lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
+) -> Res<lean_types::lean::message::MessageData> {
+    use lean_types::lean::meta::tactic::grind::order::types::ToPropagateView;
+    match todo.view() {
+        ToPropagateView::EqTrue {
+            e,
+            u,
+            v,
+            k,
+            k_prime,
+            ..
+        }
+        | ToPropagateView::EqFalse {
+            e,
+            u,
+            v,
+            k,
+            k_prime,
+            ..
+        } => {
+            let tag = if matches!(todo.view(), ToPropagateView::EqTrue { .. }) {
+                "eqTrue: "
+            } else {
+                "eqFalse: "
+            };
+            let (e, ks, ks2) = (e.clone(), weight_string(k), weight_string(k_prime));
+            let eu = get_expr(m, u)?;
+            let ev = get_expr(m, v)?;
+            Ok(slean_core::m!(
+                tag, e, ", ", eu, ", ", ev, ", ", ks, ", ", ks2
+            ))
+        }
+        ToPropagateView::Eq { u, v } => {
+            let eu = get_expr(m, u)?;
+            let ev = get_expr(m, v)?;
+            Ok(slean_core::m!("eq: ", eu, ", ", ev))
+        }
+        _ => crate::handles::panic_m("ToPropagate: no other constructor"),
+    }
+}
+
+/// `Cnstr.getWeight`'s C entry signature (any carrier: the constraint's node type is erased).
+pub fn entry_cnstr_get_weight(c: &Cnstr<lean_obj::Obj>) -> Weight {
+    cnstr_get_weight(Cnstr::<Nat>::cast_ref(c.obj()))
+}
+
+/// `ToPropagate.pp`'s C entry signature.
+pub fn entry_to_propagate_pp(
+    m: &mut OrderM<'_>,
+    todo: &lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
+) -> Res<lean_types::lean::message::MessageData> {
+    to_propagate_pp(m, todo)
+}
+
+/// `Cnstr.pp c`: `u ≤ v + k` / `u < v + k` (the offset omitted when zero), terms quoted when
+/// arithmetic.
+pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::message::MessageData> {
+    use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
+    let q = lean_calls::lean::meta::tactic::grind::arith::util::quote_if_arith_term;
+    let u = get_expr(m, c.u())?;
+    let v = get_expr(m, c.v())?;
+    let op = if matches!(c.kind(), CnstrKind::Lt) {
+        "<"
+    } else {
+        "≤"
+    };
+    if *c.k() != Int::from_i64(0) {
+        Ok(slean_core::m!(
+            q(u),
+            " ",
+            op,
+            " ",
+            q(v),
+            " + ",
+            c.k().to_string()
+        ))
+    } else {
+        Ok(slean_core::m!(q(u), " ", op, " ", q(v)))
+    }
+}
+
+/// `Cnstr.pp`'s C entry signature.
+pub fn entry_cnstr_pp(
+    m: &mut OrderM<'_>,
+    c: &Cnstr<Nat>,
+) -> Res<lean_types::lean::message::MessageData> {
+    cnstr_pp(m, c)
+}

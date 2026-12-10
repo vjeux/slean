@@ -13,6 +13,7 @@ use super::order_m::{
     weight_le, weight_lt,
 };
 use crate::handles::{Res, meta, sym, trace};
+use crate::order::order_m::{cnstr_pp, to_propagate_pp};
 use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
 use lean_calls::lean::meta::basic::infer_type;
 use lean_calls::lean::meta::dec_level::get_dec_level;
@@ -23,7 +24,6 @@ use lean_calls::lean::meta::tactic::grind::order::proof::{
     mk_propagate_eq_true_proof, mk_propagate_self_eq_false_proof, mk_propagate_self_eq_true_proof,
     mk_self_unsat_proof, mk_trans, mk_unsat_proof,
 };
-use lean_calls::lean::meta::tactic::grind::order::util::{cnstr_pp, to_propagate_pp};
 use lean_calls::lean::meta::tactic::grind::types::{
     already_internalized, close_goal, is_eq_false, is_eq_true, is_eqv, is_inconsistent,
     mk_eq_false_proof, mk_eq_true_proof, push_eq, push_eq_false, push_eq_true,
@@ -211,7 +211,7 @@ pub fn is_shorter(m: &mut OrderM<'_>, u: &Nat, v: &Nat, k: &Weight) -> Res<bool>
 /// `pushToPropagate p`.
 pub fn push_to_propagate(m: &mut OrderM<'_>, p: ToPropagate) -> Res<()> {
     let p2 = p.clone();
-    trace_order(m, CLS_PROPAGATE.get(), |m| to_propagate_pp(m, p2.clone()))?;
+    trace_order(m, CLS_PROPAGATE.get(), |m| to_propagate_pp(m, &p2))?;
     modify_struct_with(m, |s: Struct| {
         let l = List::cons(p, s.propagate().clone());
         s.with_propagate(l)

@@ -63,3 +63,6 @@ Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiringState = arith::com
 Lean.Meta.Grind.Goal.lastDecl? = intro::goal_last_decl_q
 Lean.Meta.Grind.getProofForDecl = theorems::get_proof_for_decl
 Lean.Meta.Grind.Arith.propagateNatBinOp = arith::propagate::entry_propagate_nat_bin_op
+Lean.Meta.Grind.Order.Cnstr.getWeight = order::order_m::entry_cnstr_get_weight
+Lean.Meta.Grind.Order.ToPropagate.pp = order::order_m::entry_to_propagate_pp
+Lean.Meta.Grind.Order.Cnstr.pp = order::order_m::entry_cnstr_pp
