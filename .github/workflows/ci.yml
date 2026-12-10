@@ -8,7 +8,16 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Line tables only: full debug info made the workspace's debug build outgrow the runner's disk
+    # (ld died with SIGBUS, a write to a full disk through its mapped output, on every push from
+    # ed52a871 to d187d4cb, Dec 10).
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
     steps:
+      # The runner's preinstalled SDKs this job never uses: about 25 GB of its disk.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -37,3 +46,6 @@ jobs:
       - run: cargo xtask unsafe-report --check
       # slean-rt with its C ABI defined (the allocator, bignum and string entry points).
       - run: cargo test -p slean-rt --features abi
+      # The disk left after the build and tests (the job outgrew the runner's disk on Dec 10).
+      - if: always()
+        run: df -h /
