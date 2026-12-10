@@ -239,3 +239,5 @@ _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvDecide =
 _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVNormalize = bv_decide::eval_bv_normalize
 _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush = bv_decide::eval_bv_push
 # pending (batch 4, written, not yet gated): _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck = bv_decide::eval_bv_check
+# pending (batch 4, written, not yet gated): _private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.rwTarget = rewrite::rw_target
+# pending (batch 4, written, not yet gated): _private.Lean.Elab.Tactic.Grind.Rewrite.0.Lean.Elab.Tactic.Grind.evalSymRw = rewrite::eval_sym_rw
