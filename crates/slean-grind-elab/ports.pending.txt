@@ -50,3 +50,5 @@ Lean.Elab.Tactic.evalCutsat = main_::eval_cutsat
 Lean.Elab.Tactic.evalSym = main_::eval_sym
 Lean.Elab.Tactic.evalGrindTraceCore = main_::eval_grind_trace_core
 Lean.Elab.Tactic.evalGrindTrace = main_::eval_grind_trace
+Lean.Elab.Tactic.elabResetGrindAttrs = main_::elab_reset_grind_attrs
+Lean.Elab.Tactic.elabGrindPattern = main_::elab_grind_pattern
