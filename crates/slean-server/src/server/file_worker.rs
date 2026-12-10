@@ -2261,13 +2261,7 @@ pub fn init_and_run_worker(
     let e =
         crate::server::utils::with_prefix(e, LString::new(&format!("[{}] ", item.uri().as_str())));
     let _ = lean_calls::init::system::io::set_stderr(e.clone());
-    let pr = match lean_calls::lean::server::file_worker::initialize_worker(
-        doc.clone(),
-        o.clone(),
-        e,
-        init_params.param().clone(),
-        opts,
-    ) {
+    let pr = match initialize_worker(doc.clone(), o.clone(), e, init_params.param().clone(), opts) {
         Ok(pr) => pr,
         Err(err) => {
             init_and_run_worker_write_error_diag(o, doc, err.clone())?;
