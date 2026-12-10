@@ -150,4 +150,37 @@ pub mod exports {
         crate::init_ports();
         super::eval_unfold(t, stx)
     }
+
+    pub fn unfold_local_decl(
+        t: &mut TacticM<'_>,
+        decl_name: Name,
+        fvar_id: FVarId,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::unfold_local_decl(t, &decl_name, &fvar_id)
+    }
+
+    pub fn unfold_target(t: &mut TacticM<'_>, decl_name: Name) -> TacticResult<()> {
+        crate::init_ports();
+        super::unfold_target(t, &decl_name)
+    }
+
+    pub fn zeta_delta_local_decl(
+        t: &mut TacticM<'_>,
+        decl_fvar_id: FVarId,
+        fvar_id: FVarId,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::zeta_delta_local_decl(t, &decl_fvar_id, &fvar_id)
+    }
+
+    pub fn zeta_delta_target(t: &mut TacticM<'_>, decl_fvar_id: FVarId) -> TacticResult<()> {
+        crate::init_ports();
+        super::zeta_delta_target(t, &decl_fvar_id)
+    }
+
+    pub fn eval_unfold_go(t: &mut TacticM<'_>, id: Syntax, loc: Location) -> TacticResult<()> {
+        crate::init_ports();
+        super::unfold_go(t, &id, &loc)
+    }
 }

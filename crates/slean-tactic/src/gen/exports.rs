@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8df74a3f6f760538
+//! ports.txt fingerprint: 7ae522501250e551
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -2116,6 +2116,123 @@ lean_obj::export! {
         boxed l_Lean_Elab_Tactic_mkTargetView___boxed;
         red_arg l_Lean_Elab_Tactic_mkTargetView___redArg(x0, x5 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Tactic_mkTargetView___redArg___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltLhses" = crate::elab::tactic::induction::helper_exports::get_alt_lhses {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltLhses(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltLhses___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getFirstAltLhs" = crate::elab::tactic::induction::helper_exports::get_first_alt_lhs {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getFirstAltLhs(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getFirstAltLhs___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltName?" = crate::elab::tactic::induction::helper_exports::get_alt_name_q {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltName_x3f(x0: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltName_x3f___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.isAltWildcard" = crate::elab::tactic::induction::helper_exports::is_alt_wildcard {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_isAltWildcard(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_isAltWildcard___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltNameStx" = crate::elab::tactic::induction::helper_exports::get_alt_name_stx {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltNameStx(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltNameStx___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.altHasExplicitModifier" = crate::elab::tactic::induction::helper_exports::alt_has_explicit_modifier {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_altHasExplicitModifier(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_altHasExplicitModifier___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltVars" = crate::elab::tactic::induction::helper_exports::get_alt_vars {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltVars(x0: &lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltVars___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.hasAltRHS" = crate::elab::tactic::induction::helper_exports::has_alt_rhs {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_hasAltRHS(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_hasAltRHS___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltRHS" = crate::elab::tactic::induction::helper_exports::get_alt_rhs {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltRHS(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltRHS___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltDArrow" = crate::elab::tactic::induction::helper_exports::get_alt_d_arrow {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltDArrow(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltDArrow___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.isHoleRHS" = crate::elab::tactic::induction::helper_exports::is_hole_rhs {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_isHoleRHS(x0: lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_isHoleRHS___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getAltsOfInductionAlts" = crate::elab::tactic::induction::helper_exports::get_alts_of_induction_alts {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltsOfInductionAlts(x0: &lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getAltsOfInductionAlts___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getOptPreTacOfOptInductionAlts" = crate::elab::tactic::induction::helper_exports::get_opt_pre_tac_of_opt_induction_alts {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getOptPreTacOfOptInductionAlts(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getOptPreTacOfOptInductionAlts___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.shouldExpandAlt" = crate::elab::tactic::induction::helper_exports::should_expand_alt {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_shouldExpandAlt(x0: &lean_types::init::prelude::Syntax) -> bool;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_shouldExpandAlt___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.expandAlt?" = crate::elab::tactic::induction::helper_exports::expand_alt_q {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_expandAlt_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Syntax>>;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.expandInductionAlts?" = crate::elab::tactic::induction::helper_exports::expand_induction_alts_q {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_expandInductionAlts_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax>;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.inductionAltsPos" = crate::elab::tactic::induction::helper_exports::induction_alts_pos {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_inductionAltsPos(x0: lean_types::init::prelude::Syntax) -> lean_obj::Nat;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.checkAltsOfOptInductionAlts" = crate::elab::tactic::induction::helper_exports::check_alts_of_opt_induction_alts {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_checkAltsOfOptInductionAlts(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_checkAltsOfOptInductionAlts___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.shouldGeneralizeTarget" = crate::elab::tactic::induction::helper_exports::should_generalize_target {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_shouldGeneralizeTarget(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_shouldGeneralizeTarget___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_shouldGeneralizeTarget___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_shouldGeneralizeTarget___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getNumExplicitFields" = crate::elab::tactic::induction::helper_exports::get_num_explicit_fields {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getNumExplicitFields(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Nat via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getNumExplicitFields___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.mkInitialTacticInfoForInduction" = crate::elab::tactic::induction::helper_exports::mk_initial_tactic_info_for_induction {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_mkInitialTacticInfoForInduction(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_mkInitialTacticInfoForInduction___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.checkForInductionWithNoAlts" = crate::elab::tactic::induction::helper_exports::check_for_induction_with_no_alts {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_checkForInductionWithNoAlts(x0: lean_obj::LString, x1: &lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_checkForInductionWithNoAlts___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getElimNameInfo.throwMissingEliminator" = crate::elab::tactic::induction::helper_exports::throw_missing_eliminator {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwMissingEliminator(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwMissingEliminator___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwMissingEliminator___redArg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwMissingEliminator___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getElimNameInfo.throwUnsupportedInductionType" = crate::elab::tactic::induction::helper_exports::throw_unsupported_induction_type {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwUnsupportedInductionType(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwUnsupportedInductionType___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwUnsupportedInductionType___redArg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_getElimNameInfo_throwUnsupportedInductionType___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars" = crate::elab::tactic::induction::helper_exports::generalize_vars {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Syntax, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields" = crate::elab::tactic::induction::helper_exports::get_alt_num_fields {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getAltNumFields(x0: &lean_types::lean::meta::tactic::elim_info::ElimInfo, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Nat via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getAltNumFields___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo" = crate::elab::tactic::induction::helper_exports::save_alt_vars_info {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo(x0: lean_types::lean::expr::MVarId, x1: &lean_types::init::prelude::Syntax, x2: lean_obj::LArray<lean_types::lean::expr::FVarId>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.withAltsOfOptInductionAlts" = crate::elab::tactic::induction::helper_exports::with_alts_of_opt_induction_alts {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts(x0: _ O, x1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.withAltsOfOptInductionAlts._redArg._lam_0" = crate::elab::tactic::induction::helper_exports::with_alts_of_opt_induction_alts_split {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3224,22 +3341,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Unfold, runtime_initialize_Lean_Elab_Tactic_Location] meta [];
     forward [
-        l_Lean_Elab_Tactic_unfoldLocalDecl(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldLocalDecl def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_unfoldLocalDecl___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldLocalDecl (boxed)
-        l_Lean_Elab_Tactic_unfoldLocalDecl___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldLocalDecl._redArg def (TObject, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_unfoldLocalDecl___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldLocalDecl._redArg (boxed)
-        l_Lean_Elab_Tactic_unfoldTarget(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldTarget def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_unfoldTarget___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldTarget (boxed)
-        l_Lean_Elab_Tactic_unfoldTarget___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldTarget._redArg def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_unfoldTarget___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.unfoldTarget._redArg (boxed)
-        l_Lean_Elab_Tactic_zetaDeltaLocalDecl(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaLocalDecl def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_zetaDeltaLocalDecl___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaLocalDecl (boxed)
-        l_Lean_Elab_Tactic_zetaDeltaLocalDecl___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaLocalDecl._redArg def (TObject, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_zetaDeltaLocalDecl___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaLocalDecl._redArg (boxed)
-        l_Lean_Elab_Tactic_zetaDeltaTarget(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaTarget def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_zetaDeltaTarget___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaTarget (boxed)
-        l_Lean_Elab_Tactic_zetaDeltaTarget___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaTarget._redArg def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_zetaDeltaTarget___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.zetaDeltaTarget._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -3247,6 +3348,30 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.evalUnfold" = crate::elab::tactic::unfold::exports::eval_unfold {
         fn l_Lean_Elab_Tactic_evalUnfold(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_evalUnfold___boxed;
+    }
+    port "Lean.Elab.Tactic.unfoldLocalDecl" = crate::elab::tactic::unfold::exports::unfold_local_decl {
+        fn l_Lean_Elab_Tactic_unfoldLocalDecl(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_unfoldLocalDecl___boxed;
+        red_arg l_Lean_Elab_Tactic_unfoldLocalDecl___redArg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_unfoldLocalDecl___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.unfoldTarget" = crate::elab::tactic::unfold::exports::unfold_target {
+        fn l_Lean_Elab_Tactic_unfoldTarget(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_unfoldTarget___boxed;
+        red_arg l_Lean_Elab_Tactic_unfoldTarget___redArg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Tactic_unfoldTarget___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.zetaDeltaLocalDecl" = crate::elab::tactic::unfold::exports::zeta_delta_local_decl {
+        fn l_Lean_Elab_Tactic_zetaDeltaLocalDecl(x0: lean_types::lean::expr::FVarId, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_zetaDeltaLocalDecl___boxed;
+        red_arg l_Lean_Elab_Tactic_zetaDeltaLocalDecl___redArg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_zetaDeltaLocalDecl___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.zetaDeltaTarget" = crate::elab::tactic::unfold::exports::zeta_delta_target {
+        fn l_Lean_Elab_Tactic_zetaDeltaTarget(x0: lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_zetaDeltaTarget___boxed;
+        red_arg l_Lean_Elab_Tactic_zetaDeltaTarget___redArg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Tactic_zetaDeltaTarget___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Unfold.0.Lean.Elab.Tactic.evalUnfold.go" = crate::elab::tactic::unfold::exports::eval_unfold_go {
+        fn l___private_Lean_Elab_Tactic_Unfold_0__Lean_Elab_Tactic_evalUnfold_go(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::elab::tactic::location::Location, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Unfold_0__Lean_Elab_Tactic_evalUnfold_go___boxed;
     }
 }
 
@@ -4133,8 +4258,6 @@ lean_obj::export! {
         l_Lean_Meta_InjectionsResult_solved_elim___redArg(O, O) -> O; // Lean.Meta.InjectionsResult.solved.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Meta_InjectionsResult_subgoal_elim(O, O, O, O) -> O; // Lean.Meta.InjectionsResult.subgoal.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Meta_InjectionsResult_subgoal_elim___redArg(O, O) -> O; // Lean.Meta.InjectionsResult.subgoal.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_injections(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.injections def (TObject, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_injections___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.injections (boxed)
     ];
     aliases [];
     globals [];
@@ -4154,6 +4277,18 @@ lean_obj::export! {
     port "Lean.Meta.injection" = crate::meta::tactic::injection::exports::injection {
         fn l_Lean_Meta_injection(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::List<lean_types::init::prelude::Name>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::tactic::injection::InjectionResult via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_injection___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Injection.0.Lean.Meta.injectionIntro.go" = crate::meta::tactic::injection::exports::injection_intro_go {
+        fn l___private_Lean_Meta_Tactic_Injection_0__Lean_Meta_injectionIntro_go(x0: bool, x1: lean_obj::Nat, x2: lean_types::lean::expr::MVarId, x3: lean_obj::LArray<lean_types::lean::expr::FVarId>, x4: lean_types::List<lean_types::init::prelude::Name>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::injection::InjectionResult via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Injection_0__Lean_Meta_injectionIntro_go___boxed;
+    }
+    port "Lean.Meta.injections" = crate::meta::tactic::injection::exports::injections {
+        fn l_Lean_Meta_injections(x0: lean_types::lean::expr::MVarId, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_obj::Nat, x3: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::injection::InjectionsResult via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_injections___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Injection.0.Lean.Meta.injections.go" = crate::meta::tactic::injection::exports::injections_go {
+        fn l___private_Lean_Meta_Tactic_Injection_0__Lean_Meta_injections_go(x0: lean_obj::Nat, x1: lean_types::List<lean_types::lean::expr::FVarId>, x2: lean_types::lean::expr::MVarId, x3: lean_types::List<lean_types::init::prelude::Name>, x4: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::injection::InjectionsResult via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Injection_0__Lean_Meta_injections_go___boxed;
     }
 }
 
@@ -5100,8 +5235,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_WHNF] meta [];
     forward [
-        l_Lean_Meta_unfold(O, O, O, O, O, O) -> O; // Lean.Meta.unfold def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_unfold___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.unfold (boxed)
     ];
     aliases [];
     globals [];
@@ -5121,6 +5254,19 @@ lean_obj::export! {
     port "Lean.Meta.zetaDeltaLocalDecl" = crate::meta::tactic::unfold::exports::zeta_delta_local_decl {
         fn l_Lean_Meta_zetaDeltaLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::expr::FVarId, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_zetaDeltaLocalDecl___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.getSimpUnfoldContext" = crate::meta::tactic::unfold::exports::get_simp_unfold_context {
+        fn l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_getSimpUnfoldContext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_getSimpUnfoldContext___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_getSimpUnfoldContext___redArg(x0 borrowed, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_getSimpUnfoldContext___redArg___boxed;
+    }
+    port "Lean.Meta.unfold" = crate::meta::tactic::unfold::exports::unfold {
+        fn l_Lean_Meta_unfold(x0: lean_types::lean::expr::Expr, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_unfold___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.unfold.pre" = crate::meta::tactic::unfold::exports::unfold_pre {
+        fn l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_unfold_pre(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_unfold_pre___boxed;
     }
 }
 

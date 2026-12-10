@@ -1,8 +1,6 @@
 //! `Lean.Meta.Tactic.Injection` (`Lean/Meta/Tactic/Injection.lean`): `injection` on an equation
 //! of constructor applications (`injectionCore`, `injectionIntro`, `injection`) and
-//! `getCtorNumPropFields`.
-//!
-//! Not ported yet (the compiled original runs): `injections`, which threads an `FVarIdSet`.
+//! `getCtorNumPropFields`, and `injections`.
 
 use crate::calls;
 use crate::meta::tactic::subst::heq_to_eq;
@@ -32,6 +30,7 @@ use slean_meta::basic::{MetaOps, TransparencyMode};
 use slean_meta::imports::MetaResult;
 
 static NAME_INJECTION: LeanStatic<Name> = LeanStatic::new();
+static NAME_INJECTIONS: LeanStatic<Name> = LeanStatic::new();
 static TRACE_INJECTION: LeanStatic<Name> = LeanStatic::new();
 static MSG_EQ_EXPECTED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_ILL_FORMED: LeanStatic<MessageData> = LeanStatic::new();
@@ -40,6 +39,7 @@ static MSG_CTOR_EXPECTED: LeanStatic<MessageData> = LeanStatic::new();
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_INJECTION.set(names::simple("injection"));
+    NAME_INJECTIONS.set(names::simple("injections"));
     TRACE_INJECTION.set(
         ["Meta", "Tactic", "injection"]
             .iter()
@@ -226,10 +226,29 @@ pub fn injection_intro(
             MessageData::of_goal(mvar_id.clone())
         )
     })?;
-    let mut g = mvar_id.clone();
-    let mut fvar_ids = Vec::new();
-    let mut names = new_names;
-    for _ in 0..num_eqs {
+    injection_intro_go(
+        m,
+        try_to_clear,
+        num_eqs,
+        mvar_id.clone(),
+        Vec::new(),
+        new_names,
+    )
+}
+
+/// `injectionIntro.go n mvarId fvarIds remainingNames`: `n` more equations introduced.
+pub fn injection_intro_go(
+    m: &mut MetaM<'_>,
+    try_to_clear: bool,
+    n: usize,
+    mvar_id: MVarId,
+    fvar_ids: Vec<FVarId>,
+    remaining_names: List<Name>,
+) -> MetaResult<InjectionResult> {
+    let mut g = mvar_id;
+    let mut fvar_ids = fvar_ids;
+    let mut names = remaining_names;
+    for _ in 0..n {
         let (fvar_id, g2) = match names.view() {
             ListView::Cons { head, tail } => {
                 let (n, rest) = (head.clone(), tail.clone());
@@ -271,6 +290,108 @@ pub fn injection(
     }
 }
 
+type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
+
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    use lean_types::lean::expr::FVarIdApi;
+    lean_containers::name::quick_cmp(a.name(), b.name())
+}
+
+/// `injections mvarId newNames maxDepth forbidden`: `injection` on every equation of
+/// constructor applications in the context, recursively on the new equations (up to
+/// `maxDepth`), skipping `forbidden` ones and raw literal equations.
+pub fn injections(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    new_names: List<Name>,
+    max_depth: usize,
+    forbidden: FVarIdSet,
+) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    m.with_mvar_context(mvar_id, |m| {
+        let fvar_ids: Vec<FVarId> = lean_calls::lean::local_context::get_f_var_ids(m.ctx().lctx())
+            .iter()
+            .cloned()
+            .collect();
+        injections_go(
+            m,
+            max_depth,
+            fvar_ids,
+            mvar_id.clone(),
+            new_names,
+            forbidden,
+        )
+    })
+}
+
+/// `injections.go depth fvarIds mvarId newNames forbidden`.
+pub fn injections_go(
+    m: &mut MetaM<'_>,
+    depth: usize,
+    fvar_ids: Vec<FVarId>,
+    mvar_id: MVarId,
+    new_names: List<Name>,
+    forbidden: FVarIdSet,
+) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::meta::tactic::injection::{
+        InjectionResultView, InjectionsResult, InjectionsResultApi,
+    };
+    let mut fvar_ids: std::collections::VecDeque<FVarId> = fvar_ids.into();
+    loop {
+        if depth == 0 {
+            let msg = m!("recursion depth exceeded");
+            return throw_tactic_ex(m, NAME_INJECTIONS.get(), &mvar_id, Some(&msg));
+        }
+        let Some(fvar_id) = fvar_ids.pop_front() else {
+            return Ok(InjectionsResult::subgoal(mvar_id, new_names, forbidden));
+        };
+        if forbidden.contains(fvar_cmp, &fvar_id) {
+            continue;
+        }
+        let ty = decl_type(&m.get_fvar_decl(&fvar_id)?);
+        let Some((_, lhs, rhs)) = slean_meta::match_util::match_eq_heq_q(m, &ty)? else {
+            continue;
+        };
+        let lhs = m.whnf(lhs)?;
+        let rhs = m.whnf(rhs)?;
+        if lean_calls::lean::expr::is_raw_nat_lit(&lhs)
+            && lean_calls::lean::expr::is_raw_nat_lit(&rhs)
+        {
+            continue;
+        }
+        // `try commitIfNoEx (injection …) catch _ => cont`.
+        let (g, names2) = (mvar_id.clone(), new_names.clone());
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| calls::commit_if_no_ex(m, |m| injection(m, &g, &fvar_id, names2)).map(Some),
+            |_, _| Ok(None),
+        )?;
+        let Some(r) = r else {
+            continue;
+        };
+        match r.view() {
+            InjectionResultView::Solved => return Ok(InjectionsResult::solved()),
+            InjectionResultView::Subgoal {
+                mvar_id: g2,
+                new_eqs,
+                remaining_names,
+            } => {
+                // `mvarId.withContext <| go d (newEqs.toList ++ fvarIds) mvarId remainingNames
+                // (forbidden.insert fvarId)`.
+                let mut next: Vec<FVarId> = new_eqs.iter().cloned().collect();
+                next.extend(fvar_ids.into_iter());
+                let forbidden2 = forbidden.insert(fvar_cmp, fvar_id.clone());
+                let (g2, names3) = (g2.clone(), remaining_names.clone());
+                return m.with_mvar_context(&g2.clone(), |m| {
+                    injections_go(m, depth - 1, next, g2, names3, forbidden2)
+                });
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
@@ -309,5 +430,57 @@ pub mod exports {
     ) -> MetaResult<InjectionResult> {
         crate::init_ports();
         super::injection(m, &mvar_id, &fvar_id, new_names)
+    }
+
+    pub fn injection_intro_go(
+        m: &mut MetaM<'_>,
+        try_to_clear: bool,
+        n: Nat,
+        mvar_id: MVarId,
+        fvar_ids: LArray<FVarId>,
+        remaining_names: List<Name>,
+    ) -> MetaResult<InjectionResult> {
+        crate::init_ports();
+        let n = n.to_small().unwrap_or(usize::MAX);
+        super::injection_intro_go(
+            m,
+            try_to_clear,
+            n,
+            mvar_id,
+            fvar_ids.iter().cloned().collect(),
+            remaining_names,
+        )
+    }
+
+    pub fn injections(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        new_names: List<Name>,
+        max_depth: Nat,
+        forbidden: super::FVarIdSet,
+    ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
+        crate::init_ports();
+        let d = max_depth.to_small().unwrap_or(usize::MAX);
+        super::injections(m, &mvar_id, new_names, d, forbidden)
+    }
+
+    pub fn injections_go(
+        m: &mut MetaM<'_>,
+        depth: Nat,
+        fvar_ids: List<FVarId>,
+        mvar_id: MVarId,
+        new_names: List<Name>,
+        forbidden: super::FVarIdSet,
+    ) -> MetaResult<lean_types::lean::meta::tactic::injection::InjectionsResult> {
+        crate::init_ports();
+        let d = depth.to_small().unwrap_or(usize::MAX);
+        super::injections_go(
+            m,
+            d,
+            fvar_ids.iter().cloned().collect(),
+            mvar_id,
+            new_names,
+            forbidden,
+        )
     }
 }

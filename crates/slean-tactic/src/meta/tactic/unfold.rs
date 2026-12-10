@@ -1,13 +1,10 @@
 //! `Lean.Meta.Tactic.Unfold` (`Lean/Meta/Tactic/Unfold.lean`): unfolding a definition or a `let`
 //! variable at the target or a hypothesis.
-//!
-//! Not ported yet (the compiled original runs): `unfold`, a `Simp.main` run with the unfolding
-//! equation as its `pre` method.
 
 use crate::calls;
 use crate::meta::tactic::replace::{replace_local_decl_def_eq, replace_target_def_eq};
 use crate::meta::tactic::util::{get_type, throw_error};
-use lean_obj::LArray;
+use lean_obj::{LArray, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::lean::meta::tactic::simp::types::ResultApi;
@@ -23,8 +20,7 @@ pub fn unfold_target(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> M
     m.with_mvar_context(mvar_id, |m| {
         let ty = get_type(m, mvar_id)?;
         let target = m.instantiate_mvars(ty);
-        let r =
-            lean_calls::lean::meta::tactic::unfold::unfold(m, target.clone(), decl_name.clone())?;
+        let r = unfold(m, target.clone(), decl_name)?;
         if calls::expr_eqv(r.expr(), &target) {
             let msg = m!(
                 "Tactic `unfold` failed to unfold `",
@@ -53,7 +49,7 @@ pub fn unfold_local_decl(
     m.with_mvar_context(mvar_id, |m| {
         let ty = m.get_fvar_decl(fvar_id)?.type_().clone();
         let ity = m.instantiate_mvars(ty.clone());
-        let r = lean_calls::lean::meta::tactic::unfold::unfold(m, ity, decl_name.clone())?;
+        let r = unfold(m, ity, decl_name)?;
         if calls::expr_eqv(r.expr(), &ty) {
             let msg = m!(
                 "Tactic `unfold` failed to unfold `",
@@ -137,8 +133,170 @@ pub fn zeta_delta_local_decl(
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `getSimpUnfoldContext`: `Simp.neutralConfig` with `letToHave`, no lemmas, the congruence
+/// theorems.
+pub fn get_simp_unfold_context(
+    m: &mut MetaM<'_>,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi;
+    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+        m.inner_mut(),
+    )?;
+    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+        .get()
+        .clone()
+        .with_let_to_have(true);
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::new(),
+        congr,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
+}
+
+/// `unfold.pre unfoldThm e`: one rewrite with the unfolding equation `unfoldThm` (reducible
+/// transparency), the result's matcher reduced when it reduces; `.continue` when it does not
+/// apply.
+pub fn unfold_pre(
+    sm: &mut lean_types::monad::MetaSimpM<'_>,
+    unfold_thm: &Name,
+    e: &Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        Origin, OriginApi, SimpTheorem, SimpTheoremApi,
+    };
+    use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, Step, StepApi};
+    use lean_types::lean::meta::whnf::ReduceMatcherResultView;
+    let rfl = lean_calls::lean::meta::tactic::simp::simp_theorems::is_rfl_theorem(
+        sm.inner_mut().inner_mut().inner_mut(),
+        unfold_thm.clone(),
+    )?;
+    let backward_rfl =
+        lean_calls::lean::meta::tactic::simp::simp_theorems::is_backward_rfl_theorem(
+            sm.inner_mut().inner_mut().inner_mut(),
+            unfold_thm.clone(),
+        )?;
+    let thm = SimpTheorem::mk(
+        LArray::new(),
+        LArray::new(),
+        lean_calls::lean::expr::mk_const(unfold_thm.clone(), lean_types::List::nil()),
+        lean_obj::Nat::small(1000),
+        true,
+        false,
+        Origin::decl(unfold_thm.clone(), true, false),
+        rfl,
+        backward_rfl,
+    );
+    let r = simp_with_reducible(sm, |sm| {
+        lean_calls::lean::meta::tactic::simp::rewrite::try_theorem_q(sm, e.clone(), thm)
+    })?;
+    let Some(r) = r.get().cloned() else {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    };
+    let meta = sm.inner_mut().inner_mut();
+    match lean_calls::lean::meta::whnf::reduce_matcher_q(meta, r.expr())?.view() {
+        ReduceMatcherResultView::Reduced { val } => Ok(Step::done(SimpResult::mk(
+            val.clone(),
+            r.proof_q().clone(),
+            r.cache(),
+        ))),
+        _ => Ok(Step::done(r)),
+    }
+}
+
+/// `withReducible x` seen from `Simp.SimpM`.
+fn simp_with_reducible<T>(
+    sm: &mut lean_types::monad::MetaSimpM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaSimpM<'_>) -> T,
+) -> T {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let reducible = slean_meta::basic::TRANSPARENCY_REDUCIBLE;
+    if sm.inner().inner().transparency() == reducible {
+        return f(sm);
+    }
+    let keyed = slean_meta::imports::config_with_key_set_transparency(
+        reducible as u8,
+        sm.inner().inner().ctx().keyed_config().clone(),
+    );
+    let ctx = slean_core::rt::core_m::copy_of(sm.inner().inner().ctx()).with_keyed_config(keyed);
+    let mut sm2 = sm.map_inner(|l| l.map_inner(|meta| meta.rebind(&ctx)));
+    f(&mut sm2)
+}
+
+mod unfold_imports {
+    lean_obj::import! {
+        /// `unfold.pre unfoldThm`, a `Simp.Methods.pre`.
+        pub pap fn pre_pap(unfold_thm: lean_types::init::prelude::Name) -> lean_obj::closure::Closure =
+            "l___private_Lean_Meta_Tactic_Unfold_0__Lean_Meta_unfold_pre___boxed" / 10;
+    }
+}
+
+/// `unfold e declName`: `e` with `declName` unfolded by its unfolding equation (a `Simp.main` run
+/// with it as `pre`), or delta-expanded when it has none.
+pub fn unfold(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    decl_name: &Name,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Result> {
+    use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
+    match lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, decl_name.clone(), false)?.get() {
+        Some(unfold_thm) => {
+            let ctx = get_simp_unfold_context(m)?;
+            let methods = calls::simp_methods(
+                Some(unfold_imports::pre_pap(unfold_thm.clone()).into_obj()),
+                None,
+            );
+            let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone();
+            let r = lean_calls::lean::meta::tactic::simp::main::main(m, e, ctx, stats, methods)?;
+            Ok(r.fst().clone())
+        }
+        None => {
+            let n = decl_name.clone();
+            let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+                let k = Name::from_obj(args[0].clone());
+                lean_obj::Obj::boxed(lean_calls::init::prelude::name_beq(&k, &n) as usize)
+            });
+            let e2 = lean_calls::lean::meta::tactic::delta::delta_expand(
+                m.inner_mut(),
+                e,
+                p.into_obj(),
+                false,
+            )?;
+            Ok(SimpResult::mk(e2, lean_types::Option::none(), true))
+        }
+    }
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn get_simp_unfold_context(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+        crate::init_ports();
+        super::get_simp_unfold_context(m)
+    }
+
+    pub fn unfold(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        decl_name: Name,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Result> {
+        crate::init_ports();
+        super::unfold(m, e, &decl_name)
+    }
+
+    pub fn unfold_pre(
+        sm: &mut lean_types::monad::MetaSimpM<'_>,
+        unfold_thm: Name,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        crate::init_ports();
+        super::unfold_pre(sm, &unfold_thm, &e)
+    }
 
     pub fn unfold_target(
         m: &mut MetaM<'_>,

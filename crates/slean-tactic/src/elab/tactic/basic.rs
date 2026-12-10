@@ -1456,18 +1456,42 @@ pub fn with_save_info_context<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
 ) -> TacticResult<R> {
+    with_save_info_context_in(t, |t| t.inner_mut().inner_mut(), x)
+}
+
+/// `withSaveInfoContext x` at `TermElabM`.
+pub fn with_save_info_context_term<R>(
+    t: &mut lean_types::monad::TermM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    with_save_info_context_in(t, |t| t.inner_mut(), x)
+}
+
+/// `withSaveInfoContext x` at a monad over `MetaM` (`meta_of` reaches its `MetaM` layer): `x` with
+/// fresh info trees, then each tree it made wrapped in the current command context and appended to
+/// the saved ones (also when `x` throws).
+pub fn with_save_info_context_in<'b, H, R>(
+    t: &mut H,
+    meta_of: impl for<'x> Fn(&'x mut H) -> &'x mut MetaM<'b>,
+    x: impl FnOnce(&mut H) -> TacticResult<R>,
+) -> TacticResult<R> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfo, CommandContextInfoApi, InfoStateApi, InfoTree, InfoTreeApi,
         PartialContextInfo, PartialContextInfoApi,
     };
     use lean_types::lean::meta::basic::StateApi as _;
-    if !core(t).with_state(|s| s.info_state().enabled()) {
+    if !meta_of(t)
+        .inner_mut()
+        .with_state(|s| s.info_state().enabled())
+    {
         return x(t);
     }
     // getResetInfoTrees
-    let trees_saved = core(t).with_state(|s| s.info_state().trees().clone());
-    core(t).state().update(|s| {
+    let trees_saved = meta_of(t)
+        .inner_mut()
+        .with_state(|s| s.info_state().trees().clone());
+    meta_of(t).inner_mut().state().update(|s| {
         let i = s
             .info_state()
             .clone()
@@ -1476,14 +1500,15 @@ pub fn with_save_info_context<R>(
     });
     let r = x(t);
     // The finalizer: `CommandContextInfo.save` (each tree's context; nothing changes between them).
-    let ctx = core(t).ctx().clone();
-    let (env, ngen, st) =
-        core(t).with_state(|s| (s.env().clone(), s.ngen().clone(), s.info_state().clone()));
+    let ctx = meta_of(t).inner_mut().ctx().clone();
+    let (env, ngen, st) = meta_of(t)
+        .inner_mut()
+        .with_state(|s| (s.env().clone(), s.ngen().clone(), s.info_state().clone()));
     let info = CommandContextInfo::mk(
         env,
         lean_types::Option::none(),
         ctx.to_cold().file_map().clone(),
-        meta(t).with_state(|s| s.mctx().clone()),
+        meta_of(t).with_state(|s| s.mctx().clone()),
         lean_calls::lean::core_m::checked_options(&ctx),
         ctx.to_cold().curr_namespace().clone(),
         ctx.to_cold().open_decls().clone(),
@@ -1498,7 +1523,7 @@ pub fn with_save_info_context<R>(
     });
     let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
     let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
-    core(t).state().update(|s| {
+    meta_of(t).inner_mut().state().update(|s| {
         let i = s.info_state().clone().with_trees(merged);
         s.with_info_state(i)
     });
