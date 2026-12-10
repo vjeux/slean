@@ -2,35 +2,51 @@
 // `Lean.Elab.DeclNameGen`: 16 imports.
 lean_obj::import! {
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore.visit`
+    #[slot]
     pub fn mk_base_name_core_visit(e0: lean_types::lean::expr::Expr, omit_top_forall1: bool, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameCore_visit";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.moduleToSuffix`
+    #[slot]
     pub fn module_to_suffix(a0: lean_types::init::prelude::Name) -> lean_obj::LString = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_moduleToSuffix";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.winnowExpr`
+    #[slot]
     pub fn winnow_expr(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_winnowExpr"(e0, m..4);
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseName`
+    #[slot]
     pub fn mk_base_name(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseName";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.getParentProjArg`
+    #[slot]
     pub fn get_parent_proj_arg(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_getParentProjArg"(e0, m..4);
     /// `Lean.Elab.Command.mkInstanceName`
+    #[slot]
     pub fn mk_instance_name(m: &mut lean_types::monad::CommandM<'_>, binders0: lean_obj::LArray<lean_types::init::prelude::Syntax>, r_type1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_mkInstanceName"(binders0, r_type1, m..2);
     /// `Lean.Elab.Command.NameGen.mkBaseNameWithSuffix`
+    #[slot]
     pub fn mk_base_name_with_suffix(m: &mut lean_types::monad::MetaM<'_>, pre0: lean_obj::LString, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_NameGen_mkBaseNameWithSuffix"(pre0, r_type1, m..4);
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameAux.visit`
+    #[slot]
     pub fn mk_base_name_aux_visit(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::List<lean_obj::LString>, lean_obj::LString>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameAux_visit";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.visitNamespace`
+    #[slot]
     pub fn visit_namespace(ns0: lean_types::init::prelude::Name, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_visitNamespace";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.winnowExpr.visit`
+    #[slot]
     pub fn winnow_expr_visit(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_winnowExpr_visit";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore`
+    #[slot]
     pub fn mk_base_name_core(e0: lean_types::lean::expr::Expr, omit_top_forall1: bool, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameCore";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore.visit'`
+    #[slot]
     pub fn visit_prime(e0: lean_types::lean::expr::Expr, omit_top_forall1: bool, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameCore_visit_x27";
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore.visit'.match_3.splitter`
+    #[slot]
     pub fn match_3_splitter<T0: lean_obj::Value>(e1: lean_types::lean::expr::Expr, h_12: lean_obj::Obj, h_23: lean_obj::Obj, h_34: lean_obj::Obj, h_45: lean_obj::Obj, h_56: lean_obj::Obj, h_67: lean_obj::Obj, h_78: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameCore_visit_x27_match__3_splitter"(_, e1, h_12, h_23, h_34, h_45, h_56, h_67, h_78);
     /// `Lean.Elab.Command.NameGen.mkBaseNameWithSuffix'`
+    #[slot]
     pub fn mk_base_name_with_suffix_prime(m: &mut lean_types::monad::TermM<'_>, pre0: lean_obj::LString, binders1: lean_obj::LArray<lean_types::init::prelude::Syntax>, r_type2: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_NameGen_mkBaseNameWithSuffix_x27"(pre0, binders1, r_type2, m..6);
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore.visit'.match_1.splitter`
+    #[slot]
     pub fn match_1_splitter<T0: lean_obj::Value>(x1: lean_types::init::prelude::Name, h_12: lean_obj::Obj, h_23: lean_obj::Obj) -> T0 = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameCore_visit_x27_match__1_splitter"(_, x1, h_12, h_23);
     /// `_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameAux`
+    #[slot]
     pub fn mk_base_name_aux(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::decl_name_gen::MkNameState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::LString, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_DeclNameGen_0__Lean_Elab_Command_NameGen_mkBaseNameAux";
 }

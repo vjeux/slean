@@ -2,19 +2,27 @@
 // `Lean.Elab.LetRec`: 8 imports.
 lean_obj::import! {
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.withAuxLocalDecls`
+    #[slot]
     pub fn with_aux_local_decls<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, views1: lean_obj::LArray<lean_types::lean::elab::let_rec::LetRecDeclView>, k2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_withAuxLocalDecls"(_, views1, k2, m..6);
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.elabLetRec._regBuiltin.Lean.Elab.Term.elabLetRec_1`
+    #[slot]
     pub fn elab_let_rec_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_elabLetRec___regBuiltin_Lean_Elab_Term_elabLetRec__1";
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.elabLetRecDeclValues`
+    #[slot]
     pub fn elab_let_rec_decl_values(m: &mut lean_types::monad::TermM<'_>, view0: lean_types::lean::elab::let_rec::LetRecView) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_elabLetRecDeclValues"(view0, m..6);
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.registerLetRecsToLift`
+    #[slot]
     pub fn register_let_recs_to_lift(m: &mut lean_types::monad::TermM<'_>, views0: lean_obj::LArray<lean_types::lean::elab::let_rec::LetRecDeclView>, fvars1: &lean_obj::LArray<lean_types::lean::expr::Expr>, values2: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_registerLetRecsToLift"(views0, fvars1, values2, m..6);
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.mkLetRecDeclView`
+    #[slot]
     pub fn mk_let_rec_decl_view(m: &mut lean_types::monad::TermM<'_>, let_rec0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::elab::let_rec::LetRecView, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_mkLetRecDeclView"(let_rec0, m..6);
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.withAuxLocalDecls.loop`
+    #[slot]
     pub fn r_loop<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, views1: lean_obj::LArray<lean_types::lean::elab::let_rec::LetRecDeclView>, k2: lean_obj::Obj, i3: lean_obj::Nat, fvars4: lean_obj::LArray<lean_types::lean::expr::Expr>) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_withAuxLocalDecls_loop"(_, views1, k2, i3, fvars4, m..6);
     /// `_private.Lean.Elab.LetRec.0.Lean.Elab.Term.elabLetRec._regBuiltin.Lean.Elab.Term.elabLetRec.declRange_3`
+    #[slot]
     pub fn decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_LetRec_0__Lean_Elab_Term_elabLetRec___regBuiltin_Lean_Elab_Term_elabLetRec_declRange__3";
     /// `Lean.Elab.Term.elabLetRec`
+    #[slot]
     pub fn elab_let_rec(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabLetRec"(a0, a1, m..6);
 }

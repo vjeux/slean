@@ -2,30 +2,43 @@
 // `Lean.Elab.Calc`: 13 imports.
 lean_obj::import! {
     /// `_private.Lean.Elab.Calc.0.Lean.Elab.Term.elabCalc._regBuiltin.Lean.Elab.Term.elabCalc_1`
+    #[slot]
     pub fn elab_calc_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Calc_0__Lean_Elab_Term_elabCalc___regBuiltin_Lean_Elab_Term_elabCalc__1";
     /// `_private.Lean.Elab.Calc.0.Lean.Elab.Term.getRelUniv`
+    #[slot]
     pub fn get_rel_univ(m: &mut lean_types::monad::MetaM<'_>, r0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::level::Level, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Calc_0__Lean_Elab_Term_getRelUniv"(r0, m..4);
     /// `_private.Lean.Elab.Calc.0.Lean.Elab.Term.elabCalc._regBuiltin.Lean.Elab.Term.elabCalc.declRange_5`
+    #[slot]
     pub fn decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Calc_0__Lean_Elab_Term_elabCalc___regBuiltin_Lean_Elab_Term_elabCalc_declRange__5";
     /// `Lean.Elab.Term.annotateFirstHoleWithType`
+    #[slot]
     pub fn annotate_first_hole_with_type(m: &mut lean_types::monad::TermM<'_>, t0: lean_types::init::prelude::TSyntax, r_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_annotateFirstHoleWithType"(t0, r_type1, m..6);
     /// `Lean.Elab.Term.mkCalcStepViews`
+    #[slot]
     pub fn mk_calc_step_views(m: &mut lean_types::monad::TermM<'_>, steps0: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::calc::CalcStepView>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_mkCalcStepViews"(steps0, m..6);
     /// `Lean.Elab.Term.elabCalcSteps`
+    #[slot]
     pub fn elab_calc_steps(m: &mut lean_types::monad::TermM<'_>, steps0: &lean_obj::LArray<lean_types::lean::elab::calc::CalcStepView>) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabCalcSteps"(steps0, m..6);
     /// `Lean.Elab.Term.elabCalc`
+    #[slot]
     pub fn elab_calc(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabCalc"(a0, a1, m..6);
     /// `_private.Lean.Elab.Calc.0.Lean.Elab.Term.annotateFirstHoleWithType.go`
+    #[slot]
     pub fn go(r_type0: lean_types::lean::expr::Expr, t1: lean_types::init::prelude::Syntax, a2: bool, a3: &lean_types::lean::elab::term::term_elab_m::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::elab::term::term_elab_m::TermState>, a5: &lean_types::lean::meta::basic::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a7: &lean_types::lean::core_m::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Calc_0__Lean_Elab_Term_annotateFirstHoleWithType_go";
     /// `Lean.Elab.Term.getCalcRelation?`
+    #[slot]
     pub fn get_calc_relation_q(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_getCalcRelation_x3f"(e0, m..4);
     /// `Lean.Elab.Term.mkCalcFirstStepView`
+    #[slot]
     pub fn mk_calc_first_step_view(m: &mut lean_types::monad::TermM<'_>, step00: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::lean::elab::calc::CalcStepView, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_mkCalcFirstStepView"(step00, m..6);
     /// `Lean.Elab.Term.throwCalcFailure`
+    #[slot]
     pub fn throw_calc_failure<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, steps1: &lean_obj::LArray<lean_types::lean::elab::calc::CalcStepView>, expected_type2: lean_types::lean::expr::Expr, result3: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_throwCalcFailure"(_, steps1, expected_type2, result3, m..4);
     /// `Lean.Elab.Term.mkCalcTrans`
+    #[slot]
     pub fn mk_calc_trans(m: &mut lean_types::monad::MetaM<'_>, result0: lean_types::lean::expr::Expr, result_type1: &lean_types::lean::expr::Expr, step2: lean_types::lean::expr::Expr, step_type3: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_mkCalcTrans"(result0, result_type1, step2, step_type3, m..4);
     /// `_private.Lean.Elab.Calc.0.Lean.Elab.Term.elabCalc._regBuiltin.Lean.Elab.Term.elabCalc.docString_3`
+    #[slot]
     pub fn doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Calc_0__Lean_Elab_Term_elabCalc___regBuiltin_Lean_Elab_Term_elabCalc_docString__3";
 }
 lean_obj::global! {
