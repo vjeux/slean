@@ -936,8 +936,6 @@ lean_obj::import! {
     fn package_clean(pkg: Obj) -> Result<Obj, IoError> = "l_Lake_Package_clean";
     /// `Lake.Shake.run` (IO UInt32)
     fn shake_run(args: Obj, src_path: Obj) -> Result<u32, IoError> = "l_Lake_Shake_run";
-    /// `Lake.Samply.run` (IO String)
-    fn samply_run(binary: LString, passthrough: Obj, output: Obj, port: Obj, raw_profile: bool, serve_ui: bool, env: Obj) -> Result<LString, IoError> = "l_Lake_Samply_run";
     /// `Lake.Check.runComparator` (IO UInt32)
     fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
     /// `Lake.Check.runCheck` (IO UInt32)
@@ -1776,16 +1774,15 @@ fn lake_samply_cmd(c: &mut Cli) -> R<()> {
     let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), cfg)?;
     let binary = FilePath::cast_ref(&exe_file).to_string().clone();
     let passthrough = LArray::from_vec(list_vec(field(&opts, lo::SUB_ARGS)));
-    let output = match opt(field(&opts, lo::OUTPUTS_FILE)) {
-        Some(f) => some(FilePath::cast_ref(f).to_string().clone().into_obj()),
-        None => none(),
-    };
-    let env = ws_augmented_env_vars(ws);
-    io(samply_run(
+    let output = lean_types::Option::from_option(
+        opt(field(&opts, lo::OUTPUTS_FILE)).map(|f| FilePath::cast_ref(f).to_string().clone()),
+    );
+    let env = LArray::from_obj(ws_augmented_env_vars(ws));
+    io(crate::cli::samply::run(
         binary,
-        passthrough.into_obj(),
+        passthrough,
         output,
-        Nat::from_u64(3756).into_obj(),
+        Nat::from_u64(3756),
         byte(&opts, lob::SAMPLY_RAW) != 0,
         byte(&opts, lob::SAMPLY_NO_SERVE) == 0,
         env,

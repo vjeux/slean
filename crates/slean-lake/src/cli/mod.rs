@@ -7,6 +7,7 @@ pub mod error;
 pub mod help;
 pub mod init;
 pub mod main;
+pub mod samply;
 pub mod serve;
 pub mod translate;
 pub mod translate_lean;

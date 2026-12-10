@@ -2221,3 +2221,13 @@ _private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO = dsl::meta::elab_run_io
 _private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion = dsl::ver_lit::eval_decode_version
 _private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion = dsl::ver_lit::elab_eval_version
 _private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit = dsl::ver_lit::expand_ver_lit
+# Lake.CLI.Samply (lake-config): `lake samply`.
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.requireCmd = cli::samply::require_cmd
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.shellQuote = cli::samply::shell_quote
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.extractToken = cli::samply::extract_token
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.waitForServer = cli::samply::wait_for_server
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.buildSymbolicationRequest = cli::samply::build_symbolication_request
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.applySymbols = cli::samply::apply_symbols
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.killSafe = cli::samply::kill_safe
+# pending (batch off until the landing gate): _private.Lake.CLI.Samply.0.Lake.Samply.splitOnDash = cli::samply::split_on_dash
+# pending (batch off until the landing gate): Lake.Samply.run = cli::samply::run
