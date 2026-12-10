@@ -3,3 +3,4 @@
 # pending: _private.LeanExport.Basic.0.Lean.ReducibilityHints.toJson = basic::reducibility_hints_to_json
 # pending: _private.LeanExport.Basic.0.Lean.QuotKind.toJson = basic::quot_kind_to_json
 # pending: _private.LeanExport.Basic.0.Lean.DefinitionSafety.toJson = basic::definition_safety_to_json
+# pending: _private.LeanExport.Basic.0.LeanExport.removeMData = basic::remove_m_data
