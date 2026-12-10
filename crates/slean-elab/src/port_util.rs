@@ -394,8 +394,8 @@ pub(crate) fn lambda_bounded_telescope_ctx(
 pub(crate) fn closure_fn(
     arity: usize,
     f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static,
-) -> Closure {
-    Closure::from_fn(arity, f)
+) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn(arity, f)
 }
 
 /// `Closure::from_monadic_fn` over a function whose captures are `Send + Sync`, as
@@ -403,6 +403,6 @@ pub(crate) fn closure_fn(
 pub(crate) fn closure_monadic_fn<M: lean_obj::closure::MonadFamily>(
     arity: usize,
     f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
-) -> Closure {
-    Closure::from_monadic_fn::<M>(arity, f)
+) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_monadic_fn::<M>(arity, f)
 }
