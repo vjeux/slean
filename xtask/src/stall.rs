@@ -6,11 +6,12 @@
 use crate::push::{auth_options, git_out, unix_now};
 use std::path::Path;
 
-pub const USAGE: &str = "  stall-check [--watch] [--minutes N]
+pub const USAGE: &str = "  stall-check [--watch] [--minutes N] [--landed-by HOLDER]
       Whether origin/main has stopped moving while pushes wait: unchanged for N minutes (default
       20) with the push lock held or queue refs present. Prints the state (main, its age, the
       lock holder and lease, queued pushes, the push-log's tail); exits 2 on a stall. --watch
-      checks every 2 minutes and exits (2) at the first stall.
+      checks every 2 minutes and exits (2) at the first stall; with --landed-by it also exits (0)
+      when a push by HOLDER lands (a new push-log entry naming it).
 ";
 
 /// The state a check reads.
@@ -109,6 +110,19 @@ fn report(s: &State, since: u64, now: u64, minutes: u64) -> (String, bool) {
         stalled,
     )
 }
+/// The first push-log line of `now` naming `holder` (`push-log: <holder> [<machine>] ...`) that
+/// `initial` lacks: a push by `holder` that landed since the watch began.
+fn landed_line(initial: &str, now: &str, holder: &str) -> Option<String> {
+    now.lines()
+        .find(|l| {
+            !initial.lines().any(|i| i == *l)
+                && l.split_once("push-log: ").is_some_and(|(_, rest)| {
+                    rest.strip_prefix(holder)
+                        .is_some_and(|r| r.starts_with(' '))
+                })
+        })
+        .map(str::to_string)
+}
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
@@ -119,6 +133,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .and_then(|m| m.parse().ok())
         .unwrap_or(20);
     let watch = args.iter().any(|a| a == "--watch");
+    let landed_by = args
+        .iter()
+        .position(|a| a == "--landed-by")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    let mut first_tail: Option<String> = None;
     let dir = crate::util::repo_root();
     let auth = auth_options();
     // When main last changed: its commit time at first (a landed commit is rebased just before
@@ -142,6 +162,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => s.main_secs,
         };
         seen = Some((s.main.clone(), since));
+        if let Some(h) = &landed_by {
+            let initial = first_tail.get_or_insert_with(|| s.log_tail.clone());
+            if let Some(line) = landed_line(initial, &s.log_tail, h) {
+                println!("LANDED: {line}");
+                return Ok(());
+            }
+        }
         let (text, stalled) = report(&s, since, now, minutes);
         if stalled || !watch {
             println!("{text}");
@@ -159,6 +186,18 @@ mod tests {
     use super::*;
 
     /// spec 004 FR13: a stall is main unchanged for the threshold while pushes wait; an idle
+    /// spec 004 FR13: --landed-by sees a new push-log entry of that holder, not an old one nor
+    /// another holder's.
+    #[test]
+    fn a_landing_of_the_named_holder_is_seen() {
+        let old = "05:22 push-log: elab-decl [f4f281cd] waited 4 s held 3 s 13462ed5d02b";
+        let new = "05:40 push-log: IR [1a2b3c4d] waited 9 s held 3 s abcdef012345\n05:22 push-log: elab-decl [f4f281cd] waited 4 s held 3 s 13462ed5d02b";
+        assert!(landed_line(old, old, "elab-decl").is_none());
+        assert!(landed_line(old, new, "IR").is_some_and(|l| l.contains("abcdef012345")));
+        assert!(landed_line(old, new, "I").is_none());
+        assert!(landed_line(old, new, "elab-decl").is_none());
+    }
+
     /// main with nothing waiting is not one.
     #[test]
     fn a_stall_needs_both_an_old_main_and_waiting_pushes() {
