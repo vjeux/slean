@@ -374,9 +374,6 @@ pub fn infer_proj_type(
     else {
         return Err(failed(m));
     };
-    if struct_val.is_rec() || *struct_val.num_indices() != Nat::small(0) {
-        return Err(failed(m));
-    }
     let ctors: Vec<Name> = struct_val.ctors().iter().cloned().collect();
     let [ctor] = ctors.as_slice() else {
         return Err(failed(m));
