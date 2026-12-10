@@ -2186,3 +2186,4 @@ Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimize
 # pending (runtime, reached batch 7): _private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported = vocab::local_context::mk_local_decl_exported
 # pending (runtime, reached batch 7): Lean.LocalContext.modifyLocalDecls = vocab::local_context::modify_local_decls_entry
 # pending (runtime, reached batch 7): Lean.Expr.FoldConstsImpl.fold = util::fold_consts::fold_impl
+# pending (runtime, reached batch 7): _private.Lean.Util.Trace.0.Lean.checkTraceOption.go = util::trace::check_trace_option_go

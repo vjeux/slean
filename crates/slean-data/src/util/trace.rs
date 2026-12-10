@@ -32,7 +32,13 @@ pub fn check_trace_option(inherited: &HashSet<Name>, opts: &Options, cls: Name) 
     if !opts.has_trace() {
         return false;
     }
-    let mut opt = trace_name(&cls);
+    check_trace_option_go(inherited, opts, &trace_name(&cls))
+}
+
+/// `checkTraceOption.go opt`: `opts.get? opt`, else for `.str parent _` whether it is inherited and
+/// its parent is enabled, else false.
+pub fn check_trace_option_go(inherited: &HashSet<Name>, opts: &Options, opt: &Name) -> bool {
+    let mut opt = opt.clone();
     loop {
         if let Some(enabled) = get_bool_q(opts, &opt) {
             return enabled;
