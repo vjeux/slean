@@ -1221,3 +1221,52 @@ pub fn elab_decl_name(
     );
     tem::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
 }
+
+/// `Lean.isNoncomputable env declName` at its default `asyncMode`
+/// (`noncomputableExt.toEnvExtension.asyncMode`).
+pub fn is_noncomputable_decl(env: lean_types::lean::environment::LeanEnvironment, decl_name: Name) -> bool {
+    let ext = lean_calls::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT.get();
+    let env_ext = ext.ctor().expect("noncomputableExt is a structure").field(0).clone();
+    let mode = env_ext.ctor().expect("EnvExtension is a structure").field(2).clone();
+    let mode = lean_types::lean::environment::AsyncMode::from_obj(mode);
+    lean_calls::lean::compiler::noncomputable_attr::is_noncomputable(env, decl_name, &mode)
+}
+
+/// `elabPrivateDecl`: `private_decl% e`: while exporting, `e` elaborated into a private auxiliary
+/// definition (inlined, compiled) and referenced; otherwise `e` itself.
+pub fn elab_private_decl(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> core::result::Result<Expr, Exception> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &name_of(&["Lean", "Parser", "Term", "privateDecl"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    if !env.is_exporting() {
+        return tem::elab_term(m, e, expected_type_q, true, true);
+    }
+    let name = lean_calls::lean::elab::builtin_term::mk_aux_decl_name_at_elab_private_decl(m, name_of(&["_private"]))?;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+        (|| -> core::result::Result<Expr, Exception> {
+            let v = lean_calls::lean::elab::synthetic_m_vars::elab_term_and_synthesize(m, e.clone(), expected_type_q.clone())?;
+            let v = lean_calls::lean::meta::closure::mk_aux_definition_for(m.inner_mut(), name.clone(), v, false, false, true)?;
+            // `InlineAttributeKind.inline` = 0.
+            lean_calls::lean::meta::basic::set_inline_attribute(m.inner_mut(), name.clone(), 0)?;
+            let decl_name_q = m.ctx().decl_name_q().clone();
+            let env = m.inner().inner().with_state(|s| s.env().clone());
+            if decl_name_q.get().is_some_and(|d| lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())) {
+                let n = name.clone();
+                m.inner_mut().inner_mut().modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
+            }
+            let env = m.inner().inner().with_state(|s| s.env().clone());
+            let log = !m.ctx().is_noncomputable_section() && !decl_name_q.get().is_some_and(|d| is_noncomputable_decl(env.clone(), d.clone()));
+            lean_calls::lean::core_m::compile_decls(m.inner_mut().inner_mut(), lean_obj::LArray::from_vec(vec![name.clone()]), log)?;
+            Ok(v)
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(m, k.into_obj(), true)?;
+    Ok(Expr::from_obj(r))
+}

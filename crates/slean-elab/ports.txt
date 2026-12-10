@@ -989,3 +989,4 @@ Lean.Elab.Term.mkCoe = term::term_elab_m::mk_coe
 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.applyAttributesCore = term::term_elab_m::apply_attributes_core
 Lean.Elab.Term.elabDeclName = builtin_term::elab_decl_name
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.isReady = struct_inst::pending_field_is_ready
+Lean.Elab.Term.elabPrivateDecl = builtin_term::elab_private_decl
