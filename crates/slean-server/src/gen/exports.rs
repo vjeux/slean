@@ -1952,6 +1952,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     global l___private_Lean_Server_ProtocolOverview_0__Lean_Server_Overview_protocolOverview = crate::server::protocol_overview::protocol_overview;
 }
 
@@ -2611,6 +2612,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_initFn_00___x40_Lean_Server_Rpc_Deriving_198155338____hygCtx___hyg_2_] meta [constant l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_matchAltTerm "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm"];
     port "Lean.Server.RpcEncodable.isOptField" = crate::server::rpc::deriving::is_opt_field {
         fn l_Lean_Server_RpcEncodable_isOptField(x0: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Server_RpcEncodable_isOptField___boxed;

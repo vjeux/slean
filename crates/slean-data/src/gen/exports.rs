@@ -2347,6 +2347,7 @@ lean_obj::export! {
     aliases [l_Lean_Lsp_instBEqPosition, l_Lean_Lsp_instBEqRange, l_Lean_Lsp_instFromJsonPosition, l_Lean_Lsp_instFromJsonRange, l_Lean_Lsp_instHashablePosition, l_Lean_Lsp_instHashableRange, l_Lean_Lsp_instInhabitedPosition, l_Lean_Lsp_instInhabitedPosition_default, l_Lean_Lsp_instInhabitedRange, l_Lean_Lsp_instInhabitedRange_default, l_Lean_Lsp_instOrdPosition, l_Lean_Lsp_instOrdRange, l_Lean_Lsp_instReprPosition, l_Lean_Lsp_instReprRange, l_Lean_Lsp_instToJsonPosition, l_Lean_Lsp_instToJsonRange];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_instLTPosition "Lean.Lsp.instLTPosition", constant l_Lean_Lsp_instLEPosition "Lean.Lsp.instLEPosition", constant l_Lean_Lsp_instLTRange "Lean.Lsp.instLTRange", constant l_Lean_Lsp_instLERange "Lean.Lsp.instLERange"] meta [];
     port "Lean.Lsp.instToStringPosition._lam_0" = crate::data::lsp::to_string_position {
         fn l_Lean_Lsp_instToStringPosition___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
