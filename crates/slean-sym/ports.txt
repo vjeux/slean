@@ -824,3 +824,10 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.DSimp.getSymDSimpVariant? = d_simp::variant::get_sym_d_simp_variant_q
 # Batch T (kernel-perf): Sym.Simp.DiscrTree's initCapacity.
 # pending: _private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity = simp::discr_tree::init_capacity
+# Batch T (kernel-perf): Sym.Simp.Theorems's insert, theorem names and extension reads.
+# pending: Lean.Meta.Sym.Simp.Theorems.insert = simp::theorems::theorems_insert
+# pending: _private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn = simp::theorems::entry_is_unfold_eqn
+# pending: Lean.Meta.Sym.Simp.getSimpTheoremNames = simp::theorems::entry_get_simp_theorem_names
+# pending: Lean.Meta.Sym.Simp.mkTheoremsFromDecl = simp::theorems::entry_mk_theorems_from_decl
+# pending: Lean.Meta.Sym.Simp.SymSimpExtension.getTheorems = simp::theorems::sym_simp_extension_get_theorems
+# pending: Lean.Meta.Sym.Simp.getSymSimpExtension? = simp::theorems::entry_get_sym_simp_extension_q

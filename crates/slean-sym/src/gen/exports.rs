@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f7f45b55f9646c9f
+//! ports.txt fingerprint: 771157c0dacf31ba
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6040,6 +6040,30 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0___boxed;
     }
     global l_Lean_Meta_Sym_Simp_instBEqTheorem = crate::simp::theorems::inst_beq_theorem;
+    port "Lean.Meta.Sym.Simp.Theorems.insert" = crate::simp::theorems::theorems_insert {
+        fn l_Lean_Meta_Sym_Simp_Theorems_insert(x0: lean_types::lean::meta::sym::simp::theorems::Theorems, x1: lean_types::lean::meta::sym::simp::theorems::Theorem) -> lean_types::lean::meta::sym::simp::theorems::Theorems;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn" = crate::simp::theorems::entry_is_unfold_eqn {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_isUnfoldEqn(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_isUnfoldEqn___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.getSimpTheoremNames" = crate::simp::theorems::entry_get_simp_theorem_names {
+        fn l_Lean_Meta_Sym_Simp_getSimpTheoremNames(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_getSimpTheoremNames___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.mkTheoremsFromDecl" = crate::simp::theorems::entry_mk_theorems_from_decl {
+        fn l_Lean_Meta_Sym_Simp_mkTheoremsFromDecl(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_mkTheoremsFromDecl___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.SymSimpExtension.getTheorems" = crate::simp::theorems::sym_simp_extension_get_theorems {
+        fn l_Lean_Meta_Sym_Simp_SymSimpExtension_getTheorems(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::meta::sym::simp::theorems::Theorems via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_SymSimpExtension_getTheorems___boxed;
+        red_arg l_Lean_Meta_Sym_Simp_SymSimpExtension_getTheorems___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Sym_Simp_SymSimpExtension_getTheorems___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.getSymSimpExtension?" = crate::simp::theorems::entry_get_sym_simp_extension_q {
+        fn l_Lean_Meta_Sym_Simp_getSymSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_getSymSimpExtension_x3f___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -3,8 +3,7 @@
 //! and terms (`mkTheoremFromDecl`, `mkTheoremFromExpr`: the equation, its pattern, whether it
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.
 //!
-//! `Theorems.insert` (it takes the `BEq Theorem` instance object), `getSimpTheoremNames`,
-//! `mkTheoremsFromDecl` and the environment extension stay Lean's. Safe code over lean-types
+//! The extension's registration stays Lean's. Safe code over lean-types
 //! handles, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -394,4 +393,254 @@ lean_obj::import! {
 /// `instBEqTheorem`.
 pub fn inst_beq_theorem() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_theorem_pap())
+}
+
+// ----- `Theorems.insert`, `getSimpTheoremNames`, `mkTheoremsFromDecl` and the extension's reads.
+
+/// `thms.insert thm`: `thm` in the fallback tree when it is a fallback theorem, in the main one
+/// otherwise (`insertPattern` with the `BEq Theorem` instance).
+pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
+    use lean_types::lean::meta::sym::simp::theorems::{TheoremApi, TheoremsApi};
+    let inst = lean_types::init::prelude::BEq::from_obj(inst_beq_theorem());
+    let p = thm.pattern().clone();
+    let fallback = thm.fallback();
+    let tree = if fallback {
+        thms.fallback()
+    } else {
+        thms.thms()
+    };
+    let d = crate::simp::discr_tree::insert_pattern(inst, erase(tree), p, thm.into_obj());
+    let d = DiscrTree::from_obj(d.into_obj());
+    if fallback {
+        thms.with_fallback(d)
+    } else {
+        thms.with_thms(d)
+    }
+}
+
+/// `getConstInfo declName` in `MetaM`.
+fn get_const_info(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> Res<lean_types::lean::declaration::ConstantInfo> {
+    let env = m.inner().env();
+    match slean_meta::imports::environment_find_q(&env, decl_name) {
+        Some(info) => Ok(info),
+        None => slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
+    }
+}
+
+/// `isUnfoldEqn declName eqn` (private): whether the equational theorem `eqn` has the form
+/// `∀ xs, f xs = body` (`f` the constant `declName`).
+fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
+    let info = get_const_info(m, eqn)?;
+    let ty = lean_calls::lean::declaration::to_constant_val(&info)
+        .r#type()
+        .clone();
+    m.forall_telescope(ty, false, |_m, xs, ty| {
+        // `type.eq?`
+        let (eq, args) = spine(&ty);
+        let Some([_, lhs, _]) = app_of(&eq, &args, EQ.get(), 3) else {
+            return Ok(false);
+        };
+        let (f, lhs_args) = spine(lhs);
+        // `lhs.getAppArgs == xs`
+        let same_args = lhs_args.len() == xs.len()
+            && lhs_args
+                .iter()
+                .zip(xs)
+                .all(|(a, x)| lean_calls::lean::expr::eqv(a, x));
+        Ok(lean_calls::lean::expr::is_const_of(&f, decl_name) && same_args)
+    })
+}
+
+lean_obj::import! {
+    /// `logWarning msg` in `MetaM`, as compiled `getSimpTheoremNames` specializes it.
+    fn log_warning_meta(
+        m: &mut MetaM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<Obj, Exception> =
+        "l_Lean_logWarning___at___00Lean_Meta_Sym_Simp_getSimpTheoremNames_spec__1"(msg, m..4);
+    /// `recordExtraModUseFromDecl declName isMeta` in `CoreM`, as compiled
+    /// `getSymSimpExtension?` specializes it.
+    fn record_extra_mod_use_from_decl_core(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl: Name,
+        is_meta: bool,
+    ) -> Result<Obj, Exception> =
+        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Meta_Sym_Simp_getSymSimpExtension_x3f_spec__1"(decl, is_meta, m..2);
+}
+
+/// "cannot use `declName` as a simp theorem, {why}".
+fn cannot_use(decl_name: &Name, why: &str) -> slean_core::rt::message::MessageData {
+    slean_core::m!(
+        "cannot use `",
+        slean_core::rt::message::MessageData::from_obj(
+            lean_calls::lean::message::of_const_name(decl_name.clone(), false).into_obj()
+        ),
+        "` as a simp theorem, ",
+        why
+    )
+}
+
+/// `getSimpTheoremNames declName`: the theorems `declName` contributes as a `Sym.simp` theorem.
+/// A proposition contributes itself; a definition its equational theorems and, unless it is
+/// recursive or its one equation already unfolds it, its unfolding theorem.
+pub fn get_simp_theorem_names(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
+    use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
+    use lean_types::lean::meta::sym::simp::theorems::{DeclTheoremNames, DeclTheoremNamesApi};
+    let names = |thms: Vec<Name>, unfold: Option<Name>| {
+        DeclTheoremNames::mk(
+            LArray::from_vec(thms),
+            lean_types::Option::from_option(unfold),
+        )
+    };
+    // `getAsyncConstInfo declName`
+    let env = m.inner().env();
+    let info =
+        match lean_calls::lean::environment::find_async_q(env, decl_name.clone(), false).get() {
+            Some(info) => info.clone(),
+            None => return slean_meta::imports::throw_unknown_constant(m, decl_name.clone()),
+        };
+    let ty = info.sig().get().r#type().clone();
+    if lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
+        return Ok(names(vec![decl_name.clone()], None));
+    }
+    if info.kind() != ConstantKind::Defn {
+        let msg = cannot_use(
+            decl_name,
+            "it is not a proposition nor a definition with equational theorems",
+        );
+        return slean_meta::imports::throw_error_meta(m, msg);
+    }
+    if crate::alpha_share_common_safe::is_unfold_reducible_candidate(
+        m.inner().env(),
+        decl_name.clone(),
+    ) {
+        // The `Sym` preprocessing has already unfolded every application of `declName`.
+        let msg = slean_core::m!(
+            "`",
+            slean_core::rt::message::MessageData::from_obj(
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false).into_obj()
+            ),
+            "` is a reducible definition, `Sym.simp` unfolds it during preprocessing"
+        );
+        log_warning_meta(
+            m,
+            lean_types::lean::message::MessageData::from_obj(msg.into_obj()),
+        )?;
+        return Ok(names(Vec::new(), None));
+    }
+    if lean_calls::lean::meta::tactic::simp::simp_theorems::ignore_equations(
+        m.inner_mut(),
+        decl_name.clone(),
+    )? {
+        let msg = cannot_use(
+            decl_name,
+            "it is a projection, and `Sym.simp` does not support unfolding projections",
+        );
+        return slean_meta::imports::throw_error_meta(m, msg);
+    }
+    let Some(eqns) = slean_meta::eqns::get_eqns_for_q(m, decl_name)? else {
+        let msg = cannot_use(decl_name, "it does not have equational theorems");
+        return slean_meta::imports::throw_error_meta(m, msg);
+    };
+    // Recursive definitions are unfolded by their equational theorems only.
+    if slean_meta::completion_name::is_recursive_definition(m.inner(), decl_name) {
+        return Ok(names(eqns, None));
+    }
+    if eqns.len() == 1 && is_unfold_eqn(m, decl_name, &eqns[0])? {
+        return Ok(names(eqns, None));
+    }
+    let unfold = slean_meta::eqns::get_unfold_eqn_for_q(m, decl_name, true)?;
+    Ok(names(eqns, unfold))
+}
+
+/// `mkTheoremsFromDecl declName`: the `Theorem`s of `getSimpTheoremNames declName`, the
+/// unfolding theorem a fallback.
+pub fn mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<LArray<Theorem>> {
+    use lean_types::lean::meta::sym::simp::theorems::{DeclTheoremNamesApi, TheoremApi};
+    let names = get_simp_theorem_names(m, decl_name)?;
+    let mut thms = Vec::with_capacity(names.thms().len() + 1);
+    for n in names.thms().iter() {
+        thms.push(mk_theorem_from_decl(m, n)?);
+    }
+    if let Some(unfold) = names.unfold_q().get() {
+        thms.push(mk_theorem_from_decl(m, unfold)?.with_fallback(true));
+    }
+    Ok(LArray::from_vec(thms))
+}
+
+/// `ext.getTheorems`: the extension's theorems in the current environment.
+pub fn sym_simp_extension_get_theorems(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ext: &Obj,
+) -> Res<Theorems> {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext: ScopedEnvExtension<Theorem, Theorem, Theorems> =
+        ScopedEnvExtension::from_obj(ext.clone());
+    let inh = lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
+        .get()
+        .clone();
+    let mode = ext.ext().to_env_extension().async_mode().clone();
+    let env = m.env();
+    Ok(lean_calls::lean::scoped_env_extension::get_state(
+        &inh, &ext, env, &mode, false,
+    ))
+}
+
+/// `getSymSimpExtension? attrName`: the extension registered for the attribute, its
+/// extension's declaration recorded as a meta module use.
+pub fn get_sym_simp_extension_q(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    attr_name: &Name,
+) -> Res<Option<Obj>> {
+    use lean_containers::HashMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let map: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj> =
+        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<Obj, Obj>(
+            lean_types::init::system::st::Ref::cast_ref(
+                lean_calls::lean::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get(),
+            ),
+        ));
+    let Some(ext) = map.get(attr_name).cloned() else {
+        return Ok(None);
+    };
+    let scoped =
+        lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(&ext);
+    let name = scoped.ext().name().clone();
+    record_extra_mod_use_from_decl_core(m, name, true)?;
+    Ok(Some(ext))
+}
+
+/// `getSimpTheoremNames declName`.
+pub fn entry_get_simp_theorem_names(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+) -> Res<lean_types::lean::meta::sym::simp::theorems::DeclTheoremNames> {
+    get_simp_theorem_names(m, &decl_name)
+}
+
+/// `isUnfoldEqn declName eqn`.
+pub fn entry_is_unfold_eqn(m: &mut MetaM<'_>, decl_name: Name, eqn: Name) -> Res<bool> {
+    is_unfold_eqn(m, &decl_name, &eqn)
+}
+
+/// `mkTheoremsFromDecl declName`.
+pub fn entry_mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<LArray<Theorem>> {
+    mk_theorems_from_decl(m, &decl_name)
+}
+
+/// `getSymSimpExtension? attrName`.
+pub fn entry_get_sym_simp_extension_q(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    attr_name: &Name,
+) -> Res<lean_types::Option<Obj>> {
+    get_sym_simp_extension_q(m, attr_name).map(lean_types::Option::from_option)
 }
