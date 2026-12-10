@@ -220,3 +220,282 @@ pub fn entry_remove_unused_eqn_hypotheses(
     let (a, b) = remove_unused_eqn_hypotheses(m, &decl_type, &decl_value)?;
     Ok(lean_types::Prod::new(a, b))
 }
+
+/// `unfoldThmType declName`: the type of the unfold theorem, or `∀ xs, f xs = body` from the
+/// definition's value.
+pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
+    use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, DefinitionValApi};
+    use slean_core::rt::core_m::CoreOps;
+    if let Some(thm) =
+        lean_calls::lean::meta::eqns::get_unfold_eqn_for_q(m, decl_name.clone(), false)?
+            .get()
+            .cloned()
+    {
+        let env = m.inner().env();
+        return match lean_calls::lean::environment::environment_find_q_(env, thm.clone(), false)
+            .get()
+            .cloned()
+        {
+            Some(info) => Ok(lean_calls::lean::declaration::r_type(&info)),
+            None => slean_meta::imports::throw_unknown_constant(m, thm),
+        };
+    }
+    let env = m.inner().env();
+    let found = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false)
+        .get()
+        .cloned();
+    let Some(info) = found.filter(|i| matches!(i.view(), ConstantInfoView::DefnInfo { .. })) else {
+        let msg = c(
+            c(
+                of_str("`"),
+                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            ),
+            of_str("` is not a definition"),
+        );
+        return throw(m, msg);
+    };
+    let ConstantInfoView::DefnInfo { val } = info.view() else {
+        unreachable!()
+    };
+    let us: Vec<lean_types::lean::level::Level> = val
+        .to_constant_val()
+        .level_params()
+        .iter()
+        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+        .collect();
+    let us = us
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
+    let value = val.value().clone();
+    let f = Expr::r#const(decl_name.clone(), us);
+    slean_meta::imports::lambda_telescope_imp(
+        m,
+        value,
+        true,
+        false,
+        true,
+        false,
+        None,
+        true,
+        |m, xs, body| {
+            let lhs = mk_app_n(f.clone(), xs);
+            let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+            crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)
+        },
+    )
+}
+
+/// `unfoldThmType declName`.
+pub fn entry_unfold_thm_type(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
+    unfold_thm_type(m, &decl_name)
+}
+
+use crate::elab::pre_definition::util::NatExt;
+use lean_containers::Key;
+use slean_core::rt::views::ExprExt;
+
+/// The children of `e`, in `Expr.forEach`/`findExt?` order.
+fn expr_children(e: &Expr) -> Vec<Expr> {
+    match e.view() {
+        ExprView::ForallE {
+            binder_type, body, ..
+        }
+        | ExprView::Lam {
+            binder_type, body, ..
+        } => {
+            vec![binder_type.clone(), body.clone()]
+        }
+        ExprView::Mdata { expr, .. } => vec![expr.clone()],
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => vec![r#type.clone(), value.clone(), body.clone()],
+        ExprView::App { r#fn, arg } => vec![r#fn.clone(), arg.clone()],
+        ExprView::Proj { r#struct, .. } => vec![r#struct.clone()],
+        _ => Vec::new(),
+    }
+}
+
+fn nat_usize(n: &lean_obj::Nat) -> usize {
+    n.to_usize().unwrap_or(usize::MAX)
+}
+
+/// `shouldUseSimpMatch e`: some matcher application in `e` has a constructor application as a
+/// discriminant.
+pub fn should_use_simp_match(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    let mut seen = std::collections::HashSet::new();
+    let mut keep = Vec::new();
+    let mut todo = vec![e.clone()];
+    while let Some(e) = todo.pop() {
+        if !seen.insert(e.obj().addr()) {
+            continue;
+        }
+        keep.push(e.clone());
+        if let Some(info) =
+            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e)
+                .get()
+                .cloned()
+        {
+            let (_, args) = get_app(&e);
+            let lo = nat_usize(
+                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+            );
+            let hi = lo
+                .saturating_add(nat_usize(info.num_discrs()))
+                .min(args.len());
+            for discr in args.get(lo.min(hi)..hi).unwrap_or(&[]) {
+                if lean_calls::lean::meta::ctor_recognizer::is_constructor_app(m, discr.clone())? {
+                    return Ok(true);
+                }
+            }
+        }
+        let mut cs = expr_children(&e);
+        cs.reverse();
+        todo.extend(cs);
+    }
+    Ok(false)
+}
+
+/// `findMatchToSplit? deepRecursiveSplit env e declNames exceptionSet`: the matcher application
+/// to split next.
+pub fn find_match_to_split_q(
+    deep_recursive_split: bool,
+    env: &lean_types::lean::environment::LeanEnvironment,
+    e: &Expr,
+    decl_names: &[Name],
+    exception_set: &dyn Fn(&Expr) -> bool,
+) -> Option<Expr> {
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
+    // `FindStep`: 0 = found, 1 = visit, 2 = done.
+    let step = |e: &Expr| -> u8 {
+        if lean_calls::lean::expr::has_loose_b_vars(e) || exception_set(e) {
+            return 1;
+        }
+        if let Some(info) =
+            lean_calls::lean::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), e)
+                .get()
+                .cloned()
+        {
+            let (_, args) = get_app(e);
+            let lo = nat_usize(
+                &lean_calls::lean::meta::r#match::matcher_info::get_first_discr_pos(&info),
+            );
+            let n = nat_usize(info.num_discrs());
+            let mut has_fvar_discr = false;
+            for i in lo..lo.saturating_add(n) {
+                let discr = match args.get(i) {
+                    Some(d) => d.clone(),
+                    None => {
+                        crate::sym_m::lean_panic("Error: index out of bounds");
+                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                            .get()
+                            .default()
+                            .clone()
+                    }
+                };
+                if matches!(discr.view(), ExprView::Fvar { .. }) {
+                    has_fvar_discr = true;
+                    break;
+                }
+            }
+            if !has_fvar_discr {
+                return 1;
+            }
+            if decl_names.is_empty() || deep_recursive_split {
+                return 0;
+            }
+            let lo =
+                nat_usize(&lean_calls::lean::meta::r#match::matcher_info::get_first_alt_pos(&info));
+            let n = nat_usize(&lean_calls::lean::meta::r#match::matcher_info::num_alts(
+                &info,
+            ));
+            for i in lo..lo.saturating_add(n) {
+                let alt = match args.get(i) {
+                    Some(a) => a.clone(),
+                    None => {
+                        crate::sym_m::lean_panic("Error: index out of bounds");
+                        lean_calls::lean::expr::INST_INHABITED_EXPR
+                            .get()
+                            .default()
+                            .clone()
+                    }
+                };
+                let hit = crate::sym_m::exists_subterm(&alt, &mut |s: &Expr| {
+                    decl_names
+                        .iter()
+                        .any(|d| lean_calls::lean::expr::is_app_of(s, d))
+                        && lean_calls::lean::expr::has_loose_b_vars(s)
+                });
+                if hit {
+                    return 0;
+                }
+            }
+            return 1;
+        }
+        match e.get_app_fn().view() {
+            ExprView::Const { decl_name, .. } => {
+                if decl_name.key_eq(WELL_FOUNDED_FIX.get())
+                    || lean_calls::lean::aux_recursor::is_b_rec_on_recursor(
+                        env.clone(),
+                        decl_name.clone(),
+                    )
+                {
+                    2
+                } else {
+                    1
+                }
+            }
+            _ => 1,
+        }
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut keep = Vec::new();
+    let mut todo = vec![e.clone()];
+    while let Some(e) = todo.pop() {
+        if !seen.insert(e.obj().addr()) {
+            continue;
+        }
+        keep.push(e.clone());
+        match step(&e) {
+            0 => return Some(e),
+            2 => continue,
+            _ => {
+                let mut cs = expr_children(&e);
+                cs.reverse();
+                todo.extend(cs);
+            }
+        }
+    }
+    None
+}
+
+crate::name! {
+    WELL_FOUNDED_FIX = "WellFounded.fix",
+}
+
+/// `shouldUseSimpMatch e`.
+pub fn entry_should_use_simp_match(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    should_use_simp_match(m, &e)
+}
+
+/// `findMatchToSplit? deepRecursiveSplit env e declNames exceptionSet`.
+pub fn entry_find_match_to_split_q(
+    deep_recursive_split: bool,
+    env: lean_types::lean::environment::LeanEnvironment,
+    e: Expr,
+    decl_names: LArray<Name>,
+    exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
+) -> lean_types::Option<Expr> {
+    use lean_containers::HashSetExt;
+    let names: Vec<Name> = decl_names.iter().cloned().collect();
+    let r = find_match_to_split_q(deep_recursive_split, &env, &e, &names, &|x| {
+        exception_set.contains(x)
+    });
+    lean_types::Option::from_option(r)
+}

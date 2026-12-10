@@ -20,3 +20,7 @@ Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc = bv_decide::normalize::app
 _private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_proc
 # Batch R (kernel-perf): bv_decide Normalize.CollectHyps' recordLocalHyp.
 _private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.recordLocalHyp = bv_decide::normalize::collect_hyps::entry_record_local_hyp
+# Batch Q (kernel-perf): PreDefinition.Eqns' unfoldThmType.
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType = elab::pre_definition::eqns::entry_unfold_thm_type
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.shouldUseSimpMatch = elab::pre_definition::eqns::entry_should_use_simp_match
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.findMatchToSplit? = elab::pre_definition::eqns::entry_find_match_to_split_q
