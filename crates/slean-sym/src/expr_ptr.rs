@@ -15,3 +15,32 @@ pub fn is_same_expr(a: &Expr, b: &Expr) -> bool {
 pub fn hash_ptr_expr(e: &Expr) -> u64 {
     (e.obj().addr() >> 3) as u64
 }
+
+// ----- `instHashableExprPtr`, `instBEqExprPtr` (`ExprPtr` is its one field, unboxed): closures
+// of their exported lambdas.
+
+/// `instHashableExprPtr._lam_0 k`: `hashPtrExpr k.expr`.
+pub fn entry_inst_hashable_expr_ptr_lam_0(k: &lean_obj::Obj) -> u64 {
+    hash_ptr_expr(<Expr as lean_obj::Value>::cast_ref(k))
+}
+
+/// `instBEqExprPtr._lam_0 k₁ k₂`: `isSameExpr k₁.expr k₂.expr`.
+pub fn entry_inst_beq_expr_ptr_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+    use lean_obj::Value;
+    is_same_expr(Expr::cast_ref(a), Expr::cast_ref(b))
+}
+
+lean_obj::import! {
+    pap fn hashable_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed" / 1;
+    pap fn beq_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed" / 2;
+}
+
+/// `instHashableExprPtr`: `⟨hash⟩` (a one-field structure: the closure itself).
+pub fn inst_hashable_expr_ptr() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(hashable_pap())
+}
+
+/// `instBEqExprPtr`: `⟨beq⟩`.
+pub fn inst_beq_expr_ptr() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(beq_pap())
+}

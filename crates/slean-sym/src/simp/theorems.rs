@@ -377,3 +377,21 @@ pub fn entry_mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<The
 pub fn entry_mk_theorem_from_expr(m: &mut MetaM<'_>, e: Expr) -> Res<Theorem> {
     mk_theorem_from_expr(m, &e)
 }
+
+// ----- `instBEqTheorem`: `⟨fun thm₁ thm₂ => thm₁.expr == thm₂.expr⟩`, a closure of its exported
+// lambda.
+
+/// `instBEqTheorem._lam_0 thm₁ thm₂`.
+pub fn entry_inst_beq_theorem_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+    use lean_obj::Value;
+    lean_calls::lean::expr::eqv(Theorem::cast_ref(a).expr(), Theorem::cast_ref(b).expr())
+}
+
+lean_obj::import! {
+    pap fn beq_theorem_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0___boxed" / 2;
+}
+
+/// `instBEqTheorem`.
+pub fn inst_beq_theorem() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(beq_theorem_pap())
+}

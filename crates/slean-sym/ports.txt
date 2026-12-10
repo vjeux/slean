@@ -797,3 +797,12 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: _private.Lean.Meta.Sym.DSimp.DSimpM.0.Lean.Meta.Sym.DSimp.MethodsRefPointed = d_simp::d_simp_m::methods_ref_pointed
 # pending: Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl = d_simp::d_simp_m::methods_to_methods_ref_impl
 # pending: Lean.Meta.Sym.DSimp.MethodsRef.toMethodsImpl = d_simp::d_simp_m::methods_ref_to_methods_impl
+# Batch T (kernel-perf): instance objects (closures of exported lambdas): ExprPtr, AlphaKey, Theorem.
+# pending: Lean.Meta.Sym.instHashableExprPtr._lam_0 = expr_ptr::entry_inst_hashable_expr_ptr_lam_0
+# pending: Lean.Meta.Sym.instBEqExprPtr._lam_0 = expr_ptr::entry_inst_beq_expr_ptr_lam_0
+# pending: Lean.Meta.Sym.instHashableExprPtr = expr_ptr::inst_hashable_expr_ptr
+# pending: Lean.Meta.Sym.instBEqExprPtr = expr_ptr::inst_beq_expr_ptr
+# pending: Lean.Meta.Sym.instHashableAlphaKey = alpha_share_common_safe::inst_hashable_alpha_key
+# pending: Lean.Meta.Sym.instBEqAlphaKey = alpha_share_common_safe::inst_beq_alpha_key
+# pending: Lean.Meta.Sym.Simp.instBEqTheorem._lam_0 = simp::theorems::entry_inst_beq_theorem_lam_0
+# pending: Lean.Meta.Sym.Simp.instBEqTheorem = simp::theorems::inst_beq_theorem

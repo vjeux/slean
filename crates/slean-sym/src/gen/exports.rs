@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 13f52d18f1639c68
+//! ports.txt fingerprint: 4dbae5816fdb06b6
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5856,6 +5856,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_sym_alphasharecommon_pending;
+    global l_Lean_Meta_Sym_instHashableAlphaKey = crate::alpha_share_common_safe::inst_hashable_alpha_key;
+    global l_Lean_Meta_Sym_instBEqAlphaKey = crate::alpha_share_common_safe::inst_beq_alpha_key;
+}
+
+lean_obj::export! {
     pending lean_meta_sym_dsimp_dsimpm_pending;
     global l___private_Lean_Meta_Sym_DSimp_DSimpM_0__Lean_Meta_Sym_DSimp_MethodsRefPointed = crate::d_simp::d_simp_m::methods_ref_pointed;
     port "Lean.Meta.Sym.DSimp.Methods.toMethodsRefImpl" = crate::d_simp::d_simp_m::methods_to_methods_ref_impl {
@@ -5892,6 +5898,20 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_DSimp_instAndThenDSimproc = crate::d_simp::dsimproc::inst_and_then_dsimproc;
     global l_Lean_Meta_Sym_DSimp_instOrElseDSimproc = crate::d_simp::dsimproc::inst_or_else_dsimproc;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_exprptr_pending;
+    port "Lean.Meta.Sym.instHashableExprPtr._lam_0" = crate::expr_ptr::entry_inst_hashable_expr_ptr_lam_0 {
+        fn l_Lean_Meta_Sym_instHashableExprPtr___lam__0(x0: &lean_obj::Obj) -> u64;
+        boxed l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed;
+    }
+    port "Lean.Meta.Sym.instBEqExprPtr._lam_0" = crate::expr_ptr::entry_inst_beq_expr_ptr_lam_0 {
+        fn l_Lean_Meta_Sym_instBEqExprPtr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed;
+    }
+    global l_Lean_Meta_Sym_instHashableExprPtr = crate::expr_ptr::inst_hashable_expr_ptr;
+    global l_Lean_Meta_Sym_instBEqExprPtr = crate::expr_ptr::inst_beq_expr_ptr;
 }
 
 lean_obj::export! {
@@ -5955,6 +5975,15 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_Simp_instAndThenSimproc = crate::simp::simproc::inst_and_then_simproc;
     global l_Lean_Meta_Sym_Simp_instOrElseSimproc = crate::simp::simproc::inst_or_else_simproc;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_theorems_pending;
+    port "Lean.Meta.Sym.Simp.instBEqTheorem._lam_0" = crate::simp::theorems::entry_inst_beq_theorem_lam_0 {
+        fn l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Sym_Simp_instBEqTheorem___lam__0___boxed;
+    }
+    global l_Lean_Meta_Sym_Simp_instBEqTheorem = crate::simp::theorems::inst_beq_theorem;
 }
 
 lean_obj::export! {
