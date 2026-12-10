@@ -2470,3 +2470,66 @@ pub fn elab_let_decl_core(
     }
     Err(crate::exception::unsupported_syntax_exception())
 }
+
+/// `precheckArrow`: both sides of `dom → rng` prechecked.
+pub fn precheck_arrow(
+    m: &mut lean_types::monad::PrecheckM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use crate::quot::{arg, is_of_kind};
+    use lean_calls::lean::elab::quotation::precheck as qp;
+    if !is_of_kind(&stx, &mt_term_kind("arrow")) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    qp::precheck(m, arg(&stx, 0))?;
+    qp::precheck(m, arg(&stx, 2))?;
+    Ok(())
+}
+
+/// `precheckFun`: `fun binders => body` prechecked with each binder's type under the earlier
+/// binders and the body under all of them (binders normalized by `expandFunBinders`).
+pub fn precheck_fun(
+    m: &mut lean_types::monad::PrecheckM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use crate::quot::{arg, args, is_none, is_of_kind, matches_null};
+    use lean_calls::lean::elab::quotation::precheck as qp;
+    let unsupported = || Err(crate::exception::unsupported_syntax_exception());
+    let f = arg(&stx, 1);
+    if !is_of_kind(&stx, &mt_term_kind("fun")) || !is_of_kind(&f, &mt_term_kind("basicFun")) {
+        return unsupported();
+    }
+    let opt_type = arg(&f, 1);
+    if !is_none(&opt_type) && !matches_null(&opt_type, 2) {
+        return unsupported();
+    }
+    let binders = LArray::from_vec(args(&arg(&f, 0)));
+    let body = arg(&f, 3);
+    let act = Closure::from_fn(2, move |a| {
+        use lean_types::init::prelude::{Context, State};
+        expand_fun_binders(
+            &binders,
+            body.clone(),
+            &Context::from_obj(a[0].clone()),
+            State::from_obj(a[1].clone()),
+        )
+        .into_obj()
+    });
+    let r = lean_calls::lean::elab::binders::lift_macro_m_at_precheck_fun(m, act.into_obj())?;
+    use lean_types::ProdApi as _;
+    let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(r);
+    let (binders, body) = (r.fst().clone(), r.snd().fst().clone());
+    let n = binders.len();
+    let ids = lean_calls::lean::elab::binders::precheck_fun_binders_loop(
+        m,
+        &binders,
+        n,
+        0,
+        LArray::<Name>::new(),
+    )?;
+    let k = Closure::from_monadic_fn::<lean_types::monad::PrecheckFamily>(0, move |m, _| {
+        qp::precheck(m, body.clone()).map_err(|e| e.into_obj())
+    });
+    qp::with_new_locals::<Obj>(m, &ids, k.into_obj())?;
+    Ok(())
+}

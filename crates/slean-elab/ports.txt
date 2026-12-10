@@ -1193,3 +1193,5 @@ Lean.Elab.Command.instMonadExceptOfExceptionCommandElabM._lam_0 = command::inst_
 Lean.Elab.Command.liftIO = command::lift_io
 Lean.Elab.Command.withLoggingExceptions = command::with_logging_exceptions
 _private.Lean.Elab.Command.0.Lean.Elab.Command.recordUsedSyntaxKinds = command::record_used_syntax_kinds
+Lean.Elab.Term.precheckArrow = binders::precheck_arrow
+Lean.Elab.Term.precheckFun = binders::precheck_fun
