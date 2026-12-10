@@ -113,3 +113,51 @@ pub mod entries {
         o
     }
 }
+
+/// `mkMissingFieldsHint.isSingleLineStyle stx view`: whether the last two fields are
+/// comma-separated and on one line, or indented in a way one field per line cannot be.
+pub fn is_single_line_style(
+    m: &mut lean_types::monad::MetaM<'_>,
+    stx: &Syntax,
+    view: &FieldsHintView,
+) -> Result<bool, lean_types::lean::exception::Exception> {
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    if view.num_fields().to_u64().is_some_and(|n| n < 2) {
+        return Ok(false);
+    }
+    let raw = arg(&arg(stx, 2), 0);
+    let n = crate::quot::num_args(&raw);
+    // A trailing separator is possible (natural subtraction throughout).
+    let sep = n.saturating_sub(2).saturating_sub((n + 1) % 2);
+    if lean_calls::init::prelude::get_kind(arg(&raw, sep)) != name(&[","]) {
+        return Ok(false);
+    }
+    let Some(penultimate) = pos(&arg(&raw, sep.saturating_sub(1))) else {
+        return Ok(false);
+    };
+    let last = arg(&raw, sep + 1);
+    let Some(last_pos) = pos(&last) else {
+        return Ok(false);
+    };
+    if tail_pos(&last).is_none() {
+        return Ok(false);
+    }
+    let fm = m.inner().ctx().to_cold().file_map().clone();
+    let a = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm.clone(), &penultimate);
+    let b = lean_calls::lean::data::lsp::utf16::utf8_pos_to_lsp_pos(fm, &last_pos);
+    Ok(b.line() == a.line() || b.character() < a.character())
+}
+
+/// Port entry of `isSingleLineStyle`.
+pub mod style_entries {
+    use super::*;
+
+    /// `mkMissingFieldsHint.isSingleLineStyle`.
+    pub fn is_single_line_style(
+        m: &mut lean_types::monad::MetaM<'_>,
+        stx: &Syntax,
+        view: &FieldsHintView,
+    ) -> Result<bool, lean_types::lean::exception::Exception> {
+        super::is_single_line_style(m, stx, view)
+    }
+}
