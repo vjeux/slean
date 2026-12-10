@@ -641,3 +641,7 @@ Lean.Meta.Simp.Arith.Int.instToExprExpr = inst_globals::int_inst_to_expr_expr
 Lean.Meta.Simp.instToFormatSimprocEntry._lam_0 = inst_globals::lams::to_format_simproc_entry
 # pending (batch off until the landing gate): Lean.Meta.Simp.instAndThenSimproc._lam_0 = inst_globals::lams::and_then_simproc (via Lean.Meta.Simp.SimpM)
 # pending (batch off until the landing gate): Lean.Meta.Simp.instAndThenDSimproc._lam_0 = inst_globals::lams::and_then_dsimproc (via Lean.Meta.Simp.SimpM)
+# pending (batch off until the landing gate): Lean.Meta.Simp.recordTriedSimpTheorem = types::exports::record_tried_simp_theorem_e
+# pending (batch off until the landing gate): Lean.Meta.Simp.recordCongrTheorem = types::exports::record_congr_theorem_e
+# pending (batch off until the landing gate): Lean.Meta.Simp.recordTheoremWithBadKeys = types::exports::record_theorem_with_bad_keys_e
+# pending (batch off until the landing gate): Lean.Meta.Simp.UsedSimps.contains = types::exports::used_simps_contains

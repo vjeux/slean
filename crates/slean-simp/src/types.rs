@@ -236,6 +236,81 @@ pub fn record_theorem_with_bad_keys(
     Ok(())
 }
 
+/// `recordTriedSimpTheorem thmId`, ported: the diagnostics' tried counter (a `modifyDiag`).
+pub fn record_tried_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
+    if diag_enabled(m) {
+        m.modify_simp_state(|s| {
+            let diag = s.diag().clone();
+            let counter = origin_nat_map(diag.tried_thm_counter());
+            let c_new = match counter.find(&thm_id) {
+                Some(c) => c.add(&lean_obj::Nat::small(1)),
+                None => lean_obj::Nat::small(1),
+            };
+            let diag = diag
+                .with_tried_thm_counter(lean_obj::Value::into_obj(counter.insert(thm_id, c_new)));
+            s.with_diag(diag)
+        });
+    }
+    Ok(())
+}
+
+/// `recordCongrTheorem declName`, ported: the diagnostics' congruence counter.
+pub fn record_congr_theorem_ported(m: &mut SimpM<'_>, decl_name: Name) -> R<()> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
+    if diag_enabled(m) {
+        m.modify_simp_state(|s| {
+            let diag = s.diag().clone();
+            let counter: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+                Name,
+                lean_obj::Nat,
+            > = lean_obj::Value::from_obj(diag.congr_thm_counter().clone());
+            let c_new = match counter.find(&decl_name) {
+                Some(c) => c.add(&lean_obj::Nat::small(1)),
+                None => lean_obj::Nat::small(1),
+            };
+            let diag = diag.with_congr_thm_counter(lean_obj::Value::into_obj(
+                counter.insert(decl_name, c_new),
+            ));
+            s.with_diag(diag)
+        });
+    }
+    Ok(())
+}
+
+/// `recordTheoremWithBadKeys thm`, ported: pushed once (by pointer, as Lean's `ptrEq`).
+pub fn record_theorem_with_bad_keys_ported(
+    m: &mut SimpM<'_>,
+    thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
+) -> R<()> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
+    if diag_enabled(m) {
+        m.modify_simp_state(|s| {
+            let diag = s.diag().clone();
+            let thms: lean_types::lean::data::persistent_array::PersistentArray<
+                lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
+            > = lean_obj::Value::from_obj(diag.thms_with_bad_keys().clone());
+            let present = thms.foldl(false, |acc, t| acc || t.as_obj().ptr_eq(thm.as_obj()));
+            if present {
+                return s;
+            }
+            let diag = diag.with_thms_with_bad_keys(lean_obj::Value::into_obj(thms.push(thm)));
+            s.with_diag(diag)
+        });
+    }
+    Ok(())
+}
+
+/// `s.contains thmId`.
+pub fn used_simps_contains(s: &UsedSimps, thm_id: &Origin) -> bool {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
+    origin_nat_map(s.map()).contains(thm_id)
+}
+
 /// `Result.getProof r`.
 pub fn result_get_proof(m: &mut MetaM<'_>, r: &SimpResult) -> R<Expr> {
     match proof_of(r) {
@@ -969,6 +1044,22 @@ pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn record_tried_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
+        super::record_tried_simp_theorem_ported(m, thm_id)
+    }
+    pub fn record_congr_theorem_e(m: &mut SimpM<'_>, decl_name: Name) -> R<()> {
+        super::record_congr_theorem_ported(m, decl_name)
+    }
+    pub fn record_theorem_with_bad_keys_e(
+        m: &mut SimpM<'_>,
+        thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
+    ) -> R<()> {
+        super::record_theorem_with_bad_keys_ported(m, thm)
+    }
+    pub fn used_simps_contains(s: &UsedSimps, thm_id: &Origin) -> bool {
+        super::used_simps_contains(s, thm_id)
+    }
 
     pub fn pre(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
         super::pre(m, e)
