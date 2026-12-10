@@ -2527,7 +2527,9 @@ pub fn replace_binder_annotation(
         crate::command::modify_scope(m, f.into_obj())?;
     }
     if binder_ids.len() != binder_ids_ini_size {
-        if binder_info == BinderInfo::InstImplicit {
+        // `binderIds.mapM`: an instance-implicit binder has no typeless form, so a remaining
+        // identifier is unsupported syntax (none remaining is no binder).
+        if binder_info == BinderInfo::InstImplicit && !binder_ids.is_empty() {
             return Err(crate::exception::unsupported_syntax_exception());
         }
         let r = crate::command::get_ref(m)?;
