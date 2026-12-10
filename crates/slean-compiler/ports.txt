@@ -6,6 +6,7 @@ Lean.Compiler.LCNF.Arg.toExpr = lcnf::basic::arg_to_expr
 Lean.Compiler.LCNF.FunDecl.collectUsed = lcnf::basic::fun_decl_collect_used
 Lean.Compiler.LCNF.Code.collectUsed = lcnf::basic::code_collect_used
 Lean.Compiler.LCNF.Arg._auto_1 = lcnf::basic::purity_tac_auto
+Lean.Compiler.LCNF.tacticPurity_tac = lcnf::basic::tactic_purity_tac
 Lean.Compiler.LCNF.LetValue._auto_1 = lcnf::basic::purity_tac_auto
 Lean.Compiler.LCNF.LetValue._auto_3 = lcnf::basic::purity_tac_auto
 Lean.Compiler.LCNF.LetValue._auto_5 = lcnf::basic::purity_tac_auto

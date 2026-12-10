@@ -950,3 +950,15 @@ pub fn purity_tac_auto() -> lean_types::init::prelude::Syntax {
         LArray::from_vec(vec![atom]),
     ))
 }
+
+/// `tacticPurity_tac` (LCNF/Basic.lean), the parser descriptor that `scoped macro "purity_tac" :
+/// tactic` declares: `ParserDescr.node `Lean.Compiler.LCNF.tacticPurity_tac 1024
+/// (ParserDescr.nonReservedSymbol "purity_tac" false)`.
+pub fn tactic_purity_tac() -> lean_types::init::prelude::ParserDescr {
+    use lean_types::init::prelude::{ParserDescr, ParserDescrApi};
+    ParserDescr::node(
+        auto_kind(&["Lean", "Compiler", "LCNF", "tacticPurity_tac"]),
+        Nat::small(1024),
+        ParserDescr::non_reserved_symbol(lean_obj::LString::new("purity_tac"), false),
+    )
+}

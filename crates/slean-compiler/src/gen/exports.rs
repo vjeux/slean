@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e5f287d553191bfa
+//! ports.txt fingerprint: 8bff83d7046f5769
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -675,7 +675,7 @@ lean_obj::export! {
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp(u8, O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp def (UInt8, Object, Object, Object) : Object
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp___boxed(O, O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp (boxed)
     ];
-    aliases [l_Lean_Compiler_LCNF_instBEqCtorInfo, l_Lean_Compiler_LCNF_instBEqLitValue, l_Lean_Compiler_LCNF_instHashableCtorInfo, l_Lean_Compiler_LCNF_instHashableLitValue, l_Lean_Compiler_LCNF_instHashablePurity, l_Lean_Compiler_LCNF_instInhabitedCtorInfo, l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default, l_Lean_Compiler_LCNF_instInhabitedLitValue, l_Lean_Compiler_LCNF_instReprCtorInfo, l_Lean_Compiler_LCNF_instToStringPurity, l_Lean_Compiler_LCNF_tacticPurity__tac];
+    aliases [l_Lean_Compiler_LCNF_instBEqCtorInfo, l_Lean_Compiler_LCNF_instBEqLitValue, l_Lean_Compiler_LCNF_instHashableCtorInfo, l_Lean_Compiler_LCNF_instHashableLitValue, l_Lean_Compiler_LCNF_instHashablePurity, l_Lean_Compiler_LCNF_instInhabitedCtorInfo, l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default, l_Lean_Compiler_LCNF_instInhabitedLitValue, l_Lean_Compiler_LCNF_instReprCtorInfo, l_Lean_Compiler_LCNF_instToStringPurity];
     globals [];
     scalar_globals [l_Lean_Compiler_LCNF_instInhabitedPurity: u8, l_Lean_Compiler_LCNF_instInhabitedPurity_default: u8];
     port "Lean.Compiler.LCNF.Code.size" = crate::lcnf::basic::code_size {
@@ -700,6 +700,7 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_Code_collectUsed___boxed;
     }
     global l_Lean_Compiler_LCNF_Arg___auto__1 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_tacticPurity__tac = crate::lcnf::basic::tactic_purity_tac;
     global l_Lean_Compiler_LCNF_LetValue___auto__1 = crate::lcnf::basic::purity_tac_auto;
     global l_Lean_Compiler_LCNF_LetValue___auto__3 = crate::lcnf::basic::purity_tac_auto;
     global l_Lean_Compiler_LCNF_LetValue___auto__5 = crate::lcnf::basic::purity_tac_auto;
