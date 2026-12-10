@@ -18,6 +18,7 @@ pub mod builtin_term;
 pub mod calc;
 pub mod command;
 pub mod config;
+pub mod config_eval;
 pub mod decl_modifiers;
 pub mod decl_name_gen;
 pub mod decl_util;
@@ -64,6 +65,8 @@ pub mod pre_definition {
         pub mod preprocess;
     }
 }
+pub mod macro_m;
+pub mod quot;
 pub mod rec_app_syntax;
 pub mod struct_inst;
 pub mod util;
