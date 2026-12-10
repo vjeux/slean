@@ -10,6 +10,7 @@ pub mod job_basic;
 pub(crate) mod job_m;
 pub mod job_monad;
 pub mod key;
+pub mod library;
 pub mod module_artifacts;
 pub mod module_misc;
 pub mod register;
