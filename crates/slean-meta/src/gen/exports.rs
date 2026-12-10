@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10aa621805d4cf77
+//! ports.txt fingerprint: eef76d1ac5396bf5
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6056,6 +6056,14 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_exprdefeq_pending;
+    port "Lean.Meta.mkAuxMVar" = crate::expr_def_eq::exports::mk_aux_mvar {
+        fn l_Lean_Meta_mkAuxMVar(x0: lean_types::lean::local_context::LocalContext, x1: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Nat, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkAuxMVar___boxed;
+    }
 }
 
 lean_obj::export! {

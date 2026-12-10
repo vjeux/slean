@@ -3386,6 +3386,16 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    pub fn mk_aux_mvar(
+        m: &mut MetaM<'_>,
+        lctx: LocalContext,
+        local_insts: LArray<LocalInstance>,
+        ty: Expr,
+        num_scope_args: Nat,
+    ) -> MetaResult<Expr> {
+        Ok(super::mk_aux_mvar(m, lctx, local_insts, ty, num_scope_args))
+    }
+
     pub fn is_list_level_def_eq_aux(
         m: &mut MetaM<'_>,
         us: List<Level>,
