@@ -232,7 +232,7 @@ fn msg_to_interactive_aux_go(
                 Some(c) => LOption::some(mk_pp_context(n_ctx, c)),
                 None => LOption::none(),
             };
-            let dyn_ = support::run_io(f, vec![pp.into_obj()]).map_err(IoError::from_obj)?;
+            let dyn_ = support::run_base_io(f, vec![pp.into_obj()]);
             let tn: TypeName<MessageData> = message_data_type_name();
             match dynamic_calls::get_q_impl(&dyn_, &tn).get() {
                 Some(m) => msg_to_interactive_aux_go(
