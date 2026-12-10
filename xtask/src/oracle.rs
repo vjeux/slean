@@ -736,6 +736,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if bin.is_none() {
             return Err("--landing-gate needs slean (not --reference-only)".into());
         }
+        // spec 004 FR2: startup is part of the gate: `lean` on an empty file against main's count
+        // (perf/startup.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
+        // gate, which checks pass/fail only). About a second; first, so it fails fast.
+        if let Some(b) = &bin {
+            println!("{}", crate::startup::check(b, &crate::util::repo_root())?);
+        }
         let checked: Option<Vec<String>> = match &a.gate_check {
             Some(g) => Some(slean_oracle::gate::gate_modules(Some(g), &patterns)?),
             None => None,

@@ -47,6 +47,7 @@ mod rust_bisect;
 mod scoreboard;
 mod specs;
 mod stall;
+mod startup;
 mod stdlib;
 mod symbols;
 mod tactic_prof;
@@ -83,6 +84,7 @@ fn usage() -> String {
         port_context::USAGE,
         remaining::USAGE,
         stall::USAGE,
+        startup::USAGE,
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
@@ -152,6 +154,7 @@ fn main() {
         Some("port-context") => port_context::run(args),
         Some("remaining") => remaining::run(args),
         Some("stall-check") => stall::run(args),
+        Some("startup") => startup::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),
