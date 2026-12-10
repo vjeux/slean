@@ -312,6 +312,7 @@ Lean.Environment.promiseChecked = environment::promise_checked
 Lean.Environment.PromiseCheckedResult.commitChecked = environment::promise_checked_result_commit_checked
 Lean.Kernel.isDiagnosticsEnabled = environment::kernel_is_diagnostics_enabled
 Lean.registerInternalExceptionId = internal_exception_id::register_internal_exception_id
+Lean.ScopedEnvExtension.addImportedFn = scoped_env_extension::add_imported_fn
 _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore = reducibility_attrs::set_reducibility_status_core
 Lean.Attribute.Builtin.ensureNoArgs = attributes::ensure_no_args
 Lean.getAttrParamOptPrio = attributes::get_attr_param_opt_prio

@@ -506,3 +506,57 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
         WriteLog::missing(),
     )
 }
+
+/// `addImportedFn descr as`: the initial state with the imported global entries added (each
+/// through `ofOLeanEntry` in `ImportM`), the scoped ones collected by namespace, then
+/// `finalizeImport`; one state on the stack.
+pub fn add_imported_fn(
+    descr: Descr,
+    as_: &LArray<LArray<Entry<Obj>>>,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Stack, lean_types::init::system::io_error::Error> {
+    use lean_obj::closure::decode_est_out;
+    type IoError = lean_types::init::system::io_error::Error;
+    let io = |r: Obj| decode_est_out(r).map_err(IoError::from_obj);
+    let mut s = io(closure(descr.mk_initial()).apply1(Obj::boxed(0)))?;
+    let mut scoped = ScopedEntries::<Obj>::mk(SMap::empty());
+    let of_olean = closure(descr.of_o_lean_entry());
+    for a in as_.iter() {
+        for e in a.iter() {
+            match e.view() {
+                EntryView::Global { a0 } => {
+                    let b = io(of_olean.apply4(
+                        s.clone(),
+                        a0.clone(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ))?;
+                    s = closure(descr.add_entry()).apply2(s, b);
+                }
+                EntryView::Scoped { a0: ns, a1 } => {
+                    let b = io(of_olean.apply4(
+                        s.clone(),
+                        a1.clone(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ))?;
+                    scoped = scoped_entries_insert(scoped, ns.clone(), b);
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+    let s = closure(descr.finalize_import()).apply1(s);
+    let state = State::<Obj>::mk(
+        s,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        true,
+        false,
+        LArray::new(),
+    );
+    Ok(StateStack::mk(
+        List::cons(state, List::nil()),
+        scoped,
+        List::nil(),
+    ))
+}

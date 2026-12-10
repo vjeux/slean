@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 98e2b8c9b9fcd825
+//! ports.txt fingerprint: d663ad265c0109bc
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2063,10 +2063,6 @@ lean_obj::export! {
         l_Lean_ScopedEnvExtension_Entry_scoped_elim(O, O, O, O, O) -> O; // Lean.ScopedEnvExtension.Entry.scoped.elim def (Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_ScopedEnvExtension_Entry_scoped_elim___redArg(O, O) -> O; // Lean.ScopedEnvExtension.Entry.scoped.elim._redArg def (Object, TObject) : TObject
         l_Lean_ScopedEnvExtension_add(O, O, O, O, O, O, O, O, O, u8) -> O; // Lean.ScopedEnvExtension.add def (Erased, Erased, Erased, Erased, Object, Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_ScopedEnvExtension_addImportedFn(O, O, O, O, O, O) -> O; // Lean.ScopedEnvExtension.addImportedFn def (Erased, Erased, Erased, Object, @& Object, @& Object, Void) : Object
-        l_Lean_ScopedEnvExtension_addImportedFn___boxed(O, O, O, O, O, O, O) -> O; // Lean.ScopedEnvExtension.addImportedFn (boxed)
-        l_Lean_ScopedEnvExtension_addImportedFn___redArg(O, O, O) -> O; // Lean.ScopedEnvExtension.addImportedFn._redArg def (Object, @& Object, @& Object, Void) : Object
-        l_Lean_ScopedEnvExtension_addImportedFn___redArg___boxed(O, O, O, O) -> O; // Lean.ScopedEnvExtension.addImportedFn._redArg (boxed)
         l_Lean_ScopedEnvExtension_add___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.ScopedEnvExtension.add (boxed)
         l_Lean_ScopedEnvExtension_add___redArg(O, O, O, O, O, u8) -> O; // Lean.ScopedEnvExtension.add._redArg def (Object, Object, Object, Object, TObject, UInt8) : TObject
         l_Lean_ScopedEnvExtension_add___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.ScopedEnvExtension.add._redArg (boxed)
@@ -2178,6 +2174,11 @@ lean_obj::export! {
     port "Lean.ScopedEnvExtension.modifyState" = crate::scoped_env_extension::modify_state {
         fn l_Lean_ScopedEnvExtension_modifyState(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::environment::LeanEnvironment, x5: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
         red_arg l_Lean_ScopedEnvExtension_modifyState___redArg(x3, x4, x5);
+    }
+    port "Lean.ScopedEnvExtension.addImportedFn" = crate::scoped_env_extension::add_imported_fn {
+        fn l_Lean_ScopedEnvExtension_addImportedFn(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x4: &lean_obj::LArray<lean_obj::LArray<lean_types::lean::scoped_env_extension::Entry<lean_obj::Obj>>>, x5: &lean_types::lean::environment::Context, x6: void) -> eio lean_types::lean::scoped_env_extension::StateStack<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_ScopedEnvExtension_addImportedFn___boxed;
+        red_arg l_Lean_ScopedEnvExtension_addImportedFn___redArg(x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_ScopedEnvExtension_addImportedFn___redArg___boxed;
     }
 }
 
