@@ -1737,3 +1737,54 @@ pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
         .into_obj();
     closure1(move |j| from_json_text_document_content_change_event(s.clone(), r.clone(), j))
 }
+
+/// `Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad`: `forIn` over the underlying
+/// `Std.TreeMap RefIdent RefInfo`, entries in key order as pairs, stopping at the first `.done`
+/// (`Impl.forInStep`, then the step's value).
+pub fn inst_for_in_module_refs(
+    inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_obj::Obj;
+    use std::rc::Rc;
+    let d = Rc::new(crate::monad::Dict::new(&inst));
+    lean_obj::closure::Closure::from_fn(4, move |a| {
+        let entries: Rc<Vec<Obj>> = Rc::new(lean_containers::tree_map::raw::foldl(
+            &a[1],
+            Vec::new(),
+            |mut v, k, x| {
+                v.push(lean_types::Prod::<Obj, Obj>::new(k.clone(), x.clone()).into_obj());
+                v
+            },
+        ));
+        let f = lean_obj::closure::Closure::from_obj(a[3].clone());
+        // `ForInStep.done b` is constructor 0, `.yield b` constructor 1.
+        fn step(
+            d: Rc<crate::monad::Dict>,
+            f: lean_obj::closure::Closure,
+            es: Rc<Vec<Obj>>,
+            i: usize,
+            acc: Obj,
+        ) -> Obj {
+            if i == es.len() {
+                return d.pure(Obj::new_ctor(1, [acc], 0).finish());
+            }
+            let r = f.apply2(es[i].clone(), acc);
+            let d2 = d.clone();
+            d.bind(r, move |s| {
+                let c = s.ctor().expect("ForInStep");
+                let (tag, field) = (c.tag(), c.field(0).clone());
+                if tag == 0 {
+                    d2.pure(Obj::new_ctor(0, [field], 0).finish())
+                } else {
+                    step(d2.clone(), f.clone(), es.clone(), i + 1, field)
+                }
+            })
+        }
+        let r = step(d.clone(), f, entries, 0, a[2].clone());
+        let d2 = d.clone();
+        d.bind(r, move |s| {
+            d2.pure(s.ctor().expect("ForInStep").field(0).clone())
+        })
+    })
+    .into_obj()
+}
