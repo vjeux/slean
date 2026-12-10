@@ -331,6 +331,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !st.success() {
         return Err("link-check: compiling the stubs failed".into());
     }
+    // Only the stubs stay global: the staticlib's panic handler and the rest of its core would
+    // clash with std's in the binary (`rust_begin_unwind`).
+    let keep = tmp.join("keep.txt");
+    std::fs::write(
+        &keep,
+        syms.iter()
+            .map(|(s, _)| format!("{s}\n"))
+            .collect::<String>(),
+    )
+    .map_err(|e| e.to_string())?;
+    let st = Command::new("objcopy")
+        .arg(format!("--keep-global-symbols={}", keep.display()))
+        .arg(&stubs)
+        .status()
+        .map_err(|e| format!("objcopy: {e}"))?;
+    if !st.success() {
+        return Err("link-check: localizing the stubs' other symbols failed".into());
+    }
     let toolchain = tmp.join("toolchain");
     let st = Command::new("cp")
         .arg("-r")
@@ -370,12 +388,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     for r in results.iter().filter(|r| r["status"] != "pass") {
         let detail = r["detail"].as_str().unwrap_or("");
         let mut seen = BTreeSet::new();
-        for (_, rest) in detail
-            .match_indices("slean stub: ")
-            .map(|(i, _)| ((), &detail[i + 12..]))
-        {
-            let sym: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
+        for (i, _) in detail.match_indices("slean stub: ") {
+            let sym: String = detail[i + 12..]
+                .chars()
+                .take_while(|c| !c.is_whitespace())
+                .collect();
             seen.insert(sym);
+        }
+        // A forwarder resolves its original at run time (dlsym) and names it when it is missing.
+        for (i, _) in detail.match_indices("is not linked") {
+            if let Some(open) = detail[..i].rfind("(slean_lean_") {
+                let sym: String = detail[open + 1..i]
+                    .chars()
+                    .take_while(|c| *c != ')')
+                    .collect();
+                seen.insert(sym);
+            }
         }
         if seen.is_empty() {
             crashed += 1;
@@ -385,7 +413,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     println!(
-        "\nall-Rust binary (stubs for the {} symbols), Lean's tests in plain mode: {pass} of {} pass; {} fail on a stub, {crashed} otherwise (a datum stub, a crash or a different output)\n\n| owner | tests failing on its stubs | stubs hit | most hit |\n|---|--:|--:|---|",
+        "\nall-Rust binary (stubs for the {} symbols), Lean's tests in plain mode: {pass} of {} pass; {} fail on a stub or a missing original, {crashed} otherwise (a datum stub, a crash or a different output)\n\n| owner | tests failing on its stubs or originals | symbols hit | most hit |\n|---|--:|--:|---|",
         undefined.len(),
         results.len(),
         results.len() - pass - crashed
