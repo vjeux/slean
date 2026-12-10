@@ -3,8 +3,8 @@
 //! walks over equivalence classes (`processMatch`, `processOffset`, `processContinue`), the
 //! choice stack (`processChoices`), the entry points per pattern (`main`, `matchEqBwdPat`) and per
 //! theorem (`ematchTheorem`, `ematchTheorems`), and theorem-instance proof marks. Instantiation
-//! itself (`instantiateTheorem`, `addNewInstance` and their helpers) and the `GoalM` drivers
-//! (`ematchCore`, `ematch'`, `ematchOnly`, under `profileitM`) stay Lean's.
+//! itself (`instantiateTheorem`, `addNewInstance` and their helpers) is in `e_match_add.rs`, the
+//! `GoalM` round drivers (`ematch'`, `ematch`, `ematchOnly`) in `ematch_round.rs`.
 //!
 //! Safe code over lean-types handles; entries from export!.
 

@@ -12,6 +12,8 @@ pub mod diseq;
 pub mod e_match;
 pub mod e_match_theorem;
 pub mod extension;
+pub mod homo;
+pub mod homomorphism;
 pub mod internalize;
 pub mod intro;
 pub mod inv;

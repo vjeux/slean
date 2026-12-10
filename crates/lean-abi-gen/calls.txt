@@ -751,3 +751,6 @@ Init.Data.String.Basic
 Init.Data.Array.Basic
 Init.Data.List.Basic
 Init.System.FilePath
+# kernel (slean-grind): Homomorphism's private hooks (init, applyHomo?) and Homo's theorem sets
+Lean.Meta.Tactic.Grind.Homomorphism
+Lean.Meta.Tactic.Grind.Homo
