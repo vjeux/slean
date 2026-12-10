@@ -2936,7 +2936,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Parser_StrInterpolation_0__Lean_Parser_interpolatedStr___regBuiltin_Lean_Parser_interpolatedStr_docString__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Parser_StrInterpolation_0__Lean_Parser_interpolatedStr___regBuiltin_Lean_Parser_interpolatedStr_docString__1 "Lean.Parser.interpolatedStr" DocString] meta [];
     port "Lean.Parser.isQuotableCharForStrInterpolant" = crate::safe::entries2::is_quotable_char_for_str_interpolant {
         fn l_Lean_Parser_isQuotableCharForStrInterpolant(x0: char) -> bool;
         boxed l_Lean_Parser_isQuotableCharForStrInterpolant___boxed;

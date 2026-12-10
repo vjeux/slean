@@ -5016,6 +5016,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.LakeT.run" = crate::config::context::lake_t_run {
         fn l_Lake_LakeT_run(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_LakeT_run___redArg(x2, x3);
@@ -6881,6 +6882,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.LakeEnvT.run" = crate::config::monad::lake_env_t_run {
         fn l_Lake_LakeEnvT_run(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_LakeEnvT_run___redArg(x2, x3);
@@ -8274,6 +8276,7 @@ lean_obj::export! {
     aliases [l_Lake_instInhabitedScript, l_Lake_instInhabitedScript_default, l_Lake_instTypeNameScriptFn, l_Lake_instTypeNameScriptFn_unsafe__1];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.Script.run" = crate::config::script::script_run {
         fn l_Lake_Script_run(x0: lean_types::List<lean_obj::LString>, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> eio u32;
         boxed l_Lake_Script_run___boxed;
@@ -8620,7 +8623,7 @@ lean_obj::export! {
     aliases [l_Lake_DSL_dummyDir];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Config_0__Lake_DSL_elabNameConst___regBuiltin___private_Lake_DSL_Config_0__Lake_DSL_elabNameConst__1, init l___private_Lake_DSL_Config_0__Lake_DSL_elabDirConst___regBuiltin___private_Lake_DSL_Config_0__Lake_DSL_elabDirConst__1, init l___private_Lake_DSL_Config_0__Lake_DSL_elabGetConfig___regBuiltin___private_Lake_DSL_Config_0__Lake_DSL_elabGetConfig__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Config_0__Lake_DSL_elabNameConst___regBuiltin___private_Lake_DSL_Config_0__Lake_DSL_elabNameConst__1 "_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst" Declare, builtin l___private_Lake_DSL_Config_0__Lake_DSL_elabDirConst___regBuiltin___private_Lake_DSL_Config_0__Lake_DSL_elabDirConst__1 "_private.Lake.DSL.Config.0.Lake.DSL.elabDirConst" Declare, builtin l___private_Lake_DSL_Config_0__Lake_DSL_elabGetConfig___regBuiltin___private_Lake_DSL_Config_0__Lake_DSL_elabGetConfig__1 "_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig" Declare] meta [];
     port "_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst" = crate::dsl::config::elab_name_const {
         fn l___private_Lake_DSL_Config_0__Lake_DSL_elabNameConst(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lake_DSL_Config_0__Lake_DSL_elabNameConst___boxed;
@@ -8699,7 +8702,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Key_0__Lake_DSL_expandModuleTargetKeyLit___regBuiltin___private_Lake_DSL_Key_0__Lake_DSL_expandModuleTargetKeyLit__1, init l___private_Lake_DSL_Key_0__Lake_DSL_expandPackageTargetKeyLit___regBuiltin___private_Lake_DSL_Key_0__Lake_DSL_expandPackageTargetKeyLit__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Key_0__Lake_DSL_expandModuleTargetKeyLit___regBuiltin___private_Lake_DSL_Key_0__Lake_DSL_expandModuleTargetKeyLit__1 "_private.Lake.DSL.Key.0.Lake.DSL.expandModuleTargetKeyLit" Declare, builtin l___private_Lake_DSL_Key_0__Lake_DSL_expandPackageTargetKeyLit___regBuiltin___private_Lake_DSL_Key_0__Lake_DSL_expandPackageTargetKeyLit__1 "_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetKeyLit" Declare] meta [];
     port "_private.Lake.DSL.Key.0.Lake.DSL.expandFacets" = crate::dsl::key::expand_facets {
         fn l___private_Lake_DSL_Key_0__Lake_DSL_expandFacets(x0: lean_types::init::prelude::TSyntax, x1: lean_obj::LArray<lean_types::init::prelude::TSyntax>, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
         boxed l___private_Lake_DSL_Key_0__Lake_DSL_expandFacets___boxed;
@@ -8736,7 +8739,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Meta_0__Lake_DSL_elabMetaIf___regBuiltin___private_Lake_DSL_Meta_0__Lake_DSL_elabMetaIf__1, init l___private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO___regBuiltin___private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Meta_0__Lake_DSL_elabMetaIf___regBuiltin___private_Lake_DSL_Meta_0__Lake_DSL_elabMetaIf__1 "_private.Lake.DSL.Meta.0.Lake.DSL.elabMetaIf" Declare, builtin l___private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO___regBuiltin___private_Lake_DSL_Meta_0__Lake_DSL_elabRunIO__1 "_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO" Declare] meta [];
     port "_private.Lake.DSL.Meta.0.Lake.DSL.expandCmdDo" = crate::dsl::meta::expand_cmd_do {
         fn l___private_Lake_DSL_Meta_0__Lake_DSL_expandCmdDo(x0: lean_types::init::prelude::TSyntax) -> lean_obj::LArray<lean_types::init::prelude::TSyntax>;
     }
@@ -8764,7 +8767,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Package_0__Lake_DSL_elabPackageCommand___regBuiltin___private_Lake_DSL_Package_0__Lake_DSL_elabPackageCommand__1, init l___private_Lake_DSL_Package_0__Lake_DSL_expandPostUpdateDecl___regBuiltin___private_Lake_DSL_Package_0__Lake_DSL_expandPostUpdateDecl__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Package_0__Lake_DSL_elabPackageCommand___regBuiltin___private_Lake_DSL_Package_0__Lake_DSL_elabPackageCommand__1 "_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand" Declare, builtin l___private_Lake_DSL_Package_0__Lake_DSL_expandPostUpdateDecl___regBuiltin___private_Lake_DSL_Package_0__Lake_DSL_expandPostUpdateDecl__1 "_private.Lake.DSL.Package.0.Lake.DSL.expandPostUpdateDecl" Declare] meta [];
     port "_private.Lake.DSL.Package.0.Lake.DSL.elabPackageCommand" = crate::dsl::package::elab_package_command {
         fn l___private_Lake_DSL_Package_0__Lake_DSL_elabPackageCommand(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l___private_Lake_DSL_Package_0__Lake_DSL_elabPackageCommand___boxed;
@@ -8788,7 +8791,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Require_0__Lake_DSL_expandRequireDecl___regBuiltin___private_Lake_DSL_Require_0__Lake_DSL_expandRequireDecl__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Require_0__Lake_DSL_expandRequireDecl___regBuiltin___private_Lake_DSL_Require_0__Lake_DSL_expandRequireDecl__1 "_private.Lake.DSL.Require.0.Lake.DSL.expandRequireDecl" Declare] meta [];
     port "_private.Lake.DSL.Require.0.Lake.DSL.expandDepSpec" = crate::dsl::require::expand_dep_spec {
         fn l___private_Lake_DSL_Require_0__Lake_DSL_expandDepSpec(x0: lean_types::init::prelude::TSyntax, x1: lean_types::Option<lean_types::init::prelude::TSyntax>, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
         boxed l___private_Lake_DSL_Require_0__Lake_DSL_expandDepSpec___boxed;
@@ -8814,7 +8817,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Script_0__Lake_DSL_expandScriptDecl___regBuiltin___private_Lake_DSL_Script_0__Lake_DSL_expandScriptDecl__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Script_0__Lake_DSL_expandScriptDecl___regBuiltin___private_Lake_DSL_Script_0__Lake_DSL_expandScriptDecl__1 "_private.Lake.DSL.Script.0.Lake.DSL.expandScriptDecl" Declare] meta [];
     port "_private.Lake.DSL.Script.0.Lake.DSL.expandScriptDecl" = crate::dsl::script::expand_script_decl {
         fn l___private_Lake_DSL_Script_0__Lake_DSL_expandScriptDecl(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
         boxed l___private_Lake_DSL_Script_0__Lake_DSL_expandScriptDecl___boxed;
@@ -8901,7 +8904,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lake_DSL_Targets_0__Lake_DSL_expandModuleFacetDecl___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandModuleFacetDecl__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_expandPackageFacetDecl___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandPackageFacetDecl__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_expandLibraryFacetDecl___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandLibraryFacetDecl__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_expandTargetCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandTargetCommand__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanLibCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanLibCommand__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanExeCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanExeCommand__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_elabInputfileCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabInputfileCommand__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_elabInputDirCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabInputDirCommand__1, init l___private_Lake_DSL_Targets_0__Lake_DSL_expandExternLibCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandExternLibCommand__1] meta [];
+    init_steps runtime [builtin l___private_Lake_DSL_Targets_0__Lake_DSL_expandModuleFacetDecl___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandModuleFacetDecl__1 "_private.Lake.DSL.Targets.0.Lake.DSL.expandModuleFacetDecl" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_expandPackageFacetDecl___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandPackageFacetDecl__1 "_private.Lake.DSL.Targets.0.Lake.DSL.expandPackageFacetDecl" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_expandLibraryFacetDecl___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandLibraryFacetDecl__1 "_private.Lake.DSL.Targets.0.Lake.DSL.expandLibraryFacetDecl" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_expandTargetCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandTargetCommand__1 "_private.Lake.DSL.Targets.0.Lake.DSL.expandTargetCommand" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanLibCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanLibCommand__1 "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanLibCommand" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanExeCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabLeanExeCommand__1 "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanExeCommand" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_elabInputfileCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabInputfileCommand__1 "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputfileCommand" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_elabInputDirCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_elabInputDirCommand__1 "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputDirCommand" Declare, builtin l___private_Lake_DSL_Targets_0__Lake_DSL_expandExternLibCommand___regBuiltin___private_Lake_DSL_Targets_0__Lake_DSL_expandExternLibCommand__1 "_private.Lake.DSL.Targets.0.Lake.DSL.expandExternLibCommand" Declare] meta [];
     port "_private.Lake.DSL.Targets.0.Lake.DSL.mkConfigDeclDef" = crate::dsl::targets::mk_config_decl_def {
         fn l___private_Lake_DSL_Targets_0__Lake_DSL_mkConfigDeclDef(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: &lean_obj::Obj, x4: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x5: lean_types::Option<lean_types::init::prelude::TSyntax>, x6: lean_types::Option<lean_types::init::prelude::TSyntax>, x7: lean_types::Option<lean_types::init::prelude::TSyntax>, x8: lean_types::init::prelude::TSyntax, x9: slot, x10: slot cell, x11: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::CommandM<'_>;
         boxed l___private_Lake_DSL_Targets_0__Lake_DSL_mkConfigDeclDef___boxed;
@@ -10952,6 +10955,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.ArgList.mk" = crate::util::cli::arg_list_mk {
         fn l_Lake_ArgList_mk(x0: &lean_types::List<lean_obj::LString>) -> lean_types::List<lean_obj::LString>;
         boxed l_Lake_ArgList_mk___boxed;
@@ -11141,6 +11145,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.EResult.state" = crate::util::e_state_t::state {
         fn l_Lake_EResult_state(x0: _ O, x1: _ O, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_EResult_state___boxed;
@@ -11453,6 +11458,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.EquipT.mk" = crate::util::equip_t::mk {
         fn l_Lake_EquipT_mk(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_EquipT_mk___redArg(x3, x4);
@@ -12934,6 +12940,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lake_MainM_failure___redArg___boxed__const__1, l_Lake_MainM_tryCatchError___redArg___boxed__const__1];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_MainM_tryCatchError___redArg___boxed__const__1 "Lake.MainM.tryCatchError._redArg._boxed_const_1" box u32 0, constant l_Lake_MainM_failure___redArg___boxed__const__1 "Lake.MainM.failure._redArg._boxed_const_1" box u32 1, constant l___private_Lake_Util_MainM_0__Lake_MainM_instAlternative "_private.Lake.Util.MainM.0.Lake.MainM.instAlternative"] meta [];
     port "Lake.instMonadMainM._aux_1" = crate::util::main_m::inst_monad_aux_1 {
         fn l_Lake_instMonadMainM___aux__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;
         boxed l_Lake_instMonadMainM___aux__1___boxed;
@@ -13272,6 +13279,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.OrdHashSet.empty" = crate::util::ord_hash_set::empty {
         fn l_Lake_OrdHashSet_empty(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>) -> lean_obj::Obj;
         boxed l_Lake_OrdHashSet_empty___boxed;
@@ -13450,6 +13458,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.RBArray.empty" = crate::util::rb_array::empty {
         fn l_Lake_RBArray_empty(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_RBArray_empty___boxed;
@@ -13603,6 +13612,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [] meta [];
     port "Lake.fetchOrCreate" = crate::util::store::fetch_or_create {
         fn l_Lake_fetchOrCreate(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_fetchOrCreate___boxed;

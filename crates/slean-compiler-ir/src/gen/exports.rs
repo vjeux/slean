@@ -93,7 +93,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_exportAttr];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Compiler_ExportAttr_0__Lean_initFn_00___x40_Lean_Compiler_ExportAttr_1307678936____hygCtx___hyg_2_ -> l_Lean_exportAttr, init l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_docString__1, init l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_declRange__3] meta [];
+    init_steps runtime [init l___private_Lean_Compiler_ExportAttr_0__Lean_initFn_00___x40_Lean_Compiler_ExportAttr_1307678936____hygCtx___hyg_2_ -> l_Lean_exportAttr, builtin l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_docString__1 "Lean.exportAttr" DocString, builtin l___private_Lean_Compiler_ExportAttr_0__Lean_exportAttr___regBuiltin_Lean_exportAttr_declRange__3 "Lean.exportAttr" DeclRange] meta [];
     port "Lean.getExportNameFor?" = crate::compiler::export_attr::get_export_name_for_q {
         fn lean_get_export_name_for(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
@@ -1202,7 +1202,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_IR_UnboxResult_unboxAttr];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2_ -> l_Lean_IR_UnboxResult_unboxAttr, init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_unboxAttr___regBuiltin_Lean_IR_UnboxResult_unboxAttr_docString__1, init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_unboxAttr___regBuiltin_Lean_IR_UnboxResult_unboxAttr_declRange__3] meta [];
+    init_steps runtime [init l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2_ -> l_Lean_IR_UnboxResult_unboxAttr, builtin l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_unboxAttr___regBuiltin_Lean_IR_UnboxResult_unboxAttr_docString__1 "Lean.IR.UnboxResult.unboxAttr" DocString, builtin l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_unboxAttr___regBuiltin_Lean_IR_UnboxResult_unboxAttr_declRange__3 "Lean.IR.UnboxResult.unboxAttr" DeclRange] meta [];
     port "Lean.IR.UnboxResult.hasUnboxAttr" = crate::compiler::ir::unbox_result::has_unbox_attr {
         fn l_Lean_IR_UnboxResult_hasUnboxAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_IR_UnboxResult_hasUnboxAttr___boxed;
@@ -1223,7 +1223,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Compiler_implementedByAttr];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2_ -> l_Lean_Compiler_implementedByAttr, init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_docString__1, init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_declRange__3] meta [];
+    init_steps runtime [init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2_ -> l_Lean_Compiler_implementedByAttr, builtin l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_docString__1 "Lean.Compiler.implementedByAttr" DocString, builtin l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_declRange__3 "Lean.Compiler.implementedByAttr" DeclRange] meta [];
     port "Lean.Compiler.getImplementedBy?" = crate::compiler::implemented_by_attr::get_implemented_by_q {
         fn l_Lean_Compiler_getImplementedBy_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
     }
@@ -1977,7 +1977,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_neverExtractAttr];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_initFn_00___x40_Lean_Compiler_NeverExtractAttr_1636298006____hygCtx___hyg_2_ -> l_Lean_neverExtractAttr, init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_docString__1, init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_declRange__3] meta [];
+    init_steps runtime [init l___private_Lean_Compiler_NeverExtractAttr_0__Lean_initFn_00___x40_Lean_Compiler_NeverExtractAttr_1636298006____hygCtx___hyg_2_ -> l_Lean_neverExtractAttr, builtin l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_docString__1 "Lean.neverExtractAttr" DocString, builtin l___private_Lean_Compiler_NeverExtractAttr_0__Lean_neverExtractAttr___regBuiltin_Lean_neverExtractAttr_declRange__3 "Lean.neverExtractAttr" DeclRange] meta [];
     port "Lean.hasNeverExtractAttribute" = crate::compiler::never_extract_attr::has_never_extract_attribute {
         fn l_Lean_hasNeverExtractAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_hasNeverExtractAttribute___boxed;

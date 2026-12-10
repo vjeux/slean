@@ -3130,6 +3130,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Compiler_LCNF_structProjCases "Lean.Compiler.LCNF.structProjCases", init l___private_Lean_Compiler_LCNF_StructProjCases_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_StructProjCases_268537386____hygCtx___hyg_2_] meta [];
     port "Lean.Compiler.LCNF.StructProjCases.visitDecl" = crate::lcnf::struct_proj_cases::visit_decl {
         fn l_Lean_Compiler_LCNF_StructProjCases_visitDecl(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::StructProjCasesM<'_>;
         boxed l_Lean_Compiler_LCNF_StructProjCases_visitDecl___boxed;

@@ -70,7 +70,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Elab_ComputedFields_computedFieldAttr];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2_ -> l_Lean_Elab_ComputedFields_computedFieldAttr, init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_docString__1, init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_declRange__3] meta [];
+    init_steps runtime [init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2_ -> l_Lean_Elab_ComputedFields_computedFieldAttr, builtin l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_docString__1 "Lean.Elab.ComputedFields.computedFieldAttr" DocString, builtin l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_declRange__3 "Lean.Elab.ComputedFields.computedFieldAttr" DeclRange] meta [];
     port "Lean.Elab.ComputedFields.mkUnsafeCastTo" = crate::computed_fields::mk_unsafe_cast_to {
         fn l_Lean_Elab_ComputedFields_mkUnsafeCastTo(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_ComputedFields_mkUnsafeCastTo___boxed;
@@ -128,7 +128,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg__1, init l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm__1, init l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg__1] meta [];
+    init_steps runtime [builtin l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg__1 "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.controlInfoIdbg" Declare, builtin l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabIdbgTerm__1 "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgTerm" Declare, builtin l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_elabDoIdbg__1 "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabDoIdbg" Declare] meta [];
     port "_private.Lean.Elab.Idbg.0.Lean.Idbg.nameToJson" = crate::idbg::name_to_json {
         fn l___private_Lean_Elab_Idbg_0__Lean_Idbg_nameToJson(x0: lean_types::init::prelude::Name) -> lean_types::lean::data::json::basic::Json;
     }
@@ -211,7 +211,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_Command_elabInductiveCommand "Lean.Elab.Command.elabInductiveCommand", init l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabInductiveCommand___regBuiltin_Lean_Elab_Command_elabInductiveCommand__1, init l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabInductiveCommand___regBuiltin_Lean_Elab_Command_elabInductiveCommand__3, constant l_Lean_Elab_Command_elabCoinductiveCommand "Lean.Elab.Command.elabCoinductiveCommand", init l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabCoinductiveCommand___regBuiltin_Lean_Elab_Command_elabCoinductiveCommand__1] meta [];
+    init_steps runtime [constant l_Lean_Elab_Command_elabInductiveCommand "Lean.Elab.Command.elabInductiveCommand", builtin l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabInductiveCommand___regBuiltin_Lean_Elab_Command_elabInductiveCommand__1 "Lean.Elab.Command.elabInductiveCommand" Declare, builtin l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabInductiveCommand___regBuiltin_Lean_Elab_Command_elabInductiveCommand__3 "Lean.Elab.Command.elabInductiveCommand" Declare, constant l_Lean_Elab_Command_elabCoinductiveCommand "Lean.Elab.Command.elabCoinductiveCommand", builtin l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_elabCoinductiveCommand___regBuiltin_Lean_Elab_Command_elabCoinductiveCommand__1 "Lean.Elab.Command.elabCoinductiveCommand" Declare] meta [];
     port "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.isInductiveFamily" = crate::inductive::is_inductive_family {
         fn l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_isInductiveFamily(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio bool via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Inductive_0__Lean_Elab_Command_isInductiveFamily___boxed;
