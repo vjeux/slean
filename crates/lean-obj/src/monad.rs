@@ -112,10 +112,14 @@ pub trait MonadHandle {
     }
 }
 
+/// The most trailing arguments a handle has: grind's `CommRingProofM` (13: `ProofM`'s reader and
+/// state over `RingM`'s reader over `GoalM`'s 10).
+const MAX_HANDLE_ARGS: usize = 16;
+
 /// A handle's trailing arguments: borrowed raw pointers, for the tier-2 glue only.
 #[doc(hidden)]
 pub struct AbiArgs {
-    buf: [*mut lean_object; 12],
+    buf: [*mut lean_object; MAX_HANDLE_ARGS],
     len: usize,
 }
 
@@ -123,7 +127,7 @@ impl AbiArgs {
     #[doc(hidden)]
     pub fn new() -> AbiArgs {
         AbiArgs {
-            buf: [std::ptr::null_mut(); 12],
+            buf: [std::ptr::null_mut(); MAX_HANDLE_ARGS],
             len: 0,
         }
     }
@@ -707,5 +711,16 @@ mod tests {
             <u8 as ScalarArg>::from_word(<u8 as ScalarArg>::to_word(7)),
             7
         );
+    }
+
+    /// spec 021 FR7: a call passes all of the handle's context arguments, for the deepest handle
+    /// too (grind's `CommRingProofM`, 13 of them, overflowed a 12-slot buffer).
+    #[test]
+    fn abi_args_hold_the_deepest_handle() {
+        let mut a = AbiArgs::new();
+        for _ in 0..13 {
+            a.push(std::ptr::null_mut());
+        }
+        assert_eq!(a.as_slice().len(), 13);
     }
 }
