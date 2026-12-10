@@ -235,3 +235,5 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): _private.Lean.Server.CodeActions.UnknownIdentifier.0.Lean.Server.FileWorker.compareRanges = server::code_actions::unknown_identifier::exports::compare_ranges
 # pending (batch off until the landing gate): Lean.Server.FileWorker.collectOpenNamespaces = server::code_actions::unknown_identifier::exports::collect_open_namespaces
 # pending (batch off until the landing gate): Lean.Server.FileWorker.computeIdQuery? = server::code_actions::unknown_identifier::exports::compute_id_query_q
+# pending (batch off until the landing gate): _private.Lean.Server.Completion.0.Lean.Server.Completion.filterDuplicateCompletionItems = server::completion::exports::filter_duplicate_completion_items
+# pending (batch off until the landing gate): Lean.Server.Completion.find? = server::completion::exports::find_q
