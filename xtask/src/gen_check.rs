@@ -299,9 +299,13 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str]) -> Vec<String> {
     if !g.args.iter().any(|a| a == "--exports") {
         return g.args.clone();
     }
-    let generator = touched
-        .iter()
-        .any(|p| ABI_INPUTS.iter().any(|q| p.starts_with(q)) || p.starts_with("lean-patches/"));
+    let generator = touched.iter().any(|p| {
+        // `calls.txt` and `calls-aux.txt` only feed lean-calls, not the port exports.
+        let calls_list =
+            *p == "crates/lean-abi-gen/calls.txt" || *p == "crates/lean-abi-gen/calls-aux.txt";
+        (!calls_list && ABI_INPUTS.iter().any(|q| p.starts_with(q)))
+            || p.starts_with("lean-patches/")
+    });
     let crates: std::collections::BTreeSet<&str> = touched
         .iter()
         .filter_map(|p| {
@@ -310,7 +314,9 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str]) -> Vec<String> {
         })
         .filter(|c| root.join("crates").join(c).join("ports.txt").exists())
         .collect();
-    if generator || crates.is_empty() {
+    // `--all` (no paths) and generator changes regenerate every crate; otherwise the named crates,
+    // or none: the fingerprints then confirm every crate's exports in a second.
+    if generator || touched.is_empty() {
         return g.args.clone();
     }
     let mut args: Vec<String> = g.args.iter().filter(|a| *a != "--force").cloned().collect();
@@ -451,6 +457,20 @@ mod tests {
         );
         assert_eq!(forced, g.args);
         assert_eq!(run_args(&root, g, &[]), g.args);
+        // calls.txt and calls-aux.txt feed lean-calls only: incremental exports, no crate named.
+        let calls = run_args(
+            &root,
+            g,
+            &[
+                "crates/lean-abi-gen/calls.txt",
+                "crates/lean-abi-gen/calls-aux.txt",
+                "crates/lean-calls/src/lean/meta.rs",
+            ],
+        );
+        assert!(
+            !calls.iter().any(|a| a == "--force" || a == "--crate"),
+            "{calls:?}"
+        );
     }
 
     /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: calls.txt
