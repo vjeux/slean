@@ -4,5 +4,1616 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
-    entry_points [];
+    module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
+    initializers runtime_initialize_Lean_Compiler_BorrowedAnnotation, meta_initialize_Lean_Compiler_BorrowedAnnotation, initialize_Lean_Compiler_BorrowedAnnotation;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.markBorrowed" = crate::compiler::borrowed_annotation::mark_borrowed {
+        fn l_Lean_markBorrowed(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.isMarkedBorrowed" = crate::compiler::borrowed_annotation::is_marked_borrowed {
+        fn l_Lean_isMarkedBorrowed(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_isMarkedBorrowed___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_csimpattr = "Lean.Compiler.CSimpAttr";
+    initializers runtime_initialize_Lean_Compiler_CSimpAttr, meta_initialize_Lean_Compiler_CSimpAttr, initialize_Lean_Compiler_CSimpAttr;
+    imports [
+        Lean_ScopedEnvExtension: runtime_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
+        Lean_Util_Recognizers: runtime_initialize_Lean_Util_Recognizers, initialize_Lean_Util_Recognizers;
+        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
+    ];
+    phases runtime [runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Util_Recognizers, runtime_initialize_Lean_ExtraModUses] meta [];
+    forward [
+        l_Lean_Compiler_CSimp_add(O, u8, O, O) -> O; // Lean.Compiler.CSimp.add def (TObject, UInt8, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_CSimp_add___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.add (boxed)
+        l_Lean_Compiler_CSimp_replaceConstant(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_CSimp_replaceConstant___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant (boxed)
+        l_Lean_Compiler_CSimp_replaceConstant_x3f(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant? def (Object, @& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_CSimp_replaceConstant_x3f___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant? (boxed)
+    ];
+    aliases [l_Lean_Compiler_CSimp_instInhabitedEntry, l_Lean_Compiler_CSimp_instInhabitedEntry_default];
+    globals [l_Lean_Compiler_CSimp_ext, l_Lean_Compiler_CSimp_instInhabitedState, l_Lean_Compiler_CSimp_instInhabitedState_default];
+    scalar_globals [];
+    port "Lean.Compiler.CSimp.State.switch" = crate::compiler::c_simp_attr::state_switch {
+        fn l_Lean_Compiler_CSimp_State_switch(x0: lean_types::lean::compiler::c_simp_attr::State) -> lean_types::lean::compiler::c_simp_attr::State;
+    }
+    port "Lean.Compiler.hasCSimpAttribute" = crate::compiler::c_simp_attr::has_c_simp_attribute {
+        fn l_Lean_Compiler_hasCSimpAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasCSimpAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_closedtermcache = "Lean.Compiler.ClosedTermCache";
+    initializers runtime_initialize_Lean_Compiler_ClosedTermCache, meta_initialize_Lean_Compiler_ClosedTermCache, initialize_Lean_Compiler_ClosedTermCache;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_closedTermCacheExt, l_Lean_instInhabitedClosedTermCache, l_Lean_instInhabitedClosedTermCache_default];
+    scalar_globals [];
+    port "Lean.cacheClosedTermName" = crate::compiler::closed_term_cache::cache_closed_term_name {
+        fn l_Lean_cacheClosedTermName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.getClosedTermName?" = crate::compiler::closed_term_cache::get_closed_term_name_q {
+        fn l_Lean_getClosedTermName_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_getClosedTermName_x3f___boxed;
+    }
+    port "Lean.isClosedTermName" = crate::compiler::closed_term_cache::is_closed_term_name {
+        fn l_Lean_isClosedTermName(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isClosedTermName___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_exportattr = "Lean.Compiler.ExportAttr";
+    initializers runtime_initialize_Lean_Compiler_ExportAttr, meta_initialize_Lean_Compiler_ExportAttr, initialize_Lean_Compiler_ExportAttr;
+    imports [
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+    ];
+    phases runtime [runtime_initialize_Lean_Attributes] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_exportAttr];
+    scalar_globals [];
+    port "Lean.getExportNameFor?" = crate::compiler::export_attr::get_export_name_for_q {
+        fn lean_get_export_name_for(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.isExport" = crate::compiler::export_attr::is_export {
+        fn l_Lean_isExport(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isExport___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_externattr = "Lean.Compiler.ExternAttr";
+    initializers runtime_initialize_Lean_Compiler_ExternAttr, meta_initialize_Lean_Compiler_ExternAttr, initialize_Lean_Compiler_ExternAttr;
+    imports [
+        Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+        Init_Data_String_Lemmas_Order: runtime_initialize_Init_Data_String_Lemmas_Order, initialize_Init_Data_String_Lemmas_Order;
+        Init_Data_String_OrderInstances: runtime_initialize_Init_Data_String_OrderInstances, initialize_Init_Data_String_OrderInstances;
+        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Lean_ProjFns, runtime_initialize_Lean_Attributes, runtime_initialize_Init_Data_String_Lemmas_Order, runtime_initialize_Init_Data_String_OrderInstances, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    forward [
+        l_Lean_ExternEntry_adhoc_elim(O, O, O, O) -> O; // Lean.ExternEntry.adhoc.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_ExternEntry_adhoc_elim___redArg(O, O) -> O; // Lean.ExternEntry.adhoc.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_ExternEntry_ctorElim(O, O, O, O, O) -> O; // Lean.ExternEntry.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_ExternEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ExternEntry.ctorElim (boxed)
+        l_Lean_ExternEntry_ctorElim___redArg(O, O) -> O; // Lean.ExternEntry.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_ExternEntry_inline_elim(O, O, O, O) -> O; // Lean.ExternEntry.inline.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_ExternEntry_inline_elim___redArg(O, O) -> O; // Lean.ExternEntry.inline.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_ExternEntry_opaque_elim(O, O, O, O) -> O; // Lean.ExternEntry.opaque.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_ExternEntry_opaque_elim___redArg(O, O) -> O; // Lean.ExternEntry.opaque.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_ExternEntry_standard_elim(O, O, O, O) -> O; // Lean.ExternEntry.standard.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_ExternEntry_standard_elim___redArg(O, O) -> O; // Lean.ExternEntry.standard.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_instBEqExternAttrData_beq(O, O) -> u8; // Lean.instBEqExternAttrData.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_instBEqExternAttrData_beq___boxed(O, O) -> O; // Lean.instBEqExternAttrData.beq (boxed)
+        l_Lean_instBEqExternEntry_beq(O, O) -> u8; // Lean.instBEqExternEntry.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_instBEqExternEntry_beq___boxed(O, O) -> O; // Lean.instBEqExternEntry.beq (boxed)
+        l_Lean_instHashableExternAttrData_hash(O) -> u64; // Lean.instHashableExternAttrData.hash def (@& TObject) : UInt64
+        l_Lean_instHashableExternAttrData_hash___boxed(O) -> O; // Lean.instHashableExternAttrData.hash (boxed)
+        l_Lean_instHashableExternEntry_hash(O) -> u64; // Lean.instHashableExternEntry.hash def (@& TObject) : UInt64
+        l_Lean_instHashableExternEntry_hash___boxed(O) -> O; // Lean.instHashableExternEntry.hash (boxed)
+    ];
+    aliases [l_Lean_instBEqExternAttrData, l_Lean_instBEqExternEntry, l_Lean_instHashableExternAttrData, l_Lean_instHashableExternEntry];
+    globals [l_Lean_externAttr, l_Lean_instInhabitedExternAttrData, l_Lean_instInhabitedExternAttrData_default];
+    scalar_globals [];
+    port "_private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData" = crate::compiler::extern_attr::syntax_to_extern_attr_data {
+        fn l___private_Lean_Compiler_ExternAttr_0__Lean_syntaxToExternAttrData(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::compiler::extern_attr::ExternAttrData via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_ExternAttr_0__Lean_syntaxToExternAttrData___boxed;
+    }
+    port "Lean.getExternAttrData?" = crate::compiler::extern_attr::get_extern_attr_data_q {
+        fn l_Lean_getExternAttrData_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::extern_attr::ExternAttrData>;
+    }
+    port "Lean.expandExternPatternAux" = crate::compiler::extern_attr::expand_extern_pattern_aux_entry {
+        fn l_Lean_expandExternPatternAux(x0: &lean_types::List<lean_obj::LString>, x1: lean_obj::LString, x2: lean_types::init::data::string::defs::StringPos, x3: lean_obj::LString) -> lean_obj::LString;
+        boxed l_Lean_expandExternPatternAux___boxed;
+    }
+    port "Lean.expandExternPattern" = crate::compiler::extern_attr::expand_extern_pattern {
+        fn l_Lean_expandExternPattern(x0: lean_obj::LString, x1: &lean_types::List<lean_obj::LString>) -> lean_obj::LString;
+        boxed l_Lean_expandExternPattern___boxed;
+    }
+    port "Lean.mkSimpleFnCall" = crate::compiler::extern_attr::mk_simple_fn_call {
+        fn l_Lean_mkSimpleFnCall(x0: lean_obj::LString, x1: lean_types::List<lean_obj::LString>) -> lean_obj::LString;
+    }
+    port "Lean.ExternEntry.backend" = crate::compiler::extern_attr::extern_entry_backend {
+        fn l_Lean_ExternEntry_backend(x0: &lean_types::lean::compiler::extern_attr::ExternEntry) -> lean_types::init::prelude::Name;
+        boxed l_Lean_ExternEntry_backend___boxed;
+    }
+    port "Lean.getExternEntryForAux" = crate::compiler::extern_attr::get_extern_entry_for_aux {
+        fn l_Lean_getExternEntryForAux(x0: &lean_types::init::prelude::Name, x1: &lean_types::List<lean_types::lean::compiler::extern_attr::ExternEntry>) -> lean_types::Option<lean_types::lean::compiler::extern_attr::ExternEntry>;
+        boxed l_Lean_getExternEntryForAux___boxed;
+    }
+    port "Lean.getExternEntryFor" = crate::compiler::extern_attr::get_extern_entry_for {
+        fn l_Lean_getExternEntryFor(x0: &lean_types::lean::compiler::extern_attr::ExternAttrData, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::extern_attr::ExternEntry>;
+        boxed l_Lean_getExternEntryFor___boxed;
+    }
+    port "Lean.isExtern" = crate::compiler::extern_attr::is_extern {
+        fn l_Lean_isExtern(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isExtern___boxed;
+    }
+    port "Lean.isExternC" = crate::compiler::extern_attr::is_extern_c {
+        fn l_Lean_isExternC(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isExternC___boxed;
+    }
+    port "Lean.getExternNameFor" = crate::compiler::extern_attr::get_extern_name_for {
+        fn l_Lean_getExternNameFor(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_getExternNameFor___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ffi = "Lean.Compiler.FFI";
+    initializers runtime_initialize_Lean_Compiler_FFI, meta_initialize_Lean_Compiler_FFI, initialize_Lean_Compiler_FFI;
+    imports [
+        Init_System_FilePath: runtime_initialize_Init_System_FilePath, initialize_Init_System_FilePath;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+    ];
+    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_Search] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_Compiler_FFI_getCFlags_x27];
+    scalar_globals [];
+    port "Lean.Compiler.FFI.getCFlags" = crate::compiler::ffi::get_c_flags {
+        fn l_Lean_Compiler_FFI_getCFlags(x0: lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString>;
+    }
+    port "Lean.Compiler.FFI.getInternalCFlags" = crate::compiler::ffi::get_internal_c_flags {
+        fn l_Lean_Compiler_FFI_getInternalCFlags(x0: &lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lean_Compiler_FFI_getInternalCFlags___boxed;
+    }
+    port "Lean.Compiler.FFI.getLinkerFlags'" = crate::compiler::ffi::get_linker_flags_prime {
+        fn l_Lean_Compiler_FFI_getLinkerFlags_x27(x0: bool) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lean_Compiler_FFI_getLinkerFlags_x27___boxed;
+    }
+    port "Lean.Compiler.FFI.getLinkerFlags" = crate::compiler::ffi::get_linker_flags {
+        fn l_Lean_Compiler_FFI_getLinkerFlags(x0: lean_types::init::system::file_path::FilePath, x1: bool) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lean_Compiler_FFI_getLinkerFlags___boxed;
+    }
+    port "Lean.Compiler.FFI.getInternalLinkerFlags" = crate::compiler::ffi::get_internal_linker_flags {
+        fn l_Lean_Compiler_FFI_getInternalLinkerFlags(x0: &lean_types::init::system::file_path::FilePath) -> lean_obj::LArray<lean_obj::LString>;
+        boxed l_Lean_Compiler_FFI_getInternalLinkerFlags___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir = "Lean.Compiler.IR";
+    initializers runtime_initialize_Lean_Compiler_IR, meta_initialize_Lean_Compiler_IR, initialize_Lean_Compiler_IR;
+    imports [
+        Lean_Compiler_IR_Basic: runtime_initialize_Lean_Compiler_IR_Basic, initialize_Lean_Compiler_IR_Basic;
+        Lean_Compiler_IR_Format: runtime_initialize_Lean_Compiler_IR_Format, initialize_Lean_Compiler_IR_Format;
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+        Lean_Compiler_IR_NormIds: runtime_initialize_Lean_Compiler_IR_NormIds, initialize_Lean_Compiler_IR_NormIds;
+        Lean_Compiler_IR_Checker: runtime_initialize_Lean_Compiler_IR_Checker, initialize_Lean_Compiler_IR_Checker;
+        Lean_Compiler_IR_UnboxResult: runtime_initialize_Lean_Compiler_IR_UnboxResult, initialize_Lean_Compiler_IR_UnboxResult;
+        Lean_Compiler_IR_Sorry: runtime_initialize_Lean_Compiler_IR_Sorry, initialize_Lean_Compiler_IR_Sorry;
+        Lean_Compiler_IR_ToIR: runtime_initialize_Lean_Compiler_IR_ToIR, initialize_Lean_Compiler_IR_ToIR;
+        Lean_Compiler_IR_ToIRType: runtime_initialize_Lean_Compiler_IR_ToIRType, initialize_Lean_Compiler_IR_ToIRType;
+        Lean_Compiler_IR_Meta: runtime_initialize_Lean_Compiler_IR_Meta, initialize_Lean_Compiler_IR_Meta;
+        Lean_Compiler_IR_LLVMBindings: runtime_initialize_Lean_Compiler_IR_LLVMBindings, initialize_Lean_Compiler_IR_LLVMBindings;
+        Lean_Compiler_IR_EmitLLVM: runtime_initialize_Lean_Compiler_IR_EmitLLVM, initialize_Lean_Compiler_IR_EmitLLVM;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_Basic, runtime_initialize_Lean_Compiler_IR_Format, runtime_initialize_Lean_Compiler_IR_CompilerM, runtime_initialize_Lean_Compiler_IR_NormIds, runtime_initialize_Lean_Compiler_IR_Checker, runtime_initialize_Lean_Compiler_IR_UnboxResult, runtime_initialize_Lean_Compiler_IR_Sorry, runtime_initialize_Lean_Compiler_IR_ToIR, runtime_initialize_Lean_Compiler_IR_ToIRType, runtime_initialize_Lean_Compiler_IR_Meta, runtime_initialize_Lean_Compiler_IR_LLVMBindings, runtime_initialize_Lean_Compiler_IR_EmitLLVM] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.compile" = crate::compiler::ir_root::compile {
+        fn l_Lean_IR_compile(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_compile___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_basic = "Lean.Compiler.IR.Basic";
+    initializers runtime_initialize_Lean_Compiler_IR_Basic, meta_initialize_Lean_Compiler_IR_Basic, initialize_Lean_Compiler_IR_Basic;
+    imports [
+        Lean_Compiler_ExternAttr: runtime_initialize_Lean_Compiler_ExternAttr, initialize_Lean_Compiler_ExternAttr;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_ExternAttr, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    forward [
+        l_Lean_IR_Alt_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Alt.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_IR_Alt_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Alt.ctorElim (boxed)
+        l_Lean_IR_Alt_ctorElim___redArg(O, O) -> O; // Lean.IR.Alt.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Alt_ctor_elim(O, O, O, O) -> O; // Lean.IR.Alt.ctor.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Alt_ctor_elim___redArg(O, O) -> O; // Lean.IR.Alt.ctor.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Alt_default_elim(O, O, O, O) -> O; // Lean.IR.Alt.default.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Alt_default_elim___redArg(O, O) -> O; // Lean.IR.Alt.default.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Alt_modifyBodyM(O, O, O, O) -> O; // Lean.IR.Alt.modifyBodyM def (Erased, Object, TObject, Object) : TObject
+        l_Lean_IR_Alt_modifyBodyM___redArg(O, O, O) -> O; // Lean.IR.Alt.modifyBodyM._redArg def (Object, TObject, Object) : TObject
+        l_Lean_IR_Arg_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Arg.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_IR_Arg_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Arg.ctorElim (boxed)
+        l_Lean_IR_Arg_ctorElim___redArg(O, O) -> O; // Lean.IR.Arg.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_Arg_erased_elim(O, O, O, O) -> O; // Lean.IR.Arg.erased.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_Arg_erased_elim___redArg(O, O) -> O; // Lean.IR.Arg.erased.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_Arg_var_elim(O, O, O, O) -> O; // Lean.IR.Arg.var.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_Arg_var_elim___redArg(O, O) -> O; // Lean.IR.Arg.var.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_Decl_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Decl.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_IR_Decl_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Decl.ctorElim (boxed)
+        l_Lean_IR_Decl_ctorElim___redArg(O, O) -> O; // Lean.IR.Decl.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Decl_extern_elim(O, O, O, O) -> O; // Lean.IR.Decl.extern.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Decl_extern_elim___redArg(O, O) -> O; // Lean.IR.Decl.extern.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Decl_fdecl_elim(O, O, O, O) -> O; // Lean.IR.Decl.fdecl.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Decl_fdecl_elim___redArg(O, O) -> O; // Lean.IR.Decl.fdecl.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_ap_elim(O, O, O, O) -> O; // Lean.IR.Expr.ap.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_ap_elim___redArg(O, O) -> O; // Lean.IR.Expr.ap.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_box_elim(O, O, O, O) -> O; // Lean.IR.Expr.box.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_box_elim___redArg(O, O) -> O; // Lean.IR.Expr.box.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Expr.ctorElim (boxed)
+        l_Lean_IR_Expr_ctorElim___redArg(O, O) -> O; // Lean.IR.Expr.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_ctor_elim(O, O, O, O) -> O; // Lean.IR.Expr.ctor.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_ctor_elim___redArg(O, O) -> O; // Lean.IR.Expr.ctor.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_fap_elim(O, O, O, O) -> O; // Lean.IR.Expr.fap.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_fap_elim___redArg(O, O) -> O; // Lean.IR.Expr.fap.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_isShared_elim(O, O, O, O) -> O; // Lean.IR.Expr.isShared.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_isShared_elim___redArg(O, O) -> O; // Lean.IR.Expr.isShared.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_lit_elim(O, O, O, O) -> O; // Lean.IR.Expr.lit.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_lit_elim___redArg(O, O) -> O; // Lean.IR.Expr.lit.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_pap_elim(O, O, O, O) -> O; // Lean.IR.Expr.pap.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_pap_elim___redArg(O, O) -> O; // Lean.IR.Expr.pap.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_proj_elim(O, O, O, O) -> O; // Lean.IR.Expr.proj.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_proj_elim___redArg(O, O) -> O; // Lean.IR.Expr.proj.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_reset_elim(O, O, O, O) -> O; // Lean.IR.Expr.reset.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_reset_elim___redArg(O, O) -> O; // Lean.IR.Expr.reset.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_reuse_elim(O, O, O, O) -> O; // Lean.IR.Expr.reuse.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_reuse_elim___redArg(O, O) -> O; // Lean.IR.Expr.reuse.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_sproj_elim(O, O, O, O) -> O; // Lean.IR.Expr.sproj.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_sproj_elim___redArg(O, O) -> O; // Lean.IR.Expr.sproj.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_unbox_elim(O, O, O, O) -> O; // Lean.IR.Expr.unbox.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_unbox_elim___redArg(O, O) -> O; // Lean.IR.Expr.unbox.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_Expr_uproj_elim(O, O, O, O) -> O; // Lean.IR.Expr.uproj.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_Expr_uproj_elim___redArg(O, O) -> O; // Lean.IR.Expr.uproj.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_FnBody_case_elim(O, O, O, O) -> O; // Lean.IR.FnBody.case.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_case_elim___redArg(O, O) -> O; // Lean.IR.FnBody.case.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_ctorElim(O, O, O, O, O) -> O; // Lean.IR.FnBody.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.FnBody.ctorElim (boxed)
+        l_Lean_IR_FnBody_ctorElim___redArg(O, O) -> O; // Lean.IR.FnBody.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_dec_elim(O, O, O, O) -> O; // Lean.IR.FnBody.dec.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_dec_elim___redArg(O, O) -> O; // Lean.IR.FnBody.dec.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_del_elim(O, O, O, O) -> O; // Lean.IR.FnBody.del.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_del_elim___redArg(O, O) -> O; // Lean.IR.FnBody.del.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_inc_elim(O, O, O, O) -> O; // Lean.IR.FnBody.inc.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_inc_elim___redArg(O, O) -> O; // Lean.IR.FnBody.inc.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_jdecl_elim(O, O, O, O) -> O; // Lean.IR.FnBody.jdecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_jdecl_elim___redArg(O, O) -> O; // Lean.IR.FnBody.jdecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_jmp_elim(O, O, O, O) -> O; // Lean.IR.FnBody.jmp.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_jmp_elim___redArg(O, O) -> O; // Lean.IR.FnBody.jmp.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_ret_elim(O, O, O, O) -> O; // Lean.IR.FnBody.ret.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_ret_elim___redArg(O, O) -> O; // Lean.IR.FnBody.ret.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_setTag_elim(O, O, O, O) -> O; // Lean.IR.FnBody.setTag.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_setTag_elim___redArg(O, O) -> O; // Lean.IR.FnBody.setTag.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_set_elim(O, O, O, O) -> O; // Lean.IR.FnBody.set.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_set_elim___redArg(O, O) -> O; // Lean.IR.FnBody.set.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_sset_elim(O, O, O, O) -> O; // Lean.IR.FnBody.sset.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_sset_elim___redArg(O, O) -> O; // Lean.IR.FnBody.sset.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_unreachable_elim(O, O, O, O) -> O; // Lean.IR.FnBody.unreachable.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_unreachable_elim___redArg(O, O) -> O; // Lean.IR.FnBody.unreachable.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_uset_elim(O, O, O, O) -> O; // Lean.IR.FnBody.uset.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_uset_elim___redArg(O, O) -> O; // Lean.IR.FnBody.uset.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_FnBody_vdecl_elim(O, O, O, O) -> O; // Lean.IR.FnBody.vdecl.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_FnBody_vdecl_elim___redArg(O, O) -> O; // Lean.IR.FnBody.vdecl.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_ctorElim(O, O, O, O, O) -> O; // Lean.IR.IRType.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.IRType.ctorElim (boxed)
+        l_Lean_IR_IRType_ctorElim___redArg(O, O) -> O; // Lean.IR.IRType.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_erased_elim(O, O, O, O) -> O; // Lean.IR.IRType.erased.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_erased_elim___redArg(O, O) -> O; // Lean.IR.IRType.erased.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_float32_elim(O, O, O, O) -> O; // Lean.IR.IRType.float32.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_float32_elim___redArg(O, O) -> O; // Lean.IR.IRType.float32.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_float_elim(O, O, O, O) -> O; // Lean.IR.IRType.float.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_float_elim___redArg(O, O) -> O; // Lean.IR.IRType.float.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_object_elim(O, O, O, O) -> O; // Lean.IR.IRType.object.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_object_elim___redArg(O, O) -> O; // Lean.IR.IRType.object.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_struct_elim(O, O, O, O) -> O; // Lean.IR.IRType.struct.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_struct_elim___redArg(O, O) -> O; // Lean.IR.IRType.struct.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_tagged_elim(O, O, O, O) -> O; // Lean.IR.IRType.tagged.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_tagged_elim___redArg(O, O) -> O; // Lean.IR.IRType.tagged.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_tobject_elim(O, O, O, O) -> O; // Lean.IR.IRType.tobject.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_tobject_elim___redArg(O, O) -> O; // Lean.IR.IRType.tobject.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_uint16_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint16.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_uint16_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint16.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_uint32_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint32.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_uint32_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint32.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_uint64_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint64.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_uint64_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint64.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_uint8_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint8.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_uint8_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint8.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_union_elim(O, O, O, O) -> O; // Lean.IR.IRType.union.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_union_elim___redArg(O, O) -> O; // Lean.IR.IRType.union.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_usize_elim(O, O, O, O) -> O; // Lean.IR.IRType.usize.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_usize_elim___redArg(O, O) -> O; // Lean.IR.IRType.usize.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_IRType_void_elim(O, O, O, O) -> O; // Lean.IR.IRType.void.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_IR_IRType_void_elim___redArg(O, O) -> O; // Lean.IR.IRType.void.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_IR_LitVal_ctorElim(O, O, O, O, O) -> O; // Lean.IR.LitVal.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_IR_LitVal_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.LitVal.ctorElim (boxed)
+        l_Lean_IR_LitVal_ctorElim___redArg(O, O) -> O; // Lean.IR.LitVal.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LitVal_num_elim(O, O, O, O) -> O; // Lean.IR.LitVal.num.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_LitVal_num_elim___redArg(O, O) -> O; // Lean.IR.LitVal.num.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LitVal_str_elim(O, O, O, O) -> O; // Lean.IR.LitVal.str.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_LitVal_str_elim___redArg(O, O) -> O; // Lean.IR.LitVal.str.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LocalContextEntry_ctorElim(O, O, O, O, O) -> O; // Lean.IR.LocalContextEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_IR_LocalContextEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.LocalContextEntry.ctorElim (boxed)
+        l_Lean_IR_LocalContextEntry_ctorElim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LocalContextEntry_localVar_elim(O, O, O, O) -> O; // Lean.IR.LocalContextEntry.localVar.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_LocalContextEntry_localVar_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.localVar.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LocalContextEntry_param_elim(O, O, O, O) -> O; // Lean.IR.LocalContextEntry.param.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_LocalContextEntry_param_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.param.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_instBEqArg_beq(O, O) -> u8; // Lean.IR.instBEqArg.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_IR_instBEqArg_beq___boxed(O, O) -> O; // Lean.IR.instBEqArg.beq (boxed)
+        l_Lean_IR_instBEqCtorInfo_beq(O, O) -> u8; // Lean.IR.instBEqCtorInfo.beq def (@& Object, @& Object) : UInt8
+        l_Lean_IR_instBEqCtorInfo_beq___boxed(O, O) -> O; // Lean.IR.instBEqCtorInfo.beq (boxed)
+        l_Lean_IR_instBEqIRType_beq(O, O) -> u8; // Lean.IR.instBEqIRType.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_IR_instBEqIRType_beq___boxed(O, O) -> O; // Lean.IR.instBEqIRType.beq (boxed)
+        l_Lean_IR_instBEqJoinPointId_beq(O, O) -> u8; // Lean.IR.instBEqJoinPointId.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_IR_instBEqJoinPointId_beq___boxed(O, O) -> O; // Lean.IR.instBEqJoinPointId.beq (boxed)
+        l_Lean_IR_instBEqLitVal_beq(O, O) -> u8; // Lean.IR.instBEqLitVal.beq def (@& Object, @& Object) : UInt8
+        l_Lean_IR_instBEqLitVal_beq___boxed(O, O) -> O; // Lean.IR.instBEqLitVal.beq (boxed)
+        l_Lean_IR_instBEqVarId_beq(O, O) -> u8; // Lean.IR.instBEqVarId.beq def (@& TObject, @& TObject) : UInt8
+        l_Lean_IR_instBEqVarId_beq___boxed(O, O) -> O; // Lean.IR.instBEqVarId.beq (boxed)
+        l_Lean_IR_instHashableJoinPointId_hash(O) -> u64; // Lean.IR.instHashableJoinPointId.hash def (@& TObject) : UInt64
+        l_Lean_IR_instHashableJoinPointId_hash___boxed(O) -> O; // Lean.IR.instHashableJoinPointId.hash (boxed)
+        l_Lean_IR_instHashableVarId_hash(O) -> u64; // Lean.IR.instHashableVarId.hash def (@& TObject) : UInt64
+        l_Lean_IR_instHashableVarId_hash___boxed(O) -> O; // Lean.IR.instHashableVarId.hash (boxed)
+        l_Lean_IR_instReprArg_repr(O, O) -> O; // Lean.IR.instReprArg.repr def (TObject, @& TObject) : TObject
+        l_Lean_IR_instReprArg_repr___boxed(O, O) -> O; // Lean.IR.instReprArg.repr (boxed)
+        l_Lean_IR_instReprCtorInfo_repr(O, O) -> O; // Lean.IR.instReprCtorInfo.repr def (Object, @& TObject) : TObject
+        l_Lean_IR_instReprCtorInfo_repr___boxed(O, O) -> O; // Lean.IR.instReprCtorInfo.repr (boxed)
+        l_Lean_IR_instReprCtorInfo_repr___redArg(O) -> O; // Lean.IR.instReprCtorInfo.repr._redArg def (Object) : TObject
+        l_Lean_IR_instReprIRType_repr(O, O) -> O; // Lean.IR.instReprIRType.repr def (TObject, @& TObject) : TObject
+        l_Lean_IR_instReprIRType_repr___boxed(O, O) -> O; // Lean.IR.instReprIRType.repr (boxed)
+        l_Lean_IR_instReprJoinPointId_repr(O, O) -> O; // Lean.IR.instReprJoinPointId.repr def (TObject, @& TObject) : TObject
+        l_Lean_IR_instReprJoinPointId_repr___boxed(O, O) -> O; // Lean.IR.instReprJoinPointId.repr (boxed)
+        l_Lean_IR_instReprJoinPointId_repr___redArg(O) -> O; // Lean.IR.instReprJoinPointId.repr._redArg def (TObject) : TObject
+        l_Lean_IR_instReprParam_repr(O, O) -> O; // Lean.IR.instReprParam.repr def (Object, @& TObject) : TObject
+        l_Lean_IR_instReprParam_repr___boxed(O, O) -> O; // Lean.IR.instReprParam.repr (boxed)
+        l_Lean_IR_instReprParam_repr___redArg(O) -> O; // Lean.IR.instReprParam.repr._redArg def (Object) : TObject
+        l_Lean_IR_instReprVarId_repr(O, O) -> O; // Lean.IR.instReprVarId.repr def (TObject, @& TObject) : TObject
+        l_Lean_IR_instReprVarId_repr___boxed(O, O) -> O; // Lean.IR.instReprVarId.repr (boxed)
+        l_Lean_IR_instReprVarId_repr___redArg(O) -> O; // Lean.IR.instReprVarId.repr._redArg def (TObject) : TObject
+        l_Lean_IR_modifyJPsM(O, O, O, O) -> O; // Lean.IR.modifyJPsM def (Erased, Object, Object, TObject) : TObject
+        l_Lean_IR_modifyJPsM___redArg(O, O, O) -> O; // Lean.IR.modifyJPsM._redArg def (Object, Object, TObject) : TObject
+    ];
+    aliases [l_Lean_IR_instAlphaEqvArg, l_Lean_IR_instAlphaEqvArrayArg, l_Lean_IR_instAlphaEqvExpr, l_Lean_IR_instAlphaEqvVarId, l_Lean_IR_instBEqArg, l_Lean_IR_instBEqCtorInfo, l_Lean_IR_instBEqFnBody, l_Lean_IR_instBEqIRType, l_Lean_IR_instBEqJoinPointId, l_Lean_IR_instBEqLitVal, l_Lean_IR_instBEqVarId, l_Lean_IR_instHashableJoinPointId, l_Lean_IR_instHashableVarId, l_Lean_IR_instInhabitedAlt, l_Lean_IR_instInhabitedAlt_default__1, l_Lean_IR_instInhabitedArg, l_Lean_IR_instInhabitedArg_default, l_Lean_IR_instInhabitedCtorInfo, l_Lean_IR_instInhabitedCtorInfo_default, l_Lean_IR_instInhabitedDecl, l_Lean_IR_instInhabitedDecl_default, l_Lean_IR_instInhabitedExpr, l_Lean_IR_instInhabitedExpr_default, l_Lean_IR_instInhabitedFnBody, l_Lean_IR_instInhabitedFnBody_default__1, l_Lean_IR_instInhabitedLitVal, l_Lean_IR_instInhabitedLitVal_default, l_Lean_IR_instInhabitedParam, l_Lean_IR_instInhabitedParam_default, l_Lean_IR_instReprArg, l_Lean_IR_instReprCtorInfo, l_Lean_IR_instReprIRType, l_Lean_IR_instReprJoinPointId, l_Lean_IR_instReprParam, l_Lean_IR_instReprVarId, l_Lean_IR_instToStringJoinPointId, l_Lean_IR_instToStringVarId];
+    globals [l_Lean_IR_FnBody_nil, l_Lean_IR_instInhabitedIRType, l_Lean_IR_instInhabitedIRType_default, l_Lean_IR_instInhabitedJoinPointId, l_Lean_IR_instInhabitedJoinPointId_default, l_Lean_IR_instInhabitedVarId, l_Lean_IR_instInhabitedVarId_default];
+    scalar_globals [];
+    port "Lean.IR.Index.lt" = crate::compiler::ir::basic::index_lt {
+        fn l_Lean_IR_Index_lt(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_IR_Index_lt___boxed;
+    }
+    port "Lean.IR.IRType.isScalar" = crate::compiler::ir::basic::ir_type_is_scalar {
+        fn l_Lean_IR_IRType_isScalar(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_IRType_isScalar___boxed;
+    }
+    port "Lean.IR.IRType.isObj" = crate::compiler::ir::basic::ir_type_is_obj {
+        fn l_Lean_IR_IRType_isObj(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_IRType_isObj___boxed;
+    }
+    port "Lean.IR.IRType.isPossibleRef" = crate::compiler::ir::basic::ir_type_is_possible_ref {
+        fn l_Lean_IR_IRType_isPossibleRef(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_IRType_isPossibleRef___boxed;
+    }
+    port "Lean.IR.IRType.isDefiniteRef" = crate::compiler::ir::basic::ir_type_is_definite_ref {
+        fn l_Lean_IR_IRType_isDefiniteRef(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_IRType_isDefiniteRef___boxed;
+    }
+    port "Lean.IR.IRType.isErased" = crate::compiler::ir::basic::ir_type_is_erased {
+        fn l_Lean_IR_IRType_isErased(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_IRType_isErased___boxed;
+    }
+    port "Lean.IR.IRType.isVoid" = crate::compiler::ir::basic::ir_type_is_void {
+        fn l_Lean_IR_IRType_isVoid(x0: &lean_types::lean::compiler::ir::basic::IRType) -> bool;
+        boxed l_Lean_IR_IRType_isVoid___boxed;
+    }
+    port "Lean.IR.IRType.boxed" = crate::compiler::ir::basic::ir_type_boxed {
+        fn l_Lean_IR_IRType_boxed(x0: &lean_types::lean::compiler::ir::basic::IRType) -> lean_types::lean::compiler::ir::basic::IRType;
+        boxed l_Lean_IR_IRType_boxed___boxed;
+    }
+    port "Lean.IR.Arg.beq" = crate::compiler::ir::basic::arg_beq {
+        fn l_Lean_IR_Arg_beq(x0: &lean_types::lean::compiler::ir::basic::Arg, x1: &lean_types::lean::compiler::ir::basic::Arg) -> bool;
+        boxed l_Lean_IR_Arg_beq___boxed;
+    }
+    port "Lean.IR.CtorInfo.isRef" = crate::compiler::ir::basic::ctor_info_is_ref {
+        fn l_Lean_IR_CtorInfo_isRef(x0: &lean_types::lean::compiler::ir::basic::CtorInfo) -> bool;
+        boxed l_Lean_IR_CtorInfo_isRef___boxed;
+    }
+    port "Lean.IR.CtorInfo.isScalar" = crate::compiler::ir::basic::ctor_info_is_scalar {
+        fn l_Lean_IR_CtorInfo_isScalar(x0: &lean_types::lean::compiler::ir::basic::CtorInfo) -> bool;
+        boxed l_Lean_IR_CtorInfo_isScalar___boxed;
+    }
+    port "Lean.IR.CtorInfo.type" = crate::compiler::ir::basic::ctor_info_type {
+        fn l_Lean_IR_CtorInfo_type(x0: &lean_types::lean::compiler::ir::basic::CtorInfo) -> lean_types::lean::compiler::ir::basic::IRType;
+        boxed l_Lean_IR_CtorInfo_type___boxed;
+    }
+    port "Lean.IR.FnBody.isTerminal" = crate::compiler::ir::basic::fn_body_is_terminal {
+        fn l_Lean_IR_FnBody_isTerminal(x0: &lean_types::lean::compiler::ir::basic::FnBody) -> bool;
+        boxed l_Lean_IR_FnBody_isTerminal___boxed;
+    }
+    port "Lean.IR.FnBody.body" = crate::compiler::ir::basic::fn_body_body {
+        fn l_Lean_IR_FnBody_body(x0: &lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+        boxed l_Lean_IR_FnBody_body___boxed;
+    }
+    port "Lean.IR.FnBody.setBody" = crate::compiler::ir::basic::fn_body_set_body {
+        fn l_Lean_IR_FnBody_setBody(x0: lean_types::lean::compiler::ir::basic::FnBody, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.FnBody.resetBody" = crate::compiler::ir::basic::fn_body_reset_body {
+        fn l_Lean_IR_FnBody_resetBody(x0: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.FnBody.split" = crate::compiler::ir::basic::fn_body_split {
+        fn l_Lean_IR_FnBody_split(x0: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::Prod<lean_types::lean::compiler::ir::basic::FnBody, lean_types::lean::compiler::ir::basic::FnBody>;
+    }
+    port "Lean.IR.Alt.body" = crate::compiler::ir::basic::alt_body {
+        fn l_Lean_IR_Alt_body(x0: &lean_types::lean::compiler::ir::basic::Alt) -> lean_types::lean::compiler::ir::basic::FnBody;
+        boxed l_Lean_IR_Alt_body___boxed;
+    }
+    port "Lean.IR.Alt.setBody" = crate::compiler::ir::basic::alt_set_body {
+        fn l_Lean_IR_Alt_setBody(x0: lean_types::lean::compiler::ir::basic::Alt, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::Alt;
+    }
+    port "Lean.IR.Alt.modifyBody" = crate::compiler::ir::basic::alt_modify_body {
+        fn l_Lean_IR_Alt_modifyBody(x0: lean_obj::Obj, x1: lean_types::lean::compiler::ir::basic::Alt) -> lean_types::lean::compiler::ir::basic::Alt;
+    }
+    port "Lean.IR.Alt.isDefault" = crate::compiler::ir::basic::alt_is_default {
+        fn l_Lean_IR_Alt_isDefault(x0: &lean_types::lean::compiler::ir::basic::Alt) -> bool;
+        boxed l_Lean_IR_Alt_isDefault___boxed;
+    }
+    port "Lean.IR.push" = crate::compiler::ir::basic::push {
+        fn l_Lean_IR_push(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>;
+    }
+    port "Lean.IR.flattenAux" = crate::compiler::ir::basic::flatten_aux {
+        fn l_Lean_IR_flattenAux(x0: lean_types::lean::compiler::ir::basic::FnBody, x1: lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>) -> lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>, lean_types::lean::compiler::ir::basic::FnBody>;
+    }
+    port "Lean.IR.FnBody.flatten" = crate::compiler::ir::basic::fn_body_flatten {
+        fn l_Lean_IR_FnBody_flatten(x0: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::Prod<lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>, lean_types::lean::compiler::ir::basic::FnBody>;
+    }
+    port "Lean.IR.reshapeAux" = crate::compiler::ir::basic::reshape_aux {
+        fn l_Lean_IR_reshapeAux(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>, x1: lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.reshape" = crate::compiler::ir::basic::reshape {
+        fn l_Lean_IR_reshape(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.modifyJPs" = crate::compiler::ir::basic::modify_jps {
+        fn l_Lean_IR_modifyJPs(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>, x1: lean_obj::Obj) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::FnBody>;
+    }
+    port "Lean.IR.Decl.name" = crate::compiler::ir::basic::decl_name {
+        fn l_Lean_IR_Decl_name(x0: &lean_types::lean::compiler::ir::basic::Decl) -> lean_types::init::prelude::Name;
+        boxed l_Lean_IR_Decl_name___boxed;
+    }
+    port "Lean.IR.Decl.params" = crate::compiler::ir::basic::decl_params {
+        fn l_Lean_IR_Decl_params(x0: &lean_types::lean::compiler::ir::basic::Decl) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>;
+        boxed l_Lean_IR_Decl_params___boxed;
+    }
+    port "Lean.IR.Decl.resultType" = crate::compiler::ir::basic::decl_result_type {
+        fn l_Lean_IR_Decl_resultType(x0: &lean_types::lean::compiler::ir::basic::Decl) -> lean_types::lean::compiler::ir::basic::IRType;
+        boxed l_Lean_IR_Decl_resultType___boxed;
+    }
+    port "Lean.IR.Decl.isExtern" = crate::compiler::ir::basic::decl_is_extern {
+        fn l_Lean_IR_Decl_isExtern(x0: &lean_types::lean::compiler::ir::basic::Decl) -> bool;
+        boxed l_Lean_IR_Decl_isExtern___boxed;
+    }
+    port "Lean.IR.Decl.getInfo" = crate::compiler::ir::basic::decl_get_info {
+        fn l_Lean_IR_Decl_getInfo(x0: &lean_types::lean::compiler::ir::basic::Decl) -> lean_types::lean::compiler::ir::basic::DeclInfo;
+        boxed l_Lean_IR_Decl_getInfo___boxed;
+    }
+    port "Lean.IR.Decl.updateBody!" = crate::compiler::ir::basic::decl_update_body_bang {
+        fn l_Lean_IR_Decl_updateBody_x21(x0: lean_types::lean::compiler::ir::basic::Decl, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::Decl;
+    }
+    port "Lean.IR.mkDummyExternDecl" = crate::compiler::ir::basic::mk_dummy_extern_decl {
+        fn l_Lean_IR_mkDummyExternDecl(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>, x2: lean_types::lean::compiler::ir::basic::IRType) -> lean_types::lean::compiler::ir::basic::Decl;
+    }
+    port "Lean.IR.mkIndexSet" = crate::compiler::ir::basic::mk_index_set {
+        fn l_Lean_IR_mkIndexSet(x0: lean_obj::Nat) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_obj::Nat>;
+    }
+    port "Lean.IR.LocalContext.addLocal" = crate::compiler::ir::basic::local_context_add_local {
+        fn l_Lean_IR_LocalContext_addLocal(x0: lean_types::lean::compiler::ir::basic::LocalContext, x1: lean_types::lean::compiler::ir::basic::VarId, x2: lean_types::lean::compiler::ir::basic::IRType, x3: lean_types::lean::compiler::ir::basic::Expr) -> lean_types::lean::compiler::ir::basic::LocalContext;
+    }
+    port "Lean.IR.LocalContext.addJP" = crate::compiler::ir::basic::local_context_add_jp {
+        fn l_Lean_IR_LocalContext_addJP(x0: lean_types::lean::compiler::ir::basic::LocalContext, x1: lean_types::lean::compiler::ir::basic::JoinPointId, x2: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>, x3: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::LocalContext;
+    }
+    port "Lean.IR.LocalContext.addParam" = crate::compiler::ir::basic::local_context_add_param_entry {
+        fn l_Lean_IR_LocalContext_addParam(x0: lean_types::lean::compiler::ir::basic::LocalContext, x1: lean_types::lean::compiler::ir::basic::Param) -> lean_types::lean::compiler::ir::basic::LocalContext;
+    }
+    port "Lean.IR.LocalContext.addParams" = crate::compiler::ir::basic::local_context_add_params {
+        fn l_Lean_IR_LocalContext_addParams(x0: lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>) -> lean_types::lean::compiler::ir::basic::LocalContext;
+        boxed l_Lean_IR_LocalContext_addParams___boxed;
+    }
+    port "Lean.IR.LocalContext.isJP" = crate::compiler::ir::basic::local_context_is_jp {
+        fn l_Lean_IR_LocalContext_isJP(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::JoinPointId) -> bool;
+        boxed l_Lean_IR_LocalContext_isJP___boxed;
+    }
+    port "Lean.IR.LocalContext.getJPBody" = crate::compiler::ir::basic::local_context_get_jp_body {
+        fn l_Lean_IR_LocalContext_getJPBody(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::JoinPointId) -> lean_types::Option<lean_types::lean::compiler::ir::basic::FnBody>;
+        boxed l_Lean_IR_LocalContext_getJPBody___boxed;
+    }
+    port "Lean.IR.LocalContext.getJPParams" = crate::compiler::ir::basic::local_context_get_jp_params {
+        fn l_Lean_IR_LocalContext_getJPParams(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::JoinPointId) -> lean_types::Option<lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>>;
+        boxed l_Lean_IR_LocalContext_getJPParams___boxed;
+    }
+    port "Lean.IR.LocalContext.isParam" = crate::compiler::ir::basic::local_context_is_param {
+        fn l_Lean_IR_LocalContext_isParam(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::VarId) -> bool;
+        boxed l_Lean_IR_LocalContext_isParam___boxed;
+    }
+    port "Lean.IR.LocalContext.isLocalVar" = crate::compiler::ir::basic::local_context_is_local_var {
+        fn l_Lean_IR_LocalContext_isLocalVar(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::VarId) -> bool;
+        boxed l_Lean_IR_LocalContext_isLocalVar___boxed;
+    }
+    port "Lean.IR.LocalContext.eraseJoinPointDecl" = crate::compiler::ir::basic::local_context_erase_join_point_decl {
+        fn l_Lean_IR_LocalContext_eraseJoinPointDecl(x0: lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::JoinPointId) -> lean_types::lean::compiler::ir::basic::LocalContext;
+        boxed l_Lean_IR_LocalContext_eraseJoinPointDecl___boxed;
+    }
+    port "Lean.IR.LocalContext.getType" = crate::compiler::ir::basic::local_context_get_type {
+        fn l_Lean_IR_LocalContext_getType(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::VarId) -> lean_types::Option<lean_types::lean::compiler::ir::basic::IRType>;
+        boxed l_Lean_IR_LocalContext_getType___boxed;
+    }
+    port "Lean.IR.LocalContext.getValue" = crate::compiler::ir::basic::local_context_get_value {
+        fn l_Lean_IR_LocalContext_getValue(x0: &lean_types::lean::compiler::ir::basic::LocalContext, x1: &lean_types::lean::compiler::ir::basic::VarId) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Expr>;
+        boxed l_Lean_IR_LocalContext_getValue___boxed;
+    }
+    port "Lean.IR.VarId.alphaEqv" = crate::compiler::ir::basic::var_id_alpha_eqv {
+        fn l_Lean_IR_VarId_alphaEqv(x0: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: &lean_types::lean::compiler::ir::basic::VarId, x2: &lean_types::lean::compiler::ir::basic::VarId) -> bool;
+        boxed l_Lean_IR_VarId_alphaEqv___boxed;
+    }
+    port "Lean.IR.Arg.alphaEqv" = crate::compiler::ir::basic::arg_alpha_eqv {
+        fn l_Lean_IR_Arg_alphaEqv(x0: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: &lean_types::lean::compiler::ir::basic::Arg, x2: &lean_types::lean::compiler::ir::basic::Arg) -> bool;
+        boxed l_Lean_IR_Arg_alphaEqv___boxed;
+    }
+    port "Lean.IR.args.alphaEqv" = crate::compiler::ir::basic::args_alpha_eqv {
+        fn l_Lean_IR_args_alphaEqv(x0: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Arg>, x2: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Arg>) -> bool;
+        boxed l_Lean_IR_args_alphaEqv___boxed;
+    }
+    port "Lean.IR.Expr.alphaEqv" = crate::compiler::ir::basic::expr_alpha_eqv {
+        fn l_Lean_IR_Expr_alphaEqv(x0: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: &lean_types::lean::compiler::ir::basic::Expr, x2: &lean_types::lean::compiler::ir::basic::Expr) -> bool;
+        boxed l_Lean_IR_Expr_alphaEqv___boxed;
+    }
+    port "Lean.IR.addVarRename" = crate::compiler::ir::basic::add_var_rename {
+        fn l_Lean_IR_addVarRename(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>;
+    }
+    port "Lean.IR.addParamRename" = crate::compiler::ir::basic::add_param_rename_entry {
+        fn l_Lean_IR_addParamRename(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: lean_types::lean::compiler::ir::basic::Param, x2: lean_types::lean::compiler::ir::basic::Param) -> lean_types::Option<lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>>;
+    }
+    port "Lean.IR.addParamsRename" = crate::compiler::ir::basic::add_params_rename_entry {
+        fn l_Lean_IR_addParamsRename(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>, x2: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>) -> lean_types::Option<lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>>;
+        boxed l_Lean_IR_addParamsRename___boxed;
+    }
+    port "Lean.IR.FnBody.alphaEqv" = crate::compiler::ir::basic::fn_body_alpha_eqv {
+        fn l_Lean_IR_FnBody_alphaEqv(x0: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: lean_types::lean::compiler::ir::basic::FnBody) -> bool;
+        boxed l_Lean_IR_FnBody_alphaEqv___boxed;
+    }
+    port "Lean.IR.FnBody.beq" = crate::compiler::ir::basic::fn_body_beq {
+        fn l_Lean_IR_FnBody_beq(x0: lean_types::lean::compiler::ir::basic::FnBody, x1: lean_types::lean::compiler::ir::basic::FnBody) -> bool;
+        boxed l_Lean_IR_FnBody_beq___boxed;
+    }
+    port "Lean.IR.mkIf" = crate::compiler::ir::basic::mk_if {
+        fn l_Lean_IR_mkIf(x0: lean_types::lean::compiler::ir::basic::VarId, x1: lean_types::lean::compiler::ir::basic::FnBody, x2: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.getUnboxOpName" = crate::compiler::ir::basic::get_unbox_op_name {
+        fn l_Lean_IR_getUnboxOpName(x0: &lean_types::lean::compiler::ir::basic::IRType) -> lean_obj::LString;
+        boxed l_Lean_IR_getUnboxOpName___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_checker = "Lean.Compiler.IR.Checker";
+    initializers runtime_initialize_Lean_Compiler_IR_Checker, meta_initialize_Lean_Compiler_IR_Checker, initialize_Lean_Compiler_IR_Checker;
+    imports [
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM, runtime_initialize_Lean_Runtime] meta [];
+    forward [
+        l_Lean_IR_Checker_checkArg(O, O, O, O, O) -> O; // Lean.IR.Checker.checkArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkArg (boxed)
+        l_Lean_IR_Checker_checkArgs(O, O, O, O, O) -> O; // Lean.IR.Checker.checkArgs def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkArgs___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkArgs (boxed)
+        l_Lean_IR_Checker_checkDecl(O, O, O, O, O) -> O; // Lean.IR.Checker.checkDecl def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkDecl___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkDecl (boxed)
+        l_Lean_IR_Checker_checkEqTypes(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkEqTypes def (@& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkEqTypes___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkEqTypes (boxed)
+        l_Lean_IR_Checker_checkExpr(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkExpr def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkExpr___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkExpr (boxed)
+        l_Lean_IR_Checker_checkFnBody(O, O, O, O, O) -> O; // Lean.IR.Checker.checkFnBody def (TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkFnBody___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkFnBody (boxed)
+        l_Lean_IR_Checker_checkFullApp(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkFullApp def (TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkFullApp___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkFullApp (boxed)
+        l_Lean_IR_Checker_checkJP(O, O, O, O, O) -> O; // Lean.IR.Checker.checkJP def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkJP___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkJP (boxed)
+        l_Lean_IR_Checker_checkObjType(O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjType def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkObjType___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjType (boxed)
+        l_Lean_IR_Checker_checkObjVar(O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkObjVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjVar (boxed)
+        l_Lean_IR_Checker_checkPartialApp(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkPartialApp def (TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkPartialApp___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkPartialApp (boxed)
+        l_Lean_IR_Checker_checkScalarType(O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarType def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkScalarType___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarType (boxed)
+        l_Lean_IR_Checker_checkScalarVar(O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkScalarVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarVar (boxed)
+        l_Lean_IR_Checker_checkType(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkType def (TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkType___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkType (boxed)
+        l_Lean_IR_Checker_checkVar(O, O, O, O, O) -> O; // Lean.IR.Checker.checkVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkVarType(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkVarType def (TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_checkVarType___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkVarType (boxed)
+        l_Lean_IR_Checker_checkVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkVar (boxed)
+        l_Lean_IR_Checker_getDecl(O, O, O, O, O) -> O; // Lean.IR.Checker.getDecl def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_getDecl___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.getDecl (boxed)
+        l_Lean_IR_Checker_getType(O, O, O, O, O) -> O; // Lean.IR.Checker.getType def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_getType___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.getType (boxed)
+        l_Lean_IR_Checker_markJP(O, O, O, O, O) -> O; // Lean.IR.Checker.markJP def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_markJP___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.markJP (boxed)
+        l_Lean_IR_Checker_markVar(O, O, O, O, O) -> O; // Lean.IR.Checker.markVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_markVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.markVar (boxed)
+        l_Lean_IR_Checker_throwCheckerError(O, O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_throwCheckerError___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError (boxed)
+        l_Lean_IR_Checker_throwCheckerError___redArg(O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_throwCheckerError___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError._redArg (boxed)
+        l_Lean_IR_Checker_withParams(O, O, O, O, O, O) -> O; // Lean.IR.Checker.withParams def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Checker_withParams___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.withParams (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.checkDecl" = crate::compiler::ir::checker::check_decl_entry {
+        fn l_Lean_IR_checkDecl(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: lean_types::lean::compiler::ir::basic::Decl, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_checkDecl___boxed;
+    }
+    port "Lean.IR.checkDecls" = crate::compiler::ir::checker::check_decls {
+        fn l_Lean_IR_checkDecls(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_checkDecls___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_compilerm = "Lean.Compiler.IR.CompilerM";
+    initializers runtime_initialize_Lean_Compiler_IR_CompilerM, meta_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+    imports [
+        Lean_Compiler_IR_Format: runtime_initialize_Lean_Compiler_IR_Format, initialize_Lean_Compiler_IR_Format;
+        Lean_Compiler_ExportAttr: runtime_initialize_Lean_Compiler_ExportAttr, initialize_Lean_Compiler_ExportAttr;
+        Lean_Compiler_LCNF_PublicDeclsExt: runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt, initialize_Lean_Compiler_LCNF_PublicDeclsExt;
+        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+        Lean_Compiler_LCNF_Basic: runtime_initialize_Lean_Compiler_LCNF_Basic, initialize_Lean_Compiler_LCNF_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_Format, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
+    forward [
+        l_Lean_IR_LogEntry_ctorElim(O, O, O, O, O) -> O; // Lean.IR.LogEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_IR_LogEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.LogEntry.ctorElim (boxed)
+        l_Lean_IR_LogEntry_ctorElim___redArg(O, O) -> O; // Lean.IR.LogEntry.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LogEntry_message_elim(O, O, O, O) -> O; // Lean.IR.LogEntry.message.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_LogEntry_message_elim___redArg(O, O) -> O; // Lean.IR.LogEntry.message.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_LogEntry_step_elim(O, O, O, O) -> O; // Lean.IR.LogEntry.step.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_IR_LogEntry_step_elim___redArg(O, O) -> O; // Lean.IR.LogEntry.step.elim._redArg def (Object, TObject) : TObject
+        l_Lean_IR_logMessage(O, O, O, O, O) -> O; // Lean.IR.logMessage def (Erased, Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_logMessageIf(O, O, O, O, O, O) -> O; // Lean.IR.logMessageIf def (Erased, Object, TObject, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_logMessageIf___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.logMessageIf (boxed)
+        l_Lean_IR_logMessageIf___redArg(O, O, O, O, O) -> O; // Lean.IR.logMessageIf._redArg def (Object, TObject, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_logMessageIf___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.logMessageIf._redArg (boxed)
+        l_Lean_IR_logMessage___boxed(O, O, O, O, O, O) -> O; // Lean.IR.logMessage (boxed)
+        l_Lean_IR_logMessage___redArg(O, O, O, O) -> O; // Lean.IR.logMessage._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_logMessage___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.logMessage._redArg (boxed)
+    ];
+    aliases [l_Lean_IR_LogEntry_instToFormat, l_Lean_IR_tracePrefixOptionName];
+    globals [l_Lean_IR_declMapExt];
+    scalar_globals [];
+    port "Lean.IR.LogEntry.fmt" = crate::compiler::ir::compiler_m::log_entry_fmt {
+        fn l_Lean_IR_LogEntry_fmt(x0: lean_types::lean::compiler::ir::compiler_m::LogEntry) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.IR.Log.format" = crate::compiler::ir::compiler_m::log_format {
+        fn l_Lean_IR_Log_format(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::compiler_m::LogEntry>) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_Log_format___boxed;
+    }
+    port "Lean.IR.Log.toString" = crate::compiler::ir::compiler_m::log_to_string {
+        fn l_Lean_IR_Log_toString(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::compiler_m::LogEntry>) -> lean_obj::LString;
+        boxed l_Lean_IR_Log_toString___boxed;
+    }
+    port "Lean.IR.log" = crate::compiler::ir::compiler_m::log {
+        fn l_Lean_IR_log(x0: lean_types::lean::compiler::ir::compiler_m::LogEntry, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_log___boxed;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor" = crate::compiler::ir::compiler_m::is_log_enabled_for {
+        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_isLogEnabledFor(x0: &lean_types::lean::data::options::Options, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_isLogEnabledFor___boxed;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux" = crate::compiler::ir::compiler_m::log_decls_aux {
+        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux(x0: &lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_logDeclsAux___boxed;
+    }
+    port "Lean.IR.logDecls" = crate::compiler::ir::compiler_m::log_decls {
+        fn l_Lean_IR_logDecls(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_logDecls___boxed;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt" = crate::compiler::ir::compiler_m::decl_lt {
+        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_declLt(x0: &lean_types::lean::compiler::ir::basic::Decl, x1: &lean_types::lean::compiler::ir::basic::Decl) -> bool;
+        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_declLt___boxed;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls" = crate::compiler::ir::compiler_m::sort_decls {
+        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_sortDecls(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted?" = crate::compiler::ir::compiler_m::find_at_sorted_q {
+        fn l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_findAtSorted_x3f(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>;
+        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_findAtSorted_x3f___boxed;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries" = crate::compiler::ir::compiler_m::export_ir_entries {
+        fn lean_ir_export_entries(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>;
+    }
+    port "Lean.IR.findEnvDecl" = crate::compiler::ir::compiler_m::find_env_decl {
+        fn l_Lean_IR_findEnvDecl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl" = crate::compiler::ir::compiler_m::find_interp_decl {
+        fn lean_ir_find_env_decl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxed" = crate::compiler::ir::compiler_m::find_interp_decl_boxed {
+        fn lean_ir_find_env_decl_boxed(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError" = crate::compiler::ir::compiler_m::has_compile_error {
+        fn lean_has_compile_error(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed lean_has_compile_error___boxed;
+    }
+    port "Lean.IR.findDecl" = crate::compiler::ir::compiler_m::find_decl {
+        fn l_Lean_IR_findDecl(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_findDecl___boxed;
+        red_arg l_Lean_IR_findDecl___redArg(x0, x2 borrowed, void) boxed l_Lean_IR_findDecl___redArg___boxed;
+    }
+    port "Lean.IR.containsDecl" = crate::compiler::ir::compiler_m::contains_decl {
+        fn l_Lean_IR_containsDecl(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_containsDecl___boxed;
+        red_arg l_Lean_IR_containsDecl___redArg(x0, x2 borrowed, void) boxed l_Lean_IR_containsDecl___redArg___boxed;
+    }
+    port "Lean.IR.getDecl" = crate::compiler::ir::compiler_m::get_decl {
+        fn l_Lean_IR_getDecl(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::compiler::ir::basic::Decl via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_getDecl___boxed;
+    }
+    port "Lean.IR.findLocalDecl" = crate::compiler::ir::compiler_m::find_local_decl {
+        fn l_Lean_IR_findLocalDecl(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_findLocalDecl___boxed;
+        red_arg l_Lean_IR_findLocalDecl___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_IR_findLocalDecl___redArg___boxed;
+    }
+    port "Lean.IR.getDecls" = crate::compiler::ir::compiler_m::get_decls {
+        fn l_Lean_IR_getDecls(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::List<lean_types::lean::compiler::ir::basic::Decl>;
+    }
+    port "Lean.IR.addDecl" = crate::compiler::ir::compiler_m::add_decl {
+        fn l_Lean_IR_addDecl(x0: lean_types::lean::compiler::ir::basic::Decl, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_addDecl___boxed;
+        red_arg l_Lean_IR_addDecl___redArg(x0, x2 borrowed, void) boxed l_Lean_IR_addDecl___redArg___boxed;
+    }
+    port "Lean.IR.addDecls" = crate::compiler::ir::compiler_m::add_decls {
+        fn l_Lean_IR_addDecls(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_addDecls___boxed;
+    }
+    port "Lean.IR.findEnvDecl'" = crate::compiler::ir::compiler_m::find_env_decl_prime {
+        fn l_Lean_IR_findEnvDecl_x27(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>) -> lean_types::Option<lean_types::lean::compiler::ir::basic::Decl>;
+        boxed l_Lean_IR_findEnvDecl_x27___boxed;
+    }
+    port "Lean.IR.findDecl'" = crate::compiler::ir::compiler_m::find_decl_prime {
+        fn l_Lean_IR_findDecl_x27(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_findDecl_x27___boxed;
+        red_arg l_Lean_IR_findDecl_x27___redArg(x0, x1 borrowed, x3 borrowed, void) boxed l_Lean_IR_findDecl_x27___redArg___boxed;
+    }
+    port "Lean.IR.containsDecl'" = crate::compiler::ir::compiler_m::contains_decl_prime {
+        fn l_Lean_IR_containsDecl_x27(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_containsDecl_x27___boxed;
+        red_arg l_Lean_IR_containsDecl_x27___redArg(x0, x1 borrowed, x3 borrowed, void) boxed l_Lean_IR_containsDecl_x27___redArg___boxed;
+    }
+    port "Lean.IR.getDecl'" = crate::compiler::ir::compiler_m::get_decl_prime {
+        fn l_Lean_IR_getDecl_x27(x0: lean_types::init::prelude::Name, x1: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::compiler::ir::basic::Decl via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_getDecl_x27___boxed;
+    }
+    port "Lean.IR.getSorryDep" = crate::compiler::ir::compiler_m::get_sorry_dep {
+        fn lean_decl_get_sorry_dep(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames" = crate::compiler::ir::compiler_m::get_ir_extra_const_names {
+        fn lean_get_ir_extra_const_names(x0: lean_types::lean::environment::LeanEnvironment, x1: u8 as lean_types::lean::environment::OLeanLevel, x2: bool) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed lean_get_ir_extra_const_names___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_emitutil = "Lean.Compiler.IR.EmitUtil";
+    initializers runtime_initialize_Lean_Compiler_IR_EmitUtil, meta_initialize_Lean_Compiler_IR_EmitUtil, initialize_Lean_Compiler_IR_EmitUtil;
+    imports [
+        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
+    forward [
+        l_Lean_IR_CollectMaps_collectDecl(O, O) -> O; // Lean.IR.CollectMaps.collectDecl def (Object, Object) : Object
+        l_Lean_IR_CollectMaps_collectFnBody(O, O) -> O; // Lean.IR.CollectMaps.collectFnBody def (TObject, Object) : Object
+        l_Lean_IR_CollectMaps_collectJP(O, O, O) -> O; // Lean.IR.CollectMaps.collectJP def (TObject, Object, Object) : Object
+        l_Lean_IR_CollectMaps_collectParams(O, O) -> O; // Lean.IR.CollectMaps.collectParams def (@& Object, Object) : Object
+        l_Lean_IR_CollectMaps_collectParams___boxed(O, O) -> O; // Lean.IR.CollectMaps.collectParams (boxed)
+        l_Lean_IR_CollectMaps_collectVar(O, O, O) -> O; // Lean.IR.CollectMaps.collectVar def (TObject, TObject, Object) : Object
+        l_Lean_IR_CollectUsedDecls_collect(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collect def (TObject, @& Object, Object) : Object
+        l_Lean_IR_CollectUsedDecls_collectDecl(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDecl def (Object, @& Object, Object) : Object
+        l_Lean_IR_CollectUsedDecls_collectDeclLoop(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDeclLoop def (TObject, @& Object, Object) : Object
+        l_Lean_IR_CollectUsedDecls_collectDeclLoop___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDeclLoop (boxed)
+        l_Lean_IR_CollectUsedDecls_collectDecl___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDecl (boxed)
+        l_Lean_IR_CollectUsedDecls_collectFnBody(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectFnBody def (TObject, @& Object, Object) : Object
+        l_Lean_IR_CollectUsedDecls_collectFnBody___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectFnBody (boxed)
+        l_Lean_IR_CollectUsedDecls_collectInitDecl(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectInitDecl def (TObject, @& Object, Object) : Object
+        l_Lean_IR_CollectUsedDecls_collectInitDecl___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectInitDecl (boxed)
+        l_Lean_IR_CollectUsedDecls_collect___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collect (boxed)
+        l_Lean_IR_CollectUsedDecls_collect___redArg(O, O) -> O; // Lean.IR.CollectUsedDecls.collect._redArg def (TObject, Object) : Object
+        l_Lean_IR_mkVarJPMaps(O) -> O; // Lean.IR.mkVarJPMaps def (Object) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.isTailCallTo" = crate::compiler::ir::emit_util::is_tail_call_to {
+        fn l_Lean_IR_isTailCallTo(x0: &lean_types::init::prelude::Name, x1: &lean_types::lean::compiler::ir::basic::FnBody) -> bool;
+        boxed l_Lean_IR_isTailCallTo___boxed;
+    }
+    port "Lean.IR.usesModuleFrom" = crate::compiler::ir::emit_util::uses_module_from {
+        fn l_Lean_IR_usesModuleFrom(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_IR_usesModuleFrom___boxed;
+    }
+    port "Lean.IR.collectUsedDecls" = crate::compiler::ir::emit_util::collect_used_decls {
+        fn l_Lean_IR_collectUsedDecls(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::List<lean_types::lean::compiler::ir::basic::Decl>) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+        boxed l_Lean_IR_collectUsedDecls___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_format = "Lean.Compiler.IR.Format";
+    initializers runtime_initialize_Lean_Compiler_IR_Format, meta_initialize_Lean_Compiler_IR_Format, initialize_Lean_Compiler_IR_Format;
+    imports [
+        Lean_Compiler_IR_Basic: runtime_initialize_Lean_Compiler_IR_Basic, initialize_Lean_Compiler_IR_Basic;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_Basic, runtime_initialize_Init_Data_Format_Macro] meta [];
+    forward [
+        l_Lean_IR_formatArray(O, O, O) -> O; // Lean.IR.formatArray def (Erased, Object, Object) : TObject
+        l_Lean_IR_formatArray___redArg(O, O) -> O; // Lean.IR.formatArray._redArg def (Object, Object) : TObject
+    ];
+    aliases [l_Lean_IR_instToFormatArg, l_Lean_IR_instToFormatCtorInfo, l_Lean_IR_instToFormatDecl, l_Lean_IR_instToFormatExpr, l_Lean_IR_instToFormatFnBody, l_Lean_IR_instToFormatIRType, l_Lean_IR_instToFormatLitVal, l_Lean_IR_instToFormatParam, l_Lean_IR_instToStringDecl, l_Lean_IR_instToStringExpr, l_Lean_IR_instToStringFnBody, l_Lean_IR_instToStringIRType];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg" = crate::compiler::ir::format::format_arg_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatArg(x0: lean_types::lean::compiler::ir::basic::Arg) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal" = crate::compiler::ir::format::format_lit_val_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatLitVal(x0: lean_types::lean::compiler::ir::basic::LitVal) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo" = crate::compiler::ir::format::format_ctor_info_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatCtorInfo(x0: lean_types::lean::compiler::ir::basic::CtorInfo) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr" = crate::compiler::ir::format::format_expr_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatExpr(x0: lean_types::lean::compiler::ir::basic::Expr) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType" = crate::compiler::ir::format::format_ir_type_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatIRType(x0: lean_types::lean::compiler::ir::basic::IRType) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam" = crate::compiler::ir::format::format_param_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatParam(x0: lean_types::lean::compiler::ir::basic::Param) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.IR.formatAlt" = crate::compiler::ir::format::format_alt {
+        fn l_Lean_IR_formatAlt(x0: lean_obj::Obj, x1: lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::Alt) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.IR.formatParams" = crate::compiler::ir::format::format_params {
+        fn l_Lean_IR_formatParams(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Param>) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_IR_formatParams___boxed;
+    }
+    port "Lean.IR.formatFnBodyHead" = crate::compiler::ir::format::format_fn_body_head_entry {
+        fn l_Lean_IR_formatFnBodyHead(x0: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBodyHead'" = crate::compiler::ir::format::format_fn_body_head_prime {
+        fn lean_ir_format_fn_body_head(x0: lean_types::lean::compiler::ir::basic::FnBody) -> lean_obj::LString;
+    }
+    port "Lean.IR.formatFnBody" = crate::compiler::ir::format::format_fn_body {
+        fn l_Lean_IR_formatFnBody(x0: lean_types::lean::compiler::ir::basic::FnBody, x1: lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+    }
+    port "_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBody.loop" = crate::compiler::ir::format::format_fn_body_loop_entry {
+        fn l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatFnBody_loop(x0: lean_obj::Nat, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.IR.formatDecl" = crate::compiler::ir::format::format_decl {
+        fn l_Lean_IR_formatDecl(x0: lean_types::lean::compiler::ir::basic::Decl, x1: lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Lean.IR.declToString" = crate::compiler::ir::format::decl_to_string {
+        fn l_Lean_IR_declToString(x0: lean_types::lean::compiler::ir::basic::Decl) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_meta = "Lean.Compiler.IR.Meta";
+    initializers runtime_initialize_Lean_Compiler_IR_Meta, meta_initialize_Lean_Compiler_IR_Meta, initialize_Lean_Compiler_IR_Meta;
+    imports [
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.inferMeta" = crate::compiler::ir::meta::infer_meta {
+        fn l_Lean_IR_inferMeta(x0: &lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_inferMeta___boxed;
+    }
+    port "_private.Lean.Compiler.IR.Meta.0.Lean.IR.setClosureMeta" = crate::compiler::ir::meta::set_closure_meta_entry {
+        fn l___private_Lean_Compiler_IR_Meta_0__Lean_IR_setClosureMeta(x0: lean_types::lean::compiler::ir::basic::Decl, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_IR_Meta_0__Lean_IR_setClosureMeta___boxed;
+    }
+    port "_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta" = crate::compiler::ir::meta::eval_check_meta {
+        fn lean_eval_check_meta(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_normids = "Lean.Compiler.IR.NormIds";
+    initializers runtime_initialize_Lean_Compiler_IR_NormIds, meta_initialize_Lean_Compiler_IR_NormIds, initialize_Lean_Compiler_IR_NormIds;
+    imports [
+        Lean_Compiler_IR_Basic: runtime_initialize_Lean_Compiler_IR_Basic, initialize_Lean_Compiler_IR_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_Basic] meta [];
+    forward [
+        l_Lean_IR_NormalizeIds_normDecl(O, O, O) -> O; // Lean.IR.NormalizeIds.normDecl def (Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_normDecl___boxed(O, O, O) -> O; // Lean.IR.NormalizeIds.normDecl (boxed)
+        l_Lean_IR_NormalizeIds_normFnBody(O, O, O) -> O; // Lean.IR.NormalizeIds.normFnBody def (TObject, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_normFnBody___boxed(O, O, O) -> O; // Lean.IR.NormalizeIds.normFnBody (boxed)
+        l_Lean_IR_NormalizeIds_withJP(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP def (Erased, TObject, Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_withJP___boxed(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP (boxed)
+        l_Lean_IR_NormalizeIds_withJP___redArg(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP._redArg def (TObject, Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_withJP___redArg___boxed(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP._redArg (boxed)
+        l_Lean_IR_NormalizeIds_withParams(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams def (Erased, Object, Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_withParams___boxed(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams (boxed)
+        l_Lean_IR_NormalizeIds_withParams___redArg(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams._redArg def (Object, Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_withParams___redArg___boxed(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams._redArg (boxed)
+        l_Lean_IR_NormalizeIds_withVar(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar def (Erased, TObject, Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_withVar___boxed(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar (boxed)
+        l_Lean_IR_NormalizeIds_withVar___redArg(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar._redArg def (TObject, Object, @& TObject, TObject) : Object
+        l_Lean_IR_NormalizeIds_withVar___redArg___boxed(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar._redArg (boxed)
+        l_Lean_IR_UniqueIds_checkDecl(O, O) -> O; // Lean.IR.UniqueIds.checkDecl def (Object, TObject) : Object
+        l_Lean_IR_UniqueIds_checkFnBody(O, O) -> O; // Lean.IR.UniqueIds.checkFnBody def (TObject, TObject) : Object
+        l_Lean_IR_UniqueIds_checkId(O, O) -> O; // Lean.IR.UniqueIds.checkId def (TObject, TObject) : Object
+        l_Lean_IR_UniqueIds_checkParams(O, O) -> O; // Lean.IR.UniqueIds.checkParams def (@& Object, TObject) : Object
+        l_Lean_IR_UniqueIds_checkParams___boxed(O, O) -> O; // Lean.IR.UniqueIds.checkParams (boxed)
+    ];
+    aliases [l_Lean_IR_NormalizeIds_instMonadLiftMN];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.Decl.uniqueIds" = crate::compiler::ir::norm_ids::decl_unique_ids {
+        fn l_Lean_IR_Decl_uniqueIds(x0: lean_types::lean::compiler::ir::basic::Decl) -> bool;
+        boxed l_Lean_IR_Decl_uniqueIds___boxed;
+    }
+    port "Lean.IR.NormalizeIds.normIndex" = crate::compiler::ir::norm_ids::normalize_ids_norm_index {
+        fn l_Lean_IR_NormalizeIds_normIndex(x0: &lean_obj::Nat, x1: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>) -> lean_obj::Obj;
+        boxed l_Lean_IR_NormalizeIds_normIndex___boxed;
+    }
+    port "Lean.IR.NormalizeIds.normVar" = crate::compiler::ir::norm_ids::normalize_ids_norm_var {
+        fn l_Lean_IR_NormalizeIds_normVar(x0: &lean_types::lean::compiler::ir::basic::VarId, x1: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>) -> lean_obj::Obj;
+        boxed l_Lean_IR_NormalizeIds_normVar___boxed;
+    }
+    port "Lean.IR.NormalizeIds.normJP" = crate::compiler::ir::norm_ids::normalize_ids_norm_jp {
+        fn l_Lean_IR_NormalizeIds_normJP(x0: &lean_types::lean::compiler::ir::basic::JoinPointId, x1: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>) -> lean_obj::Obj;
+        boxed l_Lean_IR_NormalizeIds_normJP___boxed;
+    }
+    port "Lean.IR.NormalizeIds.normArg" = crate::compiler::ir::norm_ids::normalize_ids_norm_arg_entry {
+        fn l_Lean_IR_NormalizeIds_normArg(x0: lean_types::lean::compiler::ir::basic::Arg, x1: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>) -> lean_obj::Obj;
+        boxed l_Lean_IR_NormalizeIds_normArg___boxed;
+    }
+    port "Lean.IR.NormalizeIds.normArgs" = crate::compiler::ir::norm_ids::normalize_ids_norm_args_entry {
+        fn l_Lean_IR_NormalizeIds_normArgs(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Arg>, x1: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>) -> lean_obj::Obj;
+        boxed l_Lean_IR_NormalizeIds_normArgs___boxed;
+    }
+    port "Lean.IR.NormalizeIds.normExpr" = crate::compiler::ir::norm_ids::normalize_ids_norm_expr {
+        fn l_Lean_IR_NormalizeIds_normExpr(x0: lean_types::lean::compiler::ir::basic::Expr, x1: &lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_obj::Nat>) -> lean_obj::Obj;
+        boxed l_Lean_IR_NormalizeIds_normExpr___boxed;
+    }
+    port "Lean.IR.Decl.normalizeIds" = crate::compiler::ir::norm_ids::decl_normalize_ids {
+        fn l_Lean_IR_Decl_normalizeIds(x0: lean_types::lean::compiler::ir::basic::Decl) -> lean_types::lean::compiler::ir::basic::Decl;
+    }
+    port "Lean.IR.MapVars.mapArg" = crate::compiler::ir::norm_ids::map_vars_map_arg {
+        fn l_Lean_IR_MapVars_mapArg(x0: lean_obj::Obj, x1: lean_types::lean::compiler::ir::basic::Arg) -> lean_types::lean::compiler::ir::basic::Arg;
+    }
+    port "Lean.IR.MapVars.mapArgs" = crate::compiler::ir::norm_ids::map_vars_map_args {
+        fn l_Lean_IR_MapVars_mapArgs(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Arg>) -> lean_obj::LArray<lean_types::lean::compiler::ir::basic::Arg>;
+    }
+    port "Lean.IR.MapVars.mapExpr" = crate::compiler::ir::norm_ids::map_vars_map_expr {
+        fn l_Lean_IR_MapVars_mapExpr(x0: lean_obj::Obj, x1: lean_types::lean::compiler::ir::basic::Expr) -> lean_types::lean::compiler::ir::basic::Expr;
+    }
+    port "Lean.IR.MapVars.mapFnBody" = crate::compiler::ir::norm_ids::map_vars_map_fn_body {
+        fn l_Lean_IR_MapVars_mapFnBody(x0: lean_obj::Obj, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.FnBody.mapVars" = crate::compiler::ir::norm_ids::fn_body_map_vars {
+        fn l_Lean_IR_FnBody_mapVars(x0: lean_obj::Obj, x1: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+    port "Lean.IR.FnBody.replaceVar" = crate::compiler::ir::norm_ids::fn_body_replace_var {
+        fn l_Lean_IR_FnBody_replaceVar(x0: lean_types::lean::compiler::ir::basic::VarId, x1: lean_types::lean::compiler::ir::basic::VarId, x2: lean_types::lean::compiler::ir::basic::FnBody) -> lean_types::lean::compiler::ir::basic::FnBody;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_sorry = "Lean.Compiler.IR.Sorry";
+    initializers runtime_initialize_Lean_Compiler_IR_Sorry, meta_initialize_Lean_Compiler_IR_Sorry, initialize_Lean_Compiler_IR_Sorry;
+    imports [
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
+    forward [
+        l_Lean_IR_Sorry_collect(O, O, O, O) -> O; // Lean.IR.Sorry.collect def (@& Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Sorry_collect___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.collect (boxed)
+        l_Lean_IR_Sorry_visitDecl(O, O, O, O) -> O; // Lean.IR.Sorry.visitDecl def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Sorry_visitDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.visitDecl (boxed)
+        l_Lean_IR_Sorry_visitExpr(O, O, O, O) -> O; // Lean.IR.Sorry.visitExpr def (Object, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Sorry_visitExpr___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.visitExpr (boxed)
+        l_Lean_IR_Sorry_visitExpr___redArg(O, O, O) -> O; // Lean.IR.Sorry.visitExpr._redArg def (Object, Object, @& TObject, Void) : Object
+        l_Lean_IR_Sorry_visitExpr___redArg___boxed(O, O, O, O) -> O; // Lean.IR.Sorry.visitExpr._redArg (boxed)
+        l_Lean_IR_Sorry_visitFnBody(O, O, O, O) -> O; // Lean.IR.Sorry.visitFnBody def (TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_Sorry_visitFnBody___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.visitFnBody (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.updateSorryDep" = crate::compiler::ir::sorry::update_sorry_dep {
+        fn l_Lean_IR_updateSorryDep(x0: lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_updateSorryDep___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_toir = "Lean.Compiler.IR.ToIR";
+    initializers runtime_initialize_Lean_Compiler_IR_ToIR, meta_initialize_Lean_Compiler_IR_ToIR, initialize_Lean_Compiler_IR_ToIR;
+    imports [
+        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
+        Lean_Compiler_IR_ToIRType: runtime_initialize_Lean_Compiler_IR_ToIRType, initialize_Lean_Compiler_IR_ToIRType;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM, runtime_initialize_Lean_Compiler_IR_ToIRType] meta [];
+    forward [
+        l_Lean_IR_ToIR_M_run(O, O, O, O) -> O; // Lean.IR.ToIR.M.run def (Erased, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_M_run___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.M.run (boxed)
+        l_Lean_IR_ToIR_M_run___redArg(O, O, O) -> O; // Lean.IR.ToIR.M.run._redArg def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_M_run___redArg___boxed(O, O, O, O) -> O; // Lean.IR.ToIR.M.run._redArg (boxed)
+        l_Lean_IR_ToIR_addDecl(O, O, O, O) -> O; // Lean.IR.ToIR.addDecl def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_addDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.addDecl (boxed)
+        l_Lean_IR_ToIR_addDecl___redArg(O, O) -> O; // Lean.IR.ToIR.addDecl._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_addDecl___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.addDecl._redArg (boxed)
+        l_Lean_IR_ToIR_bindErased(O, O, O, O) -> O; // Lean.IR.ToIR.bindErased def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_bindErased___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.bindErased (boxed)
+        l_Lean_IR_ToIR_bindErased___redArg(O, O) -> O; // Lean.IR.ToIR.bindErased._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_bindErased___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.bindErased._redArg (boxed)
+        l_Lean_IR_ToIR_bindJoinPoint(O, O, O, O) -> O; // Lean.IR.ToIR.bindJoinPoint def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_bindJoinPoint___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.bindJoinPoint (boxed)
+        l_Lean_IR_ToIR_bindJoinPoint___redArg(O, O) -> O; // Lean.IR.ToIR.bindJoinPoint._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_bindJoinPoint___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.bindJoinPoint._redArg (boxed)
+        l_Lean_IR_ToIR_bindVar(O, O, O, O) -> O; // Lean.IR.ToIR.bindVar def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_bindVar___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.bindVar (boxed)
+        l_Lean_IR_ToIR_bindVar___redArg(O, O) -> O; // Lean.IR.ToIR.bindVar._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_bindVar___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.bindVar._redArg (boxed)
+        l_Lean_IR_ToIR_getFVarValue(O, O, O, O) -> O; // Lean.IR.ToIR.getFVarValue def (@& TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_getFVarValue___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.getFVarValue (boxed)
+        l_Lean_IR_ToIR_getFVarValue___redArg(O, O) -> O; // Lean.IR.ToIR.getFVarValue._redArg def (@& TObject, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_getFVarValue___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.getFVarValue._redArg (boxed)
+        l_Lean_IR_ToIR_getJoinPointValue(O, O, O, O) -> O; // Lean.IR.ToIR.getJoinPointValue def (@& TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_getJoinPointValue___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.getJoinPointValue (boxed)
+        l_Lean_IR_ToIR_getJoinPointValue___redArg(O, O) -> O; // Lean.IR.ToIR.getJoinPointValue._redArg def (@& TObject, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_getJoinPointValue___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.getJoinPointValue._redArg (boxed)
+        l_Lean_IR_ToIR_lowerAlt(O, O, O, O) -> O; // Lean.IR.ToIR.lowerAlt def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerAlt___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerAlt (boxed)
+        l_Lean_IR_ToIR_lowerArg(O, O, O, O) -> O; // Lean.IR.ToIR.lowerArg def (@& TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerArg___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerArg (boxed)
+        l_Lean_IR_ToIR_lowerArg___redArg(O, O) -> O; // Lean.IR.ToIR.lowerArg._redArg def (@& TObject, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerArg___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.lowerArg._redArg (boxed)
+        l_Lean_IR_ToIR_lowerCode(O, O, O, O) -> O; // Lean.IR.ToIR.lowerCode def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerCode___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerCode (boxed)
+        l_Lean_IR_ToIR_lowerDecl(O, O, O, O) -> O; // Lean.IR.ToIR.lowerDecl def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerDecl (boxed)
+        l_Lean_IR_ToIR_lowerLet(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerLet def (Object, Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerLet___boxed(O, O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerLet (boxed)
+        l_Lean_IR_ToIR_lowerParam(O, O, O, O) -> O; // Lean.IR.ToIR.lowerParam def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerParam___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerParam (boxed)
+        l_Lean_IR_ToIR_lowerParam___redArg(O, O) -> O; // Lean.IR.ToIR.lowerParam._redArg def (Object, @& TObject, Void) : Object
+        l_Lean_IR_ToIR_lowerParam___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.lowerParam._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.ToIR.lowerLitValue" = crate::compiler::ir::to_ir::lower_lit_value {
+        fn l_Lean_IR_ToIR_lowerLitValue(x0: lean_types::lean::compiler::lcnf::basic::LitValue) -> lean_types::Prod<lean_types::lean::compiler::ir::basic::LitVal, lean_types::lean::compiler::ir::basic::IRType>;
+    }
+    port "Lean.IR.ToIR.lowerCtorInfo" = crate::compiler::ir::to_ir::lower_ctor_info_entry {
+        fn l_Lean_IR_ToIR_lowerCtorInfo(x0: lean_types::lean::compiler::lcnf::basic::CtorInfo) -> lean_types::lean::compiler::ir::basic::CtorInfo;
+    }
+    port "Lean.IR.toIR" = crate::compiler::ir::to_ir::to_ir {
+        fn l_Lean_IR_toIR(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_IR_toIR___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_toirtype = "Lean.Compiler.IR.ToIRType";
+    initializers runtime_initialize_Lean_Compiler_IR_ToIRType, meta_initialize_Lean_Compiler_IR_ToIRType, initialize_Lean_Compiler_IR_ToIRType;
+    imports [
+        Lean_Compiler_IR_Format: runtime_initialize_Lean_Compiler_IR_Format, initialize_Lean_Compiler_IR_Format;
+        Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_Format, runtime_initialize_Lean_Compiler_LCNF_MonoTypes] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.IR.nameToIRType" = crate::compiler::ir::to_ir_type::name_to_ir_type {
+        fn l_Lean_IR_nameToIRType(x0: &lean_types::init::prelude::Name) -> lean_types::lean::compiler::ir::basic::IRType;
+        boxed l_Lean_IR_nameToIRType___boxed;
+    }
+    port "Lean.IR.toIRType" = crate::compiler::ir::to_ir_type::to_ir_type {
+        fn l_Lean_IR_toIRType(x0: &lean_types::lean::expr::Expr) -> lean_types::lean::compiler::ir::basic::IRType;
+        boxed l_Lean_IR_toIRType___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_ir_unboxresult = "Lean.Compiler.IR.UnboxResult";
+    initializers runtime_initialize_Lean_Compiler_IR_UnboxResult, meta_initialize_Lean_Compiler_IR_UnboxResult, initialize_Lean_Compiler_IR_UnboxResult;
+    imports [
+        Lean_Compiler_IR_Basic: runtime_initialize_Lean_Compiler_IR_Basic, initialize_Lean_Compiler_IR_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_IR_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_IR_UnboxResult_unboxAttr];
+    scalar_globals [];
+    port "Lean.IR.UnboxResult.hasUnboxAttr" = crate::compiler::ir::unbox_result::has_unbox_attr {
+        fn l_Lean_IR_UnboxResult_hasUnboxAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_IR_UnboxResult_hasUnboxAttr___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_implementedbyattr = "Lean.Compiler.ImplementedByAttr";
+    initializers runtime_initialize_Lean_Compiler_ImplementedByAttr, meta_initialize_Lean_Compiler_ImplementedByAttr, initialize_Lean_Compiler_ImplementedByAttr;
+    imports [
+        Lean_Elab_InfoTree: runtime_initialize_Lean_Elab_InfoTree, initialize_Lean_Elab_InfoTree;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree] meta [];
+    forward [
+        l_Lean_setImplementedBy(O, O, O, O, O, O) -> O; // Lean.setImplementedBy def (Erased, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_setImplementedBy___redArg(O, O, O, O, O) -> O; // Lean.setImplementedBy._redArg def (Object, Object, Object, TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [l_Lean_Compiler_implementedByAttr];
+    scalar_globals [];
+    port "Lean.Compiler.getImplementedBy?" = crate::compiler::implemented_by_attr::get_implemented_by_q {
+        fn l_Lean_Compiler_getImplementedBy_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Compiler.setImplementedBy" = crate::compiler::implemented_by_attr::set_implemented_by {
+        fn l_Lean_Compiler_setImplementedBy(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_initattr = "Lean.Compiler.InitAttr";
+    initializers runtime_initialize_Lean_Compiler_InitAttr, meta_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+    imports [
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Elab_InfoTree_Main: runtime_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
+        Init_Data_Range_Polymorphic_Stream: runtime_initialize_Init_Data_Range_Polymorphic_Stream, initialize_Init_Data_Range_Polymorphic_Stream;
+        Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
+        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
+    ];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Init_Data_Range_Polymorphic_Stream, runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_ModPkgExt] meta [];
+    forward [
+        l_Lean_declareBuiltin(O, O, O, O) -> O; // Lean.declareBuiltin def (TObject, Object, @& Object, @& TObject, Void) : Object
+        l_Lean_declareBuiltin___boxed(O, O, O, O, O) -> O; // Lean.declareBuiltin (boxed)
+        l_Lean_registerInitAttr(O, u8, O) -> O; // Lean.registerInitAttr def (TObject, UInt8, TObject, Void) : Object
+        l_Lean_registerInitAttrUnsafe(O, u8, O) -> O; // Lean.registerInitAttrUnsafe def (TObject, UInt8, TObject, Void) : Object
+        l_Lean_registerInitAttrUnsafe___boxed(O, O, O, O) -> O; // Lean.registerInitAttrUnsafe (boxed)
+        l_Lean_registerInitAttr___boxed(O, O, O, O) -> O; // Lean.registerInitAttr (boxed)
+        l_Lean_runInitAttrsForModules(O, O, O) -> O; // Lean.runInitAttrsForModules def (Object, @& Object, @& Object, Void) : Object
+        l_Lean_runInitAttrsForModules___boxed(O, O, O, O) -> O; // Lean.runInitAttrsForModules (boxed)
+        l_Lean_runInit___boxed(O, O, O, O, O) -> O; // Lean.runInit (boxed)
+        lean_run_init_attrs(O, O) -> O; // _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs def (Object, Object, Void) : Object
+    ];
+    aliases [];
+    globals [l_Lean_builtinInitAttr, l_Lean_interpretedModInits, l_Lean_regularInitAttr, l_Lean_registerInitAttr___auto__1];
+    scalar_globals [];
+    port "_private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg" = crate::compiler::init_attr::get_io_type_arg_entry {
+        fn l___private_Lean_Compiler_InitAttr_0__Lean_getIOTypeArg(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_Compiler_InitAttr_0__Lean_getIOTypeArg___boxed;
+    }
+    port "_private.Lean.Compiler.InitAttr.0.Lean.isUnitType" = crate::compiler::init_attr::is_unit_type {
+        fn l___private_Lean_Compiler_InitAttr_0__Lean_isUnitType(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Compiler_InitAttr_0__Lean_isUnitType___boxed;
+    }
+    port "_private.Lean.Compiler.InitAttr.0.Lean.isIOUnit" = crate::compiler::init_attr::is_io_unit {
+        fn l___private_Lean_Compiler_InitAttr_0__Lean_isIOUnit(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Compiler_InitAttr_0__Lean_isIOUnit___boxed;
+    }
+    port "_private.Lean.Compiler.InitAttr.0.Lean.runModInit" = crate::compiler::init_attr::run_mod_init {
+        fn l___private_Lean_Compiler_InitAttr_0__Lean_runModInit(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_obj::LString>, x2: u8 as lean_types::lean::setup::IRPhases, x3: void) -> eio bool;
+        boxed l___private_Lean_Compiler_InitAttr_0__Lean_runModInit___boxed;
+    }
+    port "Lean.getInitFnNameForCore?" = crate::compiler::init_attr::get_init_fn_name_for_core_q {
+        fn l_Lean_getInitFnNameForCore_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::attributes::ParametricAttribute<lean_types::init::prelude::Name>, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_getInitFnNameForCore_x3f___boxed;
+    }
+    port "Lean.getBuiltinInitFnNameFor?" = crate::compiler::init_attr::get_builtin_init_fn_name_for_q {
+        fn l_Lean_getBuiltinInitFnNameFor_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getRegularInitFnNameFor?" = crate::compiler::init_attr::get_regular_init_fn_name_for_q {
+        fn lean_get_regular_init_fn_name_for(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getInitFnNameFor?" = crate::compiler::init_attr::get_init_fn_name_for_q {
+        fn lean_get_init_fn_name_for(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.isIOUnitInitFnCore" = crate::compiler::init_attr::is_io_unit_init_fn_core {
+        fn l_Lean_isIOUnitInitFnCore(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::attributes::ParametricAttribute<lean_types::init::prelude::Name>, x2: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isIOUnitInitFnCore___boxed;
+    }
+    port "Lean.isIOUnitRegularInitFn" = crate::compiler::init_attr::is_io_unit_regular_init_fn {
+        fn l_Lean_isIOUnitRegularInitFn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isIOUnitRegularInitFn___boxed;
+    }
+    port "Lean.isIOUnitBuiltinInitFn" = crate::compiler::init_attr::is_io_unit_builtin_init_fn {
+        fn l_Lean_isIOUnitBuiltinInitFn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isIOUnitBuiltinInitFn___boxed;
+    }
+    port "Lean.isIOUnitInitFn" = crate::compiler::init_attr::is_io_unit_init_fn {
+        fn l_Lean_isIOUnitInitFn(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isIOUnitInitFn___boxed;
+    }
+    port "Lean.hasInitAttr" = crate::compiler::init_attr::has_init_attr {
+        fn l_Lean_hasInitAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_hasInitAttr___boxed;
+    }
+    port "Lean.setBuiltinInitAttr" = crate::compiler::init_attr::set_builtin_init_attr {
+        fn l_Lean_setBuiltinInitAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
+    }
+    port "Lean.getRegularInitAttrModIdxs" = crate::compiler::init_attr::get_regular_init_attr_mod_idxs {
+        fn l_Lean_getRegularInitAttrModIdxs(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_obj::Nat>;
+        boxed l_Lean_getRegularInitAttrModIdxs___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_inlineattrs = "Lean.Compiler.InlineAttrs";
+    initializers runtime_initialize_Lean_Compiler_InlineAttrs, meta_initialize_Lean_Compiler_InlineAttrs, initialize_Lean_Compiler_InlineAttrs;
+    imports [
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+        Lean_Meta_RecExt: runtime_initialize_Lean_Meta_RecExt, initialize_Lean_Meta_RecExt;
+    ];
+    phases runtime [runtime_initialize_Lean_Attributes, runtime_initialize_Lean_Meta_RecExt] meta [];
+    forward [
+        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim (boxed)
+        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_alwaysInline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.alwaysInline.elim._redArg (boxed)
+        l_Lean_Compiler_InlineAttributeKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim (boxed)
+        l_Lean_Compiler_InlineAttributeKind_ctorElim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.ctorElim._redArg (boxed)
+        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim (boxed)
+        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_inlineIfReduce_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim._redArg (boxed)
+        l_Lean_Compiler_InlineAttributeKind_inline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_inline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim (boxed)
+        l_Lean_Compiler_InlineAttributeKind_inline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_inline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.inline.elim._redArg (boxed)
+        l_Lean_Compiler_InlineAttributeKind_macroInline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_macroInline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim (boxed)
+        l_Lean_Compiler_InlineAttributeKind_macroInline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_macroInline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.macroInline.elim._redArg (boxed)
+        l_Lean_Compiler_InlineAttributeKind_noinline_elim(O, u8, O, O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_noinline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim (boxed)
+        l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg(O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_InlineAttributeKind_noinline_elim___redArg___boxed(O) -> O; // Lean.Compiler.InlineAttributeKind.noinline.elim._redArg (boxed)
+        l_Lean_Compiler_instBEqInlineAttributeKind_beq(u8, u8) -> u8; // Lean.Compiler.instBEqInlineAttributeKind.beq def (UInt8, UInt8) : UInt8
+        l_Lean_Compiler_instBEqInlineAttributeKind_beq___boxed(O, O) -> O; // Lean.Compiler.instBEqInlineAttributeKind.beq (boxed)
+        l_Lean_Compiler_instHashableInlineAttributeKind_hash(u8) -> u64; // Lean.Compiler.instHashableInlineAttributeKind.hash def (UInt8) : UInt64
+        l_Lean_Compiler_instHashableInlineAttributeKind_hash___boxed(O) -> O; // Lean.Compiler.instHashableInlineAttributeKind.hash (boxed)
+    ];
+    aliases [l_Lean_Compiler_instBEqInlineAttributeKind, l_Lean_Compiler_instHashableInlineAttributeKind];
+    globals [l_Lean_Compiler_inlineAttrs];
+    scalar_globals [l_Lean_Compiler_instInhabitedInlineAttributeKind: u8, l_Lean_Compiler_instInhabitedInlineAttributeKind_default: u8];
+    port "Lean.Compiler.setInlineAttribute" = crate::compiler::inline_attrs::set_inline_attribute {
+        fn l_Lean_Compiler_setInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
+        boxed l_Lean_Compiler_setInlineAttribute___boxed;
+    }
+    port "Lean.Compiler.getInlineAttribute?" = crate::compiler::inline_attrs::get_inline_attribute_q {
+        fn l_Lean_Compiler_getInlineAttribute_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Boxed<lean_types::lean::compiler::inline_attrs::InlineAttributeKind>>;
+    }
+    port "_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.hasInlineAttrCore" = crate::compiler::inline_attrs::has_inline_attr_core {
+        fn l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_hasInlineAttrCore(x0: lean_types::lean::environment::LeanEnvironment, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Compiler_InlineAttrs_0__Lean_Compiler_hasInlineAttrCore___boxed;
+    }
+    port "Lean.Compiler.hasInlineAttribute" = crate::compiler::inline_attrs::has_inline_attribute {
+        fn l_Lean_Compiler_hasInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasInlineAttribute___boxed;
+    }
+    port "Lean.Compiler.hasInlineIfReduceAttribute" = crate::compiler::inline_attrs::has_inline_if_reduce_attribute {
+        fn l_Lean_Compiler_hasInlineIfReduceAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasInlineIfReduceAttribute___boxed;
+    }
+    port "Lean.Compiler.hasNoInlineAttribute" = crate::compiler::inline_attrs::has_no_inline_attribute {
+        fn l_Lean_Compiler_hasNoInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasNoInlineAttribute___boxed;
+    }
+    port "Lean.Compiler.hasMacroInlineAttribute" = crate::compiler::inline_attrs::has_macro_inline_attribute {
+        fn l_Lean_Compiler_hasMacroInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasMacroInlineAttribute___boxed;
+    }
+    port "Lean.Compiler.hasAlwaysInlineAttribute" = crate::compiler::inline_attrs::has_always_inline_attribute {
+        fn l_Lean_Compiler_hasAlwaysInlineAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasAlwaysInlineAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_metaattr = "Lean.Compiler.MetaAttr";
+    initializers runtime_initialize_Lean_Compiler_MetaAttr, meta_initialize_Lean_Compiler_MetaAttr, initialize_Lean_Compiler_MetaAttr;
+    imports [
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Compiler_MetaAttr_0__Lean_declMetaExt, l___private_Lean_Compiler_MetaAttr_0__Lean_metaExt];
+    scalar_globals [];
+    port "Lean.markMeta" = crate::compiler::meta_attr::mark_meta {
+        fn l_Lean_markMeta(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.isMarkedMeta" = crate::compiler::meta_attr::is_marked_meta {
+        fn l_Lean_isMarkedMeta(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isMarkedMeta___boxed;
+    }
+    port "Lean.isDeclMeta" = crate::compiler::meta_attr::is_decl_meta {
+        fn l_Lean_isDeclMeta(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isDeclMeta___boxed;
+    }
+    port "Lean.setDeclMeta" = crate::compiler::meta_attr::set_decl_meta {
+        fn l_Lean_setDeclMeta(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.getIRPhases" = crate::compiler::meta_attr::get_ir_phases {
+        fn l_Lean_getIRPhases(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> u8 as lean_types::lean::setup::IRPhases;
+        boxed l_Lean_getIRPhases___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_modpkgext = "Lean.Compiler.ModPkgExt";
+    initializers runtime_initialize_Lean_Compiler_ModPkgExt, meta_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Compiler_NameMangling] meta [];
+    forward [
+        l_Lean_Environment_setModulePackage(O, O) -> O; // Lean.Environment.setModulePackage def (TObject, Object) : Object
+        l_Lean_ModuleEnvExtension_getStateByIdx_x3f(O, O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx? def (Erased, TObject, @& Object, @& Object, @& TObject) : TObject
+        l_Lean_ModuleEnvExtension_getStateByIdx_x3f___boxed(O, O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx? (boxed)
+        l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg(O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx?._redArg def (TObject, @& Object, @& Object, @& TObject) : TObject
+        l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg___boxed(O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx?._redArg (boxed)
+        l_Lean_ModuleEnvExtension_instInhabited(O, O) -> O; // Lean.ModuleEnvExtension.instInhabited def (Erased, @& TObject) : Object
+        l_Lean_ModuleEnvExtension_instInhabited___boxed(O, O) -> O; // Lean.ModuleEnvExtension.instInhabited (boxed)
+        l_Lean_ModuleEnvExtension_instInhabited___redArg() -> O; // Lean.ModuleEnvExtension.instInhabited._redArg def (Void) : Object
+        l_Lean_ModuleEnvExtension_instInhabited___redArg___boxed(O) -> O; // Lean.ModuleEnvExtension.instInhabited._redArg (boxed)
+        l_Lean_registerModuleEnvExtension(O, O, O, O) -> O; // Lean.registerModuleEnvExtension def (Erased, @& TObject, Object, TObject, Void) : Object
+        l_Lean_registerModuleEnvExtension___boxed(O, O, O, O, O) -> O; // Lean.registerModuleEnvExtension (boxed)
+        l_Lean_registerModuleEnvExtension___redArg(O, O) -> O; // Lean.registerModuleEnvExtension._redArg def (Object, TObject, Void) : Object
+        l_Lean_registerModuleEnvExtension___redArg___boxed(O, O, O) -> O; // Lean.registerModuleEnvExtension._redArg (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt, l_Lean_registerModuleEnvExtension___auto__1];
+    scalar_globals [];
+    port "Lean.Environment.getModulePackageByIdx?" = crate::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q {
+        fn l_Lean_Environment_getModulePackageByIdx_x3f(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LString>;
+        boxed l_Lean_Environment_getModulePackageByIdx_x3f___boxed;
+    }
+    port "Lean.Environment.getModulePackage?" = crate::compiler::mod_pkg_ext::environment_get_module_package_q {
+        fn l_Lean_Environment_getModulePackage_x3f(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.getSymbolStem" = crate::compiler::mod_pkg_ext::get_symbol_stem {
+        fn lean_get_symbol_stem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_namemangling = "Lean.Compiler.NameMangling";
+    initializers runtime_initialize_Lean_Compiler_NameMangling, meta_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
+    imports [
+        Lean_Setup: runtime_initialize_Lean_Setup, initialize_Lean_Setup;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_String_Lemmas_FindPos: runtime_initialize_Init_Data_String_Lemmas_FindPos, initialize_Init_Data_String_Lemmas_FindPos;
+    ];
+    phases runtime [runtime_initialize_Lean_Setup, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_String_Lemmas_FindPos] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1];
+    scalar_globals [];
+    port "String.Internal.mangle" = crate::compiler::name_mangling::string_internal_mangle {
+        fn l_String_Internal_mangle(x0: &lean_obj::LString) -> lean_obj::LString;
+        boxed l_String_Internal_mangle___boxed;
+    }
+    port "Lean.Name.mangle" = crate::compiler::name_mangling::name_mangle {
+        fn l_Lean_Name_mangle(x0: lean_types::init::prelude::Name, x1: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Lean.mkMangledBoxedName" = crate::compiler::name_mangling::mk_mangled_boxed_name {
+        fn lean_mk_mangled_boxed_name(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Lean.mkModuleInitializationStem" = crate::compiler::name_mangling::mk_module_initialization_stem {
+        fn l_Lean_mkModuleInitializationStem(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString;
+        boxed l_Lean_mkModuleInitializationStem___boxed;
+    }
+    port "Lean.mkModuleInitializationPrefix" = crate::compiler::name_mangling::mk_module_initialization_prefix {
+        fn l_Lean_mkModuleInitializationPrefix(x0: u8 as lean_types::lean::setup::IRPhases) -> lean_obj::LString;
+        boxed l_Lean_mkModuleInitializationPrefix___boxed;
+    }
+    port "Lean.mkModuleInitializationFunctionName" = crate::compiler::name_mangling::mk_module_initialization_function_name {
+        fn l_Lean_mkModuleInitializationFunctionName(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_obj::LString>, x2: u8 as lean_types::lean::setup::IRPhases) -> lean_obj::LString;
+        boxed l_Lean_mkModuleInitializationFunctionName___boxed;
+    }
+    port "Lean.mkPackageSymbolPrefix" = crate::compiler::name_mangling::mk_package_symbol_prefix {
+        fn l_Lean_mkPackageSymbolPrefix(x0: &lean_types::Option<lean_obj::LString>) -> lean_obj::LString;
+        boxed l_Lean_mkPackageSymbolPrefix___boxed;
+    }
+    port "Lean.Name.demangle" = crate::compiler::name_mangling::name_demangle {
+        fn l_Lean_Name_demangle(x0: &lean_obj::LString) -> lean_types::init::prelude::Name;
+        boxed l_Lean_Name_demangle___boxed;
+    }
+    port "Lean.Name.demangle?" = crate::compiler::name_mangling::name_demangle_q {
+        fn l_Lean_Name_demangle_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_Name_demangle_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_neverextractattr = "Lean.Compiler.NeverExtractAttr";
+    initializers runtime_initialize_Lean_Compiler_NeverExtractAttr, meta_initialize_Lean_Compiler_NeverExtractAttr, initialize_Lean_Compiler_NeverExtractAttr;
+    imports [
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+    ];
+    phases runtime [runtime_initialize_Lean_Attributes] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_neverExtractAttr];
+    scalar_globals [];
+    port "Lean.hasNeverExtractAttribute" = crate::compiler::never_extract_attr::has_never_extract_attribute {
+        fn l_Lean_hasNeverExtractAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_hasNeverExtractAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_noncomputableattr = "Lean.Compiler.NoncomputableAttr";
+    initializers runtime_initialize_Lean_Compiler_NoncomputableAttr, meta_initialize_Lean_Compiler_NoncomputableAttr, initialize_Lean_Compiler_NoncomputableAttr;
+    imports [
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    ];
+    phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_noncomputableExt];
+    scalar_globals [];
+    port "Lean.addNoncomputable" = crate::compiler::noncomputable_attr::add_noncomputable {
+        fn l_Lean_addNoncomputable(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.isNoncomputable" = crate::compiler::noncomputable_attr::is_noncomputable {
+        fn l_Lean_isNoncomputable(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: &lean_types::lean::environment::AsyncMode) -> bool;
+        boxed l_Lean_isNoncomputable___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_old = "Lean.Compiler.Old";
+    initializers runtime_initialize_Lean_Compiler_Old, meta_initialize_Lean_Compiler_Old, initialize_Lean_Compiler_Old;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Compiler.mkEagerLambdaLiftingName" = crate::compiler::old::mk_eager_lambda_lifting_name {
+        fn l_Lean_Compiler_mkEagerLambdaLiftingName(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Compiler.isEagerLambdaLiftingName" = crate::compiler::old::is_eager_lambda_lifting_name {
+        fn l_Lean_Compiler_isEagerLambdaLiftingName(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_isEagerLambdaLiftingName___boxed;
+    }
+    port "Lean.Compiler.getDeclNamesForCodeGen" = crate::compiler::old::get_decl_names_for_code_gen {
+        fn l_Lean_Compiler_getDeclNamesForCodeGen(x0: lean_types::lean::declaration::Declaration) -> lean_obj::LArray<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Compiler.checkIsDefinition" = crate::compiler::old::check_is_definition {
+        fn l_Lean_Compiler_checkIsDefinition(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lean.Compiler.mkUnsafeRecName" = crate::compiler::old::mk_unsafe_rec_name {
+        fn l_Lean_Compiler_mkUnsafeRecName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Compiler.isUnsafeRecName?" = crate::compiler::old::is_unsafe_rec_name_q {
+        fn l_Lean_Compiler_isUnsafeRecName_x3f(x0: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_Compiler_isUnsafeRecName_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_specialize = "Lean.Compiler.Specialize";
+    initializers runtime_initialize_Lean_Compiler_Specialize, meta_initialize_Lean_Compiler_Specialize, initialize_Lean_Compiler_Specialize;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Compiler_SpecializeAttributeKind_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_SpecializeAttributeKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim (boxed)
+        l_Lean_Compiler_SpecializeAttributeKind_ctorElim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_SpecializeAttributeKind_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.ctorElim._redArg (boxed)
+        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim(O, u8, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim (boxed)
+        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_SpecializeAttributeKind_nospecialize_elim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.nospecialize.elim._redArg (boxed)
+        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim(O, u8, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim (boxed)
+        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg(O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_SpecializeAttributeKind_specialize_elim___redArg___boxed(O) -> O; // Lean.Compiler.SpecializeAttributeKind.specialize.elim._redArg (boxed)
+        l_Lean_Compiler_instBEqSpecializeAttributeKind_beq(u8, u8) -> u8; // Lean.Compiler.instBEqSpecializeAttributeKind.beq def (UInt8, UInt8) : UInt8
+        l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed(O, O) -> O; // Lean.Compiler.instBEqSpecializeAttributeKind.beq (boxed)
+    ];
+    aliases [l_Lean_Compiler_instBEqSpecializeAttributeKind];
+    globals [l_Lean_Compiler_nospecializeAttr, l_Lean_Compiler_specializeAttr, l_Lean_Compiler_weakSpecializeAttr];
+    scalar_globals [l_Lean_Compiler_instInhabitedSpecializeAttributeKind: u8, l_Lean_Compiler_instInhabitedSpecializeAttributeKind_default: u8];
+    port "Lean.Compiler.getSpecializationArgs?" = crate::compiler::specialize::get_specialization_args_q {
+        fn l_Lean_Compiler_getSpecializationArgs_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_obj::Nat>>;
+    }
+    port "Lean.Compiler.hasSpecializeAttribute" = crate::compiler::specialize::has_specialize_attribute {
+        fn l_Lean_Compiler_hasSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasSpecializeAttribute___boxed;
+    }
+    port "Lean.Compiler.hasNospecializeAttribute" = crate::compiler::specialize::has_nospecialize_attribute {
+        fn l_Lean_Compiler_hasNospecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasNospecializeAttribute___boxed;
+    }
+    port "Lean.Compiler.hasWeakSpecializeAttribute" = crate::compiler::specialize::has_weak_specialize_attribute {
+        fn l_Lean_Compiler_hasWeakSpecializeAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Compiler_hasWeakSpecializeAttribute___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_specialize];
 }
