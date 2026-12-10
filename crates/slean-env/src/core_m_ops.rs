@@ -636,3 +636,491 @@ pub fn with_curr_heartbeats_imp(m: &mut CoreM<'_>, x: Obj) -> Result<Obj, Except
             .map_err(Exception::from_obj)
     })
 }
+
+lean_obj::import! {
+    /// `IO.getTaskState t` (`.waiting`, `.running`, `.finished` = 2).
+    fn io_get_task_state_c(t: &Obj) -> u8 = "lean_io_get_task_state";
+}
+
+/// `traceBlock tag t`: a finished task's value; waiting on an unfinished one (under its trace node
+/// and profile) is done by the original.
+pub fn trace_block(
+    m: &mut CoreM<'_>,
+    tag: lean_obj::LString,
+    t: lean_types::Task<Obj>,
+) -> Result<Obj, Exception> {
+    if io_get_task_state_c(&lean_obj::Value::into_obj(t.clone())) == 2 {
+        return Ok(t.get().clone());
+    }
+    crate::exports::lean_corem::originals::trace_block(m, tag, t)
+}
+
+// ----- `Core.wrapAsync` (its returned closure a pap of its exported lambda) -----
+
+use lean_obj::Value as _;
+
+/// `wrapAsync`'s action (`_lam_0`, given the heartbeats and `act`): `IO.addHeartbeats heartbeats;
+/// act a`.
+pub fn wa_lam_0(m: &mut CoreM<'_>, heartbeats: &Obj, act: Obj, a: Obj) -> Result<Obj, Exception> {
+    let _ = lean_calls::init::system::io::add_heartbeats(lean_obj::Nat::cast_ref(heartbeats));
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
+        .call(m, vec![a])
+        .map_err(Exception::from_obj)
+}
+
+lean_obj::import! {
+    pap fn wa_lam_0_pap(heartbeats: Obj, act: Obj, a: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsync___redArg___lam__0___boxed" / 6;
+    pap fn wa_lam_1_pap(
+        heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
+        open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
+        macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
+        recording: Obj, t: Obj
+    ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
+}
+
+/// `wrapAsync`'s closure (`_lam_1`, given the forked context's fields and state; an `EIO` action
+/// returning its `EST.Out` cell): `act a` run over that context (its option-derived fields
+/// recomputed, as `CoreM.run` does) and state, with the heartbeats since the start of elaboration
+/// added; the final state discarded.
+#[allow(clippy::too_many_arguments)]
+pub fn wa_lam_1(
+    heartbeats: Obj,
+    act: Obj,
+    st: Obj,
+    opts: Obj,
+    file_name: Obj,
+    file_map: Obj,
+    ns: Obj,
+    open_decls: Obj,
+    init_heartbeats: Obj,
+    max_heartbeats: Obj,
+    quot_context: Obj,
+    macro_scope: Obj,
+    cancel_tk: Obj,
+    rec_depth: Obj,
+    r#ref: Obj,
+    suppress: u8,
+    recording: u8,
+    _t: u8,
+    a: Obj,
+) -> Obj {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::core_m::{Cache, CacheApi, Cold, ColdApi, ContextApi, State, StateApi};
+    use lean_types::lean::data::options::{OptionApi, Options};
+    let opts = Options::from_obj(opts);
+    let decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let max_rec = slean_data::data::options::get_nat(
+        &opts,
+        decl.name(),
+        decl.def_value().to_u64().unwrap_or(512),
+    );
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let cold = Cold::mk(
+        lean_obj::LString::from_obj(file_name),
+        lean_types::lean::data::position::FileMap::from_obj(file_map),
+        opts,
+        max_rec,
+        Name::from_obj(ns),
+        lean_types::List::from_obj(open_decls),
+        Nat::from_obj(init_heartbeats),
+        Nat::from_obj(max_heartbeats),
+        Name::from_obj(quot_context),
+        Nat::from_obj(macro_scope),
+        lean_types::Option::from_obj(cancel_tk),
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+    );
+    let ctx = Context::mk(
+        cold,
+        Nat::from_obj(rec_depth),
+        lean_types::init::prelude::Syntax::from_obj(r#ref),
+        flags,
+        suppress != 0,
+        recording != 0,
+    );
+    let action = wa_lam_0_pap(heartbeats, act, a).into_obj();
+    let (r, _st) = {
+        lean_obj::monad::Layer::run_io(&ctx, State::from_obj(st), |m| {
+            // `CoreM.run`: the kernel's diagnostics as the options ask
+            let diag = flags & 512 != 0;
+            let enabled =
+                m.with_state(|s| crate::environment::kernel_is_diagnostics_enabled(s.env()));
+            if enabled != diag {
+                m.state().update(|s| {
+                    let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
+                    s.with_env(env).with_cache(Cache::mk(
+                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                    ))
+                });
+            }
+            with_curr_heartbeats_imp(m, action)
+        })
+    };
+    lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
+}
+
+/// `Core.wrapAsync act cancelTk?`: the name generators split between this branch and the forked
+/// one, then a closure running `act` on the fork's state with the context's cancellation token
+/// `cancelTk?` (a fork while recording dependencies fails the original's assertion, through the
+/// original).
+pub fn wrap_async(
+    m: &mut CoreM<'_>,
+    act: Obj,
+    cancel_tk: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+) -> Result<Obj, Exception> {
+    use lean_types::ProdApi;
+    use lean_types::init::meta_types::NameGeneratorApi;
+    use lean_types::init::prelude::NameApi;
+    use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
+    if m.ctx().is_recording_deps() {
+        // the forked action's final state, and with it its recorded dependencies, is discarded:
+        // the original fails its assertion (after splitting the generators)
+        return crate::exports::lean_corem::originals::wrap_async(m, act, cancel_tk);
+    }
+    // `(childNGen, parentNGen) := (← getNGen).mkChild`
+    let ngen = m.with_state(|s| s.ngen().clone());
+    let child_ngen = lean_types::init::meta_types::NameGenerator::mk(
+        Name::num(ngen.name_prefix().clone(), ngen.idx().clone()),
+        Nat::small(1),
+    );
+    let parent_ngen = ngen.clone().with_idx(Nat::add(ngen.idx(), &Nat::small(1)));
+    m.state().update(|s| s.with_ngen(parent_ngen.clone()));
+    // `(childDeclNGen, parentDeclNGen) := (← getDeclNGen).mkChild`
+    let dngen = m.with_state(|s| s.aux_decl_n_gen().clone());
+    let p = lean_calls::lean::core_m::mk_child(dngen);
+    let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
+    m.state()
+        .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
+    let st = m.with_state(|s| {
+        s.clone()
+            .with_aux_decl_n_gen(child_dngen.clone())
+            .with_ngen(child_ngen.clone())
+    });
+    let ctx = m.ctx().clone();
+    let cold = ctx.to_cold();
+    let heartbeats = Nat::sub(
+        &lean_calls::init::system::io::get_num_heartbeats(),
+        cold.init_heartbeats(),
+    );
+    let f = wa_lam_1_pap(
+        heartbeats.into_obj(),
+        act,
+        st.into_obj(),
+        cold.options().clone().into_obj(),
+        cold.file_name().clone().into_obj(),
+        cold.file_map().clone().into_obj(),
+        cold.curr_namespace().clone().into_obj(),
+        cold.open_decls().clone().into_obj(),
+        cold.init_heartbeats().clone().into_obj(),
+        cold.max_heartbeats().clone().into_obj(),
+        cold.quot_context().clone().into_obj(),
+        cold.curr_macro_scope().clone().into_obj(),
+        cancel_tk.into_obj(),
+        ctx.curr_rec_depth().clone().into_obj(),
+        ctx.r#ref().clone().into_obj(),
+        Obj::boxed(ctx.suppress_elab_errors() as usize),
+        Obj::boxed(0),
+        Obj::boxed(1),
+    );
+    Ok(f.into_obj())
+}
+
+// ----- `Core.wrapAsyncAsSnapshot` (its closures paps of its exported lambdas) -----
+
+/// `wrapAsyncAsSnapshot`'s trace message (`_lam_0`, given `desc`): `fun _ => return desc`.
+pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Exception> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Ok(
+        lean_calls::lean::message::of_format(Format::text(lean_obj::LString::from_obj(desc)))
+            .into_obj(),
+    )
+}
+
+/// `wrapAsyncAsSnapshot`'s isolated action (`_lam_2`, given `act` and the trace message): the
+/// action with its own message log, trace state and snapshot tasks, its output captured, through
+/// the original.
+pub fn wans_lam_2(m: &mut CoreM<'_>, act: Obj, msg: Obj, a: Obj) -> Result<Obj, Exception> {
+    crate::exports::lean_corem::originals::wans_lam_2(m, act, msg, a)
+}
+
+/// `toSnapshotTree (default : SnapshotLeaf)`: the tree of a forked action that reports nothing.
+static WANS_EMPTY_TREE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_calls::lean::language::basic as lb;
+    let leaf = lean_types::lean::language::basic::SnapshotLeaf::from_obj(
+        lb::INST_INHABITED_SNAPSHOT_LEAF.get().clone().into_obj(),
+    );
+    lb::to_snapshot_tree(lb::INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF.get().clone(), leaf).into_obj()
+});
+
+/// `wrapAsyncAsSnapshot`'s closure (`_lam_3`, given the forked function, the context and `desc`;
+/// a `BaseIO` action): the fork's output, messages, traces and snapshot tasks as a snapshot tree
+/// (an empty one when there is nothing to report, the default one on an interrupt or abort).
+pub fn wans_lam_3(f: Obj, ctx: &Obj, desc: Obj, a: Obj) -> Obj {
+    use lean_types::{Prod, ProdApi};
+    // `(f a).toBaseIO`: the `EIO` action applied to its argument and the (erased) world
+    let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f).apply2(a, Obj::boxed(0));
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(p) => {
+            let p = Prod::<lean_obj::LString, lean_types::lean::core_m::State>::from_obj(p);
+            match mk_snapshot_q(
+                p.fst().clone(),
+                Context::cast_ref(ctx).clone(),
+                p.snd().clone(),
+                lean_obj::LString::from_obj(desc),
+            )
+            .get()
+            {
+                Some(t) => t.clone().into_obj(),
+                None => WANS_EMPTY_TREE.get().clone(),
+            }
+        }
+        Err(_) => lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    }
+}
+
+lean_obj::import! {
+    pap fn wans_lam_0_pap(desc: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__0___boxed" / 5;
+    pap fn wans_lam_2_pap(act: Obj, msg: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__2___boxed" / 6;
+    pap fn wans_lam_3_pap(f: Obj, ctx: Obj, desc: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__3___boxed" / 5;
+}
+
+/// `Core.wrapAsyncAsSnapshot act cancelTk? desc`: `wrapAsync` of the isolated action, its result
+/// reported as a snapshot tree.
+pub fn wrap_async_as_snapshot(
+    m: &mut CoreM<'_>,
+    act: Obj,
+    cancel_tk: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+    desc: lean_obj::LString,
+) -> Result<Obj, Exception> {
+    let msg = wans_lam_0_pap(desc.clone().into_obj()).into_obj();
+    let iso = wans_lam_2_pap(act, msg).into_obj();
+    let f = wrap_async(m, iso, cancel_tk)?;
+    let ctx = m.ctx().clone();
+    Ok(wans_lam_3_pap(f, ctx.into_obj(), desc.into_obj()).into_obj())
+}
+
+// ----- `compileDecls` (its closures paps of its exported lambdas) -----
+
+/// `modifyEnv f` in `CoreM`: the environment updated, the cache reset.
+pub(crate) fn core_modify_env(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
+) {
+    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    m.state().update(|s| {
+        let env = f(s.env().clone());
+        s.with_env(env).with_cache(Cache::mk(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        ))
+    });
+}
+
+/// `withExporting (isExporting := false) x` in `CoreM` (`withoutExporting`): outside the module
+/// system, or when not exporting, just `x`; otherwise `x` with exporting off, restored after.
+fn core_without_exporting(
+    m: &mut CoreM<'_>,
+    x: impl FnOnce(&mut CoreM<'_>) -> Result<Obj, Exception>,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::EnvironmentHeaderApi;
+    let (is_module, old) = m.with_state(|s| {
+        (
+            crate::environment::header(s.env()).is_module(),
+            s.env().is_exporting(),
+        )
+    });
+    if !is_module || !old {
+        return x(m);
+    }
+    core_modify_env(m, |env| set_exporting(env, false));
+    let r = x(m);
+    core_modify_env(m, |env| set_exporting(env, old));
+    r
+}
+
+/// `compileDeclsImpl decls` (private): the compiler `compileDeclsRef` holds, on `decls`.
+fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
+    let f = st_ref_get_c(lean_calls::lean::core_m::COMPILE_DECLS_REF.get());
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
+        .call(
+            m,
+            vec![
+                decls,
+                lean_calls::lean::data::options::EMPTY
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ],
+        )
+        .map_err(Exception::from_obj)
+}
+
+/// `compileDecls.doCompile`'s body (`_lam_0`, given the declarations and `logErrors`): the
+/// compiler, its failure rolling the state back and marking the declarations `noncomputable`
+/// (rethrown when `logErrors`).
+pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result<Obj, Exception> {
+    let state = save_state(m)?;
+    match compile_decls_impl(m, decls.clone()) {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            saved_state_restore(m, &state)?;
+            for d in LArray::<Name>::cast_ref(&decls).iter() {
+                let d = d.clone();
+                core_modify_env(m, move |env| {
+                    lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, d)
+                });
+            }
+            if log_errors != 0 { Err(e) } else { Ok(unit()) }
+        }
+    }
+}
+
+/// `compileDecls.doCompile decls logErrors` (private): nothing when the kernel rejected one of the
+/// declarations; otherwise the compiler, not exporting.
+pub fn do_compile(
+    m: &mut CoreM<'_>,
+    decls: LArray<Name>,
+    log_errors: bool,
+) -> Result<Obj, Exception> {
+    use lean_containers::SMapExt;
+    use lean_types::lean::core_m::StateApi;
+    let env = m.with_state(|s| s.env().clone());
+    if !decls.is_empty() {
+        let cs = crate::environment::constants(env);
+        if decls.iter().any(|d| !cs.contains(d)) {
+            return Ok(unit());
+        }
+    }
+    let decls = decls.into_obj();
+    core_without_exporting(m, |m| do_compile_lam_0(m, decls, log_errors as u8))
+}
+
+/// `compileDecls`' commit (`_lam_0`, the `finally` of the checking task): the kernel environment
+/// the compiler leaves, committed.
+pub fn cd_lam_0(m: &mut CoreM<'_>, res: &Obj) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    let env = m.with_state(|s| s.env().clone());
+    crate::environment::promise_checked_result_commit_checked(
+        lean_types::lean::environment::PromiseCheckedResult::cast_ref(res),
+        env,
+    );
+    Ok(unit())
+}
+
+/// `compileDecls`' checking task (`_lam_1`, given the promise, its async environment, the
+/// declarations and `logErrors`): `doCompile` on the async branch, the result committed after.
+pub fn cd_lam_1(
+    m: &mut CoreM<'_>,
+    res: &Obj,
+    async_env: Obj,
+    decls: Obj,
+    log_errors: u8,
+    _a: &Obj,
+) -> Result<Obj, Exception> {
+    core_modify_env(m, |_| LeanEnvironment::from_obj(async_env));
+    let r = do_compile(m, LArray::from_obj(decls), log_errors != 0);
+    cd_lam_0(m, res)?;
+    r
+}
+
+lean_obj::import! {
+    pap fn cd_lam_1_pap(res: Obj, async_env: Obj, decls: Obj, log_errors: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_compileDecls___lam__1___boxed" / 8;
+}
+
+static N_COMPILE_DECLS: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::NameApi;
+    Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+        lean_obj::LString::new("compileDecls"),
+    )
+});
+static S_COMPILER_ENV: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("compiler env"));
+
+/// `compileDecls decls logErrors`: the compiler on the declarations; with `Elab.async`, on a task
+/// over the checked environment, reported as a snapshot.
+pub fn compile_decls(
+    m: &mut CoreM<'_>,
+    decls: LArray<Name>,
+    log_errors: bool,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::PromiseCheckedResultApi;
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
+    let opts = checked_options(m.ctx());
+    let is_async = elab_async(&opts);
+    let env = m.with_state(|s| s.env().clone());
+    if !is_async {
+        trace_block(
+            m,
+            S_COMPILER_ENV.get().clone(),
+            lean_types::Task::from_obj(env.checked().clone().into_obj()),
+        )?;
+        do_compile(m, decls, log_errors)?;
+        return Ok(unit());
+    }
+    let res = crate::environment::promise_checked(env.clone());
+    let act = cd_lam_1_pap(
+        res.clone().into_obj(),
+        res.async_env().clone().into_obj(),
+        decls.into_obj(),
+        Obj::boxed(log_errors as usize),
+    );
+    let main_env = res.main_env().clone();
+    core_modify_env(m, |_| main_env);
+    let tk = lean_calls::init::system::cancel_token::new();
+    let desc =
+        lean_calls::init::data::to_string::name::to_string(N_COMPILE_DECLS.get().clone(), true);
+    let check_act = wrap_async_as_snapshot(
+        m,
+        act.into_obj(),
+        lean_types::Option::some(tk.clone()),
+        desc,
+    )?;
+    let t = lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
+        check_act,
+        lean_types::Task::from_obj(env.checked().clone().into_obj()),
+        Nat::small(0),
+        false,
+    );
+    let task = SnapshotTask::mk(
+        lean_types::Option::none(),
+        lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),
+        lean_types::Option::some(tk),
+        lean_types::Task::from_obj(t.into_obj()),
+    );
+    log_snapshot_task(m, task)
+}
+
+/// `Elab.async.get opts`.
+pub(crate) fn elab_async(opts: &lean_types::lean::data::options::Options) -> bool {
+    use lean_types::lean::data::options::OptionApi;
+    let decl = lean_calls::lean::core_m::R_ASYNC.get();
+    let def = lean_obj::Value::as_obj(decl.def_value()).unbox() == Some(1);
+    slean_data::data::options::get_bool(opts, decl.name(), def)
+}
+
+/// An `IO` error lifted into `CoreM` (`liftIOCore`): `Exception.error ref (toString err)`.
+pub(crate) fn io_error_to_exception(
+    m: &CoreM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> Exception {
+    use lean_types::lean::core_m::ContextApi;
+    use lean_types::lean::exception::ExceptionApi;
+    let msg = lean_calls::lean::message::string_to_message_data(
+        lean_calls::init::system::io_error::to_string(e),
+    );
+    Exception::error(m.ctx().r#ref().clone(), msg)
+}

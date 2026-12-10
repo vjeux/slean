@@ -2239,3 +2239,494 @@ pub fn pess_lam_0(st: Obj, s: Obj) -> Obj {
 pub fn ees_lam_0(st: &Obj, _s: &Obj) -> Obj {
     st.clone()
 }
+
+// ---- `addConstAsync` (its task maps over paps of its exported lambdas) ----
+
+lean_obj::import! {
+    pap fn aca_lam_0_pap(checked: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__0___boxed" / 2;
+    pap fn aca_lam_1_pap(all: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__1___boxed" / 2;
+    pap fn aca_lam_2_pap(env: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__2___boxed" / 2;
+    pap fn aca_lam_3_pap(n: Obj, kind: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__3___boxed" / 3;
+    pap fn aca_lam_4_pap(n: Obj, kind: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__4___boxed" / 3;
+    pap fn aca_lam_5_pap(inst: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__5" / 2;
+    pap fn aca_lam_6_pap(inst: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__6" / 2;
+    pap fn aca_lam_7_pap(n: Obj, kind: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__7___boxed" / 3;
+    pap fn aca_lam_8_pap(n: Obj, kind: Obj, is_unsafe: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__8___boxed" / 4;
+}
+
+lean_obj::global! {
+    /// `TypeName AsyncConsts` (the `deriving TypeName` instance), packed with `.mk` into `Dynamic`.
+    pub static ASYNC_CONSTS_TYPE_NAME: Obj =
+        "l___private_Lean_Environment_0__Lean_instImpl_00___x40_Lean_Environment_1385329916____hygCtx___hyg_23_";
+}
+
+fn task_map_sync(f: Obj, t: Obj) -> Obj {
+    task_map_core_e(f, t, 0, 1, 0)
+}
+
+fn kind_of_u8(k: u8) -> ConstantKind {
+    match k {
+        0 => ConstantKind::Defn,
+        1 => ConstantKind::Thm,
+        2 => ConstantKind::Axiom,
+        3 => ConstantKind::Opaque,
+        4 => ConstantKind::Quot,
+        5 => ConstantKind::Induct,
+        6 => ConstantKind::Ctor,
+        _ => ConstantKind::Recursor,
+    }
+}
+
+/// `addConstAsync`'s `checked` (`_lam_0`, given the environment's): the committed kernel
+/// environment, or the previous one when none is committed.
+pub fn aca_lam_0(checked: &Obj, kenv: Obj) -> Obj {
+    match LOption::<KernelEnvironment>::from_obj(kenv).get() {
+        Some(k) => lean_obj::LTask::pure(k.clone()).into_obj(),
+        None => checked.clone(),
+    }
+}
+
+/// `addConstAsync`'s `allRealizations` (`_lam_1`, given the environment's).
+pub fn aca_lam_1(all: &Obj, r: Obj) -> Obj {
+    match LOption::<Obj>::from_obj(r).get() {
+        Some(r) => lean_obj::LTask::pure(r.clone()).into_obj(),
+        None => all.clone(),
+    }
+}
+
+/// `addConstAsync`'s `exts?` (`_lam_2`, given the environment): the committed extension states,
+/// or the environment's own.
+pub fn aca_lam_2(env: &Obj, v: &Obj) -> Obj {
+    use lean_types::lean::environment::ConstPromiseValApi;
+    match LOption::<lean_types::lean::environment::ConstPromiseVal>::cast_ref(v).get() {
+        Some(v) => v.exts().clone().into_obj(),
+        None => LeanEnvironment::cast_ref(env)
+            .base()
+            .private()
+            .extensions()
+            .clone()
+            .into_obj(),
+    }
+}
+
+/// `addConstAsync`'s private `constInfo` (`_lam_3`, given the name and kind).
+pub fn aca_lam_3(n: Obj, kind: u8, v: &Obj) -> Obj {
+    use lean_types::lean::environment::ConstPromiseValApi;
+    match LOption::<lean_types::lean::environment::ConstPromiseVal>::cast_ref(v).get() {
+        Some(v) => v.private_const_info().clone().into_obj(),
+        None => mk_fallback_const_info(Name::from_obj(n), kind_of_u8(kind)).into_obj(),
+    }
+}
+
+/// `addConstAsync`'s `sig` (`_lam_4`, given the name and kind).
+pub fn aca_lam_4(n: Obj, kind: u8, v: &Obj) -> Obj {
+    match LOption::<Obj>::cast_ref(v).get() {
+        Some(sig) => sig.clone(),
+        None => decl::to_constant_val(&mk_fallback_const_info(Name::from_obj(n), kind_of_u8(kind)))
+            .into_obj(),
+    }
+}
+
+/// `addConstAsync`'s public nested constants (`_lam_5`, given the `TypeName` instance).
+pub fn aca_lam_5(inst: Obj, v: Obj) -> Obj {
+    use lean_types::lean::environment::{ConstPromiseValApi, VisibilityMapApi};
+    let c = match LOption::<lean_types::lean::environment::ConstPromiseVal>::from_obj(v).get() {
+        Some(v) => v.nested_consts().public().clone().into_obj(),
+        None => lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    };
+    lean_types::Prod::<Obj, Obj>::new(inst, c).into_obj()
+}
+
+/// `addConstAsync`'s private nested constants (`_lam_6`, given the `TypeName` instance).
+pub fn aca_lam_6(inst: Obj, v: Obj) -> Obj {
+    use lean_types::lean::environment::{ConstPromiseValApi, VisibilityMapApi};
+    let c = match LOption::<lean_types::lean::environment::ConstPromiseVal>::from_obj(v).get() {
+        Some(v) => v.nested_consts().private().clone().into_obj(),
+        None => lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    };
+    lean_types::Prod::<Obj, Obj>::new(inst, c).into_obj()
+}
+
+/// `addConstAsync`'s exported `constInfo` (`_lam_7`, given the name and exported kind).
+pub fn aca_lam_7(n: Obj, kind: u8, v: &Obj) -> Obj {
+    use lean_types::lean::environment::ConstPromiseValApi;
+    match LOption::<lean_types::lean::environment::ConstPromiseVal>::cast_ref(v).get() {
+        Some(v) => v.exported_const_info().clone().into_obj(),
+        None => mk_fallback_const_info(Name::from_obj(n), kind_of_u8(kind)).into_obj(),
+    }
+}
+
+/// `addConstAsync`'s exported `constInfo` of a theorem exported as an axiom (`_lam_8`, given the
+/// name, kind and `isUnsafe := false`): determined by the signature alone.
+pub fn aca_lam_8(n: Obj, kind: u8, is_unsafe: u8, v: Obj) -> Obj {
+    use lean_types::lean::declaration::{AxiomVal, AxiomValApi, ConstantInfoApi};
+    match LOption::<lean_types::lean::declaration::ConstantVal>::from_obj(v).get() {
+        Some(sig) => ConstantInfo::axiom_info(AxiomVal::mk(sig.clone(), is_unsafe != 0)).into_obj(),
+        None => mk_fallback_const_info(Name::from_obj(n), kind_of_u8(kind)).into_obj(),
+    }
+}
+
+static M_CANNOT_ADD_DECL: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("cannot add declaration "));
+
+/// `Environment.addConstAsync env constName kind exportedKind? reportExts checkMayContain`: the
+/// constant's signature, info and nested constants as tasks of promises the returned result commits,
+/// the main environment knowing them, and the async environment for elaborating it.
+pub fn add_const_async(
+    env: LeanEnvironment,
+    const_name: Name,
+    kind: ConstantKind,
+    exported_kind_q: LOption<lean_types::Boxed<ConstantKind>>,
+    report_exts: bool,
+    check_may_contain: bool,
+) -> Result<
+    lean_types::lean::environment::AddConstAsyncResult,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_calls::init::system::promise;
+    use lean_types::lean::environment::{
+        AddConstAsyncResult, AddConstAsyncResultApi, AsyncConst, AsyncConstApi, AsyncConstantInfo,
+        AsyncConstantInfoApi, AsyncContextApi, VisibilityMap, VisibilityMapApi,
+    };
+    if check_may_contain {
+        if let Some(ctx) = env.async_ctx_q().get() {
+            if !async_context_may_contain(ctx, &const_name) {
+                let msg = format!(
+                    "{}{} to environment as it is restricted to the prefix {}",
+                    M_CANNOT_ADD_DECL.get().as_str(),
+                    lean_calls::init::data::to_string::name::to_string(const_name.clone(), true)
+                        .as_str(),
+                    lean_calls::init::data::to_string::name::to_string(
+                        ctx.decl_prefix().clone(),
+                        true
+                    )
+                    .as_str(),
+                );
+                return Err(lean_calls::init::system::io_error::user_error(
+                    lean_obj::LString::new(&msg),
+                ));
+            }
+        }
+    }
+    let kind_u8 = kind.clone() as u8;
+    let sig_promise: lean_types::init::system::promise::Promise<Obj> = promise::new();
+    let const_promise: lean_types::init::system::promise::Promise<Obj> = promise::new();
+    let all_promise: lean_types::init::system::promise::Promise<Obj> = promise::new();
+    let checked_promise: lean_types::init::system::promise::Promise<Obj> = promise::new();
+    let sig_res = promise::result_q(&sig_promise).into_obj();
+    let const_res = promise::result_q(&const_promise).into_obj();
+    let n = || const_name.clone().into_obj();
+    let sig = task_map_sync(
+        aca_lam_4_pap(n(), Obj::boxed(kind_u8 as usize)).into_obj(),
+        sig_res.clone(),
+    );
+    let info = task_map_sync(
+        aca_lam_3_pap(n(), Obj::boxed(kind_u8 as usize)).into_obj(),
+        const_res.clone(),
+    );
+    let priv_info = AsyncConstantInfo::mk(
+        const_name.clone(),
+        kind.clone(),
+        lean_types::Task::from_obj(sig.clone()),
+        lean_types::Task::from_obj(info),
+    );
+    let exts_q: LOption<lean_types::Task<LArray<Obj>>> = if report_exts {
+        LOption::some(lean_types::Task::from_obj(task_map_sync(
+            aca_lam_2_pap(env.clone().into_obj()).into_obj(),
+            const_res.clone(),
+        )))
+    } else {
+        LOption::none()
+    };
+    let inst = || ASYNC_CONSTS_TYPE_NAME.get().clone();
+    let priv_aconsts = task_map_sync(aca_lam_6_pap(inst()).into_obj(), const_res.clone());
+    let private_const = AsyncConst::mk(
+        priv_info,
+        exts_q.clone(),
+        lean_types::Task::from_obj(priv_aconsts),
+        false,
+    );
+    let exported_const = match exported_kind_q.get() {
+        None => None,
+        Some(ek) => {
+            let ek_u8 = lean_obj::Value::as_obj(ek).unbox().unwrap_or(0) as u8;
+            // a theorem exported as an axiom is fully determined by its signature
+            let info = if kind_u8 == ConstantKind::Thm as u8 && ek_u8 == ConstantKind::Axiom as u8 {
+                task_map_sync(
+                    aca_lam_8_pap(n(), Obj::boxed(ek_u8 as usize), Obj::boxed(0)).into_obj(),
+                    sig_res.clone(),
+                )
+            } else {
+                task_map_sync(
+                    aca_lam_7_pap(n(), Obj::boxed(ek_u8 as usize)).into_obj(),
+                    const_res.clone(),
+                )
+            };
+            let pub_info = AsyncConstantInfo::mk(
+                const_name.clone(),
+                kind_of_u8(ek_u8),
+                lean_types::Task::from_obj(sig.clone()),
+                lean_types::Task::from_obj(info),
+            );
+            let pub_aconsts = task_map_sync(aca_lam_5_pap(inst()).into_obj(), const_res.clone());
+            Some(AsyncConst::mk(
+                pub_info,
+                exts_q,
+                lean_types::Task::from_obj(pub_aconsts),
+                false,
+            ))
+        }
+    };
+    let env = register_const_added(env, const_name.clone());
+    let map = env.async_consts_map().clone();
+    let private = async_consts_add(map.private().clone(), private_const);
+    let public = match exported_const {
+        Some(c) => async_consts_add(map.public().clone(), c),
+        None => map.public().clone(),
+    };
+    let checked = task_bind_core_e(
+        lean_calls::init::system::promise::result_q(&checked_promise).into_obj(),
+        aca_lam_0_pap(env.checked().clone().into_obj()).into_obj(),
+        0,
+        1,
+        0,
+    );
+    let all = task_bind_core_e(
+        lean_calls::init::system::promise::result_q(&all_promise).into_obj(),
+        aca_lam_1_pap(env.all_realizations().clone().into_obj()).into_obj(),
+        0,
+        1,
+        0,
+    );
+    let main_env = env
+        .clone()
+        .with_async_consts_map(VisibilityMap::mk(private, public))
+        .with_checked(lean_types::Task::from_obj(checked))
+        .with_all_realizations(lean_types::Task::from_obj(all));
+    let async_env = enter_async(&const_name, env);
+    Ok(AddConstAsyncResult::mk(
+        main_env,
+        async_env,
+        const_name,
+        kind,
+        exported_kind_q,
+        lean_types::init::system::promise::Promise::from_obj(sig_promise.into_obj()),
+        lean_types::init::system::promise::Promise::from_obj(const_promise.into_obj()),
+        lean_types::init::system::promise::Promise::from_obj(checked_promise.into_obj()),
+        all_promise,
+    ))
+}
+
+// ----- AddConstAsyncResult commits (Lean source: src/Lean/Environment.lean) -----
+
+fn name_str(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+fn commit_error(msg: String) -> lean_types::init::system::io_error::Error {
+    lean_calls::init::system::io_error::user_error(lean_obj::LString::new(&msg))
+}
+/// `toString` of a level-parameter list (`List.toString`): `[u, v]`.
+fn names_str(l: &List<Name>) -> String {
+    let parts: Vec<String> = l.iter().map(name_str).collect();
+    format!("[{}]", parts.join(", "))
+}
+/// `repr k` of a constant kind, pretty-printed at the default width.
+fn kind_repr(k: ConstantKind) -> String {
+    let f = lean_calls::lean::environment::inst_repr_constant_kind_repr(k as u8, &Nat::small(0));
+    lean_calls::init::data::format::basic::pretty(
+        f,
+        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        Nat::small(0),
+        Nat::small(0),
+    )
+    .as_str()
+    .to_string()
+}
+/// `ConstantVal`'s derived `BEq`: name, level parameters and type (`Expr.eqv`).
+fn constant_val_beq(a: &ConstantVal, b: &ConstantVal) -> bool {
+    a.name() == b.name()
+        && a.level_params().len() == b.level_params().len()
+        && a.level_params()
+            .iter()
+            .zip(b.level_params().iter())
+            .all(|(x, y)| x == y)
+        && lean_calls::lean::expr::eqv(a.r#type(), b.r#type())
+}
+
+/// `AddConstAsyncResult.commitSignature res sig`: resolves the signature promise, after checking
+/// that `sig` names the constant.
+pub fn commit_signature(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    sig: ConstantVal,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::AddConstAsyncResultApi;
+    if sig.name() != res.const_name() {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitSignature: constant has name {} but expected {}",
+            name_str(sig.name()),
+            name_str(res.const_name())
+        )));
+    }
+    lean_calls::init::system::promise::resolve(sig, res.sig_promise());
+    Ok(())
+}
+
+/// `AddConstAsyncResult.commitConst res env info? exportedInfo?`: resolves the constant promise
+/// with the constant (found in `env` when not given) after checking it against the reserved
+/// name, kind and signature.
+pub fn commit_const(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    env: LeanEnvironment,
+    info_q: LOption<ConstantInfo>,
+    exported_info_q: LOption<ConstantInfo>,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{
+        AddConstAsyncResultApi, ConstPromiseVal, ConstPromiseValApi,
+    };
+    let info = match info_q.get() {
+        Some(i) => i.clone(),
+        None => match find_q(
+            set_exporting(env.clone(), false),
+            res.const_name().clone(),
+            false,
+        )
+        .get()
+        {
+            Some(i) => i.clone(),
+            None => {
+                return Err(commit_error(format!(
+                    "AddConstAsyncResult.commitConst: constant {} not found in async context",
+                    name_str(res.const_name())
+                )));
+            }
+        },
+    };
+    let val = decl::to_constant_val(&info);
+    commit_signature(res.clone(), val.clone())?;
+    let kind = constant_kind_of(&info);
+    if res.kind() != kind {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitConst: constant has kind {} but expected {}",
+            kind_repr(kind),
+            kind_repr(res.kind())
+        )));
+    }
+    let sig: ConstantVal = lean_calls::init::system::promise::result_bang(res.sig_promise())
+        .get()
+        .clone();
+    let lps = val.level_params();
+    if !(lps.len() == sig.level_params().len()
+        && lps
+            .iter()
+            .zip(sig.level_params().iter())
+            .all(|(x, y)| x == y))
+    {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitConst: constant has level params {} but expected {}",
+            names_str(lps),
+            names_str(sig.level_params())
+        )));
+    }
+    if !lean_calls::lean::expr::eqv(sig.r#type(), val.r#type()) {
+        return Err(commit_error(format!(
+            "AddConstAsyncResult.commitConst: constant has type {} but expected {}",
+            lean_calls::lean::expr::dbg_to_string(val.r#type()).as_str(),
+            lean_calls::lean::expr::dbg_to_string(sig.r#type()).as_str()
+        )));
+    }
+    let exported = match exported_info_q.get() {
+        Some(e) => {
+            if !constant_val_beq(&decl::to_constant_val(e), &val) {
+                return Err(commit_error(
+                    "AddConstAsyncResult.commitConst: exported constant has different signature"
+                        .to_string(),
+                ));
+            }
+            e.clone()
+        }
+        None => {
+            if res.exported_kind_q().get().is_none() {
+                info.clone()
+            } else {
+                match find_q(
+                    set_exporting(env.clone(), true),
+                    res.const_name().clone(),
+                    false,
+                )
+                .get()
+                {
+                    Some(e) => e.clone(),
+                    None => info.clone(),
+                }
+            }
+        }
+    };
+    let exts = env.base().private().extensions().clone();
+    let nested = env.async_consts_map().clone();
+    let v = ConstPromiseVal::mk(info, exported, exts, nested);
+    lean_calls::init::system::promise::resolve(v, res.const_promise());
+    Ok(())
+}
+
+lean_obj::import! {
+    pap fn cce_lam_0_pap(promise: Obj) -> Closure =
+        "l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0___boxed" / 3;
+    pap fn cce_lam_1_pap(promise: Obj, env: Obj, then: Obj) -> Closure =
+        "l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__1___boxed" / 5;
+}
+
+/// `commitCheckEnv`'s `_lam_0` (given `allRealizationsPromise`): resolves it with the
+/// environment's realizations.
+pub fn cce_lam_0(promise: &Obj, v: Obj) -> Obj {
+    let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise);
+    lean_calls::init::system::promise::resolve(v, p)
+}
+
+/// `commitCheckEnv`'s `_lam_1` (given `checkedEnvPromise`, the environment and `_lam_0`): resolves
+/// the promise with the checked kernel environment, then chains the environment's realizations to
+/// `_lam_0`.
+pub fn cce_lam_1(promise: &Obj, env: Obj, then: Obj, kenv: Obj) -> Obj {
+    let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise);
+    lean_calls::init::system::promise::resolve(kenv, p);
+    let env = LeanEnvironment::from_obj(env);
+    lean_calls::init::system::io::base_io_chain_task(
+        env.all_realizations().clone(),
+        then,
+        Nat::small(0),
+        true,
+    )
+}
+
+/// `AddConstAsyncResult.commitCheckEnv res env`: commits the constant from `env` unless it was,
+/// then resolves the checked-environment and realization promises once `env`'s kernel check and
+/// realizations finish.
+pub fn commit_check_env(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    env: LeanEnvironment,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::AddConstAsyncResultApi;
+    let then = cce_lam_0_pap(res.all_realizations_promise().clone().into_obj());
+    let chain = cce_lam_1_pap(
+        res.checked_env_promise().clone().into_obj(),
+        env.clone().into_obj(),
+        then.into_obj(),
+    );
+    if !lean_calls::init::system::promise::is_resolved(res.const_promise()) {
+        commit_const(res.clone(), env.clone(), LOption::none(), LOption::none())?;
+    }
+    lean_calls::init::system::io::base_io_chain_task(
+        env.checked().clone(),
+        chain.into_obj(),
+        Nat::small(0),
+        true,
+    );
+    Ok(())
+}
