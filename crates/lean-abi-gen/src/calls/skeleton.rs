@@ -563,6 +563,34 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         8,
         "-c-c-c-c",
     ),
+    // elab-decl's monads: `StateRefT State TermElabM` (PatternVar's collector, Match's topological
+    // sort), `ReaderT Context (StateRefT State TermElabM)` (Match's pattern normalizer), `ReaderT
+    // Precheck.Context TermElabM`, `ReaderT Context MetaM` (computed fields).
+    (
+        "Lean.Elab.Term.CollectPatternVars.M",
+        "CollectPatternVarsM",
+        7,
+        "c-c-c-c",
+    ),
+    (
+        "Lean.Elab.Term.ToDepElimPattern.M",
+        "ToDepElimPatternM",
+        8,
+        "-c-c-c-c",
+    ),
+    (
+        "Lean.Elab.Term.ToDepElimPattern.TopSortM",
+        "TopSortM",
+        7,
+        "c-c-c-c",
+    ),
+    (
+        "Lean.Elab.Term.Quotation.PrecheckM",
+        "PrecheckM",
+        7,
+        "--c-c-c",
+    ),
+    ("Lean.Elab.ComputedFields.M", "ComputedFieldsM", 5, "--c-c"),
     ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
     // `ReaderT GoToContext MetaM` (the server track: Lean/Server/GoTo.lean).
     ("Lean.Server.GoToM", "GoToM", 5, "--c-c"),
