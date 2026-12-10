@@ -1749,3 +1749,63 @@ pub fn mk_m_pairs_loop_entry(
 > {
     mk_pairs_loop(elems, i, acc, ctx, st, "MProd.mk", &["MProd", "mk"])
 }
+
+/// `expandTuple`: `()` is `Unit.unit`; `(e, es,*)` is `Prod.mk e (…)` with its `·` expanded.
+pub fn expand_tuple(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, args, is_of_kind, matches_ident, matches_null, name};
+    let mut m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("tuple")) {
+            return m.throw_unsupported();
+        }
+        let lp = arg(&stx, 0);
+        if !is_of_kind(&lp, &term_kind("hygienicLParen")) {
+            return m.throw_unsupported();
+        }
+        let h = arg(&lp, 1);
+        if !is_of_kind(&h, &name(&["hygieneInfo"])) {
+            return m.throw_unsupported();
+        }
+        let body = arg(&stx, 1);
+        // `(())`: its hygiene identifier is the quotation's own (anonymous) one.
+        if matches_ident(
+            &arg(&h, 0),
+            &<Name as lean_types::init::prelude::NameApi>::anonymous(),
+        ) && matches_null(&body, 0)
+        {
+            return Ok(m.quot().global("Unit.unit", name(&["Unit", "unit"])));
+        }
+        if !matches_null(&body, 3) {
+            return m.throw_unsupported();
+        }
+        let mut elems = vec![lean_types::init::prelude::TSyntax::from_obj(
+            arg(&body, 0).into_obj(),
+        )];
+        elems.extend(
+            args(&arg(&body, 2))
+                .into_iter()
+                .step_by(2)
+                .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj())),
+        );
+        let elems = LArray::from_vec(elems);
+        let pairs = m.call(|c, s| mk_pairs(&elems, c, s))?;
+        let hyg = lean_calls::init::meta::defs::get_hygiene_info(
+            &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
+        );
+        let p2 = pairs.clone();
+        let expanded = m.call(|c, s| expand_cdot_q(p2, &LOption::some(hyg), c, s))?;
+        Ok(Syntax::from_obj(
+            expanded.get().cloned().unwrap_or(pairs).into_obj(),
+        ))
+    })();
+    m.finish(r)
+}
