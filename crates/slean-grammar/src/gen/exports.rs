@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6f09fad41c9951a4
+//! ports.txt fingerprint: a545ee437447b053
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5248,6 +5248,10 @@ lean_obj::export! {
     port "Lean.Parser.Command.commentBody.formatter" = ::slean_pp::formatter::comment_body_formatter {
         fn l_Lean_Parser_Command_commentBody_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Command_commentBody_formatter___boxed;
+    }
+    port "Lean.Parser.Command.versoCommentBody.formatter" = crate::pp_hand::verso_comment_body_formatter {
+        fn l_Lean_Parser_Command_versoCommentBody_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_versoCommentBody_formatter___boxed;
     }
 }
 

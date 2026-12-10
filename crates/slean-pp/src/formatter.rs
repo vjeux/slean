@@ -261,13 +261,21 @@ pub fn fill(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
     unit()
 }
 
-/// `group x`.
-pub fn group(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
-    concat(m, x)?;
+/// `group x` with a Rust action.
+pub fn group_with(
+    m: &mut FormatterM<'_>,
+    x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
+) -> FResult<Obj> {
+    concat_with(m, x)?;
     m.state().update(|st| {
         modify_top(st, |f| Format::group(f, FlattenBehavior::AllOrNone)).with_is_ungrouped(false)
     });
     unit()
+}
+
+/// `group x`.
+pub fn group(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
+    group_with(m, |m| run(m, &closure(&x)))
 }
 
 /// `withMaybeTag pos? x`: tags `x`'s output with the position, unless it is tagged already.

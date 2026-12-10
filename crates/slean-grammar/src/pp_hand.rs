@@ -139,3 +139,55 @@ pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, E
         p::visit_token(m)
     })
 }
+
+/// `Lean.Parser.Command.versoCommentBody.formatter` (src/Lean/Parser/Term.lean, wired from
+/// slean-grammar): the markup printed as Verso text (a parse failure as the text that was
+/// written), without trailing ASCII whitespace; text spanning lines puts each delimiter on a line
+/// of its own, text on one line keeps them on its line unless the group does not fit.
+pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::init::prelude::SyntaxView;
+    use slean_pp::formatter::*;
+    let nm = |parts: &[&str]| {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    };
+    check_kind(m, &nm(&["Lean", "Parser", "Command", "versoCommentBody"]))?;
+    visit_args_with(m, |m| {
+        visit_atom(m, nm(&["-/"]))?;
+        let markup = get_cur(m);
+        let text = if slean_parser::safe::basic::is_of_kind(
+            &markup,
+            &nm(&["Lean", "Doc", "Parser", "parseFailure"]),
+        ) {
+            match slean_parser::safe::basic::node_args(&markup)
+                .get(0)
+                .map(|a| a.view())
+            {
+                Some(SyntaxView::Atom { val, .. }) => val.as_str().to_string(),
+                _ => String::new(),
+            }
+        } else {
+            let doc = lean_types::init::prelude::TSyntax::from_obj(markup.clone().into_obj());
+            let blocks = slean_parser::safe::doc_constants::get_verso_blocks(&doc);
+            let blocks: Vec<_> = blocks.iter().cloned().collect();
+            slean_parser::safe::doc_printer::verso_document_to_string(&blocks)
+        };
+        // `trimAsciiEnd`: `Char.isWhitespace` (space, tab, CR, LF)
+        let text = text.trim_end_matches([' ', '\t', '\r', '\n']).to_string();
+        if text.contains('\n') {
+            push_whitespace(m, Format::text(LString::new("\n")))?;
+            push(m, Format::text(LString::new(&text)))?;
+            push_whitespace(m, Format::text(LString::new("\n")))?;
+        } else {
+            group_with(m, |m| {
+                push_line(m)?;
+                push(m, Format::text(LString::new(&text)))?;
+                push_line(m)
+            })?;
+        }
+        go_left(m);
+        Ok(Obj::boxed(0))
+    })
+}
