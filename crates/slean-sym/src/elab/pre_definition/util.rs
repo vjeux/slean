@@ -204,3 +204,32 @@ pub(crate) fn fvar_set_pred(
         },
     )
 }
+
+/// `getConstInfoDefn n` in `MetaM`.
+pub(crate) fn get_const_info_defn(
+    m: &mut MetaM<'_>,
+    n: &Name,
+) -> Res<lean_types::lean::declaration::DefinitionVal> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        .get()
+        .cloned()
+    {
+        None => slean_meta::imports::throw_unknown_constant(m, n.clone()),
+        Some(info) => match info.view() {
+            ConstantInfoView::DefnInfo { val } => Ok(val.clone()),
+            _ => throw(
+                m,
+                c(
+                    c(
+                        slean_core::rt::message::of_str("`"),
+                        lean_calls::lean::message::of_const_name(n.clone(), false),
+                    ),
+                    slean_core::rt::message::of_str("` is not a definition"),
+                ),
+            ),
+        },
+    }
+}
