@@ -908,3 +908,198 @@ pub fn wrap_async_as_snapshot(
     let ctx = m.ctx().clone();
     Ok(wans_lam_3_pap(f, ctx.into_obj(), desc.into_obj()).into_obj())
 }
+
+// ----- `compileDecls` (its closures paps of its exported lambdas) -----
+
+/// `modifyEnv f` in `CoreM`: the environment updated, the cache reset.
+fn core_modify_env(m: &mut CoreM<'_>, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+    use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
+    m.state().update(|s| {
+        let env = f(s.env().clone());
+        s.with_env(env).with_cache(Cache::mk(
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+        ))
+    });
+}
+
+/// `withExporting (isExporting := false) x` in `CoreM` (`withoutExporting`): outside the module
+/// system, or when not exporting, just `x`; otherwise `x` with exporting off, restored after.
+fn core_without_exporting(
+    m: &mut CoreM<'_>,
+    x: impl FnOnce(&mut CoreM<'_>) -> Result<Obj, Exception>,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::EnvironmentHeaderApi;
+    let (is_module, old) = m.with_state(|s| {
+        (
+            crate::environment::header(s.env()).is_module(),
+            s.env().is_exporting(),
+        )
+    });
+    if !is_module || !old {
+        return x(m);
+    }
+    core_modify_env(m, |env| set_exporting(env, false));
+    let r = x(m);
+    core_modify_env(m, |env| set_exporting(env, old));
+    r
+}
+
+/// `compileDeclsImpl decls` (private): the compiler `compileDeclsRef` holds, on `decls`.
+fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
+    let f = st_ref_get_c(lean_calls::lean::core_m::COMPILE_DECLS_REF.get());
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
+        .call(
+            m,
+            vec![
+                decls,
+                lean_calls::lean::data::options::EMPTY
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ],
+        )
+        .map_err(Exception::from_obj)
+}
+
+/// `compileDecls.doCompile`'s body (`_lam_0`, given the declarations and `logErrors`): the
+/// compiler, its failure rolling the state back and marking the declarations `noncomputable`
+/// (rethrown when `logErrors`).
+pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result<Obj, Exception> {
+    let state = save_state(m)?;
+    match compile_decls_impl(m, decls.clone()) {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            saved_state_restore(m, &state)?;
+            for d in LArray::<Name>::cast_ref(&decls).iter() {
+                let d = d.clone();
+                core_modify_env(m, move |env| {
+                    lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, d)
+                });
+            }
+            if log_errors != 0 { Err(e) } else { Ok(unit()) }
+        }
+    }
+}
+
+/// `compileDecls.doCompile decls logErrors` (private): nothing when the kernel rejected one of the
+/// declarations; otherwise the compiler, not exporting.
+pub fn do_compile(
+    m: &mut CoreM<'_>,
+    decls: LArray<Name>,
+    log_errors: bool,
+) -> Result<Obj, Exception> {
+    use lean_containers::SMapExt;
+    use lean_types::lean::core_m::StateApi;
+    let env = m.with_state(|s| s.env().clone());
+    if !decls.is_empty() {
+        let cs = crate::environment::constants(env);
+        if decls.iter().any(|d| !cs.contains(d)) {
+            return Ok(unit());
+        }
+    }
+    let decls = decls.into_obj();
+    core_without_exporting(m, |m| do_compile_lam_0(m, decls, log_errors as u8))
+}
+
+/// `compileDecls`' commit (`_lam_0`, the `finally` of the checking task): the kernel environment
+/// the compiler leaves, committed.
+pub fn cd_lam_0(m: &mut CoreM<'_>, res: &Obj) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    let env = m.with_state(|s| s.env().clone());
+    crate::environment::promise_checked_result_commit_checked(
+        lean_types::lean::environment::PromiseCheckedResult::cast_ref(res),
+        env,
+    );
+    Ok(unit())
+}
+
+/// `compileDecls`' checking task (`_lam_1`, given the promise, its async environment, the
+/// declarations and `logErrors`): `doCompile` on the async branch, the result committed after.
+pub fn cd_lam_1(
+    m: &mut CoreM<'_>,
+    res: &Obj,
+    async_env: Obj,
+    decls: Obj,
+    log_errors: u8,
+    _a: &Obj,
+) -> Result<Obj, Exception> {
+    core_modify_env(m, |_| LeanEnvironment::from_obj(async_env));
+    let r = do_compile(m, LArray::from_obj(decls), log_errors != 0);
+    cd_lam_0(m, res)?;
+    r
+}
+
+lean_obj::import! {
+    pap fn cd_lam_1_pap(res: Obj, async_env: Obj, decls: Obj, log_errors: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_compileDecls___lam__1___boxed" / 8;
+}
+
+static N_COMPILE_DECLS: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::NameApi;
+    Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
+        lean_obj::LString::new("compileDecls"),
+    )
+});
+static S_COMPILER_ENV: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("compiler env"));
+
+/// `compileDecls decls logErrors`: the compiler on the declarations; with `Elab.async`, on a task
+/// over the checked environment, reported as a snapshot.
+pub fn compile_decls(
+    m: &mut CoreM<'_>,
+    decls: LArray<Name>,
+    log_errors: bool,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::PromiseCheckedResultApi;
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
+    let opts = checked_options(m.ctx());
+    use lean_types::lean::data::options::OptionApi;
+    let decl = lean_calls::lean::core_m::R_ASYNC.get();
+    let def = lean_obj::Value::as_obj(decl.def_value()).unbox() == Some(1);
+    let is_async = slean_data::data::options::get_bool(&opts, decl.name(), def);
+    let env = m.with_state(|s| s.env().clone());
+    if !is_async {
+        trace_block(
+            m,
+            S_COMPILER_ENV.get().clone(),
+            lean_types::Task::from_obj(env.checked().clone().into_obj()),
+        )?;
+        do_compile(m, decls, log_errors)?;
+        return Ok(unit());
+    }
+    let res = crate::environment::promise_checked(env.clone());
+    let act = cd_lam_1_pap(
+        res.clone().into_obj(),
+        res.async_env().clone().into_obj(),
+        decls.into_obj(),
+        Obj::boxed(log_errors as usize),
+    );
+    let main_env = res.main_env().clone();
+    core_modify_env(m, |_| main_env);
+    let tk = lean_calls::init::system::cancel_token::new();
+    let desc =
+        lean_calls::init::data::to_string::name::to_string(N_COMPILE_DECLS.get().clone(), true);
+    let check_act = wrap_async_as_snapshot(
+        m,
+        act.into_obj(),
+        lean_types::Option::some(tk.clone()),
+        desc,
+    )?;
+    let t = lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
+        check_act,
+        lean_types::Task::from_obj(env.checked().clone().into_obj()),
+        Nat::small(0),
+        false,
+    );
+    let task = SnapshotTask::mk(
+        lean_types::Option::none(),
+        lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),
+        lean_types::Option::some(tk),
+        lean_types::Task::from_obj(t.into_obj()),
+    );
+    log_snapshot_task(m, task)
+}

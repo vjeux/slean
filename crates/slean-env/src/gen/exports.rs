@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4f81a36f2e170206
+//! ports.txt fingerprint: 8be71805515ae29c
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -557,8 +557,6 @@ lean_obj::export! {
         l_Lean_catchInternalIds(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalIds___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds (boxed)
         l_Lean_catchInternalIds___redArg(O, O, O, O) -> O; // Lean.catchInternalIds._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_compileDecls(O, u8, O, O) -> O; // Lean.compileDecls def (Object, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_compileDecls___boxed(O, O, O, O, O) -> O; // Lean.compileDecls (boxed)
         l_Lean_getOptionFlags(O, O, O) -> O; // Lean.getOptionFlags def (Erased, Object, TObject) : TObject
         l_Lean_getOptionFlags___redArg(O, O) -> O; // Lean.getOptionFlags._redArg def (Object, TObject) : TObject
         l_Lean_getRecordedOption(O, O, O, O, O) -> O; // Lean.getRecordedOption def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
@@ -727,6 +725,26 @@ lean_obj::export! {
         fn l_Lean_Core_wrapAsyncAsSnapshot(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x3: lean_obj::LString, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Core_wrapAsyncAsSnapshot___boxed;
         red_arg l_Lean_Core_wrapAsyncAsSnapshot___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Core_wrapAsyncAsSnapshot___redArg___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.compileDecls.doCompile._lam_0" = crate::core_m_ops::do_compile_lam_0 {
+        fn l___private_Lean_CoreM_0__Lean_compileDecls_doCompile___lam__0(x0: lean_obj::Obj, x1: u8, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_compileDecls_doCompile___lam__0___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.compileDecls.doCompile" = crate::core_m_ops::do_compile {
+        fn l___private_Lean_CoreM_0__Lean_compileDecls_doCompile(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_compileDecls_doCompile___boxed;
+    }
+    port "Lean.compileDecls._lam_0" = crate::core_m_ops::cd_lam_0 {
+        fn l_Lean_compileDecls___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecls___lam__0___boxed;
+    }
+    port "Lean.compileDecls._lam_1" = crate::core_m_ops::cd_lam_1 {
+        fn l_Lean_compileDecls___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: &lean_obj::Obj, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecls___lam__1___boxed;
+    }
+    port "Lean.compileDecls" = crate::core_m_ops::compile_decls {
+        fn l_Lean_compileDecls(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecls___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;
