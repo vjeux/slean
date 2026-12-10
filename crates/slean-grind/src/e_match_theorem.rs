@@ -452,3 +452,147 @@ pub fn add_symbol_priority_attr(
     )
     .map(|_| ())
 }
+
+/// `ensureNoMinIndexable minIndexable` (tactic-meta track).
+pub fn ensure_no_min_indexable(
+    m: &mut lean_types::monad::MetaM<'_>,
+    min_indexable: bool,
+) -> crate::handles::Res<()> {
+    if min_indexable {
+        return slean_meta::synth_instance::throw_error(
+            m,
+            slean_core::m!("redundant modifier `!` in `grind` attribute"),
+        );
+    }
+    Ok(())
+}
+
+/// `ext.add entry attrKind` in `MetaM`.
+fn ext_add_meta(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: &lean_obj::Obj,
+    entry: lean_types::lean::meta::tactic::grind::extension::Entry,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> crate::handles::Res<()> {
+    lean_calls::lean::meta::tactic::grind::e_match_theorem::scoped_env_extension_add_at_add_symbol_priority_attr(
+        m,
+        ext.clone(),
+        entry.into_obj(),
+        attr_kind as u8,
+    )
+    .map(|_| ())
+}
+
+/// `ext.addEMatchAttr declName attrKind thmKind prios showInfo minIndexable` (tactic-meta
+/// track): an equational modifier, or a declaration that is not a theorem, constructor or axiom,
+/// goes through `addGrindEqAttr`; any other declaration becomes an E-matching theorem.
+#[allow(clippy::too_many_arguments)]
+pub fn extension_add_e_match_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    thm_kind: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    prios: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
+    show_info: bool,
+    min_indexable: bool,
+) -> crate::handles::Res<()> {
+    use lean_types::lean::environment::{AsyncConstantInfoApi as _, ConstantKind};
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremKindView, Entry, EntryApi as _,
+    };
+    let add_eq = |m: &mut lean_types::monad::MetaM<'_>, use_lhs: bool| {
+        lean_calls::lean::meta::tactic::grind::e_match_theorem::add_grind_eq_attr(
+            m,
+            ext.clone(),
+            decl_name.clone(),
+            attr_kind as u8,
+            &thm_kind,
+            use_lhs,
+            show_info,
+        )
+        .map(|_| ())
+    };
+    match thm_kind.view() {
+        EMatchTheoremKindView::EqLhs { .. } => {
+            ensure_no_min_indexable(m, min_indexable)?;
+            add_eq(m, true)
+        }
+        EMatchTheoremKindView::EqRhs { .. } => {
+            ensure_no_min_indexable(m, min_indexable)?;
+            add_eq(m, false)
+        }
+        EMatchTheoremKindView::EqBoth { .. } => {
+            ensure_no_min_indexable(m, min_indexable)?;
+            add_eq(m, true)?;
+            add_eq(m, false)
+        }
+        _ => {
+            let info = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_async_const_info_at_add_e_match_attr(
+                m,
+                decl_name.clone(),
+                false,
+            )?;
+            if !matches!(
+                info.kind(),
+                ConstantKind::Thm | ConstantKind::Ctor | ConstantKind::Axiom
+            ) {
+                ensure_no_min_indexable(m, min_indexable)?;
+                add_eq(m, true)
+            } else {
+                let thm = crate::emt_eq::mk_ematch_theorem_for_decl(
+                    m,
+                    decl_name.clone(),
+                    thm_kind.clone(),
+                    prios,
+                    show_info,
+                    min_indexable,
+                )?;
+                ext_add_meta(m, &ext, Entry::ematch(thm), attr_kind)
+            }
+        }
+    }
+}
+
+/// `ext.addEMatchTheorem declName numParams patterns kind minIndexable attrKind cnstrs`
+/// (tactic-meta track).
+#[allow(clippy::too_many_arguments)]
+pub fn extension_add_e_match_theorem(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+    num_params: Nat,
+    patterns: List<Expr>,
+    kind: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    min_indexable: bool,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    cnstrs: List<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>,
+) -> crate::handles::Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
+    let thm = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem(
+        m,
+        decl_name,
+        num_params,
+        patterns,
+        kind,
+        min_indexable,
+        cnstrs,
+    )?;
+    ext_add_meta(m, &ext, Entry::ematch(thm), attr_kind)
+}
+
+/// `ext.addEMatchEqTheorem declName` (tactic-meta track).
+pub fn extension_add_e_match_eq_theorem(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+) -> crate::handles::Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
+    let thm = crate::emt_eq::mk_ematch_eq_theorem(m, decl_name, true, true, false, false)?;
+    ext_add_meta(
+        m,
+        &ext,
+        Entry::ematch(thm),
+        lean_types::lean::attributes::AttributeKind::Global,
+    )
+}

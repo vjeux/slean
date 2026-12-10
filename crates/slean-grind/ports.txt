@@ -1626,3 +1626,7 @@ Lean.Meta.Grind.mkOnlyParams = main_driver::exports::mk_only_params
 # pending: Lean.Meta.Grind.Extension.getEMatchTheorems = e_match_theorem::extension_get_e_match_theorems
 # pending: Lean.Meta.Grind.resetSymbolPrioExt = e_match_theorem::reset_symbol_prio_ext
 # pending: Lean.Meta.Grind.addSymbolPriorityAttr = e_match_theorem::add_symbol_priority_attr
+# pending: _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ensureNoMinIndexable = e_match_theorem::ensure_no_min_indexable
+# pending: Lean.Meta.Grind.Extension.addEMatchAttr = e_match_theorem::extension_add_e_match_attr
+# pending: Lean.Meta.Grind.Extension.addEMatchTheorem = e_match_theorem::extension_add_e_match_theorem
+# pending: Lean.Meta.Grind.Extension.addEMatchEqTheorem = e_match_theorem::extension_add_e_match_eq_theorem

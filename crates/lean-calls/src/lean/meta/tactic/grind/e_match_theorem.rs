@@ -451,4 +451,6 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.ScopedEnvExtension.add._at_.Lean.Meta.Grind.addSymbolPriorityAttr.spec_0` (calls-aux.txt)
     pub fn scoped_env_extension_add_at_add_symbol_priority_attr(m: &mut lean_types::monad::MetaM<'_>, ext: lean_obj::Obj, b: lean_obj::Obj, kind: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ScopedEnvExtension_add___at___00Lean_Meta_Grind_addSymbolPriorityAttr_spec__0"(_, _, _, ext, b, kind, m..4);
+    /// `Lean.getAsyncConstInfo._at_.Lean.Meta.Grind.Extension.addEMatchAttr.spec_0` (calls-aux.txt)
+    pub fn get_async_const_info_at_add_e_match_attr(m: &mut lean_types::monad::MetaM<'_>, n: lean_types::init::prelude::Name, skip_realize: bool) -> core::result::Result<lean_types::lean::environment::AsyncConstantInfo, lean_types::lean::exception::Exception> = "l_Lean_getAsyncConstInfo___at___00Lean_Meta_Grind_Extension_addEMatchAttr_spec__0"(n, skip_realize, m..4);
 }
