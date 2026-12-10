@@ -317,3 +317,7 @@ _private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.destructInvariant = builtin_do::
 _private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInPureWithInvariant = builtin_do::r#for::mk_for_in_pure_with_invariant
 _private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInLoopGadget = builtin_do::r#for::mk_for_in_loop_gadget
 Lean.Elab.Term.Do.CodeBlock.toMessageData = do_::legacy::code_block_to_message_data
+Lean.Elab.Do.ControlInfo.pure = do_::infer_control_info::control_info_pure
+Lean.Elab.Do.ControlInfo.empty = do_::infer_control_info::control_info_empty
+_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed = do_::basic::cont_info_ref_pointed
+_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed = do_::basic::do_ops_ref_pointed

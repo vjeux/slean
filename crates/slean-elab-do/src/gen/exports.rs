@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 06df740d6701a07d
+//! ports.txt fingerprint: ad8fd2f93f61a445
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -577,8 +577,9 @@ lean_obj::export! {
         l_Lean_Elab_Do_withDoBlockResultType___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.withDoBlockResultType._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Do_DoOps_default, l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default, l_Lean_Elab_Do_instInhabitedMutVar, l_Lean_Elab_Do_instInhabitedMutVar_default, l_Lean_Elab_Do_instToMessageDataCodeLiveness, l_Lean_Elab_Do_instToStringCodeLiveness];
-    globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM, l_Lean_Elab_Do_instToMessageDataMutVar, l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_ContInfoRefPointed, l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_DoOpsRefPointed];
+    globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM, l_Lean_Elab_Do_instToMessageDataMutVar];
     scalar_globals [l_Lean_Elab_Do_instInhabitedDoElemContKind: u8, l_Lean_Elab_Do_instInhabitedDoElemContKind_default: u8];
+    init_steps runtime [init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_14640500____hygCtx___hyg_2_, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1048975768____hygCtx___hyg_2_, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2_, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1863261354____hygCtx___hyg_4_ -> l_Lean_Elab_Do_experimental_intrinsic, constant l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_ContInfoRefPointed "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed", constant l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_DoOpsRefPointed "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed", constant l_Lean_Elab_Do_instToMessageDataMutVar "Lean.Elab.Do.instToMessageDataMutVar", constant l_Lean_Elab_Do_instInhabitedDoElemContKind_default "Lean.Elab.Do.instInhabitedDoElemContKind.default" u8, constant l_Lean_Elab_Do_instInhabitedDoElemContKind "Lean.Elab.Do.instInhabitedDoElemContKind" u8, constant l_Lean_Elab_Do_instInhabitedDoElemCont_default "Lean.Elab.Do.instInhabitedDoElemCont.default", constant l_Lean_Elab_Do_instInhabitedDoElemCont "Lean.Elab.Do.instInhabitedDoElemCont", constant l_Lean_Elab_Do_instInhabitedReturnCont_default "Lean.Elab.Do.instInhabitedReturnCont.default", constant l_Lean_Elab_Do_instInhabitedReturnCont "Lean.Elab.Do.instInhabitedReturnCont", constant l_Lean_Elab_Do_instInhabitedContInfo_default "Lean.Elab.Do.instInhabitedContInfo.default", constant l_Lean_Elab_Do_instInhabitedContInfo "Lean.Elab.Do.instInhabitedContInfo", constant l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM "Lean.Elab.Do.instMonadBacktrackSavedStateDoElabM", init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_3836101110____hygCtx___hyg_2_ -> l_Lean_Elab_Do_doElemElabAttribute, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_doElemElabAttribute___regBuiltin_Lean_Elab_Do_doElemElabAttribute_docString__1, init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_doElemElabAttribute___regBuiltin_Lean_Elab_Do_doElemElabAttribute_declRange__3] meta [];
     port "Lean.Elab.Do.CodeLiveness.lub" = crate::do_::basic::code_liveness_lub {
         fn l_Lean_Elab_Do_CodeLiveness_lub(x0: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness) -> u8 as lean_types::lean::elab::r#do::basic::CodeLiveness;
         boxed l_Lean_Elab_Do_CodeLiveness_lub___boxed;
@@ -912,6 +913,8 @@ lean_obj::export! {
         fn l_Lean_Elab_Do_elabDo(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Do_elabDo___boxed;
     }
+    global l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_ContInfoRefPointed = crate::do_::basic::cont_info_ref_pointed;
+    global l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_DoOpsRefPointed = crate::do_::basic::do_ops_ref_pointed;
 }
 
 lean_obj::export! {
@@ -1045,8 +1048,9 @@ lean_obj::export! {
         l_Lean_Elab_Do_mkControlInfoElemAttributeUnsafe___boxed(O, O) -> O; // Lean.Elab.Do.mkControlInfoElemAttributeUnsafe (boxed)
     ];
     aliases [l_Lean_Elab_Do_instToMessageDataControlInfo];
-    globals [l_Lean_Elab_Do_ControlInfo_empty, l_Lean_Elab_Do_ControlInfo_pure, l_Lean_Elab_Do_controlInfoElemAttribute, l_Lean_Elab_Do_instInhabitedControlInfo, l_Lean_Elab_Do_instInhabitedControlInfo_default];
+    globals [l_Lean_Elab_Do_controlInfoElemAttribute, l_Lean_Elab_Do_instInhabitedControlInfo, l_Lean_Elab_Do_instInhabitedControlInfo_default];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_Do_instInhabitedControlInfo_default "Lean.Elab.Do.instInhabitedControlInfo.default", constant l_Lean_Elab_Do_instInhabitedControlInfo "Lean.Elab.Do.instInhabitedControlInfo", constant l_Lean_Elab_Do_ControlInfo_pure "Lean.Elab.Do.ControlInfo.pure", constant l_Lean_Elab_Do_ControlInfo_empty "Lean.Elab.Do.ControlInfo.empty", init l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_InferControlInfo_1357362724____hygCtx___hyg_2_ -> l_Lean_Elab_Do_controlInfoElemAttribute, init l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_controlInfoElemAttribute___regBuiltin_Lean_Elab_Do_controlInfoElemAttribute_docString__1, init l___private_Lean_Elab_Do_InferControlInfo_0__Lean_Elab_Do_controlInfoElemAttribute___regBuiltin_Lean_Elab_Do_controlInfoElemAttribute_declRange__3] meta [];
     port "Lean.Elab.Do.ControlInfo.sequence" = crate::do_::infer_control_info::control_info_sequence {
         fn l_Lean_Elab_Do_ControlInfo_sequence(x0: lean_types::lean::elab::r#do::infer_control_info::ControlInfo, x1: lean_types::lean::elab::r#do::infer_control_info::ControlInfo) -> lean_types::lean::elab::r#do::infer_control_info::ControlInfo;
     }
@@ -1081,6 +1085,8 @@ lean_obj::export! {
         fn l_Lean_Elab_Do_InferControlInfo_ofLetOrReassignArrow(x0: bool, x1: lean_types::init::prelude::TSyntax, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::elab::r#do::infer_control_info::ControlInfo via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Do_InferControlInfo_ofLetOrReassignArrow___boxed;
     }
+    global l_Lean_Elab_Do_ControlInfo_pure = crate::do_::infer_control_info::control_info_pure;
+    global l_Lean_Elab_Do_ControlInfo_empty = crate::do_::infer_control_info::control_info_empty;
 }
 
 lean_obj::export! {

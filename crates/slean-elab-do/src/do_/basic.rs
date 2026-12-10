@@ -2482,3 +2482,13 @@ fn expand_nested_actions_aux_r(
     }
     Ok(Syntax::node(info, k, LArray::from_vec(new_args)))
 }
+
+/// `ContInfoRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
+pub fn cont_info_ref_pointed() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+
+/// `DoOpsRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
+pub fn do_ops_ref_pointed() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}

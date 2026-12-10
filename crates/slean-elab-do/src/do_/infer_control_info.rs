@@ -1,21 +1,47 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Do/InferControlInfo.lean` (Copyright (c) 2026 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): the control effects (`break`, `continue`, early
 //! `return`, reassignments, regular exits) of a `do` block. `ofElem` and `ofLetOrReassignArrow`
-//! are syntax-quotation matches (alternatives that parse as `choice` nodes included) and stay
-//! compiled, as do the `ControlInfo` constants, its instances and its attribute.
+//! are syntax-quotation matches (alternatives that parse as `choice` nodes included). The
+//! `ControlInfo` constants are built here (spec 002 FR16); its instances and its attribute stay
+//! compiled.
 
 use crate::dm::R;
 use lean_calls::lean::data::name_map::basic as name_set;
-use lean_calls::lean::elab::r#do::infer_control_info as orig;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::TSyntax;
 use lean_types::lean::elab::r#do::infer_control_info::{ControlInfo, ControlInfoApi};
 use lean_types::monad::TermM;
 use lean_types::{Option as LOption, OptionApi};
 
+/// `ControlInfo.pure`: `{}`, one element falling through with one regular exit.
+pub static PURE: lean_obj::LeanLazy<ControlInfo> = lean_obj::LeanLazy::new(|| {
+    ControlInfo::mk(false, false, false, Nat::small(1), false, name_set_empty())
+});
+
+/// `ControlInfo.empty`: `{ numRegularExits := 0, noFallthrough := true }`.
+pub static EMPTY: lean_obj::LeanLazy<ControlInfo> = lean_obj::LeanLazy::new(|| {
+    ControlInfo::mk(false, false, false, Nat::small(0), true, name_set_empty())
+});
+
+fn name_set_empty()
+-> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
+    use lean_containers::TreeSetExt;
+    lean_types::lean_std::data::tree_set::basic::TreeSet::empty()
+}
+
+/// `ControlInfo.pure`.
+pub fn control_info_pure() -> ControlInfo {
+    PURE.get().clone()
+}
+
+/// `ControlInfo.empty`.
+pub fn control_info_empty() -> ControlInfo {
+    EMPTY.get().clone()
+}
+
 /// `{ : ControlInfo }`.
 fn default_info() -> ControlInfo {
-    orig::PURE.get().clone()
+    PURE.get().clone()
 }
 
 /// `ControlInfo.sequence a b`: the info of `a; b`.
@@ -319,7 +345,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
     if is(&K_DO_NESTED) {
         return Ok(Some(of_seq(m, ts(sarg(s, 1)))?));
     }
-    let pure = || Ok(Some(orig::PURE.get().clone()));
+    let pure = || Ok(Some(PURE.get().clone()));
     if is(&K_DO_LET) {
         // `(doElem| let $[mut]? $_:letConfig $_:letDecl)`
         if opt_n(&sarg(s, 1), 1).is_some()
@@ -426,7 +452,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         {
             return Ok(None);
         }
-        let mut info = orig::EMPTY.get().clone();
+        let mut info = EMPTY.get().clone();
         for alt in lean_calls::init::prelude::get_args(&sarg(&sarg(s, 6), 0)).iter() {
             let Some(rhs) = match_alt_rhs(alt) else {
                 return crate::do_::basic::throw_unsupported_syntax();
