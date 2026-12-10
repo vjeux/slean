@@ -412,3 +412,16 @@ Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer = pp_hand::mk_antiquot
 Lean.PrettyPrinter.Formatter.interpretParserDescr = interp_descr::entries::formatter_interpret_parser_descr
 Lean.PrettyPrinter.Parenthesizer.interpretParserDescr = interp_descr::entries::parenthesizer_interpret_parser_descr
 # pending (runtime, pp-gen batch 3): Lean.PrettyPrinter.Delaborator.returnsPi = delab_analyze::returns_pi
+# runtime: the AliasValue coercions built from their definitions (spec 002 FR16):
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue = formatter::inst_coe_formatter_alias_value
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue = formatter::inst_coe_forall_formatter_alias_value
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue = formatter::inst_coe_forall_forall_formatter_alias_value
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue = formatter::inst_coe_parenthesizer_alias_value
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue = formatter::inst_coe_forall_parenthesizer_alias_value
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue = formatter::inst_coe_forall_forall_parenthesizer_alias_value
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue._lam_0 = formatter::alias_lam_entries::alias_const
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue._lam_0 = formatter::alias_lam_entries::alias_unary
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue._lam_0 = formatter::alias_lam_entries::alias_binary
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue._lam_0 = formatter::alias_lam_entries::alias_const
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue._lam_0 = formatter::alias_lam_entries::alias_unary
+# pending (runtime, constants batch 2): Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._lam_0 = formatter::alias_lam_entries::alias_binary

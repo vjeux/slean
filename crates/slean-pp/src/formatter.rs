@@ -1290,3 +1290,67 @@ pub fn pp_hard_line_unless_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResul
         unit()
     }
 }
+
+// The `Coe _ (AliasValue α)` instances of the formatters and parenthesizers (built here, spec 002
+// FR16): native closures of their ported lambdas (`alias_lam_entries`), never Rust closures
+// (attributes and extensions hold them, and snapshots compact those).
+lean_obj::import! {
+    pap fn coe_formatter_const_pap() -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue___lam__0" / 1;
+    pap fn coe_formatter_unary_pap() -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue___lam__0" / 1;
+    pap fn coe_formatter_binary_pap() -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue___lam__0" / 1;
+    pap fn coe_parenthesizer_const_pap() -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue___lam__0" / 1;
+    pap fn coe_parenthesizer_unary_pap() -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue___lam__0" / 1;
+    pap fn coe_parenthesizer_binary_pap() -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue___lam__0" / 1;
+}
+
+/// `Formatter.instCoeFormatterAliasValue` (`src/Lean/PrettyPrinter/Formatter.lean`): `coe :=
+/// AliasValue.const`.
+pub fn inst_coe_formatter_alias_value() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_formatter_const_pap())
+}
+/// `Formatter.instCoeForallFormatterAliasValue`: `coe := AliasValue.unary`.
+pub fn inst_coe_forall_formatter_alias_value() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_formatter_unary_pap())
+}
+/// `Formatter.instCoeForallForallFormatterAliasValue`: `coe := AliasValue.binary`.
+pub fn inst_coe_forall_forall_formatter_alias_value() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_formatter_binary_pap())
+}
+/// `Parenthesizer.instCoeParenthesizerAliasValue` (`src/Lean/PrettyPrinter/Parenthesizer.lean`):
+/// `coe := AliasValue.const`.
+pub fn inst_coe_parenthesizer_alias_value() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_parenthesizer_const_pap())
+}
+/// `Parenthesizer.instCoeForallParenthesizerAliasValue`: `coe := AliasValue.unary`.
+pub fn inst_coe_forall_parenthesizer_alias_value() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_parenthesizer_unary_pap())
+}
+/// `Parenthesizer.instCoeForallForallParenthesizerAliasValue`: `coe := AliasValue.binary`.
+pub fn inst_coe_forall_forall_parenthesizer_alias_value() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(coe_parenthesizer_binary_pap())
+}
+
+/// The `AliasValue` constructors those instances' lambdas apply (`instCoe…AliasValue._lam_0`).
+pub mod alias_lam_entries {
+    use lean_obj::Obj;
+    use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
+
+    /// `AliasValue.const p`.
+    pub fn alias_const(p: Obj) -> Obj {
+        <AliasValue<Obj> as AliasValueApi<Obj>>::r#const(p).into_obj()
+    }
+    /// `AliasValue.unary p`.
+    pub fn alias_unary(p: Obj) -> Obj {
+        <AliasValue<Obj> as AliasValueApi<Obj>>::unary(p).into_obj()
+    }
+    /// `AliasValue.binary p`.
+    pub fn alias_binary(p: Obj) -> Obj {
+        <AliasValue<Obj> as AliasValueApi<Obj>>::binary(p).into_obj()
+    }
+}

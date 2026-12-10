@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a93fbb55e2c4e10d
+//! ports.txt fingerprint: e9564343d8321444
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2118,6 +2118,38 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Delaborator.returnsPi" = crate::delab_analyze::returns_pi {
         fn l_Lean_PrettyPrinter_Delaborator_returnsPi(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_returnsPi___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_formatter_pending;
+    global l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue = crate::formatter::inst_coe_formatter_alias_value;
+    global l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue = crate::formatter::inst_coe_forall_formatter_alias_value;
+    global l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue = crate::formatter::inst_coe_forall_forall_formatter_alias_value;
+    port "Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_const {
+        fn l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_unary {
+        fn l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_binary {
+        fn l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_parenthesizer_pending;
+    global l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue = crate::formatter::inst_coe_parenthesizer_alias_value;
+    global l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue = crate::formatter::inst_coe_forall_parenthesizer_alias_value;
+    global l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue = crate::formatter::inst_coe_forall_forall_parenthesizer_alias_value;
+    port "Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_const {
+        fn l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_unary {
+        fn l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._lam_0" = crate::formatter::alias_lam_entries::alias_binary {
+        fn l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

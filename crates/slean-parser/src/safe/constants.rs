@@ -1,10 +1,15 @@
-//! The constants of Lean v4.36.0's `src/Lean/Parser/Types.lean` and `src/Lean/Parser/Basic.lean`
-//! (Copyright Microsoft Corporation, Apache 2.0), built on the safe API from their definitions
-//! (spec 002 FR16) instead of copied from the compiled originals' globals: the precedences, the
-//! empty syntax stack, `epsilonInfo`, the token parsers without antiquotations, `skip`,
-//! `pushNone`, `eoi`, `fieldIdx`, the antiquotation expression parsers and the `AndThen`,
-//! `OrElse`, `Coe String` and `Inhabited ParserFn` instances. Each is built once, when the
-//! module's initializer reaches it, as the original's global is.
+//! The constants of Lean v4.36.0's `src/Lean/Parser/Types.lean`, `src/Lean/Parser/Basic.lean` and
+//! `src/Lean/Parser/Extension.lean` (Copyright Microsoft Corporation, Apache 2.0), built on the
+//! safe API from their definitions (spec 002 FR16) instead of copied from the compiled originals'
+//! globals: the precedences, the empty syntax stack, `epsilonInfo`, the token parsers without
+//! antiquotations, `skip`, `pushNone`, `eoi`, `fieldIdx`, `checkNoImmediateColon`, the
+//! antiquotation expression parsers and the `AndThen`, `OrElse`, `Coe String`, `Coe _
+//! (AliasValue _)` and `Inhabited ParserFn` instances. Each is built once, when the module's
+//! initializer reaches it, as the original's global is.
+//!
+//! The closures they hold are native (`import!` paps of exported functions, the ported lambdas of
+//! `lam_entries` included), never Rust closures: parsers end up in the parser extension's tables,
+//! which snapshots compact, and a Rust closure cannot be compacted.
 
 use super::basic::*;
 use super::types::push_syntax;
@@ -14,19 +19,35 @@ use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 
-/// A parser function (`ParserFn`, a closure of arity 2) running `f c s`.
-fn parser_fn(f: fn(&ParserContext, ParserState) -> ParserState) -> Closure {
-    Closure::from_fn(2, move |args| {
-        let mut it = args.into_iter();
-        let c = ParserContext::from_obj(it.next().expect("context"));
-        let s = ParserState::from_obj(it.next().expect("state"));
-        f(&c, s).into_obj()
-    })
-}
-
-/// `id` (the default collectors of a `ParserInfo`).
-fn id_fn() -> Obj {
-    Closure::from_fn(1, |mut args| args.remove(0)).into_obj()
+lean_obj::import! {
+    pap fn ident_fn_pap() -> Closure = "l_Lean_Parser_identFn" / 2;
+    pap fn num_lit_fn_pap() -> Closure = "l_Lean_Parser_numLitFn" / 2;
+    pap fn hexnum_fn_pap() -> Closure = "l_Lean_Parser_hexnumFn" / 2;
+    pap fn scientific_lit_fn_pap() -> Closure = "l_Lean_Parser_scientificLitFn" / 2;
+    pap fn str_lit_fn_pap() -> Closure = "l_Lean_Parser_strLitFn" / 2;
+    pap fn char_lit_fn_pap() -> Closure = "l_Lean_Parser_charLitFn" / 2;
+    pap fn name_lit_fn_pap() -> Closure = "l_Lean_Parser_nameLitFn" / 2;
+    pap fn hygiene_info_fn_pap() -> Closure = "l_Lean_Parser_hygieneInfoFn" / 2;
+    pap fn eoi_fn_pap() -> Closure = "l_Lean_Parser_eoiFn" / 2;
+    pap fn field_idx_fn_pap() -> Closure = "l_Lean_Parser_fieldIdxFn" / 2;
+    pap fn raw_ident_fn_pap(include_whitespace: Obj) -> Closure = "l_Lean_Parser_rawIdentFn___boxed" / 3;
+    pap fn symbol_pap() -> Closure = "l_Lean_Parser_symbol" / 1;
+    pap fn skip_lam_pap() -> Closure = "l_Lean_Parser_skip___lam__0___boxed" / 2;
+    pap fn push_none_lam_pap() -> Closure = "l_Lean_Parser_pushNone___lam__0___boxed" / 2;
+    pap fn check_no_immediate_colon_lam_pap() -> Closure =
+        "l_Lean_Parser_checkNoImmediateColon___lam__0___boxed" / 2;
+    pap fn inst_inhabited_parser_fn_lam_pap() -> Closure =
+        "l_Lean_Parser_instInhabitedParserFn___lam__0___boxed" / 2;
+    pap fn inst_and_then_parser_lam_pap() -> Closure = "l_Lean_Parser_instAndThenParser___lam__0" / 2;
+    pap fn inst_or_else_parser_lam_pap() -> Closure = "l_Lean_Parser_instOrElseParser___lam__0" / 2;
+    pap fn inst_and_then_parser_fn_lam_pap() -> Closure = "l_Lean_Parser_instAndThenParserFn___lam__0" / 4;
+    pap fn inst_or_else_parser_fn_lam_pap() -> Closure = "l_Lean_Parser_instOrElseParserFn___lam__0" / 4;
+    pap fn epsilon_info_lam_0_pap() -> Closure = "l_Lean_Parser_epsilonInfo___lam__0___boxed" / 1;
+    pap fn epsilon_info_lam_1_pap() -> Closure = "l_Lean_Parser_epsilonInfo___lam__1___boxed" / 1;
+    pap fn coe_const_lam_pap() -> Closure = "l_Lean_Parser_instCoeParserParserAliasValue___lam__0" / 1;
+    pap fn coe_unary_lam_pap() -> Closure = "l_Lean_Parser_instCoeForallParserParserAliasValue___lam__0" / 1;
+    pap fn coe_binary_lam_pap() -> Closure =
+        "l_Lean_Parser_instCoeForallParserForallParserAliasValue___lam__0" / 1;
 }
 
 /// `maxPrec` (`eval_prec max`).
@@ -53,77 +74,70 @@ pub fn syntax_stack_empty() -> SyntaxStack {
 
 /// `instInhabitedParserFn`: `default := fun _ s => s`.
 pub fn inst_inhabited_parser_fn() -> Obj {
-    Closure::from_fn(2, |mut args| args.remove(1)).into_obj()
+    inst_inhabited_parser_fn_lam_pap().into_obj()
 }
 
 /// `epsilonInfo`: `{ firstTokens := FirstTokens.epsilon }` (the identity collectors).
 pub fn epsilon_info_def() -> ParserInfo {
-    ParserInfo::mk(id_fn(), id_fn(), FirstTokens::epsilon())
+    ParserInfo::mk(
+        epsilon_info_lam_0_pap().into_obj(),
+        epsilon_info_lam_1_pap().into_obj(),
+        FirstTokens::epsilon(),
+    )
 }
 
 /// `skip`: `{ fn := fun _ s => s, info := epsilonInfo }`.
 pub fn skip() -> Parser {
-    mk_parser(
-        epsilon_info(),
-        Closure::from_fn(2, |mut args| args.remove(1)),
-    )
+    mk_parser(epsilon_info(), skip_lam_pap())
 }
 
 /// `pushNone`: `{ fn := fun _ s => s.pushSyntax mkNullNode }`.
 pub fn push_none() -> Parser {
-    parser_of(parser_fn(|_, s| {
-        push_syntax(
-            s,
-            Syntax::node(SourceInfo::none(), null_kind(), LArray::new()),
-        )
-    }))
+    parser_of(push_none_lam_pap())
 }
 
 /// `rawIdentNoAntiquot`: `{ fn := rawIdentFn }` (`includeWhitespace := true`).
 pub fn raw_ident_no_antiquot() -> Parser {
-    parser_of(parser_fn(|c, s| raw_ident_fn(true, c, s)))
+    parser_of(raw_ident_fn_pap(Obj::boxed(1)))
 }
 
 /// `identNoAntiquot`: `{ fn := identFn, info := mkAtomicInfo "ident" }`.
 pub fn ident_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("ident"), parser_fn(ident_fn))
+    mk_parser(mk_atomic_info("ident"), ident_fn_pap())
 }
 /// `numLitNoAntiquot`.
 pub fn num_lit_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("num"), parser_fn(num_lit_fn))
+    mk_parser(mk_atomic_info("num"), num_lit_fn_pap())
 }
 /// `hexnumNoAntiquot`.
 pub fn hexnum_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("hexnum"), parser_fn(hexnum_fn))
+    mk_parser(mk_atomic_info("hexnum"), hexnum_fn_pap())
 }
 /// `scientificLitNoAntiquot`.
 pub fn scientific_lit_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("scientific"), parser_fn(scientific_lit_fn))
+    mk_parser(mk_atomic_info("scientific"), scientific_lit_fn_pap())
 }
 /// `strLitNoAntiquot`.
 pub fn str_lit_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("str"), parser_fn(str_lit_fn))
+    mk_parser(mk_atomic_info("str"), str_lit_fn_pap())
 }
 /// `charLitNoAntiquot`.
 pub fn char_lit_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("char"), parser_fn(char_lit_fn))
+    mk_parser(mk_atomic_info("char"), char_lit_fn_pap())
 }
 /// `nameLitNoAntiquot`.
 pub fn name_lit_no_antiquot() -> Parser {
-    mk_parser(mk_atomic_info("name"), parser_fn(name_lit_fn))
+    mk_parser(mk_atomic_info("name"), name_lit_fn_pap())
 }
 /// `hygieneInfoNoAntiquot`: `{ fn := hygieneInfoFn, info := nodeInfo hygieneInfoKind epsilonInfo }`.
 pub fn hygiene_info_no_antiquot() -> Parser {
     let kind = Name::str(Name::anonymous(), LString::new("hygieneInfo"));
-    mk_parser(
-        node_info(&kind, &epsilon_info()),
-        parser_fn(hygiene_info_fn),
-    )
+    mk_parser(node_info(&kind, &epsilon_info()), hygiene_info_fn_pap())
 }
 
 /// `eoi`: `{ fn := eoiFn }`.
 pub fn eoi() -> Parser {
-    parser_of(parser_fn(eoi_fn))
+    parser_of(eoi_fn_pap())
 }
 
 /// `fieldIdx`: `withAntiquot (mkAntiquot "fieldIdx" `fieldIdx) { fn := fieldIdxFn, info :=
@@ -133,13 +147,13 @@ pub fn field_idx() -> Parser {
     let antiquot = mk_antiquot(&LString::new("fieldIdx"), &kind, false, false);
     with_antiquot(
         &antiquot,
-        &mk_parser(mk_atomic_info("fieldIdx"), parser_fn(field_idx_fn)),
+        &mk_parser(mk_atomic_info("fieldIdx"), field_idx_fn_pap()),
     )
 }
 
 /// `checkNoImmediateColon`: fails on a `:` right after the previous token.
 pub fn check_no_immediate_colon() -> Parser {
-    parser_of(parser_fn(check_no_immediate_colon_fn))
+    parser_of(check_no_immediate_colon_lam_pap())
 }
 
 /// `antiquotNestedExpr`: `node `antiquotNestedExpr (symbolNoAntiquot "(" >> decQuotDepth
@@ -173,67 +187,107 @@ pub fn antiquot_expr() -> Parser {
 
 /// `instAndThenParser`: `andThen a b := andthen a (b ())`.
 pub fn inst_and_then_parser() -> Obj {
-    Closure::from_fn(2, |args| {
-        let mut it = args.into_iter();
-        let a = Parser::from_obj(it.next().expect("a"));
-        let b = Closure::from_obj(it.next().expect("b"));
-        let b = Parser::from_obj(b.apply1(Obj::boxed(0)));
-        andthen(&a, &b).into_obj()
-    })
-    .into_obj()
+    inst_and_then_parser_lam_pap().into_obj()
 }
-
 /// `instOrElseParser`: `orElse a b := orelse a (b ())`.
 pub fn inst_or_else_parser() -> Obj {
-    Closure::from_fn(2, |args| {
-        let mut it = args.into_iter();
-        let a = Parser::from_obj(it.next().expect("a"));
-        let b = Closure::from_obj(it.next().expect("b"));
-        let b = Parser::from_obj(b.apply1(Obj::boxed(0)));
-        orelse(&a, &b).into_obj()
-    })
-    .into_obj()
+    inst_or_else_parser_lam_pap().into_obj()
 }
-
 /// `instAndThenParserFn`: `andThen p1 p2 := andthenFn p1 (p2 ())`.
 pub fn inst_and_then_parser_fn() -> Obj {
-    Closure::from_fn(2, |args| {
-        let mut it = args.into_iter();
-        let p = Closure::from_obj(it.next().expect("p1"));
-        let q = Closure::from_obj(Closure::from_obj(it.next().expect("p2")).apply1(Obj::boxed(0)));
-        Closure::from_fn(2, move |args| {
-            let mut it = args.into_iter();
-            let c = ParserContext::from_obj(it.next().expect("context"));
-            let s = ParserState::from_obj(it.next().expect("state"));
-            andthen_fn(&p, &q, &c, s).into_obj()
-        })
-        .into_obj()
-    })
-    .into_obj()
+    inst_and_then_parser_fn_lam_pap().into_obj()
 }
-
 /// `instOrElseParserFn`: `orElse p1 p2 := orelseFn p1 (p2 ())`.
 pub fn inst_or_else_parser_fn() -> Obj {
-    Closure::from_fn(2, |args| {
-        let mut it = args.into_iter();
-        let p = Closure::from_obj(it.next().expect("p1"));
-        let q = Closure::from_obj(Closure::from_obj(it.next().expect("p2")).apply1(Obj::boxed(0)));
-        Closure::from_fn(2, move |args| {
-            let mut it = args.into_iter();
-            let c = ParserContext::from_obj(it.next().expect("context"));
-            let s = ParserState::from_obj(it.next().expect("state"));
-            orelse_fn(&p, &q, &c, s).into_obj()
-        })
-        .into_obj()
-    })
-    .into_obj()
+    inst_or_else_parser_fn_lam_pap().into_obj()
 }
-
 /// `instCoeStringParser`: `coe := symbol`.
 pub fn inst_coe_string_parser() -> Obj {
-    Closure::from_fn(1, |mut args| {
-        let sym = LString::from_obj(args.remove(0));
-        symbol(&sym).into_obj()
-    })
-    .into_obj()
+    symbol_pap().into_obj()
+}
+
+/// `instCoeParserParserAliasValue`: `coe := AliasValue.const`.
+pub fn inst_coe_parser_alias_value() -> Obj {
+    coe_const_lam_pap().into_obj()
+}
+/// `instCoeForallParserParserAliasValue`: `coe := AliasValue.unary`.
+pub fn inst_coe_forall_parser_alias_value() -> Obj {
+    coe_unary_lam_pap().into_obj()
+}
+/// `instCoeForallParserForallParserAliasValue`: `coe := AliasValue.binary`.
+pub fn inst_coe_forall_forall_parser_alias_value() -> Obj {
+    coe_binary_lam_pap().into_obj()
+}
+
+/// The lambdas these constants' closures run (`Lean.Parser.<constant>._lam_N`), ported (an aux
+/// declaration's parameters are untyped objects).
+pub mod lam_entries {
+    use super::*;
+
+    /// `skip`'s `fun _ s => s`.
+    pub fn skip_lam_0(_c: &Obj, s: &Obj) -> Obj {
+        s.clone()
+    }
+    /// `instInhabitedParserFn`'s `fun _ s => s`.
+    pub fn inst_inhabited_parser_fn_lam_0(_c: &Obj, s: &Obj) -> Obj {
+        s.clone()
+    }
+    /// `pushNone`'s `fun _ s => s.pushSyntax mkNullNode`.
+    pub fn push_none_lam_0(_c: &Obj, s: Obj) -> Obj {
+        let s = ParserState::from_obj(s);
+        push_syntax(
+            s,
+            Syntax::node(SourceInfo::none(), null_kind(), LArray::new()),
+        )
+        .into_obj()
+    }
+    /// `checkNoImmediateColon`'s parser function.
+    pub fn check_no_immediate_colon_lam_0(c: &Obj, s: Obj) -> Obj {
+        check_no_immediate_colon_fn(ParserContext::cast_ref(c), ParserState::from_obj(s)).into_obj()
+    }
+    /// `instAndThenParser`'s `fun a b => andthen a (b ())`.
+    pub fn inst_and_then_parser_lam_0(a: Obj, b: Obj) -> Obj {
+        let b = Parser::from_obj(Closure::from_obj(b).apply1(Obj::boxed(0)));
+        andthen(&Parser::from_obj(a), &b).into_obj()
+    }
+    /// `instOrElseParser`'s `fun a b => orelse a (b ())`.
+    pub fn inst_or_else_parser_lam_0(a: Obj, b: Obj) -> Obj {
+        let b = Parser::from_obj(Closure::from_obj(b).apply1(Obj::boxed(0)));
+        orelse(&Parser::from_obj(a), &b).into_obj()
+    }
+    /// `instAndThenParserFn`'s `fun p1 p2 => andthenFn p1 (p2 ())`, applied to `c s`.
+    pub fn inst_and_then_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
+        let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
+        let c = ParserContext::from_obj(c);
+        andthen_fn(&Closure::from_obj(p), &q, &c, ParserState::from_obj(s)).into_obj()
+    }
+    /// `instOrElseParserFn`'s `fun p1 p2 => orelseFn p1 (p2 ())`, applied to `c s`.
+    pub fn inst_or_else_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
+        let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
+        let c = ParserContext::from_obj(c);
+        orelse_fn(&Closure::from_obj(p), &q, &c, ParserState::from_obj(s)).into_obj()
+    }
+    /// `epsilonInfo`'s first collector: `id`.
+    pub fn epsilon_info_lam_0(x: &Obj) -> Obj {
+        x.clone()
+    }
+    /// `epsilonInfo`'s second collector: `id`.
+    pub fn epsilon_info_lam_1(x: &Obj) -> Obj {
+        x.clone()
+    }
+    /// `instCoeParserParserAliasValue`'s `AliasValue.const`.
+    pub fn coe_const_lam_0(p: Obj) -> Obj {
+        use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
+        <AliasValue<Obj> as AliasValueApi<Obj>>::r#const(p).into_obj()
+    }
+    /// `instCoeForallParserParserAliasValue`'s `AliasValue.unary`.
+    pub fn coe_unary_lam_0(p: Obj) -> Obj {
+        use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
+        <AliasValue<Obj> as AliasValueApi<Obj>>::unary(p).into_obj()
+    }
+    /// `instCoeForallParserForallParserAliasValue`'s `AliasValue.binary`.
+    pub fn coe_binary_lam_0(p: Obj) -> Obj {
+        use lean_types::lean::parser::extension::{AliasValue, AliasValueApi};
+        <AliasValue<Obj> as AliasValueApi<Obj>>::binary(p).into_obj()
+    }
 }
