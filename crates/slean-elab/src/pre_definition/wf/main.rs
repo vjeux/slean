@@ -36,9 +36,9 @@ lean_obj::import! {
     fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
 }
 
+/// An `m!` literal chunk: `stringToMessageData s`.
 fn text(s: &str) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
 }
 
 fn msg_cat(parts: Vec<MessageData>) -> MessageData {

@@ -477,11 +477,8 @@ pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
             lean_calls::lean::message::and_list(lean_types::ListApi::from_vec(conflicts))
         ));
     }
-    let sep = lean_calls::lean::message::of_format(
-        <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
-            LString::new("\n"),
-        ),
-    );
+    // the `"\n"` separator coerced to `MessageData` (`stringToMessageData`)
+    let sep = text("\n");
     let msg = cat(
         text("Failed to compute strict resolution order:\n"),
         lean_calls::lean::message::join_sep(lean_types::ListApi::from_vec(defects), sep),

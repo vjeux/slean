@@ -893,9 +893,15 @@ fn trace_fixed_params(
     Ok(())
 }
 
+/// An `m!` literal chunk: `stringToMessageData s`.
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s))
+}
+
+/// `toMessageData n` for a natural number: its decimal text.
+fn msg_nat(n: usize) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(s)))
+    lean_calls::lean::message::of_format(Format::text(lean_obj::LString::new(&n.to_string())))
 }
 
 fn msg_cat(
@@ -970,9 +976,14 @@ pub fn get_fixed_params_info(
                             // under-application
                             trace_fixed_params(m, || {
                                 msg_cat(vec![
-                                    msg_text(&format!("getFixedParams: notFixed {callee_idx} {arg_idx}:\nIn ")),
+                                    msg_text("getFixedParams: notFixed "),
+                                    msg_nat(callee_idx),
+                                    msg_text(" "),
+                                    msg_nat(arg_idx),
+                                    msg_text(":\nIn "),
                                     lean_calls::lean::message::of_expr(e.clone()),
-                                    msg_text(&format!("\ntoo few arguments for {arg_idx}")),
+                                    msg_text("\ntoo few arguments for "),
+                                    msg_nat(arg_idx),
                                 ])
                             })?;
                             let i = info.borrow().clone();
@@ -1001,7 +1012,11 @@ pub fn get_fixed_params_info(
                             if !is_def_eq_reducible_no_pi(m, param.clone(), arg.clone())? {
                                 trace_fixed_params(m, || {
                                     msg_cat(vec![
-                                        msg_text(&format!("getFixedParams: notFixed {callee_idx} {arg_idx}:\nIn ")),
+                                        msg_text("getFixedParams: notFixed "),
+                                    msg_nat(callee_idx),
+                                    msg_text(" "),
+                                    msg_nat(arg_idx),
+                                    msg_text(":\nIn "),
                                         lean_calls::lean::message::of_expr(e.clone()),
                                         msg_text("\n"),
                                         lean_calls::lean::message::of_expr(param.clone()),
@@ -1035,7 +1050,11 @@ pub fn get_fixed_params_info(
                             if !any {
                                 trace_fixed_params(m, || {
                                     msg_cat(vec![
-                                        msg_text(&format!("getFixedParams: notFixed {callee_idx} {arg_idx}:\nIn ")),
+                                        msg_text("getFixedParams: notFixed "),
+                                    msg_nat(callee_idx),
+                                    msg_text(" "),
+                                    msg_nat(arg_idx),
+                                    msg_text(":\nIn "),
                                         lean_calls::lean::message::of_expr(e.clone()),
                                         msg_text("\n"),
                                         lean_calls::lean::message::of_expr(arg.clone()),
