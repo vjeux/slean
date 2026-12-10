@@ -63,6 +63,23 @@ names! {
     K_OPT_DECL_SIG = ["Lean", "Parser", "Command", "optDeclSig"];
     K_MUTUAL = ["Lean", "Parser", "Command", "mutual"];
     K_TERMINATION_BY = ["Lean", "Parser", "Termination", "terminationBy"];
+    K_TACTIC_HAVE = ["Lean", "Parser", "Tactic", "tacticHave__"];
+    K_RW_SEQ = ["Lean", "Parser", "Tactic", "rwSeq"];
+    K_OPT_CONFIG = ["Lean", "Parser", "Tactic", "optConfig"];
+    K_RW_RULE_SEQ = ["Lean", "Parser", "Tactic", "rwRuleSeq"];
+    K_RW_RULE = ["Lean", "Parser", "Tactic", "rwRule"];
+    K_LOCATION = ["Lean", "Parser", "Tactic", "location"];
+    K_LOCATION_HYP = ["Lean", "Parser", "Tactic", "locationHyp"];
+    K_FIRST = ["Lean", "Parser", "Tactic", "first"];
+    K_GROUP = ["group"];
+    K_TACTIC_RFL = ["Lean", "Parser", "Tactic", "tacticRfl"];
+    K_CONTRADICTION = ["Lean", "Parser", "Tactic", "contradiction"];
+    K_INSTANCE = ["Lean", "Parser", "Command", "instance"];
+    K_DECL_SIG = ["Lean", "Parser", "Command", "declSig"];
+    N_AUX = ["aux"];
+    N_Y_VAR = ["y"];
+    N_X_CTOR_IDX = ["x", "ctorIdx"];
+    N_Y_CTOR_IDX = ["y", "ctorIdx"];
     N_IS_TRUE = ["isTrue"];
     N_IS_FALSE = ["isFalse"];
     N_DECIDABLE_IS_TRUE = ["Decidable", "isTrue"];
@@ -978,9 +995,347 @@ pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()>
     )
 }
 
+/// `withEnableInfoTree flag x` in `CommandElabM`: `x` with info trees enabled or not, the old
+/// setting restored afterwards (also when `x` throws).
+fn with_enable_info_tree<R>(
+    c: &mut lean_types::monad::CommandM<'_>,
+    flag: bool,
+    x: impl FnOnce(&mut lean_types::monad::CommandM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use lean_types::lean::elab::command::StateApi;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    let set = |c: &mut lean_types::monad::CommandM<'_>, b: bool| {
+        c.state().update(|s| {
+            let st = s.info_state().clone().with_enabled(b);
+            s.with_info_state(st)
+        })
+    };
+    let saved = c.with_state(|s| s.info_state().enabled());
+    set(c, flag);
+    let r = x(c);
+    set(c, saved);
+    r
+}
+
+/// `mkDecEq declName`: `false` for a nested inductive type, else the commands of `mkDecEqCmds`,
+/// elaborated without info trees.
+pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> MetaResult<bool> {
+    let n = decl_name.clone();
+    let ind_val: InductiveVal =
+        super::util::cmd::lift_term(c, move |t| u::get_const_info_induct(t.inner_mut(), &n))?;
+    if crate::calls::nat_to_usize(ind_val.num_nested()) != 0 {
+        return Ok(false);
+    }
+    let iv = ind_val.clone();
+    let cmds =
+        super::util::cmd::lift_term(c, move |t| Ok(LArray::from_vec(mk_dec_eq_cmds(t, &iv)?)))?;
+    with_enable_info_tree(c, false, |c| super::util::cmd::elab_commands(c, &cmds))?;
+    Ok(true)
+}
+
+/// `mkDecEqEnum declName`: `T.ofNat`, `T.ofNat_ctorIdx`, and an instance deciding through
+/// `ctorIdx`.
+pub fn mk_dec_eq_enum(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> MetaResult<()> {
+    let n = decl_name.clone();
+    let cmd: Syntax = super::util::cmd::lift_term(c, move |t| {
+        let m: &mut MetaM<'_> = t.inner_mut();
+        mk_enum_of_nat(m, &n)?;
+        mk_enum_of_nat_thm(m, &n)?;
+        let of_nat_ident = mk_ident(&mk_str(&n, "ofNat"));
+        let aux_thm_ident = mk_ident(&mk_str(&n, "ofNat_ctorIdx"));
+        Ok(dec_eq_enum_instance(
+            &mkq(m),
+            &n,
+            &of_nat_ident,
+            &aux_thm_ident,
+        ))
+    })?;
+    let c2: &mut lean_types::monad::CommandM<'_> = c;
+    let cmd2 = cmd.clone();
+    super::util::cmd::lift_term(c2, move |t| {
+        slean_core::rt::trace::trace(t.inner_mut(), N_TRACE_DEC_EQ.get(), || {
+            slean_core::m!("\n", slean_core::rt::message::of_syntax(&cmd2))
+        })?;
+        Ok(super::util::cmd::unit())
+    })?;
+    lean_calls::lean::elab::command::elab_command(c, cmd)?;
+    Ok(())
+}
+
+/// The instance `mkDecEqEnum` elaborates:
+/// `instance : DecidableEq T := fun x y => if h : x.ctorIdx = y.ctorIdx then isTrue (by first
+/// | have aux := congrArg ofNat h; rw [thm, thm] at aux; assumption | rfl) else isFalse fun h =>
+/// by subst h; contradiction`.
+fn dec_eq_enum_instance(q: &Q, decl_name: &Name, of_nat: &Syntax, aux_thm: &Syntax) -> Syntax {
+    let h = || q.ident("h", N_H.get(), vec![]);
+    let aux = || q.ident("aux", N_AUX.get(), vec![]);
+    let tseq = |tacs: Vec<Syntax>| {
+        q.node(
+            &K_TACTIC_SEQ,
+            vec![q.node(&K_TACTIC_SEQ1_INDENTED, vec![q.null(sep_by(q, tacs, ";"))])],
+        )
+    };
+    let have = q.node(
+        &K_TACTIC_HAVE,
+        vec![
+            q.atom("have"),
+            q.node(&K_LET_CONFIG, vec![q.null(vec![])]),
+            q.node(
+                &K_LET_DECL,
+                vec![q.node(
+                    &K_LET_ID_DECL,
+                    vec![
+                        q.node(&K_LET_ID, vec![aux()]),
+                        q.null(vec![]),
+                        q.null(vec![]),
+                        q.atom(":="),
+                        q.node(
+                            &K_APP,
+                            vec![
+                                q.ident(
+                                    "congrArg",
+                                    N_CONGR_ARG.get(),
+                                    vec![decl(N_CONGR_ARG.get())],
+                                ),
+                                q.null(vec![of_nat.clone(), h()]),
+                            ],
+                        ),
+                    ],
+                )],
+            ),
+        ],
+    );
+    let rw_rule = || q.node(&K_RW_RULE, vec![q.null(vec![]), aux_thm.clone()]);
+    let rw = q.node(
+        &K_RW_SEQ,
+        vec![
+            q.atom("rw"),
+            q.node(&K_OPT_CONFIG, vec![q.null(vec![])]),
+            q.node(
+                &K_RW_RULE_SEQ,
+                vec![
+                    q.atom("["),
+                    q.null(vec![rw_rule(), q.atom(","), rw_rule()]),
+                    q.atom("]"),
+                ],
+            ),
+            q.null(vec![q.node(
+                &K_LOCATION,
+                vec![
+                    q.atom("at"),
+                    q.node(&K_LOCATION_HYP, vec![q.null(vec![aux()])]),
+                ],
+            )]),
+        ],
+    );
+    let first = q.node(
+        &K_FIRST,
+        vec![
+            q.atom("first"),
+            q.null(vec![
+                q.node(
+                    &K_GROUP,
+                    vec![
+                        q.atom("|"),
+                        tseq(vec![
+                            have,
+                            rw,
+                            q.node(&K_ASSUMPTION, vec![q.atom("assumption")]),
+                        ]),
+                    ],
+                ),
+                q.node(
+                    &K_GROUP,
+                    vec![
+                        q.atom("|"),
+                        tseq(vec![q.node(&K_TACTIC_RFL, vec![q.atom("rfl")])]),
+                    ],
+                ),
+            ]),
+        ],
+    );
+    let by_first = q.node(&K_BY_TACTIC, vec![q.atom("by"), tseq(vec![first])]);
+    let then_branch = q.node(
+        &K_APP,
+        vec![
+            q.ident(
+                "isTrue",
+                N_IS_TRUE.get(),
+                vec![decl(N_DECIDABLE_IS_TRUE.get())],
+            ),
+            q.null(vec![paren(q, by_first)]),
+        ],
+    );
+    let by_contra = q.node(
+        &K_BY_TACTIC,
+        vec![
+            q.atom("by"),
+            tseq(vec![
+                q.node(&K_SUBST, vec![q.atom("subst"), q.null(vec![h()])]),
+                q.node(&K_CONTRADICTION, vec![q.atom("contradiction")]),
+            ]),
+        ],
+    );
+    let else_branch = q.node(
+        &K_APP,
+        vec![
+            is_false_ident(q),
+            q.null(vec![q.node(
+                &K_FUN,
+                vec![
+                    q.atom("fun"),
+                    q.node(
+                        &K_BASIC_FUN,
+                        vec![q.null(vec![h()]), q.null(vec![]), q.atom("=>"), by_contra],
+                    ),
+                ],
+            )]),
+        ],
+    );
+    let cond = q.node(
+        &K_EQ,
+        vec![
+            q.ident("x.ctorIdx", N_X_CTOR_IDX.get(), vec![]),
+            q.atom("="),
+            q.ident("y.ctorIdx", N_Y_CTOR_IDX.get(), vec![]),
+        ],
+    );
+    let ite = q.node(
+        &K_DEP_IF,
+        vec![
+            q.atom("if"),
+            q.node(&K_BINDER_IDENT, vec![h()]),
+            q.atom(":"),
+            cond,
+            q.atom("then"),
+            then_branch,
+            q.atom("else"),
+            else_branch,
+        ],
+    );
+    let lam = q.node(
+        &K_FUN,
+        vec![
+            q.atom("fun"),
+            q.node(
+                &K_BASIC_FUN,
+                vec![
+                    q.null(vec![
+                        q.ident("x", N_X_VAR.get(), vec![]),
+                        q.ident("y", N_Y_VAR.get(), vec![]),
+                    ]),
+                    q.null(vec![]),
+                    q.atom("=>"),
+                    ite,
+                ],
+            ),
+        ],
+    );
+    let ty = q.node(
+        &K_APP,
+        vec![
+            q.ident(
+                "DecidableEq",
+                N_DECIDABLE_EQ.get(),
+                vec![decl(N_DECIDABLE_EQ.get())],
+            ),
+            q.null(vec![mk_c_ident(decl_name)]),
+        ],
+    );
+    q.node(
+        &K_DECLARATION,
+        vec![
+            q.node(&K_DECL_MODIFIERS, (0..7).map(|_| q.null(vec![])).collect()),
+            q.node(
+                &K_INSTANCE,
+                vec![
+                    q.node(&super::util::K_ATTR_KIND, vec![q.null(vec![])]),
+                    q.atom("instance"),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.node(
+                        &K_DECL_SIG,
+                        vec![q.null(vec![]), q.node(&K_TYPE_SPEC, vec![q.atom(":"), ty])],
+                    ),
+                    q.node(
+                        &K_DECL_VAL_SIMPLE,
+                        vec![
+                            q.atom(":="),
+                            lam,
+                            q.node(&K_TERMINATION_SUFFIX, vec![q.null(vec![]), q.null(vec![])]),
+                            q.null(vec![]),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+}
+
+/// `mkDecEqInstance declName`.
+pub fn mk_dec_eq_instance(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_name: &Name,
+) -> MetaResult<bool> {
+    let n = decl_name.clone();
+    let r: lean_types::Boxed<bool> =
+        super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
+            let b = if super::util::cmd::is_enum_type(c, &n) {
+                mk_dec_eq_enum(c, &n)?;
+                true
+            } else {
+                mk_dec_eq(c, &n)?
+            };
+            Ok(lean_types::Boxed::new(b))
+        })?;
+    Ok(r.get())
+}
+
+/// `mkDecEqInstanceHandler declNames`: stops at the first type it cannot handle.
+pub fn mk_dec_eq_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    let mut b = true;
+    for n in decl_names {
+        b = if b { mk_dec_eq_instance(c, n)? } else { false };
+    }
+    Ok(b)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: Name) -> MetaResult<bool> {
+        crate::init_ports();
+        super::mk_dec_eq(c, &decl_name)
+    }
+
+    pub fn mk_dec_eq_enum(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::mk_dec_eq_enum(c, &decl_name)
+    }
+
+    pub fn mk_dec_eq_instance(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::mk_dec_eq_instance(c, &decl_name)
+    }
+
+    pub fn mk_dec_eq_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_dec_eq_instance_handler(c, &names)
+    }
 
     fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
         t.inner_mut()

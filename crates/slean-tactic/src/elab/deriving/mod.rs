@@ -11,6 +11,8 @@ pub mod nonempty;
 pub mod ord;
 pub mod refl_beq;
 pub mod repr;
+pub mod size_of;
+pub mod to_expr;
 pub mod util;
 
 /// The name `a.b.c` of its components.

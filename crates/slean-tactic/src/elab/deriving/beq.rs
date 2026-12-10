@@ -60,6 +60,10 @@ names! {
     K_PARTIAL = ["Lean", "Parser", "Command", "partial"];
     K_MUTUAL = ["Lean", "Parser", "Command", "mutual"];
     K_SET_OPTION = ["Lean", "Parser", "Command", "set_option"];
+    K_ATTRIBUTE = ["Lean", "Parser", "Command", "attribute"];
+    K_ATTR_INSTANCE = ["Lean", "Parser", "Term", "attrInstance"];
+    K_ATTR_SIMPLE = ["Lean", "Parser", "Attr", "simple"];
+    N_METHOD_SPECS = ["method_specs"];
     N_BOOL_FALSE = ["Bool", "false"];
     N_BOOL_TRUE = ["Bool", "true"];
     N_FALSE = ["false"];
@@ -845,9 +849,94 @@ pub fn mk_beq_enum_cmd(m: &mut MetaM<'_>, ctx: &Context, name: &Name) -> MetaRes
     Ok(cmds)
 }
 
+/// `mkBEqInstance declName`: the commands, then `attribute [method_specs]` on the instance
+/// unless it is partial.
+pub fn mk_beq_instance(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_name: &Name,
+) -> MetaResult<()> {
+    let n = decl_name.clone();
+    super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
+        let n2 = n.clone();
+        let ctx: Context = super::util::cmd::lift_term(c, move |t| {
+            u::mk_context(t, N_BEQ_CLASS.get(), "beq", &n2, true)
+        })?;
+        let is_enum = super::util::cmd::is_enum_type(c, &n);
+        let (ctx2, n3) = (ctx.clone(), n.clone());
+        let cmds = super::util::cmd::lift_term(c, move |t| {
+            let m: &mut MetaM<'_> = t.inner_mut();
+            Ok(LArray::from_vec(if is_enum {
+                mk_beq_enum_cmd(m, &ctx2, &n3)?
+            } else {
+                mk_beq_instance_cmds(m, &ctx2, &n3)?
+            }))
+        })?;
+        super::util::cmd::elab_commands(c, &cmds)?;
+        if !ctx.use_partial() {
+            let q = Q::from_command(c);
+            let attr = q.node(
+                &K_ATTR_INSTANCE,
+                vec![
+                    q.node(&super::util::K_ATTR_KIND, vec![q.null(vec![])]),
+                    q.node(
+                        &K_ATTR_SIMPLE,
+                        vec![
+                            q.ident("method_specs", N_METHOD_SPECS.get(), vec![]),
+                            q.null(vec![]),
+                        ],
+                    ),
+                ],
+            );
+            let stx = q.node(
+                &K_ATTRIBUTE,
+                vec![
+                    q.atom("attribute"),
+                    q.atom("["),
+                    q.null(vec![attr]),
+                    q.atom("]"),
+                    q.null(vec![mk_ident(ctx.inst_name())]),
+                ],
+            );
+            lean_calls::lean::elab::command::elab_command(c, stx)?;
+        }
+        Ok(super::util::cmd::unit())
+    })
+    .map(drop)
+}
+
+/// `mkBEqInstanceHandler declNames`.
+pub fn mk_beq_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    if !super::util::cmd::all_inductive(c, decl_names) {
+        return Ok(false);
+    }
+    for n in decl_names {
+        mk_beq_instance(c, n)?;
+    }
+    Ok(true)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_beq_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_beq_instance_handler(c, &names)
+    }
+    pub fn mk_beq_instance(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::mk_beq_instance(c, &decl_name)
+    }
 
     fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
         t.inner_mut()

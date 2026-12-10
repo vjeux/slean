@@ -122,3 +122,21 @@ pub fn with_fresh_macro_scope<R>(
     let core_ctx = core_ctx.with_to_cold(cold);
     m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
+
+impl Q {
+    /// The quotation's source info and macro scope in `CommandElabM`: the command context's
+    /// reference and macro scope, and its quotation context (the main module when unset).
+    pub fn from_command(c: &lean_types::monad::CommandM<'_>) -> Q {
+        use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
+        let ctx = c.ctx();
+        let quot_context = match ctx.quot_context_q().get() {
+            Some(n) => n.clone(),
+            None => lean_calls::lean::environment::main_module(&c.with_state(|s| s.env().clone())),
+        };
+        Q {
+            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            quot_context,
+            scope: ctx.curr_macro_scope().clone(),
+        }
+    }
+}

@@ -630,9 +630,32 @@ pub fn mk_repr_instance_cmd(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<V
     Ok(cmds)
 }
 
+/// `mkReprInstanceHandler declNames`.
+pub fn mk_repr_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    if !super::util::cmd::all_inductive(c, decl_names) {
+        return Ok(false);
+    }
+    for n in decl_names {
+        super::util::cmd::derive_each(c, n, mk_repr_instance_cmd)?;
+    }
+    Ok(true)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_repr_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_repr_instance_handler(c, &names)
+    }
 
     fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
         t.inner_mut()

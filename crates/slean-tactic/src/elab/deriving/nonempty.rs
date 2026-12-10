@@ -251,9 +251,38 @@ pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<S
     })
 }
 
+/// `mkNonemptyInstanceHandler declNames`.
+pub fn mk_nonempty_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    if !super::util::cmd::all_inductive(c, decl_names) {
+        return Ok(false);
+    }
+    for n in decl_names {
+        let n1 = n.clone();
+        super::util::cmd::without_expose_from_ctors(c, n, move |c| {
+            let n2 = n1.clone();
+            let cmd = super::util::cmd::lift_term(c, move |t| mk_nonempty_instance(t, &n2))?;
+            lean_calls::lean::elab::command::elab_command(c, cmd)?;
+            Ok(super::util::cmd::unit())
+        })?;
+    }
+    Ok(true)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_nonempty_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &lean_obj::LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_nonempty_instance_handler(c, &names)
+    }
 
     pub fn mk_nonempty_instance(
         t: &mut TermM<'_>,

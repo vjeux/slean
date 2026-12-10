@@ -717,9 +717,53 @@ pub fn mk_ord_enum_cmd(t: &mut TermM<'_>, name: &Name) -> MetaResult<Vec<Syntax>
     Ok(cmds)
 }
 
+/// `mkOrdInstance declName`: the enumeration or general construction.
+pub fn mk_ord_instance(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_name: &Name,
+) -> MetaResult<()> {
+    let mk: fn(&mut TermM<'_>, &Name) -> MetaResult<Vec<Syntax>> =
+        if super::util::cmd::is_enum_type(c, decl_name) {
+            mk_ord_enum_cmd
+        } else {
+            mk_ord_instance_cmds
+        };
+    super::util::cmd::derive_each(c, decl_name, mk)
+}
+
+/// `mkOrdInstanceHandler declNames`.
+pub fn mk_ord_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    if !super::util::cmd::all_inductive(c, decl_names) {
+        return Ok(false);
+    }
+    for n in decl_names {
+        mk_ord_instance(c, n)?;
+    }
+    Ok(true)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_ord_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_ord_instance_handler(c, &names)
+    }
+    pub fn mk_ord_instance(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::mk_ord_instance(c, &decl_name)
+    }
 
     fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
         t.inner_mut()

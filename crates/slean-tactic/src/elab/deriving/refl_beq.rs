@@ -183,9 +183,47 @@ pub fn mk_refl_beq_instance_cmds(t: &mut TermM<'_>, decl_name: &Name) -> MetaRes
     Ok(cmds)
 }
 
+/// `mkReflBEqInstance declName`.
+pub fn mk_refl_beq_instance(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_name: &Name,
+) -> MetaResult<()> {
+    super::util::cmd::derive_each(c, decl_name, mk_refl_beq_instance_cmds)
+}
+
+/// `mkReflBEqInstanceHandler declNames`.
+pub fn mk_refl_beq_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    if !super::util::cmd::all_inductive(c, decl_names) {
+        return Ok(false);
+    }
+    for n in decl_names {
+        mk_refl_beq_instance(c, n)?;
+    }
+    Ok(true)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_refl_beq_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_refl_beq_instance_handler(c, &names)
+    }
+    pub fn mk_refl_beq_instance(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::mk_refl_beq_instance(c, &decl_name)
+    }
 
     pub fn mk_refl_beq_instance_cmds(
         t: &mut TermM<'_>,

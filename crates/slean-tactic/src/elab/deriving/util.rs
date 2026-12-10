@@ -631,3 +631,122 @@ pub mod exports {
         Ok(stx(super::mk_discrs(meta(t), &header, &ind_val)))
     }
 }
+
+/// `CommandElabM` steps of the deriving handlers.
+pub(crate) mod cmd {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::init::prelude::{Name, Syntax};
+    use lean_types::lean::elab::command::StateApi;
+    use lean_types::monad::{CommandFamily, CommandM, TermFamily, TermM};
+    use slean_meta::imports::MetaResult;
+
+    fn env(c: &CommandM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+        c.with_state(|s| s.env().clone())
+    }
+
+    /// `declNames.allM isInductive`.
+    pub fn all_inductive(c: &CommandM<'_>, names: &[Name]) -> bool {
+        let env = env(c);
+        names
+            .iter()
+            .all(|n| lean_calls::lean::monad_env::is_inductive_core(env.clone(), n.clone()))
+    }
+
+    /// `liftTermElabM x`.
+    pub fn lift_term<R: Value>(
+        c: &mut CommandM<'_>,
+        x: impl Fn(&mut TermM<'_>) -> MetaResult<R> + 'static,
+    ) -> MetaResult<R> {
+        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+            x(t).map(|r| r.into_obj()).map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::command::lift_term_elab_m::<R>(c, k.into_obj())
+    }
+
+    /// `withoutExposeFromCtors typeName cont` (the compiled original).
+    pub fn without_expose_from_ctors<R: Value>(
+        c: &mut CommandM<'_>,
+        type_name: &Name,
+        cont: impl Fn(&mut CommandM<'_>) -> MetaResult<R> + 'static,
+    ) -> MetaResult<R> {
+        let k = Closure::from_monadic_fn::<CommandFamily>(0, move |c, _| {
+            cont(c).map(|r| r.into_obj()).map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::deriving::util::without_expose_from_ctors::<R>(
+            c,
+            type_name.clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// `cmds.forM elabCommand`.
+    pub fn elab_commands(c: &mut CommandM<'_>, cmds: &LArray<Syntax>) -> MetaResult<()> {
+        for cmd in cmds.iter() {
+            lean_calls::lean::elab::command::elab_command(c, cmd.clone())?;
+        }
+        Ok(())
+    }
+
+    /// `()` as a closure result.
+    pub fn unit() -> Obj {
+        Obj::boxed(0)
+    }
+
+    /// `withoutExposeFromCtors declName do let cmds ← liftTermElabM (mk declName); cmds.forM elabCommand`.
+    pub fn derive_each(
+        c: &mut CommandM<'_>,
+        decl_name: &Name,
+        mk: fn(&mut TermM<'_>, &Name) -> MetaResult<Vec<Syntax>>,
+    ) -> MetaResult<()> {
+        let n = decl_name.clone();
+        without_expose_from_ctors(c, decl_name, move |c| {
+            let n2 = n.clone();
+            let cmds = lift_term(c, move |t| Ok(LArray::from_vec(mk(t, &n2)?)))?;
+            elab_commands(c, &cmds)?;
+            Ok(unit())
+        })
+        .map(drop)
+    }
+
+    /// `isEnumType declName` (Lean/MonadEnv.lean): an inductive type without parameters or
+    /// indices whose constructors have no fields.
+    pub fn is_enum_type(c: &CommandM<'_>, decl_name: &Name) -> bool {
+        use lean_types::lean::declaration::{
+            ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveValApi,
+        };
+        use lean_types::prelude::*;
+        let env = env(c);
+        let find = |n: &Name| {
+            lean_calls::lean::environment::environment_find_q_(env.clone(), n.clone(), false)
+        };
+        let Some(info) = find(decl_name).get().cloned() else {
+            return false;
+        };
+        let ConstantInfoView::InductInfo { val } = info.view() else {
+            return false;
+        };
+        let ty = val.to_constant_val().r#type().clone();
+        let is_prop = matches!(lean_calls::lean::expr::is_prop(&ty), true);
+        let num_type_formers =
+            val.all().iter().count() + crate::calls::nat_to_usize(val.num_nested());
+        if is_prop
+            || num_type_formers != 1
+            || crate::calls::nat_to_usize(val.num_indices()) != 0
+            || crate::calls::nat_to_usize(val.num_params()) != 0
+            || val.ctors().iter().next().is_none()
+            || val.is_rec()
+            || val.is_unsafe()
+        {
+            return false;
+        }
+        val.ctors()
+            .iter()
+            .all(|ctor| match find(ctor).get().map(|i| i.view()) {
+                Some(ConstantInfoView::CtorInfo { val }) => {
+                    crate::calls::nat_to_usize(val.num_fields()) == 0
+                }
+                _ => false,
+            })
+    }
+}

@@ -1171,9 +1171,58 @@ pub fn mk_from_json_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<
     Ok(cmds)
 }
 
+fn json_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+    mk: fn(&mut TermM<'_>, &Name) -> MetaResult<Vec<Syntax>>,
+) -> MetaResult<bool> {
+    if !(super::util::cmd::all_inductive(c, decl_names) && !decl_names.is_empty()) {
+        return Ok(false);
+    }
+    for n in decl_names {
+        let n2 = n.clone();
+        let cmds = super::util::cmd::lift_term(c, move |t| Ok(LArray::from_vec(mk(t, &n2)?)))?;
+        super::util::cmd::elab_commands(c, &cmds)?;
+    }
+    Ok(true)
+}
+
+/// `mkToJsonInstanceHandler declNames`.
+pub fn mk_to_json_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    json_handler(c, decl_names, mk_to_json_instance)
+}
+
+/// `mkFromJsonInstanceHandler declNames`.
+pub fn mk_from_json_instance_handler(
+    c: &mut lean_types::monad::CommandM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<bool> {
+    json_handler(c, decl_names, mk_from_json_instance)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_to_json_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_to_json_instance_handler(c, &names)
+    }
+    pub fn mk_from_json_instance_handler(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_from_json_instance_handler(c, &names)
+    }
 
     fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
         t.inner_mut()

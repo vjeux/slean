@@ -348,8 +348,164 @@ pub fn get_name_of_ident_prime(id: &Syntax) -> Name {
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs). A `TacticM α` argument is
 /// the Lean closure, run on the handle; each entry builds the ports' closed terms first.
+/// `Tactic.saveState`.
+pub fn save_state(
+    t: &mut TacticM<'_>,
+) -> TacticResult<lean_types::lean::elab::term::term_elab_m::TacticSavedState> {
+    t.save_state()
+}
+
+/// `SavedState.restore b restoreInfo`.
+pub fn saved_state_restore(
+    t: &mut TacticM<'_>,
+    b: &lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    restore_info: bool,
+) -> TacticResult<()> {
+    t.restore(b, restore_info)
+}
+
+/// `mkTacticInfo mctxBefore goalsBefore stx`: the tactic info of `stx`, from the goals before and
+/// the current ones.
+pub fn mk_tactic_info(
+    t: &mut TacticM<'_>,
+    mctx_before: lean_types::lean::metavar_context::MetavarContext,
+    goals_before: List<MVarId>,
+    stx: Syntax,
+) -> lean_types::lean::elab::info_tree::types::Info {
+    use lean_types::lean::elab::info_tree::types::{
+        ElabInfo, ElabInfoApi, Info, InfoApi, TacticInfo, TacticInfoApi,
+    };
+    use lean_types::lean::elab::tactic::basic::ContextApi;
+    let elaborator = t.ctx().elaborator().clone();
+    let mctx_after = meta(t).with_mctx_ref(|mctx| mctx.clone());
+    let goals_after = get_unsolved_goals(t);
+    Info::of_tactic_info(TacticInfo::mk(
+        ElabInfo::mk(elaborator, stx),
+        mctx_before,
+        goals_before,
+        mctx_after,
+        goals_after,
+    ))
+}
+
+/// `mkInitialTacticInfo stx`: the `TacticM Info` that `mkTacticInfo` builds later from the goals
+/// now.
+pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
+    let goals_before = get_unsolved_goals(t);
+    let stx = stx.clone();
+    lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+        0,
+        move |t, _| {
+            Ok(
+                mk_tactic_info(t, mctx_before.clone(), goals_before.clone(), stx.clone())
+                    .into_obj(),
+            )
+        },
+    )
+    .into_obj()
+}
+
+/// `isAbortTacticException ex`.
+fn is_abort_tactic_exception(ex: &Exception) -> bool {
+    use lean_types::lean::exception::ExceptionView;
+    matches!(ex.view(), ExceptionView::Internal { id, .. } if { use lean_types::lean::internal_exception_id::InternalExceptionIdApi; calls::nat_to_usize(id.idx()) == calls::nat_to_usize(ABORT_TACTIC_EXCEPTION_ID.get().idx()) })
+}
+
+/// `Tactic.run mvarId x`: runs `x` on the single goal `mvarId` (in its context, with no pending
+/// metavariables), the unsolved goals after it (also when it aborts).
+pub fn run(
+    t: &mut lean_types::monad::TermM<'_>,
+    mvar_id: &MVarId,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<()>,
+) -> TacticResult<List<MVarId>> {
+    use lean_obj::monad::MonadHandle;
+    use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
+    let decl = t.inner_mut().get_mvar_decl(mvar_id)?;
+    let mctx = slean_core::rt::core_m::copy_of(t.inner().ctx())
+        .with_lctx(decl.lctx().clone())
+        .with_local_instances(decl.local_instances().clone());
+    let mvar_id = mvar_id.clone();
+    t.with_inner(
+        |m| m.rebind(&mctx),
+        move |t| {
+            let pending_saved = t.with_state(|s| s.pending_m_vars().clone());
+            t.state().update(|s| s.with_pending_m_vars(List::nil()));
+            let tctx = <lean_types::lean::elab::tactic::basic::Context as lean_types::lean::elab::tactic::basic::ContextApi>::mk(
+                names::anonymous(),
+                true,
+            );
+            let init = lean_types::lean::elab::term::term_elab_m::TacticState::mk(List::cons(mvar_id, List::nil()));
+            let (r, _) = lean_obj::monad::Layer::run(&tctx, init, t.reborrow(), |l| l.with_ctx(&tctx, |tm| {
+                lean_obj::except::try_catch(
+                    tm,
+                    |tm| {
+                        x(tm)?;
+                        Ok(get_unsolved_goals(tm))
+                    },
+                    |tm, ex| {
+                        if is_abort_tactic_exception(&ex) {
+                            Ok(get_unsolved_goals(tm))
+                        } else {
+                            Err(ex)
+                        }
+                    },
+                )
+            }));
+            t.state().update(|s| s.with_pending_m_vars(pending_saved));
+            r
+        },
+    )
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn save_state(
+        t: &mut TacticM<'_>,
+    ) -> TacticResult<lean_types::lean::elab::term::term_elab_m::TacticSavedState> {
+        crate::init_ports();
+        super::save_state(t)
+    }
+
+    pub fn saved_state_restore(
+        t: &mut TacticM<'_>,
+        b: lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+        restore_info: bool,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::saved_state_restore(t, &b, restore_info)
+    }
+
+    pub fn mk_tactic_info(
+        t: &mut TacticM<'_>,
+        mctx_before: lean_types::lean::metavar_context::MetavarContext,
+        goals_before: List<MVarId>,
+        stx: Syntax,
+    ) -> TacticResult<lean_types::lean::elab::info_tree::types::Info> {
+        crate::init_ports();
+        Ok(super::mk_tactic_info(t, mctx_before, goals_before, stx))
+    }
+
+    pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
+        crate::init_ports();
+        Ok(super::mk_initial_tactic_info(t, &stx))
+    }
+
+    pub fn tactic_run(
+        t: &mut lean_types::monad::TermM<'_>,
+        mvar_id: MVarId,
+        x: lean_obj::Obj,
+    ) -> TacticResult<List<MVarId>> {
+        crate::init_ports();
+        let x = lean_obj::closure::Closure::from_obj(x);
+        super::run(t, &mvar_id, move |tm| {
+            x.call(tm, Vec::new())
+                .map(drop)
+                .map_err(Exception::from_obj)
+        })
+    }
     use lean_obj::closure::Closure;
     use lean_obj::{Obj, Value};
     use lean_types::Option as LOption;
