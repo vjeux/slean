@@ -49,3 +49,4 @@ _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.mkDSimpDefaultMet
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabOptDSimproc = d_simp::entry_elab_opt_d_simproc
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpVariant = d_simp::entry_elab_d_simp_variant
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.evalSymDSimp = d_simp::eval_sym_d_simp
+_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.elabGrindAnnotated = annotated::elab_grind_annotated

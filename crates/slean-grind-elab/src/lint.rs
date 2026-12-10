@@ -96,6 +96,11 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
 
 /// `ext.addEntry env n`.
 fn ext_add_entry(o: &Obj, env: LeanEnvironment, n: Name) -> LeanEnvironment {
+    ext_add_entry_pub(o, env, n)
+}
+
+/// `ext.addEntry env n` of a `SimplePersistentEnvExtension Name NameSet`.
+pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanEnvironment {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let e = ext(o);
     let mode = e.to_env_extension().async_mode().clone();
