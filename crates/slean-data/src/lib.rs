@@ -8,6 +8,7 @@
 
 pub mod data;
 pub mod derive_rt;
+pub mod doc_string_types;
 pub mod monad;
 pub mod util;
 pub mod vocab;

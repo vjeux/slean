@@ -1810,3 +1810,10 @@ Lean.instBEqTraceResult.beq = derived::lean_inst_beq_trace_result_beq
 Lean.instReprTraceResult.repr = derived::lean_inst_repr_trace_result_repr
 Lean.Util.ParamMinimizer.instReprStatus.repr = derived::lean_util_param_minimizer_inst_repr_status_repr
 # ---- end of derived instances ----
+Lean.Doc.Inline.cast = doc_string_types::inline_cast
+Lean.Doc.Block.cast = doc_string_types::block_cast
+Lean.Doc.Part.cast = doc_string_types::part_cast
+Lean.Doc.Inline.empty = doc_string_types::inline_empty
+Lean.Doc.Block.empty = doc_string_types::block_empty
+Lean.Doc.instAppendInline._redArg._lam_0 = doc_string_types::inline_append
+Lean.Doc.instAppendInline = doc_string_types::inst_append_inline
