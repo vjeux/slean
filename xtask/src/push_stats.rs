@@ -74,6 +74,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ))
         })
         .collect();
+    // Per-push summaries (`push-summary: …`, since the attempt logging landed).
+    let summaries: Vec<Summary> = log
+        .lines()
+        .filter_map(|l| parse_summary(l.split_once(' ')?.1))
+        .collect();
     let rows: Vec<(u64, String, u64, u64, String)> = log
         .lines()
         .filter_map(|l| {
@@ -159,6 +164,47 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     for (h, s, how) in &reservations {
         println!("- {h}: {s} s ({how})");
     }
+    if !summaries.is_empty() {
+        let landed = summaries.iter().filter(|s| s.landed).count();
+        let retries: usize = summaries.iter().map(|s| s.retries.len()).sum();
+        println!(
+            "\n{} push(es) summarized: {landed} landed, {} failed; {} attempt(s) in all ({retries} retries); {} started with a stale xtask; wall {:.0} min in all",
+            summaries.len(),
+            summaries.len() - landed,
+            summaries.len() + retries,
+            summaries.iter().filter(|s| s.stale_xtask).count(),
+            summaries.iter().map(|s| s.wall).sum::<f64>() / 60.0
+        );
+        let mut by: std::collections::BTreeMap<String, usize> = Default::default();
+        for t in summaries.iter().flat_map(|s| s.retries.iter()) {
+            let key = t
+                .split(" (")
+                .next()
+                .unwrap_or(t)
+                .split(": ")
+                .next()
+                .unwrap_or(t)
+                .to_string();
+            *by.entry(key).or_default() += 1;
+        }
+        for (t, n) in &by {
+            println!("- retry trigger: {n}× {t}");
+        }
+        let mut ph: std::collections::BTreeMap<String, f64> = Default::default();
+        for s in &summaries {
+            for (k, v) in &s.phases {
+                *ph.entry(k.clone()).or_default() += v;
+            }
+        }
+        let total: f64 = ph.values().sum();
+        for (k, v) in &ph {
+            println!(
+                "- pre-push phase {k}: {:.0} min ({:.0}%)",
+                v / 60.0,
+                100.0 * v / total.max(1.0)
+            );
+        }
+    }
     println!("\n| holder | landings | waited s |\n|---|--:|--:|");
     for (h, (n, w)) in &per {
         println!("| {h} | {n} | {w} |");
@@ -187,5 +233,89 @@ mod tests {
             ))
         );
         assert_eq!(parse_log_line(5, "something else"), None);
+    }
+}
+
+/// One push's summary line (`push::summary_line`).
+#[derive(Debug, PartialEq)]
+pub struct Summary {
+    pub holder: String,
+    pub landed: bool,
+    pub wall: f64,
+    pub retries: Vec<String>,
+    pub phases: Vec<(String, f64)>,
+    pub behind: usize,
+    pub stale_xtask: bool,
+}
+
+/// Parses a `push-summary: …` line.
+pub fn parse_summary(subject: &str) -> Option<Summary> {
+    let rest = subject.strip_prefix("push-summary: ")?;
+    let (holder, rest) = rest
+        .split_once(" landed in ")
+        .map(|(h, r)| ((h, true), r))
+        .or_else(|| rest.split_once(" failed in ").map(|(h, r)| ((h, false), r)))?;
+    let (wall, rest) = rest.split_once(" s, ")?;
+    let (retry_part, rest) = rest.split_once("; checks ")?;
+    let retries: Vec<String> = retry_part
+        .split_once(" [")
+        .map(|(_, r)| {
+            r.trim_end_matches(']')
+                .split(" | ")
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
+    let (checks, rest) = rest.split_once("; started ")?;
+    let phases: Vec<(String, f64)> = checks
+        .split_whitespace()
+        .filter_map(|kv| {
+            let (k, v) = kv.split_once('=')?;
+            Some((k.to_string(), v.parse().ok()?))
+        })
+        .collect();
+    let behind = rest.split_whitespace().next()?.parse().ok()?;
+    Some(Summary {
+        holder: holder.0.to_string(),
+        landed: holder.1,
+        wall: wall.parse().ok()?,
+        retries,
+        phases,
+        behind,
+        stale_xtask: rest.ends_with(", xtask stale"),
+    })
+}
+
+#[cfg(test)]
+mod summary_tests {
+    use super::*;
+
+    /// spec 004 FR13: push's summary line round-trips through push-stats' parser.
+    #[test]
+    fn summaries_round_trip() {
+        let line = crate::push::summary_line(
+            "kernel [1a2b3c4d]",
+            true,
+            1234.4,
+            &[
+                "generated conflict (crates/x/src/gen/exports.rs)".into(),
+                "main moved; in-lock retry check".into(),
+            ],
+            &[("gen".into(), 61.0), ("build".into(), 240.0)],
+            3,
+            true,
+        );
+        let s = parse_summary(&line).unwrap();
+        assert_eq!(s.holder, "kernel [1a2b3c4d]");
+        assert!(s.landed && s.stale_xtask);
+        assert_eq!(s.retries.len(), 2);
+        assert_eq!(
+            s.phases,
+            vec![("gen".to_string(), 61.0), ("build".to_string(), 240.0)]
+        );
+        assert_eq!(s.behind, 3);
+        let none = crate::push::summary_line("oracle [x]", false, 5.0, &[], &[], 0, false);
+        let n = parse_summary(&none).unwrap();
+        assert!(!n.landed && n.retries.is_empty() && n.phases.is_empty());
     }
 }

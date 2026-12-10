@@ -257,8 +257,50 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
     out
 }
 
+/// The seconds each pre-push phase took, written to `target/prepush-timings.txt` when the run
+/// ends (a failed run too: `failed=<phase>`), for push's summary line in the push-log (spec 004
+/// FR13; the coordinator, Dec 10: the share of gen-check, build and tests in a landing).
+struct Phases {
+    cur: Option<(&'static str, std::time::Instant)>,
+    done: Vec<(&'static str, f64)>,
+    ok: bool,
+}
+
+impl Phases {
+    fn start(&mut self, name: &'static str) {
+        if let Some((n, t)) = self.cur.take() {
+            self.done.push((n, t.elapsed().as_secs_f64()));
+        }
+        self.cur = Some((name, std::time::Instant::now()));
+    }
+}
+
+impl Drop for Phases {
+    fn drop(&mut self) {
+        let failed = self.cur.map(|(n, _)| n).filter(|_| !self.ok);
+        self.start("end");
+        let mut line: Vec<String> = self
+            .done
+            .iter()
+            .map(|(n, s)| format!("{n}={s:.0}"))
+            .collect();
+        if let Some(f) = failed {
+            line.push(format!("failed={f}"));
+        }
+        let _ = std::fs::write(
+            repo_root().join("target/prepush-timings.txt"),
+            line.join(" "),
+        );
+    }
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["retry-incoming", "batch-sides", "base"])?;
+    let mut phases = Phases {
+        cur: Some(("setup", std::time::Instant::now())),
+        done: vec![],
+        ok: false,
+    };
     // The main the checks compare with (`--base REF`, default origin/main: the merge queue's
     // merger names its remote's).
     let base_ref = args.value("base").unwrap_or("origin/main").to_string();
@@ -359,7 +401,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(why) => eprintln!("pre-push: the batch builds: {why}"),
         }
     }
+    phases.start("fmt");
     cargo(&["fmt", "--all", "--check"])?;
+    phases.start("gen");
     // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
     // their generators.
     match (&incoming, &sides) {
@@ -370,6 +414,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
+    phases.start("build");
     if incoming.is_some() || sides.is_some() || args.has("check-only") {
         cargo(&["check", "--workspace", "--all-targets"])?;
     } else {
@@ -377,11 +422,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
     // open requirement): CI runs it too.
+    phases.start("spec");
     eprintln!("pre-push: spec-check");
     crate::specs::run(std::iter::empty())?;
     // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
     eprintln!("pre-push: unsafe-report --check");
     crate::unsafe_report::run(&["--check".to_string()])?;
+    phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
         let files: Vec<&str> = changed.lines().collect();
@@ -397,6 +444,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             cargo(&a.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
         }
     }
+    phases.ok = true;
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
     Ok(())
 }

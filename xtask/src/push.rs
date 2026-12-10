@@ -172,6 +172,76 @@ fn release_held_for(dir: &Path) {
 
 /// Appends a landed push's lock wait and hold times to `target/push-log.tsv` (spec 004 FR13), so
 /// lock contention shows: unix time, holder, wait s, hold s, commit.
+/// This push's retries, by trigger, for its summary line in the push-log (spec 004 FR13; the
+/// coordinator, Dec 10: attempts and triggers were never recorded centrally).
+static RETRIES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Records a retry and its trigger.
+pub(crate) fn note_retry(trigger: &str) {
+    if let Ok(mut r) = RETRIES.lock() {
+        r.push(trigger.to_string());
+    }
+}
+
+/// The retries noted so far (and clears them).
+pub(crate) fn take_retries() -> Vec<String> {
+    RETRIES
+        .lock()
+        .map(|mut r| std::mem::take(&mut *r))
+        .unwrap_or_default()
+}
+
+/// The pre-push phases' seconds over this push's checks (`target/prepush-timings.txt` after each).
+static PHASES: std::sync::Mutex<Vec<(String, f64)>> = std::sync::Mutex::new(Vec::new());
+
+/// Adds one check's phase timings (`name=secs ...`; `failed=<phase>` is skipped) to [`PHASES`].
+fn add_phases(line: &str) {
+    let Ok(mut p) = PHASES.lock() else {
+        return;
+    };
+    for (k, v) in line.split_whitespace().filter_map(|kv| kv.split_once('=')) {
+        let Ok(s) = v.parse::<f64>() else {
+            continue;
+        };
+        match p.iter_mut().find(|(n, _)| n == k) {
+            Some(e) => e.1 += s,
+            None => p.push((k.to_string(), s)),
+        }
+    }
+}
+
+/// The summary line of a push in the push-log: its outcome, wall time, retries by trigger, the
+/// checks' phase seconds, and how stale its tree was (spec 004 FR13; the coordinator, Dec 10:
+/// attempts, triggers and phase times were never recorded centrally).
+pub fn summary_line(
+    holder: &str,
+    landed: bool,
+    wall: f64,
+    retries: &[String],
+    phases: &[(String, f64)],
+    behind: usize,
+    stale_xtask: bool,
+) -> String {
+    let ph: Vec<String> = phases.iter().map(|(n, s)| format!("{n}={s:.0}")).collect();
+    format!(
+        "push-summary: {holder} {} in {wall:.0} s, {} retr{}{}; checks {}; started {behind} commit(s) behind main{}",
+        if landed { "landed" } else { "failed" },
+        retries.len(),
+        if retries.len() == 1 { "y" } else { "ies" },
+        if retries.is_empty() {
+            String::new()
+        } else {
+            format!(" [{}]", retries.join(" | "))
+        },
+        if ph.is_empty() {
+            "none".to_string()
+        } else {
+            ph.join(" ")
+        },
+        if stale_xtask { ", xtask stale" } else { "" }
+    )
+}
+
 /// The last landed push's holder, lock wait and hold (seconds), for [`log_push_remote`].
 static LAST_TIMES: std::sync::Mutex<Option<(String, f64, f64)>> = std::sync::Mutex::new(None);
 
@@ -492,6 +562,7 @@ pub fn push_until_landed(
         let Some(files) = generated_drift(dir) else {
             return Err(e);
         };
+        note_retry("generated drift after the rebase");
         eprintln!(
             "push: generated files drifted from main's inputs ({}): committing the regeneration and checking again",
             files.join(", ")
@@ -612,6 +683,7 @@ pub fn push_until_landed(
             release_held_for(dir);
             held = false;
             set_step("");
+            note_retry(&format!("generated conflict ({})", files.join(" ")));
             regen(dir, &pending, &files)?;
             let (_, status) = git(dir, &["status", "--porcelain", "--untracked-files=no"])?;
             if !status.trim().is_empty() {
@@ -644,6 +716,7 @@ pub fn push_until_landed(
                 && let Some(why) = retry_builds(dir, &checked_on, &base)
             {
                 outside += 1;
+                note_retry(&format!("main moved; slow retry: {why}"));
                 // spec 004 FR13: a retry that regenerates or rebuilds everything (a generator's
                 // sources on both sides, a global file) reserves the lock, so the pushes arriving
                 // meanwhile wait behind it instead of landing first and forcing it again; a
@@ -668,6 +741,7 @@ pub fn push_until_landed(
                         // unreserved behind elab-do's and lost again).
                         Ok(None) => {
                             outside -= 1;
+                            note_retry("waited behind another push's reservation");
                             eprintln!(
                                 "push: another push reserved the lock for its slow retry: waiting for it, then this retry"
                             );
@@ -696,6 +770,7 @@ pub fn push_until_landed(
                 continue;
             }
             in_lock_retries += 1;
+            note_retry("main moved; in-lock retry check");
             set_step("retry check");
             IN_LOCK.store(true, std::sync::atomic::Ordering::SeqCst);
             let r = check(Some(&range));
@@ -708,6 +783,7 @@ pub fn push_until_landed(
                     // (kernel-perf, Dec 10: lean-calls' `pub mod` lines before rustfmt): the tree
                     // was clean when the push started, so put the committed files back.
                     let _ = git(dir, &["checkout", "-q", "--", "."]);
+                    note_retry("in-lock check stopped at its cap");
                     run_outside(&mut held, &range, &e)?;
                     checked_on = base;
                     continue;
@@ -745,6 +821,7 @@ pub fn push_until_landed(
             }
             // Main moved under the lock: a push that didn't take it (by hand, or an old xtask).
             Attempt::Retry => {
+                note_retry("main moved under the lock (a push without it)");
                 eprintln!("push: attempt {attempt}: main moved, rebasing and retrying")
             }
             Attempt::Failed(why) => return Err(format!("push: git push failed:\n{why}")),
@@ -961,6 +1038,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         };
         slean_oracle::process::untrack_group(pgid);
+        if let Ok(t) = std::fs::read_to_string(root.join("target/prepush-timings.txt")) {
+            add_phases(&t);
+        }
         let status = status.map_err(|e| format!("cargo xtask pre-push: {e}"))?;
         if status.success() {
             Ok(())
@@ -1010,7 +1090,41 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let refs: Vec<&crate::gen_check::Generator> = g.iter().collect();
         regenerate(d, &refs, f)
     };
-    let head = push_until_landed(&root, "origin", tries, &auth, &check, &regen)?;
+    // spec 004 FR13: one summary line per push in the push-log (outcome, retries by trigger,
+    // phase seconds, staleness), so landing problems can be measured across pushers.
+    let started = std::time::Instant::now();
+    let _ = git_out(&root, &["fetch", "-q", "origin", "main"]);
+    let behind: usize = git_out(&root, &["rev-list", "--count", "HEAD..origin/main"])
+        .ok()
+        .and_then(|n| n.trim().parse().ok())
+        .unwrap_or(0);
+    let stale_xtask = !git(
+        &root,
+        &["diff", "--quiet", "HEAD", "origin/main", "--", "xtask/"],
+    )
+    .map(|(ok, _)| ok)
+    .unwrap_or(true);
+    let result = push_until_landed(&root, "origin", tries, &auth, &check, &regen);
+    let phases = PHASES.lock().map(|p| p.clone()).unwrap_or_default();
+    append_push_log(
+        &root,
+        "origin",
+        &auth,
+        &summary_line(
+            &format!(
+                "{} [{}]",
+                std::env::var("SLEAN_PUSH_HOLDER").unwrap_or_default(),
+                machine_tag()
+            ),
+            result.is_ok(),
+            started.elapsed().as_secs_f64(),
+            &take_retries(),
+            &phases,
+            behind,
+            stale_xtask,
+        ),
+    );
+    let head = result?;
     println!("push: {head} is on origin/main");
     // After the lock is released: the shared record of every push's wait and hold.
     if let Some((holder, waited, held)) = LAST_TIMES.lock().ok().and_then(|mut t| t.take()) {
