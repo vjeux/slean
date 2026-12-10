@@ -770,9 +770,6 @@ Lean.Meta.Tactic.BVDecide.Normalize.reductionPass._lam_1 = bv_decide::normalize:
 Lean.Meta.Tactic.BVDecide.Normalize.structuresPass._lam_1 = bv_decide::normalize::structures::entry_structures_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
 _private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess = bv_decide::normalize::structures::entry_postprocess
 Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_body (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
-# pending: Lean.Meta.Tactic.BVDecide.Normalize.structuresPass._lam_1 = bv_decide::normalize::structures::entry_structures_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
-# pending: _private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.structuresPass.postprocess = bv_decide::normalize::structures::entry_postprocess
-# pending: Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_0 = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_body (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
 # Batch S (kernel-perf): bv_decide Prover.Basic's reflectBV.
 Lean.Meta.Tactic.BVDecide.reflectBV = bv_decide::prover::basic::entry_reflect_bv
 # Globals (kernel-perf): SymM's extension-state spec and its hand-written Inhabited instance, built in Rust (spec 002 FR16).
