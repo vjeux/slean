@@ -11,6 +11,7 @@ pub mod lcnf {
     pub mod aux_decl_cache;
     pub mod base_types;
     pub mod basic;
+    pub mod basic_ports;
     pub mod bind;
     pub mod check;
     pub mod closure;
