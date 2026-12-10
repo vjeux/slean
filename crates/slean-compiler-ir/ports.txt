@@ -286,27 +286,27 @@ _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandRes
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
 
-# Lean.Compiler.LCNF.ExplicitRC (kernel; pending until the batch's landing gate):
-# pending: _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = compiler::lcnf::explicit_rc::decl_explicit_rc
-# pending: Lean.Compiler.LCNF.runExplicitRc = compiler::lcnf::explicit_rc::run_explicit_rc
-# pending: Lean.Compiler.LCNF.explicitRc = compiler::lcnf::explicit_rc::explicit_rc_pass
-# pending: _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc = compiler::lcnf::explicit_rc::is_first_occ
-# pending: _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam = compiler::lcnf::explicit_rc::is_borrow_param
-# Lean.Compiler.IR.LLVMBindings (kernel; pending until the batch's landing gate):
-# pending: Lean.LLVM.Value.isNull = compiler::ir::llvm_bindings::value_is_null
-# pending: Lean.LLVM.i1Type = compiler::ir::llvm_bindings::i1_type
-# pending: Lean.LLVM.i8Type = compiler::ir::llvm_bindings::i8_type
-# pending: Lean.LLVM.i16Type = compiler::ir::llvm_bindings::i16_type
-# pending: Lean.LLVM.i32Type = compiler::ir::llvm_bindings::i32_type
-# pending: Lean.LLVM.i64Type = compiler::ir::llvm_bindings::i64_type
-# pending: Lean.LLVM.voidPtrType = compiler::ir::llvm_bindings::void_ptr_type
-# pending: Lean.LLVM.i8PtrType = compiler::ir::llvm_bindings::i8_ptr_type
-# pending: Lean.LLVM.constTrue = compiler::ir::llvm_bindings::const_true
-# pending: Lean.LLVM.constFalse = compiler::ir::llvm_bindings::const_false
-# pending: Lean.LLVM.constInt' = compiler::ir::llvm_bindings::const_int_prime
-# pending: Lean.LLVM.constInt1 = compiler::ir::llvm_bindings::const_int1
-# pending: Lean.LLVM.constInt8 = compiler::ir::llvm_bindings::const_int8
-# pending: Lean.LLVM.constInt32 = compiler::ir::llvm_bindings::const_int32
-# pending: Lean.LLVM.constInt64 = compiler::ir::llvm_bindings::const_int64
-# pending: Lean.LLVM.constIntSizeT = compiler::ir::llvm_bindings::const_int_size_t
-# pending: Lean.LLVM.constIntUnsigned = compiler::ir::llvm_bindings::const_int_unsigned
+# Lean.Compiler.LCNF.ExplicitRC (kernel):
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = compiler::lcnf::explicit_rc::decl_explicit_rc
+Lean.Compiler.LCNF.runExplicitRc = compiler::lcnf::explicit_rc::run_explicit_rc
+Lean.Compiler.LCNF.explicitRc = compiler::lcnf::explicit_rc::explicit_rc_pass
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc = compiler::lcnf::explicit_rc::is_first_occ
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam = compiler::lcnf::explicit_rc::is_borrow_param
+# Lean.Compiler.IR.LLVMBindings (kernel):
+Lean.LLVM.Value.isNull = compiler::ir::llvm_bindings::value_is_null
+Lean.LLVM.i1Type = compiler::ir::llvm_bindings::i1_type
+Lean.LLVM.i8Type = compiler::ir::llvm_bindings::i8_type
+Lean.LLVM.i16Type = compiler::ir::llvm_bindings::i16_type
+Lean.LLVM.i32Type = compiler::ir::llvm_bindings::i32_type
+Lean.LLVM.i64Type = compiler::ir::llvm_bindings::i64_type
+Lean.LLVM.voidPtrType = compiler::ir::llvm_bindings::void_ptr_type
+Lean.LLVM.i8PtrType = compiler::ir::llvm_bindings::i8_ptr_type
+Lean.LLVM.constTrue = compiler::ir::llvm_bindings::const_true
+Lean.LLVM.constFalse = compiler::ir::llvm_bindings::const_false
+Lean.LLVM.constInt' = compiler::ir::llvm_bindings::const_int_prime
+Lean.LLVM.constInt1 = compiler::ir::llvm_bindings::const_int1
+Lean.LLVM.constInt8 = compiler::ir::llvm_bindings::const_int8
+Lean.LLVM.constInt32 = compiler::ir::llvm_bindings::const_int32
+Lean.LLVM.constInt64 = compiler::ir::llvm_bindings::const_int64
+Lean.LLVM.constIntSizeT = compiler::ir::llvm_bindings::const_int_size_t
+Lean.LLVM.constIntUnsigned = compiler::ir::llvm_bindings::const_int_unsigned
