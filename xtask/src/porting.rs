@@ -718,6 +718,10 @@ const OWNERS: &[(&str, &str)] = &[
     // builtin_initialize stays compiler-ir's startup work); 12:06: EmitLLVM to server.
     ("Lean.Compiler.IR.LLVMBindings", "kernel"),
     ("Lean.Compiler.IR.EmitLLVM", "server"),
+    // 12:15 (IR): PassManager, ToDecl and Irrelevant are runtime's modules now.
+    ("Lean.Compiler.LCNF.PassManager", "runtime"),
+    ("Lean.Compiler.LCNF.ToDecl", "runtime"),
+    ("Lean.Compiler.LCNF.Irrelevant", "runtime"),
     ("Lean.Elab.BuiltinCommand", "docstring"),
     ("Lean.Elab.Declaration", "docstring"),
     ("Lean.Elab.DefView", "docstring"),
