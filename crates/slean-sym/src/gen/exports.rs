@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9ac80ca6c63e992a
+//! ports.txt fingerprint: fefeed715e4cc717
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5855,6 +5855,52 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_DSimp_instInhabitedResult = crate::d_simp::d_simp_m::inst_inhabited_result;
     global l_Lean_Meta_Sym_DSimp_instInhabitedMethods_default = crate::d_simp::d_simp_m::inst_inhabited_methods_default;
     global l_Lean_Meta_Sym_DSimp_instInhabitedMethods = crate::d_simp::d_simp_m::inst_inhabited_methods;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_grind_pending;
+    port "Lean.Meta.Grind.mkGoal" = crate::grind::entry_mk_goal {
+        fn l_Lean_Meta_Grind_mkGoal(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::types::Goal via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_mkGoal___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.simp" = crate::grind::entry_goal_simp {
+        fn l_Lean_Meta_Grind_Goal_simp(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: lean_types::lean::meta::sym::simp::simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::grind::SimpGoalResult via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_simp___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.simpIgnoringNoProgress" = crate::grind::entry_goal_simp_ignoring_no_progress {
+        fn l_Lean_Meta_Grind_Goal_simpIgnoringNoProgress(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: lean_types::lean::meta::sym::simp::simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::grind::SimpGoalResult via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_simpIgnoringNoProgress___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.internalize" = crate::grind::entry_goal_internalize {
+        fn l_Lean_Meta_Grind_Goal_internalize(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_obj::Nat, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::grind::types::Goal via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_internalize___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.internalizeAll" = crate::grind::entry_goal_internalize_all {
+        fn l_Lean_Meta_Grind_Goal_internalizeAll(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::types::Goal via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_internalizeAll___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.grind" = crate::grind::entry_goal_grind {
+        fn l_Lean_Meta_Grind_Goal_grind(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::sym::grind::GrindResult via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_grind___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.assumption" = crate::grind::entry_goal_assumption {
+        fn l_Lean_Meta_Grind_Goal_assumption(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_assumption___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp" = crate::grind::entry_goal_discharge_sym_simp {
+        fn l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_Goal_dischargeSymSimp(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::simp::discharger::DischargeResult via lean_types::monad::GrindM<'_>;
+        boxed l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_Goal_dischargeSymSimp___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger" = crate::grind::entry_mk_sym_simp_discharger {
+        fn l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_obj::Obj, x2: &lean_types::lean::meta::tactic::grind::types::Context, x3: lean_types::lean::meta::tactic::grind::types::GrindState, x4: lean_types::lean::expr::Expr, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_types::lean::meta::sym::simp::discharger::DischargeResult via lean_types::monad::SimpM<'_>;
+        boxed l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___boxed;
+        red_arg l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___redArg(x0, x1 borrowed, x2 borrowed, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void) boxed l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Goal.mkSymSimpDischarger" = crate::grind::entry_goal_mk_sym_simp_discharger {
+        fn l_Lean_Meta_Grind_Goal_mkSymSimpDischarger(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___boxed;
+        red_arg l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___redArg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
