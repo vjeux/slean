@@ -1,0 +1,272 @@
+//! Port of `Lean.Compiler.LCNF.FixedParams` (`src/Lean/Compiler/LCNF/FixedParams.lean`, Copyright
+//! Lean FRO, Apache 2.0) on lean-obj's safe API: the fixed-parameter static analysis of a mutual
+//! block (which parameters every recursive call passes through unchanged).
+
+use crate::lcnf::basic::{FKey, alt_code};
+use lean_obj::{LArray, Obj};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{
+    Arg, ArgView, CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValueView, FunDecl,
+    FunDeclApi as _, LetDeclApi as _, LetValueView, ParamApi as _, SignatureApi as _,
+};
+use lean_types::lean::expr::ExprView;
+use lean_types::prelude::*;
+use std::collections::{HashMap, HashSet};
+
+/// `AbsValue`.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum AbsValue {
+    Top,
+    Erased,
+    Val(usize),
+}
+
+struct Ctx<'a> {
+    decls: &'a [Decl],
+    main: &'a Decl,
+    assignment: HashMap<FKey, AbsValue>,
+}
+
+struct St {
+    visited: HashSet<(Vec<u8>, Vec<AbsValue>)>,
+    fixed: Vec<bool>,
+}
+
+/// The analysis' interruption (`throw ()`).
+struct Stop;
+
+type R = Result<(), Stop>;
+
+fn decl_name(d: &Decl) -> &Name {
+    d.to_signature().name()
+}
+
+fn params_len(d: &Decl) -> usize {
+    d.to_signature().params().len()
+}
+
+/// `evalFVar fvarId`.
+fn eval_fvar(ctx: &Ctx<'_>, f: &lean_types::lean::expr::FVarId) -> AbsValue {
+    ctx.assignment
+        .get(&FKey(f.clone()))
+        .cloned()
+        .unwrap_or(AbsValue::Top)
+}
+
+/// `evalArg arg`.
+fn eval_arg(ctx: &Ctx<'_>, a: &Arg) -> AbsValue {
+    match a.view() {
+        ArgView::Erased => AbsValue::Erased,
+        ArgView::Type { expr, .. } => match expr.view() {
+            ExprView::Fvar { fvar_id } => eval_fvar(ctx, fvar_id),
+            _ => AbsValue::Top,
+        },
+        ArgView::Fvar { fvar_id } => eval_fvar(ctx, fvar_id),
+    }
+}
+
+/// `mkAssignment decl values`.
+fn mk_assignment(decl: &Decl, values: &[AbsValue]) -> HashMap<FKey, AbsValue> {
+    let mut a = HashMap::new();
+    for (p, v) in decl.to_signature().params().iter().zip(values) {
+        a.insert(FKey(p.fvar_id().clone()), v.clone());
+    }
+    a
+}
+
+/// A hashable identity of a name for the `visited` set.
+fn name_key(n: &Name) -> Vec<u8> {
+    use lean_types::init::prelude::NameView;
+    let mut out = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let next = match cur.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str } => {
+                out.push(b's');
+                out.extend_from_slice(str.as_str().as_bytes());
+                out.push(0);
+                pre.clone()
+            }
+            NameView::Num { pre, i } => {
+                out.push(b'n');
+                out.extend_from_slice(format!("{i}").as_bytes());
+                out.push(0);
+                pre.clone()
+            }
+        };
+        cur = next;
+    }
+    out
+}
+
+/// `isEquivalentFunDecl? decl`.
+fn is_equivalent_fun_decl(ctx: &Ctx<'_>, decl: &FunDecl) -> Option<usize> {
+    let CodeView::Let { decl: let_decl, k } = decl.value().view() else {
+        return None;
+    };
+    let LetValueView::Fvar {
+        fvar_id: fun_fvar_id,
+        args,
+    } = let_decl.value().view()
+    else {
+        return None;
+    };
+    let params = decl.params();
+    if args.len() != params.len() {
+        return None;
+    }
+    let CodeView::Return { fvar_id: ret } = k.view() else {
+        return None;
+    };
+    if ret != let_decl.fvar_id() {
+        return None;
+    }
+    let Some(AbsValue::Val(fun_idx)) = ctx.assignment.get(&FKey(fun_fvar_id.clone())).cloned()
+    else {
+        return None;
+    };
+    for (p, a) in params.iter().zip(args.iter()) {
+        let is_param = matches!(a.view(), ArgView::Fvar { fvar_id } if fvar_id == p.fvar_id());
+        if !is_param && !matches!(a.view(), ArgView::Erased) {
+            return None;
+        }
+    }
+    Some(fun_idx)
+}
+
+/// `evalCode code`.
+fn eval_code(ctx: &mut Ctx<'_>, st: &mut St, code: &Code) -> R {
+    match code.view() {
+        CodeView::Let { decl, k } => {
+            if let LetValueView::Const {
+                decl_name, args, ..
+            } = decl.value().view()
+            {
+                let args: Vec<Arg> = args.iter().cloned().collect();
+                eval_app(ctx, st, decl_name, &args)?;
+            }
+            eval_code(ctx, st, k)
+        }
+        CodeView::Fun { decl, k, .. } => {
+            if let Some(idx) = is_equivalent_fun_decl(ctx, decl) {
+                let key = FKey(decl.fvar_id().clone());
+                let saved = ctx.assignment.insert(key.clone(), AbsValue::Val(idx));
+                let r = eval_code(ctx, st, k);
+                match saved {
+                    Some(v) => ctx.assignment.insert(key, v),
+                    None => ctx.assignment.remove(&key),
+                };
+                r
+            } else {
+                eval_code(ctx, st, decl.value())?;
+                eval_code(ctx, st, k)
+            }
+        }
+        CodeView::Jp { decl, k } => {
+            eval_code(ctx, st, decl.value())?;
+            eval_code(ctx, st, k)
+        }
+        CodeView::Cases { cases } => {
+            for alt in cases.alts().iter() {
+                eval_code(ctx, st, alt_code(alt))?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `evalApp declName args`.
+fn eval_app(ctx: &mut Ctx<'_>, st: &mut St, name: &Name, args: &[Arg]) -> R {
+    let main = ctx.main;
+    if name == decl_name(main) {
+        for i in 0..params_len(main) {
+            if i < args.len() {
+                let val = eval_arg(ctx, &args[i]);
+                if !(val == AbsValue::Val(i) || val == AbsValue::Erased) {
+                    st.fixed[i] = false;
+                }
+            } else {
+                st.fixed[i] = false;
+            }
+        }
+        if !st.fixed.contains(&true) {
+            return Err(Stop);
+        }
+    }
+    let decls = ctx.decls;
+    for decl in decls {
+        if name == decl_name(decl) {
+            let values: Vec<AbsValue> = (0..params_len(decl))
+                .map(|i| {
+                    if i < args.len() {
+                        eval_arg(ctx, &args[i])
+                    } else {
+                        AbsValue::Top
+                    }
+                })
+                .collect();
+            let key = (name_key(name), values.clone());
+            if !st.visited.contains(&key) {
+                st.visited.insert(key);
+                if let DeclValueView::Code { code } = decl.value().view() {
+                    let assignment = mk_assignment(decl, &values);
+                    let saved = std::mem::replace(&mut ctx.assignment, assignment);
+                    let r = eval_code(ctx, st, code);
+                    ctx.assignment = saved;
+                    r?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `mkFixedParamsMap decls`: for each declaration, which of its parameters are fixed.
+pub fn mk_fixed_params_map(decls: &[Decl]) -> Vec<(Name, Vec<bool>)> {
+    let mut result = Vec::new();
+    for decl in decls {
+        let n = params_len(decl);
+        let values: Vec<AbsValue> = (0..n).map(AbsValue::Val).collect();
+        let fixed = vec![true; n];
+        match decl.value().view() {
+            DeclValueView::Code { code } => {
+                let mut ctx = Ctx {
+                    decls,
+                    main: decl,
+                    assignment: mk_assignment(decl, &values),
+                };
+                let mut st = St {
+                    visited: HashSet::new(),
+                    fixed,
+                };
+                let _ = eval_code(&mut ctx, &mut st, code);
+                result.push((decl_name(decl).clone(), st.fixed));
+            }
+            DeclValueView::Extern { .. } => result.push((decl_name(decl).clone(), fixed)),
+        }
+    }
+    result
+}
+
+/// Port entries of `Lean.Compiler.LCNF.FixedParams`.
+pub mod entries {
+    use super::*;
+    use lean_containers::tree_map::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+    /// `mkFixedParamsMap`: a `NameMap (Array Bool)`.
+    pub fn mk_fixed_params_map(decls: LArray<Decl>) -> Obj {
+        let ds: Vec<Decl> = decls.iter().cloned().collect();
+        let mut map = TreeMap::<Name, LArray<lean_types::Boxed<bool>>>::empty();
+        for (n, fixed) in super::mk_fixed_params_map(&ds) {
+            map = map.insert(
+                lean_containers::name::quick_cmp,
+                n,
+                LArray::from_vec(fixed.into_iter().map(lean_types::Boxed::new).collect()),
+            );
+        }
+        map.into_obj()
+    }
+}

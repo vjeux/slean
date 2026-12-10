@@ -19,6 +19,7 @@ pub mod lcnf {
     pub mod elim_dead;
     pub mod elim_dead_branches;
     pub mod extract_closed;
+    pub mod fixed_params;
     pub mod float_let_in;
     pub mod fvar_util;
     pub mod infer_type;
@@ -40,10 +41,12 @@ pub mod lcnf {
     pub mod specialize;
     pub mod split_scc;
     pub mod struct_proj_cases;
+    pub mod to_expr;
     pub mod to_lcnf;
     pub mod to_mono;
     pub mod toposort;
     pub mod types;
+    pub mod visibility;
 }
 
 #[path = "gen/exports.rs"]
