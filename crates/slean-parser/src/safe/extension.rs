@@ -1130,10 +1130,19 @@ pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
     Ok(())
 }
 
+mod alias_imports {
+    lean_obj::import! {
+        /// `Lean.initializing`.
+        pub fn lean_initializing() -> bool = "l_Lean_initializing";
+    }
+}
+
 /// `registerAliasCore mapRef aliasName value`: only while initializing, once per name.
 pub fn register_alias_core(map_ref: &Obj, alias_name: Name, value: Obj) -> IoResult<()> {
     use lean_containers::TreeMapExt;
-    if !lean_calls::init::system::io::initializing() {
+    // `Lean.initializing` (Lean/ImportingFlag.lean): `IO.initializing <||> importingRef.get`, true
+    // while builtin initializers run and while imported modules' `initialize`s run (spec 024 FR11)
+    if !alias_imports::lean_initializing() {
         return Err(user_error(
             "aliases can only be registered during initialization".to_string(),
         ));

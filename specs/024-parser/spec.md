@@ -28,6 +28,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 - **FR8 — Every global initialized.** A ported module's initializers MUST set every global Lean's initializers of that module set, auto parameters' syntax included (`meta_initialize_*`). A global left unset is read as null by compiled code or the interpreter, and slean crashes.
 - **FR9 — Check mode agrees.** In check mode (spec 004 FR2), every ported parser function's results MUST compare with Lean's by value, with no mismatch. That includes the parsers they build: closures are compared by arity and fixed arguments, so a port builds the closures Lean's compiled code builds, with the same fixed arguments.
 - **FR10 — Lean's formats and parentheses.** The ported formatter and parenthesizer (`slean-pp`: `Lean.PrettyPrinter.Formatter`, `Lean.PrettyPrinter.Parenthesizer`) MUST produce Lean's `Format` and Lean's parenthesized `Syntax` for every syntax tree (tokens, whitespace, comments, tags, groups, nesting; precedences and categories), and leave Lean's state, with backtracking restoring the state as `FormatterM.orElse`/`ParenthesizerM.orElse` do. Their functions that trace (`checkKind`, `symbolNoAntiquot`, `categoryFormatterCore`, `maybeParenthesize`, `format`, `parenthesize`), `parseToken` and the category parenthesizers stay compiled until traces are ported.
+- **FR11 — Registries while importing.** The parser's global registries (`Parser.registerAliasCore` and the alias tables) MUST accept registrations exactly when Lean's `Lean.initializing` holds: `IO.initializing`, or the importing flag, which is set while imported modules' `initialize` declarations run (Mathlib registers parser aliases from `initialize`). Outside both, they MUST refuse with Lean's message.
 
 ## Verification plan
 
@@ -43,6 +44,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | FR8 | `oracle slean-tests` (tests/lean/parser/input_context_auto_param.lean); `oracle lean-tests` | integration |
 | FR9 | `oracle lean-tests --landing-gate --gate-check Lean.Parser.Types,Lean.Parser.Basic`: the safe port builds the closures compiled Lean builds (import!'s `pap` over the same functions and lambdas, with the same fixed arguments) | integration |
 | FR10 | `oracle lean-tests --landing-gate --gate-check Lean.PrettyPrinter.Formatter` and `--gate-check Lean.PrettyPrinter.Parenthesizer` (check mode compares each call's result and state with Lean's); `oracle lean-tests`; `oracle lean-tests-smoke --rust all` | integration |
+| FR11 | `oracle slean-tests` (tests/lean/parser/alias_registration_importing.lean: a registration under `withImporting` succeeds, one outside initialization and importing is refused with Lean's message) | integration |
 
 ## Decision log
 
