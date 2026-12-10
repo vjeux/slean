@@ -29,6 +29,7 @@ pub mod proc;
 pub mod rb_array;
 pub mod reservoir;
 pub mod store;
+pub mod store_insts;
 pub mod string;
 pub mod url;
 pub mod version;
