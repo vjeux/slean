@@ -196,3 +196,5 @@ Lean.Meta.Grind.Arith.Linear.LinearM.getRing = arith::linear::linear_m::linear_m
 Lean.Meta.Grind.getNormTheorems = simp_util::get_norm_theorems
 Lean.Meta.Grind.getLocalTheoremAnchors = split_anchor::entry_get_local_theorem_anchors
 Lean.Meta.Grind.getNumDigitsForLocalTheoremAnchors = split_anchor::entry_get_num_digits_for_local_theorem_anchors
+Lean.Meta.Grind.AC.DiseqCnstr.setUnsat = ac::proof::entry_diseq_cnstr_set_unsat
+Lean.Meta.Grind.AC.propagateEq = ac::proof::entry_propagate_eq
