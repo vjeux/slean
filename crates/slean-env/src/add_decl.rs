@@ -170,3 +170,397 @@ pub fn warn_if_uses_sorry(
     }
     crate::exports::lean_adddecl::originals::warn_if_uses_sorry(m, decl)
 }
+
+// ----- `addDecl` and its `addDeclCore` (Lean source: src/Lean/AddDecl.lean) -----
+
+use lean_types::lean::declaration::ConstantVal;
+use lean_types::lean::exception::Exception as CoreException;
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+type List<T> = lean_types::List<T>;
+
+lean_obj::import! {
+    /// `ofExceptKernelException` specialized to `CoreM` (compiled with `addDeclCore`): the
+    /// kernel exception thrown with its message, or the value.
+    fn ad_of_except_kex(m: &mut CoreM<'_>, x: Obj) -> core::result::Result<Obj, CoreException> =
+        "l_Lean_ofExceptKernelException___at___00__private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom_spec__0___redArg"(x, m..2);
+    /// `throwKernelException` specialized to `CoreM`.
+    fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreException> =
+        "l_Lean_throwKernelException___at___00Lean_ofExceptKernelException___at___00__private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom_spec__0_spec__0___redArg"(ex, m..2);
+}
+
+fn ad_name(parts: &[&str]) -> Name {
+    use lean_types::init::prelude::NameApi;
+    parts.iter().fold(Name::anonymous(), |n, p| {
+        Name::str(n, lean_obj::LString::new(p))
+    })
+}
+static N_ADD_DECL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["addDecl"]));
+static N_KERNEL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["Kernel"]));
+static N_PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["profiler"]));
+static N_TRACE_PROFILER: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| ad_name(&["trace", "profiler"]));
+static N_PRIVATE_IN_PUBLIC: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| ad_name(&["backward", "privateInPublic"]));
+static N_SORRY_AX: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["sorryAx"]));
+static N_BOOL_TRUE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| ad_name(&["Bool", "true"]));
+/// `decl_name%` of `addDeclCore`: `_private.Lean.AddDecl.0.Lean.addDeclCore`.
+static N_ADD_DECL_CORE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::NameApi;
+    let p = Name::num(ad_name(&["_private", "Lean", "AddDecl"]), Nat::small(0));
+    Name::str(
+        Name::str(p, lean_obj::LString::new("Lean")),
+        lean_obj::LString::new("addDeclCore"),
+    )
+});
+
+fn ad_options(m: &CoreM<'_>) -> Options {
+    crate::core_m_ops::checked_options(m.ctx())
+}
+fn ad_get_env(m: &CoreM<'_>) -> LeanEnvironment {
+    use lean_types::lean::core_m::StateApi;
+    m.with_state(|s| s.env().clone())
+}
+/// `setEnv env` in `CoreM`: the environment replaced, the cache reset.
+fn ad_set_env(m: &mut CoreM<'_>, env: LeanEnvironment) {
+    crate::core_m_ops::core_modify_env(m, |_| env);
+}
+/// `isTracingEnabledFor cls` or `trace.profiler` on: `withTraceNode cls` records a node.
+fn ad_traced(m: &CoreM<'_>, opts: &Options, cls: &Name) -> bool {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let inherited = m.ctx().to_cold().inherited_trace_options().clone();
+    slean_data::util::trace::check_trace_option(&inherited, opts, cls.clone())
+        || slean_data::data::options::get_bool(opts, N_TRACE_PROFILER.get(), false)
+}
+fn ad_cancel_tk(m: &CoreM<'_>) -> LOption<CancelToken> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    m.ctx().to_cold().cancel_tk_q().clone()
+}
+
+/// `addDecl decl forceExpose`: `addDeclCore`, then each top-level name's environment linter
+/// options snapshot.
+pub fn add_decl(
+    m: &mut CoreM<'_>,
+    decl: Declaration,
+    force_expose: bool,
+) -> Result<Obj, CoreException> {
+    add_decl_core(m, decl.clone(), force_expose)?;
+    for n in lean_calls::lean::declaration::get_top_level_names(decl).iter() {
+        snapshot_env_linter_options(m, n.clone())?;
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `addDeclCore decl forceExpose`: the declaration added asynchronously when it is a theorem, a
+/// definition, an opaque or an axiom (its preliminary constant committed at once, the kernel check
+/// in a task under `Elab.async`), otherwise synchronously. With `addDecl` or `Kernel` traces, or
+/// the profiler, on, the original (which records them).
+pub fn add_decl_core(
+    m: &mut CoreM<'_>,
+    decl: Declaration,
+    force_expose: bool,
+) -> Result<Obj, CoreException> {
+    use lean_types::lean::declaration::{
+        AxiomVal, AxiomValApi, ConstantInfo, ConstantInfoApi, DeclarationView, DefinitionSafety,
+        DefinitionValApi, OpaqueValApi, TheoremValApi,
+    };
+    use lean_types::lean::environment::{
+        AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
+    };
+    let opts = ad_options(m);
+    if ad_traced(m, &opts, N_ADD_DECL.get())
+        || ad_traced(m, &opts, N_KERNEL.get())
+        || slean_data::data::options::get_bool(&opts, N_PROFILER.get(), false)
+    {
+        return crate::exports::lean_adddecl::originals::add_decl_core(m, decl, force_expose);
+    }
+    let names = lean_calls::lean::declaration::get_names(decl.clone());
+    crate::core_m_ops::core_modify_env(m, |env| {
+        names.iter().fold(env, |e, n| {
+            crate::auto_decl::register_name_prefixes(e, n.clone())
+        })
+    });
+    let env = ad_get_env(m);
+    let is_module = crate::environment::header(&env).is_module();
+    let exporting = env.is_exporting();
+    let axiom = |v: &ConstantVal, is_unsafe: bool| {
+        LOption::some(ConstantInfo::axiom_info(AxiomVal::mk(v.clone(), is_unsafe)))
+    };
+    let defn_case = |d: &lean_types::lean::declaration::DefinitionVal| {
+        let ex = if !force_expose && is_module && !exporting {
+            axiom(d.to_constant_val(), d.safety() != DefinitionSafety::Safe)
+        } else {
+            LOption::none()
+        };
+        (
+            d.to_constant_val().name().clone(),
+            ConstantInfo::defn_info(d.clone()),
+            ConstantKind::Defn,
+            ex,
+        )
+    };
+    let (name, info, kind, mut exported) = match decl.view() {
+        DeclarationView::ThmDecl { val } => {
+            let ex = if !force_expose && is_module {
+                axiom(val.to_constant_val(), false)
+            } else {
+                LOption::none()
+            };
+            (
+                val.to_constant_val().name().clone(),
+                ConstantInfo::thm_info(val.clone()),
+                ConstantKind::Thm,
+                ex,
+            )
+        }
+        DeclarationView::DefnDecl { val } => defn_case(val),
+        DeclarationView::MutualDefnDecl { defns } if defns.len() == 1 => {
+            defn_case(defns.iter().next().expect("one definition"))
+        }
+        DeclarationView::OpaqueDecl { val } => {
+            let ex = if !force_expose && is_module && !exporting {
+                axiom(val.to_constant_val(), val.is_unsafe())
+            } else {
+                LOption::none()
+            };
+            (
+                val.to_constant_val().name().clone(),
+                ConstantInfo::opaque_info(val.clone()),
+                ConstantKind::Opaque,
+                ex,
+            )
+        }
+        DeclarationView::AxiomDecl { val } => (
+            val.to_constant_val().name().clone(),
+            ConstantInfo::axiom_info(val.clone()),
+            ConstantKind::Axiom,
+            LOption::none(),
+        ),
+        _ => return add_decl_core_do_add(m, decl),
+    };
+    // Checked early, so that no extension panics before the kernel's own check.
+    if crate::environment::contains_on_branch(&env, &name) {
+        let ex = lean_types::lean::environment::Exception::already_declared(
+            crate::environment::to_kernel_env(env),
+            name,
+        );
+        return ad_throw_kex(m, ex.into_obj());
+    }
+    let all_private = lean_calls::lean::declaration::get_top_level_names(decl.clone())
+        .iter()
+        .all(lean_calls::lean::private_name::is_private_name);
+    if all_private {
+        exported = if slean_data::data::options::get_bool(&opts, N_PRIVATE_IN_PUBLIC.get(), false) {
+            LOption::some(info.clone())
+        } else {
+            LOption::none()
+        };
+    } else if exported.get().is_some() {
+        // the original kind, unless `recordOriginalConstKind` kept it already
+        let ext = lean_calls::lean::original_const_kind::PRIVATE_CONST_KINDS_EXT.get();
+        let mext =
+            lean_types::lean::env_extension::MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj());
+        let found = crate::env_extension::map_find(
+            lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+            mext,
+            ad_get_env(m),
+            name.clone(),
+            &lean_types::lean::environment::AsyncMode::local(),
+            lean_types::lean::environment::OLeanLevel::Exported,
+        );
+        if found.get().is_none() {
+            let mext = mext.clone();
+            let (n, k) = (name.clone(), kind);
+            crate::core_m_ops::core_modify_env(m, |env| {
+                crate::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize), false)
+            });
+        }
+    } else {
+        exported = LOption::some(info.clone());
+    }
+    let env = ad_get_env(m);
+    let exported_kind = match exported.get() {
+        Some(e) => LOption::some(lean_types::Boxed::new(
+            crate::environment::constant_kind_of(e),
+        )),
+        None => LOption::none(),
+    };
+    let res = match crate::environment::add_const_async(
+        env.clone(),
+        name,
+        kind,
+        exported_kind,
+        false,
+        true,
+    ) {
+        Ok(r) => r,
+        Err(e) => return Err(crate::core_m_ops::io_error_to_exception(m, e)),
+    };
+    // the preliminary constant, reported at once
+    let commit_exported = LOption::some(match exported.get() {
+        Some(e) => e.clone(),
+        None => info.clone(),
+    });
+    if let Err(e) = crate::environment::commit_const(
+        res.clone(),
+        res.async_env().clone(),
+        LOption::some(info),
+        commit_exported,
+    ) {
+        return Err(crate::core_m_ops::io_error_to_exception(m, e));
+    }
+    ad_set_env(m, res.main_env().clone());
+    if crate::core_m_ops::elab_async(&opts) {
+        use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
+        let tk = lean_calls::init::system::cancel_token::new();
+        let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+            vec![decl.into_obj(), res.clone().into_obj()],
+            1,
+            |m, caps, _args| {
+                let decl = Declaration::cast_ref(&caps[0]).clone();
+                let res =
+                    lean_types::lean::environment::AddConstAsyncResult::cast_ref(&caps[1]).clone();
+                add_decl_core_do_add_and_commit(m, decl, res).map_err(Value::into_obj)
+            },
+        );
+        let desc =
+            lean_calls::init::data::to_string::name::to_string(N_ADD_DECL_CORE.get().clone(), true);
+        let check_act = crate::core_m_ops::wrap_async_as_snapshot(
+            m,
+            act.into_obj(),
+            LOption::some(tk.clone()),
+            desc,
+        )?;
+        let t = lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
+            check_act,
+            lean_types::Task::from_obj(env.checked().clone().into_obj()),
+            Nat::small(0),
+            false,
+        );
+        let task = SnapshotTask::mk(
+            LOption::none(),
+            lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),
+            LOption::some(tk),
+            lean_types::Task::from_obj(t.into_obj()),
+        );
+        crate::core_m_ops::log_snapshot_task(m, task)
+    } else {
+        let main = res.main_env().clone();
+        lean_obj::except::try_finally(
+            m,
+            |m| add_decl_core_do_add_and_commit(m, decl, res),
+            |m| {
+                ad_set_env(m, main);
+                Ok(())
+            },
+        )
+    }
+}
+
+/// `addDeclCore`'s `doAddAndCommit`: `doAdd` on the asynchronous branch, then (whatever it did)
+/// `commitCheckEnv` of the environment it left.
+fn add_decl_core_do_add_and_commit(
+    m: &mut CoreM<'_>,
+    decl: Declaration,
+    res: lean_types::lean::environment::AddConstAsyncResult,
+) -> Result<Obj, CoreException> {
+    use lean_types::lean::environment::AddConstAsyncResultApi;
+    ad_set_env(m, res.async_env().clone());
+    lean_obj::except::try_finally(
+        m,
+        |m| add_decl_core_do_add(m, decl),
+        |m| {
+            let env = ad_get_env(m);
+            crate::environment::commit_check_env(res, env)
+                .map_err(|e| crate::core_m_ops::io_error_to_exception(m, e))
+        },
+    )
+}
+
+/// `addDeclCore.doAdd`: `warnIfUsesSorry`, then the kernel's check; when it fails, the declaration
+/// is added as an axiom (`addAsAxiom`) to avoid follow-up errors and the error rethrown. With the
+/// profiler or a `Kernel` trace on, the original (which records them).
+pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
+    let opts = ad_options(m);
+    if ad_traced(m, &opts, N_KERNEL.get())
+        || slean_data::data::options::get_bool(&opts, N_PROFILER.get(), false)
+    {
+        return crate::exports::lean_adddecl::originals::add_decl_core_do_add(m, decl);
+    }
+    warn_if_uses_sorry(m, decl.clone())?;
+    let d = decl.clone();
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            let env = ad_get_env(m);
+            let opts = ad_options(m);
+            let r = add_decl_aux(env, &opts, &d, &ad_cancel_tk(m));
+            let env = ad_of_except_kex(m, r.into_obj())?;
+            ad_set_env(m, LeanEnvironment::from_obj(env));
+            Ok(Obj::boxed(0))
+        },
+        |m, ex| {
+            add_decl_core_add_as_axiom(m, decl)?;
+            Err(ex)
+        },
+    )
+}
+
+/// `addDeclCore.addAsAxiom`: a definition or theorem as an axiom of its type, else each of the
+/// declaration's names as an axiom of type `sorryAx Prop true`, the first the kernel accepts.
+pub fn add_decl_core_add_as_axiom(
+    m: &mut CoreM<'_>,
+    decl: Declaration,
+) -> Result<Obj, CoreException> {
+    use lean_types::lean::declaration::{
+        AxiomVal, AxiomValApi, ConstantValApi, DeclarationApi, DeclarationView, DefinitionValApi,
+        TheoremValApi,
+    };
+    let try_add = |m: &mut CoreM<'_>, fallback: Declaration| -> Result<bool, CoreException> {
+        lean_obj::except::try_catch(
+            m,
+            |m| {
+                let env = ad_get_env(m);
+                let opts = ad_options(m);
+                let r = add_decl_aux(env, &opts, &fallback, &ad_cancel_tk(m));
+                let env = ad_of_except_kex(m, r.into_obj())?;
+                ad_set_env(m, LeanEnvironment::from_obj(env));
+                Ok(true)
+            },
+            |_, _| Ok(false),
+        )
+    };
+    let sig = match decl.view() {
+        DeclarationView::DefnDecl { val } => Some(val.to_constant_val().clone()),
+        DeclarationView::ThmDecl { val } => Some(val.to_constant_val().clone()),
+        _ => None,
+    };
+    if let Some(v) = sig {
+        let cv = ConstantVal::mk(
+            v.name().clone(),
+            v.level_params().clone(),
+            v.r#type().clone(),
+        );
+        if try_add(m, Declaration::axiom_decl(AxiomVal::mk(cv, false)))? {
+            return Ok(Obj::boxed(0));
+        }
+    }
+    use slean_data::vocab::expr::{mk_app2, mk_const, mk_sort};
+    use slean_data::vocab::level::of_nat;
+    for n in lean_calls::lean::declaration::get_names(decl).iter() {
+        let ty = mk_app2(
+            mk_const(
+                N_SORRY_AX.get().clone(),
+                List::cons(of_nat(&Nat::small(1)), List::nil()),
+            ),
+            mk_sort(of_nat(&Nat::small(0))),
+            mk_const(N_BOOL_TRUE.get().clone(), List::nil()),
+        );
+        let cv = ConstantVal::mk(n.clone(), List::nil(), ty);
+        if try_add(m, Declaration::axiom_decl(AxiomVal::mk(cv, false)))? {
+            return Ok(Obj::boxed(0));
+        }
+    }
+    Ok(Obj::boxed(0))
+}

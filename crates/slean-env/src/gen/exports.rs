@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4901d7e859cb2cc4
+//! ports.txt fingerprint: 42241d2a758aa177
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -19,8 +19,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sorry, runtime_initialize_Lean_Util_CollectAxioms, runtime_initialize_Lean_OriginalConstKind, runtime_initialize_Lean_AutoDecl, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Compiler_MetaAttr, runtime_initialize_Lean_Util_RecDepth] meta [];
     forward [
-        l_Lean_addDecl(O, u8, O, O) -> O; // Lean.addDecl def (TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_addDecl___boxed(O, O, O, O, O) -> O; // Lean.addDecl (boxed)
     ];
     aliases [];
     globals [l_Lean_warn_sorry];
@@ -51,6 +49,22 @@ lean_obj::export! {
     port "Lean.snapshotEnvLinterOptions" = crate::add_decl::snapshot_env_linter_options {
         fn l_Lean_snapshotEnvLinterOptions(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_snapshotEnvLinterOptions___boxed;
+    }
+    port "Lean.addDecl" = crate::add_decl::add_decl {
+        fn l_Lean_addDecl(x0: lean_types::lean::declaration::Declaration, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_addDecl___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.addDeclCore" = crate::add_decl::add_decl_core {
+        fn l___private_Lean_AddDecl_0__Lean_addDeclCore(x0: lean_types::lean::declaration::Declaration, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_AddDecl_0__Lean_addDeclCore___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.addDeclCore.doAdd" = crate::add_decl::add_decl_core_do_add {
+        fn l___private_Lean_AddDecl_0__Lean_addDeclCore_doAdd(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_AddDecl_0__Lean_addDeclCore_doAdd___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.addDeclCore.addAsAxiom" = crate::add_decl::add_decl_core_add_as_axiom {
+        fn l___private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom___boxed;
     }
     port "Lean.warnIfUsesSorry" = crate::add_decl::warn_if_uses_sorry {
         fn l_Lean_warnIfUsesSorry(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
@@ -525,14 +539,6 @@ lean_obj::export! {
         l_Lean_Core_withOptionsUnrestricted___boxed(O, O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted (boxed)
         l_Lean_Core_withOptionsUnrestricted___redArg(O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_withOptionsUnrestricted___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg (boxed)
-        l_Lean_Core_wrapAsync(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsync def (Erased, Erased, Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_wrapAsyncAsSnapshot(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot def (Erased, Object, TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_wrapAsyncAsSnapshot___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot (boxed)
-        l_Lean_Core_wrapAsyncAsSnapshot___redArg(O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot._redArg def (Object, TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_wrapAsyncAsSnapshot___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot._redArg (boxed)
-        l_Lean_Core_wrapAsync___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.wrapAsync (boxed)
-        l_Lean_Core_wrapAsync___redArg(O, O, O, O) -> O; // Lean.Core.wrapAsync._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_wrapAsync___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.wrapAsync._redArg (boxed)
         l_Lean_DeclNameGenerator_next(O) -> O; // Lean.DeclNameGenerator.next def (Object) : Object
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
         l_Lean_ImportM_runCoreM(O, O, O) -> O; // Lean.ImportM.runCoreM def (Erased, Object, @& Object, Void) : Object
@@ -565,8 +571,6 @@ lean_obj::export! {
         l_Lean_catchInternalIds(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalIds___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds (boxed)
         l_Lean_catchInternalIds___redArg(O, O, O, O) -> O; // Lean.catchInternalIds._redArg def (Object, TObject, TObject, TObject) : TObject
-        l_Lean_compileDecls(O, u8, O, O) -> O; // Lean.compileDecls def (Object, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_compileDecls___boxed(O, O, O, O, O) -> O; // Lean.compileDecls (boxed)
         l_Lean_getOptionFlags(O, O, O) -> O; // Lean.getOptionFlags def (Erased, Object, TObject) : TObject
         l_Lean_getOptionFlags___redArg(O, O) -> O; // Lean.getOptionFlags._redArg def (Object, TObject) : TObject
         l_Lean_getRecordedOption(O, O, O, O, O) -> O; // Lean.getRecordedOption def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
@@ -591,10 +595,6 @@ lean_obj::export! {
         l_Lean_mapCoreM___redArg(O, O, O, O) -> O; // Lean.mapCoreM._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_mkAuxDeclName(O, O, O, O, O) -> O; // Lean.mkAuxDeclName def (Erased, Object, Object, Object, TObject) : TObject
         l_Lean_mkAuxDeclName___redArg(O, O, O, O) -> O; // Lean.mkAuxDeclName._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_traceBlock(O, O, O, O, O) -> O; // Lean.traceBlock def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_traceBlock___boxed(O, O, O, O, O, O) -> O; // Lean.traceBlock (boxed)
-        l_Lean_traceBlock___redArg(O, O, O, O) -> O; // Lean.traceBlock._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_traceBlock___redArg___boxed(O, O, O, O, O) -> O; // Lean.traceBlock._redArg (boxed)
         l_Lean_withAtLeastMaxRecDepth(O, O, O, O, O) -> O; // Lean.withAtLeastMaxRecDepth def (Erased, Erased, TObject, TObject, TObject) : TObject
         l_Lean_withAtLeastMaxRecDepth___redArg(O, O, O) -> O; // Lean.withAtLeastMaxRecDepth._redArg def (TObject, TObject, TObject) : TObject
         l_Lean_withDeclNameForAuxNaming(O, O, O, O, O, O, O) -> O; // Lean.withDeclNameForAuxNaming def (Erased, Erased, Object, TObject, Object, TObject, TObject) : TObject
@@ -704,6 +704,61 @@ lean_obj::export! {
         fn l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___boxed;
         red_arg l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___redArg___boxed;
+    }
+    port "Lean.traceBlock" = crate::core_m_ops::trace_block {
+        fn l_Lean_traceBlock(x0: _ O, x1: lean_obj::LString, x2: lean_types::Task<lean_obj::Obj>, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_traceBlock___boxed;
+        red_arg l_Lean_traceBlock___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_traceBlock___redArg___boxed;
+    }
+    port "Lean.Core.wrapAsync._redArg._lam_0" = crate::core_m_ops::wa_lam_0 {
+        fn l_Lean_Core_wrapAsync___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot owned, x4: slot owned cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsync___redArg___lam__0___boxed;
+    }
+    port "Lean.Core.wrapAsync._redArg._lam_1" = crate::core_m_ops::wa_lam_1 {
+        fn l_Lean_Core_wrapAsync___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: u8, x16: u8, x17: u8, x18: lean_obj::Obj, x19: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_wrapAsync___redArg___lam__1___boxed;
+    }
+    port "Lean.Core.wrapAsync" = crate::core_m_ops::wrap_async {
+        fn l_Lean_Core_wrapAsync(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsync___boxed;
+        red_arg l_Lean_Core_wrapAsync___redArg(x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Core_wrapAsync___redArg___boxed;
+    }
+    port "Lean.Core.wrapAsyncAsSnapshot._redArg._lam_0" = crate::core_m_ops::wans_lam_0 {
+        fn l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__0___boxed;
+    }
+    port "Lean.Core.wrapAsyncAsSnapshot._redArg._lam_2" = crate::core_m_ops::wans_lam_2 {
+        fn l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__2___boxed;
+    }
+    port "Lean.Core.wrapAsyncAsSnapshot._redArg._lam_3" = crate::core_m_ops::wans_lam_3 {
+        fn l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_wrapAsyncAsSnapshot___redArg___lam__3___boxed;
+    }
+    port "Lean.Core.wrapAsyncAsSnapshot" = crate::core_m_ops::wrap_async_as_snapshot {
+        fn l_Lean_Core_wrapAsyncAsSnapshot(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x3: lean_obj::LString, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsyncAsSnapshot___boxed;
+        red_arg l_Lean_Core_wrapAsyncAsSnapshot___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Core_wrapAsyncAsSnapshot___redArg___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.compileDecls.doCompile._lam_0" = crate::core_m_ops::do_compile_lam_0 {
+        fn l___private_Lean_CoreM_0__Lean_compileDecls_doCompile___lam__0(x0: lean_obj::Obj, x1: u8, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_compileDecls_doCompile___lam__0___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.compileDecls.doCompile" = crate::core_m_ops::do_compile {
+        fn l___private_Lean_CoreM_0__Lean_compileDecls_doCompile(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_compileDecls_doCompile___boxed;
+    }
+    port "Lean.compileDecls._lam_0" = crate::core_m_ops::cd_lam_0 {
+        fn l_Lean_compileDecls___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecls___lam__0___boxed;
+    }
+    port "Lean.compileDecls._lam_1" = crate::core_m_ops::cd_lam_1 {
+        fn l_Lean_compileDecls___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: &lean_obj::Obj, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecls___lam__1___boxed;
+    }
+    port "Lean.compileDecls" = crate::core_m_ops::compile_decls {
+        fn l_Lean_compileDecls(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_compileDecls___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;
@@ -1007,12 +1062,6 @@ lean_obj::export! {
         l_Lean_EnvExtension_WriteLog_missing_elim___redArg(O, O) -> O; // Lean.EnvExtension.WriteLog.missing.elim._redArg def (TObject, TObject) : TObject
         l_Lean_EnvExtension_WriteLog_unlogged_elim(O, O, O, O) -> O; // Lean.EnvExtension.WriteLog.unlogged.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_EnvExtension_WriteLog_unlogged_elim___redArg(O, O) -> O; // Lean.EnvExtension.WriteLog.unlogged.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitCheckEnv def (Object, Object, Void) : Object
-        l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed(O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitCheckEnv (boxed)
-        l_Lean_Environment_AddConstAsyncResult_commitConst(O, O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitConst def (Object, Object, TObject, TObject, Void) : Object
-        l_Lean_Environment_AddConstAsyncResult_commitConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitConst (boxed)
-        l_Lean_Environment_AddConstAsyncResult_commitSignature(O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitSignature def (Object, Object, Void) : Object
-        l_Lean_Environment_AddConstAsyncResult_commitSignature___boxed(O, O, O) -> O; // Lean.Environment.AddConstAsyncResult.commitSignature (boxed)
         l_Lean_Environment_Visibility_ctorElim(O, O, u8, O, O) -> O; // Lean.Environment.Visibility.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_Environment_Visibility_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Environment.Visibility.ctorElim (boxed)
         l_Lean_Environment_Visibility_ctorElim___redArg(O) -> O; // Lean.Environment.Visibility.ctorElim._redArg def (@& TObject) : TObject
@@ -1025,8 +1074,6 @@ lean_obj::export! {
         l_Lean_Environment_Visibility_public_elim___boxed(O, O, O, O) -> O; // Lean.Environment.Visibility.public.elim (boxed)
         l_Lean_Environment_Visibility_public_elim___redArg(O) -> O; // Lean.Environment.Visibility.public.elim._redArg def (@& TObject) : TObject
         l_Lean_Environment_Visibility_public_elim___redArg___boxed(O) -> O; // Lean.Environment.Visibility.public.elim._redArg (boxed)
-        l_Lean_Environment_addConstAsync(O, O, u8, O, u8, u8) -> O; // Lean.Environment.addConstAsync def (Object, TObject, UInt8, TObject, UInt8, UInt8, Void) : Object
-        l_Lean_Environment_addConstAsync___boxed(O, O, O, O, O, O, O) -> O; // Lean.Environment.addConstAsync (boxed)
         l_Lean_Environment_allImportedModuleNames(O) -> O; // Lean.Environment.allImportedModuleNames def (@& Object) : Object
         l_Lean_Environment_allImportedModuleNames___boxed(O) -> O; // Lean.Environment.allImportedModuleNames (boxed)
         l_Lean_Environment_asyncPrefix_x3f(O) -> O; // Lean.Environment.asyncPrefix? def (Object) : TObject
@@ -1633,6 +1680,64 @@ lean_obj::export! {
     port "Lean.EnvExtension.setState._redArg._lam_0" = crate::environment::ees_lam_0 {
         fn l_Lean_EnvExtension_setState___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_EnvExtension_setState___redArg___lam__0___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_0" = crate::environment::aca_lam_0 {
+        fn l_Lean_Environment_addConstAsync___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__0___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_1" = crate::environment::aca_lam_1 {
+        fn l_Lean_Environment_addConstAsync___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__1___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_2" = crate::environment::aca_lam_2 {
+        fn l_Lean_Environment_addConstAsync___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__2___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_3" = crate::environment::aca_lam_3 {
+        fn l_Lean_Environment_addConstAsync___lam__3(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__3___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_4" = crate::environment::aca_lam_4 {
+        fn l_Lean_Environment_addConstAsync___lam__4(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__4___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_5" = crate::environment::aca_lam_5 {
+        fn l_Lean_Environment_addConstAsync___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Environment.addConstAsync._lam_6" = crate::environment::aca_lam_6 {
+        fn l_Lean_Environment_addConstAsync___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Environment.addConstAsync._lam_7" = crate::environment::aca_lam_7 {
+        fn l_Lean_Environment_addConstAsync___lam__7(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__7___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_8" = crate::environment::aca_lam_8 {
+        fn l_Lean_Environment_addConstAsync___lam__8(x0: lean_obj::Obj, x1: u8, x2: u8, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__8___boxed;
+    }
+    port "Lean.Environment.addConstAsync" = crate::environment::add_const_async {
+        fn l_Lean_Environment_addConstAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::environment::ConstantKind, x3: lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>, x4: bool, x5: bool, x6: void) -> eio lean_types::lean::environment::AddConstAsyncResult;
+        boxed l_Lean_Environment_addConstAsync___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitSignature" = crate::environment::commit_signature {
+        fn l_Lean_Environment_AddConstAsyncResult_commitSignature(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::declaration::ConstantVal, x2: void) -> eio ();
+        boxed l_Lean_Environment_AddConstAsyncResult_commitSignature___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitConst" = crate::environment::commit_const {
+        fn l_Lean_Environment_AddConstAsyncResult_commitConst(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, x3: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, x4: void) -> eio ();
+        boxed l_Lean_Environment_AddConstAsyncResult_commitConst___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_0" = crate::environment::cce_lam_0 {
+        fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_1" = crate::environment::cce_lam_1 {
+        fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__1___boxed;
+    }
+    port "Lean.Environment.AddConstAsyncResult.commitCheckEnv" = crate::environment::commit_check_env {
+        fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: void) -> eio ();
+        boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;

@@ -476,7 +476,10 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     let pext = ext.ext().clone();
     drop(ext);
     let mode = pext.to_env_extension().async_mode().clone();
-    let g = Closure::from_fn(1, move |mut args| {
+    // `f` is a capture of the Lean closure (spec 003 FR13): an asynchronous extension's update
+    // may run on the thread finishing the kernel check.
+    let g = Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
+        let f = &caps[0];
         let s = Stack::from_obj(args.pop().expect("one argument"));
         let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
         let stack = match stack.view() {
@@ -486,7 +489,7 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
                 let changed = top.scope_changed() || tracks;
                 let (top, state): (State<Obj>, Obj) = take_field(top, 0);
                 let top = top
-                    .with_state(closure(&f).apply1(state))
+                    .with_state(closure(f).apply1(state))
                     .with_scope_changed(changed);
                 List::cons(top, rest)
             }
