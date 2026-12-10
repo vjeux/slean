@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f390dadad446f20e
+//! ports.txt fingerprint: 33168904e8f5b619
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -6137,73 +6137,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_elab_structure = "Lean.Elab.Structure";
-    initializers runtime_initialize_Lean_Elab_Structure, meta_initialize_Lean_Elab_Structure, initialize_Lean_Elab_Structure;
-    imports [
-        Lean_Meta_Structure: runtime_initialize_Lean_Meta_Structure, initialize_Lean_Meta_Structure;
-        Lean_Elab_MutualInductive: runtime_initialize_Lean_Elab_MutualInductive, initialize_Lean_Elab_MutualInductive;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Structure, runtime_initialize_Lean_Elab_MutualInductive, runtime_initialize_Init_Omega] meta [];
-    forward [
-        l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_autoParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.autoParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.ctorElim (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldDefault_ctorElim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_optParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.optParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldDefault_optParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldDefault.optParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_copiedField_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.copiedField.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_copiedField_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.copiedField.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.ctorElim (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldKind_ctorElim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_fromSubobject_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.fromSubobject.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_fromSubobject_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.fromSubobject.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_isFromSubobject(O) -> u8; // Lean.Elab.Command.Structure.StructFieldKind.isFromSubobject def (@& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_StructFieldKind_isFromSubobject___boxed(O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.isFromSubobject (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldKind_isInCtor(O) -> u8; // Lean.Elab.Command.Structure.StructFieldKind.isInCtor def (@& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_StructFieldKind_isInCtor___boxed(O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.isInCtor (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldKind_isParent(O) -> u8; // Lean.Elab.Command.Structure.StructFieldKind.isParent def (@& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_StructFieldKind_isParent___boxed(O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.isParent (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldKind_isSubobject(O) -> u8; // Lean.Elab.Command.Structure.StructFieldKind.isSubobject def (@& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_StructFieldKind_isSubobject___boxed(O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.isSubobject (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldKind_newField_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.newField.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_newField_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.newField.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_otherParent_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.otherParent.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_otherParent_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.otherParent.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_subobject_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.subobject.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldKind_subobject_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldKind.subobject.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_autoParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_autoParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim (boxed)
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_ctorElim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_optParam_elim(O, O, O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructFieldViewDefault_optParam_elim___redArg(O, O) -> O; // Lean.Elab.Command.Structure.StructFieldViewDefault.optParam.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Command_Structure_StructView_ctor(O) -> O; // Lean.Elab.Command.Structure.StructView.ctor def (@& Object) : Object
-        l_Lean_Elab_Command_Structure_StructView_ctor___boxed(O) -> O; // Lean.Elab.Command.Structure.StructView.ctor (boxed)
-        l_Lean_Elab_Command_Structure_checkValidFieldModifier(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.checkValidFieldModifier def (@& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_Structure_checkValidFieldModifier___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.checkValidFieldModifier (boxed)
-        l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind(O, O) -> u8; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind def (@& TObject, @& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind___boxed(O, O) -> O; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind (boxed)
-        l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind_decEq(O, O) -> u8; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind.decEq def (@& TObject, @& TObject) : UInt8
-        l_Lean_Elab_Command_Structure_instDecidableEqStructFieldKind_decEq___boxed(O, O) -> O; // Lean.Elab.Command.Structure.instDecidableEqStructFieldKind.decEq (boxed)
-        l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr(O, O) -> O; // Lean.Elab.Command.Structure.instReprStructFieldDefault.repr def (Object, @& TObject) : TObject
-        l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr___boxed(O, O) -> O; // Lean.Elab.Command.Structure.instReprStructFieldDefault.repr (boxed)
-        l_Lean_Elab_Command_Structure_structureSyntaxToView(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.structureSyntaxToView def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_Structure_structureSyntaxToView___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.Structure.structureSyntaxToView (boxed)
-    ];
-    aliases [l_Lean_Elab_Command_Structure_elabStructureCommand, l_Lean_Elab_Command_Structure_instInhabitedState_default, l_Lean_Elab_Command_Structure_instReprStructFieldDefault, l_Lean_Elab_Command_Structure_instReprStructFieldKind];
-    globals [l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo, l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default, l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind, l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind_default, l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo, l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default, l_Lean_Elab_Command_Structure_instInhabitedStructView, l_Lean_Elab_Command_Structure_instInhabitedStructView_default, l_Lean_Elab_Command_structureDiamondWarning, l_Lean_Elab_Command_structure_strictResolutionOrder];
-    scalar_globals [];
-    port "Lean.Elab.Command.Structure.instReprStructFieldKind.repr" = crate::derived::lean_elab_command_structure_inst_repr_struct_field_kind_repr {
-        fn l_Lean_Elab_Command_Structure_instReprStructFieldKind_repr(x0: lean_types::lean::elab::structure::StructFieldKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Elab_Command_Structure_instReprStructFieldKind_repr___boxed;
-    }
-}
-
-lean_obj::export! {
     module lean_expr = "Lean.Expr";
     initializers runtime_initialize_Lean_Expr, meta_initialize_Lean_Expr, initialize_Lean_Expr;
     imports [
@@ -10172,5 +10105,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_utf16, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_elab_structure, lean_expr, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_meta_constructions_sparsecaseson, lean_metavarcontext, lean_server_completion_completionutils, lean_server_test_runner, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders, lean_widget_userwidget];
+    entry_points [lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_printer, lean_data_html_spec, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_utf16, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_meta_constructions_sparsecaseson, lean_metavarcontext, lean_server_completion_completionutils, lean_server_test_runner, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders, lean_widget_userwidget];
 }

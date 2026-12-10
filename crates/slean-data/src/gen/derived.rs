@@ -127,13 +127,6 @@ pub fn lean_doc_inst_repr_math_mode_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
-/// `Lean.Elab.Command.Structure.instReprStructFieldKind.repr`.
-pub fn lean_elab_command_structure_inst_repr_struct_field_kind_repr(
-    x: lean_types::lean::elab::structure::StructFieldKind,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 /// `Lean.Elab.instReprDocElabKind.repr`.
 pub fn lean_elab_inst_repr_doc_elab_kind_repr(
     x: lean_types::lean::elab::info_tree::types::DocElabKind,

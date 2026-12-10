@@ -1236,7 +1236,6 @@ Lean.Doc.instReprDeferredCheckSite.repr = derived::lean_doc_inst_repr_deferred_c
 Lean.Doc.instBEqMathMode.beq = derived::lean_doc_inst_beq_math_mode_beq
 Lean.Doc.instHashableMathMode.hash = derived::lean_doc_inst_hashable_math_mode_hash
 Lean.Doc.instReprMathMode.repr = derived::lean_doc_inst_repr_math_mode_repr
-Lean.Elab.Command.Structure.instReprStructFieldKind.repr = derived::lean_elab_command_structure_inst_repr_struct_field_kind_repr
 Lean.Elab.instReprDocElabKind.repr = derived::lean_elab_inst_repr_doc_elab_kind_repr
 Lean.Firefox.instFromJsonCategory.fromJson = derived::lean_firefox_inst_from_json_category_from_json
 Lean.Firefox.instToJsonCategory.toJson = derived::lean_firefox_inst_to_json_category_to_json
