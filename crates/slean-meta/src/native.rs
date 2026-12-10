@@ -212,7 +212,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         tactic_name: Name,
         e: Expr,
-        axiom_decl_range: lean_types::Option<Syntax>,
+        axiom_decl_range: &lean_types::Option<Syntax>,
     ) -> R<NativeEqTrueResult> {
         super::native_eq_true(m, &tactic_name, &e, axiom_decl_range.get().cloned())
     }

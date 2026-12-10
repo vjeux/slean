@@ -105,17 +105,21 @@ pub fn first_m(m: &mut MetaM<'_>, l: Obj, f: Obj) -> R<Obj> {
 /// The compiled entries (the element types are boxed objects).
 pub mod exports {
     use super::*;
+    type It = lean_types::lean::meta::iterator::Iterator<Obj>;
 
-    pub fn of_list(m: &mut MetaM<'_>, l: lean_types::List<Obj>) -> R<Obj> {
-        super::of_list(m, l.iter().cloned().collect())
+    pub fn of_list(m: &mut MetaM<'_>, l: lean_types::List<Obj>) -> R<It> {
+        Ok(It::from_obj(super::of_list(
+            m,
+            l.iter().cloned().collect(),
+        )?))
     }
-    pub fn filter_map_m(f: Obj, l: Obj) -> Obj {
-        super::filter_map_m(l, f)
+    pub fn filter_map_m(f: Obj, l: It) -> It {
+        It::from_obj(super::filter_map_m(l.into_obj(), f))
     }
-    pub fn head(m: &mut MetaM<'_>, l: Obj) -> R<Obj> {
-        super::head(m, &l)
+    pub fn head(m: &mut MetaM<'_>, l: It) -> R<Obj> {
+        super::head(m, &l.into_obj())
     }
-    pub fn first_m(m: &mut MetaM<'_>, l: Obj, f: Obj) -> R<Obj> {
-        super::first_m(m, l, f)
+    pub fn first_m(m: &mut MetaM<'_>, l: It, f: Obj) -> R<Obj> {
+        super::first_m(m, l.into_obj(), f)
     }
 }

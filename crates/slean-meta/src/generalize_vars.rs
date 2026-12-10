@@ -163,22 +163,22 @@ pub mod exports {
 
     pub fn mk_generalization_forbidden_set(
         m: &mut MetaM<'_>,
-        targets: LArray<Expr>,
+        targets: &LArray<Expr>,
         forbidden: FVarIdSet,
     ) -> R<FVarIdSet> {
         super::mk_generalization_forbidden_set(m, &v(&targets), forbidden)
     }
     pub fn get_fvar_set_to_generalize(
         m: &mut MetaM<'_>,
-        targets: LArray<Expr>,
-        forbidden: FVarIdSet,
+        targets: &LArray<Expr>,
+        forbidden: &FVarIdSet,
         ignore_let_decls: bool,
     ) -> R<FVarIdSet> {
         super::get_fvar_set_to_generalize(m, &v(&targets), &forbidden, ignore_let_decls)
     }
     pub fn get_fvars_to_generalize(
         m: &mut MetaM<'_>,
-        targets: LArray<Expr>,
+        targets: &LArray<Expr>,
         forbidden: FVarIdSet,
         ignore_let_decls: bool,
     ) -> R<LArray<FVarId>> {

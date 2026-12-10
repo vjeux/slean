@@ -484,28 +484,28 @@ pub mod exports {
     /// `Lean.Meta.checkImpossibleInstance`.
     pub fn check_impossible_instance(
         m: &mut MetaM<'_>,
-        cinfo: lean_types::lean::declaration::ConstantInfo,
+        cinfo: &lean_types::lean::declaration::ConstantInfo,
     ) -> MetaResult<()> {
-        super::check_impossible_instance(m, &cinfo)
+        super::check_impossible_instance(m, cinfo)
     }
 
     /// `Lean.Meta.addInstance`.
     pub fn add_instance(
         m: &mut MetaM<'_>,
         decl_name: Name,
-        attr_kind: u8,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
         prio: Nat,
     ) -> MetaResult<()> {
-        super::add_instance(m, &decl_name, attr_kind, &prio)
+        super::add_instance(m, &decl_name, attr_kind as u8, &prio)
     }
 
     /// `Lean.Meta.registerInstance`.
     pub fn register_instance(
         m: &mut MetaM<'_>,
         decl_name: Name,
-        attr_kind: u8,
+        attr_kind: lean_types::lean::attributes::AttributeKind,
         prio: Nat,
     ) -> MetaResult<()> {
-        super::register_instance(m, &decl_name, attr_kind, &prio)
+        super::register_instance(m, &decl_name, attr_kind as u8, &prio)
     }
 }

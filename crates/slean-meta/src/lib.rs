@@ -81,6 +81,7 @@ pub mod string_lit_proof;
 pub mod structure;
 pub mod synth_instance;
 pub mod transform;
+pub mod try_this;
 pub mod unification_hint;
 pub mod whnf;
 
