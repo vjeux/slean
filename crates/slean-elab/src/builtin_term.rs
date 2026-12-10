@@ -812,7 +812,6 @@ pub fn elab_with_decl_name(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     use lean_types::lean::core_m::ContextApi as _;
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let id = lean_calls::init::prelude::get_id(&arg(&stx, 2));
     let id = if lean_calls::init::meta::defs::is_none(&arg(&stx, 1)) {
         id
@@ -822,14 +821,26 @@ pub fn elab_with_decl_name(
     };
     let e = arg(&stx, 3);
     let (e2, et) = (e.clone(), expected_type_q);
+    // `withDeclName id <| elabTerm e expectedType?`: `withDeclName` also saves the parent
+    // declaration's info context and sets the declaration used for auxiliary names.
     let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
         0,
         move |m, _| {
-            let ctx = m.ctx().clone().with_decl_name_q(LOption::some(id.clone()));
             let (e3, et3) = (e2.clone(), et.clone());
-            m.with_ctx(&ctx, move |m| tem::elab_term(m, e3, et3, true, true))
-                .map(lean_obj::Value::into_obj)
-                .map_err(|e| e.into_obj())
+            let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                0,
+                move |m, _| {
+                    tem::elab_term(m, e3.clone(), et3.clone(), true, true)
+                        .map(lean_obj::Value::into_obj)
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
+                m,
+                id.clone(),
+                lean_obj::Value::into_obj(x),
+            )
+            .map_err(|e| e.into_obj())
         },
     );
     let r = lean_calls::lean::elab::builtin_term::with_macro_expansion_at_elab_with_decl_name(
