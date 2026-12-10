@@ -227,6 +227,29 @@ impl<'a, C: Value, S: Value, I: FromArgs<'a>> FromArgs<'a> for Layer<'a, C, S, I
     }
 }
 
+impl<'a, C: Value, S: Value> Layer<'a, C, S, Io<'a>> {
+    /// `(x ctx).run init` from Rust code already running in `IO` (an exported `IO` function or
+    /// lambda, which receives no handle; `CoreM.toIO`): as [`Layer::run`], over an `Io` handle made
+    /// here, which carries nothing since `IO` actions pass no world token.
+    pub fn run_io<R>(
+        ctx: &C,
+        init: S,
+        f: impl for<'b> FnOnce(&mut Layer<'b, C, S, Io<'b>>) -> R,
+    ) -> (R, S) {
+        let cell = mk_ref(init);
+        let r = {
+            let mut layer = Layer {
+                ctx,
+                st: &cell,
+                inner: Io(PhantomData),
+            };
+            f(&mut layer)
+        };
+        let s = cell.get();
+        (r, s)
+    }
+}
+
 impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// `(x ctx).run init` from the inner monad (a `ReaderT C (StateRefT S I)` computation run
     /// from `I`, as `ParenthesizerM`/`FormatterM` from `CoreM`): `f` runs on a layer over `ctx`,

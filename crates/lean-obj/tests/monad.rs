@@ -239,6 +239,21 @@ fn state_layer_run_owns_a_fresh_cell() {
     assert!(keep.is_exclusive(), "the cell was released on unwind");
 }
 
+/// spec 021 FR11: `Layer::run_io` runs a `ReaderT C (StateRefT S IO)` computation (`CoreM.toIO`)
+/// from Rust code already in `IO`, which has no handle: over its context and a fresh reference
+/// holding the initial state, returning the final state.
+#[test]
+fn layer_run_io_runs_over_io() {
+    let ctx = state(5);
+    let (r, s) = Layer::run_io(&ctx, state(2), |m| {
+        let c = field0(m.ctx());
+        m.state().set(state(c * 2));
+        c + 1
+    });
+    assert_eq!(r, 6);
+    assert_eq!(field0(&s), 10);
+}
+
 /// spec 021 FR11: `Layer::run` runs a `ReaderT C (StateRefT S I)` computation from the inner monad
 /// over its context and a fresh reference holding the initial state; it returns the final state
 /// and releases the reference, on unwind too.
