@@ -333,3 +333,16 @@ lean_obj::global! {
     /// `Lean.Elab.Command.Structure.elabStructureCommand`
     pub static ELAB_STRUCTURE_COMMAND: lean_types::lean::elab::mutual_inductive::InductiveElabDescr = "l_Lean_Elab_Command_Structure_elabStructureCommand";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.addDeclarationRangesFromSyntax._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandCtor.spec_1` (calls-aux.txt)
+    pub fn add_declaration_ranges_from_syntax_at_expand_ctor(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, range_stx: &lean_types::init::prelude::Syntax, selection_range_stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_expandCtor_spec__1"(decl_name, range_stx, selection_range_stx, m..6);
+    /// `Lean.computeStructureResolutionOrder._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.checkResolutionOrder.spec_0` (calls-aux.txt)
+    pub fn compute_structure_resolution_order_at_check_resolution_order(m: &mut lean_types::monad::TermM<'_>, struct_name: lean_types::init::prelude::Name, relaxed: bool) -> core::result::Result<lean_types::lean::structure::StructureResolutionOrderResult, lean_types::lean::exception::Exception> = "l_Lean_computeStructureResolutionOrder___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_checkResolutionOrder_spec__0"(struct_name, relaxed, m..6);
+    /// `Lean.logWarning._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.checkResolutionOrder.spec_3` (calls-aux.txt)
+    pub fn log_warning_at_check_resolution_order(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_checkResolutionOrder_spec__3"(msg, m..6);
+    /// `Lean.getStructureResolutionOrder._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.addParentInstances.spec_0` (calls-aux.txt)
+    pub fn get_structure_resolution_order_at_add_parent_instances(m: &mut lean_types::monad::MetaM<'_>, struct_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_getStructureResolutionOrder___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_addParentInstances_spec__0"(struct_name, m..4);
+    /// `Lean.Elab.addDeclarationRangesFromSyntax._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkCoercionToCopiedParent.spec_0` (calls-aux.txt)
+    pub fn add_declaration_ranges_from_syntax_at_mk_coercion_to_copied_parent(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name, range_stx: &lean_types::init::prelude::Syntax, selection_range_stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_mkCoercionToCopiedParent_spec__0"(decl_name, range_stx, selection_range_stx, m..4);
+}

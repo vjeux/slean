@@ -47,6 +47,7 @@ fn modifiers_of(view: &InductiveView) -> &Modifiers {
 }
 
 use crate::term::with_ref;
+use lean_obj::monad::MonadHandle as _;
 
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_error_at_t<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
@@ -1869,4 +1870,884 @@ pub fn inductive_view_to_coinductive_elab(
         v.is_coinductive(),
         v.monotonicity_q().clone(),
     )
+}
+
+// ------------------------------------------------------------------------------- the core
+
+static_names! {
+    DEPRECATED_ATTR = "deprecated";
+}
+
+/// `Term.withDeprecationContextFromAttrs attrs x` in `TermElabM`: `x` without deprecation checks
+/// when the declaration is itself `@[deprecated]`.
+fn with_deprecation_context_from_attrs<T>(
+    m: &mut TermM<'_>,
+    attrs: &LArray<lean_types::lean::elab::attributes::Attribute>,
+    x: impl FnOnce(&mut TermM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::elab::attributes::AttributeApi;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+    if attrs
+        .iter()
+        .any(|a| name_eq(a.name(), DEPRECATED_ATTR.get()))
+    {
+        let ctx = TermContextApi::with_check_deprecated(m.ctx().clone(), false);
+        m.with_ctx(&ctx, |m| x(m))
+    } else {
+        x(m)
+    }
+}
+
+fn is_prop(e: &Expr) -> bool {
+    match e.view() {
+        ExprView::Sort { u } => matches!(u.view(), LevelView::Zero),
+        _ => false,
+    }
+}
+
+/// `mkInductiveDeclCore callback vars elabs rs scopeLevelNames`: the constructors elaborated, the
+/// parameters analyzed (section variables and promoted indices), the universes inferred and
+/// checked, then `callback` with the resulting context.
+pub fn mk_inductive_decl_core(
+    m: &mut TermM<'_>,
+    callback: Obj,
+    vars: LArray<Expr>,
+    elabs: LArray<InductiveElabStep1>,
+    rs: LArray<PreElabHeaderResult>,
+    scope_level_names: LList<Name>,
+) -> R<Obj> {
+    use lean_types::lean::elab::mutual_inductive::InductiveElabStep1Api;
+    let views: LArray<InductiveView> =
+        LArray::from_vec(elabs.iter().map(|e| e.view_().clone()).collect());
+    let view0 = get_bang(&views, 0, || {
+        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+            .get()
+            .clone()
+    });
+    let is_coinductive = views.iter().any(|v| v.is_coinductive());
+    if is_coinductive {
+        for (i, r) in rs.iter().enumerate() {
+            let (_, _, body) = term::forall_telescope_reducing_ctx(
+                m.inner_mut(),
+                r.r#type().clone(),
+                false,
+                false,
+            )?;
+            if !is_prop(&body) {
+                let v = get_bang(&views, i, || {
+                    lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+                        .get()
+                        .clone()
+                });
+                return throw_error_at_t(
+                    m,
+                    v.decl_id(),
+                    text("`coinductive` keyword can only be used to define predicates"),
+                );
+            }
+        }
+    }
+    let all_user_level_names = first_header(&rs).level_names().clone();
+    let is_unsafe = view0.modifiers().is_unsafe();
+    let rs2 = rs.clone();
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, args| {
+        let mut it = args.into_iter();
+        let params = LArray::<Expr>::from_obj(it.next().expect("the parameters"));
+        let ind_f_vars = LArray::<Expr>::from_obj(it.next().expect("the type variables"));
+        mk_inductive_decl_core_body(
+            m,
+            &callback,
+            &vars,
+            &elabs,
+            &rs2,
+            &scope_level_names,
+            &views,
+            &view0,
+            is_coinductive,
+            &all_user_level_names,
+            is_unsafe,
+            params,
+            ind_f_vars,
+        )
+        .map_err(|e| e.into_obj())
+    });
+    with_inductive_local_decls(m, rs, k.into_obj())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn mk_inductive_decl_core_body(
+    m: &mut TermM<'_>,
+    callback: &Obj,
+    vars: &LArray<Expr>,
+    elabs: &LArray<InductiveElabStep1>,
+    rs: &LArray<PreElabHeaderResult>,
+    scope_level_names: &LList<Name>,
+    views: &LArray<InductiveView>,
+    view0: &InductiveView,
+    is_coinductive: bool,
+    all_user_level_names: &LList<Name>,
+    is_unsafe: bool,
+    params: LArray<Expr>,
+    ind_f_vars: LArray<Expr>,
+) -> R<Obj> {
+    use lean_types::lean::elab::mutual_inductive::InductiveElabStep1Api;
+    let f2 = ind_f_vars.clone();
+    trace(m, ELAB_INDUCTIVE.get(), move || {
+        let ms: Vec<MessageData> = f2
+            .iter()
+            .map(|x| lean_calls::lean::message::of_expr(x.clone()))
+            .collect();
+        cat(
+            text("indFVars: "),
+            lean_calls::lean::message::of_list(LList::from_vec(ms)),
+        )
+    })?;
+    let rs2: LArray<ElabHeaderResult> = LArray::from_vec(
+        rs.iter()
+            .zip(ind_f_vars.iter())
+            .map(|(r, f)| ElabHeaderResult::mk(r.clone(), f.clone()))
+            .collect(),
+    );
+    let default_expr = || {
+        use lean_types::init::prelude::InhabitedApi;
+        lean_calls::lean::expr::INST_INHABITED_EXPR
+            .get()
+            .default()
+            .clone()
+    };
+    let mut ind_types: Vec<InductiveType> = Vec::new();
+    let mut elabs2: Vec<InductiveElabStep2> = Vec::new();
+    for (i, view) in views.iter().enumerate() {
+        lean_calls::lean::elab::binders::add_local_var_info(
+            m,
+            view.decl_id().clone(),
+            get_bang(&ind_f_vars, i, default_expr),
+        )?;
+        let r = get_bang(&rs2, i, || {
+            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_ELAB_HEADER_RESULT_DEFAULT
+                .get()
+                .clone()
+        });
+        let e = get_bang(elabs, i, || {
+            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
+                .get()
+                .clone()
+        });
+        let elab2 = with_deprecation_context_from_attrs(m, view.modifiers().attrs(), |m| {
+            Closure::from_obj(e.elab_ctors().clone())
+                .call(
+                    m,
+                    vec![
+                        rs2.clone().into_obj(),
+                        r.clone().into_obj(),
+                        params.clone().into_obj(),
+                    ],
+                )
+                .map_err(Exception::from_obj)
+        })?;
+        let elab2 = InductiveElabStep2::from_obj(elab2);
+        let pre = r.to_pre_elab_header_result();
+        ind_types.push(InductiveType::mk(
+            pre.view_().decl_name().clone(),
+            pre.r#type().clone(),
+            elab2.ctors().clone(),
+        ));
+        elabs2.push(elab2);
+    }
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(m, false)?;
+    let mut its = Vec::with_capacity(ind_types.len());
+    for t in ind_types {
+        its.push(instantiate_m_vars_at_inductive(m, t)?);
+    }
+    let ind_types = LList::from_vec(its);
+    let num_explicit_params = fixed_indices_to_params(
+        m.inner_mut(),
+        nat(params.len()),
+        ind_types.clone(),
+        ind_f_vars.clone(),
+    )?;
+    let nep = nat_usize(&num_explicit_params);
+    trace(m, ELAB_INDUCTIVE.get(), move || {
+        slean_core::m!("numExplicitParams: ", nep)
+    })?;
+    let elabs2 = LArray::from_vec(elabs2);
+    let (cb, es2, its2, sln, auln, vs, v0, fvs, ps, rs3) = (
+        callback.clone(),
+        elabs2.clone(),
+        ind_types.clone(),
+        scope_level_names.clone(),
+        all_user_level_names.clone(),
+        views.clone(),
+        view0.clone(),
+        ind_f_vars.clone(),
+        params.clone(),
+        rs2.clone(),
+    );
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+        let vars = LArray::<Expr>::from_obj(args.into_iter().next().expect("the used variables"));
+        with_used_body(
+            m,
+            &cb,
+            &es2,
+            its2.clone(),
+            &sln,
+            &auln,
+            &vs,
+            &v0,
+            &fvs,
+            &ps,
+            &rs3,
+            is_coinductive,
+            is_unsafe,
+            nep,
+            vars,
+        )
+        .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::mutual_inductive::with_used::<Obj>(
+        m,
+        &elabs2,
+        vars,
+        ind_types,
+        k.into_obj(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn with_used_body(
+    m: &mut TermM<'_>,
+    callback: &Obj,
+    elabs2: &LArray<InductiveElabStep2>,
+    ind_types: LList<InductiveType>,
+    scope_level_names: &LList<Name>,
+    all_user_level_names: &LList<Name>,
+    views: &LArray<InductiveView>,
+    view0: &InductiveView,
+    ind_f_vars: &LArray<Expr>,
+    params: &LArray<Expr>,
+    rs: &LArray<ElabHeaderResult>,
+    is_coinductive: bool,
+    is_unsafe: bool,
+    num_explicit_params: usize,
+    vars: LArray<Expr>,
+) -> R<Obj> {
+    use lean_types::lean::util::collect_level_m_vars::{State as LMVarsState, StateApi as _};
+    let num_vars = vars.len();
+    let num_params = num_vars + num_explicit_params;
+    let ind_types = update_params(m, vars.clone(), ind_types)?;
+    let mut its = Vec::new();
+    for t in ind_types.iter() {
+        its.push(instantiate_m_vars_at_inductive(m, t.clone())?);
+    }
+    let ind_types = LList::from_vec(its);
+    lean_calls::lean::elab::mutual_inductive::ensure_no_unassigned_m_vars_at_inductives(
+        m, &ind_types,
+    )?;
+    let (its2, es2, vs2, fvs2) = (
+        ind_types.clone(),
+        elabs2.clone(),
+        views.clone(),
+        ind_f_vars.clone(),
+    );
+    let ind_types: LList<InductiveType> = term::without_exporting_when(m, true, move |m| {
+        use lean_types::init::prelude::InhabitedApi;
+        let mut lmvars: LMVarsState =
+            lean_calls::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+                .get()
+                .default()
+                .clone();
+        for ind_type in its2.iter() {
+            lmvars = lean_calls::lean::util::collect_level_m_vars::collect_level_m_vars(
+                lmvars,
+                ind_type.r#type().clone(),
+            );
+        }
+        let es3 = es2.clone();
+        let (r, lmvars) =
+            lean_obj::monad::StateLayer::run(lmvars, m.inner_mut().reborrow(), |sm| {
+                for e in es3.iter() {
+                    Closure::from_obj(e.collect_extra_header_lm_vars().clone())
+                        .call(sm, Vec::new())
+                        .map_err(Exception::from_obj)?;
+                }
+                Ok::<(), Exception>(())
+            });
+        r?;
+        let type_lm_var_ids = lmvars.result().clone();
+        let infer_result = infer_resulting_universe(
+            m,
+            &vs2,
+            nat(num_params),
+            its2.clone(),
+            fvs2.clone(),
+            type_lm_var_ids.clone(),
+        )?;
+        propagate_universes_to_constructors(
+            m,
+            nat(num_params),
+            its2.clone(),
+            infer_result.clone(),
+        )?;
+        level_m_var_to_param_at_inductives(m, its2.clone(), type_lm_var_ids, infer_result.clone())?;
+        resulting_universe_result_assign(m.inner_mut(), infer_result)?;
+        let mut out = Vec::new();
+        for t in its2.iter() {
+            out.push(instantiate_m_vars_at_inductive(m, t.clone())?);
+        }
+        Ok(LList::from_vec(out))
+    })?;
+    let (its3, es3, vs3) = (ind_types.clone(), elabs2.clone(), views.clone());
+    term::without_exporting_when(m, true, move |m| {
+        for e in es3.iter() {
+            Closure::from_obj(e.finalize_term_elab().clone())
+                .call(m, Vec::new())
+                .map_err(Exception::from_obj)?;
+        }
+        lean_calls::lean::elab::mutual_inductive::ensure_no_unassigned_level_m_vars_at_inductives(
+            m,
+            &vs3,
+            its3.clone(),
+        )?;
+        check_resulting_universes(m, vs3.clone(), &es3, nat(num_params), its3.clone())?;
+        Ok(unit())
+    })?;
+    let used_level_names = collect_level_params_in_inductive(&ind_types);
+    let r = lean_calls::lean::elab::decl_util::sort_decl_level_params(
+        scope_level_names,
+        all_user_level_names.clone(),
+        &used_level_names,
+    );
+    use lean_types::init::prelude::ExceptView;
+    match r.view() {
+        ExceptView::Error { a0 } => {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
+            throw_error_at_t(m, view0.decl_id(), msg)
+        }
+        ExceptView::Ok { a0 } => {
+            let ctx = AddAndFinalizeContext::mk(
+                views.clone(),
+                elabs2.clone(),
+                ind_f_vars.clone(),
+                vars,
+                a0.clone(),
+                nat(num_vars),
+                nat(num_params),
+                ind_types,
+                is_unsafe,
+                rs.clone(),
+                params.clone(),
+                is_coinductive,
+            );
+            Closure::from_obj(callback.clone())
+                .call(m, vec![ctx.into_obj()])
+                .map_err(Exception::from_obj)
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `withElaboratedHeaders vars elabs k`: the headers elaborated under the declaration's universe
+/// names, then `k vars elabs rs scopeLevelNames`.
+pub fn with_elaborated_headers(
+    m: &mut TermM<'_>,
+    vars: LArray<Expr>,
+    elabs: LArray<InductiveElabStep1>,
+    k: Obj,
+) -> R<Obj> {
+    use lean_types::lean::elab::mutual_inductive::InductiveElabStep1Api;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
+    let ctx = TermContextApi::with_save_rec_app_syntax(m.ctx().clone(), false);
+    m.with_ctx(&ctx, move |m| {
+        let views: LArray<InductiveView> =
+            LArray::from_vec(elabs.iter().map(|e| e.view_().clone()).collect());
+        let view0 = get_bang(&views, 0, || {
+            lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+                .get()
+                .clone()
+        });
+        let scope_level_names = lean_calls::lean::elab::term::term_elab_m::get_level_names(m)?;
+        inductive_elab_step1_check_level_names(m, &views)?;
+        let all_user_level_names = view0.level_names().clone();
+        let rf = view0.r#ref().clone();
+        with_ref(m, &rf, move |m| {
+            let (aul, vs) = (all_user_level_names.clone(), views.clone());
+            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                let rs = elab_headers(m, vs.clone()).map_err(|e| e.into_obj())?;
+                lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_no_postponing(
+                    m, false,
+                )
+                .map_err(|e| e.into_obj())?;
+                elab_header_result_check_level_names(m, &rs).map_err(|e| e.into_obj())?;
+                let aul2 = aul.clone();
+                trace(m, ELAB_INDUCTIVE.get(), move || {
+                    let ms: Vec<MessageData> = aul2
+                        .iter()
+                        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+                        .collect();
+                    cat(
+                        text("level names: "),
+                        lean_calls::lean::message::of_list(LList::from_vec(ms)),
+                    )
+                })
+                .map_err(|e| e.into_obj())?;
+                Closure::from_obj(k.clone()).call(
+                    m,
+                    vec![
+                        vars.clone().into_obj(),
+                        elabs.clone().into_obj(),
+                        rs.into_obj(),
+                        scope_level_names.clone().into_obj(),
+                    ],
+                )
+            });
+            lean_calls::lean::elab::term::term_elab_m::with_level_names::<Obj>(
+                m,
+                all_user_level_names,
+                x.into_obj(),
+            )
+        })
+    })
+}
+
+/// `mkInductiveDecl vars elabs`: the headers, then the core with `addAndFinalizeInductiveDecl`.
+pub fn mk_inductive_decl(
+    m: &mut TermM<'_>,
+    vars: LArray<Expr>,
+    elabs: LArray<InductiveElabStep1>,
+) -> R<FinalizeContext> {
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(4, |m, args| {
+        let mut it = args.into_iter();
+        let vars = LArray::<Expr>::from_obj(it.next().expect("vars"));
+        let elabs = LArray::<InductiveElabStep1>::from_obj(it.next().expect("elabs"));
+        let rs = LArray::<PreElabHeaderResult>::from_obj(it.next().expect("rs"));
+        let scope_level_names = LList::<Name>::from_obj(it.next().expect("scope level names"));
+        let callback = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |m, args| {
+            let ctx = AddAndFinalizeContext::from_obj(args.into_iter().next().expect("context"));
+            add_and_finalize_inductive_decl(m, ctx)
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        mk_inductive_decl_core(m, callback.into_obj(), vars, elabs, rs, scope_level_names)
+            .map_err(|e| e.into_obj())
+    });
+    let r = with_elaborated_headers(m, vars, elabs, k.into_obj())?;
+    Ok(FinalizeContext::from_obj(r))
+}
+
+static_names! {
+    EQ_NAME = "Eq";
+    HEQ_NAME = "HEq";
+    PUNIT_NAME = "PUnit";
+    PROD_NAME = "Prod";
+    NAT_NAME = "Nat";
+}
+
+/// `mkAuxConstructions declNames`: `casesOn`, `recOn`, `ctorIdx`, the constructor eliminators,
+/// `noConfusion`, `below` and `brecOn`, as far as the environment has their prerequisites.
+pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<()> {
+    use slean_core::rt::CoreOps;
+    let env = m.inner().inner().env();
+    let has = |n: &Name| lean_calls::lean::environment::contains(env.clone(), n.clone(), true);
+    let has_eq = has(EQ_NAME.get());
+    let has_heq = has(HEQ_NAME.get());
+    let has_unit = has(PUNIT_NAME.get());
+    let has_prod = has(PROD_NAME.get());
+    let has_nat = has(NAT_NAME.get());
+    for n in decl_names.iter() {
+        let mm = m.inner_mut();
+        if has_unit {
+            lean_calls::lean::meta::constructions::cases_on::mk_cases_on(mm, n.clone())?;
+        }
+        lean_calls::lean::meta::constructions::rec_on::mk_rec_on(mm, n.clone())?;
+        if has_nat {
+            lean_calls::lean::meta::constructions::ctor_idx::mk_ctor_idx(mm, n.clone())?;
+        }
+        if has_nat {
+            lean_calls::lean::meta::constructions::ctor_elim::mk_ctor_elim(mm, n.clone())?;
+        }
+        if has_unit && has_eq && has_heq {
+            lean_calls::lean::meta::constructions::no_confusion::lean_mk_no_confusion(
+                mm,
+                n.clone(),
+            )?;
+        }
+        if has_unit && has_prod {
+            lean_calls::lean::meta::constructions::b_rec_on::mk_below(mm, n.clone())?;
+        }
+    }
+    for n in decl_names.iter() {
+        if has_unit && has_prod {
+            lean_calls::lean::meta::constructions::b_rec_on::mk_b_rec_on(m.inner_mut(), n.clone())?;
+        }
+    }
+    Ok(())
+}
+
+/// `elabInductiveViews vars elabs`: the inductive declaration added and compiled, then its
+/// auxiliary constructions, `sizeOf` instances, `below` and injectivity theorems.
+pub fn elab_inductive_views(
+    m: &mut TermM<'_>,
+    vars: LArray<Expr>,
+    elabs: LArray<InductiveElabStep1>,
+) -> R<FinalizeContext> {
+    use lean_types::lean::elab::mutual_inductive::{CtorViewApi, InductiveElabStep1Api};
+    let e0 = get_bang(&elabs, 0, || {
+        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
+            .get()
+            .clone()
+    });
+    let view0 = e0.view_().clone();
+    let rf = view0.r#ref().clone();
+    let decl_name0 = view0.decl_name().clone();
+    with_decl_name_t(m, decl_name0, move |m| {
+        let (rf, view0, vars, elabs) = (rf.clone(), view0.clone(), vars.clone(), elabs.clone());
+        with_ref(m, &rf, move |m| {
+            let is_exporting = !lean_calls::lean::private_name::is_private_name(view0.decl_name());
+            term::with_exporting(m, is_exporting, move |m| {
+                let res = mk_inductive_decl(m, vars.clone(), elabs.clone())?;
+                let names: LArray<Name> = LArray::from_vec(
+                    elabs
+                        .iter()
+                        .map(|e| e.view_().decl_name().clone())
+                        .collect(),
+                );
+                lean_calls::lean::core_m::compile_decls(
+                    m.inner_mut().inner_mut(),
+                    names.clone(),
+                    true,
+                )?;
+                let private_ctor = view0
+                    .ctors()
+                    .iter()
+                    .any(|c| lean_calls::lean::private_name::is_private_name(c.decl_name()));
+                let (names2, v0, es) = (names.clone(), view0.clone(), elabs.clone());
+                term::without_exporting_when(m, private_ctor, move |m| {
+                    mk_aux_constructions(m, &names2)?;
+                    if !v0.is_class() {
+                        lean_calls::lean::meta::size_of::mk_size_of_instances(
+                            m.inner_mut(),
+                            v0.decl_name().clone(),
+                        )?;
+                        lean_calls::lean::meta::ind_pred_below::mk_below(
+                            m.inner_mut(),
+                            v0.decl_name().clone(),
+                        )?;
+                        for e in es.iter() {
+                            lean_calls::lean::meta::injective::mk_injective_theorems(
+                                m.inner_mut(),
+                                e.view_().decl_name().clone(),
+                            )?;
+                        }
+                    }
+                    Ok(unit())
+                })?;
+                for e in elabs.iter() {
+                    let core = m.inner_mut().inner_mut();
+                    lean_calls::lean::core_m::enable_realizations_for_const(
+                        core,
+                        e.view_().decl_name().clone(),
+                    )?;
+                    for ctor in e.view_().ctors().iter() {
+                        lean_calls::lean::core_m::enable_realizations_for_const(
+                            m.inner_mut().inner_mut(),
+                            ctor.decl_name().clone(),
+                        )?;
+                    }
+                }
+                Ok(res)
+            })
+        })
+    })
+}
+
+/// `Term.forEachExprWithExposedLevelMVars e fun e' => throwError (msg e' (← exposeLevelMVars t))`:
+/// the first subterm with an exposed universe metavariable reported.
+fn throw_at_exposed_level_mvars(
+    m: &mut TermM<'_>,
+    e: Expr,
+    t: Expr,
+    head: MessageData,
+    tail: &'static str,
+) -> R<()> {
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+        let e2 = Expr::from_obj(args.into_iter().next().expect("an expression"));
+        let exposed = lean_calls::lean::elab::term::term_elab_m::expose_level_m_vars(
+            m.inner_mut(),
+            t.clone(),
+        )
+        .map_err(|e| e.into_obj())?;
+        let msg = cat(
+            cat(
+                cat(head.clone(), lean_calls::lean::message::indent_expr(e2)),
+                text(tail),
+            ),
+            lean_calls::lean::message::indent_expr(exposed),
+        );
+        throw_error::<_, Obj>(m, msg).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::term::term_elab_m::for_each_expr_with_exposed_level_m_vars(
+        m,
+        e,
+        k.into_obj(),
+    )?;
+    Ok(())
+}
+
+/// `ensureNoUnassignedLevelMVarsAtInductives views indTypes`: no universe metavariable left in the
+/// types and constructors (logged through their error infos, else reported at an expression).
+pub fn ensure_no_unassigned_level_m_vars_at_inductives(
+    m: &mut TermM<'_>,
+    views: &LArray<InductiveView>,
+    ind_types: LList<InductiveType>,
+) -> R<()> {
+    use lean_types::init::prelude::InhabitedApi;
+    use lean_types::lean::elab::mutual_inductive::CtorViewApi;
+    use lean_types::lean::util::collect_level_m_vars::StateApi as _;
+    let mut lmvars = lean_calls::lean::util::collect_level_m_vars::INST_INHABITED_STATE
+        .get()
+        .default()
+        .clone();
+    for ind_type in ind_types.iter() {
+        lmvars = lean_calls::lean::util::collect_level_m_vars::collect_level_m_vars(
+            lmvars,
+            ind_type.r#type().clone(),
+        );
+        for ctor in ind_type.ctors().iter() {
+            lmvars = lean_calls::lean::util::collect_level_m_vars::collect_level_m_vars(
+                lmvars,
+                ctor.r#type().clone(),
+            );
+        }
+    }
+    let pending = lmvars.result().clone();
+    if pending.is_empty() {
+        return Ok(());
+    }
+    if lean_calls::lean::elab::term::term_elab_m::log_unassigned_level_m_vars_using_error_infos(
+        m, &pending,
+    )? {
+        return Err(slean_elab::exception::abort_command_exception());
+    }
+    let has_errors = m
+        .inner()
+        .inner()
+        .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+    if has_errors {
+        return Err(slean_elab::exception::abort_command_exception());
+    }
+    for (view, ind_type) in views.iter().zip(ind_types.iter()) {
+        let rf = view.r#ref().clone();
+        let (view, ind_type) = (view.clone(), ind_type.clone());
+        with_ref(m, &rf, move |m| {
+            throw_at_exposed_level_mvars(
+                m,
+                ind_type.r#type().clone(),
+                ind_type.r#type().clone(),
+                slean_core::m!(
+                    "Inductive type declaration `",
+                    view.decl_name().clone(),
+                    "` contains universe level metavariables at the expression"
+                ),
+                "\nin the type",
+            )?;
+            for (ctor_view, ctor) in view.ctors().iter().zip(ind_type.ctors().iter()) {
+                let crf = ctor_view.r#ref().clone();
+                let (cv, ct) = (ctor_view.clone(), ctor.r#type().clone());
+                with_ref(m, &crf, move |m| {
+                    let (ctx, args, ctype) = term::forall_telescope_ctx(m.inner_mut(), ct, false)?;
+                    term::with_meta_ctx(m, &ctx, |m| {
+                        for arg in args.iter() {
+                            let arg_ty = lean_calls::lean::meta::basic::infer_type(
+                                m.inner_mut(),
+                                arg.clone(),
+                            )?;
+                            throw_at_exposed_level_mvars(
+                                m,
+                                arg_ty.clone(),
+                                arg_ty,
+                                slean_core::m!(
+                                    "Constructor field `",
+                                    arg.clone(),
+                                    "` of `",
+                                    cv.decl_name().clone(),
+                                    "` contains universe level metavariables at the expression"
+                                ),
+                                "\nin its type",
+                            )?;
+                        }
+                        throw_at_exposed_level_mvars(
+                            m,
+                            ctype.clone(),
+                            ctype,
+                            slean_core::m!(
+                                "Constructor `",
+                                cv.decl_name().clone(),
+                                "` contains universe level metavariables at the expression"
+                            ),
+                            "\nin the type",
+                        )
+                    })
+                })?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(())
+}
+
+/// `elabFlatInductiveViews vars elabs`: the coinductive block's flat inductive (recursive
+/// occurrences as parameters) added and compiled, then its auxiliary constructions.
+pub fn elab_flat_inductive_views(
+    m: &mut TermM<'_>,
+    vars: LArray<Expr>,
+    elabs: LArray<InductiveElabStep1>,
+) -> R<()> {
+    use lean_types::lean::elab::mutual_inductive::{CtorViewApi, InductiveElabStep1Api};
+    let e0 = get_bang(&elabs, 0, || {
+        lean_calls::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_ELAB_STEP1_DEFAULT
+            .get()
+            .clone()
+    });
+    let view0 = e0.view_().clone();
+    let rf = view0.r#ref().clone();
+    let decl_name0 = view0.decl_name().clone();
+    with_decl_name_t(m, decl_name0, move |m| {
+        let (rf, view0, vars, elabs) = (rf.clone(), view0.clone(), vars.clone(), elabs.clone());
+        with_ref(m, &rf, move |m| {
+            let is_exporting = !lean_calls::lean::private_name::is_private_name(view0.decl_name());
+            term::with_exporting(m, is_exporting, move |m| {
+                let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(4, |m, args| {
+                    let mut it = args.into_iter();
+                    let vars = LArray::<Expr>::from_obj(it.next().expect("vars"));
+                    let elabs = LArray::<InductiveElabStep1>::from_obj(it.next().expect("elabs"));
+                    let rs = LArray::<PreElabHeaderResult>::from_obj(it.next().expect("rs"));
+                    let sln = LList::<Name>::from_obj(it.next().expect("scope level names"));
+                    let callback =
+                        Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |m, args| {
+                            use lean_types::lean::elab::mutual_inductive::AddAndFinalizeContextApi;
+                            let c = AddAndFinalizeContext::from_obj(
+                                args.into_iter().next().expect("context"),
+                            );
+                            lean_calls::lean::elab::mutual_inductive::mk_flat_inductive(
+                                m,
+                                c.views().clone(),
+                                c.ind_f_vars().clone(),
+                                c.level_params().clone(),
+                                c.num_vars().clone(),
+                                c.num_params().clone(),
+                                c.ind_types().clone(),
+                            )
+                            .map(|r| r.into_obj())
+                            .map_err(|e| e.into_obj())
+                        });
+                    mk_inductive_decl_core(m, callback.into_obj(), vars, elabs, rs, sln)
+                        .map_err(|e| e.into_obj())
+                });
+                with_elaborated_headers(m, vars.clone(), elabs.clone(), k.into_obj())?;
+                let names: LArray<Name> = LArray::from_vec(
+                    elabs
+                        .iter()
+                        .map(|e| e.view_().decl_name().clone())
+                        .collect(),
+                );
+                lean_calls::lean::core_m::compile_decls(
+                    m.inner_mut().inner_mut(),
+                    names.clone(),
+                    true,
+                )?;
+                let private_ctor = view0
+                    .ctors()
+                    .iter()
+                    .any(|c| lean_calls::lean::private_name::is_private_name(c.decl_name()));
+                let names2 = names.clone();
+                term::without_exporting_when(m, private_ctor, move |m| {
+                    mk_aux_constructions(m, &names2)?;
+                    Ok(unit())
+                })?;
+                for e in elabs.iter() {
+                    lean_calls::lean::core_m::enable_realizations_for_const(
+                        m.inner_mut().inner_mut(),
+                        e.view_().decl_name().clone(),
+                    )?;
+                }
+                Ok(unit())
+            })
+        })
+    })?;
+    Ok(())
+}
+
+/// `addTermInfoViews views`: the term info of the types and their constructors (after the
+/// docstrings, so hovers show them).
+pub fn add_term_info_views(m: &mut TermM<'_>, views: LArray<InductiveView>) -> R<()> {
+    let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        (|| -> R<()> {
+            use lean_types::lean::elab::mutual_inductive::CtorViewApi;
+            for view in views.iter() {
+                let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
+                    m,
+                    view.decl_name().clone(),
+                )?;
+                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                    m,
+                    view.decl_id().clone(),
+                    c,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    Name::anonymous(),
+                    true,
+                    false,
+                )?;
+                for ctor in view.ctors().iter() {
+                    if lean_calls::init::prelude::syntax_get_pos_q(ctor.decl_id(), true)
+                        .get()
+                        .is_some()
+                    {
+                        let c = lean_calls::lean::elab::mutual_inductive::mk_const_with_level_params_at_add_term_info_views(
+                            m,
+                            ctor.decl_name().clone(),
+                        )?;
+                        lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                            m,
+                            ctor.decl_id().clone(),
+                            c,
+                            lean_types::Option::none(),
+                            lean_types::Option::none(),
+                            Name::anonymous(),
+                            true,
+                            false,
+                        )?;
+                        lean_calls::lean::core_m::enable_realizations_for_const(
+                            m.inner_mut().inner_mut(),
+                            ctor.decl_name().clone(),
+                        )?;
+                    }
+                }
+            }
+            Ok(())
+        })()
+        .map(|()| unit())
+        .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::mutual_inductive::with_save_info_context_at_add_term_info_views(
+        m,
+        x.into_obj(),
+    )?;
+    Ok(())
+}
+
+/// `Term.withDeclName name x` (the compiled original: the reader update, the parent declaration's
+/// info context and the auxiliary-name generator).
+fn with_decl_name_t<T: Value>(
+    m: &mut TermM<'_>,
+    name: Name,
+    x: impl Fn(&mut TermM<'_>) -> R<T> + 'static,
+) -> R<T> {
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
+    });
+    let r =
+        lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(m, name, k.into_obj())?;
+    Ok(T::from_obj(r))
 }

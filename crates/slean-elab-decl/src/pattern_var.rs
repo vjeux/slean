@@ -1,8 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/PatternVar.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0): collecting the pattern variables of `match` alternatives. Stay compiled: the definitions
-//! that build syntax with quotations (`collect`, `finalize`, `processCtorApp`,
-//! `processExplicitArg`, `processImplicitArg`), and the hint-building errors `throwCtorExpected`
-//! and `throwInvalidNamedArgs`, which the ported code calls.
+//! 2.0): collecting the pattern variables of `match` alternatives. Stay compiled for now: the
+//! hint-building errors `throwCtorExpected`, `throwInvalidPattern` and `throwInvalidNamedArgs`,
+//! which the ported code calls.
 
 use crate::util::*;
 use lean_calls::lean::elab::pattern_var as compiled;
@@ -257,11 +256,12 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
         _ => {
             let msg = unreachable_msg(
                 "Lean.Elab.PatternVar",
-                "Lean.Elab.Term.CollectPatternVars.collect.pushNewArg",
+                "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.pushNewArg",
                 364,
                 11,
             );
-            Ok(panic_with(msg, ctx))
+            let _ = ctx;
+            compiled::panic_at_push_new_arg(m, msg)
         }
     }
 }
@@ -457,4 +457,580 @@ pub fn get_patterns_vars(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<LArr
 /// `getPatternVarNames pvars`.
 pub fn get_pattern_var_names(pvars: LArray<Syntax>) -> LArray<Name> {
     LArray::from_vec(pvars.iter().map(get_id).collect())
+}
+
+// ------------------------------------------------------------------ `collect` and its helpers
+
+static_names! {
+    K_IDENT = "ident";
+    K_APP = "Lean.Parser.Term.app";
+    K_ANONYMOUS_CTOR = "Lean.Parser.Term.anonymousCtor";
+    K_DOT_IDENT = "Lean.Parser.Term.dotIdent";
+    K_HOLE = "Lean.Parser.Term.hole";
+    K_SYNTHETIC_HOLE = "Lean.Parser.Term.syntheticHole";
+    K_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription";
+    K_EXPLICIT_UNIV = "Lean.Parser.Term.explicitUniv";
+    K_EXPLICIT = "Lean.Parser.Term.explicit";
+    K_NAMED_PATTERN = "Lean.Parser.Term.namedPattern";
+    K_BINOP = "Lean.Parser.Term.binop";
+    K_UNOP = "Lean.Parser.Term.unop";
+    K_INACCESSIBLE = "Lean.Parser.Term.inaccessible";
+    K_STR = "str";
+    K_NUM = "num";
+    K_SCIENTIFIC = "scientific";
+    K_CHAR = "char";
+    K_QUOTED_NAME = "Lean.Parser.Term.quotedName";
+    K_DOUBLE_QUOTED_NAME = "Lean.Parser.Term.doubleQuotedName";
+    K_CHOICE = "choice";
+    K_STRUCT_INST = "Lean.Parser.Term.structInst";
+    K_STRUCT_INST_FIELDS = "Lean.Parser.Term.structInstFields";
+    K_STRUCT_INST_FIELD = "Lean.Parser.Term.structInstField";
+    K_STRUCT_INST_LVAL = "Lean.Parser.Term.structInstLVal";
+    K_STRUCT_INST_FIELD_DEF = "Lean.Parser.Term.structInstFieldDef";
+    K_OPT_ELLIPSIS = "Lean.Parser.Term.optEllipsis";
+    K_ELLIPSIS = "Lean.Parser.Term.ellipsis";
+    K_NAMED_ARGUMENT = "Lean.Parser.Term.namedArgument";
+    K_NULL = "null";
+    N_H = "h";
+    N_ROOT_NAMED_PATTERN = "_root_.namedPattern";
+    N_NAMED_PATTERN = "namedPattern";
+}
+
+/// `withRef ref x` at `M` with the core context `ctx` (already carrying the new reference).
+fn with_core_ctx<T>(
+    m: &mut M<'_>,
+    ctx: &lean_types::lean::core_m::Context,
+    x: impl FnOnce(&mut M<'_>) -> R<T>,
+) -> R<T> {
+    let mut m2 = m.map_inner(|t| t.map_inner(|meta| meta.map_inner(|c| c.rebind(ctx))));
+    x(&mut m2)
+}
+
+/// The current reference.
+fn cur_ref(m: &M<'_>) -> Syntax {
+    use slean_core::rt::CoreOps;
+    m.inner().inner().inner().ref_()
+}
+
+/// `SourceInfo.fromRef (← getRef)`: the info of a quotation's nodes and atoms.
+fn quote_info(m: &M<'_>) -> lean_types::init::prelude::SourceInfo {
+    lean_calls::init::prelude::from_ref(&cur_ref(m), false)
+}
+
+/// A hygienic identifier as a quotation builds it: `name` with the current macro scope.
+fn quote_ident(
+    m: &M<'_>,
+    info: lean_types::init::prelude::SourceInfo,
+    raw: &str,
+    name: &Name,
+    preresolved: lean_types::List<lean_types::init::prelude::Preresolved>,
+) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    let cold = CoreContextApi::to_cold(m.inner().inner().inner().ctx());
+    let val = lean_calls::init::prelude::lean_add_macro_scope(
+        cold.quot_context().clone(),
+        name.clone(),
+        cold.curr_macro_scope().clone(),
+    );
+    <Syntax as SyntaxApi>::ident(
+        info,
+        lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
+        val,
+        preresolved,
+    )
+}
+
+fn node_of(info: lean_types::init::prelude::SourceInfo, k: &Name, args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi;
+    <Syntax as SyntaxApi>::node(info, k.clone(), LArray::from_vec(args))
+}
+
+fn atom_of(info: &lean_types::init::prelude::SourceInfo, s: &str) -> Syntax {
+    Syntax::atom(info.clone(), LString::new(s))
+}
+
+/// `` `(_) ``.
+fn quote_hole(m: &M<'_>) -> Syntax {
+    let info = quote_info(m);
+    node_of(info.clone(), K_HOLE.get(), vec![atom_of(&info, "_")])
+}
+
+fn set_arg(stx: Syntax, i: u64, a: Syntax) -> Syntax {
+    lean_calls::init::syntax::set_arg(stx, &Nat::from_u64(i), a)
+}
+
+/// `collect stx`: the pattern variables of `stx` recorded, and `stx` rewritten into the form the
+/// pattern elaborator expects (holes as inaccessible terms, constructor applications completed).
+pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
+    use lean_types::lean::core_m::{
+        ColdApi, ContextApi as CoreContextApi, StateApi as CoreStateApi,
+    };
+    use slean_core::rt::CoreOps;
+    // `withRef stx <| withFreshMacroScope do …`
+    let core = m.inner_mut().inner_mut().inner_mut();
+    let r = replace_ref(&stx, &core.ref_());
+    let fresh = core.with_state(|s| s.next_macro_scope().clone());
+    let next = fresh.add(&Nat::from_u64(1));
+    core.state().update(|s| s.with_next_macro_scope(next));
+    let ctx = core.ctx().clone();
+    let cold = slean_core::rt::core_m::copy_of(ctx.to_cold()).with_curr_macro_scope(fresh);
+    let ctx = CoreContextApi::with_to_cold(CoreContextApi::with_ref(ctx, r), cold);
+    with_core_ctx(m, &ctx, |m| collect_core(m, stx))
+}
+
+/// The body of `collect`, under its reference and fresh macro scope.
+fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
+    let k = kind(&stx);
+    let is = |n: &Name| name_eq(&k, n);
+    if is(K_IDENT.get()) {
+        return process_id(m, stx);
+    }
+    if is(K_APP.get()) {
+        return process_ctor_app(m, stx);
+    }
+    if is(K_ANONYMOUS_CTOR.get()) {
+        let args = args(&arg(&stx, 1));
+        let mut elems = Vec::with_capacity(args.len());
+        for (i, a) in args.iter().enumerate() {
+            elems.push(if i % 2 == 0 {
+                collect(m, a.clone())?
+            } else {
+                a.clone()
+            });
+        }
+        let null = node_of(
+            lean_types::init::prelude::SourceInfo::none(),
+            K_NULL.get(),
+            elems,
+        );
+        return Ok(set_arg(stx, 1, null));
+    }
+    if is(K_DOT_IDENT.get()) {
+        return Ok(stx);
+    }
+    if is(K_HOLE.get()) || is(K_SYNTHETIC_HOLE.get()) {
+        // `(.( $stx ))
+        let info = quote_info(m);
+        return Ok(lean_calls::init::prelude::node3(
+            info.clone(),
+            K_INACCESSIBLE.get().clone(),
+            atom_of(&info, ".("),
+            stx,
+            atom_of(&info, ")"),
+        ));
+    }
+    if is(K_TYPE_ASCRIPTION.get()) {
+        let t = collect(m, arg(&stx, 1))?;
+        return Ok(set_arg(stx, 1, t));
+    }
+    if is(K_EXPLICIT_UNIV.get()) {
+        return process_ctor(m, arg(&stx, 0));
+    }
+    if is(K_EXPLICIT.get()) {
+        return process_ctor(m, stx);
+    }
+    if is(K_NAMED_PATTERN.get()) {
+        let id = arg(&stx, 0);
+        process_var(m, id.clone())?;
+        let h = if is_none(&arg(&stx, 2)) {
+            // `(h)
+            let info = quote_info(m);
+            quote_ident(
+                m,
+                info,
+                "h",
+                N_H.get(),
+                lean_types::ListApi::from_vec(Vec::new()),
+            )
+        } else {
+            arg(&arg(&stx, 2), 0)
+        };
+        let pat = collect(m, arg(&stx, 3))?;
+        process_var(m, h.clone())?;
+        // ``(_root_.namedPattern $id $pat $h)
+        use lean_types::init::prelude::PreresolvedApi;
+        let info = quote_info(m);
+        let pre = lean_types::init::prelude::Preresolved::decl(
+            N_NAMED_PATTERN.get().clone(),
+            lean_types::ListApi::from_vec(Vec::new()),
+        );
+        let f = quote_ident(
+            m,
+            info.clone(),
+            "_root_.namedPattern",
+            N_ROOT_NAMED_PATTERN.get(),
+            lean_types::ListApi::from_vec(vec![pre]),
+        );
+        let args = lean_calls::init::prelude::node3(info.clone(), K_NULL.get().clone(), id, pat, h);
+        return Ok(lean_calls::init::prelude::node2(
+            info,
+            K_APP.get().clone(),
+            f,
+            args,
+        ));
+    }
+    if is(K_BINOP.get()) {
+        let f = lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+            m.inner_mut(),
+            arg(&stx, 1),
+            LString::new("pattern"),
+            false,
+        )?;
+        let f_name = match f.get().map(|e| e.view()) {
+            Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
+            _ => return compiled::throw_ctor_expected(m, LOption::none()),
+        };
+        let env = {
+            use slean_core::rt::CoreOps;
+            m.inner().inner().inner().env()
+        };
+        if !lean_calls::lean::meta::r#match::match_pattern_attr::has_match_pattern_attribute(
+            env, f_name,
+        ) {
+            return compiled::throw_ctor_expected(m, LOption::none());
+        }
+        let lhs = collect(m, arg(&stx, 2))?;
+        let rhs = collect(m, arg(&stx, 3))?;
+        return Ok(set_arg(set_arg(stx, 2, lhs), 3, rhs));
+    }
+    if is(K_UNOP.get()) {
+        let a = collect(m, arg(&stx, 2))?;
+        return Ok(set_arg(stx, 2, a));
+    }
+    if is(K_INACCESSIBLE.get())
+        || is(K_STR.get())
+        || is(K_NUM.get())
+        || is(K_SCIENTIFIC.get())
+        || is(K_CHAR.get())
+        || is(K_QUOTED_NAME.get())
+        || is(K_DOUBLE_QUOTED_NAME.get())
+    {
+        return Ok(stx);
+    }
+    if is(K_CHOICE.get()) {
+        return collect_choice(m, stx);
+    }
+    collect_struct_inst(m, stx)
+}
+
+/// `collect` on a `choice` node: the `structInst` alternative when there is one, else every
+/// alternative, which must bind the same pattern variables.
+fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
+    use lean_types::lean::elab::info_tree::types::{ChoiceResolutionInfo, ChoiceResolutionInfoApi};
+    let args: Vec<Syntax> = args(&stx).iter().cloned().collect();
+    if let Some(idx) = args.iter().position(|a| is_of_kind(a, K_STRUCT_INST.get())) {
+        let s2 = stx.clone();
+        m.state().update(|s| {
+            let crs = s
+                .choice_resolutions()
+                .clone()
+                .push(ChoiceResolutionInfo::mk(s2, Nat::from_u64(idx as u64)));
+            s.with_choice_resolutions(crs)
+        });
+        return collect(m, args[idx].clone());
+    }
+    let state_saved = m.get_state();
+    let first = args.first().cloned().unwrap_or_else(Syntax::missing);
+    let arg0 = collect(m, first)?;
+    let state_new = m.get_state();
+    let mut args_new = vec![arg0];
+    for a in args.iter().skip(1) {
+        let ss = state_saved.clone();
+        m.state().update(|_| ss);
+        args_new.push(collect(m, a.clone())?);
+        let cur = m.get_state();
+        if !same_patterns_variables(nat(state_saved.vars().len()), &state_new, &cur) {
+            let msg = text(
+                "Invalid pattern: Overloaded notation is only allowed when all alternatives have the same set of pattern variables",
+            );
+            return throw_error(m, msg);
+        }
+    }
+    let sn = state_new.clone();
+    m.state().update(|_| sn);
+    Ok(node_of(
+        lean_types::init::prelude::SourceInfo::none(),
+        K_CHOICE.get(),
+        args_new,
+    ))
+}
+
+/// `collect` on `{ $[$srcs?,* with]? $fields,* $[..]? $[: $ty?]? }`: each field's value collected.
+fn collect_struct_inst(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
+    if !is_of_kind(&stx, K_STRUCT_INST.get()) {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let srcs_opt = arg(&stx, 1);
+    let srcs: Option<LArray<Syntax>> = if is_none(&srcs_opt) {
+        None
+    } else if is_node_of_null(&srcs_opt, 2) {
+        Some(args(&arg(&srcs_opt, 0)))
+    } else {
+        return compiled::throw_invalid_pattern(m);
+    };
+    let fields_stx = arg(&stx, 2);
+    if !is_of_kind(&fields_stx, K_STRUCT_INST_FIELDS.get()) {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let ell_stx = arg(&stx, 3);
+    if !is_of_kind(&ell_stx, K_OPT_ELLIPSIS.get()) {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let fields = arg(&fields_stx, 0);
+    let ell_opt = arg(&ell_stx, 0);
+    let ell: Option<Syntax> = if is_none(&ell_opt) {
+        None
+    } else if is_node_of_null(&ell_opt, 1) {
+        Some(arg(&ell_opt, 0))
+    } else {
+        return compiled::throw_invalid_pattern(m);
+    };
+    let ty_opt = arg(&stx, 4);
+    let ty: Option<Syntax> = if is_none(&ty_opt) {
+        None
+    } else if is_node_of_null(&ty_opt, 2) {
+        Some(arg(&ty_opt, 1))
+    } else {
+        return compiled::throw_invalid_pattern(m);
+    };
+    if let Some(srcs) = &srcs {
+        let elems: Vec<Syntax> = srcs.iter().step_by(2).cloned().collect();
+        let r = node_of(
+            lean_types::init::prelude::SourceInfo::none(),
+            K_NULL.get(),
+            elems,
+        );
+        let msg = text("Invalid struct instance pattern: `with` is not allowed in patterns");
+        throw_error_at::<_, ()>(m, &r, msg)?;
+    }
+    let mut new_fields = Vec::new();
+    for field in args(&fields).iter().step_by(2) {
+        new_fields.push(collect_struct_inst_field(m, field.clone())?);
+    }
+    // `({ $[$srcs?,* with]? $fields,* $[..%$ell?]? $[: $ty?]? })
+    let info = quote_info(m);
+    let srcs_node = match srcs {
+        Some(srcs) => node_of(
+            info.clone(),
+            K_NULL.get(),
+            vec![
+                node_of(info.clone(), K_NULL.get(), srcs.iter().cloned().collect()),
+                atom_of(&info, "with"),
+            ],
+        ),
+        None => node_of(info.clone(), K_NULL.get(), Vec::new()),
+    };
+    let sep = Syntax::atom(
+        lean_types::init::prelude::SourceInfo::none(),
+        LString::new(","),
+    );
+    let fields_sep = lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(new_fields), sep);
+    let fields_node = lean_calls::init::prelude::node1(
+        info.clone(),
+        K_STRUCT_INST_FIELDS.get().clone(),
+        node_of(
+            info.clone(),
+            K_NULL.get(),
+            fields_sep.iter().cloned().collect(),
+        ),
+    );
+    let ell_args = match ell {
+        Some(e) => vec![Syntax::atom(
+            lean_calls::init::prelude::from_ref(&e, true),
+            LString::new(".."),
+        )],
+        None => Vec::new(),
+    };
+    let ell_node = lean_calls::init::prelude::node1(
+        info.clone(),
+        K_OPT_ELLIPSIS.get().clone(),
+        node_of(info.clone(), K_NULL.get(), ell_args),
+    );
+    let ty_args = match ty {
+        Some(t) => vec![atom_of(&info, ":"), t],
+        None => Vec::new(),
+    };
+    let ty_node = node_of(info.clone(), K_NULL.get(), ty_args);
+    Ok(lean_calls::init::prelude::node6(
+        info.clone(),
+        K_STRUCT_INST.get().clone(),
+        atom_of(&info, "{"),
+        srcs_node,
+        fields_node,
+        ell_node,
+        ty_node,
+        atom_of(&info, "}"),
+    ))
+}
+
+/// One `$lval:structInstLVal := $val` field of a structure instance pattern, its value collected.
+fn collect_struct_inst_field(m: &mut M<'_>, field: Syntax) -> R<Syntax> {
+    if !is_of_kind(&field, K_STRUCT_INST_FIELD.get()) {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let lval = arg(&field, 0);
+    if !is_of_kind(&lval, K_STRUCT_INST_LVAL.get()) {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let rest = arg(&field, 1);
+    if !is_node_of_null(&rest, 3)
+        || !is_node_of_null(&arg(&rest, 0), 0)
+        || !is_node_of_null(&arg(&rest, 1), 0)
+    {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let def = arg(&rest, 2);
+    if !is_of_kind(&def, K_STRUCT_INST_FIELD_DEF.get()) || !is_node_of_null(&arg(&def, 1), 0) {
+        return compiled::throw_invalid_pattern(m);
+    }
+    let new_val = collect(m, arg(&def, 2))?;
+    // `(Parser.Term.structInstField| $lval:structInstLVal := $newVal)
+    let info = quote_info(m);
+    let empty = node_of(info.clone(), K_NULL.get(), Vec::new());
+    let def = lean_calls::init::prelude::node3(
+        info.clone(),
+        K_STRUCT_INST_FIELD_DEF.get().clone(),
+        atom_of(&info, ":="),
+        empty.clone(),
+        new_val,
+    );
+    let rest = lean_calls::init::prelude::node3(
+        info.clone(),
+        K_NULL.get().clone(),
+        empty.clone(),
+        empty,
+        def,
+    );
+    Ok(lean_calls::init::prelude::node2(
+        info,
+        K_STRUCT_INST_FIELD.get().clone(),
+        lval,
+        rest,
+    ))
+}
+
+/// `collect.processCtorApp stx`: an application; with a `.c` head, its arguments collected as
+/// written, else completed against the constructor's parameters.
+fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
+    let r = lean_calls::lean::elab::arg::expand_app(m.inner_mut().inner_mut(), &stx)?;
+    let (f, rest) = (r.fst().clone(), r.snd().clone());
+    let (named_args, rest) = (rest.fst().clone(), rest.snd().clone());
+    let (args, ellipsis) = (rest.fst().clone(), rest.snd().get());
+    if !name_eq(&kind(&f), K_DOT_IDENT.get()) {
+        return process_ctor_app_core(m, f, named_args, args, ellipsis);
+    }
+    let decl =
+        "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processCtorApp";
+    let mut named_new: Vec<Syntax> = Vec::with_capacity(named_args.len());
+    for na in named_args.iter() {
+        match na.val().view() {
+            ArgView::Stx { val } => {
+                let (rf, a) = (na.r#ref().clone(), val.clone());
+                // `withRef ref do `(namedArgument| ($(ref[1]) := $(← collect arg)))`
+                let rr = replace_ref(&rf, &cur_ref(m));
+                let ctx = {
+                    lean_types::lean::core_m::ContextApi::with_ref(
+                        m.inner().inner().inner().ctx().clone(),
+                        rr,
+                    )
+                };
+                let s = with_core_ctx(m, &ctx, |m| {
+                    let v = collect(m, a)?;
+                    let info = quote_info(m);
+                    Ok(lean_calls::init::prelude::node5(
+                        info.clone(),
+                        K_NAMED_ARGUMENT.get().clone(),
+                        atom_of(&info, "("),
+                        arg(&rf, 1),
+                        atom_of(&info, ":="),
+                        v,
+                        atom_of(&info, ")"),
+                    ))
+                })?;
+                named_new.push(s);
+            }
+            _ => {
+                let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 332, 15);
+                named_new.push(compiled::panic_at_process_ctor_app(m, msg)?);
+            }
+        }
+    }
+    let mut args_new: Vec<Syntax> = Vec::with_capacity(args.len() + 1);
+    for a in args.iter() {
+        match a.view() {
+            ArgView::Stx { val } => args_new.push(collect(m, val.clone())?),
+            _ => {
+                let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 333, 74);
+                args_new.push(compiled::panic_at_process_ctor_app(m, msg)?);
+            }
+        }
+    }
+    if ellipsis {
+        let atom = Syntax::atom(
+            lean_calls::init::prelude::from_ref(&stx, false),
+            LString::new(".."),
+        );
+        args_new.push(node_of(
+            lean_types::init::prelude::SourceInfo::none(),
+            K_ELLIPSIS.get(),
+            vec![atom],
+        ));
+    }
+    let all: Vec<Syntax> = named_new.into_iter().chain(args_new).collect();
+    let r = lean_calls::init::meta::defs::mk_app(TSyntax::mk(f), LArray::from_vec(all).into_obj());
+    Ok(r.raw().clone())
+}
+
+/// `collect.processExplicitArg accessible ctx`: the next positional argument, or a hole after
+/// `..`.
+pub fn process_explicit_arg(m: &mut M<'_>, accessible: bool, ctx: Context) -> R<Context> {
+    use lean_types::ListApi;
+    let args: Vec<Arg> = ctx.args().iter().cloned().collect();
+    match args.split_first() {
+        None => {
+            if ctx.ellipsis() {
+                let hole = quote_hole(m);
+                push_new_arg(m, accessible, ctx, Arg::stx(hole))
+            } else {
+                throw_wrong_arg_count(m, ctx, false).map(Context::from_obj)
+            }
+        }
+        Some((a, rest)) => {
+            let ctx = ctx.with_args(List::from_vec(rest.to_vec()));
+            push_new_arg(m, accessible, ctx, a.clone())
+        }
+    }
+}
+
+/// `collect.processImplicitArg accessible ctx`: a hole, unless the application is explicit.
+pub fn process_implicit_arg(m: &mut M<'_>, accessible: bool, ctx: Context) -> R<Context> {
+    if ctx.explicit() {
+        process_explicit_arg(m, accessible, ctx)
+    } else {
+        let hole = quote_hole(m);
+        push_new_arg(m, accessible, ctx, Arg::stx(hole))
+    }
+}
+
+/// `finalize ctx`: `@f args…` once every argument was used.
+pub fn finalize(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
+    if !ctx.args().iter().next().is_none() {
+        return throw_wrong_arg_count(m, ctx, true).map(Syntax::from_obj);
+    }
+    if !ctx.named_args().is_empty() {
+        return compiled::throw_invalid_named_args(m.inner_mut().inner_mut(), ctx);
+    }
+    // `(@$(ctx.funId):ident)
+    let info = quote_info(m);
+    let f = lean_calls::init::prelude::node2(
+        info.clone(),
+        K_EXPLICIT.get().clone(),
+        atom_of(&info, "@"),
+        ctx.fun_id().raw().clone(),
+    );
+    let new_args: Vec<Syntax> = ctx.new_args().iter().map(|a| a.raw().clone()).collect();
+    let r =
+        lean_calls::init::meta::defs::mk_app(TSyntax::mk(f), LArray::from_vec(new_args).into_obj());
+    Ok(r.raw().clone())
 }
