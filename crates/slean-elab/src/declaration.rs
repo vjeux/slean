@@ -934,3 +934,119 @@ pub fn expand_mutual_namespace(
     );
     MacroResult::ok(node(NULL_KIND.get(), vec![namespace, stx_new, end]), st)
 }
+
+// ---------------------------------------------------------------------------------------------
+// `elabDeclaration` (docstring track).
+
+/// `elabDeclaration stx`: a definition-like declaration through `elabMutualDef` (with its
+/// incrementality); an axiom or an inductive type with its modifiers elaborated, under its hashed
+/// name as the quotation context.
+pub fn elab_declaration(
+    m: &mut lean_types::monad::CommandM<'_>,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::monad::CommandFamily;
+    let is_public = crate::command::get_scope(m)?.is_public();
+    let k = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
+        let modifiers = arg(&stx, 0);
+        let decl = arg(&stx, 1);
+        if crate::def_view::is_def_like(decl.clone()) {
+            return crate::mutual_def::command_elab_mutual_def(
+                m,
+                LArray::from_vec(vec![stx.clone()]),
+            )
+            .map(|_| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj());
+        }
+        let stx2 = stx.clone();
+        let act = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
+            let hint = get_decl_name_q(stx2.clone())
+                .get()
+                .map(|n| lean_types::Boxed::new(lean_calls::lean::data::name::hash_ex(n.clone())));
+            let hint = match hint {
+                Some(h) => LOption::some(h),
+                None => LOption::none(),
+            };
+            let (modifiers, decl) = (modifiers.clone(), decl.clone());
+            let body = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
+                elab_declaration_body(m, modifiers.clone(), decl.clone())
+                    .map(|_| lean_obj::Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+            });
+            crate::command::with_init_quot_context(m, hint, body.into_obj())
+                .map(|_| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::command::without_command_incrementality::<lean_obj::Obj>(
+            m,
+            true,
+            act.into_obj(),
+        )
+        .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
+        m,
+        k.into_obj(),
+        is_public,
+    )?;
+    Ok(())
+}
+
+/// `elabDeclaration`'s body under its quotation context: the modifiers (`meta` in a meta section),
+/// then the axiom or inductive type, exported when the modifiers are inferred public.
+fn elab_declaration_body(
+    m: &mut lean_types::monad::CommandM<'_>,
+    modifiers: Syntax,
+    decl: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::elab::decl_modifiers::{ComputeKind, ModifiersApi as _};
+    use lean_types::monad::CommandFamily;
+    let mut modifiers =
+        lean_calls::lean::elab::mutual_inductive::elab_modifiers_at_elab_mutual_inductive(
+            m,
+            lean_types::init::prelude::TSyntax::mk(modifiers),
+            false,
+        )?;
+    if crate::command::get_scope(m)?.is_meta() && modifiers.compute_kind() == ComputeKind::Regular {
+        modifiers = modifiers.with_compute_kind(ComputeKind::Meta);
+    }
+    let env = m.with_state(|s| s.env().clone());
+    let exporting =
+        lean_calls::lean::elab::decl_modifiers::modifiers_is_inferred_public(&env, &modifiers);
+    let k = Closure::from_monadic_fn::<CommandFamily>(0, move |m, _| {
+        let decl_kind = kind(&decl);
+        let r = if name_beq(&decl_kind, &cmd("axiom")) {
+            elab_axiom(m, modifiers.clone(), decl.clone())
+        } else if name_beq(&decl_kind, &cmd("inductive"))
+            || name_beq(&decl_kind, &cmd("coinductive"))
+            || name_beq(&decl_kind, &cmd("classInductive"))
+            || name_beq(&decl_kind, &cmd("structure"))
+        {
+            lean_calls::lean::elab::mutual_inductive::elab_inductive(
+                m,
+                modifiers.clone(),
+                decl.clone(),
+            )
+            .map(drop)
+        } else {
+            lean_calls::lean::elab::command::command_throw_error(
+                m,
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "unexpected declaration",
+                )),
+            )
+            .map(drop)
+        };
+        r.map(|_| lean_obj::Obj::boxed(0)).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::builtin_command::with_exporting_at_elab_with_exporting(
+        m,
+        k.into_obj(),
+        exporting,
+    )?;
+    Ok(())
+}

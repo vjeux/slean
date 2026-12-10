@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 747f616356c3c593
+//! ports.txt fingerprint: 911422ea329ed642
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -2525,8 +2525,6 @@ lean_obj::export! {
     forward [
         l_Lean_Elab_Command_elabAttr(O, O, O) -> O; // Lean.Elab.Command.elabAttr def (@& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabAttr___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabAttr (boxed)
-        l_Lean_Elab_Command_elabDeclaration(O, O, O) -> O; // Lean.Elab.Command.elabDeclaration def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabDeclaration___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabDeclaration (boxed)
         l_Lean_Elab_Command_elabInitialize(O, O, O) -> O; // Lean.Elab.Command.elabInitialize def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabInitialize___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabInitialize (boxed)
     ];
@@ -2605,6 +2603,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.expandMutualNamespace" = crate::declaration::expand_mutual_namespace {
         fn l_Lean_Elab_Command_expandMutualNamespace(x0: lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax>;
         boxed l_Lean_Elab_Command_expandMutualNamespace___boxed;
+    }
+    port "Lean.Elab.Command.elabDeclaration" = crate::declaration::elab_declaration {
+        fn l_Lean_Elab_Command_elabDeclaration(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabDeclaration___boxed;
     }
 }
 
