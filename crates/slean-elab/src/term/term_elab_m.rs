@@ -369,32 +369,6 @@ pub fn is_tactic_or_postponed_hole_q(m: &mut TermM<'_>, e: &Expr) -> TermResult<
     })
 }
 
-/// `hasInfoHoleFor mvarId`: whether the info trees already hold the hole for `mvarId`.
-fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> bool {
-    use lean_containers::persistent_array::PersistentArrayExt;
-    use lean_types::lean::elab::info_tree::types::{InfoStateApi, InfoTree, InfoTreeView};
-    fn go(t: &InfoTree, mvar_id: &MVarId) -> bool {
-        match t.view() {
-            InfoTreeView::Hole { mvar_id: m2 } => {
-                <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                    m2.as_obj(),
-                    mvar_id.as_obj(),
-                )
-            }
-            InfoTreeView::Context { t, .. } => go(t, mvar_id),
-            InfoTreeView::Node { children, .. } => {
-                children.foldl(false, |b, c| b || go(c, mvar_id))
-            }
-            _ => false,
-        }
-    }
-    m.inner().inner().with_state(|s| {
-        s.info_state()
-            .trees()
-            .foldl(false, |b, t| b || go(t, mvar_id))
-    })
-}
-
 /// `mkTermInfo elaborator stx e expectedType? lctx? isBinder isDisplayableTerm`: the term's info,
 /// or the hole a later elaboration fills (unless a nested elaboration already emitted it).
 #[allow(clippy::too_many_arguments)]
@@ -414,7 +388,7 @@ pub fn mk_term_info(
         ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
     };
     if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
-        if !has_info_hole_for(m, mvar_id) {
+        if !has_info_hole_for(m, mvar_id)? {
             return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
         }
     }
@@ -3431,4 +3405,369 @@ pub fn with_auto_bound_implicit_loop(
             }
         }
     })
+}
+
+/// `ContainsPendingMVar.visit e`: `false` (Lean's `failure`) when `e` reaches an unassigned,
+/// undelayed metavariable through its subterms, local `let` values and delayed assignments.
+fn contains_pending_mvar_visit(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: &Expr,
+    cache: &mut std::collections::HashSet<Expr>,
+) -> core::result::Result<bool, Exception> {
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::local_context::LocalDeclView;
+    use lean_types::lean::meta::basic::StateApi as _;
+    if cache.contains(e) {
+        return Ok(true);
+    }
+    let ok = match e.view() {
+        ExprView::ForallE {
+            binder_type, body, ..
+        }
+        | ExprView::Lam {
+            binder_type, body, ..
+        } => {
+            contains_pending_mvar_visit(m, binder_type, cache)?
+                && contains_pending_mvar_visit(m, body, cache)?
+        }
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => {
+            contains_pending_mvar_visit(m, r#type, cache)?
+                && contains_pending_mvar_visit(m, value, cache)?
+                && contains_pending_mvar_visit(m, body, cache)?
+        }
+        ExprView::App { r#fn, arg } => {
+            contains_pending_mvar_visit(m, r#fn, cache)?
+                && contains_pending_mvar_visit(m, arg, cache)?
+        }
+        ExprView::Mdata { expr, .. } => contains_pending_mvar_visit(m, expr, cache)?,
+        ExprView::Proj { r#struct, .. } => contains_pending_mvar_visit(m, r#struct, cache)?,
+        ExprView::Fvar { fvar_id } => {
+            let decl = lean_calls::lean::meta::basic::f_var_id_get_decl(m, fvar_id.clone())?;
+            match decl.view() {
+                LocalDeclView::Ldecl { value, .. } => {
+                    let v = value.clone();
+                    contains_pending_mvar_visit(m, &v, cache)?
+                }
+                _ => true,
+            }
+        }
+        ExprView::Mvar { mvar_id } => {
+            let e2 = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, e.clone())?;
+            if !lean_calls::lean::expr::eqv(&e2, e) {
+                contains_pending_mvar_visit(m, &e2, cache)?
+            } else {
+                let mctx = m.with_state(|s| s.mctx().clone());
+                match lean_calls::lean::metavar_context::get_delayed_m_var_assignment_core_q(
+                    &mctx, mvar_id,
+                )
+                .get()
+                .cloned()
+                {
+                    Some(d) => {
+                        use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
+                        contains_pending_mvar_visit(
+                            m,
+                            &Expr::mvar(d.mvar_id_pending().clone()),
+                            cache,
+                        )?
+                    }
+                    None => false,
+                }
+            }
+        }
+        _ => true,
+    };
+    if ok {
+        cache.insert(e.clone());
+    }
+    Ok(ok)
+}
+
+/// `containsPendingMVar e`: whether `e` contains a pending metavariable (also through local
+/// `let` values).
+pub fn contains_pending_mvar(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> core::result::Result<bool, Exception> {
+    let mut cache = std::collections::HashSet::new();
+    Ok(!contains_pending_mvar_visit(m, &e, &mut cache)?)
+}
+
+/// `hasInfoHoleFor.go mvarId t`: whether the tree has a hole for `mvarId`.
+pub fn has_info_hole_for_go(
+    mvar_id: &MVarId,
+    t: &lean_types::lean::elab::info_tree::types::InfoTree,
+) -> bool {
+    use lean_types::lean::elab::info_tree::types::InfoTreeView;
+    match t.view() {
+        InfoTreeView::Hole { mvar_id: m2 } => {
+            lean_containers::name::quick_cmp(
+                Name::cast_ref(m2.as_obj()),
+                Name::cast_ref(mvar_id.as_obj()),
+            ) == std::cmp::Ordering::Equal
+        }
+        InfoTreeView::Context { t, .. } => has_info_hole_for_go(mvar_id, t),
+        InfoTreeView::Node { children, .. } => {
+            lean_calls::lean::data::persistent_array::to_array(children)
+                .iter()
+                .any(|c| has_info_hole_for_go(mvar_id, c))
+        }
+        _ => false,
+    }
+}
+
+/// `hasInfoHoleFor mvarId`: whether the current info trees have a hole for `mvarId`.
+pub fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<bool> {
+    use crate::info_tree::main::InfoTreeM;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    let trees = m.get_info_state().trees().clone();
+    Ok(lean_calls::lean::data::persistent_array::to_array(&trees)
+        .iter()
+        .any(|t| has_info_hole_for_go(mvar_id, t)))
+}
+
+/// `withDeclName name x`: `x` elaborating the declaration `name` (also its info context parent
+/// and auxiliary-name prefix).
+pub fn with_decl_name(m: &mut TermM<'_>, name: Name, x: Obj) -> TermResult<Obj> {
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let ctx = m
+        .ctx()
+        .clone()
+        .with_decl_name_q(LOption::some(name.clone()));
+    let inner = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            lean_calls::lean::elab::term::term_elab_m::with_decl_name_for_aux_naming_at_with_decl_name(m, name.clone(), x.clone())
+            .map_err(|e| e.into_obj())
+        },
+    );
+    m.with_ctx(&ctx, |m| lean_calls::lean::elab::term::term_elab_m::with_save_parent_decl_info_context_at_with_decl_name(m, inner.into_obj()))
+}
+
+/// The name `Lean.Elab.Term.BodyInfo` (the `TypeName` of `BodyInfo`).
+static BODY_INFO_TYPE_NAME: LeanLazy<Name> =
+    LeanLazy::new(|| crate::options::name_of(&["Lean", "Elab", "Term", "BodyInfo"]));
+
+/// `mkBodyInfo stx value?`: the custom info node carrying a definition body. (`BodyInfo` has one
+/// field, so it is represented by `value?`; `Dynamic.mk` pairs it with its type name.)
+pub fn mk_body_info(
+    stx: Syntax,
+    value_q: LOption<Expr>,
+) -> lean_types::lean::elab::info_tree::types::Info {
+    use lean_types::ProdApi;
+    use lean_types::lean::elab::info_tree::types::{CustomInfo, CustomInfoApi, Info, InfoApi};
+    let dynamic = lean_types::Prod::new(BODY_INFO_TYPE_NAME.get().clone(), value_q);
+    Info::of_custom_info(CustomInfo::mk(stx, dynamic.into_obj()))
+}
+
+/// `getBodyInfo? info`: the body carried by a `mkBodyInfo` node.
+pub fn get_body_info_q(
+    info: &lean_types::lean::elab::info_tree::types::Info,
+) -> LOption<LOption<Expr>> {
+    use lean_types::ProdApi;
+    use lean_types::lean::elab::info_tree::types::{CustomInfoApi, InfoView};
+    match info.view() {
+        InfoView::OfCustomInfo { i } => {
+            let d = lean_types::Prod::<Name, LOption<Expr>>::cast_ref(i.value());
+            if lean_containers::name::quick_cmp(d.fst(), BODY_INFO_TYPE_NAME.get())
+                == std::cmp::Ordering::Equal
+            {
+                LOption::some(d.snd().clone())
+            } else {
+                LOption::none()
+            }
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `addAutoBoundImplicits' xs type k inlayHintPos?`: `k` on `xs` extended with the auto-bound
+/// implicits (re-telescoped when some of them are not free variables).
+pub fn add_auto_bound_implicits_prime(
+    m: &mut TermM<'_>,
+    xs: &LArray<Expr>,
+    ty: Expr,
+    k: Obj,
+    inlay_hint_pos_q: LOption<lean_types::init::prelude::PosRaw>,
+) -> TermResult<Obj> {
+    let xs = add_auto_bound_implicits(m, xs, inlay_hint_pos_q)?;
+    if xs.iter().all(|x| lean_calls::lean::expr::is_f_var(x)) {
+        return lean_obj::closure::Closure::cast_ref(&k)
+            .call(m, vec![xs.into_obj(), ty.into_obj()])
+            .map_err(Exception::from_obj);
+    }
+    let n = xs.len() as u64;
+    let e = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        m.inner_mut(),
+        &xs,
+        ty,
+        false,
+        true,
+        true,
+        1,
+    )?;
+    lean_calls::lean::elab::term::term_elab_m::forall_bounded_telescope_at_add_auto_bound_implicits_prime(
+        m,
+        e,
+        LOption::some(lean_obj::Nat::from_u64(n)),
+        k,
+        false,
+        false,
+    )
+}
+
+/// The `MonadCacheT ExprStructEq Unit` cache of `forEachExprWithExposedLevelMVars.visit`: pointer
+/// identity (the expressions are kept alive so their addresses stay unique).
+#[derive(Default)]
+struct ExposedLevelMVarsCache {
+    seen: std::collections::HashSet<usize>,
+    keep: Vec<Expr>,
+}
+
+/// `forEachExprWithExposedLevelMVars.visitLevel u e`: `f` on `e` (with level metavariables exposed)
+/// when `u` has a level metavariable.
+fn for_each_expr_with_exposed_level_mvars_visit_level(
+    m: &mut TermM<'_>,
+    u: &lean_types::lean::level::Level,
+    e: &Expr,
+    f: &Obj,
+) -> TermResult<()> {
+    if lean_calls::lean::level::level_has_m_var(u) {
+        let e2 = lean_calls::lean::elab::term::term_elab_m::expose_level_m_vars(
+            m.inner_mut(),
+            e.clone(),
+        )?;
+        lean_obj::closure::Closure::cast_ref(f)
+            .call(m, vec![e2.into_obj()])
+            .map_err(Exception::from_obj)?;
+    }
+    Ok(())
+}
+
+/// `forEachExprWithExposedLevelMVars.visit e head` with the enclosing expression `cur` (the reader).
+fn for_each_expr_with_exposed_level_mvars_visit(
+    m: &mut TermM<'_>,
+    e: &Expr,
+    head: bool,
+    cur: &Expr,
+    f: &Obj,
+    cache: &std::rc::Rc<std::cell::RefCell<ExposedLevelMVarsCache>>,
+) -> TermResult<()> {
+    use lean_types::lean::expr::ExprView;
+    if !lean_calls::lean::expr::expr_has_level_m_var(e)
+        || cache.borrow().seen.contains(&e.as_obj().addr())
+    {
+        return Ok(());
+    }
+    match e.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        }
+        | ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            for_each_expr_with_exposed_level_mvars_visit(m, binder_type, false, e, f, cache)?;
+            let (body, e2, f2, c2) = (body.clone(), e.clone(), f.clone(), cache.clone());
+            let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                1,
+                move |m, args| {
+                    let b = lean_calls::lean::expr::instantiate1(
+                        &body,
+                        &Expr::from_obj(args[0].clone()),
+                    );
+                    for_each_expr_with_exposed_level_mvars_visit(m, &b, false, &e2, &f2, &c2)
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            lean_calls::lean::elab::term::term_elab_m::with_local_decl_at_elab_implicit_lambda_loop(
+                m,
+                binder_name.clone(),
+                binder_info as u8,
+                binder_type.clone(),
+                k.into_obj(),
+                lean_types::lean::local_context::LocalDeclKind::Default as u8,
+            )?;
+        }
+        ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            nondep,
+        } => {
+            for_each_expr_with_exposed_level_mvars_visit(m, r#type, false, e, f, cache)?;
+            for_each_expr_with_exposed_level_mvars_visit(m, value, false, e, f, cache)?;
+            let (body, e2, f2, c2) = (body.clone(), e.clone(), f.clone(), cache.clone());
+            let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                1,
+                move |m, args| {
+                    let b = lean_calls::lean::expr::instantiate1(
+                        &body,
+                        &Expr::from_obj(args[0].clone()),
+                    );
+                    for_each_expr_with_exposed_level_mvars_visit(m, &b, false, &e2, &f2, &c2)
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            lean_calls::lean::elab::binders::with_let_decl_at_elab_let_decl_aux(
+                m,
+                decl_name.clone(),
+                r#type.clone(),
+                value.clone(),
+                k.into_obj(),
+                nondep,
+                lean_types::lean::local_context::LocalDeclKind::Default as u8,
+            )?;
+        }
+        ExprView::Mdata { expr, .. } => {
+            for_each_expr_with_exposed_level_mvars_visit(m, expr, false, e, f, cache)?
+        }
+        ExprView::Proj { r#struct, .. } => {
+            for_each_expr_with_exposed_level_mvars_visit(m, r#struct, false, e, f, cache)?
+        }
+        ExprView::Sort { u } => for_each_expr_with_exposed_level_mvars_visit_level(m, u, cur, f)?,
+        ExprView::Const { us, .. } => {
+            let r = if head { cur } else { e };
+            for u in us.iter() {
+                for_each_expr_with_exposed_level_mvars_visit_level(m, u, r, f)?;
+            }
+        }
+        ExprView::App { .. } => {
+            let fun = lean_calls::lean::expr::get_app_fn(e);
+            let args = lean_calls::lean::expr::get_app_args(e.clone());
+            for_each_expr_with_exposed_level_mvars_visit(m, &fun, true, e, f, cache)?;
+            for a in args.iter() {
+                for_each_expr_with_exposed_level_mvars_visit(m, a, false, e, f, cache)?;
+            }
+        }
+        _ => {}
+    }
+    let mut c = cache.borrow_mut();
+    c.seen.insert(e.as_obj().addr());
+    c.keep.push(e.clone());
+    Ok(())
+}
+
+/// `forEachExprWithExposedLevelMVars e f`: `f` on each subterm (whole applications) of `e` with
+/// level metavariables, those exposed for printing.
+pub fn for_each_expr_with_exposed_level_mvars(
+    m: &mut TermM<'_>,
+    e: Expr,
+    f: Obj,
+) -> TermResult<()> {
+    let cache = std::rc::Rc::new(std::cell::RefCell::new(ExposedLevelMVarsCache::default()));
+    for_each_expr_with_exposed_level_mvars_visit(m, &e, false, &e, &f, &cache)
 }
