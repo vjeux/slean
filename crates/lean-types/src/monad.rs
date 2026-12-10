@@ -461,3 +461,6 @@ pub type DocM<'a> = lean_obj::monad::ScalarReaderLayer<
         StateLayer<'a, elab::doc_string::State, TermM<'a>>,
     >,
 >;
+
+/// `TryTacticM := ReaderT Try.Ctx TacticM` (`Lean/Elab/Tactic/Try.lean`, the tactic-meta track).
+pub type TryTacticM<'a> = ReaderLayer<'a, crate::lean::elab::tactic::r#try::Ctx, TacticM<'a>>;
