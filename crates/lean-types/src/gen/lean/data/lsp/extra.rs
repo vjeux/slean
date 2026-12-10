@@ -3,13 +3,17 @@
 
 /// `Lean.Lsp.DependencyBuildMode` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Lsp.DependencyBuildMode", rust = crate::lean::data::lsp::extra::DependencyBuildMode, enumeration)]
 pub enum DependencyBuildMode {
     /// `Lean.Lsp.DependencyBuildMode.always`
+    #[lean(ctor = "always")]
     Always = 0,
     /// `Lean.Lsp.DependencyBuildMode.once`
+    #[lean(ctor = "once")]
     Once = 1,
     /// `Lean.Lsp.DependencyBuildMode.never`
+    #[lean(ctor = "never")]
     Never = 2,
 }
 
@@ -710,13 +714,17 @@ impl LeanImportKindApi for LeanImportKind {
 
 /// `Lean.Lsp.LeanImportMetaKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Lsp.LeanImportMetaKind", rust = crate::lean::data::lsp::extra::LeanImportMetaKind, enumeration)]
 pub enum LeanImportMetaKind {
     /// `Lean.Lsp.LeanImportMetaKind.nonMeta`
+    #[lean(ctor = "nonMeta")]
     NonMeta = 0,
     /// `Lean.Lsp.LeanImportMetaKind.meta`
+    #[lean(ctor = "meta")]
     Meta = 1,
     /// `Lean.Lsp.LeanImportMetaKind.full`
+    #[lean(ctor = "full")]
     Full = 2,
 }
 
@@ -2235,29 +2243,96 @@ impl WaitForILeansParamsApi for WaitForILeansParams {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.HighlightMatchesOptions", rust = crate::lean::data::lsp::extra::HighlightMatchesOptions, inductive)]
+    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean::data::lsp::extra::HighlightMatchesOptions as crate::lean::data::lsp::extra::HighlightMatchesOptionsApi>::mk_(), fields())]
     pub struct HighlightMatchesOptions;
     pub struct LeanDidOpenTextDocumentParams;
     pub struct LeanFileProgressParams;
     pub struct LeanFileProgressProcessingInfo;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanImport", rust = crate::lean::data::lsp::extra::LeanImport, structure)]
+    #[lean(field = "module", get = module, ty = crate::lean::data::lsp::extra::LeanModule)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::data::lsp::extra::LeanImportKind)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanImport as crate::lean::data::lsp::extra::LeanImportApi>::mk(module, kind))]
     pub struct LeanImport;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanImportKind", rust = crate::lean::data::lsp::extra::LeanImportKind, structure)]
+    #[lean(field = "isPrivate", get = is_private, ty = bool)]
+    #[lean(field = "isAll", get = is_all, ty = bool)]
+    #[lean(field = "metaKind", get = meta_kind, ty = crate::lean::data::lsp::extra::LeanImportMetaKind)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanImportKind as crate::lean::data::lsp::extra::LeanImportKindApi>::mk(is_private, is_all, meta_kind))]
     pub struct LeanImportKind;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanModule", rust = crate::lean::data::lsp::extra::LeanModule, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanModule as crate::lean::data::lsp::extra::LeanModuleApi>::mk(name, uri, data_q))]
     pub struct LeanModule;
     pub struct LeanModuleHierarchyImportedByParams;
     pub struct LeanModuleHierarchyImportsParams;
     pub struct LeanPrepareModuleHierarchyParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LineRange", rust = crate::lean::data::lsp::extra::LineRange, structure)]
+    #[lean(field = "start", get = start, ty = lean_obj::Nat)]
+    #[lean(field = "end", get = end, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LineRange as crate::lean::data::lsp::extra::LineRangeApi>::mk(start, end))]
     pub struct LineRange;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ModuleHierarchyOptions", rust = crate::lean::data::lsp::extra::ModuleHierarchyOptions, inductive)]
+    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean::data::lsp::extra::ModuleHierarchyOptions as crate::lean::data::lsp::extra::ModuleHierarchyOptionsApi>::mk_(), fields())]
     pub struct ModuleHierarchyOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.PlainGoal", rust = crate::lean::data::lsp::extra::PlainGoal, structure)]
+    #[lean(field = "rendered", get = rendered, ty = lean_obj::LString)]
+    #[lean(field = "goals", get = goals, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::PlainGoal as crate::lean::data::lsp::extra::PlainGoalApi>::mk(rendered, goals))]
     pub struct PlainGoal;
     pub struct PlainGoalParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.PlainTermGoal", rust = crate::lean::data::lsp::extra::PlainTermGoal, structure)]
+    #[lean(field = "goal", get = goal, ty = lean_obj::LString)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(mk = <crate::lean::data::lsp::extra::PlainTermGoal as crate::lean::data::lsp::extra::PlainTermGoalApi>::mk(goal, range))]
     pub struct PlainTermGoal;
     pub struct PlainTermGoalParams;
     pub struct RpcCallParams;
     pub struct RpcConnectParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RpcKeepAliveParams", rust = crate::lean::data::lsp::extra::RpcKeepAliveParams, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "sessionId", get = session_id, ty = u64)]
+    #[lean(mk = <crate::lean::data::lsp::extra::RpcKeepAliveParams as crate::lean::data::lsp::extra::RpcKeepAliveParamsApi>::mk(uri, session_id))]
     pub struct RpcKeepAliveParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RpcOptions", rust = crate::lean::data::lsp::extra::RpcOptions, structure)]
+    #[lean(field = "highlightMatchesProvider?", get = highlight_matches_provider_q, ty = crate::Option<crate::lean::data::lsp::extra::HighlightMatchesOptions>)]
+    #[lean(field = "rpcWireFormat?", get = rpc_wire_format_q, ty = crate::Option<crate::Boxed<crate::lean::server::rpc::basic::RpcWireFormat>>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::RpcOptions as crate::lean::data::lsp::extra::RpcOptionsApi>::mk(highlight_matches_provider_q, rpc_wire_format_q))]
     pub struct RpcOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RpcReleaseParams", rust = crate::lean::data::lsp::extra::RpcReleaseParams, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "sessionId", get = session_id, ty = u64)]
+    #[lean(field = "refs", get = refs, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::RpcReleaseParams as crate::lean::data::lsp::extra::RpcReleaseParamsApi>::mk(uri, session_id, refs))]
     pub struct RpcReleaseParams;
     pub struct WaitForDiagnostics;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WaitForDiagnosticsParams", rust = crate::lean::data::lsp::extra::WaitForDiagnosticsParams, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "version", get = version, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::data::lsp::extra::WaitForDiagnosticsParams as crate::lean::data::lsp::extra::WaitForDiagnosticsParamsApi>::mk(uri, version))]
     pub struct WaitForDiagnosticsParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WaitForILeans", rust = crate::lean::data::lsp::extra::WaitForILeans, inductive)]
+    #[lean(ctor = "mk", variant = Mk, mk = <crate::lean::data::lsp::extra::WaitForILeans as crate::lean::data::lsp::extra::WaitForILeansApi>::mk_(), fields())]
     pub struct WaitForILeans;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WaitForILeansParams", rust = crate::lean::data::lsp::extra::WaitForILeansParams, structure)]
+    #[lean(field = "uri?", get = uri_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "version?", get = version_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::WaitForILeansParams as crate::lean::data::lsp::extra::WaitForILeansParamsApi>::mk(uri_q, version_q))]
     pub struct WaitForILeansParams;
 }

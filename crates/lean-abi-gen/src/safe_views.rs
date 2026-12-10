@@ -250,6 +250,12 @@ impl TypeDb {
         let mut code: BTreeMap<String, String> = BTreeMap::new();
         let mut markers: BTreeMap<String, String> = BTreeMap::new();
         let mut used: FxHashMap<String, FxHashSet<String>> = FxHashMap::default();
+        // The classes lean-derive derives for each type (spec 002 FR17).
+        let derivable: Vec<(&'static str, FxHashSet<String>)> = crate::derive_attrs::CLASSES
+            .iter()
+            .map(|(c, _)| (*c, self.derivable(&chosen, c)))
+            .collect();
+        let mut derive_emitted: Vec<(String, String, &'static str, bool)> = Vec::new();
         for ind in &chosen {
             let path = self.view_path(&ind.name).unwrap_or_default();
             let rust_name = path.rsplit("::").next().unwrap_or_default().to_string();
@@ -260,10 +266,25 @@ impl TypeDb {
             {
                 continue;
             }
-            let (c, m) = self.emit_safe_type(ind, &rust_name);
+            let classes: Vec<&'static str> = derivable
+                .iter()
+                .filter(|(_, ok)| ok.contains(&path))
+                .map(|(c, _)| *c)
+                .collect();
+            if !classes.is_empty() && self.derive_attrs(ind, &classes).is_some() {
+                for c in &classes {
+                    let borrow = self.derived[&ind.name]
+                        .iter()
+                        .find(|(k, _)| k == c)
+                        .is_some_and(|(_, b)| *b);
+                    derive_emitted.push((ind.name.clone(), path.clone(), *c, borrow));
+                }
+            }
+            let (c, m) = self.emit_safe_type(ind, &rust_name, &classes);
             code.entry(ind.module.clone()).or_default().push_str(&c);
             markers.entry(ind.module.clone()).or_default().push_str(&m);
         }
+        self.derive_emitted = derive_emitted;
         let types = chosen.len();
         (
             Views {
@@ -276,9 +297,18 @@ impl TypeDb {
     }
 
     /// One type's code and marker.
-    fn emit_safe_type(&self, ind: &Inductive, rust_name: &str) -> (String, String) {
+    fn emit_safe_type(
+        &self,
+        ind: &Inductive,
+        rust_name: &str,
+        classes: &[&str],
+    ) -> (String, String) {
+        let derive = self.derive_attrs(ind, classes);
         if let Some(repr) = self.impure.get(&ind.name).copied().and_then(|i| i.scalar()) {
-            return (self.safe_enum(ind, rust_name, repr), String::new());
+            return (
+                self.safe_enum(ind, rust_name, repr, derive.as_ref()),
+                String::new(),
+            );
         }
         let g = self.type_params(ind);
         if self.trivial.contains_key(&ind.name) {
@@ -308,13 +338,27 @@ impl TypeDb {
         } else {
             self.safe_inductive(ind, rust_name, &g, &ctors)
         };
-        (code, marker(rust_name, &g))
+        let mut m = String::new();
+        if let Some((attrs, _)) = &derive {
+            for l in attrs.lines() {
+                m.push_str(&format!("    {l}\n"));
+            }
+        }
+        m.push_str(&marker(rust_name, &g));
+        (code, m)
     }
 
-    fn safe_enum(&self, ind: &Inductive, rust_name: &str, repr: Scalar) -> String {
+    fn safe_enum(
+        &self,
+        ind: &Inductive,
+        rust_name: &str,
+        repr: Scalar,
+        derive: Option<&(String, Vec<String>)>,
+    ) -> String {
         let r = repr.rust();
+        let attrs = derive.map_or(String::new(), |(a, _)| a.clone());
         let mut s = format!(
-            "/// `{}` (an enumeration, passed unboxed as `{r}`).\n#[repr({r})]\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\npub enum {rust_name} {{\n",
+            "/// `{}` (an enumeration, passed unboxed as `{r}`).\n#[repr({r})]\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n{attrs}pub enum {rust_name} {{\n",
             ind.name
         );
         let mut variants = Vec::new();
@@ -324,7 +368,10 @@ impl TypeDb {
             if !seen.insert(v.clone()) {
                 v = format!("{v}{i}");
             }
-            let _ = writeln!(s, "    /// `{c}`\n    {v} = {i},");
+            let vattr = derive
+                .and_then(|(_, vs)| vs.get(i))
+                .map_or(String::new(), |a| format!("    {a}\n"));
+            let _ = writeln!(s, "    /// `{c}`\n{vattr}    {v} = {i},");
             variants.push(v);
         }
         let _ = writeln!(

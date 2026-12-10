@@ -1,0 +1,96 @@
+//! The JSON runtime of lean-derive's derived instances (spec 002 FR17): `lean_types::derive::JsonRt`
+//! over this crate's ports of Lean.Data.Json, so a derived `ToJson`/`FromJson` calls the same
+//! `Json.mkObj`, `getObjValD`, `getTag?`, `parseCtorFields` and `Json.pretty` as Lean's.
+
+use crate::data::json::{get_obj_val_d, mk_obj, pretty};
+use crate::data::json_from_to::{
+    get_tag_q, name_from_json_q, parse_ctor_fields, uint64_from_json_q, usize_from_json_q,
+};
+use lean_obj::{LArray, LString, Nat};
+use lean_types::derive::JsonRt;
+use lean_types::init::prelude::{ExceptView, Name, NameApi};
+use lean_types::lean::data::json::basic::Json;
+use lean_types::prelude::*;
+use lean_types::{List, Prod, ProdApi};
+
+type LOption<T> = lean_types::Option<T>;
+
+/// slean-data's JSON operations, for derived instances.
+pub struct Rt;
+
+impl JsonRt for Rt {
+    fn mk_obj(pairs: Vec<(LString, Json)>) -> Json {
+        mk_obj(&List::from_vec(
+            pairs.into_iter().map(|(k, v)| Prod::new(k, v)).collect(),
+        ))
+    }
+    fn get_obj_val_d(j: &Json, k: &str) -> Json {
+        get_obj_val_d(j.clone(), &LString::new(k))
+    }
+    fn get_tag_q(j: &Json) -> Option<LString> {
+        get_tag_q(j.clone()).get().cloned()
+    }
+    fn parse_ctor_fields(
+        j: &Json,
+        tag: &str,
+        n_fields: usize,
+        field_names: Option<&[&str]>,
+    ) -> Result<Vec<Json>, LString> {
+        let names = field_names.map(|ns| {
+            LArray::from_vec(
+                ns.iter()
+                    .map(|s| Name::str(Name::anonymous(), LString::new(s)))
+                    .collect(),
+            )
+        });
+        let r = parse_ctor_fields(
+            j.clone(),
+            &LString::new(tag),
+            Nat::from_u64(n_fields as u64),
+            LOption::from_option(names),
+        );
+        match r.view() {
+            ExceptView::Ok { a0 } => Ok(a0.iter().cloned().collect()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+    fn to_string(j: &Json) -> String {
+        pretty(j.clone(), &Nat::small(80)).as_str().to_owned()
+    }
+    fn name_to_string(n: &Name) -> LString {
+        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    }
+    fn name_from_json(j: &Json) -> Result<Name, LString> {
+        match name_from_json_q(j.clone()).view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+    fn u64_from_json(j: &Json) -> Result<u64, LString> {
+        match uint64_from_json_q(j.clone()).view() {
+            ExceptView::Ok { a0 } => Ok(a0.get()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+    fn usize_from_json(j: &Json) -> Result<usize, LString> {
+        match usize_from_json_q(j.clone()).view() {
+            ExceptView::Ok { a0 } => Ok(a0.get()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
+}
+
+/// A derived `fromJson?`'s result as Lean's `Except String α`.
+pub fn except<T: lean_obj::Value>(
+    r: Result<T, LString>,
+) -> lean_types::init::prelude::Except<LString, T> {
+    use lean_types::init::prelude::{Except, ExceptApi};
+    match r {
+        Ok(x) => Except::ok(x),
+        Err(e) => Except::error(e),
+    }
+}

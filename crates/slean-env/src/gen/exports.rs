@@ -1361,8 +1361,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Message, runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_DocString_Links] meta [runtime_initialize_Lean_Message];
     forward [
-        l_Lean_ErrorExplanation_instFromJsonMetadata_fromJson(O) -> O; // Lean.ErrorExplanation.instFromJsonMetadata.fromJson def (TObject) : Object
-        l_Lean_ErrorExplanation_instToJsonMetadata_toJson(O) -> O; // Lean.ErrorExplanation.instToJsonMetadata.toJson def (Object) : TObject
         l_Lean_ErrorExplanation_summaryWithSeverity(O) -> O; // Lean.ErrorExplanation.summaryWithSeverity def (@& Object) : Object
         l_Lean_ErrorExplanation_summaryWithSeverity___boxed(O) -> O; // Lean.ErrorExplanation.summaryWithSeverity (boxed)
         l_Lean_getErrorExplanation_x3f(O, O, O, O) -> O; // Lean.getErrorExplanation? def (Erased, Object, Object, TObject) : TObject
@@ -1383,6 +1381,12 @@ lean_obj::export! {
     }
     port "Lean.getErrorExplanationsRaw" = crate::error_explanation::get_error_explanations_raw {
         fn l_Lean_getErrorExplanationsRaw(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::error_explanation::ErrorExplanation>>;
+    }
+    port "Lean.ErrorExplanation.instFromJsonMetadata.fromJson" = crate::derived::lean_error_explanation_inst_from_json_metadata_from_json {
+        fn l_Lean_ErrorExplanation_instFromJsonMetadata_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::error_explanation::Metadata>;
+    }
+    port "Lean.ErrorExplanation.instToJsonMetadata.toJson" = crate::derived::lean_error_explanation_inst_to_json_metadata_to_json {
+        fn l_Lean_ErrorExplanation_instToJsonMetadata_toJson(x0: lean_types::lean::error_explanation::Metadata) -> lean_types::lean::data::json::basic::Json;
     }
 }
 
@@ -2160,9 +2164,6 @@ lean_obj::export! {
         l_Lean_instBEqIRPhases_beq___boxed(O, O) -> O; // Lean.instBEqIRPhases.beq (boxed)
         l_Lean_instBEqImport_beq(O, O) -> u8; // Lean.instBEqImport.beq def (@& Object, @& Object) : UInt8
         l_Lean_instBEqImport_beq___boxed(O, O) -> O; // Lean.instBEqImport.beq (boxed)
-        l_Lean_instFromJsonImport_fromJson(O) -> O; // Lean.instFromJsonImport.fromJson def (TObject) : Object
-        l_Lean_instFromJsonModuleArtifacts_fromJson(O) -> O; // Lean.instFromJsonModuleArtifacts.fromJson def (TObject) : Object
-        l_Lean_instFromJsonModuleHeader_fromJson(O) -> O; // Lean.instFromJsonModuleHeader.fromJson def (TObject) : Object
         l_Lean_instFromJsonModuleSetup_fromJson(O) -> O; // Lean.instFromJsonModuleSetup.fromJson def (TObject) : Object
         l_Lean_instHashableImport_hash(O) -> u64; // Lean.instHashableImport.hash def (@& Object) : UInt64
         l_Lean_instHashableImport_hash___boxed(O) -> O; // Lean.instHashableImport.hash (boxed)
@@ -2186,11 +2187,7 @@ lean_obj::export! {
         l_Lean_instReprPlugin_repr(O, O) -> O; // Lean.instReprPlugin.repr def (Object, @& TObject) : TObject
         l_Lean_instReprPlugin_repr___boxed(O, O) -> O; // Lean.instReprPlugin.repr (boxed)
         l_Lean_instReprPlugin_repr___redArg(O) -> O; // Lean.instReprPlugin.repr._redArg def (Object) : TObject
-        l_Lean_instToJsonImport_toJson(O) -> O; // Lean.instToJsonImport.toJson def (Object) : TObject
-        l_Lean_instToJsonModuleArtifacts_toJson(O) -> O; // Lean.instToJsonModuleArtifacts.toJson def (Object) : TObject
-        l_Lean_instToJsonModuleHeader_toJson(O) -> O; // Lean.instToJsonModuleHeader.toJson def (Object) : TObject
         l_Lean_instToJsonModuleSetup_toJson(O) -> O; // Lean.instToJsonModuleSetup.toJson def (Object) : TObject
-        l_Lean_instToJsonPlugin_toJson(O) -> O; // Lean.instToJsonPlugin.toJson def (Object) : TObject
     ];
     aliases [l_Lean_Plugin_instCoeFilePath, l_Lean_Plugin_instFromJson, l_Lean_instBEqIRPhases, l_Lean_instBEqImport, l_Lean_instCoeNameImport, l_Lean_instFromJsonImport, l_Lean_instFromJsonImportArtifacts, l_Lean_instFromJsonModuleArtifacts, l_Lean_instFromJsonModuleHeader, l_Lean_instFromJsonModuleSetup, l_Lean_instHashableImport, l_Lean_instInhabitedImport, l_Lean_instInhabitedImportArtifacts, l_Lean_instInhabitedImportArtifacts_default, l_Lean_instInhabitedImport_default, l_Lean_instInhabitedModuleArtifacts, l_Lean_instInhabitedModuleArtifacts_default, l_Lean_instInhabitedModuleHeader, l_Lean_instInhabitedModuleHeader_default, l_Lean_instInhabitedModuleSetup, l_Lean_instInhabitedModuleSetup_default, l_Lean_instReprIRPhases, l_Lean_instReprImport, l_Lean_instReprImportArtifacts, l_Lean_instReprModuleArtifacts, l_Lean_instReprModuleHeader, l_Lean_instReprModuleSetup, l_Lean_instReprPlugin, l_Lean_instToJsonImport, l_Lean_instToJsonImportArtifacts, l_Lean_instToJsonModuleArtifacts, l_Lean_instToJsonModuleHeader, l_Lean_instToJsonModuleSetup, l_Lean_instToJsonPlugin, l_Lean_instToStringImport];
     globals [];
@@ -2238,6 +2235,27 @@ lean_obj::export! {
     port "Lean.ModuleSetup.load" = crate::setup::module_setup_load {
         fn l_Lean_ModuleSetup_load(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> eio lean_types::lean::setup::ModuleSetup;
         boxed l_Lean_ModuleSetup_load___boxed;
+    }
+    port "Lean.instFromJsonImport.fromJson" = crate::derived::lean_inst_from_json_import_from_json {
+        fn l_Lean_instFromJsonImport_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::setup::Import>;
+    }
+    port "Lean.instToJsonImport.toJson" = crate::derived::lean_inst_to_json_import_to_json {
+        fn l_Lean_instToJsonImport_toJson(x0: lean_types::lean::setup::Import) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.instFromJsonModuleArtifacts.fromJson" = crate::derived::lean_inst_from_json_module_artifacts_from_json {
+        fn l_Lean_instFromJsonModuleArtifacts_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::setup::ModuleArtifacts>;
+    }
+    port "Lean.instToJsonModuleArtifacts.toJson" = crate::derived::lean_inst_to_json_module_artifacts_to_json {
+        fn l_Lean_instToJsonModuleArtifacts_toJson(x0: lean_types::lean::setup::ModuleArtifacts) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.instFromJsonModuleHeader.fromJson" = crate::derived::lean_inst_from_json_module_header_from_json {
+        fn l_Lean_instFromJsonModuleHeader_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::setup::ModuleHeader>;
+    }
+    port "Lean.instToJsonModuleHeader.toJson" = crate::derived::lean_inst_to_json_module_header_to_json {
+        fn l_Lean_instToJsonModuleHeader_toJson(x0: lean_types::lean::setup::ModuleHeader) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.instToJsonPlugin.toJson" = crate::derived::lean_inst_to_json_plugin_to_json {
+        fn l_Lean_instToJsonPlugin_toJson(x0: lean_types::lean::setup::Plugin) -> lean_types::lean::data::json::basic::Json;
     }
 }
 

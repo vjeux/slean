@@ -895,6 +895,11 @@ impl PublishDiagnosticsParamsApi for PublishDiagnosticsParams {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DiagnosticCode;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DiagnosticRelatedInformation", rust = crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation, structure)]
+    #[lean(field = "location", get = location, ty = crate::lean::data::lsp::basic::Location)]
+    #[lean(field = "message", get = message, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation as crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformationApi>::mk(location, message))]
     pub struct DiagnosticRelatedInformation;
     pub struct DiagnosticWith<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct PublishDiagnosticsParams;

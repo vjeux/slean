@@ -1323,6 +1323,12 @@ pub mod kinds {
     pub struct CodeActionDisabled;
     pub struct CodeActionLiteralSupport;
     pub struct CodeActionLiteralSupportValueSet;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionOptions", rust = crate::lean::data::lsp::code_actions::CodeActionOptions, structure)]
+    #[lean(field = "workDoneProgress", get = to_work_done_progress_options, ty = bool)]
+    #[lean(field = "codeActionKinds?", get = code_action_kinds_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(field = "resolveProvider?", get = resolve_provider_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionOptions as crate::lean::data::lsp::code_actions::CodeActionOptionsApi>::mk(to_work_done_progress_options, code_action_kinds_q, resolve_provider_q))]
     pub struct CodeActionOptions;
     pub struct CodeActionParams;
 }

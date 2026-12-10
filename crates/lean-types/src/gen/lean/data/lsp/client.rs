@@ -162,6 +162,12 @@ impl RegistrationParamsApi for RegistrationParams {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.Registration", rust = crate::lean::data::lsp::client::Registration, structure)]
+    #[lean(field = "id", get = id, ty = lean_obj::LString)]
+    #[lean(field = "method", get = method, ty = lean_obj::LString)]
+    #[lean(field = "registerOptions", get = register_options, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(mk = <crate::lean::data::lsp::client::Registration as crate::lean::data::lsp::client::RegistrationApi>::mk(id, method, register_options))]
     pub struct Registration;
     pub struct RegistrationParams;
 }

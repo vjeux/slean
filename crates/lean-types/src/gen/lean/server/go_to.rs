@@ -215,13 +215,17 @@ impl GoToContextApi for GoToContext {
 
 /// `Lean.Server.GoToKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Server.GoToKind", rust = crate::lean::server::go_to::GoToKind, enumeration)]
 pub enum GoToKind {
     /// `Lean.Server.GoToKind.declaration`
+    #[lean(ctor = "declaration")]
     Declaration = 0,
     /// `Lean.Server.GoToKind.definition`
+    #[lean(ctor = "definition")]
     Definition = 1,
     /// `Lean.Server.GoToKind.type`
+    #[lean(ctor = "type")]
     Type = 2,
 }
 

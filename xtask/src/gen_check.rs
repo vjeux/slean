@@ -56,7 +56,15 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             name: "safe views and glue".into(),
             args: strs(&["abi-gen", "--safe"]),
             inputs: with(&[]),
-            outputs: strs(&["crates/lean-types/src/", "crates/lean-glue/src/"]),
+            // The derived instances' exports too (spec 002 FR17).
+            outputs: strs(&[
+                "crates/lean-types/src/",
+                "crates/lean-glue/src/",
+                "crates/slean-data/src/gen/derived.rs",
+                "crates/slean-data/ports.txt",
+                "crates/slean-env/src/gen/derived.rs",
+                "crates/slean-env/ports.txt",
+            ]),
         },
         Generator {
             name: "port exports".into(),

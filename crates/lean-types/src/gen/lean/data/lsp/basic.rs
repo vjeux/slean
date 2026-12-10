@@ -3191,33 +3191,124 @@ impl WorkspaceEditApi for WorkspaceEdit {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ApplyWorkspaceEditParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ChangeAnnotation", rust = crate::lean::data::lsp::basic::ChangeAnnotation, structure)]
+    #[lean(field = "label", get = label, ty = lean_obj::LString)]
+    #[lean(field = "needsConfirmation", get = needs_confirmation, ty = bool)]
+    #[lean(field = "description?", get = description_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::ChangeAnnotation as crate::lean::data::lsp::basic::ChangeAnnotationApi>::mk(label, needs_confirmation, description_q))]
     pub struct ChangeAnnotation;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.Command", rust = crate::lean::data::lsp::basic::Command, structure)]
+    #[lean(field = "title", get = title, ty = lean_obj::LString)]
+    #[lean(field = "command", get = command, ty = lean_obj::LString)]
+    #[lean(field = "arguments?", get = arguments_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::json::basic::Json>>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::Command as crate::lean::data::lsp::basic::CommandApi>::mk(title, command, arguments_q))]
     pub struct Command;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CreateFile", rust = crate::lean::data::lsp::basic::CreateFile, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "options?", get = options_q, ty = crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>)]
+    #[lean(field = "annotationId?", get = annotation_id_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::CreateFile as crate::lean::data::lsp::basic::CreateFileApi>::mk(uri, options_q, annotation_id_q))]
     pub struct CreateFile;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CreateFile.Options", rust = crate::lean::data::lsp::basic::CreateFileOptions, structure)]
+    #[lean(field = "overwrite", get = overwrite, ty = bool)]
+    #[lean(field = "ignoreIfExists", get = ignore_if_exists, ty = bool)]
+    #[lean(mk = <crate::lean::data::lsp::basic::CreateFileOptions as crate::lean::data::lsp::basic::CreateFileOptionsApi>::mk(overwrite, ignore_if_exists))]
     pub struct CreateFileOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DeleteFile", rust = crate::lean::data::lsp::basic::DeleteFile, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "options?", get = options_q, ty = crate::Option<crate::lean::data::lsp::basic::DeleteFileOptions>)]
+    #[lean(field = "annotationId?", get = annotation_id_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::DeleteFile as crate::lean::data::lsp::basic::DeleteFileApi>::mk(uri, options_q, annotation_id_q))]
     pub struct DeleteFile;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DeleteFile.Options", rust = crate::lean::data::lsp::basic::DeleteFileOptions, structure)]
+    #[lean(field = "recursive", get = recursive, ty = bool)]
+    #[lean(field = "ignoreIfNotExists", get = ignore_if_not_exists, ty = bool)]
+    #[lean(mk = <crate::lean::data::lsp::basic::DeleteFileOptions as crate::lean::data::lsp::basic::DeleteFileOptionsApi>::mk(recursive, ignore_if_not_exists))]
     pub struct DeleteFileOptions;
     pub struct DocumentChange;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.DocumentFilter", rust = crate::lean::data::lsp::basic::DocumentFilter, structure)]
+    #[lean(field = "language?", get = language_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "scheme?", get = scheme_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "pattern?", get = pattern_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::DocumentFilter as crate::lean::data::lsp::basic::DocumentFilterApi>::mk(language_q, scheme_q, pattern_q))]
     pub struct DocumentFilter;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.Location", rust = crate::lean::data::lsp::basic::Location, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(mk = <crate::lean::data::lsp::basic::Location as crate::lean::data::lsp::basic::LocationApi>::mk(uri, range))]
     pub struct Location;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LocationLink", rust = crate::lean::data::lsp::basic::LocationLink, structure)]
+    #[lean(field = "originSelectionRange?", get = origin_selection_range_q, ty = crate::Option<crate::lean::data::lsp::basic_aux::Range>)]
+    #[lean(field = "targetUri", get = target_uri, ty = lean_obj::LString)]
+    #[lean(field = "targetRange", get = target_range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "targetSelectionRange", get = target_selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(mk = <crate::lean::data::lsp::basic::LocationLink as crate::lean::data::lsp::basic::LocationLinkApi>::mk(origin_selection_range_q, target_uri, target_range, target_selection_range))]
     pub struct LocationLink;
     pub struct MarkupContent;
     pub struct PartialResultParams;
     pub struct ProgressParams<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RenameFile", rust = crate::lean::data::lsp::basic::RenameFile, structure)]
+    #[lean(field = "oldUri", get = old_uri, ty = lean_obj::LString)]
+    #[lean(field = "newUri", get = new_uri, ty = lean_obj::LString)]
+    #[lean(field = "options?", get = options_q, ty = crate::Option<crate::lean::data::lsp::basic::CreateFileOptions>)]
+    #[lean(field = "annotationId?", get = annotation_id_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::RenameFile as crate::lean::data::lsp::basic::RenameFileApi>::mk(old_uri, new_uri, options_q, annotation_id_q))]
     pub struct RenameFile;
     pub struct ResolveSupport;
     pub struct SnippetString;
     pub struct StaticRegistrationOptions;
     pub struct TextDocumentEdit;
     pub struct TextDocumentIdentifier;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentItem", rust = crate::lean::data::lsp::basic::TextDocumentItem, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "languageId", get = language_id, ty = lean_obj::LString)]
+    #[lean(field = "version", get = version, ty = lean_obj::Nat)]
+    #[lean(field = "text", get = text, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::basic::TextDocumentItem as crate::lean::data::lsp::basic::TextDocumentItemApi>::mk(uri, language_id, version, text))]
     pub struct TextDocumentItem;
     pub struct TextDocumentPositionParams;
     pub struct TextDocumentRegistrationOptions;
     pub struct TextEdit;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.VersionedTextDocumentIdentifier", rust = crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "version?", get = version_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier as crate::lean::data::lsp::basic::VersionedTextDocumentIdentifierApi>::mk(uri, version_q))]
     pub struct VersionedTextDocumentIdentifier;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Lsp.WorkDoneProgressBegin", rust = crate::lean::data::lsp::basic::WorkDoneProgressBegin, structure)]
+    #[lean(field = "kind", get = to_work_done_progress_report.kind, ty = lean_obj::LString)]
+    #[lean(field = "message?", get = to_work_done_progress_report.message_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "cancellable", get = to_work_done_progress_report.cancellable, ty = bool)]
+    #[lean(field = "percentage?", get = to_work_done_progress_report.percentage_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(field = "title", get = title, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressBegin as crate::lean::data::lsp::basic::WorkDoneProgressBeginApi>::mk(<crate::lean::data::lsp::basic::WorkDoneProgressReport as crate::lean::data::lsp::basic::WorkDoneProgressReportApi>::mk(kind, message_q, cancellable, percentage_q), title))]
     pub struct WorkDoneProgressBegin;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Lsp.WorkDoneProgressEnd", rust = crate::lean::data::lsp::basic::WorkDoneProgressEnd, structure)]
+    #[lean(field = "kind", get = kind, ty = lean_obj::LString)]
+    #[lean(field = "message?", get = message_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressEnd as crate::lean::data::lsp::basic::WorkDoneProgressEndApi>::mk(kind, message_q))]
     pub struct WorkDoneProgressEnd;
     pub struct WorkDoneProgressParams;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Lsp.WorkDoneProgressReport", rust = crate::lean::data::lsp::basic::WorkDoneProgressReport, structure)]
+    #[lean(field = "kind", get = kind, ty = lean_obj::LString)]
+    #[lean(field = "message?", get = message_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "cancellable", get = cancellable, ty = bool)]
+    #[lean(field = "percentage?", get = percentage_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::basic::WorkDoneProgressReport as crate::lean::data::lsp::basic::WorkDoneProgressReportApi>::mk(kind, message_q, cancellable, percentage_q))]
     pub struct WorkDoneProgressReport;
     pub struct WorkspaceEdit;
 }

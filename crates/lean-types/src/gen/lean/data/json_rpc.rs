@@ -229,11 +229,14 @@ impl MessageApi for Message {
 
 /// `Lean.JsonRpc.MessageDirection` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.JsonRpc.MessageDirection", rust = crate::lean::data::json_rpc::MessageDirection, enumeration)]
 pub enum MessageDirection {
     /// `Lean.JsonRpc.MessageDirection.clientToServer`
+    #[lean(ctor = "clientToServer")]
     ClientToServer = 0,
     /// `Lean.JsonRpc.MessageDirection.serverToClient`
+    #[lean(ctor = "serverToClient")]
     ServerToClient = 1,
 }
 
@@ -259,15 +262,20 @@ impl crate::BoxedScalar for MessageDirection {
 
 /// `Lean.JsonRpc.MessageKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.JsonRpc.MessageKind", rust = crate::lean::data::json_rpc::MessageKind, enumeration)]
 pub enum MessageKind {
     /// `Lean.JsonRpc.MessageKind.request`
+    #[lean(ctor = "request")]
     Request = 0,
     /// `Lean.JsonRpc.MessageKind.notification`
+    #[lean(ctor = "notification")]
     Notification = 1,
     /// `Lean.JsonRpc.MessageKind.response`
+    #[lean(ctor = "response")]
     Response = 2,
     /// `Lean.JsonRpc.MessageKind.responseError`
+    #[lean(ctor = "responseError")]
     ResponseError = 3,
 }
 

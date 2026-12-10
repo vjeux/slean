@@ -619,6 +619,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean-derive"
+version = "0.0.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "lean-glue"
 version = "0.0.0"
 dependencies = [
@@ -648,6 +657,7 @@ dependencies = [
 name = "lean-types"
 version = "0.0.0"
 dependencies = [
+ "lean-derive",
  "lean-glue",
  "lean-obj",
  "slean-rt-core",

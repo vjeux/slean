@@ -412,6 +412,11 @@ impl PrintImportsResultApi for PrintImportsResult {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct State;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.PrintImportResult", rust = crate::lean::elab::parse_imports_fast::PrintImportResult, structure)]
+    #[lean(field = "result?", get = result_q, ty = crate::Option<crate::lean::setup::ModuleHeader>)]
+    #[lean(field = "errors", get = errors, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::elab::parse_imports_fast::PrintImportResult as crate::lean::elab::parse_imports_fast::PrintImportResultApi>::mk(result_q, errors))]
     pub struct PrintImportResult;
     pub struct PrintImportsResult;
 }

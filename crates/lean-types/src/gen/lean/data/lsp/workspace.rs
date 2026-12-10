@@ -392,6 +392,16 @@ pub mod kinds {
     pub struct DidChangeWatchedFilesParams;
     pub struct DidChangeWatchedFilesRegistrationOptions;
     pub struct FileEvent;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.FileSystemWatcher", rust = crate::lean::data::lsp::workspace::FileSystemWatcher, structure)]
+    #[lean(field = "globPattern", get = glob_pattern, ty = lean_obj::LString)]
+    #[lean(field = "kind?", get = kind_q, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::workspace::FileSystemWatcher as crate::lean::data::lsp::workspace::FileSystemWatcherApi>::mk(glob_pattern, kind_q))]
     pub struct FileSystemWatcher;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WorkspaceFolder", rust = crate::lean::data::lsp::workspace::WorkspaceFolder, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::workspace::WorkspaceFolder as crate::lean::data::lsp::workspace::WorkspaceFolderApi>::mk(uri, name))]
     pub struct WorkspaceFolder;
 }

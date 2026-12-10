@@ -293,5 +293,12 @@ impl MetadataApi for Metadata {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ErrorExplanation;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.ErrorExplanation.Metadata", rust = crate::lean::error_explanation::Metadata, structure)]
+    #[lean(field = "summary", get = summary, ty = lean_obj::LString)]
+    #[lean(field = "sinceVersion", get = since_version, ty = lean_obj::LString)]
+    #[lean(field = "severity", get = severity, ty = crate::lean::message::MessageSeverity)]
+    #[lean(field = "removedVersion?", get = removed_version_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::error_explanation::Metadata as crate::lean::error_explanation::MetadataApi>::mk(summary, since_version, severity, removed_version_q))]
     pub struct Metadata;
 }

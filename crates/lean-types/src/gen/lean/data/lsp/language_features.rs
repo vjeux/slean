@@ -5211,27 +5211,38 @@ impl ResolvableCompletionListApi for ResolvableCompletionList {
 
 /// `Lean.Lsp.SemanticTokenModifier` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Lsp.SemanticTokenModifier", rust = crate::lean::data::lsp::language_features::SemanticTokenModifier, enumeration)]
 pub enum SemanticTokenModifier {
     /// `Lean.Lsp.SemanticTokenModifier.declaration`
+    #[lean(ctor = "declaration")]
     Declaration = 0,
     /// `Lean.Lsp.SemanticTokenModifier.definition`
+    #[lean(ctor = "definition")]
     Definition = 1,
     /// `Lean.Lsp.SemanticTokenModifier.readonly`
+    #[lean(ctor = "readonly")]
     Readonly = 2,
     /// `Lean.Lsp.SemanticTokenModifier.static`
+    #[lean(ctor = "static")]
     Static = 3,
     /// `Lean.Lsp.SemanticTokenModifier.deprecated`
+    #[lean(ctor = "deprecated")]
     Deprecated = 4,
     /// `Lean.Lsp.SemanticTokenModifier.abstract`
+    #[lean(ctor = "abstract")]
     Abstract = 5,
     /// `Lean.Lsp.SemanticTokenModifier.async`
+    #[lean(ctor = "async")]
     Async = 6,
     /// `Lean.Lsp.SemanticTokenModifier.modification`
+    #[lean(ctor = "modification")]
     Modification = 7,
     /// `Lean.Lsp.SemanticTokenModifier.documentation`
+    #[lean(ctor = "documentation")]
     Documentation = 8,
     /// `Lean.Lsp.SemanticTokenModifier.defaultLibrary`
+    #[lean(ctor = "defaultLibrary")]
     DefaultLibrary = 9,
 }
 
@@ -5265,55 +5276,80 @@ impl crate::BoxedScalar for SemanticTokenModifier {
 
 /// `Lean.Lsp.SemanticTokenType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Lsp.SemanticTokenType", rust = crate::lean::data::lsp::language_features::SemanticTokenType, enumeration)]
 pub enum SemanticTokenType {
     /// `Lean.Lsp.SemanticTokenType.keyword`
+    #[lean(ctor = "keyword")]
     Keyword = 0,
     /// `Lean.Lsp.SemanticTokenType.variable`
+    #[lean(ctor = "variable")]
     Variable = 1,
     /// `Lean.Lsp.SemanticTokenType.property`
+    #[lean(ctor = "property")]
     Property = 2,
     /// `Lean.Lsp.SemanticTokenType.function`
+    #[lean(ctor = "function")]
     Function = 3,
     /// `Lean.Lsp.SemanticTokenType.namespace`
+    #[lean(ctor = "namespace")]
     Namespace = 4,
     /// `Lean.Lsp.SemanticTokenType.type`
+    #[lean(ctor = "type")]
     Type = 5,
     /// `Lean.Lsp.SemanticTokenType.class`
+    #[lean(ctor = "class")]
     Class = 6,
     /// `Lean.Lsp.SemanticTokenType.enum`
+    #[lean(ctor = "enum")]
     Enum = 7,
     /// `Lean.Lsp.SemanticTokenType.interface`
+    #[lean(ctor = "interface")]
     Interface = 8,
     /// `Lean.Lsp.SemanticTokenType.struct`
+    #[lean(ctor = "struct")]
     Struct = 9,
     /// `Lean.Lsp.SemanticTokenType.typeParameter`
+    #[lean(ctor = "typeParameter")]
     TypeParameter = 10,
     /// `Lean.Lsp.SemanticTokenType.parameter`
+    #[lean(ctor = "parameter")]
     Parameter = 11,
     /// `Lean.Lsp.SemanticTokenType.enumMember`
+    #[lean(ctor = "enumMember")]
     EnumMember = 12,
     /// `Lean.Lsp.SemanticTokenType.event`
+    #[lean(ctor = "event")]
     Event = 13,
     /// `Lean.Lsp.SemanticTokenType.method`
+    #[lean(ctor = "method")]
     Method = 14,
     /// `Lean.Lsp.SemanticTokenType.macro`
+    #[lean(ctor = "macro")]
     Macro = 15,
     /// `Lean.Lsp.SemanticTokenType.modifier`
+    #[lean(ctor = "modifier")]
     Modifier = 16,
     /// `Lean.Lsp.SemanticTokenType.comment`
+    #[lean(ctor = "comment")]
     Comment = 17,
     /// `Lean.Lsp.SemanticTokenType.string`
+    #[lean(ctor = "string")]
     String = 18,
     /// `Lean.Lsp.SemanticTokenType.number`
+    #[lean(ctor = "number")]
     Number = 19,
     /// `Lean.Lsp.SemanticTokenType.regexp`
+    #[lean(ctor = "regexp")]
     Regexp = 20,
     /// `Lean.Lsp.SemanticTokenType.operator`
+    #[lean(ctor = "operator")]
     Operator = 21,
     /// `Lean.Lsp.SemanticTokenType.decorator`
+    #[lean(ctor = "decorator")]
     Decorator = 22,
     /// `Lean.Lsp.SemanticTokenType.leanSorryLike`
+    #[lean(ctor = "leanSorryLike")]
     LeanSorryLike = 23,
 }
 
@@ -7268,6 +7304,12 @@ pub mod kinds {
     pub struct CompletionItem;
     pub struct CompletionItemTag;
     pub struct CompletionList;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CompletionOptions", rust = crate::lean::data::lsp::language_features::CompletionOptions, structure)]
+    #[lean(field = "triggerCharacters?", get = trigger_characters_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(field = "allCommitCharacters?", get = all_commit_characters_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(field = "resolveProvider", get = resolve_provider, ty = bool)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::CompletionOptions as crate::lean::data::lsp::language_features::CompletionOptionsApi>::mk(trigger_characters_q, all_commit_characters_q, resolve_provider))]
     pub struct CompletionOptions;
     pub struct CompletionParams;
     pub struct DeclarationParams;
@@ -7287,9 +7329,20 @@ pub mod kinds {
     pub struct InlayHintClientCapabilities;
     pub struct InlayHintLabel;
     pub struct InlayHintLabelPart;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InlayHintOptions", rust = crate::lean::data::lsp::language_features::InlayHintOptions, structure)]
+    #[lean(field = "workDoneProgress", get = to_work_done_progress_options, ty = bool)]
+    #[lean(field = "resolveProvider?", get = resolve_provider_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::InlayHintOptions as crate::lean::data::lsp::language_features::InlayHintOptionsApi>::mk(to_work_done_progress_options, resolve_provider_q))]
     pub struct InlayHintOptions;
     pub struct InlayHintParams;
     pub struct InlayHintTooltip;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InsertReplaceEdit", rust = crate::lean::data::lsp::language_features::InsertReplaceEdit, structure)]
+    #[lean(field = "newText", get = new_text, ty = lean_obj::LString)]
+    #[lean(field = "insert", get = insert, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "replace", get = replace, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::InsertReplaceEdit as crate::lean::data::lsp::language_features::InsertReplaceEditApi>::mk(new_text, insert, replace))]
     pub struct InsertReplaceEdit;
     pub struct ParameterInformation;
     pub struct ParameterInformationLabel;
@@ -7299,13 +7352,35 @@ pub mod kinds {
     pub struct ResolvableCompletionItem;
     pub struct ResolvableCompletionItemData;
     pub struct ResolvableCompletionList;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SemanticTokens", rust = crate::lean::data::lsp::language_features::SemanticTokens, structure)]
+    #[lean(field = "resultId?", get = result_id_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "data", get = data, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokens as crate::lean::data::lsp::language_features::SemanticTokensApi>::mk(result_id_q, data))]
     pub struct SemanticTokens;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SemanticTokensLegend", rust = crate::lean::data::lsp::language_features::SemanticTokensLegend, structure)]
+    #[lean(field = "tokenTypes", get = token_types, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(field = "tokenModifiers", get = token_modifiers, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokensLegend as crate::lean::data::lsp::language_features::SemanticTokensLegendApi>::mk(token_types, token_modifiers))]
     pub struct SemanticTokensLegend;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SemanticTokensOptions", rust = crate::lean::data::lsp::language_features::SemanticTokensOptions, structure)]
+    #[lean(field = "legend", get = legend, ty = crate::lean::data::lsp::language_features::SemanticTokensLegend)]
+    #[lean(field = "range", get = range, ty = bool)]
+    #[lean(field = "full", get = full, ty = bool)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SemanticTokensOptions as crate::lean::data::lsp::language_features::SemanticTokensOptionsApi>::mk(legend, range, full))]
     pub struct SemanticTokensOptions;
     pub struct SemanticTokensParams;
     pub struct SemanticTokensRangeParams;
     pub struct SignatureHelp;
     pub struct SignatureHelpContext;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.SignatureHelpOptions", rust = crate::lean::data::lsp::language_features::SignatureHelpOptions, structure)]
+    #[lean(field = "workDoneProgress", get = to_work_done_progress_options, ty = bool)]
+    #[lean(field = "triggerCharacters?", get = trigger_characters_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(field = "retriggerCharacters?", get = retrigger_characters_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::SignatureHelpOptions as crate::lean::data::lsp::language_features::SignatureHelpOptionsApi>::mk(to_work_done_progress_options, trigger_characters_q, retrigger_characters_q))]
     pub struct SignatureHelpOptions;
     pub struct SignatureHelpParams;
     pub struct SignatureInformation;

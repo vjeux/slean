@@ -974,10 +974,39 @@ impl lean_obj::HashEq for kinds::Import {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Import", rust = crate::lean::setup::Import, structure)]
+    #[lean(field = "module", get = module, ty = crate::init::prelude::Name)]
+    #[lean(field = "importAll", get = import_all, ty = bool)]
+    #[lean(field = "isExported", get = is_exported, ty = bool)]
+    #[lean(field = "isMeta", get = is_meta, ty = bool)]
+    #[lean(mk = <crate::lean::setup::Import as crate::lean::setup::ImportApi>::mk(module, import_all, is_exported, is_meta))]
     pub struct Import;
     pub struct ImportArtifacts;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.ModuleArtifacts", rust = crate::lean::setup::ModuleArtifacts, structure)]
+    #[lean(field = "lean?", get = lean_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "olean?", get = olean_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "oleanServer?", get = olean_server_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "oleanPrivate?", get = olean_private_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "ilean?", get = ilean_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "irSig?", get = ir_sig_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "ir?", get = ir_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "c?", get = c_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(field = "bc?", get = bc_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(mk = <crate::lean::setup::ModuleArtifacts as crate::lean::setup::ModuleArtifactsApi>::mk(lean_q, olean_q, olean_server_q, olean_private_q, ilean_q, ir_sig_q, ir_q, c_q, bc_q))]
     pub struct ModuleArtifacts;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.ModuleHeader", rust = crate::lean::setup::ModuleHeader, structure)]
+    #[lean(field = "imports", get = imports, ty = lean_obj::LArray<crate::lean::setup::Import>)]
+    #[lean(field = "isModule", get = is_module, ty = bool)]
+    #[lean(mk = <crate::lean::setup::ModuleHeader as crate::lean::setup::ModuleHeaderApi>::mk(imports, is_module))]
     pub struct ModuleHeader;
     pub struct ModuleSetup;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Plugin", rust = crate::lean::setup::Plugin, structure)]
+    #[lean(field = "path", get = path, ty = crate::init::system::file_path::FilePath)]
+    #[lean(field = "initFn?", get = init_fn_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::setup::Plugin as crate::lean::setup::PluginApi>::mk(path, init_fn_q))]
     pub struct Plugin;
 }

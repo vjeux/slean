@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod containers;
+pub mod derive;
 pub mod exception;
 pub mod expr_data;
 #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]

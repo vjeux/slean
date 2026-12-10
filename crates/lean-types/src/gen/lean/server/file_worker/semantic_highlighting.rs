@@ -611,6 +611,13 @@ impl lean_obj::HashEq for kinds::AbsoluteLspSemanticToken {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.FileWorker.AbsoluteLspSemanticToken", rust = crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken, structure)]
+    #[lean(field = "pos", get = pos, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "tailPos", get = tail_pos, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::data::lsp::language_features::SemanticTokenType)]
+    #[lean(field = "priority", get = priority, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken as crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticTokenApi>::mk(pos, tail_pos, r#type, priority))]
     pub struct AbsoluteLspSemanticToken;
     pub struct LeanSemanticToken;
     pub struct SemanticTokensState;

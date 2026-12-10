@@ -3,19 +3,26 @@
 
 /// `Lean.Widget.DiffTag` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Widget.DiffTag", rust = crate::lean::widget::interactive_code::DiffTag, enumeration)]
 pub enum DiffTag {
     /// `Lean.Widget.DiffTag.wasChanged`
+    #[lean(ctor = "wasChanged")]
     WasChanged = 0,
     /// `Lean.Widget.DiffTag.willChange`
+    #[lean(ctor = "willChange")]
     WillChange = 1,
     /// `Lean.Widget.DiffTag.wasDeleted`
+    #[lean(ctor = "wasDeleted")]
     WasDeleted = 2,
     /// `Lean.Widget.DiffTag.willDelete`
+    #[lean(ctor = "willDelete")]
     WillDelete = 3,
     /// `Lean.Widget.DiffTag.wasInserted`
+    #[lean(ctor = "wasInserted")]
     WasInserted = 4,
     /// `Lean.Widget.DiffTag.willInsert`
+    #[lean(ctor = "willInsert")]
     WillInsert = 5,
 }
 

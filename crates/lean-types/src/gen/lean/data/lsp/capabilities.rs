@@ -1902,7 +1902,18 @@ pub mod kinds {
     pub struct ClientCapabilities;
     pub struct CompletionClientCapabilities;
     pub struct CompletionItemCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanClientCapabilities", rust = crate::lean::data::lsp::capabilities::LeanClientCapabilities, structure)]
+    #[lean(field = "incrementalDiagnosticSupport?", get = incremental_diagnostic_support_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "silentDiagnosticSupport?", get = silent_diagnostic_support_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "rpcWireFormat?", get = rpc_wire_format_q, ty = crate::Option<crate::Boxed<crate::lean::server::rpc::basic::RpcWireFormat>>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::LeanClientCapabilities as crate::lean::data::lsp::capabilities::LeanClientCapabilitiesApi>::mk(incremental_diagnostic_support_q, silent_diagnostic_support_q, rpc_wire_format_q))]
     pub struct LeanClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanServerCapabilities", rust = crate::lean::data::lsp::capabilities::LeanServerCapabilities, structure)]
+    #[lean(field = "moduleHierarchyProvider?", get = module_hierarchy_provider_q, ty = crate::Option<crate::lean::data::lsp::extra::ModuleHierarchyOptions>)]
+    #[lean(field = "rpcProvider?", get = rpc_provider_q, ty = crate::Option<crate::lean::data::lsp::extra::RpcOptions>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::LeanServerCapabilities as crate::lean::data::lsp::capabilities::LeanServerCapabilitiesApi>::mk(module_hierarchy_provider_q, rpc_provider_q))]
     pub struct LeanServerCapabilities;
     pub struct ServerCapabilities;
     pub struct TextDocumentClientCapabilities;

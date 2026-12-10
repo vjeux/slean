@@ -241,5 +241,10 @@ impl ModuleHierarchyApi for ModuleHierarchy {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CallHierarchy;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.Ipc.ModuleHierarchy", rust = crate::lean::data::lsp::ipc::ModuleHierarchy, structure)]
+    #[lean(field = "item", get = item, ty = crate::lean::data::lsp::extra::LeanImport)]
+    #[lean(field = "children", get = children, ty = lean_obj::LArray<crate::lean::data::lsp::ipc::ModuleHierarchy>)]
+    #[lean(mk = <crate::lean::data::lsp::ipc::ModuleHierarchy as crate::lean::data::lsp::ipc::ModuleHierarchyApi>::mk(item, children))]
     pub struct ModuleHierarchy;
 }

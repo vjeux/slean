@@ -2525,6 +2525,12 @@ pub mod kinds {
     pub struct NormalizeState;
     pub struct StrictOrLazy<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct SubexprInfo;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.WidgetInstance", rust = crate::lean::server::test::runner::WidgetInstance, structure)]
+    #[lean(field = "id", get = id, ty = crate::init::prelude::Name)]
+    #[lean(field = "javascriptHash", get = javascript_hash, ty = u64)]
+    #[lean(field = "props", get = props, ty = crate::lean::data::json::basic::Json)]
+    #[lean(mk = <crate::lean::server::test::runner::WidgetInstance as crate::lean::server::test::runner::WidgetInstanceApi>::mk(id, javascript_hash, props))]
     pub struct WidgetInstance;
     pub struct RunnerState;
 }

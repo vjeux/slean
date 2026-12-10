@@ -324,6 +324,12 @@ pub struct TypeDb {
     /// The types that get views (set by [`TypeDb::emit_views`]); a reference to any other type is
     /// an untyped object.
     pub emitted: Option<rustc_hash::FxHashSet<String>>,
+    /// Type name -> the classes whose instance Lean's deriving handler generated (set by
+    /// [`TypeDb::find_derived`]; lean-derive implements them, spec 002 FR17).
+    pub derived: FxHashMap<String, Vec<(&'static str, bool)>>,
+    /// The derives emitted: (Lean type, its view path, class, whether the instance function
+    /// borrows its argument), set by [`TypeDb::emit_safe_views`].
+    pub derive_emitted: Vec<(String, String, &'static str, bool)>,
     /// Rust names of types whose last component collides within their module.
     rust_names: FxHashMap<String, String>,
     names: FxHashMap<NameId, String>,
@@ -592,6 +598,8 @@ impl TypeDb {
             impure,
             trivial,
             emitted: None,
+            derived: FxHashMap::default(),
+            derive_emitted: Vec::new(),
             rust_names: FxHashMap::default(),
             names,
         })
@@ -635,6 +643,12 @@ impl TypeDb {
             }),
             _ => None,
         }
+    }
+
+    /// The module declaring constant `name`.
+    pub fn module_of(&self, name: &str) -> Option<String> {
+        let i = self.record(name)?;
+        Some(self.db.module_name(self.db.consts()[i as usize].module))
     }
 
     /// The Rust path of the view of type `name` (relative to `lean_abi`): its defining module's
@@ -854,7 +868,7 @@ impl TypeDb {
     }
 
     /// The field binders of constructor `ctor` (after `num_params` parameters): (depth, type).
-    fn ctor_field_types(&self, ctor: &str, num_params: u32) -> Vec<(u32, ExprId)> {
+    pub(crate) fn ctor_field_types(&self, ctor: &str, num_params: u32) -> Vec<(u32, ExprId)> {
         let Some(rec) = self.record(ctor) else {
             return Vec::new();
         };

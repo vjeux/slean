@@ -168,6 +168,37 @@ impl TypeDb {
         out
     }
 
+    /// Each constructor field's name and the head constant of its type, if one.
+    pub(crate) fn ctor_field_heads(
+        &self,
+        ind: &Inductive,
+        ctor: &str,
+    ) -> Vec<(String, Option<String>)> {
+        let Some(rec) = self.record(ctor) else {
+            return Vec::new();
+        };
+        let t = self.db.terms();
+        let mut e = ExprId(self.db.consts()[rec as usize].ty);
+        let mut k = 0u32;
+        let mut out = Vec::new();
+        while let ExprView::Pi(b, dom, body, _) = t.expr_view(e) {
+            if k >= ind.num_params {
+                let mut h = dom;
+                while let ExprView::App(f, _) = t.expr_view(h) {
+                    h = f;
+                }
+                let head = match t.expr_view(h) {
+                    ExprView::Const(c, _) => Some(self.name(c)),
+                    _ => None,
+                };
+                out.push((self.name(b), head));
+            }
+            k += 1;
+            e = body;
+        }
+        out
+    }
+
     /// Generates the views of every inductive type defined in a module `select` accepts.
     pub fn emit_views(&mut self, select: &dyn Fn(&str) -> bool) -> Views {
         // The types that get views: a layout for every constructor, not erased, no spilled field.

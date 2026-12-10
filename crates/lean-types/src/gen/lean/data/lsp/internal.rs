@@ -2004,18 +2004,51 @@ impl lean_obj::HashEq for kinds::RefIdent {
 pub mod kinds {
     pub struct DeclInfo;
     pub struct ImportInfo;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanDeclIdent", rust = crate::lean::data::lsp::internal::LeanDeclIdent, structure)]
+    #[lean(field = "module", get = module, ty = crate::init::prelude::Name)]
+    #[lean(field = "decl", get = decl, ty = crate::init::prelude::Name)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanDeclIdent as crate::lean::data::lsp::internal::LeanDeclIdentApi>::mk(module, decl))]
     pub struct LeanDeclIdent;
     pub struct LeanILeanHeaderSetupInfoParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanIdentifier", rust = crate::lean::data::lsp::internal::LeanIdentifier, structure)]
+    #[lean(field = "module", get = module, ty = crate::init::prelude::Name)]
+    #[lean(field = "decl", get = decl, ty = crate::init::prelude::Name)]
+    #[lean(field = "isExactMatch", get = is_exact_match, ty = bool)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanIdentifier as crate::lean::data::lsp::internal::LeanIdentifierApi>::mk(module, decl, is_exact_match))]
     pub struct LeanIdentifier;
     pub struct LeanIleanInfoParams;
     pub struct LeanImportClosureParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanLocationLink", rust = crate::lean::data::lsp::internal::LeanLocationLink, structure)]
+    #[lean(field = "originSelectionRange?", get = to_location_link.origin_selection_range_q, ty = crate::Option<crate::lean::data::lsp::basic_aux::Range>)]
+    #[lean(field = "targetUri", get = to_location_link.target_uri, ty = lean_obj::LString)]
+    #[lean(field = "targetRange", get = to_location_link.target_range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "targetSelectionRange", get = to_location_link.target_selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "ident?", get = ident_q, ty = crate::Option<crate::lean::data::lsp::internal::LeanDeclIdent>)]
+    #[lean(field = "isDefault", get = is_default, ty = bool)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanLocationLink as crate::lean::data::lsp::internal::LeanLocationLinkApi>::mk(<crate::lean::data::lsp::basic::LocationLink as crate::lean::data::lsp::basic::LocationLinkApi>::mk(origin_selection_range_q, target_uri, target_range, target_selection_range), ident_q, is_default))]
     pub struct LeanLocationLink;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanModuleQuery", rust = crate::lean::data::lsp::internal::LeanModuleQuery, structure)]
+    #[lean(field = "identifier", get = identifier, ty = lean_obj::LString)]
+    #[lean(field = "openNamespaces", get = open_namespaces, ty = lean_obj::LArray<crate::lean::data::lsp::internal::OpenNamespace>)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanModuleQuery as crate::lean::data::lsp::internal::LeanModuleQueryApi>::mk(identifier, open_namespaces))]
     pub struct LeanModuleQuery;
     pub struct LeanQueryModuleParams;
     pub struct LeanQueryModuleResponse;
     pub struct LeanStaleDependencyParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.OpenNamespace", rust = crate::lean::data::lsp::internal::OpenNamespace, inductive)]
+    #[lean(ctor = "allExcept", variant = AllExcept, mk = <crate::lean::data::lsp::internal::OpenNamespace as crate::lean::data::lsp::internal::OpenNamespaceApi>::all_except(namespace, exceptions), fields(namespace: crate::init::prelude::Name = "namespace", exceptions: lean_obj::LArray<crate::init::prelude::Name> = "exceptions"))]
+    #[lean(ctor = "renamed", variant = Renamed, mk = <crate::lean::data::lsp::internal::OpenNamespace as crate::lean::data::lsp::internal::OpenNamespaceApi>::renamed(from, to), fields(from: crate::init::prelude::Name = "from", to: crate::init::prelude::Name = "to"))]
     pub struct OpenNamespace;
     pub struct RefIdent;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.RefIdent.RefIdentJsonRepr", rust = crate::lean::data::lsp::internal::RefIdentJsonRepr, inductive)]
+    #[lean(ctor = "c", variant = C, mk = <crate::lean::data::lsp::internal::RefIdentJsonRepr as crate::lean::data::lsp::internal::RefIdentJsonReprApi>::c(m, n), fields(m: lean_obj::LString = "m", n: lean_obj::LString = "n"))]
+    #[lean(ctor = "f", variant = F, mk = <crate::lean::data::lsp::internal::RefIdentJsonRepr as crate::lean::data::lsp::internal::RefIdentJsonReprApi>::f(m, i), fields(m: lean_obj::LString = "m", i: lean_obj::LString = "i"))]
     pub struct RefIdentJsonRepr;
     pub struct RefInfo;
     pub struct Location;

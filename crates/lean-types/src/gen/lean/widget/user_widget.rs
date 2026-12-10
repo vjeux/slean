@@ -754,6 +754,11 @@ impl WidgetSourceApi for WidgetSource {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Widget.GetWidgetSourceParams", rust = crate::lean::widget::user_widget::GetWidgetSourceParams, structure)]
+    #[lean(field = "hash", get = hash, ty = u64)]
+    #[lean(field = "pos", get = pos, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(mk = <crate::lean::widget::user_widget::GetWidgetSourceParams as crate::lean::widget::user_widget::GetWidgetSourceParamsApi>::mk(hash, pos))]
     pub struct GetWidgetSourceParams;
     pub struct GetWidgetsResponse;
     pub struct PanelWidgetInstance;
@@ -761,6 +766,11 @@ pub mod kinds {
     pub struct _3433604829_hygCtx_hyg1;
     pub struct _577854155_hygCtx_hyg1;
     pub struct ToModule<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Widget.UserWidgetDefinition", rust = crate::lean::widget::user_widget::UserWidgetDefinition, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "javascript", get = javascript, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::widget::user_widget::UserWidgetDefinition as crate::lean::widget::user_widget::UserWidgetDefinitionApi>::mk(name, javascript))]
     pub struct UserWidgetDefinition;
     pub struct WidgetSource;
 }

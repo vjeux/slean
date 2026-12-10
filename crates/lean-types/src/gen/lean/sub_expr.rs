@@ -302,6 +302,17 @@ impl GoalsLocationApi for GoalsLocation {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct SubExpr;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.SubExpr.GoalLocation", rust = crate::lean::sub_expr::GoalLocation, inductive)]
+    #[lean(ctor = "hyp", variant = Hyp, mk = <crate::lean::sub_expr::GoalLocation as crate::lean::sub_expr::GoalLocationApi>::hyp(a0), fields(a0: crate::lean::expr::FVarId = _))]
+    #[lean(ctor = "hypType", variant = HypType, mk = <crate::lean::sub_expr::GoalLocation as crate::lean::sub_expr::GoalLocationApi>::hyp_type(a0, a1), fields(a0: crate::lean::expr::FVarId = _, a1: lean_obj::Nat = _))]
+    #[lean(ctor = "hypValue", variant = HypValue, mk = <crate::lean::sub_expr::GoalLocation as crate::lean::sub_expr::GoalLocationApi>::hyp_value(a0, a1), fields(a0: crate::lean::expr::FVarId = _, a1: lean_obj::Nat = _))]
+    #[lean(ctor = "target", variant = Target, mk = <crate::lean::sub_expr::GoalLocation as crate::lean::sub_expr::GoalLocationApi>::target(a0), fields(a0: lean_obj::Nat = _))]
     pub struct GoalLocation;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.SubExpr.GoalsLocation", rust = crate::lean::sub_expr::GoalsLocation, structure)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "loc", get = loc, ty = crate::lean::sub_expr::GoalLocation)]
+    #[lean(mk = <crate::lean::sub_expr::GoalsLocation as crate::lean::sub_expr::GoalsLocationApi>::mk(mvar_id, loc))]
     pub struct GoalsLocation;
 }

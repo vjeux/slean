@@ -1,0 +1,430 @@
+//! The derived instances of the generated types (spec 002 FR17): which types' instances Lean's
+//! deriving handlers generated, and the `#[derive(lean_derive::..)]` attributes that describe
+//! those types to lean-derive (its crate documentation gives the attribute syntax).
+
+use crate::safe_views::fty;
+use crate::types::{Inductive, RustTy, TypeDb};
+use crate::views::CtorView;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_term::{ExprId, ExprView, Terms};
+use std::path::PathBuf;
+
+/// The classes lean-derive implements, with the method of the handler's instance function.
+pub const CLASSES: &[(&str, &str)] = &[("ToJson", "toJson"), ("FromJson", "fromJson")];
+
+/// A type's shape for the derives.
+enum Shape {
+    /// A Rust enum: the constructors' names.
+    Enumeration(Vec<String>),
+    Structure(CtorView),
+    Inductive(Vec<CtorView>),
+}
+
+/// A flattened structure field: Lean name, getter path, type.
+struct Flat {
+    name: String,
+    get: Vec<String>,
+    ty: RustTy,
+    /// The field's Lean type.
+    expr: Option<ExprId>,
+}
+
+fn hygienic(n: &str) -> bool {
+    n.contains("_@") || n.contains("_hyg")
+}
+
+impl TypeDb {
+    /// Records, for every type, the classes of [`CLASSES`] whose instance Lean's deriving handler
+    /// generated: an IR declaration `<namespace>.inst<Class><Type>.<method>` in the type's module
+    /// (a hand-written instance's code is `<inst>._lam_N` or `<inst>._private_N` instead).
+    pub fn find_derived(&mut self, search: &[PathBuf]) -> Result<(), String> {
+        let mut by_module: FxHashMap<String, Vec<String>> = FxHashMap::default();
+        let mut names: Vec<String> = self.impure.keys().cloned().collect();
+        names.sort();
+        for n in names {
+            if let Some(ind) = self.inductive(&n) {
+                by_module.entry(ind.module).or_default().push(n);
+            }
+        }
+        let mut modules: Vec<_> = by_module.into_iter().collect();
+        modules.sort();
+        for (module, types) in modules {
+            let Ok(ir) = crate::calls::module_ir(search, &module) else {
+                continue;
+            };
+            // Declaration name -> whether it borrows its first parameter.
+            let decls: FxHashMap<String, bool> = ir
+                .decls
+                .iter()
+                .map(|d| {
+                    (
+                        d.name().to_string(),
+                        d.params().first().is_some_and(|p| p.borrow),
+                    )
+                })
+                .collect();
+            for t in types {
+                let (ns, last) = match t.rsplit_once('.') {
+                    Some((ns, last)) => (format!("{ns}."), last.to_string()),
+                    None => (String::new(), t.clone()),
+                };
+                let classes: Vec<(&'static str, bool)> = CLASSES
+                    .iter()
+                    .filter_map(|(c, m)| {
+                        let b = decls.get(&format!("{ns}inst{c}{last}.{m}"))?;
+                        Some((*c, *b))
+                    })
+                    .collect();
+                if !classes.is_empty() {
+                    self.derived.insert(t, classes);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn derive_shape(&self, ind: &Inductive) -> Option<Shape> {
+        if self
+            .impure
+            .get(&ind.name)
+            .copied()
+            .and_then(|i| i.scalar())
+            .is_some()
+        {
+            return Some(Shape::Enumeration(
+                ind.ctors
+                    .iter()
+                    .map(|c| c.rsplit('.').next().unwrap_or(c).to_string())
+                    .collect(),
+            ));
+        }
+        let g = self.type_params(ind);
+        if !g.is_empty()
+            || self.trivial.contains_key(&ind.name)
+            || self.inductive(&format!("{}._impl", ind.name)).is_some()
+        {
+            return None;
+        }
+        let mut ctors: Vec<CtorView> = ind
+            .ctors
+            .iter()
+            .map(|c| self.ctor_view(ind, c, &g))
+            .collect();
+        if ctors.iter().any(|c| !c.computed.is_empty()) {
+            return None;
+        }
+        // The names `emit_safe_type` gives colliding variants and constructor functions.
+        let (mut variants, mut fns) = (FxHashSet::default(), FxHashSet::default());
+        for (i, c) in ctors.iter_mut().enumerate() {
+            if !variants.insert(c.variant.clone()) {
+                c.variant = format!("{}{i}", c.variant);
+                variants.insert(c.variant.clone());
+            }
+            if !fns.insert(c.ident.clone()) {
+                c.ident = format!("{}_{i}", c.ident.trim_start_matches("r#"));
+                fns.insert(c.ident.clone());
+            }
+        }
+        let structure = ctors.len() == 1 && (!ctors[0].fields.is_empty() || ctors[0].num_objs > 0);
+        Some(if structure {
+            Shape::Structure(ctors.into_iter().next().expect("one constructor"))
+        } else {
+            Shape::Inductive(ctors)
+        })
+    }
+
+    /// The parent structure a constructor field is the subobject of, if it is one: a field
+    /// `to<Parent>` whose type is the one-constructor structure `Parent`.
+    fn parent_of(&self, ind: &Inductive, ctor: &str, i: usize) -> Option<Inductive> {
+        let (name, head) = self.ctor_field_heads(ind, ctor).into_iter().nth(i)?;
+        let head = head?;
+        let last = head.rsplit('.').next().unwrap_or(&head);
+        if name != format!("to{last}") {
+            return None;
+        }
+        let p = self.inductive(&head)?;
+        (p.ctors.len() == 1 && p.num_params == 0).then_some(p)
+    }
+
+    /// The structure's fields with its parents' flattened in (`getStructureFieldsFlattened`
+    /// without subobject fields); `None` when a parent's shape is not handled.
+    fn flattened(
+        &self,
+        ind: &Inductive,
+        cv: &CtorView,
+        prefix: &[String],
+        depth: u32,
+    ) -> Option<Vec<Flat>> {
+        if depth > 8 {
+            return None;
+        }
+        let exprs = self.ctor_field_types(&cv.lean_name, ind.num_params);
+        let mut out = Vec::new();
+        for (i, f) in cv.fields.iter().enumerate() {
+            let expr = exprs.get(i).map(|(_, e)| *e);
+            let mut get = prefix.to_vec();
+            get.push(f.ident.clone());
+            if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
+                if self.trivial.contains_key(&p.name) {
+                    // Represented by its only field: the subobject's getter gives that field.
+                    let fields = self.ctor_field_heads(&p, &p.ctors[0]);
+                    if fields.len() != 1 {
+                        return None;
+                    }
+                    let pexpr = self
+                        .ctor_field_types(&p.ctors[0], 0)
+                        .first()
+                        .map(|(_, e)| *e);
+                    out.push(Flat {
+                        name: fields[0].0.clone(),
+                        get,
+                        ty: f.ty.clone(),
+                        expr: pexpr,
+                    });
+                } else {
+                    let pcv = self.ctor_view(&p, &p.ctors[0], &[]);
+                    out.extend(self.flattened(&p, &pcv, &get, depth + 1)?);
+                }
+                continue;
+            }
+            out.push(Flat {
+                name: f.lean_name.clone(),
+                get,
+                ty: f.ty.clone(),
+                expr,
+            });
+        }
+        Some(out)
+    }
+
+    /// The constructor expression of a structure over its flattened fields' variables (a
+    /// field's variable is its getter path's last segment).
+    fn structure_mk(&self, ind: &Inductive, rust: &str, cv: &CtorView) -> Option<String> {
+        let mut args = Vec::new();
+        for (i, f) in cv.fields.iter().enumerate() {
+            if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
+                if !self.trivial.contains_key(&p.name) {
+                    let pcv = self.ctor_view(&p, &p.ctors[0], &[]);
+                    let prust = format!("crate::{}", self.view_path(&p.name)?);
+                    args.push(self.structure_mk(&p, &prust, &pcv)?);
+                    continue;
+                }
+            }
+            args.push(f.ident.clone());
+        }
+        Some(format!("<{rust} as {rust}Api>::mk({})", args.join(", ")))
+    }
+
+    /// Whether lean-derive can derive `class` for values of `ty`: lean-types' base instances, or
+    /// a type in `ok` (deriving it).
+    /// A type expression's head constant and arguments.
+    fn head_args(&self, e: ExprId) -> (Option<String>, Vec<ExprId>) {
+        let t = self.db.terms();
+        let mut args = Vec::new();
+        let mut h = e;
+        while let ExprView::App(f, a) = t.expr_view(h) {
+            args.push(a);
+            h = f;
+        }
+        args.reverse();
+        let head = match t.expr_view(h) {
+            ExprView::Const(c, _) => Some(self.name(c)),
+            _ => None,
+        };
+        (head, args)
+    }
+
+    /// Whether lean-derive can derive the class for values of `ty` (Lean type `e`): lean-types'
+    /// base instances, or a type in `ok`. A single-field structure over a scalar has the scalar's
+    /// Rust type but instances of its own, so a scalar type must come from the scalar itself.
+    fn derive_ty_ok(&self, ty: &RustTy, e: Option<ExprId>, ok: &FxHashSet<String>) -> bool {
+        let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
+        if matches!(
+            ty,
+            RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
+        ) && head.as_ref().is_none_or(|h| self.trivial.contains_key(h))
+        {
+            return false;
+        }
+        let arg = |i: usize| args.get(i).copied();
+        let last = args.last().copied();
+        match ty {
+            RustTy::Bool | RustTy::Nat | RustTy::Int | RustTy::Str => true,
+            RustTy::Scalar(crate::types::Scalar::U64 | crate::types::Scalar::USize) => true,
+            RustTy::Enum { path, .. } => ok.contains(path),
+            // Single-field structures with a hand-written base instance in lean-types.
+            RustTy::View {
+                path,
+                args,
+                trivial: true,
+            } => {
+                args.is_empty()
+                    && [
+                        "lean::expr::FVarId",
+                        "lean::expr::MVarId",
+                        "init::system::file_path::FilePath",
+                    ]
+                    .contains(&path.as_str())
+            }
+            RustTy::View {
+                path,
+                args,
+                trivial: false,
+            } => {
+                args.is_empty()
+                    && (ok.contains(path)
+                        || path == "init::prelude::Name"
+                        || path == "lean::data::json::basic::Json"
+                        || path == "lean::data::json::basic::JsonNumber")
+            }
+            RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => {
+                self.derive_ty_ok(t, last, ok)
+            }
+            RustTy::Prod(a, b) => {
+                self.derive_ty_ok(a, arg(0), ok) && self.derive_ty_ok(b, arg(1), ok)
+            }
+            _ => false,
+        }
+    }
+
+    /// The types to derive `class` for: those whose instance the handler generated, whose shape
+    /// lean-derive handles, and whose fields' types all have an instance (iterated to a fixpoint).
+    pub fn derivable(&self, chosen: &[Inductive], class: &str) -> FxHashSet<String> {
+        let mut cands: FxHashMap<String, Vec<(RustTy, Option<ExprId>)>> = FxHashMap::default();
+        for ind in chosen {
+            if !self
+                .derived
+                .get(&ind.name)
+                .is_some_and(|cs| cs.iter().any(|(c, _)| *c == class))
+            {
+                continue;
+            }
+            let Some(path) = self.view_path(&ind.name) else {
+                continue;
+            };
+            let tys = match self.derive_shape(ind) {
+                Some(Shape::Enumeration(_)) => Vec::new(),
+                Some(Shape::Structure(cv)) => match self.flattened(ind, &cv, &[], 0) {
+                    Some(fs) => fs.into_iter().map(|f| (f.ty, f.expr)).collect(),
+                    None => continue,
+                },
+                Some(Shape::Inductive(cs)) => cs
+                    .iter()
+                    .flat_map(|c| {
+                        let exprs = self.ctor_field_types(&c.lean_name, ind.num_params);
+                        c.fields
+                            .iter()
+                            .enumerate()
+                            .map(|(i, f)| (f.ty.clone(), exprs.get(i).map(|(_, e)| *e)))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect(),
+                None => continue,
+            };
+            cands.insert(path, tys);
+        }
+        let mut ok: FxHashSet<String> = cands.keys().cloned().collect();
+        loop {
+            let bad: Vec<String> = ok
+                .iter()
+                .filter(|p| !cands[*p].iter().all(|(t, e)| self.derive_ty_ok(t, *e, &ok)))
+                .cloned()
+                .collect();
+            if bad.is_empty() {
+                if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                    for (p, tys) in &cands {
+                        if !ok.contains(p) {
+                            let t = tys
+                                .iter()
+                                .find(|(t, e)| !self.derive_ty_ok(t, *e, &ok))
+                                .map(|(t, _)| t);
+                            eprintln!("derive {class} {p}: field type {t:?}");
+                        }
+                    }
+                }
+                return ok;
+            }
+            for b in bad {
+                ok.remove(&b);
+            }
+        }
+    }
+
+    /// The derive attributes of type `ind` for `classes` (empty when none applies): for an
+    /// enumeration, the enum's attributes and each variant's; otherwise its marker's.
+    pub fn derive_attrs(&self, ind: &Inductive, classes: &[&str]) -> Option<(String, Vec<String>)> {
+        if classes.is_empty() {
+            return None;
+        }
+        let path = self.view_path(&ind.name)?;
+        let rust = format!("crate::{path}");
+        let derives = classes
+            .iter()
+            .map(|c| format!("lean_derive::{c}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut s = format!("#[derive({derives})]\n");
+        match self.derive_shape(ind)? {
+            Shape::Enumeration(ctors) => {
+                s.push_str(&format!(
+                    "#[lean(name = \"{}\", rust = {rust}, enumeration)]\n",
+                    ind.name
+                ));
+                let vs = ctors
+                    .iter()
+                    .map(|c| format!("#[lean(ctor = \"{c}\")]"))
+                    .collect();
+                Some((s, vs))
+            }
+            Shape::Structure(cv) => {
+                s.push_str(&format!(
+                    "#[lean(name = \"{}\", rust = {rust}, structure)]\n",
+                    ind.name
+                ));
+                for f in self.flattened(ind, &cv, &[], 0)? {
+                    s.push_str(&format!(
+                        "#[lean(field = \"{}\", get = {}, ty = {})]\n",
+                        f.name,
+                        f.get.join("."),
+                        fty(&f.ty, &[])
+                    ));
+                }
+                s.push_str(&format!(
+                    "#[lean(mk = {})]\n",
+                    self.structure_mk(ind, &rust, &cv)?
+                ));
+                Some((s, Vec::new()))
+            }
+            Shape::Inductive(ctors) => {
+                s.push_str(&format!(
+                    "#[lean(name = \"{}\", rust = {rust}, inductive)]\n",
+                    ind.name
+                ));
+                for c in &ctors {
+                    let short = c.lean_name.rsplit('.').next().unwrap_or(&c.lean_name);
+                    let args: Vec<String> = c.fields.iter().map(|f| f.ident.clone()).collect();
+                    let fields: Vec<String> = c
+                        .fields
+                        .iter()
+                        .map(|f| {
+                            let user = if hygienic(&f.lean_name) {
+                                "_".to_string()
+                            } else {
+                                format!("\"{}\"", f.lean_name)
+                            };
+                            format!("{}: {} = {user}", f.ident, fty(&f.ty, &[]))
+                        })
+                        .collect();
+                    s.push_str(&format!(
+                        "#[lean(ctor = \"{short}\", variant = {}, mk = <{rust} as {rust}Api>::{}({}), fields({}))]\n",
+                        c.variant,
+                        c.ident,
+                        args.join(", "),
+                        fields.join(", ")
+                    ));
+                }
+                Some((s, Vec::new()))
+            }
+        }
+    }
+}

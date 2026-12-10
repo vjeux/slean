@@ -925,11 +925,21 @@ impl crate::BoxedScalar for Trace {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ClientInfo", rust = crate::lean::data::lsp::init_shutdown::ClientInfo, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "version?", get = version_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::init_shutdown::ClientInfo as crate::lean::data::lsp::init_shutdown::ClientInfoApi>::mk(name, version_q))]
     pub struct ClientInfo;
     pub struct InitializationOptions;
     pub struct InitializeParams;
     pub struct InitializeResult;
     pub struct InitializedParams;
     pub struct LogConfig;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ServerInfo", rust = crate::lean::data::lsp::init_shutdown::ServerInfo, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "version?", get = version_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::data::lsp::init_shutdown::ServerInfo as crate::lean::data::lsp::init_shutdown::ServerInfoApi>::mk(name, version_q))]
     pub struct ServerInfo;
 }

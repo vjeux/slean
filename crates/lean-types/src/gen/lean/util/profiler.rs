@@ -2874,16 +2874,72 @@ impl ThreadWithMapsApi for ThreadWithMaps {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.Category", rust = crate::lean::util::profiler::Category, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "color", get = color, ty = lean_obj::LString)]
+    #[lean(field = "subcategories", get = subcategories, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::util::profiler::Category as crate::lean::util::profiler::CategoryApi>::mk(name, color, subcategories))]
     pub struct Category;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.FrameTable", rust = crate::lean::util::profiler::FrameTable, structure)]
+    #[lean(field = "address", get = address, ty = lean_obj::LArray<lean_obj::Int>)]
+    #[lean(field = "inlineDepth", get = inline_depth, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "category", get = category, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "subcategory", get = subcategory, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "func", get = func, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "nativeSymbol", get = native_symbol, ty = lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>>)]
+    #[lean(field = "innerWindowID", get = inner_window_id, ty = lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>>)]
+    #[lean(field = "implementation", get = implementation, ty = lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>>)]
+    #[lean(field = "line", get = line, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "column", get = column, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "length", get = length, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::util::profiler::FrameTable as crate::lean::util::profiler::FrameTableApi>::mk(address, inline_depth, category, subcategory, func, native_symbol, inner_window_id, implementation, line, column, length))]
     pub struct FrameTable;
     pub struct Entry;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.FuncTable", rust = crate::lean::util::profiler::FuncTable, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "isJS", get = is_js, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "relevantForJS", get = relevant_for_js, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "resource", get = resource, ty = lean_obj::LArray<lean_obj::Int>)]
+    #[lean(field = "fileName", get = file_name, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "lineNumber", get = line_number, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "columnNumber", get = column_number, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "length", get = length, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::util::profiler::FuncTable as crate::lean::util::profiler::FuncTableApi>::mk(name, is_js, relevant_for_js, resource, file_name, line_number, column_number, length))]
     pub struct FuncTable;
     pub struct Profile;
     pub struct ProfileMeta;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.RawMarkerTable", rust = crate::lean::util::profiler::RawMarkerTable, structure)]
+    #[lean(field = "data", get = data, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "name", get = name, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "length", get = length, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::util::profiler::RawMarkerTable as crate::lean::util::profiler::RawMarkerTableApi>::mk(data, name, length))]
     pub struct RawMarkerTable;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.ResourceTable", rust = crate::lean::util::profiler::ResourceTable, structure)]
+    #[lean(field = "type", get = r#type, ty = lean_obj::LArray<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "length", get = length, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::util::profiler::ResourceTable as crate::lean::util::profiler::ResourceTableApi>::mk(r#type, length))]
     pub struct ResourceTable;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.SampleUnits", rust = crate::lean::util::profiler::SampleUnits, structure)]
+    #[lean(field = "time", get = time, ty = lean_obj::LString)]
+    #[lean(field = "eventDelay", get = event_delay, ty = lean_obj::LString)]
+    #[lean(field = "threadCPUDelta", get = thread_cpu_delta, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::util::profiler::SampleUnits as crate::lean::util::profiler::SampleUnitsApi>::mk(time, event_delay, thread_cpu_delta))]
     pub struct SampleUnits;
     pub struct SamplesTable;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Firefox.StackTable", rust = crate::lean::util::profiler::StackTable, structure)]
+    #[lean(field = "frame", get = frame, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "category", get = category, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "subcategory", get = subcategory, ty = lean_obj::LArray<lean_obj::Nat>)]
+    #[lean(field = "prefix", get = prefix, ty = lean_obj::LArray<crate::Option<lean_obj::Nat>>)]
+    #[lean(field = "length", get = length, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::util::profiler::StackTable as crate::lean::util::profiler::StackTableApi>::mk(frame, category, subcategory, prefix, length))]
     pub struct StackTable;
     pub struct Thread;
     pub struct ThreadWithCollideMaps;

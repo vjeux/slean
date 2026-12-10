@@ -6,11 +6,14 @@ pub type RpcRef = usize;
 
 /// `Lean.Lsp.RpcWireFormat` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.Lsp.RpcWireFormat", rust = crate::lean::server::rpc::basic::RpcWireFormat, enumeration)]
 pub enum RpcWireFormat {
     /// `Lean.Lsp.RpcWireFormat.v0`
+    #[lean(ctor = "v0")]
     V0 = 0,
     /// `Lean.Lsp.RpcWireFormat.v1`
+    #[lean(ctor = "v1")]
     V1 = 1,
 }
 

@@ -297,6 +297,10 @@ impl ValueApi for Value {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Entry;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Linter.CodeQuality.Source", rust = crate::lean::linter::code_quality::basic::Source, inductive)]
+    #[lean(ctor = "module", variant = Module, mk = <crate::lean::linter::code_quality::basic::Source as crate::lean::linter::code_quality::basic::SourceApi>::module(name), fields(name: crate::init::prelude::Name = "name"))]
+    #[lean(ctor = "declaration", variant = Declaration, mk = <crate::lean::linter::code_quality::basic::Source as crate::lean::linter::code_quality::basic::SourceApi>::declaration(module, name), fields(module: crate::init::prelude::Name = "module", name: crate::init::prelude::Name = "name"))]
     pub struct Source;
     pub struct Value;
 }

@@ -959,13 +959,17 @@ impl MessageLogApi for MessageLog {
 
 /// `Lean.MessageSeverity` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::ToJson, lean_derive::FromJson)]
+#[lean(name = "Lean.MessageSeverity", rust = crate::lean::message::MessageSeverity, enumeration)]
 pub enum MessageSeverity {
     /// `Lean.MessageSeverity.information`
+    #[lean(ctor = "information")]
     Information = 0,
     /// `Lean.MessageSeverity.warning`
+    #[lean(ctor = "warning")]
     Warning = 1,
     /// `Lean.MessageSeverity.error`
+    #[lean(ctor = "error")]
     Error = 2,
 }
 

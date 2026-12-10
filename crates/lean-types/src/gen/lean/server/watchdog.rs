@@ -2708,6 +2708,11 @@ impl crate::BoxedScalar for WorkerState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Watchdog.CallHierarchyItemData", rust = crate::lean::server::watchdog::CallHierarchyItemData, structure)]
+    #[lean(field = "module", get = module, ty = crate::init::prelude::Name)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(mk = <crate::lean::server::watchdog::CallHierarchyItemData as crate::lean::server::watchdog::CallHierarchyItemDataApi>::mk(module, name))]
     pub struct CallHierarchyItemData;
     pub struct FileWorker;
     pub struct ImportData;
