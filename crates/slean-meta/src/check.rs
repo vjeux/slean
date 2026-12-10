@@ -265,7 +265,7 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
             let a_type = m.infer_type(a.clone())?;
             let trailing =
                 slean_core::m!("in the application", lc::message::indent_expr(e.clone()));
-            let has_type_but_is_expected = lc::meta::check::mk_has_type_but_is_expected_msg(
+            let has_type_but_is_expected = mk_has_type_but_is_expected_msg(
                 m,
                 a_type,
                 expected_type,

@@ -739,9 +739,7 @@ pub fn mk_congr_simp_q(
     m: &mut SimpM<'_>,
     f: Expr,
 ) -> R<Option<lean_types::lean::meta::congr_theorems::CongrTheorem>> {
-    Ok(lc::meta::tactic::simp::types::mk_congr_simp_q(m, f)?
-        .get()
-        .cloned())
+    mk_congr_simp_q_ported(m, f)
 }
 
 thread_local! {

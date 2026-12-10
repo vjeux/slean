@@ -81,10 +81,10 @@ pub fn add_decl_to_unfold(
         .cloned()
     {
         for eqn in eqns.iter() {
-            lc::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
+            crate::simp_theorems::meta_add_simp_theorem(
                 m,
-                ext.clone(),
-                eqn.clone(),
+                ext,
+                eqn,
                 post,
                 false,
                 attr_kind,
