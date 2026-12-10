@@ -585,3 +585,30 @@ pub fn register_parser_compilers() -> Result<(), IoError> {
         f::COMBINATOR_FORMATTER_ATTRIBUTE.get(),
     ))
 }
+
+/// `CombinatorAttribute.setDeclFor attr env parserDecl decl` (src/Lean/ParserCompiler/Attribute.lean):
+/// `attr.ext.addEntry env (parserDecl, decl)` (`PersistentEnvExtension.addEntry`'s defaults:
+/// `asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`, `log := .missing`).
+pub fn combinator_attribute_set_decl_for(
+    attr: lean_types::lean::parser_compiler::attribute::CombinatorAttribute,
+    env: lean_types::lean::environment::LeanEnvironment,
+    parser_decl: Name,
+    decl: Name,
+) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+        WriteLogApi as _,
+    };
+    use lean_types::lean::parser_compiler::attribute::CombinatorAttributeApi as _;
+    use lean_types::{Prod, ProdApi as _};
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(attr.ext().clone());
+    let mode = ext.to_env_extension().async_mode().clone();
+    lean_calls::lean::environment::add_entry(
+        ext,
+        env,
+        Prod::<Name, Name>::new(parser_decl, decl).into_obj(),
+        &mode,
+        Name::anonymous(),
+        WriteLog::missing(),
+    )
+}

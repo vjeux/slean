@@ -448,3 +448,4 @@ Lean.ParserCompiler.registerParserCompiler = parser_compiler::register_parser_co
 Lean.ParserCompiler.registerCombinatorAttribute = parser_compiler::register_combinator_attribute
 Lean.PrettyPrinter.registerParserCompilers = parser_compiler::register_parser_compilers
 Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt = delab_consts::options_per_pos_insert_at
+# pending (runtime, reached batch 6): Lean.ParserCompiler.CombinatorAttribute.setDeclFor = parser_compiler::combinator_attribute_set_decl_for
