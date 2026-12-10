@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3c0008d69543c2fa
+//! ports.txt fingerprint: 0a15e056aac98126
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10141,6 +10141,11 @@ lean_obj::export! {
     port "Lean.LocalContext.mkForall" = crate::vocab::local_context::binding_entries::mk_forall {
         fn l_Lean_LocalContext_mkForall(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_types::lean::expr::Expr, x3: bool, x4: bool) -> lean_types::lean::expr::Expr;
         boxed l_Lean_LocalContext_mkForall___boxed;
+    }
+    port "Lean.LocalContext.findFromUserNames" = crate::vocab::local_context::find_from_user_names_entry {
+        fn l_Lean_LocalContext_findFromUserNames(x0: _ O, x1: lean_types::lean::local_context::LocalContext, x2: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_obj::Obj>, x3: &lean_obj::Nat) -> lean_obj::LArray<lean_types::lean::local_context::LocalDecl>;
+        boxed l_Lean_LocalContext_findFromUserNames___boxed;
+        red_arg l_Lean_LocalContext_findFromUserNames___redArg(x1, x2, x3 borrowed) boxed l_Lean_LocalContext_findFromUserNames___redArg___boxed;
     }
 }
 

@@ -842,3 +842,41 @@ pub mod binding_entries {
         super::mk_binding(false, &l, xs, b, used_let_only, generalize)
     }
 }
+
+/// `LocalContext.findFromUserNames lctx userNames start`: the visible declarations named in
+/// `userNames`, scanning from the last declaration down to index `start` (the scan stops early
+/// once every name is found or `start` is passed, which returns the matches reversed, as Lean's
+/// `ExceptT.runCatch` does).
+pub fn find_from_user_names(
+    l: &LocalContext,
+    user_names: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
+    start: &Nat,
+) -> lean_obj::LArray<LocalDecl> {
+    use lean_containers::hash_map::HashMapExt;
+    let start = start.to_u64().unwrap_or(u64::MAX);
+    let mut names = user_names;
+    let mut acc: Vec<LocalDecl> = Vec::new();
+    for d in decl_list(l).into_iter().rev() {
+        if names.size() == 0 || index(&d).to_u64().unwrap_or(u64::MAX) < start {
+            // `throw acc`, then `Array.reverse`
+            acc.reverse();
+            return lean_obj::LArray::from_vec(acc);
+        }
+        let n = user_name(&d);
+        if names.contains(&n) {
+            names = names.erase(&n);
+            acc.push(d);
+        }
+    }
+    // `return acc.reverse`, then `Array.reverse`
+    lean_obj::LArray::from_vec(acc)
+}
+
+/// Port entry of `findFromUserNames`.
+pub fn find_from_user_names_entry(
+    l: LocalContext,
+    user_names: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
+    start: &Nat,
+) -> lean_obj::LArray<LocalDecl> {
+    find_from_user_names(&l, user_names, start)
+}
