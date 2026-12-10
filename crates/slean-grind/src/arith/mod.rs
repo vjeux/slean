@@ -6,6 +6,7 @@ pub mod field_norm_num;
 pub mod is_relevant;
 pub mod linear;
 pub mod main;
+pub mod model_util;
 pub mod propagate;
 pub mod simproc;
 pub mod util;

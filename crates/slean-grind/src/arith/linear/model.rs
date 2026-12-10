@@ -345,7 +345,6 @@ pub fn mk_model(
 ) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
     use lean_types::lean::meta::tactic::grind::arith::linear::types::StructApi;
     use lean_types::lean::meta::tactic::grind::types::{ENodeApi, GoalApi, GoalStateApi};
-    use lean_types::monad::MetaFamily;
     let Some(s) = state_of_goal(goal).and_then(|st| {
         struct_id
             .to_small()
@@ -371,7 +370,7 @@ pub fn mk_model(
         }
         if has_type(m, s.r#type().clone(), node.clone())? {
             if let Some(v) = get_assignment_q(&s, node.self_()).get() {
-                model = assign_eqc(goal, node.self_().clone(), v.clone(), model);
+                model = crate::arith::model_util::assign_eqc(goal, node.self_(), v, model);
             }
         }
     }
@@ -382,23 +381,16 @@ pub fn mk_model(
         let Some(n) = to_q(&i) else { continue };
         if model.get(&n).is_none() {
             if let Some(v) = model.get(&i).cloned() {
-                model = assign_eqc(goal, n, v, model);
+                model = crate::arith::model_util::assign_eqc(goal, &n, &v, model);
             }
         }
     }
     let ty = s.r#type().clone();
-    let is_target = lean_obj::closure::Closure::from_monadic_fn::<MetaFamily>(1, move |m, args| {
-        let n = lean_types::lean::meta::tactic::grind::types::ENode::from_obj(args[0].clone());
-        has_type(m, ty.clone(), n)
-            .map(|b| lean_types::Boxed::new(b).into_obj())
-            .map_err(|e| e.into_obj())
-    });
-    let r = lean_calls::lean::meta::tactic::grind::arith::model_util::finalize_model(
-        m,
-        goal,
-        is_target.into_obj(),
-        model,
-    )?;
+    let mut is_target =
+        |m: &mut MetaM<'_>, n: &lean_types::lean::meta::tactic::grind::types::ENode| {
+            has_type(m, ty.clone(), n.clone())
+        };
+    let r = crate::arith::model_util::finalize_model(m, goal, &mut is_target, model)?;
     lean_calls::lean::meta::tactic::grind::arith::model_util::trace_model(
         m,
         CLS_LINARITH_MODEL.get().clone(),

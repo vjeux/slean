@@ -1,0 +1,218 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/ModelUtil.lean`: the counterexample
+//! helpers of `linarith` and `cutsat` (`assignEqc`, `pickUnusedValue`, the unassigned targets'
+//! values, `finalizeModel`'s sorted model). `isInterpretedTerm` and `traceModel` stay Lean's.
+//!
+//! Safe code over the `MetaM` handle, lean-types views and lean-containers; entries from export!.
+
+use crate::handles::Res;
+use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
+use lean_obj::closure::Closure;
+use lean_obj::{Int, LArray, Obj, Value};
+use lean_types::Prod;
+use lean_types::init::data::rat::basic::{Rat, RatApi};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::types::{
+    ENode, ENodeApi, Goal, GoalApi, GoalStateApi, ParentSet,
+};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_meta::expr_match::safe::app_args;
+
+slean_sym::name! {
+    EQ = "Eq",
+    FALSE = "False",
+}
+
+type Model = HashMap<Expr, Rat>;
+
+fn rat_is_int(v: &Rat, i: &Int) -> bool {
+    *v.den() == lean_obj::Nat::small(1) && v.num() == i
+}
+
+/// `satisfyDiseqs goal a e v` (private): no asserted disequality on `e` is falsified by `e := v`.
+fn satisfy_diseqs(goal: &Goal, a: &Model, e: &Expr, v: &Int) -> bool {
+    let parents = PersistentHashMap::<ExprPtr, ParentSet>::cast_ref(goal.to_goal_state().parents());
+    let Some(parents) = parents.find(&ExprPtr::mk(e.clone())) else {
+        return true;
+    };
+    let check = |other: &Expr| match a.get(other) {
+        Some(v2) => !rat_is_int(v2, v),
+        None => true,
+    };
+    for parent in lean_calls::lean::meta::tactic::grind::types::elems(parents).iter() {
+        let Some(args) = app_args(parent, EQ.get(), 3) else {
+            continue;
+        };
+        let Some(root) = crate::goal_types::goal_get_root_q(goal, parent)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        if !lean_calls::lean::expr::is_const_of(&root, FALSE.get()) {
+            continue;
+        }
+        let Some(lhs_root) = crate::goal_types::goal_get_root_q(goal, &args[1])
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        let Some(rhs_root) = crate::goal_types::goal_get_root_q(goal, &args[2])
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        if lean_calls::lean::expr::eqv(&lhs_root, e) && !check(&rhs_root) {
+            return false;
+        }
+        if lean_calls::lean::expr::eqv(&rhs_root, e) && !check(&lhs_root) {
+            return false;
+        }
+    }
+    true
+}
+
+/// `pickUnusedValue goal a e next alreadyUsed`: the first integer from `next` not used and not
+/// falsifying a disequality on `e`.
+pub fn pick_unused_value(goal: &Goal, a: &Model, e: &Expr, next: Int, already_used: &[Int]) -> Int {
+    let mut next = next;
+    loop {
+        if !already_used.contains(&next) && satisfy_diseqs(goal, a, e, &next) {
+            return next;
+        }
+        next = next.add(&Int::from_i64(1));
+    }
+}
+
+/// `assignEqc goal e v a`: `e' := v` for each `e'` of `e`'s equivalence class.
+pub fn assign_eqc(goal: &Goal, e: &Expr, v: &Rat, a: Model) -> Model {
+    let mut a = a;
+    for x in crate::split_info::goal_get_eqc(goal, e, false).iter() {
+        a = a.insert(x.clone(), v.clone());
+    }
+    a
+}
+
+/// `assignUnassigned goal isTarget model` (private): unused integers for the targets' roots the
+/// model misses.
+fn assign_unassigned(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    is_target: &mut dyn FnMut(&mut MetaM<'_>, &ENode) -> Res<bool>,
+    model: Model,
+) -> Res<Model> {
+    let mut next_val = Int::from_i64(0);
+    let mut used: Vec<Int> = Vec::new();
+    lean_containers::hash_map::raw::fold(model.obj(), (), |(), _, v| {
+        let v = Rat::cast_ref(v);
+        if *v.den() == lean_obj::Nat::small(1) && !used.contains(v.num()) {
+            used.push(v.num().clone());
+        }
+    });
+    let mut model = model;
+    let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
+        Vec::new(),
+        |mut v, e| {
+            v.push(e.clone());
+            v
+        },
+    );
+    for e in exprs {
+        let node = crate::goal_types::goal_get_enode(m, goal, e)?;
+        if !Obj::ptr_eq(node.self_().obj(), node.root().obj()) {
+            continue;
+        }
+        if !is_target(m, &node)? {
+            continue;
+        }
+        if model.get(node.self_()).is_none() {
+            let v = pick_unused_value(goal, &model, node.self_(), next_val.clone(), &used);
+            let r = Rat::mk(v.clone(), lean_obj::Nat::small(1));
+            model = assign_eqc(goal, node.self_(), &r, model);
+            if !used.contains(&v) {
+                used.push(v.clone());
+            }
+            next_val = v.add(&Int::from_i64(1));
+        }
+    }
+    Ok(model)
+}
+
+/// `finalizeModel goal isTarget model`: the unassigned targets valued, the non-interpreted
+/// assignments sorted by generation then `Expr.lt` (`sortModel`).
+pub fn finalize_model(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    is_target: &mut dyn FnMut(&mut MetaM<'_>, &ENode) -> Res<bool>,
+    model: Model,
+) -> Res<LArray<Prod<Expr, Rat>>> {
+    let model = assign_unassigned(m, goal, is_target, model)?;
+    let mut r: Vec<(Expr, Rat)> =
+        lean_containers::hash_map::raw::fold(model.obj(), Vec::new(), |mut acc, e, v| {
+            let (e, v) = (Expr::cast_ref(e), Rat::cast_ref(v));
+            if !lean_calls::lean::meta::tactic::grind::arith::model_util::is_interpreted_term(
+                e.clone(),
+            ) {
+                acc.push((e.clone(), v.clone()));
+            }
+            acc
+        });
+    crate::main_result::lean_qsort(&mut r, &|a: &(Expr, Rat), b: &(Expr, Rat)| {
+        let (g1, g2) = (
+            crate::goal_types::goal_get_generation(goal, &a.0),
+            crate::goal_types::goal_get_generation(goal, &b.0),
+        );
+        if g1 != g2 {
+            g1 < g2
+        } else {
+            lean_calls::lean::expr::expr_lt(&a.0, &b.0)
+        }
+    });
+    Ok(r.into_iter().map(|(e, v)| Prod::new(e, v)).collect())
+}
+
+// C entry signatures (the target test a Lean `ENode → MetaM Bool`).
+
+/// `pickUnusedValue`'s C entry signature.
+pub fn entry_pick_unused_value(
+    goal: &Goal,
+    a: &Model,
+    e: &Expr,
+    next: Int,
+    already_used: &lean_types::lean_std::data::hash_set::basic::HashSet<Int>,
+) -> Int {
+    let used: Vec<Int> =
+        lean_containers::hash_map::raw::fold(already_used.obj(), Vec::new(), |mut v, k, _| {
+            v.push(Int::cast_ref(k).clone());
+            v
+        });
+    pick_unused_value(goal, a, e, next, &used)
+}
+
+/// `assignEqc`'s C entry signature.
+pub fn entry_assign_eqc(goal: &Goal, e: Expr, v: Rat, a: Model) -> Model {
+    assign_eqc(goal, &e, &v, a)
+}
+
+/// `finalizeModel`'s C entry signature.
+pub fn entry_finalize_model(
+    m: &mut MetaM<'_>,
+    goal: &Goal,
+    is_target: Obj,
+    model: Model,
+) -> Res<LArray<Prod<Expr, Rat>>> {
+    let f = Closure::cast_ref(&is_target).clone();
+    let mut test = |m: &mut MetaM<'_>, n: &ENode| -> Res<bool> {
+        let r = f
+            .call(m, vec![n.clone().into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
+    };
+    finalize_model(m, goal, &mut test, model)
+}
