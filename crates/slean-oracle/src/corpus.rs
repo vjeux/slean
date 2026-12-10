@@ -1092,7 +1092,32 @@ pub fn reference_padding_count(ctx: &Ctx) -> u64 {
     own.max(crate::slean::ENV_SLOTS) as u64
 }
 
+/// A failed slean run that produced nothing in almost no CPU time: a transient start-up failure
+/// (an import-image race under heavy load, a killed process). It is never cached, a cached one
+/// is not served, and the run is tried once more (spec 040 FR31; tactics and docstring, Dec 10:
+/// such a failure was cached and served as a permanent fail until `--rerun`).
+fn transient(is_slean: bool, r: &ScriptRun) -> bool {
+    is_slean
+        && !matches!(r.exit, Exit::Timeout | Exit::Code(0))
+        && r.produced.as_deref().is_none_or(|p| p.trim().is_empty())
+        && r.usage.user_s < 0.5
+}
+
 fn run_script(
+    ctx: &Ctx,
+    side: &ScriptSide,
+    item: &Item,
+    t: &ScriptTask,
+    src_tree: &Path,
+) -> Result<ScriptRun, String> {
+    let r = run_script_once(ctx, side, item, t, src_tree)?;
+    if transient(side.is_slean, &r) {
+        return run_script_once(ctx, side, item, t, src_tree);
+    }
+    Ok(r)
+}
+
+fn run_script_once(
     ctx: &Ctx,
     side: &ScriptSide,
     item: &Item,
@@ -1107,7 +1132,10 @@ fn run_script(
     let key = script_key(ctx, side, t, src_tree)?;
     // A coverage run must run slean: its results are not cached.
     let cached = !(side.is_slean && ctx.coverage.is_some());
-    if cached && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key) {
+    if cached
+        && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key)
+        && !transient(side.is_slean, &r)
+    {
         return Ok(r);
     }
     let with_env = side.tree.join("tests").join("with_oracle_env.sh");
@@ -1255,7 +1283,7 @@ fn run_script(
         declined,
         artifacts,
     };
-    if r.exit != Exit::Timeout && cached {
+    if r.exit != Exit::Timeout && cached && !transient(side.is_slean, &r) {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -2061,6 +2089,40 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR31: a failed slean run that produced nothing in almost no CPU time is a
+    /// transient failure (never cached, run once more); a real failure or the reference is not.
+    #[test]
+    fn empty_quick_slean_failures_are_transient() {
+        let run = |exit, produced: Option<&str>, user_s| ScriptRun {
+            exit,
+            usage: Usage {
+                wall_s: 4.9,
+                user_s,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            produced: produced.map(String::from),
+            log: String::new(),
+            exercised: true,
+            declined: None,
+            artifacts: BTreeMap::new(),
+        };
+        assert!(transient(true, &run(Exit::Code(1), Some(""), 0.099)));
+        assert!(transient(true, &run(Exit::Code(1), None, 0.099)));
+        assert!(!transient(false, &run(Exit::Code(1), Some(""), 0.099)));
+        assert!(!transient(
+            true,
+            &run(Exit::Code(1), Some("error: x"), 0.099)
+        ));
+        assert!(!transient(true, &run(Exit::Code(1), Some(""), 3.0)));
+        assert!(!transient(true, &run(Exit::Code(0), Some(""), 0.099)));
+        assert!(!transient(true, &run(Exit::Timeout, Some(""), 0.099)));
+    }
 
     /// spec 004 FR4: a result's key covers slean's environment and the harness version:
     /// changing either changes the key, so a result computed another way is never reused. (No
