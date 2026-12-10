@@ -249,3 +249,295 @@ pub fn write_lsp_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Ob
 pub fn read_lsp_header_port(h: Stream) -> IoResult<Nat> {
     read_lsp_header(&h)
 }
+
+// ----- Typed requests, notifications and responses (`[FromJson α]`/`[ToJson α]`) -----
+
+use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
+
+use lean_types::lean::data::json::basic::{
+    JsonApi, JsonView, Structured, StructuredApi, StructuredView,
+};
+use lean_types::lean::data::json_rpc::{
+    MessageView, Notification, NotificationApi, Request, RequestApi, RequestID, RequestIDView,
+    Response, ResponseApi,
+};
+
+type LOption<T> = lean_types::Option<T>;
+
+/// `toJson v` through the instance (a class with one method is the method).
+fn to_json_with(inst: &Obj, v: Obj) -> Json {
+    Json::from_obj(Closure::cast_ref(inst).apply1(v))
+}
+/// `fromJson? j` through the instance.
+fn from_json_with(inst: &Obj, j: &Json) -> Result<Obj, LString> {
+    let r = Closure::cast_ref(inst).apply1(j.clone().into_obj());
+    let r = lean_types::init::prelude::Except::<LString, Obj>::from_obj(r);
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+    }
+}
+/// `(toStructured? v).toOption`: the JSON when it is an array or an object.
+fn to_structured_q(inst: &Obj, v: Obj) -> LOption<Structured> {
+    let j = to_json_with(inst, v);
+    match j.view() {
+        JsonView::Arr { elems } => LOption::some(Structured::arr(elems.clone())),
+        JsonView::Obj { kv_pairs } => LOption::some(Structured::obj_(kv_pairs.clone())),
+        _ => LOption::none(),
+    }
+}
+/// `toJson params?` for `Option Structured`.
+fn params_json(p: &LOption<Structured>) -> Json {
+    match p.get().map(|s| s.view()) {
+        None => Json::null(),
+        Some(StructuredView::Arr { elems }) => Json::arr(elems.clone()),
+        Some(StructuredView::Obj { kv_pairs }) => Json::obj_(kv_pairs.clone()),
+        Some(_) => unreachable!(),
+    }
+}
+fn compress(j: &Json) -> String {
+    crate::data::json::compress(j.clone()).as_str().to_owned()
+}
+/// `toString id` for a `RequestID`.
+fn request_id_string(id: &RequestID) -> String {
+    match id.view() {
+        RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
+        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
+            .as_str()
+            .to_owned(),
+        RequestIDView::Null => "null".to_owned(),
+        _ => unreachable!(),
+    }
+}
+/// `IO.FS.Stream.readRequestAs h nBytes expectedMethod α`.
+pub fn read_request_as(
+    h: Stream,
+    n_bytes: &Nat,
+    expected_method: LString,
+    inst: FromJson<Obj>,
+) -> IoResult<Request<Obj>> {
+    read_request_as_u(&h, n_bytes, expected_method, inst.as_obj())
+}
+fn read_request_as_u(
+    h: &Stream,
+    n_bytes: &Nat,
+    expected_method: LString,
+    inst: &Obj,
+) -> IoResult<Request<Obj>> {
+    let m = read_message_u(h, n_bytes)?;
+    match m.view() {
+        MessageView::Request {
+            id,
+            method,
+            params_q,
+        } => {
+            if method.as_str() != expected_method.as_str() {
+                return Err(user_error(format!(
+                    "Expected method '{}', got method '{}'",
+                    expected_method.as_str(),
+                    method.as_str()
+                )));
+            }
+            let j = params_json(params_q);
+            match from_json_with(inst, &j) {
+                Ok(v) => Ok(Request::mk(id.clone(), expected_method, v)),
+                Err(inner) => Err(user_error(format!(
+                    "Unexpected param '{}' for method '{}'\n{}",
+                    compress(&j),
+                    expected_method.as_str(),
+                    inner.as_str()
+                ))),
+            }
+        }
+        _ => Err(user_error(format!(
+            "Expected JSON-RPC request, got: '{}'",
+            compress(&to_json_message(m.clone()))
+        ))),
+    }
+}
+/// `IO.FS.Stream.readNotificationAs h nBytes expectedMethod α`.
+pub fn read_notification_as(
+    h: Stream,
+    n_bytes: &Nat,
+    expected_method: LString,
+    inst: FromJson<Obj>,
+) -> IoResult<Notification<Obj>> {
+    read_notification_as_u(&h, n_bytes, expected_method, inst.as_obj())
+}
+fn read_notification_as_u(
+    h: &Stream,
+    n_bytes: &Nat,
+    expected_method: LString,
+    inst: &Obj,
+) -> IoResult<Notification<Obj>> {
+    let m = read_message_u(h, n_bytes)?;
+    match m.view() {
+        MessageView::Notification { method, params_q } => {
+            if method.as_str() != expected_method.as_str() {
+                return Err(user_error(format!(
+                    "Expected method '{}', got method '{}'",
+                    expected_method.as_str(),
+                    method.as_str()
+                )));
+            }
+            let j = params_json(params_q);
+            match from_json_with(inst, &j) {
+                Ok(v) => Ok(Notification::mk(expected_method, v)),
+                Err(inner) => Err(user_error(format!(
+                    "Unexpected param '{}' for method '{}'\n{}",
+                    compress(&j),
+                    expected_method.as_str(),
+                    inner.as_str()
+                ))),
+            }
+        }
+        _ => Err(user_error(format!(
+            "Expected JSON-RPC notification, got: '{}'",
+            compress(&to_json_message(m.clone()))
+        ))),
+    }
+}
+/// `IO.FS.Stream.readResponseAs h nBytes expectedID α`.
+pub fn read_response_as(
+    h: Stream,
+    n_bytes: &Nat,
+    expected_id: RequestID,
+    inst: FromJson<Obj>,
+) -> IoResult<Response<Obj>> {
+    read_response_as_u(&h, n_bytes, expected_id, inst.as_obj())
+}
+fn read_response_as_u(
+    h: &Stream,
+    n_bytes: &Nat,
+    expected_id: RequestID,
+    inst: &Obj,
+) -> IoResult<Response<Obj>> {
+    let m = read_message_u(h, n_bytes)?;
+    match m.view() {
+        MessageView::Response { id, result } => {
+            if !lean_calls::lean::data::json_rpc::inst_b_eq_request_id_beq(id, &expected_id) {
+                return Err(user_error(format!(
+                    "Expected id {}, got id {}",
+                    request_id_string(&expected_id),
+                    request_id_string(id)
+                )));
+            }
+            match from_json_with(inst, result) {
+                Ok(v) => Ok(Response::mk(expected_id, v)),
+                Err(inner) => Err(user_error(format!(
+                    "Unexpected result '{}'\n{}",
+                    compress(result),
+                    inner.as_str()
+                ))),
+            }
+        }
+        _ => Err(user_error(format!(
+            "Expected JSON-RPC response, got: '{}'",
+            compress(&to_json_message(m.clone()))
+        ))),
+    }
+}
+/// `IO.FS.Stream.writeRequest h r`: as `Message.request` with structured parameters.
+fn request_message(inst: &Obj, r: &Request<Obj>) -> Message {
+    let params = to_structured_q(inst, r.param().clone());
+    Message::request(r.id().clone(), r.method().clone(), params)
+}
+fn notification_message(inst: &Obj, n: &Notification<Obj>) -> Message {
+    let params = to_structured_q(inst, n.param().clone());
+    Message::notification(n.method().clone(), params)
+}
+fn response_message(inst: &Obj, r: &Response<Obj>) -> Message {
+    Message::response(r.id().clone(), to_json_with(inst, r.result().clone()))
+}
+fn response_error_data_message(inst: &Obj, e: &ResponseError<Obj>) -> Message {
+    let data = match e.data_q().get() {
+        Some(d) => LOption::some(to_json_with(inst, d.clone())),
+        None => LOption::none(),
+    };
+    Message::response_error(e.id().clone(), e.code(), e.message().clone(), data)
+}
+pub fn write_request(inst: ToJson<Obj>, h: Stream, r: Request<Obj>) -> IoResult<Obj> {
+    write_json_u(&h, to_json_message(request_message(inst.as_obj(), &r)))
+}
+/// `IO.FS.Stream.writeNotification h n`.
+pub fn write_notification(inst: ToJson<Obj>, h: Stream, n: Notification<Obj>) -> IoResult<Obj> {
+    write_json_u(&h, to_json_message(notification_message(inst.as_obj(), &n)))
+}
+/// `IO.FS.Stream.writeResponse h r`.
+pub fn write_response(inst: ToJson<Obj>, h: Stream, r: Response<Obj>) -> IoResult<Obj> {
+    write_json_u(&h, to_json_message(response_message(inst.as_obj(), &r)))
+}
+/// `IO.FS.Stream.writeResponseErrorWithData h e`: the data through `toJson`.
+pub fn write_response_error_with_data(
+    inst: ToJson<Obj>,
+    h: Stream,
+    e: ResponseError<Obj>,
+) -> IoResult<Obj> {
+    let data = match e.data_q().get() {
+        Some(d) => LOption::some(to_json_with(inst.as_obj(), d.clone())),
+        None => LOption::none(),
+    };
+    let m = Message::response_error(e.id().clone(), e.code(), e.message().clone(), data);
+    write_json_u(&h, to_json_message(m))
+}
+
+// ----- The same over LSP framing (Lean/Data/Lsp/Communication.lean) -----
+
+fn lsp_read<T>(
+    h: &Stream,
+    what: &str,
+    read: impl FnOnce(&Stream, &Nat) -> IoResult<T>,
+) -> IoResult<T> {
+    let r = read_lsp_header_port(h.clone()).and_then(|n| read(h, &n));
+    r.map_err(|e| user_error(format!("Cannot read LSP {what}: {}", err_string(&e))))
+}
+/// `IO.FS.Stream.readLspRequestAs h expectedMethod α`.
+pub fn read_lsp_request_as(
+    h: Stream,
+    expected_method: LString,
+    inst: FromJson<Obj>,
+) -> IoResult<Request<Obj>> {
+    lsp_read(&h, "request", |h, n| {
+        read_request_as_u(h, n, expected_method, inst.as_obj())
+    })
+}
+/// `IO.FS.Stream.readLspNotificationAs h expectedMethod α`.
+pub fn read_lsp_notification_as(
+    h: Stream,
+    expected_method: LString,
+    inst: FromJson<Obj>,
+) -> IoResult<Notification<Obj>> {
+    lsp_read(&h, "notification", |h, n| {
+        read_notification_as_u(h, n, expected_method, inst.as_obj())
+    })
+}
+/// `IO.FS.Stream.readLspResponseAs h expectedID α`.
+pub fn read_lsp_response_as(
+    h: Stream,
+    expected_id: RequestID,
+    inst: FromJson<Obj>,
+) -> IoResult<Response<Obj>> {
+    lsp_read(&h, "response", |h, n| {
+        read_response_as_u(h, n, expected_id, inst.as_obj())
+    })
+}
+/// `IO.FS.Stream.writeLspRequest h r`.
+pub fn write_lsp_request(inst: ToJson<Obj>, h: Stream, r: Request<Obj>) -> IoResult<Obj> {
+    write_lsp_message(h, request_message(inst.as_obj(), &r))
+}
+/// `IO.FS.Stream.writeLspNotification h n`.
+pub fn write_lsp_notification(inst: ToJson<Obj>, h: Stream, n: Notification<Obj>) -> IoResult<Obj> {
+    write_lsp_message(h, notification_message(inst.as_obj(), &n))
+}
+/// `IO.FS.Stream.writeLspResponse h r`.
+pub fn write_lsp_response(inst: ToJson<Obj>, h: Stream, r: Response<Obj>) -> IoResult<Obj> {
+    write_lsp_message(h, response_message(inst.as_obj(), &r))
+}
+/// `IO.FS.Stream.writeLspResponseErrorWithData h e`.
+pub fn write_lsp_response_error_with_data(
+    inst: ToJson<Obj>,
+    h: Stream,
+    e: ResponseError<Obj>,
+) -> IoResult<Obj> {
+    write_lsp_message(h, response_error_data_message(inst.as_obj(), &e))
+}

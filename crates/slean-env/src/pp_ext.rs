@@ -1,0 +1,179 @@
+//! Lean/Util/PPExt.lean: the pretty printer's entry points (`ppExprWithInfos`,
+//! `ppConstNameWithInfos`, `ppTerm`, `ppLevel`, `ppGoal`) through the functions `ppExt` holds,
+//! with the raw printers (`formatRawTerm`, `formatRawGoal`) and the error fallbacks.
+
+use lean_obj::closure::{Closure, decode_est_out};
+use lean_obj::{LString, Obj, Value};
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::data::pp_context::{PPContext, PPContextApi};
+use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
+use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::level::Level;
+use lean_types::lean::util::pp_ext::{FormatWithInfos, FormatWithInfosApi, PPFns, PPFnsApi};
+use lean_types::prelude::*;
+
+fn opt(s: &str) -> Name {
+    slean_data::data::options::name(s)
+}
+fn text(s: &str) -> Format {
+    Format::text(LString::new(s))
+}
+fn app(a: Format, b: Format) -> Format {
+    Format::append(a, b)
+}
+fn with_infos(f: Format) -> FormatWithInfos {
+    use lean_containers::TreeMapExt;
+    FormatWithInfos::mk(
+        f,
+        lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
+    )
+}
+fn opts_of(ctx: &PPContext) -> &Options {
+    ctx.opts()
+}
+/// `PPContext.unrestricted ctx`: the environment without dependency recording (rendering cannot
+/// affect a recorded result).
+pub fn pp_context_unrestricted(ctx: PPContext) -> PPContext {
+    let env = crate::environment::set_recording_deps(ctx.env().clone(), false);
+    PPContext::mk(
+        env,
+        ctx.mctx().clone(),
+        ctx.lctx().clone(),
+        ctx.opts().clone(),
+        ctx.curr_namespace().clone(),
+        ctx.open_decls().clone(),
+    )
+}
+/// `formatRawTerm ctx stx`: `formatStx` with `pp.raw.maxDepth` and `pp.raw.showInfo`.
+pub fn format_raw_term(ctx: &PPContext, stx: TSyntax) -> Format {
+    let o = opts_of(ctx);
+    let depth = slean_data::data::options::get_nat(o, &opt("pp.raw.maxDepth"), 32);
+    let show = slean_data::data::options::get_bool(o, &opt("pp.raw.showInfo"), false);
+    lean_calls::init::data::format::syntax::format_stx(
+        Syntax::from_obj(stx.into_obj()),
+        lean_types::Option::some(depth),
+        show,
+    )
+}
+fn expr_text(e: &Expr) -> Format {
+    Format::text(lean_calls::lean::expr::dbg_to_string(e))
+}
+/// `formatRawGoal mvarId`: `goal ?m`.
+pub fn format_raw_goal(mvar_id: MVarId) -> Format {
+    let e = lean_calls::lean::expr::mk_m_var(mvar_id);
+    app(text("goal "), expr_text(&e))
+}
+/// The extension's printers in the context's environment.
+fn pp_fns(ctx: &PPContext) -> PPFns {
+    let ext = lean_calls::lean::util::pp_ext::PP_EXT.get();
+    let ext = EnvExtension::<Obj>::cast_ref(ext.as_obj());
+    let mode = ext.async_mode().clone();
+    let s = crate::environment::env_state_ref(
+        || {
+            lean_calls::lean::util::pp_ext::INST_INHABITED_PP_FNS
+                .get()
+                .default()
+                .clone()
+                .into_obj()
+        },
+        ext,
+        ctx.env(),
+        &mode,
+        &Name::anonymous(),
+        false,
+    );
+    PPFns::from_obj(s)
+}
+/// Runs one of the printers (`IO`): its result, or the error.
+fn run(f: &Obj, ctx: &PPContext, x: Obj) -> Result<Obj, IoError> {
+    let r = Closure::cast_ref(f).apply3(ctx.clone().into_obj(), x, Obj::boxed(0));
+    decode_est_out(r).map_err(IoError::from_obj)
+}
+fn err_text(e: IoError) -> Format {
+    Format::text(lean_calls::init::system::io_error::to_string(e))
+}
+/// The fallback for a failed printer: the raw form after the error under `pp.rawOnError`.
+fn fallback(ctx: &PPContext, what: &str, ex: IoError, raw: impl FnOnce() -> Format) -> Format {
+    if slean_data::data::options::get_bool(opts_of(ctx), &opt("pp.rawOnError"), false) {
+        let f = app(
+            text(&format!("[Error pretty printing {what}: ")),
+            err_text(ex),
+        );
+        let f = app(f, text(". Falling back to raw printer.]"));
+        app(app(f, Format::line()), raw())
+    } else {
+        // `ppTerm` says "syntax" above but "term" here.
+        let what = if what == "syntax" { "term" } else { what };
+        text(&format!(
+            "failed to pretty print {what} (use 'set_option pp.rawOnError true' for raw representation)"
+        ))
+    }
+}
+/// `ppExprWithInfos ctx e`.
+pub fn pp_expr_with_infos(ctx: PPContext, e: Expr) -> FormatWithInfos {
+    let ctx = pp_context_unrestricted(ctx);
+    if slean_data::data::options::get_bool(opts_of(&ctx), &opt("pp.raw"), false) {
+        let r = lean_calls::lean::metavar_context::instantiate_m_vars_core(ctx.mctx().clone(), e);
+        return with_infos(expr_text(r.fst()));
+    }
+    let fns = pp_fns(&ctx);
+    match run(fns.pp_expr_with_infos(), &ctx, e.clone().into_obj()) {
+        Ok(f) => FormatWithInfos::from_obj(f),
+        Err(ex) => with_infos(fallback(&ctx, "expression", ex, || expr_text(&e))),
+    }
+}
+/// `ppConstNameWithInfos ctx n`.
+pub fn pp_const_name_with_infos(ctx: PPContext, n: Name) -> FormatWithInfos {
+    let ctx = pp_context_unrestricted(ctx);
+    let fns = pp_fns(&ctx);
+    match run(fns.pp_const_name_with_infos(), &ctx, n.clone().into_obj()) {
+        Ok(f) => FormatWithInfos::from_obj(f),
+        Err(ex) => with_infos(fallback(&ctx, "constant", ex, || {
+            Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+        })),
+    }
+}
+/// `ppTerm ctx stx`.
+pub fn pp_term(ctx: PPContext, stx: TSyntax) -> Format {
+    let ctx = pp_context_unrestricted(ctx);
+    if slean_data::data::options::get_bool(opts_of(&ctx), &opt("pp.raw"), false) {
+        return format_raw_term(&ctx, stx);
+    }
+    let fns = pp_fns(&ctx);
+    match run(fns.pp_term(), &ctx, stx.clone().into_obj()) {
+        Ok(f) => Format::from_obj(f),
+        Err(ex) => fallback(&ctx, "syntax", ex, || format_raw_term(&ctx, stx)),
+    }
+}
+/// `ppLevel ctx l`.
+pub fn pp_level(ctx: PPContext, l: Level) -> Format {
+    let ctx = pp_context_unrestricted(ctx);
+    let fns = pp_fns(&ctx);
+    match run(fns.pp_level(), &ctx, l.clone().into_obj()) {
+        Ok(f) => Format::from_obj(f),
+        Err(ex) => fallback(&ctx, "level", ex, || {
+            lean_calls::lean::level::level_format(l, true, {
+                let mctx = ctx.mctx().clone();
+                Closure::from_fn(1, move |mut args| {
+                    let m = lean_types::lean::level::LevelMVarId::from_obj(
+                        args.pop().expect("a level metavariable"),
+                    );
+                    lean_calls::lean::metavar_context::find_level_index_q(&mctx, &m).into_obj()
+                })
+                .into_obj()
+            })
+        }),
+    }
+}
+/// `ppGoal ctx mvarId`.
+pub fn pp_goal(ctx: PPContext, mvar_id: MVarId) -> Format {
+    let ctx = pp_context_unrestricted(ctx);
+    let fns = pp_fns(&ctx);
+    match run(fns.pp_goal(), &ctx, mvar_id.clone().into_obj()) {
+        Ok(f) => Format::from_obj(f),
+        Err(ex) => fallback(&ctx, "goal", ex, || format_raw_goal(mvar_id)),
+    }
+}

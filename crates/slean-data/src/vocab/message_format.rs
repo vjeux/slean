@@ -2,7 +2,7 @@
 //! the kernel's error messages (`Kernel.Exception.toMessageData`).
 
 use lean_calls::lean::message::{of_const_name, of_expr, string_to_message_data, to_emoji};
-use lean_obj::closure::{Closure, decode_est_out};
+use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
 use lean_types::init::prelude::{Name, NameApi, NameView};
@@ -150,7 +150,8 @@ fn format_aux_u(
                 Some(c) => LOption::some(mk_pp_context(n_ctx, c)).into_obj(),
                 None => LOption::<PPContext>::none().into_obj(),
             };
-            let dyn_ = decode_est_out(Closure::cast_ref(f).apply2(arg, Obj::boxed(0))).ok()?;
+            // `BaseIO` returns its value directly (no `EST.Out`: it cannot fail).
+            let dyn_ = Closure::cast_ref(f).apply2(arg, Obj::boxed(0));
             let m = dynamic_message(&dyn_)?;
             format_aux_u(n_ctx, ctx, &m)?
         }
@@ -165,9 +166,7 @@ pub fn format_aux(
 ) -> Format {
     match format_aux_u(&n_ctx, ctx.get(), &msg) {
         Some(f) => f,
-        // pending: becomes `crate::exports::lean_message::originals::format_aux` when the entry is
-        // switched on (a `#[slot]` import of a ported declaration reaches the port, spec 016 FR26).
-        None => lean_calls::lean::message::format_aux(n_ctx, ctx, msg),
+        None => crate::exports::lean_message::originals::format_aux(n_ctx, ctx, msg),
     }
 }
 fn empty_naming_context() -> NamingContext {
@@ -395,13 +394,14 @@ fn dynamic_of_message(msg: MessageData) -> Obj {
     let tn = lean_calls::lean::message::INST_TYPE_NAME_MESSAGE_DATA.get();
     Prod::<Name, Obj>::new(Name::cast_ref(tn.as_obj()).clone(), msg.into_obj()).into_obj()
 }
-/// The `BaseIO` closure of an `ofLazy`: `ctx? ↦ Dynamic.mk (render ctx?)`.
+/// The `BaseIO` closure of an `ofLazy`: `ctx? ↦ Dynamic.mk (render ctx?)`, returned directly
+/// (a `BaseIO` function has no `EST.Out`).
 fn lazy_pp(render: impl Fn(Option<&PPContext>) -> MessageData + 'static) -> Obj {
     Closure::from_fn(2, move |mut args| {
         let _world = args.pop();
         let ctx_q = args.pop().expect("ofLazy: the context argument");
         let msg = render(LOption::<PPContext>::cast_ref(&ctx_q).get());
-        lean_obj::closure::est_out(Ok(dynamic_of_message(msg)))
+        dynamic_of_message(msg)
     })
     .into_obj()
 }
@@ -510,10 +510,7 @@ pub fn message_lazy(f: Obj, has_synthetic_sorry: Obj, on_missing_context: Obj) -
             None => Closure::cast_ref(&on_missing_context).apply2(Obj::boxed(0), world),
             Some(c) => Closure::cast_ref(&f).apply2(c.clone().into_obj(), world),
         };
-        match decode_est_out(r) {
-            Ok(m) => lean_obj::closure::est_out(Ok(dynamic_of_message(MessageData::from_obj(m)))),
-            Err(e) => lean_obj::closure::est_out(Err(e)),
-        }
+        dynamic_of_message(MessageData::from_obj(r))
     })
     .into_obj();
     MessageData::of_lazy(pp, has_synthetic_sorry)

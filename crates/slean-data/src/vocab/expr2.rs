@@ -520,7 +520,7 @@ pub fn int_q(e: Expr) -> LOption<Int> {
         None => nat_u(e).map(|n| n.to_int()),
     })
 }
-fn any_fvar(e: &Expr, p: &dyn Fn(&FVarId) -> bool) -> bool {
+pub fn any_fvar(e: &Expr, p: &dyn Fn(&FVarId) -> bool) -> bool {
     if !e.has_fvar() {
         return false;
     }

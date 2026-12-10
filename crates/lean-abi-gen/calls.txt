@@ -615,3 +615,5 @@ Lean.Util.PPExt
 Lean.Elab.DeclNameGen
 Lean.Elab.LetRec
 Lean.Elab.Calc
+Lean.Setup
+Lean.ImportingFlag
