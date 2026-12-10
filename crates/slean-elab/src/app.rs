@@ -4443,3 +4443,68 @@ pub fn elab_app_args_state_param_idx(s: &ElabAppArgsState) -> Nat {
 pub fn elab_app_args_state_get_f_type(s: ElabAppArgsState) -> Expr {
     state_get_f_type(&s)
 }
+
+/// `ElabAppArgs.synthesizePendingAndNormalizeFunType` (private in Lean): pending instances and
+/// synthetic metavariables synthesized; a non-function `f` coerced to a function, or the error
+/// (deprecated or invalid named arguments first).
+pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Result<()> {
+    use lean_calls::lean::message::{indent_d, indent_expr, note, of_expr, of_syntax};
+    use lean_types::lean::elab::arg::ArgView;
+    try_synthesize_app_inst_mvars(m)?;
+    // `synthesizeSyntheticMVars` (`postpone := .yes`).
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m.inner_mut(), 0, false)?;
+    if f_type_is_forall(m)? {
+        return Ok(());
+    }
+    let (f, args, named_args) = st(m, |s| {
+        (s.f().clone(), s.args().clone(), s.named_args().clone())
+    });
+    if let Some(f2) =
+        lean_calls::lean::meta::coe::coerce_to_function_q(m.inner_mut().inner_mut(), f.clone())?
+            .get()
+            .cloned()
+    {
+        let f_type =
+            lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), f2.clone())?;
+        modify(m, |s| s.with_f(f2).with_f_type(f_type));
+        return Ok(());
+    }
+    // Deprecated and invalid named arguments (each iteration throws).
+    lean_calls::lean::elab::app::named_args_loop_at_synthesize_pending_and_normalize_fun_type(
+        m,
+        &f,
+        &named_args,
+        Obj::boxed(0),
+    )?;
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    let extra = match args.iter().next().map(|a| a.view()) {
+        Some(ArgView::Stx { val }) => note(MessageData::compose(
+            text("Expected a function because this term is being applied to the argument"),
+            indent_d(of_syntax(val.clone())),
+        )),
+        Some(ArgView::Expr { val }) => note(MessageData::compose(
+            text("Expected a function because this term is being applied to the argument"),
+            indent_d(of_expr(val.clone())),
+        )),
+        _ => lean_calls::lean::message::NIL.get().clone(),
+    };
+    let f_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), f.clone())?;
+    let hint = lean_calls::lean::identifier_suggestion::hint_auto_implicit_failure(
+        m.inner_mut(),
+        &f,
+        LString::new("a function"),
+    )?;
+    let msg = [
+        text("Function expected at"),
+        indent_expr(f),
+        text("\nbut this term has type"),
+        indent_expr(f_ty),
+        extra,
+        hint,
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
+    unreachable!("throwError returns no value")
+}

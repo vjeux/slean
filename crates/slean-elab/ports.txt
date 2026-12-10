@@ -1164,3 +1164,4 @@ Lean.Elab.Term.elabFun = binders::elab_fun
 # pending (init! would interpret): Lean.Elab.Term.failedToInferBinderTypeErrorName = binders::failed_to_infer_binder_type_error_name
 Lean.Elab.Term.elabLetDeclCore = binders::elab_let_decl_core
 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux = term::term_elab_m::elab_term_aux
+_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.synthesizePendingAndNormalizeFunType = app::synthesize_pending_and_normalize_fun_type
