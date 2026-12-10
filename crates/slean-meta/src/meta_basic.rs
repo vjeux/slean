@@ -500,7 +500,210 @@ pub fn is_expr_def_eq_guarded(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult
 }
 
 /// The compiled entries (signatures as the IR has them).
+
+/// `Level.collectMVars u s` (Lean/Level.lean), into a Rust set (only membership is read).
+fn level_collect_mvars(u: &Level, s: &mut Vec<LevelMVarId>) {
+    match u.view() {
+        LevelView::Succ { a0 } => level_collect_mvars(a0, s),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            level_collect_mvars(a1, s);
+            level_collect_mvars(a0, s);
+        }
+        LevelView::Mvar { a0 } => {
+            if !s.contains(a0) {
+                s.push(a0.clone());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `Level.any u p` (Lean/Level.lean): `p u`, then the sub-levels.
+fn level_any(u: &Level, p: &dyn Fn(&Level) -> bool) -> bool {
+    p(u) || match u.view() {
+        LevelView::Succ { a0 } => level_any(a0, p),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            level_any(a0, p) || level_any(a1, p)
+        }
+        _ => false,
+    }
+}
+
+/// `exposeRelevantUniverses e p` (private): `e.replace` marking each constant whose levels, or
+/// sort whose level, satisfy `p` with `pp.universes true` (shared nodes cached by address,
+/// nodes rebuilt through the `update*!` functions, as `lean_replace_expr`).
+fn expose_relevant_universes(e: &Expr, p: &dyn Fn(&Level) -> bool) -> Expr {
+    struct V<'a> {
+        p: &'a dyn Fn(&Level) -> bool,
+        cache: lean_obj::PtrMap<Expr, Expr>,
+    }
+    impl V<'_> {
+        fn visit(&mut self, e: &Expr) -> Expr {
+            let shared = !e.as_obj().is_exclusive();
+            if shared && let Some(r) = self.cache.get(e) {
+                return r.clone();
+            }
+            let r = self.visit_core(e);
+            if shared {
+                self.cache.insert(e.clone(), r.clone());
+            }
+            r
+        }
+        fn visit_core(&mut self, e: &Expr) -> Expr {
+            match e.view() {
+                ExprView::Const { us, .. } => {
+                    if us.iter().any(|u| (self.p)(u)) {
+                        lc::expr::set_pp_universes(e.clone(), true)
+                    } else {
+                        e.clone()
+                    }
+                }
+                ExprView::Sort { u } => {
+                    if (self.p)(u) {
+                        lc::expr::set_pp_universes(e.clone(), true)
+                    } else {
+                        e.clone()
+                    }
+                }
+                ExprView::Mdata { expr, .. } => {
+                    let b = self.visit(expr);
+                    e.update_mdata(b)
+                }
+                ExprView::Proj { r#struct, .. } => {
+                    let b = self.visit(r#struct);
+                    e.update_proj(b)
+                }
+                ExprView::App { r#fn, arg } => {
+                    let f = self.visit(r#fn);
+                    let a = self.visit(arg);
+                    e.update_app(f, a)
+                }
+                ExprView::Lam {
+                    binder_type, body, ..
+                } => {
+                    let d = self.visit(binder_type);
+                    let b = self.visit(body);
+                    e.update_lambda(d, b)
+                }
+                ExprView::ForallE {
+                    binder_type, body, ..
+                } => {
+                    let d = self.visit(binder_type);
+                    let b = self.visit(body);
+                    e.update_forall(d, b)
+                }
+                ExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => {
+                    let t = self.visit(r#type);
+                    let v = self.visit(value);
+                    let b = self.visit(body);
+                    e.update_let(t, v, b)
+                }
+                _ => e.clone(),
+            }
+        }
+    }
+    V {
+        p,
+        cache: lean_obj::PtrMap::default(),
+    }
+    .visit(e)
+}
+
+/// `mkLevelErrorMessageCore header entry` (private): the constraint, and with its unification
+/// context the two sides (constants and sorts mentioning its universe metavariables shown with
+/// `pp.universes`), with their types when `inferType` succeeds.
+fn mk_level_error_message_core(
+    m: &mut MetaM<'_>,
+    header: &str,
+    entry: &lean_types::lean::meta::basic::PostponedEntry,
+) -> MetaResult<MessageData> {
+    use lean_types::lean::meta::basic::{DefEqContextApi as _, PostponedEntryApi as _};
+    use slean_core::rt::message::{indent_d, of_level};
+    use slean_core::rt::trace::TraceM as _;
+    let constraint = || m!(of_level(entry.lhs()), " =?= ", of_level(entry.rhs()));
+    let Some(ctx) = entry.ctx_q().get().cloned() else {
+        return Ok(m!(header, indent_d(constraint())));
+    };
+    m.with_local_context(ctx.lctx().clone(), ctx.local_instances().clone(), |m| {
+        let mut s = Vec::new();
+        level_collect_mvars(entry.rhs(), &mut s);
+        level_collect_mvars(entry.lhs(), &mut s);
+        let p = |u: &Level| {
+            level_any(u, &|l: &Level| match l.view() {
+                LevelView::Mvar { a0 } => s.contains(a0),
+                _ => false,
+            })
+        };
+        let lhs = m.instantiate_mvars(ctx.lhs().clone());
+        let lhs = expose_relevant_universes(&lhs, &p);
+        let rhs = m.instantiate_mvars(ctx.rhs().clone());
+        let rhs = expose_relevant_universes(&rhs, &p);
+        lean_obj::except::try_catch(
+            m,
+            |m| {
+                let lt = m.infer_type(lhs.clone())?;
+                let rt = m.infer_type(rhs.clone())?;
+                let msg = m!(
+                    header,
+                    indent_d(constraint()),
+                    "\nwhile trying to unify",
+                    indent_d(m!(lhs.clone(), " : ", lt)),
+                    "\nwith",
+                    indent_d(m!(rhs.clone(), " : ", rt))
+                );
+                m.add_message_context(msg)
+            },
+            |m, _| {
+                let msg = m!(
+                    header,
+                    indent_d(constraint()),
+                    "\nwhile trying to unify",
+                    indent_d(m!(lhs.clone())),
+                    "\nwith",
+                    indent_d(m!(rhs.clone()))
+                );
+                m.add_message_context(msg)
+            },
+        )
+    })
+}
+
+/// `mkLevelStuckErrorMessage entry`.
+pub fn mk_level_stuck_error_message(
+    m: &mut MetaM<'_>,
+    entry: &lean_types::lean::meta::basic::PostponedEntry,
+) -> MetaResult<MessageData> {
+    mk_level_error_message_core(m, "stuck at solving universe constraint", entry)
+}
+
+/// `mkLevelErrorMessage entry`.
+pub fn mk_level_error_message(
+    m: &mut MetaM<'_>,
+    entry: &lean_types::lean::meta::basic::PostponedEntry,
+) -> MetaResult<MessageData> {
+    mk_level_error_message_core(m, "failed to solve universe constraint", entry)
+}
 pub mod exports {
+
+    /// `mkLevelStuckErrorMessage entry`.
+    pub fn mk_level_stuck_error_message(
+        m: &mut MetaM<'_>,
+        entry: lean_types::lean::meta::basic::PostponedEntry,
+    ) -> MetaResult<slean_core::rt::message::MessageData> {
+        super::mk_level_stuck_error_message(m, &entry)
+    }
+    /// `mkLevelErrorMessage entry`.
+    pub fn mk_level_error_message(
+        m: &mut MetaM<'_>,
+        entry: lean_types::lean::meta::basic::PostponedEntry,
+    ) -> MetaResult<slean_core::rt::message::MessageData> {
+        super::mk_level_error_message(m, &entry)
+    }
     use super::*;
 
     fn opt<T: Value>(o: Option<T>) -> lean_types::Option<T> {

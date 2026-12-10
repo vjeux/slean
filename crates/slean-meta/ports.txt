@@ -986,3 +986,5 @@ Lean.Meta.addUnificationHint = unification_hint::exports::add_unification_hint
 Lean.Meta.withSharedCtorIndices = small_utils::exports::with_shared_ctor_indices
 Lean.Meta.SynthInstance.getInstances = synth_instance::exports::get_instances
 Lean.Meta.withRestoreOrSaveFull = basic_state::exports::with_restore_or_save_full
+# pending (batch off until the landing gate): Lean.Meta.mkLevelStuckErrorMessage = meta_basic::exports::mk_level_stuck_error_message
+# pending (batch off until the landing gate): Lean.Meta.mkLevelErrorMessage = meta_basic::exports::mk_level_error_message
