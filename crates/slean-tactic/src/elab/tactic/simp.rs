@@ -2,7 +2,7 @@
 //! `simp_all` and `dsimp` tactics.
 //!
 //! Not ported yet (the compiled originals run, called from here): `tacticToDischarge`,
-//! `elabSimpConfig` (with the generated config elaborators) and `elabSimpLocals`.
+//! `elabSimpConfig` (with the generated config elaborators).
 //! `pushUnusedSimpArgsInfo` and `withLoopChecking.go` run as the module's compiled
 //! specializations. The functions from `mkDischargeWrapper` on are the tactic-meta track's.
 
@@ -1049,6 +1049,59 @@ fn elab_simp_args_to_zeta_delta_set(
     })
 }
 
+/// `elabSimpLocals thms kind`: every definition of the current file (but internal details and
+/// instance-reducible ones) to unfold.
+pub fn elab_simp_locals(
+    m: &mut MetaM<'_>,
+    thms: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    kind: SimpKind,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::declaration::ConstantInfoView;
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.inner().env().clone();
+    let map2 = lean_calls::lean::environment::constants(env).map2().clone();
+    let mut thms = thms;
+    for p in orig::persistent_hash_map_to_list_at_elab_simp_locals(&map2).iter() {
+        let (name, ci) = (p.fst().clone(), p.snd().clone());
+        if lean_calls::lean::data::name::is_internal_detail(name.clone())
+            && !lean_calls::lean::private_name::is_private_name(&name)
+        {
+            continue;
+        }
+        if orig::is_instance_reducible_at_elab_simp_locals(m, name.clone())? {
+            continue;
+        }
+        if let ConstantInfoView::DefnInfo { .. } = ci.view() {
+            let r = (|| -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
+                if kind == SimpKind::Dsimp {
+                    Ok(lean_calls::lean::meta::tactic::simp::simp_theorems::add_decl_to_unfold_core(thms.clone(), name.clone()))
+                } else {
+                    let entries =
+                        lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold(m, name.clone())?;
+                    let mut th = thms.clone();
+                    for entry in entries.iter() {
+                        th = lean_calls::lean::meta::tactic::simp::simp_theorems::add_simp_entry(th, entry.clone());
+                    }
+                    Ok(th)
+                }
+            })();
+            match r {
+                Ok(th) => thms = th,
+                Err(e)
+                    if lean_obj::except::LeanException::is_interrupt(&e)
+                        || lean_obj::except::LeanException::is_runtime(&e) =>
+                {
+                    return Err(e);
+                }
+                Err(_) => {} // Skip definitions that cannot be added.
+            }
+        }
+    }
+    Ok(thms)
+}
+
 /// `mkSimpContext stx eraseLocal kind ignoreStarArg simpTheorems`: the `Simp.Context`, simprocs
 /// and discharger of a `simp`, `dsimp` or `simp_all` call.
 pub fn mk_simp_context_full(
@@ -1117,8 +1170,7 @@ pub fn mk_simp_context_full(
     let cfg = orig::elab_simp_config(t, syntax::arg(stx, 1), kind as u8)?;
     let (config, user_config) = (cfg.config().clone(), cfg.user_config().clone());
     if config.locals() {
-        // `elabSimpLocals` (the compiled original).
-        simp_theorems = orig::elab_simp_locals(meta(t), simp_theorems, kind as u8)?;
+        simp_theorems = elab_simp_locals(meta(t), simp_theorems, kind)?;
     }
     let ctx = lean_calls::lean::meta::tactic::simp::types::mk_context(
         meta(t),
@@ -1641,6 +1693,14 @@ pub mod exports {
         ctx: SimpContext,
     ) -> TacticResult<lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>> {
         super::elab_simp_args_to_zeta_delta_set(t, &stx, &ctx)
+    }
+
+    pub fn elab_simp_locals(
+        m: &mut MetaM<'_>,
+        thms: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+        kind: SimpKind,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
+        super::elab_simp_locals(m, thms, kind)
     }
 
     pub fn mk_simp_context(
