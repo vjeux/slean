@@ -87,9 +87,30 @@ pub fn result_mk_eq_symm(m: &mut MetaM<'_>, e: Expr, r: SimpResult) -> R<SimpRes
     }
 }
 
-/// `UsedSimps.insert s thmId`.
+/// The `PHashMap Origin Nat` fields of `UsedSimps` and `Diagnostics`.
+fn origin_nat_map(
+    o: &lean_obj::Obj,
+) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<Origin, lean_obj::Nat> {
+    lean_obj::Value::from_obj(o.clone())
+}
+
+/// `UsedSimps.insert s thmId`. Rust callers keep the compiled version until the batch's
+/// switch-on (`used_simps_insert_ported` is the port).
 pub fn used_simps_insert(s: UsedSimps, thm_id: Origin) -> UsedSimps {
     lc::meta::tactic::simp::types::insert(s, thm_id)
+}
+
+/// `UsedSimps.insert s thmId`, ported: a new theorem gets the next insertion index.
+pub fn used_simps_insert_ported(s: UsedSimps, thm_id: Origin) -> UsedSimps {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
+    let map = origin_nat_map(s.map());
+    if map.contains(&thm_id) {
+        return s;
+    }
+    let size = s.size().clone();
+    let next = size.add(&lean_obj::Nat::small(1));
+    UsedSimps::mk(lean_obj::Value::into_obj(map.insert(thm_id, size)), next)
 }
 
 /// `TransformStep.toStep s`.
@@ -149,9 +170,51 @@ pub fn record_tried_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
     Ok(())
 }
 
-/// `recordSimpTheorem thmId`.
+/// `recordSimpTheorem thmId`. Rust callers keep the compiled version until the batch's
+/// switch-on (`record_simp_theorem_ported` is the port).
 pub fn record_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
     lc::meta::tactic::simp::types::record_simp_theorem(m, thm_id).map(|_| ())
+}
+
+/// `recordSimpTheorem thmId`, ported: the diagnostics' use counter (a `modifyDiag`), then the
+/// theorem into `usedTheorems`, an equation theorem `foo.eq_1` used forward recorded as `foo`.
+pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
+    use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
+    if diag_enabled(m) {
+        let id = thm_id.clone();
+        m.modify_simp_state(|s| {
+            let diag = s.diag().clone();
+            let counter = origin_nat_map(diag.used_thm_counter());
+            let c_new = match counter.find(&id) {
+                Some(c) => c.add(&lean_obj::Nat::small(1)),
+                None => lean_obj::Nat::small(1),
+            };
+            let diag =
+                diag.with_used_thm_counter(lean_obj::Value::into_obj(counter.insert(id, c_new)));
+            s.with_diag(diag)
+        });
+    }
+    let thm_id = match thm_id.view() {
+        OriginView::Decl {
+            decl_name,
+            post,
+            inv: false,
+        } => {
+            let (decl_name, post) = (decl_name.clone(), post);
+            match lc::meta::eqns::is_eqn_thm_q(m.meta_m().inner_mut(), &decl_name)?.get() {
+                Some(d) => Origin::decl(d.clone(), post, false),
+                None => thm_id,
+            }
+        }
+        _ => thm_id,
+    };
+    m.modify_simp_state(|s| {
+        let used = s.used_theorems().clone();
+        s.with_used_theorems(used_simps_insert_ported(used, thm_id))
+    });
+    Ok(())
 }
 
 /// `recordCongrTheorem declName` (a `modifyDiag`).
@@ -855,6 +918,13 @@ pub fn result_add_foralls(m: &mut MetaM<'_>, r: &SimpResult, xs: &[Expr]) -> R<S
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn used_simps_insert_e(s: UsedSimps, thm_id: Origin) -> UsedSimps {
+        super::used_simps_insert_ported(s, thm_id)
+    }
+    pub fn record_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
+        super::record_simp_theorem_ported(m, thm_id)
+    }
 
     // The module's sweep: helpers and accessors.
 

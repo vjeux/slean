@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 64eacebedebce6c8
+//! ports.txt fingerprint: 052781e290d65fae
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3536,6 +3536,18 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_isSimproc(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Simp_isSimproc___boxed;
         red_arg l_Lean_Meta_Simp_isSimproc___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_isSimproc___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_types_pending;
+    port "Lean.Meta.Simp.UsedSimps.insert" = crate::types::exports::used_simps_insert_e {
+        fn l_Lean_Meta_Simp_UsedSimps_insert(x0: lean_types::lean::meta::tactic::simp::types::UsedSimps, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::lean::meta::tactic::simp::types::UsedSimps;
+    }
+    port "Lean.Meta.Simp.recordSimpTheorem" = crate::types::exports::record_simp_theorem_e {
+        fn l_Lean_Meta_Simp_recordSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_recordSimpTheorem___boxed;
+        red_arg l_Lean_Meta_Simp_recordSimpTheorem___redArg(x0, x3 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Simp_recordSimpTheorem___redArg___boxed;
     }
 }
 
