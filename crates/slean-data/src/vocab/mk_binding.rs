@@ -259,8 +259,23 @@ struct Mk<'a> {
     st: St,
     ctx: Ctx<'a>,
     cache: StructCache,
+    /// The array last passed to `Expr.abstractRange`: `mkBinding` and `mkAuxMVarType` abstract over
+    /// the same `xs` once per binder, and Lean passes the same array object each time.
+    xs_arr: Option<LArray<Expr>>,
 }
 impl Mk<'_> {
+    /// `xs` as a Lean array, reusing the last one built when it holds the same objects.
+    fn xs_array(&mut self, xs: &[Expr]) -> LArray<Expr> {
+        if let Some(a) = &self.xs_arr
+            && a.len() == xs.len()
+            && a.iter().zip(xs).all(|(p, q)| p.ptr_eq(q))
+        {
+            return a.clone();
+        }
+        let a = LArray::from_vec(xs.to_vec());
+        self.xs_arr = Some(a.clone());
+        a
+    }
     fn mk_fresh_binder_name(&mut self) -> Name {
         let fresh = self.st.next_macro_scope.clone();
         self.st.next_macro_scope = fresh.add(&nat(1));
@@ -400,7 +415,8 @@ impl Mk<'_> {
     /// `abstractRangeAux xs i e`: `elim` then `abstractRange`.
     fn abstract_range_aux(&mut self, xs: &[Expr], i: usize, e: &Expr) -> R<Expr> {
         let e = self.elim(xs, e)?;
-        Ok(abstract_range(&e, &nat(i), &LArray::from_vec(xs.to_vec())))
+        let arr = self.xs_array(xs);
+        Ok(abstract_range(&e, &nat(i), &arr))
     }
     fn mk_aux_mvar_type(
         &mut self,
@@ -606,7 +622,8 @@ impl Mk<'_> {
     }
     fn abstract_range(&mut self, xs: &[Expr], i: usize, e: &Expr) -> R<Expr> {
         let e = self.elim_mvar_deps(xs, e)?;
-        Ok(abstract_range(&e, &nat(i), &LArray::from_vec(xs.to_vec())))
+        let arr = self.xs_array(xs);
+        Ok(abstract_range(&e, &nat(i), &arr))
     }
     #[allow(clippy::too_many_arguments)]
     fn mk_binding(
@@ -799,6 +816,7 @@ where
             mvar_ids_to_abstract: to_abstract,
         },
         cache: StructCache::default(),
+        xs_arr: None,
     };
     let r = f(&mut mk);
     let s = MkBindingState::mk(mk.st.mctx, mk.st.next_macro_scope, mk.st.ngen, cache);

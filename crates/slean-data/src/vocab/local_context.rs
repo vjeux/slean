@@ -320,17 +320,30 @@ fn pop_parr(d: Decls) -> Decls {
 fn mk(m: Map, d: Decls, aux: Obj) -> LocalContext {
     LocalContext::mk(m, d, aux)
 }
-fn aux_insert(aux: &Obj, k: FVarId, v: Name) -> Obj {
-    AuxNames::cast_ref(aux)
-        .clone()
-        .insert(quick_cmp, Name::from_obj(k.into_obj()), v)
-        .into_obj()
-}
-fn aux_erase(aux: &Obj, k: &FVarId) -> Obj {
-    AuxNames::cast_ref(aux)
-        .clone()
+fn aux_erase(aux: Obj, k: &FVarId) -> Obj {
+    AuxNames::from_obj(aux)
         .erase(quick_cmp, Name::cast_ref(k.as_obj()))
         .into_obj()
+}
+/// The context's fields taken out (in place when it is exclusive), updated, and put back, so that
+/// the map and array updates happen in place too, as compiled Lean's `{ l with … }` does.
+fn update_fields(
+    l: LocalContext,
+    f: impl FnOnce(Map, Decls, Obj) -> (Map, Decls, Obj),
+) -> LocalContext {
+    let mut o = l.into_obj();
+    {
+        let mut c = o.make_mut().expect("LocalContext: a constructor");
+        let (m, d, a) = f(
+            Map::from_obj(c.take(0)),
+            Decls::from_obj(c.take(1)),
+            c.take(2),
+        );
+        c.set(0, m.into_obj());
+        c.set(1, d.into_obj());
+        c.set(2, a);
+    }
+    LocalContext::from_obj(o)
 }
 
 /// `LocalContext.mkEmpty ()` (`lean_mk_empty_local_ctx`).
@@ -347,13 +360,22 @@ pub fn is_empty(l: &LocalContext) -> bool {
 }
 fn add(l: LocalContext, decl: LocalDecl, aux: Option<(FVarId, Name)>) -> LocalContext {
     let fid = fvar_id(&decl);
-    let m = map(&l).clone().insert(fid, decl.clone());
-    let d = push(decls(&l).clone(), decl);
-    let a = match aux {
-        Some((k, v)) => aux_insert(l.aux_decl_to_full_name(), k, v),
-        None => l.aux_decl_to_full_name().clone(),
-    };
-    mk(m, d, a)
+    // The fields are taken out of the context (in place when it is exclusive), so that the map
+    // insert and the array push update them in place too, as compiled Lean does.
+    let mut o = l.into_obj();
+    {
+        let mut c = o.make_mut().expect("LocalContext: a constructor");
+        let m = Map::from_obj(c.take(0)).insert(fid, decl.clone());
+        c.set(0, m.into_obj());
+        let d = push(Decls::from_obj(c.take(1)), decl);
+        c.set(1, d.into_obj());
+        if let Some((k, v)) = aux {
+            let a =
+                AuxNames::from_obj(c.take(2)).insert(quick_cmp, Name::from_obj(k.into_obj()), v);
+            c.set(2, a.into_obj());
+        }
+    }
+    LocalContext::from_obj(o)
 }
 /// `LocalContext.mkLocalDecl l fvarId userName type bi kind`.
 pub fn mk_local_decl(
@@ -471,18 +493,16 @@ pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     let Some(decl) = map(&l).find(fvar_id).cloned() else {
         return l;
     };
-    let m = map(&l).clone().erase(fvar_id);
-    let d = pop_tail_none(set(
-        decls(&l).clone(),
-        &index(&decl),
-        LOption::from_option(None),
-    ));
-    let a = if is_aux_decl(&decl) {
-        aux_erase(l.aux_decl_to_full_name(), fvar_id)
-    } else {
-        l.aux_decl_to_full_name().clone()
-    };
-    mk(m, d, a)
+    update_fields(l, |m, d, a| {
+        let m = m.erase(fvar_id);
+        let d = pop_tail_none(set(d, &index(&decl), LOption::from_option(None)));
+        let a = if is_aux_decl(&decl) {
+            aux_erase(a, fvar_id)
+        } else {
+            a
+        };
+        (m, d, a)
+    })
 }
 /// `LocalContext.pop l`: the last declaration removed.
 pub fn pop(l: LocalContext) -> LocalContext {
@@ -494,14 +514,16 @@ pub fn pop(l: LocalContext) -> LocalContext {
         return l;
     };
     let fid = fvar_id(&decl);
-    let m = map(&l).clone().erase(&fid);
-    let d = pop_tail_none(pop_parr(decls(&l).clone()));
-    let a = if is_aux_decl(&decl) {
-        aux_erase(l.aux_decl_to_full_name(), &fid)
-    } else {
-        l.aux_decl_to_full_name().clone()
-    };
-    mk(m, d, a)
+    update_fields(l, |m, d, a| {
+        let m = m.erase(&fid);
+        let d = pop_tail_none(pop_parr(d));
+        let a = if is_aux_decl(&decl) {
+            aux_erase(a, &fid)
+        } else {
+            a
+        };
+        (m, d, a)
+    })
 }
 fn find_from_user_name(l: &LocalContext, n: &Name) -> Option<LocalDecl> {
     decl_list(l)
@@ -526,14 +548,11 @@ pub fn last_decl(l: &LocalContext) -> LOption<LocalDecl> {
     at(decls(l), n - 1)
 }
 fn replace(l: LocalContext, decl: LocalDecl) -> LocalContext {
-    let m = map(&l).clone().insert(fvar_id(&decl), decl.clone());
-    let d = set(
-        decls(&l).clone(),
-        &index(&decl),
-        LOption::from_option(Some(decl)),
-    );
-    let a = l.aux_decl_to_full_name().clone();
-    mk(m, d, a)
+    update_fields(l, |m, d, a| {
+        let m = m.insert(fvar_id(&decl), decl.clone());
+        let d = set(d, &index(&decl), LOption::from_option(Some(decl)));
+        (m, d, a)
+    })
 }
 /// `LocalContext.setUserName l fvarId userName`.
 pub fn lctx_set_user_name(l: LocalContext, fvar_id: FVarId, n: Name) -> LocalContext {

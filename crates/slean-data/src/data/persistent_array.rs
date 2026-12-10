@@ -113,8 +113,10 @@ pub fn is_node(n: &PNode) -> bool {
 // ----- The array's fields -----
 
 /// A persistent array taken apart: root, tail, size, shift, tailOff (owned; in place when the
-/// array is exclusive).
+/// array is exclusive), and the array's own cell, which `build` fills again: an update of an
+/// exclusive array allocates no new cell, as Lean's `{ t with … }` does not.
 struct Parts {
+    cell: Obj,
     root: Obj,
     tail: LArray<Obj>,
     size: Nat,
@@ -125,18 +127,32 @@ struct Parts {
 fn parts(t: PArr) -> Parts {
     let shift = t.shift();
     let mut o = t.into_obj();
-    let mut m = o.make_mut().expect("a persistent array");
+    let (root, tail, size, tail_off) = {
+        let mut m = o.make_mut().expect("a persistent array");
+        (m.take(0), m.take(1), m.take(2), m.take(3))
+    };
     Parts {
-        root: m.take(0),
-        tail: LArray::from_obj(m.take(1)),
-        size: Nat::from_obj(m.take(2)),
+        cell: o,
+        root,
+        tail: LArray::from_obj(tail),
+        size: Nat::from_obj(size),
         shift,
-        tail_off: Nat::from_obj(m.take(3)),
+        tail_off: Nat::from_obj(tail_off),
     }
 }
 
 fn build(p: Parts) -> PArr {
-    PArr::mk(PNode::from_obj(p.root), p.tail, p.size, p.shift, p.tail_off)
+    let mut o = p.cell;
+    {
+        // Exclusive since `parts`: no copy.
+        let mut m = o.make_mut().expect("a persistent array");
+        m.set(0, p.root);
+        m.set(1, p.tail.into_obj());
+        m.set(2, p.size.into_obj());
+        m.set(3, p.tail_off.into_obj());
+        m.set_u64(0, p.shift as u64);
+    }
+    PArr::from_obj(o)
 }
 
 // ----- Constants -----

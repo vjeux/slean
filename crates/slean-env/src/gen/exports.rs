@@ -820,6 +820,8 @@ lean_obj::export! {
         l_Lean_Environment_constAddedGen(O, O) -> O; // Lean.Environment.constAddedGen def (@& Object, @& TObject) : TObject
         l_Lean_Environment_constAddedGen___boxed(O, O) -> O; // Lean.Environment.constAddedGen (boxed)
         l_Lean_Environment_constants(O) -> O; // Lean.Environment.constants def (Object) : Object
+        l_Lean_Environment_contains(O, O, u8) -> u8; // Lean.Environment.contains def (Object, TObject, UInt8) : UInt8
+        l_Lean_Environment_contains___boxed(O, O, O) -> O; // Lean.Environment.contains (boxed)
         l_Lean_Environment_dbgFormatAsyncState(O) -> O; // Lean.Environment.dbgFormatAsyncState def (Object, Void) : Object
         l_Lean_Environment_dbgFormatAsyncState___boxed(O, O) -> O; // Lean.Environment.dbgFormatAsyncState (boxed)
         l_Lean_Environment_dbgFormatCheckedSyncState(O) -> O; // Lean.Environment.dbgFormatCheckedSyncState def (Object, Void) : Object
@@ -836,8 +838,14 @@ lean_obj::export! {
         l_Lean_Environment_evalConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.evalConst (boxed)
         l_Lean_Environment_evalConst___redArg(O, O, O, u8) -> O; // Lean.Environment.evalConst._redArg def (@& Object, @& Object, @& TObject, UInt8) : Object
         l_Lean_Environment_evalConst___redArg___boxed(O, O, O, O) -> O; // Lean.Environment.evalConst._redArg (boxed)
+        l_Lean_Environment_findAsync_x3f(O, O, u8) -> O; // Lean.Environment.findAsync? def (Object, TObject, UInt8) : TObject
+        l_Lean_Environment_findAsync_x3f___boxed(O, O, O) -> O; // Lean.Environment.findAsync? (boxed)
+        l_Lean_Environment_findConstVal_x3f(O, O, u8) -> O; // Lean.Environment.findConstVal? def (Object, TObject, UInt8) : TObject
+        l_Lean_Environment_findConstVal_x3f___boxed(O, O, O) -> O; // Lean.Environment.findConstVal? (boxed)
         l_Lean_Environment_findTask(O, O, u8) -> O; // Lean.Environment.findTask def (Object, TObject, UInt8) : Object
         l_Lean_Environment_findTask___boxed(O, O, O) -> O; // Lean.Environment.findTask (boxed)
+        l_Lean_Environment_find_x3f(O, O, u8) -> O; // Lean.Environment.find? def (Object, TObject, UInt8) : TObject
+        l_Lean_Environment_find_x3f___boxed(O, O, O) -> O; // Lean.Environment.find? (boxed)
         l_Lean_Environment_freeRegions___boxed(O, O) -> O; // Lean.Environment.freeRegions (boxed)
         l_Lean_Environment_getLocalConstantInfos(O, u8) -> O; // Lean.Environment.getLocalConstantInfos def (@& Object, UInt8, Void) : Object
         l_Lean_Environment_getLocalConstantInfos___boxed(O, O, O) -> O; // Lean.Environment.getLocalConstantInfos (boxed)
@@ -1118,18 +1126,6 @@ lean_obj::export! {
     port "Lean.Environment.registerConstAdded" = crate::environment::register_const_added {
         fn l_Lean_Environment_registerConstAdded(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
-    port "Lean.Environment.find?" = crate::environment::find_q {
-        fn l_Lean_Environment_find_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantInfo>;
-        boxed l_Lean_Environment_find_x3f___boxed;
-    }
-    port "Lean.Environment.findAsync?" = crate::environment::find_async_q {
-        fn l_Lean_Environment_findAsync_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::environment::AsyncConstantInfo>;
-        boxed l_Lean_Environment_findAsync_x3f___boxed;
-    }
-    port "Lean.Environment.findConstVal?" = crate::environment::find_const_val_q {
-        fn l_Lean_Environment_findConstVal_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantVal>;
-        boxed l_Lean_Environment_findConstVal_x3f___boxed;
-    }
     port "_private.Lean.Environment.0.Lean.Kernel.Environment.markQuotInit" = crate::environment::kernel_mark_quot_init {
         fn lean_environment_mark_quot_init(x0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::KernelEnvironment;
     }
@@ -1169,10 +1165,6 @@ lean_obj::export! {
     port "Lean.Environment.areRealizationsEnabledForConst" = crate::environment::are_realizations_enabled_for_const {
         fn l_Lean_Environment_areRealizationsEnabledForConst(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Environment_areRealizationsEnabledForConst___boxed;
-    }
-    port "Lean.Environment.contains" = crate::environment::contains {
-        fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
-        boxed l_Lean_Environment_contains___boxed;
     }
     port "Lean.Environment.containsOnBranch" = crate::environment::contains_on_branch {
         fn l_Lean_Environment_containsOnBranch(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
