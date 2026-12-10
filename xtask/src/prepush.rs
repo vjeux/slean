@@ -360,8 +360,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // their generators.
     match (&incoming, &sides) {
         (_, Some(ranges)) => crate::gen_check::check_sides(ranges)?,
-        (None, None) => crate::gen_check::check("origin/main", false)?,
-        (Some(range), None) => crate::gen_check::check_retry("origin/main", range)?,
+        (None, None) => crate::gen_check::check(&base_ref, false)?,
+        (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
     }
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,

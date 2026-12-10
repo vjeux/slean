@@ -271,14 +271,30 @@ pub fn generated_only<'a>(
     Some(owners)
 }
 
+/// Fetches `remote`'s main and points `refs/remotes/<remote>/main` at it (a remote without the
+/// default fetch refspec moves only FETCH_HEAD: tactic-meta's origin/main stood 83 commits
+/// behind, so gen-check took main's generator commits for the pusher's, Dec 10). Returns the commit.
+fn fetch_main(dir: &Path, remote: &str) -> Result<String, String> {
+    let (ok, out) = git(dir, &["fetch", "-q", remote, "main"])?;
+    if !ok {
+        return Err(format!("push: fetching {remote}/main failed:\n{out}"));
+    }
+    let sha = git_out(dir, &["rev-parse", "FETCH_HEAD"])?
+        .trim()
+        .to_string();
+    git(
+        dir,
+        &["update-ref", &format!("refs/remotes/{remote}/main"), &sha],
+    )?;
+    Ok(sha)
+}
+
 fn rebase(dir: &Path, remote: &str) -> Result<String, String> {
-    rebase_with(dir, &["pull", "--rebase", remote, "main"]).map_err(|out| {
+    let sha = fetch_main(dir, remote)?;
+    rebase_with(dir, &["rebase", &sha]).map_err(|out| {
         format!("push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}")
     })?;
-    Ok(git(dir, &["rev-parse", &format!("{remote}/main")])?
-        .1
-        .trim()
-        .to_string())
+    Ok(sha)
 }
 
 /// Runs the rebase `start` (`git pull --rebase …`, `git rebase <upstream>`) in `dir`. A conflict
@@ -557,8 +573,9 @@ pub fn push_until_landed(
         // below, outside the lock: never a generator run (let alone `abi-gen --exports --force`)
         // while others wait (Dec 10: lake-config's push looped on it inside the lock for 20+
         // minutes after build's batch landed in the same crate).
-        let (pending, files) = rebase_collect(dir, &["pull", "--rebase", remote, "main"], false)
-            .map_err(|out| {
+        let fetched = fetch_main(dir, remote)?;
+        let (pending, files) =
+            rebase_collect(dir, &["rebase", &fetched], false).map_err(|out| {
                 format!(
                     "push: rebasing on {remote}/main failed (a conflict to resolve by hand):\n{out}"
                 )
@@ -642,7 +659,7 @@ pub fn push_until_landed(
         let mut args: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         args.extend(["push", remote, "HEAD:main"]);
         let (_, out) = git(dir, &args)?;
-        let _ = git(dir, &["fetch", "-q", remote, "main"])?;
+        let _ = fetch_main(dir, remote)?;
         let (on_main, _) = git(
             dir,
             &[
@@ -1084,6 +1101,61 @@ mod tests {
 
     /// spec 004 FR13: a conflict in generated files only, met by the rebase under the lock, is
     /// spec 004 FR13: a pre-push failing only on generated drift (the regenerated files left in
+    /// spec 004 FR13: a clone whose remote lacks the default fetch refspec (only FETCH_HEAD moves
+    /// on a fetch) still rebases onto, checks against and confirms on the current main.
+    #[test]
+    fn a_remote_without_a_fetch_refspec_still_lands() {
+        let base = std::env::temp_dir().join(format!("slean-push-refspec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::write(a.join("one.txt"), "1").unwrap();
+        run(&a, &["add", "-A"]);
+        run(&a, &["commit", "-q", "-m", "one"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let b = clone("b");
+        run(&b, &["config", "--unset-all", "remote.origin.fetch"]);
+        // main moves on after b cloned: b's origin/main is stale from now on.
+        std::fs::write(a.join("two.txt"), "2").unwrap();
+        run(&a, &["add", "-A"]);
+        run(&a, &["commit", "-q", "-m", "two"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        std::fs::write(b.join("b.txt"), "b").unwrap();
+        run(&b, &["add", "-A"]);
+        run(&b, &["commit", "-q", "-m", "b"]);
+        let head = landed_for_tests(&b, 3, &|_| Ok(())).unwrap();
+        assert!(!head.is_empty());
+        let (_, log) = git(&b, &["log", "--format=%s", "origin/main"]).unwrap();
+        assert_eq!(log.lines().collect::<Vec<_>>(), vec!["b", "two", "one"]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// the tree) commits the regeneration and checks again, once; other changes still fail.
     #[test]
     fn generated_drift_is_committed_and_checked_again() {
