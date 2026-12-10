@@ -38,10 +38,26 @@ slean_core::static_name! {
     LEAN_NEVER_EXTRACT_ATTR = "Lean.neverExtractAttr";
 }
 
-/// `builtin_initialize neverExtractAttr : TagAttribute ← registerTagAttribute `never_extract "…"`:
-/// its `initFn`, the defaults spelled out (`validate := fun _ => pure ()`,
-/// `ref := decl_name%`, `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`,
-/// `logWrites := false`).
+// `builtin_initialize neverExtractAttr : TagAttribute ← registerTagAttribute `never_extract "…"`:
+// its `initFn`, the defaults spelled out (`validate := fun _ => pure ()`, `ref := decl_name%`,
+// `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`, `logWrites := false`), and
+// its `@[builtin_doc]` (the doc string below, the declaration's ranges).
+/// Instructs the compiler that function applications using the tagged declaration should not be
+/// extracted when they are closed terms, and that common subexpression elimination should not be
+/// performed.
+///
+/// Ordinarily, the Lean compiler identifies closed terms (without free variables) and extracts them
+/// to top-level definitions. This optimization can prevent unnecessary recomputation of values.
+///
+/// Preventing the extraction of closed terms is useful for declarations that have implicit effects
+/// that should be repeated.
+#[lean_obj::builtin_doc(
+    decl = "Lean.neverExtractAttr",
+    lean_src = "Lean/Compiler/NeverExtractAttr.lean:15",
+    doc,
+    range = "15:0-28:275",
+    selection = "27:19-27:35"
+)]
 pub fn init_fn() -> Result<TagAttribute, IoError> {
     lean_calls::lean::attributes::register_tag_attribute(
         NEVER_EXTRACT.get().clone(),
