@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Server/CodeActions/Provider.lean` (Copyright Lean FRO,
 //! Apache 2.0) on SAFETY.md's safe API, first part: the syntax and info tree searches the code
 //! action providers use (`findTactic?` with its `visit`, `merge` and `go`, and
-//! `findInfoTree?`). The two builtin providers (`holeCodeActionProvider`,
-//! `cmdCodeActionProvider`) stay compiled.
+//! `findInfoTree?`), and the two builtin providers (`holeCodeActionProvider`,
+//! `cmdCodeActionProvider`, `RequestM` with the context last).
 
 #![forbid(unsafe_code)]
 
@@ -241,8 +241,248 @@ pub fn find_info_tree_q(
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The builtin providers
+
+use lean_types::lean::data::lsp::code_actions::CodeActionParams;
+use lean_types::lean::server::code_actions::basic::LazyCodeAction;
+use lean_types::lean::server::requests::{RequestContext, RequestError};
+use lean_types::lean::server::snapshots::Snapshot;
+
+/// `doc.meta.text.lspPosToUtf8Pos params.range.start` and `.end`.
+fn params_range(params: &CodeActionParams, rc: &RequestContext) -> (u64, u64) {
+    use lean_types::lean::server::file_worker::utils::EditableDocumentApi as _;
+    use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
+    use lean_types::lean::server::utils::DocumentMetaApi as _;
+    let text = rc.doc().to_editable_document_core().meta().text().clone();
+    let start = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(
+        &text,
+        params.range().start().clone(),
+    );
+    let end = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(
+        &text,
+        params.range().end().clone(),
+    );
+    (
+        byte_idx(&start).to_u64().unwrap_or(u64::MAX),
+        byte_idx(&end).to_u64().unwrap_or(u64::MAX),
+    )
+}
+
+/// Whether `stx`'s canonical range overlaps `[start, end]`.
+fn overlaps(stx: &Syntax, start: u64, end: u64) -> bool {
+    match (get_pos(stx, true), get_tail_pos(stx, true)) {
+        (Some(head), Some(tail)) => {
+            byte_idx(&head).to_u64().unwrap_or(u64::MAX) <= end
+                && start <= byte_idx(&tail).to_u64().unwrap_or(u64::MAX)
+        }
+        _ => false,
+    }
+}
+
+/// `(acts.flatMapM (· args…))`: each action run in `rc`, their results appended.
+fn flat_map_actions(
+    acts: &[Obj],
+    args: Vec<Obj>,
+    rc: &RequestContext,
+) -> Result<Vec<LazyCodeAction>, RequestError> {
+    let mut out = Vec::new();
+    for act in acts {
+        let r = crate::server::requests::run_request(act, args.clone(), rc)?;
+        out.extend(
+            lean_obj::LArray::<LazyCodeAction>::from_obj(r)
+                .iter()
+                .cloned(),
+        );
+    }
+    Ok(out)
+}
+
+/// `holeCodeActionProvider params snap`.
+pub fn hole_code_action_provider(
+    params: CodeActionParams,
+    snap: Snapshot,
+    rc: &RequestContext,
+) -> Result<Vec<LazyCodeAction>, RequestError> {
+    use lean_types::lean::elab::info_tree::types::{ElabInfoApi as _, TermInfo, TermInfoApi as _};
+    let (start, end) = params_range(&params, rc);
+    let holes_elabs = [
+        dotted("Lean.Elab.Term.elabHole"),
+        dotted("Lean.Elab.Term.elabSyntheticHole"),
+        dotted("Lean.Elab.Term.elabSorry"),
+    ];
+    let f = Closure::from_fn(3, move |mut args| {
+        let result: lean_obj::LArray<Prod<ContextInfo, TermInfo>> = Value::from_obj(args.remove(2));
+        let info = Info::from_obj(args.remove(1));
+        let ctx = ContextInfo::from_obj(args.remove(0));
+        let lean_types::lean::elab::info_tree::types::InfoView::OfTermInfo { i } = info.view()
+        else {
+            return result.into_obj();
+        };
+        let ei = i.to_elab_info();
+        if !holes_elabs.contains(ei.elaborator()) {
+            return result.into_obj();
+        }
+        if !overlaps(ei.stx(), start, end) {
+            return result.into_obj();
+        }
+        result.push(Prod::new(ctx, i.clone())).into_obj()
+    });
+    let tree = lean_calls::lean::server::snapshots::info_tree(snap.clone());
+    let holes: lean_obj::LArray<Prod<ContextInfo, TermInfo>> =
+        lean_calls::lean::elab::info_tree::util::fold_info(
+            f.into_obj(),
+            lean_obj::LArray::new(),
+            tree,
+        );
+    if holes.len() != 1 {
+        return Ok(Vec::new());
+    }
+    let hole = holes.get(0).expect("one hole").clone();
+    let (ctx, info) = (hole.fst().clone(), hole.snd().clone());
+    let ext = lean_calls::lean::server::code_actions::attr::HOLE_CODE_ACTION_EXT.get();
+    let st = persistent_ext_state(
+        ext,
+        &snap,
+        Prod::new(lean_obj::LArray::new(), lean_obj::LArray::new()),
+    );
+    let acts: Vec<Obj> = st.snd().iter().cloned().collect();
+    flat_map_actions(
+        &acts,
+        vec![
+            params.into_obj(),
+            snap.into_obj(),
+            ctx.into_obj(),
+            info.into_obj(),
+        ],
+        rc,
+    )
+}
+
+/// `ext.getState snap.env` (`PersistentEnvExtension.getState`, its default async mode).
+fn persistent_ext_state<A: Value, B: Value, S: Value>(
+    ext: &lean_types::lean::environment::PersistentEnvExtension<A, B, S>,
+    snap: &Snapshot,
+    default: S,
+) -> S {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let env = lean_calls::lean::server::snapshots::env(snap);
+    let mode = ext.to_env_extension().async_mode().clone();
+    let inh = lean_types::init::prelude::Inhabited::mk(default);
+    lean_calls::lean::environment::get_state(inh, ext, env, &mode, Name::anonymous(), false)
+}
+
+/// `cmdCodeActionProvider params snap`.
+pub fn cmd_code_action_provider(
+    params: CodeActionParams,
+    snap: Snapshot,
+    rc: &RequestContext,
+) -> Result<Vec<LazyCodeAction>, RequestError> {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::elab::info_tree::types::{CommandInfoApi as _, ElabInfoApi as _};
+    use lean_types::lean::server::code_actions::attr::{
+        CommandCodeActions, CommandCodeActionsApi as _,
+    };
+    let (start, end) = params_range(&params, rc);
+    let f = Closure::from_fn(3, move |mut args| {
+        let result: lean_obj::LArray<Prod<ContextInfo, InfoTree>> = Value::from_obj(args.remove(2));
+        let node = InfoTree::from_obj(args.remove(1));
+        let ctx = ContextInfo::from_obj(args.remove(0));
+        let InfoTreeView::Node { i, .. } = node.view() else {
+            return result.into_obj();
+        };
+        let lean_types::lean::elab::info_tree::types::InfoView::OfCommandInfo { i: ci } = i.view()
+        else {
+            return result.into_obj();
+        };
+        if !overlaps(ci.to_elab_info().stx(), start, end) {
+            return result.into_obj();
+        }
+        result.push(Prod::new(ctx, node.clone())).into_obj()
+    });
+    let tree = lean_calls::lean::server::snapshots::info_tree(snap.clone());
+    let cmds: lean_obj::LArray<Prod<ContextInfo, InfoTree>> =
+        lean_calls::lean::elab::info_tree::util::fold_info_tree(
+            lean_obj::LArray::new(),
+            f.into_obj(),
+            tree,
+        );
+    let ext = lean_calls::lean::server::code_actions::attr::CMD_CODE_ACTION_EXT.get();
+    let default = Prod::new(
+        lean_obj::LArray::new(),
+        lean_calls::lean::server::code_actions::attr::INST_INHABITED_COMMAND_CODE_ACTIONS_DEFAULT
+            .get()
+            .clone(),
+    );
+    let actions: CommandCodeActions = persistent_ext_state(ext, &snap, default).snd().clone();
+    let on_cmd: lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::LArray<Obj>> =
+        Value::from_obj(actions.on_cmd().clone());
+    let mut out = Vec::new();
+    let run = |act: &Obj,
+               ctx: &ContextInfo,
+               node: &InfoTree,
+               out: &mut Vec<LazyCodeAction>|
+     -> Result<(), RequestError> {
+        let args = vec![
+            params.clone().into_obj(),
+            snap.clone().into_obj(),
+            ctx.clone().into_obj(),
+            node.clone().into_obj(),
+        ];
+        // `try out := out ++ (← act …) catch _ => pure ()`.
+        if let Ok(r) = crate::server::requests::run_request(act, args, rc) {
+            out.extend(
+                lean_obj::LArray::<LazyCodeAction>::from_obj(r)
+                    .iter()
+                    .cloned(),
+            );
+        }
+        Ok(())
+    };
+    for p in cmds.iter() {
+        let (ctx, node) = (p.fst(), p.snd());
+        let InfoTreeView::Node { i, .. } = node.view() else {
+            // `unreachable!`: `cmds` only holds command info nodes.
+            continue;
+        };
+        let lean_types::lean::elab::info_tree::types::InfoView::OfCommandInfo { i: ci } = i.view()
+        else {
+            continue;
+        };
+        let kind = kind(ci.to_elab_info().stx());
+        if let Some(arr) = on_cmd.get(lean_containers::name::quick_cmp, &kind) {
+            for act in arr.iter() {
+                run(act, ctx, node, &mut out)?;
+            }
+        }
+        for act in actions.on_any_cmd().iter() {
+            run(act, ctx, node, &mut out)?;
+        }
+    }
+    Ok(out)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn hole_code_action_provider(
+        params: CodeActionParams,
+        snap: Snapshot,
+        rc: &RequestContext,
+    ) -> Result<lean_obj::LArray<LazyCodeAction>, RequestError> {
+        Ok(lean_obj::LArray::from_vec(
+            super::hole_code_action_provider(params, snap, rc)?,
+        ))
+    }
+    pub fn cmd_code_action_provider(
+        params: CodeActionParams,
+        snap: Snapshot,
+        rc: &RequestContext,
+    ) -> Result<lean_obj::LArray<LazyCodeAction>, RequestError> {
+        Ok(lean_obj::LArray::from_vec(super::cmd_code_action_provider(
+            params, snap, rc,
+        )?))
+    }
     use super::*;
 
     fn pred(preferred: &Obj) -> impl Fn(&PosRaw) -> bool + '_ {
