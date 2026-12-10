@@ -603,3 +603,250 @@ pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
 pub fn lctx_size(l: &LocalContext) -> Nat {
     nat(decl_list(l).len() as u64)
 }
+
+// ----- Updates, prefixes and binders over a context -----
+
+fn name_eq(a: &Name, b: &Name) -> bool {
+    lean_calls::init::prelude::name_beq(a, b)
+}
+
+macro_rules! orig_lctx {
+    ($f:ident($($a:expr),*)) => {
+        crate::exports::lean_localcontext::originals::$f($($a),*)
+    };
+}
+
+/// `mkLetDeclExported l fvarId userName type value nondep` (private, `lean_local_ctx_mk_let_decl`):
+/// `mkLetDecl` with the default kind.
+pub fn mk_let_decl_exported(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    value: Expr,
+    nondep: bool,
+) -> LocalContext {
+    mk_let_decl(
+        l,
+        fvar_id,
+        user_name,
+        ty,
+        value,
+        nondep,
+        LocalDeclKind::Default,
+    )
+}
+
+/// `LocalContext.modifyLocalDecl l fvarId f`: the declaration `f` returns, stored under its own
+/// free variable and index.
+pub fn modify_local_decl(l: LocalContext, fvar_id: FVarId, f: Obj) -> LocalContext {
+    modify(l, &fvar_id, |d| {
+        LocalDecl::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
+    })
+}
+
+/// `LocalContext.isSubPrefixOfAux a₁ a₂ exceptFVars i j`.
+pub fn is_sub_prefix_of_aux(
+    a1: &Obj,
+    a2: &Obj,
+    except_fvars: &lean_obj::LArray<Expr>,
+    i: Nat,
+    j: Nat,
+) -> bool {
+    let (a1, a2) = (Decls::cast_ref(a1), Decls::cast_ref(a2));
+    let (n1, n2) = (size(a1), size(a2));
+    let mut i = i.to_u64().unwrap_or(u64::MAX);
+    let mut j = j.to_u64().unwrap_or(u64::MAX);
+    loop {
+        if i >= n1 {
+            return true;
+        }
+        let d1 = match at(a1, i).get() {
+            None => {
+                i += 1;
+                continue;
+            }
+            Some(d) => d.clone(),
+        };
+        let id1 = fvar_id(&d1);
+        let excepted = except_fvars.iter().any(|x| {
+            // `fvar.fvarId!`: a non-variable panics through the original.
+            match x.view() {
+                lean_types::lean::expr::ExprView::Fvar { fvar_id } => {
+                    name_eq(fvar_id.name(), id1.name())
+                }
+                _ => name_eq(crate::vocab::expr::fvar_id_bang(x).name(), id1.name()),
+            }
+        });
+        if excepted {
+            i += 1;
+            continue;
+        }
+        if j >= n2 {
+            return false;
+        }
+        match at(a2, j).get() {
+            None => j += 1,
+            Some(d2) => {
+                if name_eq(fvar_id(d2).name(), id1.name()) {
+                    i += 1;
+                }
+                j += 1;
+            }
+        }
+    }
+}
+
+/// `LocalContext.isSubPrefixOf l₁ l₂ exceptFVars`.
+pub fn is_sub_prefix_of(
+    l1: &LocalContext,
+    l2: &LocalContext,
+    except_fvars: &lean_obj::LArray<Expr>,
+) -> bool {
+    is_sub_prefix_of_aux(
+        decls(l1).as_obj(),
+        decls(l2).as_obj(),
+        except_fvars,
+        nat(0),
+        nat(0),
+    )
+}
+
+/// `LocalContext.mkBinding isLambda l xs b usedLetOnly generalizeNondepLet`; `None` for an
+/// unknown free variable (the original's panic).
+fn mk_binding(
+    is_lambda: bool,
+    l: &LocalContext,
+    xs: &lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Option<Expr> {
+    use crate::vocab::expr as ex;
+    use lean_calls::lean::expr as le;
+    let mut b = le::r_abstract(b, xs);
+    for i in (0..xs.len()).rev() {
+        let x = xs.get(i).expect("in range");
+        let ni = nat(i as u64);
+        let decl = find_fvar_q(l.clone(), x).get().cloned()?;
+        let handle_cdecl = |n: &Name, ty: &Expr, bi: BinderInfo, b: Expr| {
+            let ty = le::abstract_range(ty, &ni, xs);
+            if is_lambda {
+                ex::mk_lambda(n.clone(), bi, ty, b)
+            } else {
+                ex::mk_forall(n.clone(), bi, ty, b)
+            }
+        };
+        b = match decl.view() {
+            LocalDeclView::Cdecl {
+                user_name,
+                r#type,
+                bi,
+                ..
+            } => handle_cdecl(user_name, r#type, bi, b),
+            LocalDeclView::Ldecl {
+                user_name,
+                r#type,
+                value,
+                nondep,
+                ..
+            } => {
+                if nondep && generalize_nondep_let {
+                    handle_cdecl(user_name, r#type, BinderInfo::Default, b)
+                } else if !used_let_only || le::has_loose_b_var(&b, &nat(0)) {
+                    let ty = le::abstract_range(r#type, &ni, xs);
+                    let val = le::abstract_range(value, &ni, xs);
+                    ex::mk_let(user_name.clone(), ty, val, b, nondep)
+                } else {
+                    le::lower_loose_b_vars(&b, &nat(1), &nat(1))
+                }
+            }
+            _ => unreachable!(),
+        };
+    }
+    Some(b)
+}
+
+/// `LocalContext.mkLambda l xs b usedLetOnly generalizeNondepLet`.
+pub fn lctx_mk_lambda(
+    l: LocalContext,
+    xs: &lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Expr {
+    match mk_binding(true, &l, xs, b, used_let_only, generalize_nondep_let) {
+        Some(e) => e,
+        None => orig_lctx!(lctx_mk_lambda(
+            l,
+            xs,
+            b,
+            used_let_only,
+            generalize_nondep_let
+        )),
+    }
+}
+
+/// `LocalContext.mkForall l xs b usedLetOnly generalizeNondepLet`.
+pub fn lctx_mk_forall(
+    l: LocalContext,
+    xs: &lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Expr {
+    match mk_binding(false, &l, xs, b, used_let_only, generalize_nondep_let) {
+        Some(e) => e,
+        None => orig_lctx!(lctx_mk_forall(
+            l,
+            xs,
+            b,
+            used_let_only,
+            generalize_nondep_let
+        )),
+    }
+}
+
+/// `LocalDecl.replaceFVarId fvarId e d`: `fvarId` replaced by `e` in the type and value of a
+/// declaration of another variable.
+pub fn local_decl_replace_fvar_id(id: FVarId, e: &Expr, d: LocalDecl) -> LocalDecl {
+    use crate::vocab::expr2::replace_fvar_id as rep;
+    if name_eq(fvar_id(&d).name(), id.name()) {
+        return d;
+    }
+    match d.view() {
+        LocalDeclView::Cdecl {
+            index,
+            fvar_id,
+            user_name,
+            r#type,
+            bi,
+            kind,
+        } => LocalDecl::cdecl(
+            index.clone(),
+            fvar_id.clone(),
+            user_name.clone(),
+            rep(r#type, id.clone(), e),
+            bi,
+            kind,
+        ),
+        LocalDeclView::Ldecl {
+            index,
+            fvar_id,
+            user_name,
+            r#type,
+            value,
+            nondep,
+            kind,
+        } => LocalDecl::ldecl(
+            index.clone(),
+            fvar_id.clone(),
+            user_name.clone(),
+            rep(r#type, id.clone(), e),
+            rep(value, id.clone(), e),
+            nondep,
+            kind,
+        ),
+        _ => unreachable!(),
+    }
+}
