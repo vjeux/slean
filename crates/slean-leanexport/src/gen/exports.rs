@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7c2d62757a460546
+//! ports.txt fingerprint: 41380f9146ee5748
 
 lean_obj::export! {
     module leanexport_basic = "LeanExport.Basic";
@@ -16,9 +16,8 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l___private_LeanExport_Basic_0__LeanExport_exportMetadata];
     scalar_globals [];
-    init_steps runtime [constant l___private_LeanExport_Basic_0__LeanExport_exportMetadata "_private.LeanExport.Basic.0.LeanExport.exportMetadata"] meta [];
     port "_private.LeanExport.Basic.0.Lean.BinderInfo.toJson" = crate::basic::binder_info_to_json {
         fn l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson(x0: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::data::json::basic::Json;
         boxed l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson___boxed;
@@ -91,7 +90,6 @@ lean_obj::export! {
     port "_private.LeanExport.Basic.0.Lean.KVMap.toJson" = crate::basic::kv_map_to_json {
         fn l___private_LeanExport_Basic_0__Lean_KVMap_toJson(x0: lean_types::lean::data::kv_map::KVMap) -> lean_types::lean::data::json::basic::Json;
     }
-    global l___private_LeanExport_Basic_0__LeanExport_exportMetadata = crate::basic::export_metadata;
     port "LeanExport.dumpMetadata" = crate::basic::dump_metadata {
         fn l_LeanExport_dumpMetadata(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
         boxed l_LeanExport_dumpMetadata___boxed;
@@ -113,7 +111,23 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending leanexport_parse_pending;
+    module leanexport_parse = "LeanExport.Parse";
+    initializers runtime_initialize_LeanExport_Parse, meta_initialize_LeanExport_Parse, initialize_LeanExport_Parse;
+    imports [
+        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
+        Lean_Declaration: runtime_initialize_Lean_Declaration, initialize_Lean_Declaration;
+        Init_Data_Array_GetLit: runtime_initialize_Init_Data_Array_GetLit, initialize_Init_Data_Array_GetLit;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Std_Internal_Parsec_String: runtime_initialize_Std_Internal_Parsec_String, initialize_Std_Internal_Parsec_String;
+        Lean_Data_Json_Parser: runtime_initialize_Lean_Data_Json_Parser, initialize_Lean_Data_Json_Parser;
+    ];
+    phases runtime [runtime_initialize_Std_Data_HashMap, runtime_initialize_Lean_Declaration, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_System_IO, runtime_initialize_Std_Internal_Parsec_String, runtime_initialize_Lean_Data_Json_Parser] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_LeanExport_instInhabitedExportedEnv, l_LeanExport_instInhabitedExportedEnv_default];
+    scalar_globals [];
     port "_private.LeanExport.Parse.0.LeanExport.Parse.fail" = crate::parse::fail_entry {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_fail(x0: _ O, x1: lean_obj::LString, x2: &lean_types::lean_export::parse::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
         boxed l___private_LeanExport_Parse_0__LeanExport_Parse_fail___boxed;
@@ -302,5 +316,10 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [leanexport_basic];
+    pending leanexport_basic_pending;
+    global l___private_LeanExport_Basic_0__LeanExport_exportMetadata = crate::basic::export_metadata;
+}
+
+lean_obj::export! {
+    entry_points [leanexport_basic, leanexport_parse];
 }
