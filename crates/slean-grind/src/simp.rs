@@ -129,3 +129,13 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e)?;
     share_common(sym(g), e)
 }
+
+/// `normLegacy e` (`NormSym.lean`): the legacy `simp`-based normalization step, then the
+/// metadata erasure `preprocess` performs after it.
+pub fn norm_legacy(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
+    let e = slean_meta::basic::MetaOps::instantiate_mvars(m.inner_mut().inner_mut().inner_mut(), e);
+    let r = simp_core(m, e)?;
+    let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+    let ex = crate::util::erase_irrelevant_mdata(core, r.expr().clone())?;
+    Ok(r.with_expr(ex))
+}
