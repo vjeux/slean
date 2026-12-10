@@ -283,3 +283,21 @@ pub fn expand_macro_impl_q(
     }
     MacroResult::ok(lean_types::Option::none(), st)
 }
+
+static SYNTAX_NAME: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "Syntax"]));
+
+/// `evalSyntaxConstantUnsafe env opts constName` (private in Lean): the value of the `Syntax`
+/// constant `constName` (`evalConstCheck`, so a constant of another type is an error).
+pub fn eval_syntax_constant_unsafe(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    const_name: Name,
+) -> lean_obj::Obj {
+    lean_calls::lean::environment::eval_const_check(
+        env,
+        opts,
+        SYNTAX_NAME.get().clone(),
+        const_name,
+    )
+}
