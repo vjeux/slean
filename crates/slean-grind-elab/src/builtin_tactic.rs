@@ -1244,3 +1244,375 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         .map(drop)
     })
 }
+
+name! {
+    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate",
+    K_THM = "Lean.Parser.Tactic.Grind.thm",
+    K_THM_NS = "Lean.Parser.Tactic.Grind.thmNs",
+    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
+    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
+}
+
+type EMatchTheorem = lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
+
+/// `evalInstantiate`: `instantiate only? approx? [thms,*]?`, the given theorems (or every active
+/// one) instantiated on the main goal.
+pub fn eval_instantiate(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    crate::basic::with_main_context(t, move |t| {
+        if !is_of_kind(&stx, K_INSTANTIATE.get()) {
+            return throw_unsupported_syntax();
+        }
+        let goal = get_main_goal(t)?;
+        let only = !crate::runtime::stx_is_none(&arg(&stx, 1));
+        let mut thms: Vec<EMatchTheorem> = if only {
+            lean_calls::lean::meta::tactic::grind::types::get_active_match_eq_theorems(
+                crate::runtime::core(t),
+                goal.clone(),
+            )?
+            .iter()
+            .cloned()
+            .collect()
+        } else {
+            Vec::new()
+        };
+        let refs = arg(&stx, 3);
+        if !crate::runtime::stx_is_none(&refs) {
+            for thm_ref in args(&arg(&refs, 1)).iter().step_by(2) {
+                let inner = arg(thm_ref, 0);
+                let is_thm = is_of_kind(thm_ref, K_THM.get());
+                if is_thm
+                    && is_of_kind(&inner, K_THM_NS.get())
+                    && slean_tactic::syntax::is_ident(&arg(&inner, 1))
+                {
+                    let ns = slean_tactic::syntax::get_id(&arg(&inner, 1));
+                    let ext = lean_calls::lean::meta::tactic::grind::attr::GRIND_EXT
+                        .get()
+                        .clone();
+                    let scoped = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_e_match_theorems_for_namespace(
+                        crate::runtime::core(t),
+                        &ext,
+                        &ns,
+                    )?;
+                    thms.extend(scoped.iter().cloned());
+                } else if is_thm
+                    && is_of_kind(&inner, K_ANCHOR.get())
+                    && is_of_kind(&arg(&inner, 1), K_HEXNUM.get())
+                {
+                    let anchor = arg(&inner, 1);
+                    let r = with_ref(t, thm_ref, |t| {
+                        eval_instantiate_elab_local_e_match_theorem(t, anchor)
+                    })?;
+                    thms.extend(r.iter().cloned());
+                } else if is_thm
+                    && is_of_kind(&inner, K_GRIND_LEMMA.get())
+                    && slean_tactic::syntax::is_ident(&arg(&inner, 1))
+                {
+                    let md = optional(&arg(&inner, 0));
+                    let id = arg(&inner, 1);
+                    let r = with_ref(t, thm_ref, |t| eval_instantiate_elab_thm(t, md, id, false))?;
+                    thms.extend(r.iter().cloned());
+                } else if is_thm
+                    && is_of_kind(&inner, K_GRIND_LEMMA_MIN.get())
+                    && slean_tactic::syntax::is_ident(&arg(&inner, 2))
+                {
+                    let md = optional(&arg(&inner, 1));
+                    let id = arg(&inner, 2);
+                    let r = with_ref(t, thm_ref, |t| eval_instantiate_elab_thm(t, md, id, true))?;
+                    thms.extend(r.iter().cloned());
+                } else {
+                    return crate::runtime::throw_error_at(
+                        t,
+                        thm_ref,
+                        m!("unexpected theorem reference"),
+                    );
+                }
+            }
+        }
+        ematch_thms(t, only, lean_obj::LArray::from_vec(thms))
+    })
+}
+
+/// The element of an optional (`null`) node, if any.
+fn optional(stx: &Syntax) -> Option<Syntax> {
+    if crate::runtime::stx_is_none(stx) {
+        None
+    } else {
+        Some(arg(stx, 0))
+    }
+}
+
+/// `evalInstantiate.collectThms anchorRef thms`: the theorems whose type's anchor `anchorRef`
+/// matches pushed onto `acc`, each matching type's anchor term reported once.
+pub fn eval_instantiate_collect_thms(
+    t: &mut GrindTacticM<'_>,
+    anchor_ref: &lean_types::lean::meta::tactic::grind::types::AnchorRef,
+    thms: &Obj,
+    acc: &mut Vec<EMatchTheorem>,
+) -> Res<()> {
+    use lean_containers::PersistentArrayExt;
+    use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremApi;
+    let thms =
+        lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::cast_ref(thms);
+    let mut found: Vec<Expr> = Vec::new();
+    let thms: Vec<EMatchTheorem> = thms.foldl(Vec::new(), |mut acc, x| {
+        acc.push(x.clone());
+        acc
+    });
+    for thm in thms {
+        let ty = meta(t).infer_type(thm.proof().clone())?;
+        let ty2 = ty.clone();
+        let anchor = lift_grind_m(t, move |g| {
+            lean_calls::lean::meta::tactic::grind::anchor::grind_get_anchor(g, ty2)
+        })?;
+        if lean_calls::lean::meta::tactic::grind::anchor::matches(anchor_ref, anchor) {
+            if !found.iter().any(|f| lean_calls::lean::expr::eqv(f, &ty)) {
+                log_theorem_anchor(term(t), thm.proof().clone())?;
+                found.push(ty);
+            }
+            acc.push(thm);
+        }
+    }
+    Ok(())
+}
+
+/// `evalInstantiate.elabLocalEMatchTheorem anchor`: the goal's local theorems the anchor denotes.
+pub fn eval_instantiate_elab_local_e_match_theorem(
+    t: &mut GrindTacticM<'_>,
+    anchor: Syntax,
+) -> Res<lean_obj::LArray<EMatchTheorem>> {
+    use lean_types::lean::meta::tactic::grind::types::EMatchStateApi;
+    let a = anchor.clone();
+    with_ref(t, &anchor, move |t| {
+        let anchor_ref = crate::anchor::elab_anchor_ref(
+            crate::runtime::core(t),
+            &lean_types::init::prelude::TSyntax::from_obj(a.into_obj()),
+        )?;
+        let goal = get_main_goal(t)?;
+        let em = goal.to_goal_state().ematch().clone();
+        let mut thms = Vec::new();
+        eval_instantiate_collect_thms(t, &anchor_ref, em.thms(), &mut thms)?;
+        eval_instantiate_collect_thms(t, &anchor_ref, em.new_thms(), &mut thms)?;
+        if thms.is_empty() {
+            return throw_error(t, m!("no local theorems"));
+        }
+        Ok(lean_obj::LArray::from_vec(thms))
+    })
+}
+
+/// `evalInstantiate.elabEMatchTheorem declName kind minIndexable`: the declaration's E-matching
+/// theorems (equation theorems for a definition).
+pub fn eval_instantiate_elab_e_match_theorem(
+    t: &mut GrindTacticM<'_>,
+    decl_name: Name,
+    kind: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    min_indexable: bool,
+) -> Res<lean_obj::LArray<EMatchTheorem>> {
+    use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremKind, EMatchTheoremKindApi, EMatchTheoremKindView,
+    };
+    use lean_types::lean::meta::tactic::grind::main::ParamsApi;
+    use slean_core::rt::core_m::CoreOps;
+    let params = t.ctx().params().clone();
+    let env = crate::runtime::core(t).env();
+    let info = match lean_calls::lean::environment::find_async_q(env, decl_name.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(info) => info,
+        None => return slean_meta::imports::throw_unknown_constant(meta(t), decl_name),
+    };
+    let of_const_name = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+    match info.kind() {
+        ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor => match kind.view() {
+            EMatchTheoremKindView::EqBoth { r#gen } => {
+                crate::param::ensure_no_min_indexable(meta(t), min_indexable)?;
+                let thm1 = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_for_decl(
+                    meta(t),
+                    decl_name.clone(),
+                    EMatchTheoremKind::eq_lhs(r#gen),
+                    params.sym_prios().clone(),
+                    false,
+                    false,
+                )?;
+                let thm2 = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_for_decl(
+                    meta(t),
+                    decl_name,
+                    EMatchTheoremKind::eq_rhs(r#gen),
+                    params.sym_prios().clone(),
+                    false,
+                    false,
+                )?;
+                Ok(lean_obj::LArray::from_vec(vec![thm1, thm2]))
+            }
+            v => {
+                if matches!(
+                    v,
+                    EMatchTheoremKindView::EqLhs { .. } | EMatchTheoremKindView::EqRhs { .. }
+                ) {
+                    crate::param::ensure_no_min_indexable(meta(t), min_indexable)?;
+                }
+                let thm = lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_theorem_for_decl(
+                    meta(t),
+                    decl_name,
+                    kind.clone(),
+                    params.sym_prios().clone(),
+                    false,
+                    min_indexable,
+                )?;
+                Ok(lean_obj::LArray::from_vec(vec![thm]))
+            }
+        },
+        ConstantKind::Defn => {
+            let env = crate::runtime::core(t).env();
+            if lean_calls::lean::reducibility_attrs::get_reducibility_status_core(
+                env,
+                decl_name.clone(),
+            ) == 0
+            {
+                return throw_error(
+                    t,
+                    m!(
+                        "`",
+                        of_const_name(&decl_name),
+                        "` is a reducible definition, `grind` automatically unfolds them"
+                    ),
+                );
+            }
+            let is_eq_lhs = matches!(kind.view(), EMatchTheoremKindView::EqLhs { .. });
+            let is_default = matches!(kind.view(), EMatchTheoremKindView::Default { .. });
+            if !is_eq_lhs && !is_default {
+                return throw_error(
+                    t,
+                    m!(
+                        "invalid `grind` parameter, `",
+                        of_const_name(&decl_name),
+                        "` is a definition, the only acceptable (and redundant) modifier is '='"
+                    ),
+                );
+            }
+            crate::param::ensure_no_min_indexable(meta(t), min_indexable)?;
+            match lean_calls::lean::meta::tactic::grind::e_match_theorem::mk_e_match_eq_theorems_for_def_q(
+                meta(t),
+                decl_name.clone(),
+                false,
+            )?
+            .get()
+            .cloned()
+            {
+                Some(thms) => Ok(thms),
+                None => throw_error(t, m!("failed to generate equation theorems for `", of_const_name(&decl_name), "`")),
+            }
+        }
+        _ => throw_error(
+            t,
+            m!(
+                "invalid `grind` parameter, `",
+                of_const_name(&decl_name),
+                "` is not a theorem, definition, or inductive type"
+            ),
+        ),
+    }
+}
+
+/// `evalInstantiate.elabThm mod? id minIndexable`.
+pub fn eval_instantiate_elab_thm(
+    t: &mut GrindTacticM<'_>,
+    md: Option<Syntax>,
+    id: Syntax,
+    min_indexable: bool,
+) -> Res<lean_obj::LArray<EMatchTheorem>> {
+    use lean_types::lean::meta::tactic::grind::attr::{AttrKind, AttrKindApi, AttrKindView};
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindApi, EMatchTheoremKindView,
+    };
+    use lean_types::lean::meta::tactic::grind::main::ParamsApi;
+    use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi};
+    use lean_types::lean::meta::tactic::grind::types::EMatchStateApi;
+    let decl_name =
+        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            crate::runtime::core(t),
+            id,
+            lean_types::Option::none(),
+        )?;
+    let kind = match md {
+        Some(md) => lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_core(
+            crate::runtime::core(t),
+            md,
+        )?,
+        None => AttrKind::infer(),
+    };
+    let of_const_name = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+    match kind.view() {
+        AttrKindView::Ematch { k } if matches!(k.view(), EMatchTheoremKindView::User) => {
+            crate::param::ensure_no_min_indexable(meta(t), min_indexable)?;
+            let params = t.ctx().params().clone();
+            let thms: Vec<EMatchTheorem> = crate::param::extension_state_array_find(
+                params.extensions(),
+                &Origin::decl(decl_name.clone()),
+            )
+            .iter()
+            .filter(|thm| matches!(thm.kind().view(), EMatchTheoremKindView::User))
+            .cloned()
+            .collect();
+            if thms.is_empty() {
+                return throw_error(
+                    t,
+                    m!(
+                        "invalid use of `usr` modifier, `",
+                        of_const_name(&decl_name),
+                        "` does not have patterns specified with the command `grind_pattern`"
+                    ),
+                );
+            }
+            Ok(lean_obj::LArray::from_vec(thms))
+        }
+        AttrKindView::Ematch { k } => {
+            let k = k.clone();
+            eval_instantiate_elab_e_match_theorem(t, decl_name, k, min_indexable)
+        }
+        AttrKindView::Infer => {
+            let goal = get_main_goal(t)?;
+            let em = goal.to_goal_state().ematch().clone();
+            let thms = lean_calls::lean::meta::tactic::grind::theorems::theorems_array_find::<
+                EMatchTheorem,
+            >(em.thm_map(), &Origin::decl(decl_name.clone()));
+            if matches!(thms.view(), ListView::Nil) {
+                eval_instantiate_elab_e_match_theorem(
+                    t,
+                    decl_name,
+                    EMatchTheoremKind::default(false),
+                    min_indexable,
+                )
+            } else {
+                Ok(lean_obj::LArray::from_vec(thms.iter().cloned().collect()))
+            }
+        }
+        _ => throw_error(t, m!("invalid modifier")),
+    }
+}
+
+/// The export of `evalInstantiate.elabThm`.
+pub fn entry_eval_instantiate_elab_thm(
+    t: &mut GrindTacticM<'_>,
+    md: lean_types::Option<Syntax>,
+    id: Syntax,
+    min_indexable: bool,
+) -> Res<lean_obj::LArray<EMatchTheorem>> {
+    eval_instantiate_elab_thm(t, md.get().cloned(), id, min_indexable)
+}
+
+/// The export of `evalInstantiate.collectThms` (`StateT (Array EMatchTheorem) GrindTacticM Unit`).
+pub fn entry_eval_instantiate_collect_thms(
+    t: &mut GrindTacticM<'_>,
+    anchor_ref: lean_types::lean::meta::tactic::grind::types::AnchorRef,
+    thms: Obj,
+    s: lean_obj::LArray<EMatchTheorem>,
+) -> Res<lean_types::Prod<Obj, lean_obj::LArray<EMatchTheorem>>> {
+    let mut acc: Vec<EMatchTheorem> = s.iter().cloned().collect();
+    eval_instantiate_collect_thms(t, &anchor_ref, &thms, &mut acc)?;
+    Ok(lean_types::Prod::new(
+        Obj::boxed(0),
+        lean_obj::LArray::from_vec(acc),
+    ))
+}
