@@ -3,3 +3,5 @@
 Lean.Meta.Grind.Action.run = action::entry_run
 Lean.Meta.Grind.Action.intros = action::entry_intros
 Lean.Meta.Grind.Action.assertAll = action::entry_assert_all
+Lean.Meta.Grind.SavedState.restore = action::entry_saved_state_restore
+Lean.MVarId.assignFalseProof = types_misc::mvar_id_assign_false_proof
