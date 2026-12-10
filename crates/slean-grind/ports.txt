@@ -1657,3 +1657,5 @@ Lean.Meta.Grind.mkMethods = main_driver::mk_methods
 # pending: Lean.Meta.Grind.main = main_run::main
 # pending: Lean.Meta.Grind.GrindM.runAtGoal = main_run::run_at_goal
 # pending: Lean.Meta.Grind.checkUnusedActivations = main_run::check_unused_activations
+# pending: Lean.Meta.Grind.mkResult = main_run::mk_result
+# pending: Lean.Meta.Grind.traceEMatchDiagsCompact = main_run::trace_ematch_diags_compact

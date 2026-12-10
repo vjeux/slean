@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dde850877f33d281
+//! ports.txt fingerprint: 6f48b0d4fa1b9e07
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9473,6 +9473,14 @@ lean_obj::export! {
     port "Lean.Meta.Grind.checkUnusedActivations" = crate::main_run::check_unused_activations {
         fn l_Lean_Meta_Grind_checkUnusedActivations(x0: lean_types::lean::expr::MVarId, x1: &lean_types::lean::meta::tactic::grind::types::Counters, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_checkUnusedActivations___boxed;
+    }
+    port "Lean.Meta.Grind.mkResult" = crate::main_run::mk_result {
+        fn l_Lean_Meta_Grind_mkResult(x0: &lean_types::lean::meta::tactic::grind::main::Params, x1: lean_types::Option<lean_types::lean::meta::tactic::grind::types::Goal>, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::tactic::grind::main::Result via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_mkResult___boxed;
+    }
+    port "Lean.Meta.Grind.traceEMatchDiagsCompact" = crate::main_run::trace_ematch_diags_compact {
+        fn l_Lean_Meta_Grind_traceEMatchDiagsCompact(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_traceEMatchDiagsCompact___boxed;
     }
 }
 

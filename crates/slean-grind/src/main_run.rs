@@ -235,11 +235,7 @@ pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResu
             let params = Params::cast_ref(&caps[1]);
             run_at_goal_body(m, mvar_id, params, |m, goal| {
                 let failure = crate::finish::solve(m, goal)?;
-                let result = lean_calls::lean::meta::tactic::grind::main::mk_result(
-                    m,
-                    params,
-                    failure.clone(),
-                )?;
+                let result = mk_result(m, params, failure.clone())?;
                 if failure.get().is_none() {
                     check_unused_activations(m, mvar_id.clone(), result.counters())?;
                 }
@@ -260,4 +256,118 @@ pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResu
         Some(r) => Ok(r),
         None => unreachable!("profileit_meta returns its action's result"),
     }
+}
+
+slean_sym::name! {
+    CLS_COMPACT = "grind.ematch.diagnostics.compact",
+    CLS_INST = "inst",
+}
+
+/// `traceEMatchDiagsCompact diag`: with `trace.grind.ematch.diagnostics.compact`, the global
+/// theorems instantiated, each with the global theorems whose instances produced its terms.
+pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::meta::tactic::grind::types::{EMatchDiagInfo, EMatchDiagNodeApi};
+    if !slean_core::rt::trace::is_tracing_enabled_for(grind_core(m), CLS_COMPACT.get()) {
+        return Ok(());
+    }
+    if !crate::types_misc::is_ematch_diag_enabled(m)? {
+        let msg = slean_core::rt::message::of_str(
+            "use `set_option grind.ematch.diagnostics true` when using `set_option trace.grind.ematch.diagnostics.compact true`",
+        );
+        lean_calls::lean::meta::tactic::simp::simp_theorems::log_warning_meta(grind_meta(m), msg)?;
+    }
+    let infos: Vec<EMatchDiagInfo> =
+        PersistentArray::<EMatchDiagInfo>::cast_ref(diag).foldl(Vec::new(), |mut v, d| {
+            v.push(d.clone());
+            v
+        });
+    slean_core::rt::trace::with_trace_node(
+        grind_meta(m),
+        CLS_COMPACT.get(),
+        slean_core::rt::trace::default_trace_result,
+        |_, _| Ok(slean_core::rt::message::of_str("instances")),
+        |mm| {
+            for info in &infos {
+                let v = info.view();
+                let OriginView::Decl { decl_name: target } = v.target.origin().view() else {
+                    continue;
+                };
+                let mut sources: Vec<Name> = v
+                    .sources
+                    .iter()
+                    .filter_map(|n| match n.origin().view() {
+                        OriginView::Decl { decl_name } => Some(decl_name.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                crate::main_result::lean_qsort(&mut sources, &|a: &Name, b: &Name| {
+                    lean_calls::lean::data::name::lt(a, b)
+                });
+                let list = slean_core::rt::message::of_list(lean_types::List::from_vec(
+                    sources
+                        .iter()
+                        .map(slean_core::rt::message::of_name)
+                        .collect(),
+                ));
+                let msg = slean_core::m!(
+                    list,
+                    " => ",
+                    lean_calls::lean::message::of_const_name(target.clone(), false)
+                );
+                slean_core::rt::trace::add_trace(mm, CLS_INST.get(), msg)?;
+            }
+            Ok(())
+        },
+        true,
+        "",
+    )
+}
+
+/// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
+/// diagnostics logged on success when `diagnostics` is on).
+pub fn mk_result(
+    m: &mut GrindM<'_>,
+    params: &Params,
+    failure_q: LOption<Goal>,
+) -> Res<GrindResult> {
+    use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
+    use lean_types::lean::meta::tactic::simp::types::{StateApi as SimpStateApi, Stats};
+    use slean_core::rt::core_m::CoreOps;
+    let issues = lean_calls::lean::meta::sym::sym_m::get_issues(m.inner_mut().inner_mut())?;
+    let (counters, split_diags, ematch_diags, simp) = m.inner().with_state(|s| {
+        (
+            s.counters().clone(),
+            s.split_diags().clone(),
+            s.ematch_diags().clone(),
+            Stats::mk(s.simp().used_theorems().clone(), s.simp().diag().clone()),
+        )
+    });
+    trace_ematch_diags_compact(m, &ematch_diags)?;
+    if failure_q.get().is_none() && grind_core(m).is_diagnostics_enabled() {
+        if let Some(msg) = crate::main_result::mk_global_diag(
+            grind_meta(m),
+            &counters,
+            &simp,
+            &split_diags,
+            &ematch_diags,
+        )? {
+            lean_calls::lean::meta::diagnostics::log_info_at_report_diag(grind_meta(m), msg)?;
+        }
+    }
+    let rings =
+        lean_calls::lean::meta::sym::arith::types::get_arith_state(m.inner_mut().inner_mut())?
+            .rings()
+            .clone();
+    Ok(GrindResult::mk(
+        failure_q,
+        issues,
+        params.config().clone(),
+        counters,
+        simp,
+        split_diags,
+        ematch_diags,
+        rings,
+    ))
 }

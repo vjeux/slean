@@ -155,7 +155,7 @@ fn phash_to_list(map: &lean_obj::Obj) -> Vec<(Name, Nat)> {
 }
 
 /// `mkGlobalDiag cs simp ss ematchDiags` (private): the diagnostics of the whole search.
-fn mk_global_diag(
+pub(crate) fn mk_global_diag(
     m: &mut MetaM<'_>,
     cs: &Counters,
     simp: &Stats,
