@@ -154,3 +154,143 @@ fn lean_panic(msg: &str) {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
     let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
 }
+
+lean_obj::global! {
+    /// `instToStringString` (Init's compiled instance object).
+    pub static INST_TO_STRING_STRING: lean_obj::Obj = "l_instToStringString";
+}
+
+fn nat_json(n: Nat) -> Json {
+    Json::num(lean_calls::lean::data::json::basic::from_nat(n))
+}
+
+/// `Json.mkObj fields`.
+fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
+    let list = fields
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |l, (k, v)| {
+            lean_types::List::cons(lean_types::Prod::new(LString::new(k), v), l)
+        });
+    lean_calls::lean::data::json::basic::mk_obj(&list)
+}
+
+/// `IO.println (j.setObjVal! namespaced idx).compress`.
+fn print_entry(j: Json, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
+    let j = lean_calls::lean::data::json::basic::set_obj_val_bang(
+        j,
+        LString::new(namespaced),
+        nat_json(idx.clone()),
+    );
+    let line = lean_calls::lean::data::json::printer::compress(j);
+    let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
+        INST_TO_STRING_STRING.get().clone(),
+    );
+    lean_calls::init::system::io::println::<LString>(inst, line)?;
+    Ok(())
+}
+
+/// `getIdx x namespaced getM setM rec` for a visited map: the cached index, or `rec`'s JSON
+/// printed with the next index.
+fn get_idx<K: lean_containers::Key + Clone>(
+    x: &K,
+    namespaced: &str,
+    get_m: fn(&State) -> &lean_types::lean_std::data::hash_map::basic::HashMap<K, Nat>,
+    set_m: fn(State, lean_types::lean_std::data::hash_map::basic::HashMap<K, Nat>) -> State,
+    s: State,
+    rec: impl FnOnce(State) -> Result<(Json, State), IoError>,
+) -> Result<(Nat, State), IoError> {
+    use lean_containers::HashMapExt;
+    if let Some(idx) = get_m(&s).get(x) {
+        let idx = idx.clone();
+        return Ok((idx, s));
+    }
+    let (j, s) = rec(s)?;
+    let idx = Nat::from_u64(get_m(&s).size() as u64);
+    print_entry(j, namespaced, &idx)?;
+    let m = get_m(&s).clone().insert(x.clone(), idx.clone());
+    Ok((idx, set_m(s, m)))
+}
+
+/// `dumpName n`.
+fn dump_name_go(n: &lean_types::init::prelude::Name, s: State) -> Result<(Nat, State), IoError> {
+    use lean_types::init::prelude::NameView;
+    get_idx(
+        n,
+        "in",
+        |s| s.visited_names(),
+        |s, m| s.with_visited_names(m),
+        s,
+        |s| match n.view() {
+            NameView::Anonymous => {
+                lean_panic(
+                    "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpName LeanExport.Basic:114:18: unreachable code has been reached",
+                );
+                Ok((Json::null(), s))
+            }
+            NameView::Str { pre, str } => {
+                let (p, s) = dump_name_go(pre, s)?;
+                let inner = mk_obj(vec![("pre", nat_json(p)), ("str", Json::str(str.clone()))]);
+                Ok((mk_obj(vec![("str", inner)]), s))
+            }
+            NameView::Num { pre, i } => {
+                let (p, s) = dump_name_go(pre, s)?;
+                let inner = mk_obj(vec![("pre", nat_json(p)), ("i", nat_json(i.clone()))]);
+                Ok((mk_obj(vec![("num", inner)]), s))
+            }
+            NameView::_Phantom(..) => unreachable!(),
+        },
+    )
+}
+
+/// `dumpLevel l`.
+fn dump_level_go(l: &lean_types::lean::level::Level, s: State) -> Result<(Nat, State), IoError> {
+    use lean_types::lean::level::LevelView;
+    get_idx(
+        l,
+        "il",
+        |s| s.visited_levels(),
+        |s, m| s.with_visited_levels(m),
+        s,
+        |s| match l.view() {
+            LevelView::Zero | LevelView::Mvar { .. } => {
+                lean_panic(
+                    "PANIC at _private.LeanExport.Basic.0.LeanExport.dumpLevel LeanExport.Basic:132:23: unreachable code has been reached",
+                );
+                Ok((Json::null(), s))
+            }
+            LevelView::Succ { a0 } => {
+                let (i, s) = dump_level_go(a0, s)?;
+                Ok((mk_obj(vec![("succ", nat_json(i))]), s))
+            }
+            LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+                let key = if matches!(l.view(), LevelView::Max { .. }) {
+                    "max"
+                } else {
+                    "imax"
+                };
+                let (i1, s) = dump_level_go(a0, s)?;
+                let (i2, s) = dump_level_go(a1, s)?;
+                let arr = Json::arr(lean_obj::LArray::from_vec(vec![nat_json(i1), nat_json(i2)]));
+                Ok((mk_obj(vec![(key, arr)]), s))
+            }
+            LevelView::Param { a0 } => {
+                let (i, s) = dump_name_go(a0, s)?;
+                Ok((mk_obj(vec![("param", nat_json(i))]), s))
+            }
+            LevelView::_Phantom(..) => unreachable!(),
+        },
+    )
+}
+
+/// `dumpName n`.
+pub fn dump_name(n: lean_types::init::prelude::Name, _ctx: &Context, s: State) -> M<Nat> {
+    let (i, s) = dump_name_go(&n, s)?;
+    Ok(lean_types::Prod::new(i, s))
+}
+
+/// `dumpLevel l`.
+pub fn dump_level(l: lean_types::lean::level::Level, _ctx: &Context, s: State) -> M<Nat> {
+    let (i, s) = dump_level_go(&l, s)?;
+    Ok(lean_types::Prod::new(i, s))
+}
