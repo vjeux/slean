@@ -1,0 +1,100 @@
+# Ported Lean declarations of the compiler backend (compiler-ir track) and their Rust functions
+# (paths from this crate's root). `cargo xtask abi-gen --exports --lean-build <dir>` generates
+# src/gen/exports.rs from this list. A batch stays `# pending` (off) until its landing gate
+# (spec 004 FR3).
+# Lean.Compiler.NameMangling:
+# pending (batch 1, off until its landing gate): String.Internal.mangle = compiler::name_mangling::string_internal_mangle
+# pending (batch 1, off until its landing gate): Lean.Name.mangle = compiler::name_mangling::name_mangle
+# pending (batch 1, off until its landing gate): Lean.mkMangledBoxedName = compiler::name_mangling::mk_mangled_boxed_name
+# pending (batch 1, off until its landing gate): Lean.mkModuleInitializationStem = compiler::name_mangling::mk_module_initialization_stem
+# pending (batch 1, off until its landing gate): Lean.mkModuleInitializationPrefix = compiler::name_mangling::mk_module_initialization_prefix
+# pending (batch 1, off until its landing gate): Lean.mkModuleInitializationFunctionName = compiler::name_mangling::mk_module_initialization_function_name
+# pending (batch 1, off until its landing gate): Lean.mkPackageSymbolPrefix = compiler::name_mangling::mk_package_symbol_prefix
+# pending (batch 1, off until its landing gate): Lean.Name.demangle = compiler::name_mangling::name_demangle
+# pending (batch 1, off until its landing gate): Lean.Name.demangle? = compiler::name_mangling::name_demangle_q
+# Lean.Compiler.ExportAttr:
+# pending (batch 1, off until its landing gate): Lean.getExportNameFor? = compiler::export_attr::get_export_name_for_q
+# pending (batch 1, off until its landing gate): Lean.isExport = compiler::export_attr::is_export
+# Lean.Compiler.ExternAttr:
+# pending (batch 1, off until its landing gate): _private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData = compiler::extern_attr::syntax_to_extern_attr_data
+# pending (batch 1, off until its landing gate): Lean.getExternAttrData? = compiler::extern_attr::get_extern_attr_data_q
+# pending (batch 1, off until its landing gate): Lean.expandExternPatternAux = compiler::extern_attr::expand_extern_pattern_aux_entry
+# pending (batch 1, off until its landing gate): Lean.expandExternPattern = compiler::extern_attr::expand_extern_pattern
+# pending (batch 1, off until its landing gate): Lean.mkSimpleFnCall = compiler::extern_attr::mk_simple_fn_call
+# pending (batch 1, off until its landing gate): Lean.ExternEntry.backend = compiler::extern_attr::extern_entry_backend
+# pending (batch 1, off until its landing gate): Lean.getExternEntryForAux = compiler::extern_attr::get_extern_entry_for_aux
+# pending (batch 1, off until its landing gate): Lean.getExternEntryFor = compiler::extern_attr::get_extern_entry_for
+# pending (batch 1, off until its landing gate): Lean.isExtern = compiler::extern_attr::is_extern
+# pending (batch 1, off until its landing gate): Lean.isExternC = compiler::extern_attr::is_extern_c
+# pending (batch 1, off until its landing gate): Lean.getExternNameFor = compiler::extern_attr::get_extern_name_for
+# Lean.Compiler.ImplementedByAttr:
+# pending (batch 1, off until its landing gate): Lean.Compiler.getImplementedBy? = compiler::implemented_by_attr::get_implemented_by_q
+# pending (batch 1, off until its landing gate): Lean.Compiler.setImplementedBy = compiler::implemented_by_attr::set_implemented_by
+# Lean.Compiler.InitAttr:
+# pending (batch 1, off until its landing gate): _private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg = compiler::init_attr::get_io_type_arg_entry
+# pending (batch 1, off until its landing gate): _private.Lean.Compiler.InitAttr.0.Lean.isUnitType = compiler::init_attr::is_unit_type
+# pending (batch 1, off until its landing gate): _private.Lean.Compiler.InitAttr.0.Lean.isIOUnit = compiler::init_attr::is_io_unit
+# pending (batch 1, off until its landing gate): _private.Lean.Compiler.InitAttr.0.Lean.runModInit = compiler::init_attr::run_mod_init
+# pending (batch 1, off until its landing gate): Lean.getInitFnNameForCore? = compiler::init_attr::get_init_fn_name_for_core_q
+# pending (batch 1, off until its landing gate): Lean.getBuiltinInitFnNameFor? = compiler::init_attr::get_builtin_init_fn_name_for_q
+# pending (batch 1, off until its landing gate): Lean.getRegularInitFnNameFor? = compiler::init_attr::get_regular_init_fn_name_for_q
+# pending (batch 1, off until its landing gate): Lean.getInitFnNameFor? = compiler::init_attr::get_init_fn_name_for_q
+# pending (batch 1, off until its landing gate): Lean.isIOUnitInitFnCore = compiler::init_attr::is_io_unit_init_fn_core
+# pending (batch 1, off until its landing gate): Lean.isIOUnitRegularInitFn = compiler::init_attr::is_io_unit_regular_init_fn
+# pending (batch 1, off until its landing gate): Lean.isIOUnitBuiltinInitFn = compiler::init_attr::is_io_unit_builtin_init_fn
+# pending (batch 1, off until its landing gate): Lean.isIOUnitInitFn = compiler::init_attr::is_io_unit_init_fn
+# pending (batch 1, off until its landing gate): Lean.hasInitAttr = compiler::init_attr::has_init_attr
+# pending (batch 1, off until its landing gate): Lean.setBuiltinInitAttr = compiler::init_attr::set_builtin_init_attr
+# pending (batch 1, off until its landing gate): Lean.getRegularInitAttrModIdxs = compiler::init_attr::get_regular_init_attr_mod_idxs
+# Lean.Compiler.InlineAttrs:
+# pending (batch 1, off until its landing gate): Lean.Compiler.setInlineAttribute = compiler::inline_attrs::set_inline_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.getInlineAttribute? = compiler::inline_attrs::get_inline_attribute_q
+# pending (batch 1, off until its landing gate): _private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.hasInlineAttrCore = compiler::inline_attrs::has_inline_attr_core
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasInlineAttribute = compiler::inline_attrs::has_inline_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasInlineIfReduceAttribute = compiler::inline_attrs::has_inline_if_reduce_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasNoInlineAttribute = compiler::inline_attrs::has_no_inline_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasMacroInlineAttribute = compiler::inline_attrs::has_macro_inline_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasAlwaysInlineAttribute = compiler::inline_attrs::has_always_inline_attribute
+# Lean.Compiler.CSimpAttr:
+# pending (batch 1, off until its landing gate): Lean.Compiler.CSimp.State.switch = compiler::c_simp_attr::state_switch
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasCSimpAttribute = compiler::c_simp_attr::has_c_simp_attribute
+# Lean.Compiler.ModPkgExt:
+# pending (batch 1, off until its landing gate): Lean.Environment.getModulePackageByIdx? = compiler::mod_pkg_ext::environment_get_module_package_by_idx_q
+# pending (batch 1, off until its landing gate): Lean.Environment.getModulePackage? = compiler::mod_pkg_ext::environment_get_module_package_q
+# pending (batch 1, off until its landing gate): Lean.getSymbolStem = compiler::mod_pkg_ext::get_symbol_stem
+# Lean.Compiler.ClosedTermCache:
+# pending (batch 1, off until its landing gate): Lean.cacheClosedTermName = compiler::closed_term_cache::cache_closed_term_name
+# pending (batch 1, off until its landing gate): Lean.getClosedTermName? = compiler::closed_term_cache::get_closed_term_name_q
+# pending (batch 1, off until its landing gate): Lean.isClosedTermName = compiler::closed_term_cache::is_closed_term_name
+# Lean.Compiler.Specialize:
+# pending (batch 1, off until its landing gate): Lean.Compiler.getSpecializationArgs? = compiler::specialize::get_specialization_args_q
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasSpecializeAttribute = compiler::specialize::has_specialize_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasNospecializeAttribute = compiler::specialize::has_nospecialize_attribute
+# pending (batch 1, off until its landing gate): Lean.Compiler.hasWeakSpecializeAttribute = compiler::specialize::has_weak_specialize_attribute
+# Lean.Compiler.MetaAttr:
+# pending (batch 1, off until its landing gate): Lean.markMeta = compiler::meta_attr::mark_meta
+# pending (batch 1, off until its landing gate): Lean.isMarkedMeta = compiler::meta_attr::is_marked_meta
+# pending (batch 1, off until its landing gate): Lean.isDeclMeta = compiler::meta_attr::is_decl_meta
+# pending (batch 1, off until its landing gate): Lean.setDeclMeta = compiler::meta_attr::set_decl_meta
+# pending (batch 1, off until its landing gate): Lean.getIRPhases = compiler::meta_attr::get_ir_phases
+# Lean.Compiler.FFI:
+# pending (batch 1, off until its landing gate): Lean.Compiler.FFI.getCFlags = compiler::ffi::get_c_flags
+# pending (batch 1, off until its landing gate): Lean.Compiler.FFI.getInternalCFlags = compiler::ffi::get_internal_c_flags
+# pending (batch 1, off until its landing gate): Lean.Compiler.FFI.getLinkerFlags' = compiler::ffi::get_linker_flags_prime
+# pending (batch 1, off until its landing gate): Lean.Compiler.FFI.getLinkerFlags = compiler::ffi::get_linker_flags
+# pending (batch 1, off until its landing gate): Lean.Compiler.FFI.getInternalLinkerFlags = compiler::ffi::get_internal_linker_flags
+# Lean.Compiler.BorrowedAnnotation:
+# pending (batch 1, off until its landing gate): Lean.markBorrowed = compiler::borrowed_annotation::mark_borrowed
+# pending (batch 1, off until its landing gate): Lean.isMarkedBorrowed = compiler::borrowed_annotation::is_marked_borrowed
+# Lean.Compiler.NeverExtractAttr:
+# pending (batch 1, off until its landing gate): Lean.hasNeverExtractAttribute = compiler::never_extract_attr::has_never_extract_attribute
+# Lean.Compiler.NoncomputableAttr:
+# pending (batch 1, off until its landing gate): Lean.addNoncomputable = compiler::noncomputable_attr::add_noncomputable
+# pending (batch 1, off until its landing gate): Lean.isNoncomputable = compiler::noncomputable_attr::is_noncomputable
+# Lean.Compiler.Old:
+# pending (batch 1, off until its landing gate): Lean.Compiler.mkEagerLambdaLiftingName = compiler::old::mk_eager_lambda_lifting_name
+# pending (batch 1, off until its landing gate): Lean.Compiler.isEagerLambdaLiftingName = compiler::old::is_eager_lambda_lifting_name
+# pending (batch 1, off until its landing gate): Lean.Compiler.getDeclNamesForCodeGen = compiler::old::get_decl_names_for_code_gen
+# pending (batch 1, off until its landing gate): Lean.Compiler.checkIsDefinition = compiler::old::check_is_definition
+# pending (batch 1, off until its landing gate): Lean.Compiler.mkUnsafeRecName = compiler::old::mk_unsafe_rec_name
+# pending (batch 1, off until its landing gate): Lean.Compiler.isUnsafeRecName? = compiler::old::is_unsafe_rec_name_q

@@ -784,3 +784,13 @@ Init.Data.List.Basic
 Init.System.FilePath
 Lean.Setup
 Lean.LoadDynlib
+# Compiler-ir (slean-compiler-ir): the globals, externs and helpers of the backend's modules.
+Lean.Compiler.ExternAttr
+Lean.Compiler.InlineAttrs
+Lean.Compiler.MetaAttr
+Lean.Compiler.NoncomputableAttr
+Lean.Compiler.CSimpAttr
+Lean.Compiler.FFI
+Lean.Compiler.IR.UnboxResult
+Lean.Compiler.IR.Basic
+Lean.Compiler.IR.Format

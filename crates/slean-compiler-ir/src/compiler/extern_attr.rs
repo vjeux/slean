@@ -1,0 +1,255 @@
+//! Port of `Lean.Compiler.ExternAttr` (`src/Lean/Compiler/ExternAttr.lean`): `@[extern]` data, its
+//! syntax and its queries. The attribute's registration stays Lean's.
+
+use lean_calls::lean::compiler::extern_attr::EXTERN_ATTR;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Name, NameApi, NameView, Syntax};
+use lean_types::lean::attributes::ParametricAttribute;
+use lean_types::lean::compiler::extern_attr::{
+    ExternAttrData, ExternAttrDataApi, ExternEntry, ExternEntryApi, ExternEntryView,
+};
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
+use lean_types::{List, ListApi, Option as LOption, OptionApi};
+
+slean_core::static_name! {
+    ALL = "all";
+}
+
+/// `` `all ``.
+pub(crate) fn all_name() -> Name {
+    ALL.get().clone()
+}
+
+/// `{ entries := [ ExternEntry.adhoc `all ] }`, a closed term (spec 002 FR16).
+static ADHOC_ALL: lean_obj::LeanLazy<ExternAttrData> = lean_obj::LeanLazy::new(|| {
+    ExternAttrData::mk(List::cons(ExternEntry::adhoc(all_name()), List::nil()))
+});
+
+/// `Lean.syntaxToExternAttrData` (private): `@[extern]`'s parameter from its syntax
+/// (`extern (num)? (ident? "inline "? str)*`).
+pub fn syntax_to_extern_attr_data(
+    m: &mut CoreM<'_>,
+    stx: &Syntax,
+) -> Result<ExternAttrData, Exception> {
+    use lean_calls::init::meta::defs::{is_none, is_str_lit_q};
+    use lean_calls::init::prelude::{get_arg, get_args, get_id};
+    let entries_stx = get_args(&get_arg(stx, &Nat::small(1)));
+    if entries_stx.is_empty() {
+        return Ok(ADHOC_ALL.get().clone());
+    }
+    let mut entries: Vec<ExternEntry> = Vec::with_capacity(entries_stx.len());
+    for entry_stx in entries_stx.iter() {
+        let s0 = get_arg(entry_stx, &Nat::small(0));
+        let backend = if is_none(&s0) {
+            all_name()
+        } else {
+            get_id(&get_arg(&s0, &Nat::small(0)))
+        };
+        let s2 = get_arg(entry_stx, &Nat::small(2));
+        let str = match is_str_lit_q(&s2).get() {
+            None => {
+                return crate::throw_error_at(
+                    m,
+                    s2.clone(),
+                    slean_core::rt::message::of_str("string literal expected"),
+                );
+            }
+            Some(str) => str.clone(),
+        };
+        if is_none(&get_arg(entry_stx, &Nat::small(1))) {
+            entries.push(ExternEntry::standard(backend, str));
+        } else {
+            entries.push(ExternEntry::inline(backend, str));
+        }
+    }
+    Ok(ExternAttrData::mk(List::from_vec(entries)))
+}
+
+/// `Lean.getExternAttrData?`: `externAttr.getParam? env n`.
+pub fn get_extern_attr_data_q(env: LeanEnvironment, n: Name) -> LOption<ExternAttrData> {
+    let attr = ParametricAttribute::<Obj>::cast_ref(EXTERN_ATTR.get().as_obj());
+    let r = slean_env::attributes::get_param_q(crate::unused_inhabited(), attr, env, n);
+    LOption::from_obj(r.into_obj())
+}
+
+/// `Lean.parseOptNum` (private): the decimal number at the start of `pattern` and the byte
+/// position after it (saturating where Lean's `Nat` grows: an index that large selects no
+/// argument either way).
+fn parse_opt_num(pattern: &str) -> (usize, usize) {
+    let mut r: usize = 0;
+    let mut it = 0;
+    for c in pattern.chars() {
+        if c.is_ascii_digit() {
+            r = r
+                .saturating_mul(10)
+                .saturating_add(c as usize - '0' as usize);
+            it += c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    (it, r)
+}
+
+/// `Lean.expandExternPatternAux` on Rust strings: `#n` is replaced by the `n`th argument.
+fn expand_extern_pattern_aux(args: &[&str], pattern: &str, mut it: usize, r: &mut String) {
+    while it < pattern.len() {
+        let c = pattern[it..].chars().next().unwrap_or('\0');
+        if c != '#' {
+            r.push(c);
+            it += c.len_utf8();
+        } else {
+            let it1 = it + c.len_utf8();
+            let (n, j) = parse_opt_num(&pattern[it1..]);
+            let j = j.saturating_sub(1);
+            r.push_str(args.get(j).copied().unwrap_or(""));
+            it = it1 + n;
+        }
+    }
+}
+
+/// `Lean.expandExternPatternAux`.
+pub fn expand_extern_pattern_aux_entry(
+    args: &List<LString>,
+    pattern: LString,
+    it: lean_types::init::data::string::defs::StringPos,
+    r: LString,
+) -> LString {
+    let args: Vec<&str> = args.iter().map(|a| a.as_str()).collect();
+    let mut out = String::from(r.as_str());
+    // `String.Pos` is represented by its byte index.
+    let it = Nat::cast_ref(it.as_obj())
+        .to_u64()
+        .map_or(usize::MAX, |i| i as usize);
+    if it <= pattern.as_str().len() {
+        expand_extern_pattern_aux(&args, pattern.as_str(), it, &mut out);
+    }
+    LString::new(&out)
+}
+
+/// `Lean.expandExternPattern` on Rust strings.
+pub fn expand_extern_pattern_str(pattern: &str, args: &[&str]) -> String {
+    let mut r = String::new();
+    expand_extern_pattern_aux(args, pattern, 0, &mut r);
+    r
+}
+
+/// `Lean.expandExternPattern`: `pattern` with each `#n` replaced by the `n`th of `args`.
+pub fn expand_extern_pattern(pattern: LString, args: &List<LString>) -> LString {
+    let args: Vec<&str> = args.iter().map(|a| a.as_str()).collect();
+    LString::new(&expand_extern_pattern_str(pattern.as_str(), &args))
+}
+
+/// `Lean.mkSimpleFnCall` on Rust strings: `fn(arg1, arg2, ...)`.
+pub fn mk_simple_fn_call_str(fn_: &str, args: &[&str]) -> String {
+    let mut s = String::from(fn_);
+    s.push('(');
+    for (i, a) in args.iter().enumerate() {
+        if i > 0 {
+            s.push_str(", ");
+        }
+        s.push_str(a);
+    }
+    s.push(')');
+    s
+}
+
+/// `Lean.mkSimpleFnCall`.
+pub fn mk_simple_fn_call(fn_: LString, args: List<LString>) -> LString {
+    let args: Vec<&str> = args.iter().map(|a| a.as_str()).collect();
+    LString::new(&mk_simple_fn_call_str(fn_.as_str(), &args))
+}
+
+/// `Lean.ExternEntry.backend` (borrowed: `opaque`'s backend is the closed term `` `all ``).
+pub fn extern_entry_backend_ref(e: &ExternEntry) -> &Name {
+    match e.view() {
+        ExternEntryView::Adhoc { backend } => backend,
+        ExternEntryView::Inline { backend, .. } => backend,
+        ExternEntryView::Standard { backend, .. } => backend,
+        ExternEntryView::Opaque => ALL.get(),
+        ExternEntryView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `Lean.ExternEntry.backend`.
+pub fn extern_entry_backend(e: &ExternEntry) -> Name {
+    extern_entry_backend_ref(e).clone()
+}
+
+/// `n == `all`.
+fn is_all(n: &Name) -> bool {
+    match n.view() {
+        NameView::Str { pre, str } => {
+            matches!(pre.view(), NameView::Anonymous) && str.as_str() == "all"
+        }
+        _ => false,
+    }
+}
+
+/// `Lean.getExternEntryForAux` on a borrowed list.
+pub fn get_extern_entry_for_aux_ref<'a>(
+    backend: &Name,
+    entries: &'a List<ExternEntry>,
+) -> Option<&'a ExternEntry> {
+    entries.iter().find(|e| {
+        let b = extern_entry_backend_ref(e);
+        is_all(b) || b == backend
+    })
+}
+
+/// `Lean.getExternEntryForAux`: the first entry for `backend` or for all backends.
+pub fn get_extern_entry_for_aux(
+    backend: &Name,
+    entries: &List<ExternEntry>,
+) -> LOption<ExternEntry> {
+    LOption::from_option(get_extern_entry_for_aux_ref(backend, entries).cloned())
+}
+
+/// `Lean.getExternEntryFor`.
+pub fn get_extern_entry_for(d: &ExternAttrData, backend: &Name) -> LOption<ExternEntry> {
+    get_extern_entry_for_aux(backend, d.entries())
+}
+
+/// `Lean.isExtern`.
+pub fn is_extern(env: LeanEnvironment, fn_: Name) -> bool {
+    get_extern_attr_data_q(env, fn_).get().is_some()
+}
+
+/// `Lean.isExternC`: `@[extern "c_fn"]` for all backends, a C function (no mangling).
+pub fn is_extern_c(env: LeanEnvironment, fn_: Name) -> bool {
+    match get_extern_attr_data_q(env, fn_).get() {
+        Some(d) => {
+            let es = d.entries();
+            es.len() == 1
+                && es.iter().all(
+                    |e| matches!(e.view(), ExternEntryView::Standard { backend, .. } if is_all(backend)),
+                )
+        }
+        None => false,
+    }
+}
+
+/// `Lean.getExternNameFor`: the C name of `fn` for `backend`, if it is a `standard` entry.
+pub fn get_extern_name_for(env: LeanEnvironment, backend: &Name, fn_: Name) -> LOption<LString> {
+    let data = get_extern_attr_data_q(env, fn_);
+    let Some(d) = data.get() else {
+        return LOption::none();
+    };
+    match get_extern_entry_for_aux_ref(backend, d.entries()).map(|e| e.view()) {
+        Some(ExternEntryView::Standard { r#fn, .. }) => LOption::some(r#fn.clone()),
+        _ => LOption::none(),
+    }
+}
+
+/// The arguments of an `Array String`, borrowed as `&str`s (EmitC's helpers).
+pub fn str_args(args: &LArray<LString>) -> Vec<&str> {
+    args.iter().map(|a| a.as_str()).collect()
+}
+
+/// `` mkStr1 "all" `` as a fresh name (not the shared closed term).
+#[allow(dead_code)]
+fn fresh_all() -> Name {
+    Name::str(Name::anonymous(), LString::new("all"))
+}

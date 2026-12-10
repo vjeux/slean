@@ -1,0 +1,151 @@
+//! Port of `Lean.Compiler.MetaAttr` (`src/Lean/Compiler/MetaAttr.lean`): `meta` declarations and
+//! the IR phases a declaration is accessible in. The extensions' registrations stay Lean's.
+
+use lean_calls::lean::compiler::meta_attr::{DECL_META_EXT, META_EXT};
+use lean_containers::TreeSetExt;
+use lean_containers::name::quick_cmp;
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi, NameView};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::environment::{
+    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension,
+    PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+};
+use lean_types::lean::setup::IRPhases;
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+use lean_types::{OptionApi, ProdApi};
+
+type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
+
+fn ext_of(o: &Obj) -> &Ext {
+    Ext::cast_ref(o)
+}
+
+/// The extension's own async mode (`ext.toEnvExtension.asyncMode`).
+fn async_mode_of(o: &Obj) -> lean_types::lean::environment::AsyncMode {
+    ext_of(o).to_env_extension().async_mode().clone()
+}
+
+/// `Lean.markMeta`: `metaExt.tag env declName`.
+pub fn mark_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
+    slean_env::env_extension::tag(META_EXT.get().clone(), env, decl_name)
+}
+
+/// `Lean.isMarkedMeta`: `metaExt.isTagged env declName`.
+pub fn is_marked_meta(env: LeanEnvironment, decl_name: Name) -> bool {
+    let ext = META_EXT.get();
+    slean_env::env_extension::is_tagged(ext, env, decl_name, &async_mode_of(ext))
+}
+
+/// `NameSet`'s `Inhabited` default (`{}`), the simple extension's state default.
+fn name_set_inhabited() -> Inhabited<Obj> {
+    Inhabited::mk(TreeSet::<Name>::empty().into_obj())
+}
+
+/// `Lean.isDeclMeta`: whether a declaration's IR is exported for interpretation (a `_boxed`
+/// declaration as its base declaration).
+pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
+    if !slean_env::environment::header(&env).is_module() {
+        return true;
+    }
+    let infer_for = match decl_name.view() {
+        NameView::Str { pre, str } if str.as_str() == "_boxed" => pre,
+        _ => decl_name,
+    };
+    let ext_obj = DECL_META_EXT.get();
+    let ext = ext_of(ext_obj);
+    let imported = match slean_env::environment::get_module_idx_for_q(&env, decl_name).get() {
+        Some(idx) => {
+            let es = slean_env::environment::get_module_entries(
+                name_set_inhabited(),
+                ext,
+                &env,
+                idx,
+                OLeanLevel::Exported,
+            );
+            crate::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
+                quick_cmp(a, b).is_lt()
+            })
+            .is_some()
+        }
+        None => false,
+    };
+    imported || {
+        let s = slean_env::env_extension::simple_get_state(
+            name_set_inhabited(),
+            ext_obj,
+            env,
+            &async_mode_of(ext_obj),
+            Name::anonymous(),
+        );
+        TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, infer_for)
+    }
+}
+
+/// `Lean.setDeclMeta`: `declMetaExt.addEntry env declName` unless it is already meta.
+pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
+    if is_decl_meta(env.clone(), &decl_name) {
+        return env;
+    }
+    let ext_obj = DECL_META_EXT.get();
+    slean_env::environment::add_entry(
+        ext_of(ext_obj).clone(),
+        env,
+        decl_name.into_obj(),
+        &async_mode_of(ext_obj),
+        Name::anonymous(),
+        WriteLog::missing(),
+    )
+}
+
+/// `Lean.getIRPhases`: the IR phases of `declName` that are accessible (outside the language
+/// server's additional IR).
+pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
+    if !slean_env::environment::header(&env).is_module() {
+        return IRPhases::All;
+    }
+    match slean_env::environment::get_module_idx_for_q(&env, &decl_name).get() {
+        Some(idx) => {
+            if is_marked_meta(env.clone(), decl_name.clone()) {
+                IRPhases::Comptime
+            } else {
+                let header = slean_env::environment::header(&env);
+                let modules = header.modules();
+                match idx.to_u64().and_then(|i| modules.get(i as usize)) {
+                    Some(m) => m.ir_phases(),
+                    // `get!` on `none`: the panic's value is `IRPhases`' default.
+                    None => crate::panic_at(
+                        lean_obj::Obj::boxed(IRPhases::Runtime as usize),
+                        "Option.get!",
+                        "Init.Data.Option.BasicAux",
+                        22,
+                        14,
+                        "value is none",
+                    )
+                    .unbox()
+                    .map_or(IRPhases::Runtime, |v| IRPhases::from_repr(v as u8)),
+                }
+            }
+        }
+        None => {
+            let ctor_or_missing =
+                match slean_env::environment::find_q(env.clone(), decl_name.clone(), false).get() {
+                    None => true,
+                    Some(ci) => matches!(ci.view(), ConstantInfoView::CtorInfo { .. }),
+                };
+            if ctor_or_missing {
+                IRPhases::All
+            } else if is_marked_meta(env, decl_name) {
+                IRPhases::Comptime
+            } else {
+                IRPhases::Runtime
+            }
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn _unused(p: lean_types::Prod<Obj, Obj>) -> Obj {
+    p.fst().clone()
+}

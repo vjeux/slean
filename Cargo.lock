@@ -997,6 +997,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-compiler-ir"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "rustc-hash",
+ "slean-core",
+ "slean-env",
+ "slean-leanobj",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-core"
 version = "0.1.0"
 dependencies = [
@@ -1083,6 +1098,7 @@ name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
  "slean-compiler",
+ "slean-compiler-ir",
  "slean-core",
  "slean-elab",
  "slean-grammar",

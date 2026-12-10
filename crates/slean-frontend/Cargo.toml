@@ -30,6 +30,7 @@ slean-meta-match = { path = "../slean-meta-match" }
 slean-simp = { path = "../slean-simp" }
 slean-compiler = { path = "../slean-compiler" }
 slean-server = { path = "../slean-server" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-rt = { path = "../slean-rt" }
 
 [dev-dependencies]
