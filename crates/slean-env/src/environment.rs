@@ -1636,3 +1636,118 @@ pub fn add_decl_core(
     }
     Except::ok(env)
 }
+
+// ---- Environment extension registration (`registerEnvExtension`, the initial states). ----
+
+type ExtIoError = lean_types::init::system::io_error::Error;
+
+fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::environment::ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("envExtensionsRef: an IO.Ref")
+}
+
+fn num_tracked_exts_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::environment::NUM_TRACKED_EXTS_REF
+            .get()
+            .clone(),
+    )
+    .expect("numTrackedExtsRef: an IO.Ref")
+}
+
+fn ext_io_user_error(msg: &str) -> ExtIoError {
+    use lean_types::init::system::io_error::ErrorApi;
+    ExtIoError::user_error(lean_obj::LString::new(msg))
+}
+
+/// Runs an `IO σ` closure (`ext.mkInitial`).
+fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
+    lean_obj::closure::decode_est_out(Closure::cast_ref(x).apply1(Obj::boxed(0)))
+        .map_err(ExtIoError::from_obj)
+}
+
+fn registered_extensions() -> Vec<EnvExtension<Obj>> {
+    LArray::<EnvExtension<Obj>>::from_obj(env_extensions_ref().get())
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `EnvExtension.ensureExtensionsArraySize exts`: the initial states of the extensions registered
+/// since `exts` was made, appended.
+pub fn env_ext_ensure_extensions_array_size(exts: LArray<Obj>) -> Result<LArray<Obj>, ExtIoError> {
+    // `loop exts.size exts`
+    let mut i = exts.len();
+    let mut exts = exts;
+    loop {
+        let env_extensions = registered_extensions();
+        match env_extensions.get(i) {
+            Some(ext) => {
+                let s = run_io_closure(ext.mk_initial())?;
+                exts = exts.push(s);
+                i += 1;
+            }
+            None => return Ok(exts),
+        }
+    }
+}
+
+/// `EnvExtension.mkInitialExtStates`: every registered extension's initial state.
+pub fn env_ext_mk_initial_ext_states() -> Result<LArray<Obj>, ExtIoError> {
+    let mut out = Vec::new();
+    for ext in registered_extensions() {
+        out.push(run_io_closure(ext.mk_initial())?);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `registerEnvExtension mkInitial replay? asyncMode name trackGen logWrites`: a new extension,
+/// only during initialization.
+pub fn register_env_extension(
+    mk_initial: Obj,
+    replay_q: lean_types::Option<Obj>,
+    async_mode: lean_types::lean::environment::AsyncMode,
+    name: Name,
+    track_gen: bool,
+    log_writes: bool,
+) -> Result<EnvExtension<Obj>, ExtIoError> {
+    use lean_types::lean::environment::AsyncModeView;
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(ext_io_user_error(
+            "failed to register environment, extensions can only be registered during initialization",
+        ));
+    }
+    if track_gen
+        && !matches!(
+            async_mode.view(),
+            AsyncModeView::Local | AsyncModeView::MainOnly
+        )
+    {
+        return Err(ext_io_user_error(
+            "generation-tracked environment extensions must use `AsyncMode.local` or `.mainOnly`; generations are branch-local (see `PersistentEnvExtensionDescrCore.trackGen`)",
+        ));
+    }
+    let exts = LArray::<Obj>::from_obj(env_extensions_ref().get());
+    let idx = Nat::small(exts.len());
+    let gen_idx_q = if track_gen {
+        // `numTrackedExtsRef.modifyGet fun n => (n, n + 1)`
+        let r = num_tracked_exts_ref();
+        let n = Nat::from_obj(r.get());
+        r.set(Nat::add(&n, &Nat::small(1)).into_obj());
+        lean_types::Option::some(n)
+    } else {
+        lean_types::Option::none()
+    };
+    let ext = EnvExtension::<Obj>::mk(
+        idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
+    );
+    // safety: `EnvExtensionState` is opaque, so we can upcast to it
+    let r = env_extensions_ref();
+    let exts = LArray::<Obj>::from_obj(r.get());
+    r.set(exts.push(ext.clone().into_obj()).into_obj());
+    Ok(ext)
+}
