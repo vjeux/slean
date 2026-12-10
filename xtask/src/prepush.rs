@@ -157,6 +157,10 @@ pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String
             }
         }
     }
+    // Crate names in order: read_dir's order is the filesystem's (CI's differed, Dec 10).
+    for v in out.values_mut() {
+        v.sort();
+    }
     out
 }
 
