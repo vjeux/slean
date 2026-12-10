@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d545d3b42bac866d
+//! ports.txt fingerprint: 5a16e23920c370eb
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8764,6 +8764,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRingState___boxed;
         red_arg l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRingState___redArg(x0, x1 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRingState___redArg___boxed;
     }
+    port "Lean.Meta.Grind.Arith.CommRing.getRingId" = crate::arith::comm_ring::ring_m::get_ring_id {
+        fn l_Lean_Meta_Grind_Arith_CommRing_getRingId(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Nat via lean_types::monad::RingM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_CommRing_getRingId___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -8780,6 +8784,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::SemiringM<'_>;
         boxed l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState___boxed;
         red_arg l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState___redArg(x0, x1 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.getSemiringId" = crate::arith::comm_ring::semiring_m::get_semiring_id {
+        fn l_Lean_Meta_Grind_Arith_CommRing_getSemiringId(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Nat via lean_types::monad::SemiringM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_CommRing_getSemiringId___boxed;
     }
 }
 

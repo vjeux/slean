@@ -1388,3 +1388,5 @@ Lean.Meta.Grind.Action.loop = action::entry_loop
 # pending: Lean.Meta.Grind.Arith.Linear.mkRingPolyDecl = arith::linear::proof::entry_mk_ring_poly_decl
 # pending: Lean.Meta.Grind.Arith.Linear.mkRingExprDecl = arith::linear::proof::entry_mk_ring_expr_decl
 # pending: Lean.Meta.Grind.Arith.Linear.mkRingVarDecl = arith::linear::proof::entry_mk_ring_var_decl
+# pending: Lean.Meta.Grind.Arith.CommRing.getRingId = arith::comm_ring::ring_m::get_ring_id
+# pending: Lean.Meta.Grind.Arith.CommRing.getSemiringId = arith::comm_ring::semiring_m::get_semiring_id
