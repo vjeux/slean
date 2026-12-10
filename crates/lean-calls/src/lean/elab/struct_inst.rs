@@ -316,4 +316,6 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.getStructureResolutionOrder._at_._private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.initializeState.spec_0` (calls-aux.txt)
     pub fn get_structure_resolution_order_at_initialize_state(m: &mut lean_types::monad::StructInstM<'_>, struct_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_getStructureResolutionOrder___at___00__private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_initializeState_spec__0"(struct_name, m..8);
+    /// `Lean.throwErrorAt._at_._private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.isModifyOp?.spec_0._redArg` (calls-aux.txt)
+    pub fn throw_error_at_is_modify_op_q(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00__private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_isModifyOp_x3f_spec__0___redArg"(r, msg, m..6);
 }

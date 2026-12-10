@@ -618,3 +618,136 @@ pub fn elab_struct_inst_default(
         "",
     )
 }
+
+static STRUCT_INST_FIELD_DEF: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstFieldDef"]));
+static STRUCT_INST_ARRAY_REF: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstArrayRef"]));
+
+fn sarg(stx: &Syntax, i: u64) -> Syntax {
+    lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::from_u64(i))
+}
+
+fn kind_is(stx: &Syntax, k: &Name) -> bool {
+    lean_calls::init::prelude::name_beq(&lean_calls::init::prelude::get_kind(stx.clone()), k)
+}
+
+/// `mkSourcesWithSyntax sources`: the `s₁, ..., sₙ with` part of structure instance notation.
+pub fn mk_sources_with_syntax(sources: &lean_obj::LArray<Syntax>) -> Syntax {
+    use lean_calls::init::prelude::{mk_atom_from, mk_null_node};
+    let r = sources.get(0).cloned().unwrap_or_else(Syntax::missing);
+    let stx = lean_calls::init::meta::defs::mk_sep(
+        sources,
+        mk_atom_from(&r, lean_obj::LString::new(", "), false),
+    );
+    mk_null_node(lean_obj::LArray::from_vec(vec![
+        stx,
+        mk_atom_from(&r, lean_obj::LString::new("with "), false),
+    ]))
+}
+
+/// `getStructSources structStx`: the explicit sources (local variables, with their structures)
+/// and the `..` of structure instance notation.
+pub fn get_struct_sources(
+    m: &mut lean_types::monad::TermM<'_>,
+    struct_stx: &Syntax,
+) -> Result<lean_types::lean::elab::struct_inst::SourcesView> {
+    use lean_types::lean::elab::struct_inst::{
+        ExplicitSourceView, ExplicitSourceViewApi, SourcesView, SourcesViewApi,
+    };
+    crate::term::term_elab_m::with_ref(m, struct_stx, |m| {
+        let explicit_source = sarg(struct_stx, 1);
+        let implicit_source = sarg(struct_stx, 3);
+        let mut explicit = Vec::new();
+        if !lean_calls::init::meta::defs::is_none(&explicit_source) {
+            for stx in lean_calls::init::meta::defs::get_sep_args(&sarg(&explicit_source, 0)).iter()
+            {
+                let src = crate::term::term_elab_m::is_local_ident_q(m, stx.clone())?
+                    .get()
+                    .cloned()
+                    .expect("getStructSources: explicit sources are local variables (expandNonAtomicExplicitSources)");
+                crate::term::term_elab_m::add_term_info_prime(
+                    m,
+                    stx.clone(),
+                    src.clone(),
+                    LOption::none(),
+                    LOption::none(),
+                    Name::anonymous(),
+                    false,
+                    false,
+                )?;
+                let src_type =
+                    lean_calls::lean::meta::basic::infer_type(m.inner_mut(), src.clone())?;
+                let src_type = lean_calls::lean::meta::basic::whnf(m.inner_mut(), src_type)?;
+                crate::term::term_elab_m::try_postpone_if_mvar(m, src_type.clone())?;
+                let struct_name = lean_calls::lean::meta::structure::get_structure_name(
+                    m.inner_mut(),
+                    &src_type,
+                )?;
+                explicit.push(ExplicitSourceView::mk(stx.clone(), src, struct_name));
+            }
+        }
+        let implicit = if lean_calls::init::meta::defs::is_none(&sarg(&implicit_source, 0)) {
+            LOption::none()
+        } else {
+            LOption::some(implicit_source)
+        };
+        Ok(SourcesView::mk(
+            lean_obj::LArray::from_vec(explicit),
+            implicit,
+            false,
+        ))
+    })
+}
+
+/// `isModifyOp? stx`: the single `[i] := v` array update of a structure instance, if that is all
+/// it has (mixing it with fields, or two of them, is an error).
+pub fn is_modify_op_q(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+) -> Result<LOption<Syntax>> {
+    let array_ref = STRUCT_INST_ARRAY_REF.get();
+    let throw_at =
+        |m: &mut lean_types::monad::TermM<'_>, r: &Syntax, msg: &str| -> Result<LOption<Syntax>> {
+            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(m, r, text(msg))?;
+            unreachable!("throwErrorAt returns no value")
+        };
+    let mut s_q: Option<Syntax> = None;
+    for arg in lean_calls::init::meta::defs::get_sep_args(&sarg(&sarg(stx, 2), 0)).iter() {
+        if !kind_is(&sarg(&sarg(arg, 1), 2), STRUCT_INST_FIELD_DEF.get()) {
+            continue;
+        }
+        let lval = sarg(arg, 0);
+        let is_array_ref = kind_is(&sarg(&lval, 0), array_ref);
+        match &s_q {
+            None => s_q = Some(arg.clone()),
+            Some(s) => {
+                let s_is_array_ref = kind_is(&sarg(&sarg(s, 0), 0), array_ref);
+                if is_array_ref {
+                    if s_is_array_ref {
+                        return throw_at(
+                            m,
+                            arg,
+                            "invalid {...} notation, can have at most one `[..]` at a given level",
+                        );
+                    }
+                    return throw_at(
+                        m,
+                        arg,
+                        "invalid {...} notation, can't mix field and `[..]` at a given level",
+                    );
+                } else if s_is_array_ref {
+                    return throw_at(
+                        m,
+                        arg,
+                        "invalid {...} notation, can't mix field and `[..]` at a given level",
+                    );
+                }
+            }
+        }
+    }
+    match s_q {
+        Some(s) if kind_is(&sarg(&sarg(&s, 0), 0), array_ref) => Ok(LOption::some(s)),
+        _ => Ok(LOption::none()),
+    }
+}

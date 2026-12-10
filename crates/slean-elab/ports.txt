@@ -625,3 +625,6 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getParentStructType = 
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkProjStx = struct_inst::mk_proj_stx
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName = struct_inst::get_struct_name
 Lean.Elab.Term.StructInst.elabStructInstDefault = struct_inst::elab_struct_inst_default
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkSourcesWithSyntax = struct_inst::mk_sources_with_syntax
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructSources = struct_inst::get_struct_sources
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.isModifyOp? = struct_inst::is_modify_op_q

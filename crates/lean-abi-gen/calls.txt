@@ -521,3 +521,4 @@ Lean.Meta.Diagnostics
 Lean.Linter.Basic
 Lean.ExtraModUses
 Lean.Meta.Coe
+Lean.Meta.Structure

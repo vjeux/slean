@@ -45,6 +45,7 @@ pub mod recursor_info;
 pub mod reduce;
 pub mod sorry;
 pub mod string_lit_proof;
+pub mod structure;
 pub mod sym;
 pub mod synth_instance;
 pub mod tactic;
