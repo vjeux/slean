@@ -341,7 +341,7 @@ pub(crate) fn handle_of(
     sig: &Signature,
     d: &Decl,
 ) -> Option<&'static (&'static str, &'static str, &'static [&'static str])> {
-    let monad = sig.monad.map(|m| tdb.name(m));
+    let monad = sig.monad_name(tdb);
     HANDLES.iter().find(|(m, _, fields)| {
         monad.as_deref() == Some(*m)
             && sig
@@ -672,7 +672,7 @@ fn import_item(
     {
         return Err(format!("an auxiliary declaration (`{s}`)"));
     }
-    let monad = sig.monad.map(|m| tdb.name(m));
+    let monad = sig.monad_name(tdb);
     let monad_args = sig
         .params
         .iter()

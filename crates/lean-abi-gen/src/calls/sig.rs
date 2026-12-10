@@ -24,6 +24,20 @@ pub struct Signature {
     /// The head constant of the codomain left after the declaration's own binders, when the IR
     /// takes more parameters than the type has binders (the monad, or a function type alias).
     pub monad: Option<NameId>,
+    /// spec 016 FR41: an unnamed `StateRefT σ m` over a monad `m` with a handle, keyed
+    /// `StateRefT <σ> <m>` by the names of their head constants, so that a row of the handle
+    /// tables can name the stack.
+    pub anon_monad: Option<String>,
+}
+
+impl Signature {
+    /// The monad's name as the handle tables key it: an unnamed stack's key (spec 016 FR41), or
+    /// the head constant's name.
+    pub fn monad_name(&self, tdb: &crate::types::TypeDb) -> Option<String> {
+        self.anon_monad
+            .clone()
+            .or_else(|| self.monad.map(|m| tdb.name(m)))
+    }
 }
 
 /// Lifts the loose bound variables `>= s` of `e` by `n`.
@@ -190,6 +204,7 @@ pub fn signature(
     let mut e = ty;
     let mut params = Vec::new();
     let mut monad = None;
+    let mut anon_monad = None;
     let mut unfolded = false;
     while params.len() < arity {
         match st.expr_view(e) {
@@ -243,6 +258,21 @@ pub fn signature(
                         e = next;
                         continue;
                     }
+                    // spec 016 FR41: `StateRefT' ω σ m α` over a monad with a handle, keyed by
+                    // `σ` and `m` (`StateRefT Lean.CollectMVars.State Lean.Meta.MetaM`).
+                    if name.as_deref() == Some("StateRefT'") {
+                        let (_, args) = super::skeleton::spine(tdb, st, e);
+                        let head = |i: usize| {
+                            args.get(i)
+                                .and_then(|&x| crate::calls::head_const(st, x))
+                                .map(|x| tdb.name(x))
+                        };
+                        if let (Some(s), Some(m)) = (head(1), head(2))
+                            && has_handle(&m)
+                        {
+                            anon_monad = Some(format!("StateRefT {s} {m}"));
+                        }
+                    }
                     monad = h;
                     unfolded = true;
                     continue;
@@ -255,6 +285,7 @@ pub fn signature(
         params,
         result: e,
         monad,
+        anon_monad,
     })
 }
 

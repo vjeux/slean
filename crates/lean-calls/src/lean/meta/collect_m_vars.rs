@@ -24,8 +24,8 @@ lean_obj::import! {
     pub fn get_m_vars(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::LArray<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getMVars"(e0, m..4);
     /// `Lean.Meta.collectMVars`
     #[slot]
-    pub fn collect_m_vars(e0: lean_types::lean::expr::Expr, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_m_vars::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_collectMVars";
+    pub fn collect_m_vars(m: &mut lean_types::monad::CollectMVarsM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_collectMVars"(e0, m..5);
     /// `Lean.Meta.collectMVarsAtDecl`
     #[slot]
-    pub fn collect_m_vars_at_decl(d0: lean_types::lean::declaration::Declaration, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_m_vars::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_collectMVarsAtDecl";
+    pub fn collect_m_vars_at_decl(m: &mut lean_types::monad::CollectMVarsM<'_>, d0: lean_types::lean::declaration::Declaration) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_collectMVarsAtDecl"(d0, m..5);
 }

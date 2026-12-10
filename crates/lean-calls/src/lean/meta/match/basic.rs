@@ -68,7 +68,7 @@ lean_obj::import! {
     pub fn instantiate_alt_lhsm_vars(m: &mut lean_types::monad::MetaM<'_>, alt_lhs0: lean_types::lean::meta::r#match::basic::AltLHS) -> core::result::Result<lean_types::lean::meta::r#match::basic::AltLHS, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_instantiateAltLHSMVars"(alt_lhs0, m..4);
     /// `Lean.Meta.Match.Pattern.collectFVars`
     #[slot]
-    pub fn pattern_collect_f_vars(p0: lean_types::lean::meta::r#match::basic::Pattern, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_f_vars::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_Pattern_collectFVars";
+    pub fn pattern_collect_f_vars(m: &mut lean_types::monad::CollectFVarsM<'_>, p0: lean_types::lean::meta::r#match::basic::Pattern) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_Pattern_collectFVars"(p0, m..5);
     /// `Lean.Meta.Match.Alt.applyFVarSubst`
     #[slot]
     pub fn alt_apply_f_var_subst(s0: lean_types::lean::meta::tactic::f_var_subst::FVarSubst, alt1: lean_types::lean::meta::r#match::basic::Alt) -> lean_types::lean::meta::r#match::basic::Alt = "l_Lean_Meta_Match_Alt_applyFVarSubst";
@@ -113,7 +113,7 @@ lean_obj::import! {
     pub fn underscore_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::r#match::basic::Example, underscore3: T0) -> T0 = "l_Lean_Meta_Match_Example_underscore_elim"(_, t1, _, underscore3);
     /// `Lean.Meta.Match.AltLHS.collectFVars`
     #[slot]
-    pub fn alt_lhs_collect_f_vars(alt_lhs0: lean_types::lean::meta::r#match::basic::AltLHS, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::util::collect_f_vars::State>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_AltLHS_collectFVars";
+    pub fn alt_lhs_collect_f_vars(m: &mut lean_types::monad::CollectFVarsM<'_>, alt_lhs0: lean_types::lean::meta::r#match::basic::AltLHS) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_AltLHS_collectFVars"(alt_lhs0, m..5);
     /// `Lean.Meta.Match.Alt.toMessageData`
     #[slot]
     pub fn alt_to_message_data(m: &mut lean_types::monad::MetaM<'_>, alt0: lean_types::lean::meta::r#match::basic::Alt) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_Meta_Match_Alt_toMessageData"(alt0, m..4);

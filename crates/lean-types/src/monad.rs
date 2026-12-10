@@ -741,3 +741,22 @@ pub type ReduceJpArityM<'a> = ReaderLayer<
     >,
     CompilerM<'a>,
 >;
+
+/// The unnamed `StateRefT CollectMVars.State MetaM` of `Lean.Meta.collectMVars` and
+/// `collectMVarsAtDecl` (`Lean/Meta/CollectMVars.lean`; elaborator core's request, keyed
+/// `StateRefT Lean.CollectMVars.State Lean.Meta.MetaM` in import-handles.txt, spec 016 FR41).
+pub type CollectMVarsM<'a> = StateLayer<'a, crate::lean::util::collect_m_vars::State, MetaM<'a>>;
+/// [`CollectMVarsM`]'s family.
+pub struct CollectMVarsFamily;
+impl lean_obj::closure::MonadFamily for CollectMVarsFamily {
+    type Handle<'a> = CollectMVarsM<'a>;
+}
+
+/// The unnamed `StateRefT CollectFVars.State MetaM` of `Lean.Expr.collectFVars`
+/// (`Lean/Meta/CollectFVars.lean`; elaborator core's request, spec 016 FR41).
+pub type CollectFVarsM<'a> = StateLayer<'a, crate::lean::util::collect_f_vars::State, MetaM<'a>>;
+/// [`CollectFVarsM`]'s family.
+pub struct CollectFVarsFamily;
+impl lean_obj::closure::MonadFamily for CollectFVarsFamily {
+    type Handle<'a> = CollectFVarsM<'a>;
+}

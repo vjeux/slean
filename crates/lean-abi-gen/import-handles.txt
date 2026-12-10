@@ -141,4 +141,8 @@ Lean.Compiler.LCNF.JoinPointCommonArgs.ReduceActionM	JpReduceActionM	5	--c-c
 Lean.Compiler.LCNF.FloatLetIn.BaseFloatM	BaseFloatM	5	--c-c
 Lean.Compiler.LCNF.FloatLetIn.FloatM	FloatM	6	r--c-c
 Lean.Compiler.LCNF.ReduceJpArity.ReduceM	ReduceJpArityM	5	--c-c
+# Unnamed `StateRefT σ m` stacks, keyed `StateRefT <σ> <m>` (spec 016 FR41): Lean.Meta.collectMVars
+# and collectMVarsAtDecl, Lean.Expr.collectFVars (elaborator core's request).
+StateRefT Lean.CollectMVars.State Lean.Meta.MetaM	CollectMVarsM	5	c-c-c
+StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
 Lean.Meta.Grind.AC.ProofM	ACProofM	13	-r-r--r-r-c-c

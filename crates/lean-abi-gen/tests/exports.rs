@@ -110,6 +110,14 @@ fn transformers_and_abbreviations_get_handles() {
         ext.contains("pub fn add_token(m: &mut lean_types::monad::CoreM<'_>, tk0: lean_obj::LString, kind1: u8)"),
         "{ext}"
     );
+    // spec 016 FR41: the unnamed `StateRefT CollectMVars.State MetaM` is keyed
+    // `StateRefT Lean.CollectMVars.State Lean.Meta.MetaM`, a row of import-handles.txt, so its
+    // functions take the CollectMVarsM handle (5 slots) instead of a raw state cell.
+    let mvars = imports("Lean.Meta.CollectMVars", &mut st);
+    assert!(
+        mvars.contains("pub fn collect_m_vars(m: &mut lean_types::monad::CollectMVarsM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = \"l_Lean_Meta_collectMVars\"(e0, m..5);"),
+        "{mvars}"
+    );
 }
 
 /// spec 016 FR32: a `_redArg` whose full form no longer calls it (the simplifier inlined the

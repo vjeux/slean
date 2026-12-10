@@ -227,7 +227,7 @@ pub fn port_items(
         let sig = signature(tdb, st, ty, d.params().len())
             .ok_or_else(|| format!("{}: its type does not unfold to its IR parameters", p.lean))?;
         let arity = d.params().len() as u32;
-        let monad = sig.monad.map(|m| tdb.name(m));
+        let monad = sig.monad_name(tdb);
         let slots = sig
             .params
             .iter()

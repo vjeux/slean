@@ -778,6 +778,17 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let mut st = slean_term::Local::new(tdb.db.terms());
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
     if !monads.is_empty() {
+        // spec 016 FR41: an unnamed stack's key (`StateRefT <σ> <m>`) is found through its state
+        // type, which the types of its declarations mention.
+        let mentioned: BTreeSet<String> = monads
+            .iter()
+            .map(|m| {
+                m.strip_prefix("StateRefT ")
+                    .and_then(|r| r.split(' ').next())
+                    .unwrap_or(m)
+                    .to_string()
+            })
+            .collect();
         crates.retain(|d| {
             d.file_name().is_some_and(|n| only.iter().any(|c| c == n))
                 || std::fs::read_to_string(d.join("ports.txt"))
@@ -786,7 +797,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .is_some_and(|ports| {
                         ports.iter().any(|p| {
                             p.via.as_ref().is_some_and(|v| monads.contains(v))
-                                || type_mentions(&tdb, &p.lean, &monads)
+                                || type_mentions(&tdb, &p.lean, &mentioned)
                         })
                     })
         });
@@ -1487,7 +1498,7 @@ fn print_sig(
     println!(
         "{name}: {} IR parameters, monad {:?}",
         decl.params().len(),
-        sig.monad.map(|m| tdb.name(m))
+        sig.monad_name(&tdb)
     );
     for (p, ir) in sig.params.iter().zip(decl.params()) {
         println!(
