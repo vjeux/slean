@@ -1340,3 +1340,195 @@ pub fn forall_telescope_reducing<T>(
         |m2| k(m2, &xs, body),
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// Running the delaborator (Basic.lean: delabCore, delab at MetaM)
+
+/// The Core context `withOptions (fun _ => opts)` runs in (CoreM's `MonadWithOptions`):
+/// `withOptionsUnrestricted`'s fields, or the options unchanged (after `reportViolation`'s panic)
+/// inside a computation recording its dependencies. The kernel's diagnostics flag follows in the
+/// environment.
+fn core_ctx_with_options(
+    core: &mut lean_types::monad::CoreM<'_>,
+    opts: Options,
+) -> lean_types::lean::core_m::Context {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_core::rt::core_m::CoreOps;
+    let ctx = core.ctx();
+    let options = if ctx.is_recording_deps() {
+        lean_calls::lean::core_m::report_violation(ctx.to_cold().options().clone())
+    } else {
+        opts
+    };
+    let flags = slean_core::rt::imports::option_flags_of_options(&options);
+    let diag = flags & slean_core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    if slean_core::rt::imports::kernel_is_diagnostics_enabled(&core.env()) != diag {
+        core.modify_env(|env| slean_core::rt::imports::kernel_enable_diag(env, diag));
+    }
+    let (rec_name, rec_default) = slean_core::rt::imports::max_rec_depth_option();
+    let max_rec_depth = slean_core::rt::options::get_nat(&options, &rec_name, rec_default);
+    let ctx = core.ctx();
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_options(options)
+        .with_max_rec_depth(Nat::small(max_rec_depth));
+    slean_core::rt::core_m::copy_of(ctx)
+        .with_to_cold(cold)
+        .with_option_flags(flags)
+}
+
+/// `delabCore e optionsPerPos delab`: runs `delab` on `e` (after the `pp.proofs`,
+/// `pp.instantiateMVars`, `pp.beta` and `pp.analyze` preparations), with the info map it builds.
+pub fn delab_core<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    options_per_pos: TreeMap<Nat, Options>,
+    d: impl FnOnce(&mut DelabM<'_>) -> R<T>,
+) -> R<(T, Obj)> {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    use lean_types::lean::pretty_printer::delaborator::basic::{Context, State, StateApi};
+    use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
+    use lean_types::lean::sub_expr::SubExpr;
+    use slean_meta::basic::MetaOps;
+    let e = lean_calls::lean::meta::transform::erase_pattern_ref_annotations(m.inner_mut(), e)?;
+    let cls = name(&["PrettyPrinter", "delab", "input"]);
+    let e2 = e.clone();
+    slean_core::rt::trace::trace(m, &cls, move || {
+        slean_core::rt::message::of_format(Format::text(lean_calls::lean::expr::dbg_to_string(&e2)))
+    })?;
+    let mut opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let proofs = name(&["pp", "proofs"]);
+    // `pp.proofs.get? opts == none`: unset, or not a `Bool`
+    let proofs_set = matches!(
+        lean_calls::lean::data::options::find_q(&opts, &proofs)
+            .get()
+            .map(|v| v.view()),
+        Some(lean_types::lean::data::kv_map::DataValueView::OfBool { .. })
+    );
+    if !proofs_set && !matches!(e.view(), ExprView::Const { .. }) {
+        let is_proof = lean_obj::except::try_catch(
+            m,
+            |m| lean_calls::lean::meta::infer_type::is_proof(m, e.clone()).map(Some),
+            |_, _| Ok(None),
+        )?;
+        if is_proof == Some(true) {
+            opts = lean_calls::lean::data::options::insert(opts, proofs, DataValue::of_bool(true));
+        }
+    }
+    let core2 = core_ctx_with_options(m.inner_mut(), opts.clone());
+    m.with_inner(
+        |core| core.reborrow_with_ctx(&core2),
+        |m| {
+            let mut e = e;
+            if crate::delab_options::get_pp_instantiate_mvars(&opts) {
+                e = m.instantiate_mvars(e);
+            }
+            if crate::delab_options::get_pp_beta(&opts) {
+                e = lean_calls::lean::meta::transform::beta_reduce(m.inner_mut(), e)?;
+            }
+            let options_per_pos = if !crate::delab_options::get_pp_all(&opts)
+                && lean_calls::lean::pretty_printer::delaborator::top_down_analyze::get_pp_analyze(
+                    &opts,
+                )
+                && options_per_pos.is_empty()
+            {
+                lean_calls::lean::pretty_printer::delaborator::top_down_analyze::top_down_analyze(
+                    m,
+                    e.clone(),
+                )?
+            } else {
+                options_per_pos
+            };
+            let cold = {
+                use lean_types::lean::core_m::ColdApi as _;
+                let c = m.inner().ctx().to_cold();
+                (c.curr_namespace().clone(), c.open_decls().clone())
+            };
+            let ctx = Context::mk(
+                options_per_pos,
+                cold.0,
+                cold.1,
+                lean_calls::lean::data::options::get_in_pattern(&opts),
+                SubExpr::mk(e, Nat::small(1)),
+                Nat::small(0),
+                lean_calls::lean::local_context::num_indices(m.lctx().clone()),
+            );
+            let init = State::mk(
+                Nat::small(0),
+                TreeMap::<Nat, Obj>::empty().into_obj(),
+                HoleIterator::mk(Nat::small(2), Nat::small(4)),
+            );
+            // `MonadRef.withRef .missing`: quotations start with blank source information
+            let core3 =
+                slean_core::rt::core_m::copy_of(m.inner().ctx()).with_ref(Syntax::missing());
+            m.with_inner(
+                |core| core.reborrow_with_ctx(&core3),
+                |m| {
+                    lean_obj::except::catch_internal_id(
+                        m,
+                        delab_failure_idx(),
+                        |m| {
+                            use lean_obj::monad::MonadHandle;
+                            let (r, st) =
+                                lean_obj::monad::Layer::run(&ctx, init, m.reborrow(), |dm| {
+                                    d(&mut dm.reborrow())
+                                });
+                            Ok((r?, st.infos().clone()))
+                        },
+                        |m, _| {
+                            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                                &LString::new("Lean.PrettyPrinter.Delaborator.Basic"),
+                                &LString::new("Lean.PrettyPrinter.delabCore"),
+                                Nat::small(534),
+                                Nat::small(19),
+                                &LString::new("unreachable code has been reached"),
+                            );
+                            let _ = m;
+                            Err(lean_types::lean::exception::Exception::error(
+                                Syntax::missing(),
+                                slean_core::rt::message::of_format(Format::text(msg)),
+                            ))
+                        },
+                    )
+                },
+            )
+        },
+    )
+}
+
+/// `delab e optionsPerPos` at `MetaM`: `delabCore` with the main delaborator.
+pub fn delab_meta(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    options_per_pos: TreeMap<Nat, Options>,
+) -> R<TSyntax> {
+    Ok(delab_core(m, e, options_per_pos, delab)?.0)
+}
+
+/// Port entries of the delaborator's entry points.
+pub mod entries7 {
+    use super::*;
+
+    /// `delabCore` (`delab` a compiled `DelabM α` closure).
+    pub fn delab_core(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: Expr,
+        options_per_pos: TreeMap<Nat, Options>,
+        d: Obj,
+    ) -> R<lean_types::Prod<Obj, Obj>> {
+        use lean_types::ProdApi;
+        let (r, infos) = super::delab_core(m, e, options_per_pos, move |dm| run_closure(dm, &d))?;
+        Ok(lean_types::Prod::new(r, infos))
+    }
+    /// `delab` (at `MetaM`).
+    pub fn delab(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: Expr,
+        options_per_pos: TreeMap<Nat, Options>,
+    ) -> R<TSyntax> {
+        super::delab_meta(m, e, options_per_pos)
+    }
+}

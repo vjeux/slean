@@ -9,3 +9,4 @@ Lean.PrettyPrinter.formatCategory = formatter::entries6::format_category
 Lean.PrettyPrinter.formatTerm = formatter::entries6::format_term
 Lean.PrettyPrinter.formatTactic = formatter::entries6::format_tactic
 Lean.PrettyPrinter.formatCommand = formatter::entries6::format_command
+Lean.PrettyPrinter.delabCore = delab_basic::entries7::delab_core
