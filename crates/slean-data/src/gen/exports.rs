@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b3ef9dfa10cb777f
+//! ports.txt fingerprint: 0a33f50e03bbb83a
 
 lean_obj::export! {
     module lean = "Lean";
@@ -4271,8 +4271,6 @@ lean_obj::export! {
         l_Lean_instInhabitedOption___redArg(O) -> O; // Lean.instInhabitedOption._redArg def (TObject) : Object
         l_Lean_instInhabitedOption_default(O, O) -> O; // Lean.instInhabitedOption.default def (Erased, TObject) : Object
         l_Lean_instInhabitedOption_default___redArg(O) -> O; // Lean.instInhabitedOption.default._redArg def (TObject) : Object
-        l_Lean_instMonadOptionsOfMonadLift(O, O, O, O) -> O; // Lean.instMonadOptionsOfMonadLift def (Erased, Erased, TObject, Object) : Object
-        l_Lean_instMonadOptionsOfMonadLift___redArg(O, O) -> O; // Lean.instMonadOptionsOfMonadLift._redArg def (TObject, Object) : Object
         l_Lean_instMonadWithOptionsOfMonadFunctor(O, O, O, O) -> O; // Lean.instMonadWithOptionsOfMonadFunctor def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instMonadWithOptionsOfMonadFunctor___redArg(O, O) -> O; // Lean.instMonadWithOptionsOfMonadFunctor._redArg def (TObject, TObject) : TObject
         l_Lean_registerOption___boxed(O, O, O) -> O; // Lean.registerOption (boxed)
@@ -4380,6 +4378,10 @@ lean_obj::export! {
     }
     port "Lean.Options.mergeBy" = crate::data::options::merge_by {
         fn l_Lean_Options_mergeBy(x0: lean_obj::Obj, x1: lean_types::lean::data::options::Options, x2: lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options;
+    }
+    port "Lean.instMonadOptionsOfMonadLift" = crate::data::options::inst_monad_options_of_monad_lift {
+        fn l_Lean_instMonadOptionsOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>) -> lean_types::lean::data::options::MonadOptions<lean_obj::Obj>;
+        red_arg l_Lean_instMonadOptionsOfMonadLift___redArg(x2, x3);
     }
 }
 
@@ -8498,10 +8500,8 @@ lean_obj::export! {
         l_Lean_MVarId_assign___redArg(O, O, O) -> O; // Lean.MVarId.assign._redArg def (Object, TObject, Object) : TObject
         l_Lean_MVarId_isAssignable(O, O, O, O) -> O; // Lean.MVarId.isAssignable def (Erased, Object, Object, TObject) : TObject
         l_Lean_MVarId_isAssignable___redArg(O, O, O) -> O; // Lean.MVarId.isAssignable._redArg def (Object, Object, TObject) : TObject
-        l_Lean_MVarId_isAssigned(O, O, O, O) -> O; // Lean.MVarId.isAssigned def (Erased, Object, Object, TObject) : TObject
         l_Lean_MVarId_isAssignedOrDelayedAssigned(O, O, O, O) -> O; // Lean.MVarId.isAssignedOrDelayedAssigned def (Erased, Object, Object, TObject) : TObject
         l_Lean_MVarId_isAssignedOrDelayedAssigned___redArg(O, O, O) -> O; // Lean.MVarId.isAssignedOrDelayedAssigned._redArg def (Object, Object, TObject) : TObject
-        l_Lean_MVarId_isAssigned___redArg(O, O, O) -> O; // Lean.MVarId.isAssigned._redArg def (Object, Object, TObject) : TObject
         l_Lean_MVarId_isDelayedAssigned(O, O, O, O) -> O; // Lean.MVarId.isDelayedAssigned def (Erased, Object, Object, TObject) : TObject
         l_Lean_MVarId_isDelayedAssigned___redArg(O, O, O) -> O; // Lean.MVarId.isDelayedAssigned._redArg def (Object, Object, TObject) : TObject
         l_Lean_MVarId_isInstanceTyped(O, O, O, O) -> O; // Lean.MVarId.isInstanceTyped def (Erased, Object, Object, TObject) : TObject
@@ -8582,26 +8582,15 @@ lean_obj::export! {
         l_Lean_assignDelayedMVar___redArg(O, O, O, O) -> O; // Lean.assignDelayedMVar._redArg def (Object, TObject, Object, TObject) : TObject
         l_Lean_assignLevelMVar(O, O, O, O) -> O; // Lean.assignLevelMVar def (Erased, Object, TObject, TObject) : TObject
         l_Lean_assignLevelMVar___redArg(O, O, O) -> O; // Lean.assignLevelMVar._redArg def (Object, TObject, TObject) : TObject
-        l_Lean_dependsOn(O, O, O, O, O) -> O; // Lean.dependsOn def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_dependsOnPred(O, O, O, O, O, O) -> O; // Lean.dependsOnPred def (Erased, Object, Object, Object, Object, Object) : TObject
-        l_Lean_dependsOnPred___redArg(O, O, O, O, O) -> O; // Lean.dependsOnPred._redArg def (Object, Object, Object, Object, Object) : TObject
         l_Lean_dependsOn___redArg(O, O, O, O) -> O; // Lean.dependsOn._redArg def (Object, Object, Object, TObject) : TObject
-        l_Lean_exprDependsOn(O, O, O, O, O) -> O; // Lean.exprDependsOn def (Erased, Object, Object, Object, TObject) : TObject
-        l_Lean_exprDependsOn___redArg(O, O, O, O) -> O; // Lean.exprDependsOn._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_exprDependsOn_x27(O, O, O, O, O) -> O; // Lean.exprDependsOn' def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_exprDependsOn_x27___redArg(O, O, O, O) -> O; // Lean.exprDependsOn'._redArg def (Object, Object, Object, Object) : TObject
         l_Lean_findExprDependsOn(O, O, O, O, O, O) -> O; // Lean.findExprDependsOn def (Erased, Object, Object, Object, Object, Object) : TObject
         l_Lean_findExprDependsOn___redArg(O, O, O, O, O) -> O; // Lean.findExprDependsOn._redArg def (Object, Object, Object, Object, Object) : TObject
-        l_Lean_findLocalDeclDependsOn(O, O, O, O, O, O, u8) -> O; // Lean.findLocalDeclDependsOn def (Erased, Object, Object, Object, Object, Object, UInt8) : TObject
-        l_Lean_findLocalDeclDependsOn___boxed(O, O, O, O, O, O, O) -> O; // Lean.findLocalDeclDependsOn (boxed)
         l_Lean_findLocalDeclDependsOn___redArg(O, O, O, O, O, u8) -> O; // Lean.findLocalDeclDependsOn._redArg def (Object, Object, Object, Object, Object, UInt8) : TObject
         l_Lean_findLocalDeclDependsOn___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.findLocalDeclDependsOn._redArg (boxed)
-        l_Lean_getDelayedMVarAssignment_x3f(O, O, O, O) -> O; // Lean.getDelayedMVarAssignment? def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getDelayedMVarAssignment_x3f___redArg(O, O, O) -> O; // Lean.getDelayedMVarAssignment?._redArg def (Object, Object, TObject) : TObject
         l_Lean_getDelayedMVarRoot(O, O, O, O) -> O; // Lean.getDelayedMVarRoot def (Erased, Object, Object, TObject) : TObject
         l_Lean_getDelayedMVarRoot___redArg(O, O, O) -> O; // Lean.getDelayedMVarRoot._redArg def (Object, Object, TObject) : TObject
-        l_Lean_getExprMVarAssignment_x3f(O, O, O, O) -> O; // Lean.getExprMVarAssignment? def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getExprMVarAssignment_x3f___redArg(O, O, O) -> O; // Lean.getExprMVarAssignment?._redArg def (Object, Object, TObject) : TObject
         l_Lean_getLevelMVarAssignment_x3f(O, O, O, O) -> O; // Lean.getLevelMVarAssignment? def (Erased, Object, Object, TObject) : TObject
         l_Lean_getLevelMVarAssignment_x3f___redArg(O, O, O) -> O; // Lean.getLevelMVarAssignment?._redArg def (Object, Object, TObject) : TObject
         l_Lean_hasAssignedLevelMVar(O, O, O, O) -> O; // Lean.hasAssignedLevelMVar def (Erased, Object, Object, TObject) : TObject
@@ -8633,14 +8622,10 @@ lean_obj::export! {
         l_Lean_isLevelMVarAssignable___redArg(O, O, O) -> O; // Lean.isLevelMVarAssignable._redArg def (Object, Object, TObject) : TObject
         l_Lean_isLevelMVarAssigned(O, O, O, O) -> O; // Lean.isLevelMVarAssigned def (Erased, Object, Object, TObject) : TObject
         l_Lean_isLevelMVarAssigned___redArg(O, O, O) -> O; // Lean.isLevelMVarAssigned._redArg def (Object, Object, TObject) : TObject
-        l_Lean_localDeclDependsOn(O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOn def (Erased, Object, Object, Object, TObject, UInt8) : TObject
         l_Lean_localDeclDependsOnPred(O, O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOnPred def (Erased, Object, Object, Object, Object, Object, UInt8) : TObject
         l_Lean_localDeclDependsOnPred___boxed(O, O, O, O, O, O, O) -> O; // Lean.localDeclDependsOnPred (boxed)
         l_Lean_localDeclDependsOnPred___redArg(O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOnPred._redArg def (Object, Object, Object, Object, Object, UInt8) : TObject
         l_Lean_localDeclDependsOnPred___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.localDeclDependsOnPred._redArg (boxed)
-        l_Lean_localDeclDependsOn___boxed(O, O, O, O, O, O) -> O; // Lean.localDeclDependsOn (boxed)
-        l_Lean_localDeclDependsOn___redArg(O, O, O, O, u8) -> O; // Lean.localDeclDependsOn._redArg def (Object, Object, Object, TObject, UInt8) : TObject
-        l_Lean_localDeclDependsOn___redArg___boxed(O, O, O, O, O) -> O; // Lean.localDeclDependsOn._redArg (boxed)
         l_Lean_localDeclDependsOn_x27(O, O, O, O, O, u8) -> O; // Lean.localDeclDependsOn' def (Erased, Object, Object, Object, Object, UInt8) : TObject
         l_Lean_localDeclDependsOn_x27___boxed(O, O, O, O, O, O) -> O; // Lean.localDeclDependsOn' (boxed)
         l_Lean_localDeclDependsOn_x27___redArg(O, O, O, O, u8) -> O; // Lean.localDeclDependsOn'._redArg def (Object, Object, Object, Object, UInt8) : TObject
@@ -8782,6 +8767,38 @@ lean_obj::export! {
     port "Lean.MetavarContext.MkBinding.preserveOrder" = crate::vocab::mk_binding::mk_binding_preserve_order {
         fn l_Lean_MetavarContext_MkBinding_preserveOrder(x0: &lean_types::lean::metavar_context::MkBindingContext, x1: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::Boxed<bool>>;
         boxed l_Lean_MetavarContext_MkBinding_preserveOrder___boxed;
+    }
+    port "Lean.exprDependsOn" = crate::vocab::metavar_context::expr_depends_on {
+        fn l_Lean_exprDependsOn(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::FVarId) -> lean_obj::Obj;
+        red_arg l_Lean_exprDependsOn___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.dependsOn" = crate::vocab::metavar_context::depends_on {
+        fn l_Lean_dependsOn(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::FVarId) -> lean_obj::Obj;
+    }
+    port "Lean.dependsOnPred" = crate::vocab::metavar_context::depends_on_pred {
+        fn l_Lean_dependsOnPred(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_dependsOnPred___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.findLocalDeclDependsOn" = crate::vocab::metavar_context::find_local_decl_depends_on {
+        fn l_Lean_findLocalDeclDependsOn(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::local_context::LocalDecl, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: bool) -> lean_obj::Obj;
+        boxed l_Lean_findLocalDeclDependsOn___boxed;
+    }
+    port "Lean.localDeclDependsOn" = crate::vocab::metavar_context::local_decl_depends_on {
+        fn l_Lean_localDeclDependsOn(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::local_context::LocalDecl, x4: lean_types::lean::expr::FVarId, x5: bool) -> lean_obj::Obj;
+        boxed l_Lean_localDeclDependsOn___boxed;
+        red_arg l_Lean_localDeclDependsOn___redArg(x1, x2, x3, x4, x5) boxed l_Lean_localDeclDependsOn___redArg___boxed;
+    }
+    port "Lean.getExprMVarAssignment?" = crate::vocab::metavar_context::get_expr_mvar_assignment_q {
+        fn l_Lean_getExprMVarAssignment_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::MVarId) -> lean_obj::Obj;
+        red_arg l_Lean_getExprMVarAssignment_x3f___redArg(x1, x2, x3);
+    }
+    port "Lean.getDelayedMVarAssignment?" = crate::vocab::metavar_context::get_delayed_mvar_assignment_q {
+        fn l_Lean_getDelayedMVarAssignment_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::MVarId) -> lean_obj::Obj;
+        red_arg l_Lean_getDelayedMVarAssignment_x3f___redArg(x1, x2, x3);
+    }
+    port "Lean.MVarId.isAssigned" = crate::vocab::metavar_context::mvar_id_is_assigned {
+        fn l_Lean_MVarId_isAssigned(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::MVarId) -> lean_obj::Obj;
+        red_arg l_Lean_MVarId_isAssigned___redArg(x1, x2, x3);
     }
     port "Lean.instReprMetavarKind.repr" = crate::derived::lean_inst_repr_metavar_kind_repr {
         fn l_Lean_instReprMetavarKind_repr(x0: u8 as lean_types::lean::metavar_context::MetavarKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;

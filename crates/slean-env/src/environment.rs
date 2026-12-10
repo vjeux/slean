@@ -1771,12 +1771,10 @@ pub fn register_persistent_env_extension_unsafe(
     _inst: &Inhabited<Obj>,
     descr: lean_types::lean::environment::PersistentEnvExtensionDescr<Obj, Obj, Obj>,
 ) -> Result<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>, ExtIoError> {
-    use lean_obj::closure::{decode_est_out, est_out};
     use lean_types::OptionApi;
     use lean_types::lean::environment::{
         PersistentEnvExtension, PersistentEnvExtensionApi, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCoreApi, PersistentEnvExtensionState,
-        PersistentEnvExtensionStateApi,
+        PersistentEnvExtensionDescrCoreApi,
     };
     let core = descr.to_persistent_env_extension_descr_core().clone();
     let p_exts_ref = lean_obj::monad::LeanRef::new(
@@ -1800,38 +1798,17 @@ pub fn register_persistent_env_extension_unsafe(
     //   { s with state := replay oldState.state newState.state newConsts s.state }`
     let replay_q = match core.replay_q().get() {
         None => lean_types::Option::none(),
-        Some(replay) => {
-            let replay = replay.clone();
-            let f = Closure::from_fn(4, move |args| {
-                let st = |o: &Obj| {
-                    PersistentEnvExtensionState::<Obj, Obj>::cast_ref(o)
-                        .state()
-                        .clone()
-                };
-                let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(args[3].clone());
-                let new_state = Closure::cast_ref(&replay).apply4(
-                    st(&args[0]),
-                    st(&args[1]),
-                    args[2].clone(),
-                    s.state().clone(),
-                );
-                s.with_state(new_state).into_obj()
-            });
-            lean_types::Option::some(f.into_obj())
-        }
+        Some(replay) => lean_types::Option::some(rpeu_replay_lam_pap(replay.clone()).into_obj()),
     };
-    // `do let initial ← descr.mkInitial; pure { importedEntries := #[], state := initial }`
-    let mk = core.mk_initial().clone();
-    let mk_initial = Closure::from_fn(1, move |_world| {
-        match decode_est_out(Closure::cast_ref(&mk).apply1(Obj::boxed(0))) {
-            Ok(initial) => est_out(Ok(PersistentEnvExtensionState::<Obj, Obj>::mk(
-                LArray::new(),
-                initial,
-            )
-            .into_obj())),
-            Err(e) => est_out(Err(e)),
-        }
-    });
+    // `do let initial ← descr.mkInitial; pure { importedEntries := #[], state := initial }`:
+    // `bind descr.mkInitial _lam_0`, as compiled.
+    let mk_initial = eio_bind_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        core.mk_initial().clone(),
+        rpeu_mk_initial_lam_pap().into_obj(),
+    );
     let ext = register_env_extension(
         mk_initial.into_obj(),
         replay_q,
@@ -1904,4 +1881,51 @@ pub fn promise_checked_result_commit_checked(
 pub fn kernel_is_diagnostics_enabled(env: &LeanEnvironment) -> bool {
     use lean_types::lean::environment::{DiagnosticsApi, KernelEnvironmentApi};
     env.base().private().diagnostics().enabled()
+}
+
+/// The `#[]` of a fresh persistent extension state's imported entries (one shared object, as
+/// Lean's closed term is).
+static NO_IMPORTED_ENTRIES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+
+/// `registerPersistentEnvExtensionUnsafe`'s initial-state continuation (`_lam_0`, an `EIO`
+/// continuation returning its `EST.Out` cell): `fun initial => pure { importedEntries := #[],
+/// state := initial }`.
+pub fn rpeu_mk_initial_lam(initial: Obj) -> Obj {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    let s = PersistentEnvExtensionState::<Obj, Obj>::mk(
+        LArray::from_obj(NO_IMPORTED_ENTRIES.get().clone()),
+        initial,
+    );
+    lean_obj::closure::est_out(Ok(s.into_obj()))
+}
+
+/// `registerPersistentEnvExtensionUnsafe`'s replay wrapper (`_lam_2`, given the descriptor's
+/// `replay`): `fun oldState newState newConsts s => { s with state := replay oldState.state
+/// newState.state newConsts s.state }`.
+pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
+    };
+    type St = PersistentEnvExtensionState<Obj, Obj>;
+    let s = St::from_obj(s);
+    let new_state = Closure::cast_ref(&replay).apply4(
+        St::cast_ref(&old).state().clone(),
+        St::cast_ref(&new).state().clone(),
+        consts,
+        s.state().clone(),
+    );
+    s.with_state(new_state).into_obj()
+}
+
+lean_obj::import! {
+    /// `bind x f` in `EIO` (`instMonadEIO`'s bind, `_aux_13`), as the compiled code builds it.
+    pap fn eio_bind_pap(a: Obj, b: Obj, c: Obj, x: Obj, f: Obj) -> Closure =
+        "l_instMonadEIO___aux__13___boxed" / 6;
+    pap fn rpeu_mk_initial_lam_pap() -> Closure =
+        "l_Lean_registerPersistentEnvExtensionUnsafe___redArg___lam__0___boxed" / 2;
+    pap fn rpeu_replay_lam_pap(replay: Obj) -> Closure =
+        "l_Lean_registerPersistentEnvExtensionUnsafe___redArg___lam__2" / 5;
 }

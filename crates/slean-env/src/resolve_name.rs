@@ -394,3 +394,19 @@ pub fn register_reserved_name_predicate(
     r.set(ps.push(p).into_obj());
     Ok(Obj::boxed(0))
 }
+
+/// `addAlias env a e`: `aliasExtension.addEntry env (a, e)` (its async mode, no declaration, no
+/// write log).
+pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
+    use lean_types::lean::environment::{WriteLog, WriteLogApi};
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ALIAS_EXTENSION.get());
+    let mode = ext.to_env_extension().async_mode().clone();
+    crate::environment::add_entry(
+        ext.clone(),
+        env,
+        lean_types::Prod::new(a, e).into_obj(),
+        &mode,
+        Name::anonymous(),
+        WriteLog::missing(),
+    )
+}
