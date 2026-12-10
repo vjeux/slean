@@ -18,6 +18,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_LeanExport_Basic_0__LeanExport_exportMetadata "_private.LeanExport.Basic.0.LeanExport.exportMetadata"] meta [];
     port "_private.LeanExport.Basic.0.Lean.BinderInfo.toJson" = crate::basic::binder_info_to_json {
         fn l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson(x0: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::data::json::basic::Json;
         boxed l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson___boxed;

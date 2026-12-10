@@ -4343,6 +4343,7 @@ lean_obj::export! {
     aliases [l_Lean_Meta_Sym_instInhabitedConfig, l_Lean_Meta_Sym_instInhabitedConfig_default, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo, l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default, l_Lean_Meta_Sym_instInhabitedProofInstInfo, l_Lean_Meta_Sym_instInhabitedProofInstInfo_default];
     globals [l_Lean_Meta_Sym_sym_debug, l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_3481378630____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_sym_debug, init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_2410647589____hygCtx___hyg_2_, constant l_Lean_Meta_Sym_instInhabitedSymExtensionState "Lean.Meta.Sym.instInhabitedSymExtensionState", init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_1317853661____hygCtx___hyg_2_ -> l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef] meta [];
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_unfoldReducibleStep___boxed;

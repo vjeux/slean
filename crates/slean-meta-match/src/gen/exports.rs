@@ -282,6 +282,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_initFn_00___x40_Lean_Meta_IndPredBelow_3441964792____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.IndPredBelow.mkBelow" = crate::ind_pred_below::exports::mk_below {
         fn l_Lean_Meta_IndPredBelow_mkBelow(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_IndPredBelow_mkBelow___boxed;
