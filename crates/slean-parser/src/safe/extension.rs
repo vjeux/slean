@@ -1573,3 +1573,134 @@ pub mod builtin_entries {
         super::run_parser_attribute_hooks(m, cat_name, decl_name, builtin)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Entries, kinds and the context-adapting parsers (Extension.lean: Entry.toOLeanEntry,
+// getCategory, isValidSyntaxNodeKind, commandParser, withOpen, withOpenDecl, withSetOption,
+// withSetOptionValue, parserOfStack)
+
+mod wrap_imports {
+    lean_obj::import! {
+        pub pap fn with_open_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withOpenFn" / 3;
+        pub pap fn with_open_decl_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withOpenDeclFn" / 3;
+        pub pap fn with_set_option_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withSetOptionFn" / 3;
+        pub pap fn with_set_option_value_fn_pap(p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_withSetOptionValueFn" / 3;
+        /// `fun c => { c with prec }`, as compiled.
+        pub pap fn parser_of_stack_lam_0_pap(prec: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_parserOfStack___lam__0" / 2;
+        pub pap fn parser_of_stack_fn_pap(offset: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_parserOfStackFn___boxed" / 3;
+        /// `Internal.isStage0 ()`.
+        pub fn is_stage0(u: lean_obj::Obj) -> bool = "lean_internal_is_stage0";
+    }
+}
+
+/// `Entry.toOLeanEntry e`.
+pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::OLeanEntry {
+    use lean_types::lean::parser::extension::{OLeanEntry, OLeanEntryApi};
+    match e.view() {
+        EntryView::Token { val } => OLeanEntry::token(val.clone()),
+        EntryView::Kind { val } => OLeanEntry::kind(val.clone()),
+        EntryView::Category {
+            cat_name,
+            decl_name,
+            behavior,
+        } => OLeanEntry::category(cat_name.clone(), decl_name.clone(), behavior),
+        EntryView::Parser {
+            cat_name,
+            decl_name,
+            prio,
+            ..
+        } => OLeanEntry::parser(cat_name.clone(), decl_name.clone(), prio.clone()),
+        EntryView::_Phantom(never, _) => match never {},
+    }
+}
+
+/// `isValidSyntaxNodeKind env k`: a registered kind, or (in stage 0) any constant.
+pub fn is_valid_syntax_node_kind(env: &LeanEnvironment, k: &Name) -> bool {
+    ext_state(env).kinds().contains(k)
+        || (wrap_imports::is_stage0(Obj::boxed(0))
+            && lean_calls::lean::environment::contains(env.clone(), k.clone(), true))
+}
+
+/// `commandParser rbp`: `categoryParser `command rbp`.
+pub fn command_parser(rbp: Nat) -> Parser {
+    lean_calls::lean::parser::basic::category_parser(b::name(&["command"]), rbp)
+}
+
+fn wrap_fn(p: Parser, f: impl FnOnce(Obj) -> lean_obj::closure::Closure) -> Parser {
+    use lean_types::lean::parser::types::ParserApi as _;
+    let info = p.info().clone();
+    let pf = p.r#fn().clone();
+    Parser::mk(info, f(pf).into_obj())
+}
+
+/// `withOpen p`.
+pub fn with_open(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_open_fn_pap)
+}
+
+/// `withOpenDecl p`.
+pub fn with_open_decl(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_open_decl_fn_pap)
+}
+
+/// `withSetOption p`.
+pub fn with_set_option(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_set_option_fn_pap)
+}
+
+/// `withSetOptionValue p`.
+pub fn with_set_option_value(p: Parser) -> Parser {
+    wrap_fn(p, wrap_imports::with_set_option_value_fn_pap)
+}
+
+/// `parserOfStack offset prec`: `parserOfStackFn offset` under the precedence `prec`.
+pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
+    let adapt = wrap_imports::parser_of_stack_lam_0_pap(prec.into_obj());
+    let f = wrap_imports::parser_of_stack_fn_pap(offset.into_obj());
+    b::parser_of(super::imports::adapt_cacheable_context_fn_pap(
+        adapt.into_obj(),
+        f.into_obj(),
+    ))
+}
+
+/// Port entries of the entries, kinds and context-adapting parsers.
+pub mod wrap_entries {
+    use super::*;
+
+    /// `ParserExtension.Entry.toOLeanEntry`.
+    pub fn entry_to_olean_entry(e: Entry) -> lean_types::lean::parser::extension::OLeanEntry {
+        super::entry_to_olean_entry(&e)
+    }
+    /// `getCategory`.
+    pub fn get_category(categories: &ParserCategories, cat_name: Name) -> LOption<ParserCategory> {
+        super::get_parser_category(categories, &cat_name)
+    }
+    /// `isValidSyntaxNodeKind`.
+    pub fn is_valid_syntax_node_kind(env: LeanEnvironment, k: Name) -> bool {
+        super::is_valid_syntax_node_kind(&env, &k)
+    }
+    /// `commandParser`.
+    pub fn command_parser(rbp: Nat) -> Parser {
+        super::command_parser(rbp)
+    }
+    /// `withOpen`.
+    pub fn with_open(p: Parser) -> Parser {
+        super::with_open(p)
+    }
+    /// `withOpenDecl`.
+    pub fn with_open_decl(p: Parser) -> Parser {
+        super::with_open_decl(p)
+    }
+    /// `withSetOption`.
+    pub fn with_set_option(p: Parser) -> Parser {
+        super::with_set_option(p)
+    }
+    /// `withSetOptionValue`.
+    pub fn with_set_option_value(p: Parser) -> Parser {
+        super::with_set_option_value(p)
+    }
+    /// `parserOfStack`.
+    pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
+        super::parser_of_stack(offset, prec)
+    }
+}
