@@ -225,13 +225,9 @@ pub fn elab_calc_steps(
             Some(prev_rhs) => {
                 let ty =
                     lean_calls::lean::meta::basic::infer_type(m.inner_mut(), prev_rhs.clone())?;
-                lean_calls::lean::elab::calc::annotate_first_hole_with_type(
-                    m,
-                    step.term().clone(),
-                    ty,
-                )?
-                .raw()
-                .clone()
+                annotate_first_hole_with_type(m, step.term().clone(), ty)?
+                    .raw()
+                    .clone()
             }
             None => term_stx.clone(),
         };
@@ -528,6 +524,20 @@ pub fn annotate_first_hole_with_type(
     let mut annotate = true;
     let r = annotate_first_hole_go(m, &ty, Syntax::from_obj(t.into_obj()), &mut annotate)?;
     Ok(lean_types::init::prelude::TSyntax::from_obj(r.into_obj()))
+}
+
+/// `annotateFirstHoleWithType.go t` (`StateT Bool TermElabM` entry): `t` and the final state.
+pub fn annotate_first_hole_with_type_go(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    t: Syntax,
+    annotate: bool,
+) -> Result<lean_types::Prod<Syntax, lean_types::Boxed<bool>>> {
+    use lean_types::BoxedApi as _;
+    use lean_types::ProdApi as _;
+    let mut annotate = annotate;
+    let r = annotate_first_hole_go(m, &ty, t, &mut annotate)?;
+    Ok(lean_types::Prod::new(r, lean_types::Boxed::new(annotate)))
 }
 
 /// `annotateFirstHoleWithType.go`: the state is whether the next hole is still to be annotated.

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ad27fd253fa1a70e
+//! ports.txt fingerprint: 8f9f0dea1745c07c
 
 lean_obj::export! {
     module lean_elab_tactic_do_attr = "Lean.Elab.Tactic.Do.Attr";
@@ -408,8 +408,8 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_instOrdUses_ord(u8, u8) -> u8; // Lean.Elab.Tactic.Do.instOrdUses.ord def (UInt8, UInt8) : UInt8
         l_Lean_Elab_Tactic_Do_instOrdUses_ord___boxed(O, O) -> O; // Lean.Elab.Tactic.Do.instOrdUses.ord (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_Do_instAddFVarUses, l_Lean_Elab_Tactic_Do_instAddUses, l_Lean_Elab_Tactic_Do_instBEqUses, l_Lean_Elab_Tactic_Do_instOrdUses];
-    globals [l_Lean_Elab_Tactic_Do_BVarUses_single___auto__1];
+    aliases [l_Lean_Elab_Tactic_Do_instBEqUses, l_Lean_Elab_Tactic_Do_instOrdUses];
+    globals [];
     scalar_globals [l_Lean_Elab_Tactic_Do_instInhabitedUses: u8, l_Lean_Elab_Tactic_Do_instInhabitedUses_default: u8];
     port "Lean.Elab.Tactic.Do.Uses.add" = crate::do_::let_elim::exports::uses_add {
         fn l_Lean_Elab_Tactic_Do_Uses_add(x0: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses, x1: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses) -> u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses;
@@ -442,6 +442,9 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_elimLets(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Tactic_Do_elimLets___boxed;
     }
+    global l_Lean_Elab_Tactic_Do_instAddUses = crate::do_::let_elim::inst_add_uses;
+    global l_Lean_Elab_Tactic_Do_instAddFVarUses = crate::do_::let_elim::inst_add_fvar_uses;
+    global l_Lean_Elab_Tactic_Do_BVarUses_single___auto__1 = crate::do_::let_elim::bvar_uses_single_auto_1;
     port "Lean.Elab.Tactic.Do.FVarUses.add" = crate::do_::let_elim::exports::fvar_uses_add {
         fn l_Lean_Elab_Tactic_Do_FVarUses_add(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>, x1: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>) -> lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>>;
         boxed l_Lean_Elab_Tactic_Do_FVarUses_add___boxed;
@@ -1294,10 +1297,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_Fuel_limited_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.Fuel.limited.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Elab_Tactic_Do_Fuel_unlimited_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Do.Fuel.unlimited.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Do_Fuel_unlimited_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Do.Fuel.unlimited.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Elab_Tactic_Do_elabConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.elabConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_elabConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.elabConfig (boxed)
-        l_Lean_Elab_Tactic_Do_elabConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.Do.elabConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Do_elabConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.elabConfig._redArg (boxed)
         l_Lean_Elab_Tactic_Do_ifOutOfFuel(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_Do_ifOutOfFuel___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel (boxed)
         l_Lean_Elab_Tactic_Do_ifOutOfFuel___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.ifOutOfFuel._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1361,6 +1360,19 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_knownJP_x3f(x0: &lean_types::lean::expr::FVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> via lean_types::monad::DoVCGenM<'_>;
         boxed l_Lean_Elab_Tactic_Do_knownJP_x3f___boxed;
         red_arg l_Lean_Elab_Tactic_Do_knownJP_x3f___redArg(x0 borrowed, x1 borrowed, void) boxed l_Lean_Elab_Tactic_Do_knownJP_x3f___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.elabConfig.evalConfigItem._lam_0" = crate::do_::vc_gen::basic::eval_config_item_lam_0 {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.Do.elabConfig._redArg._lam_0" = crate::do_::vc_gen::basic::elab_config_lam_0 {
+        fn l_Lean_Elab_Tactic_Do_elabConfig___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Tactic_Do_elabConfig___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.Tactic.Do.elabConfig" = crate::do_::vc_gen::basic::exports::elab_config {
+        fn l_Lean_Elab_Tactic_Do_elabConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean_std::tactic::r#do::syntax::Config, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean_std::tactic::r#do::syntax::Config via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Do_elabConfig___boxed;
+        red_arg l_Lean_Elab_Tactic_Do_elabConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Do_elabConfig___redArg___boxed;
     }
 }
 
@@ -1561,7 +1573,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_VCGen_instInhabitedFrameDB, l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry, l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry_default, l_Lean_Elab_Tactic_VCGen_instInhabitedScope, l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default];
+    globals [l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry, l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry_default, l_Lean_Elab_Tactic_VCGen_instInhabitedScope, l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default];
     scalar_globals [];
     port "Lean.Elab.Tactic.VCGen.Scope.insertSpec" = crate::vc_gen::context::exports::scope_insert_spec {
         fn l_Lean_Elab_Tactic_VCGen_Scope_insertSpec(x0: lean_types::lean::elab::tactic::vc_gen::context::Scope, x1: lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem) -> lean_types::lean::elab::tactic::vc_gen::context::Scope;
@@ -1591,6 +1603,7 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_VCGen_Scope_knownJP_x3f(x0: &lean_types::lean::elab::tactic::vc_gen::context::Scope, x1: &lean_types::lean::expr::FVarId) -> lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo>;
         boxed l_Lean_Elab_Tactic_VCGen_Scope_knownJP_x3f___boxed;
     }
+    global l_Lean_Elab_Tactic_VCGen_instInhabitedFrameDB = crate::vc_gen::context::inst_inhabited_frame_db;
 }
 
 lean_obj::export! {
@@ -2470,18 +2483,6 @@ lean_obj::export! {
     global l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof = crate::do_::attr::do_inst_hashable_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof = crate::do_::attr::inst_hashable_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem = crate::do_::attr::inst_beq_spec_theorem;
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_do_letelim_pending;
-    global l_Lean_Elab_Tactic_Do_instAddUses = crate::do_::let_elim::inst_add_uses;
-    global l_Lean_Elab_Tactic_Do_instAddFVarUses = crate::do_::let_elim::inst_add_fvar_uses;
-    global l_Lean_Elab_Tactic_Do_BVarUses_single___auto__1 = crate::do_::let_elim::bvar_uses_single_auto_1;
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_vcgen_context_pending;
-    global l_Lean_Elab_Tactic_VCGen_instInhabitedFrameDB = crate::vc_gen::context::inst_inhabited_frame_db;
 }
 
 lean_obj::export! {

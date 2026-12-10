@@ -2022,3 +2022,530 @@ pub fn expand_suffices(
     })();
     m.finish(r)
 }
+
+type MacroResultOf<T> = lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    T,
+>;
+
+fn tsyntax(s: Syntax) -> lean_types::init::prelude::TSyntax {
+    lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
+}
+
+/// `expandCDot?.go stx` (MacroM entry; the binders threaded as `StateT` state).
+pub fn expand_cdot_q_go(
+    info_q: &LOption<Name>,
+    stx: Syntax,
+    binders: LArray<lean_types::init::prelude::TSyntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResultOf<lean_types::Prod<Syntax, LArray<lean_types::init::prelude::TSyntax>>> {
+    use lean_types::ProdApi as _;
+    let mut mm = crate::macro_m::MacroM::new(ctx, st);
+    let mut bs: Vec<Syntax> = binders
+        .iter()
+        .map(|b| Syntax::from_obj(b.clone().into_obj()))
+        .collect();
+    let r = expand_cdot_go(&mut mm, info_q, &stx, &mut bs)
+        .map(|s| lean_types::Prod::new(s, LArray::from_vec(bs.into_iter().map(tsyntax).collect())));
+    mm.finish(r)
+}
+
+/// `expandCDot?.mkVarFrom ref s` (MacroM entry).
+pub fn expand_cdot_q_mk_var_from(
+    r#ref: &Syntax,
+    s: LString,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResultOf<lean_types::init::prelude::TSyntax> {
+    let mm = crate::macro_m::MacroM::new(ctx, st);
+    let id = expand_cdot_mk_var_from(&mm, r#ref, s.as_str());
+    mm.finish(Ok(tsyntax(id)))
+}
+
+/// A quoted identifier for the global `n` written `raw`, preresolved as both the declaration and
+/// the namespace (as a quotation records a constant that is also a namespace, e.g. `Prod.mk`).
+fn quoted_global_ns(q: &crate::quot::Quot, raw: &str, n: Name) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+    let val = lean_calls::init::meta::defs::string_to_name(LString::new(raw));
+    q.ident_pre(
+        raw,
+        val,
+        vec![
+            Preresolved::decl(n.clone(), lean_types::List::nil()),
+            Preresolved::namespace(n),
+        ],
+    )
+}
+
+/// `TermElabM Expr`, the type `elabRunElab` evaluates its `do` block at.
+fn term_elab_m_expr_type() -> Expr {
+    let c = |p: &[&str]| lean_calls::lean::expr::mk_const(name_of(p), lean_types::List::nil());
+    lean_calls::lean::expr::mk_app(
+        c(&["Lean", "Elab", "Term", "TermElabM"]),
+        c(&["Lean", "Expr"]),
+    )
+}
+
+/// `Option Expr → TermElabM Expr` (the binder named `x`).
+fn option_expr_to_term_elab_m_expr_type() -> Expr {
+    let c = |p: &[&str]| lean_calls::lean::expr::mk_const(name_of(p), lean_types::List::nil());
+    let option_expr = lean_calls::lean::expr::mk_app(c(&["Option"]), c(&["Lean", "Expr"]));
+    lean_calls::lean::expr::mk_forall(
+        name_of(&["x"]),
+        lean_types::lean::expr::BinderInfo::Default as u8,
+        option_expr,
+        term_elab_m_expr_type(),
+    )
+}
+
+/// `elabRunElab`'s `unsafe evalTerm (Option Expr → TermElabM Expr) … e` (the term-level `unsafe`;
+/// `evalTerm`'s default `.safe` safety).
+pub fn elab_run_elab_unsafe_3(
+    m: &mut TermM<'_>,
+    e: lean_types::init::prelude::TSyntax,
+) -> TermResult<lean_obj::Obj> {
+    lean_calls::lean::elab::eval::eval_term(
+        m,
+        option_expr_to_term_elab_m_expr_type(),
+        Syntax::from_obj(e.into_obj()),
+        lean_types::lean::declaration::DefinitionSafety::Safe as u8,
+    )
+}
+
+/// `elabRunElab`'s `unsafe evalTerm (TermElabM Expr) … (do cmds)` (`.safe` safety, as above).
+pub fn elab_run_elab_unsafe_6(
+    m: &mut TermM<'_>,
+    e: lean_types::init::prelude::TSyntax,
+) -> TermResult<lean_obj::Obj> {
+    lean_calls::lean::elab::eval::eval_term(
+        m,
+        term_elab_m_expr_type(),
+        Syntax::from_obj(e.into_obj()),
+        lean_types::lean::declaration::DefinitionSafety::Safe as u8,
+    )
+}
+
+/// The single-term `doSeq` of `doSeqIndent [[doSeqItem [doExpr [e], []]]]`: `e`.
+fn single_do_expr(s: &Syntax) -> Option<Syntax> {
+    let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
+    let mn =
+        |s: &Syntax, n: u64| lean_calls::init::prelude::matches_null(s.clone(), &Nat::from_u64(n));
+    if !is_of_kind(s, &term("doSeqIndent")) {
+        return None;
+    }
+    let items = arg(s, 0);
+    if !mn(&items, 1) {
+        return None;
+    }
+    let item = arg(&items, 0);
+    if !is_of_kind(&item, &term("doSeqItem")) {
+        return None;
+    }
+    let dexpr = arg(&item, 0);
+    if !is_of_kind(&dexpr, &term("doExpr")) {
+        return None;
+    }
+    Some((dexpr, arg(&item, 1)))
+        .filter(|(_, semi)| mn(semi, 0))
+        .map(|(d, _)| arg(&d, 0))
+}
+
+/// `elabRunElab` (`@[builtin_term_elab byElab]`): `by_elab cmds` runs the `TermElabM Expr`
+/// program `do cmds`; a `doSeq` that is a single `fun args* => _` instead evaluates to an
+/// `Option Expr → TermElabM Expr` applied to the expected type.
+pub fn elab_run_elab(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    use lean_types::lean::core_m::ContextApi as _;
+    if !is_of_kind(&stx, &name_of(&["Lean", "byElab"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let cmds = arg(&stx, 1);
+    let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
+    // `if let `(doSeq| $e:term) := cmds then if e matches `(doSeq| fun $[$_args]* => $_) …`
+    // (as compiled: `e` itself is matched against the `doSeq` pattern).
+    if let Some(e) = single_do_expr(&cmds) {
+        let is_fun = single_do_expr(&e).is_some_and(|f| {
+            is_of_kind(&f, &term("fun")) && {
+                let b = arg(&f, 1);
+                is_of_kind(&b, &term("basicFun"))
+                    && lean_calls::init::prelude::matches_null(arg(&b, 1), &Nat::small(0))
+            }
+        });
+        if is_fun {
+            let tac = elab_run_elab_unsafe_3(
+                m,
+                lean_types::init::prelude::TSyntax::from_obj(e.into_obj()),
+            )?;
+            return lean_obj::closure::Closure::cast_ref(&tac)
+                .call(m, vec![expected_type_q.into_obj()])
+                .map(Expr::from_obj)
+                .map_err(Exception::from_obj);
+        }
+    }
+    // `(do $cmds)`.
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let info = lean_calls::init::prelude::from_ref(&r#ref, false);
+    let do_stx = lean_calls::init::prelude::node2(
+        info.clone(),
+        term("do"),
+        Syntax::atom(info, LString::new("do")),
+        cmds,
+    );
+    let tac = elab_run_elab_unsafe_6(
+        m,
+        lean_types::init::prelude::TSyntax::from_obj(do_stx.into_obj()),
+    )?;
+    lean_obj::closure::Closure::cast_ref(&tac)
+        .call(m, Vec::new())
+        .map(Expr::from_obj)
+        .map_err(Exception::from_obj)
+}
+
+/// `elabCDotFunctionAlias?.expandCDotArg? stx`: the cdot function of `(e)` (with the
+/// parenthesis' hygiene information) or of `stx` itself.
+fn expand_cdot_arg_q_m(
+    mm: &mut crate::macro_m::MacroM,
+    stx: Syntax,
+) -> crate::macro_m::MResult<Option<Syntax>> {
+    let (e, info) = match hygienic_lparen_info(&stx) {
+        Some(info) if is_of_kind(&stx, &name_of(&["Lean", "Parser", "Term", "paren"])) => {
+            (arg(&stx, 1), LOption::some(info))
+        }
+        _ => (stx, LOption::none()),
+    };
+    let r: LOption<lean_types::init::prelude::TSyntax> =
+        mm.call(|ctx, st| expand_cdot_q(tsyntax(e), &info, ctx, st))?;
+    Ok(r.get().map(|s| Syntax::from_obj(s.clone().into_obj())))
+}
+
+/// `elabCDotFunctionAlias?.expandCDotArg? stx` (MacroM entry).
+pub fn elab_cdot_function_alias_q_expand_cdot_arg_q(
+    stx: lean_types::init::prelude::TSyntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> MacroResultOf<LOption<lean_types::init::prelude::TSyntax>> {
+    let mut mm = crate::macro_m::MacroM::new(ctx, st);
+    let r = expand_cdot_arg_q_m(&mut mm, Syntax::from_obj(stx.into_obj()))
+        .map(|o| LOption::from_option(o.map(tsyntax)));
+    mm.finish(r)
+}
+
+/// The default `p` of `expandMacros` at `elabCDotFunctionAlias?`: every kind but `byTactic`.
+pub fn elab_cdot_function_alias_q_lam_0(k: &lean_obj::Obj) -> u8 {
+    let k = Name::from_obj(k.clone());
+    !name_beq(&k, &name_of(&["Lean", "Parser", "Term", "byTactic"])) as u8
+}
+
+mod cdot_imports {
+    lean_obj::import! {
+        /// `liftMacroM x` at `TermElabM`, as compiled `elabCDotFunctionAlias?` specializes it.
+        pub fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_elabCDotFunctionAlias_x3f_spec__0___redArg"(x, m..6);
+        /// `expandCDotArg? stx`, as a `MacroM` closure.
+        pub pap fn expand_cdot_arg_q_pap(stx: lean_types::init::prelude::TSyntax) -> lean_obj::closure::Closure =
+            "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCDotFunctionAlias_x3f_expandCDotArg_x3f___boxed" / 3;
+        /// `expandMacros stx p`, as a `MacroM` closure.
+        pub pap fn expand_macros_pap(stx: lean_types::init::prelude::Syntax, p: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_expandMacros" / 4;
+        /// `fun k => k != ``byTactic`, `expandMacros`' default predicate as this module compiles it.
+        pub pap fn lam_0_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Term_elabCDotFunctionAlias_x3f___lam__0___boxed" / 1;
+    }
+}
+
+/// `elabCDotFunctionAlias? stx`: the constant a cdot function such as `(· + ·)` or `(f · ·)`
+/// abbreviates (its binders, as a permutation, exactly the arguments), `none` otherwise or when
+/// the head does not resolve.
+pub fn elab_cdot_function_alias_q(
+    m: &mut TermM<'_>,
+    stx: lean_types::init::prelude::TSyntax,
+) -> TermResult<LOption<Expr>> {
+    let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
+    let r = cdot_imports::lift_macro_m(m, cdot_imports::expand_cdot_arg_q_pap(stx).into_obj())?;
+    let Some(stx) = LOption::<Syntax>::from_obj(r).get().cloned() else {
+        return Ok(LOption::none());
+    };
+    let p = cdot_imports::lam_0_pap();
+    let stx = Syntax::from_obj(cdot_imports::lift_macro_m(
+        m,
+        cdot_imports::expand_macros_pap(stx, p.into_obj()).into_obj(),
+    )?);
+    // `fun $binders* => body`.
+    if !is_of_kind(&stx, &term("fun")) {
+        return Ok(LOption::none());
+    }
+    let b = arg(&stx, 1);
+    if !is_of_kind(&b, &term("basicFun"))
+        || !lean_calls::init::prelude::matches_null(arg(&b, 1), &Nat::small(0))
+    {
+        return Ok(LOption::none());
+    }
+    let binders: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&b, 0))
+        .iter()
+        .cloned()
+        .collect();
+    let body = arg(&b, 3);
+    let eqv = |xs: &[Syntax], ys: &[Syntax]| {
+        xs.len() == ys.len()
+            && xs
+                .iter()
+                .zip(ys)
+                .all(|(x, y)| lean_calls::init::meta::defs::struct_eq(x, y))
+    };
+    let f = if is_of_kind(&body, &term("app")) {
+        // `$f $args*`: the binders a permutation of the arguments.
+        let args: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&body, 1))
+            .iter()
+            .cloned()
+            .collect();
+        if !is_perm(&binders, &args) {
+            return Ok(LOption::none());
+        }
+        arg(&body, 0)
+    } else if [
+        "binop",
+        "binop_lazy",
+        "leftact",
+        "rightact",
+        "binrel",
+        "binrel_no_prop",
+    ]
+    .iter()
+    .any(|k| is_of_kind(&body, &term(k)))
+    {
+        let (a, b2) = (arg(&body, 2), arg(&body, 3));
+        if !(eqv(&binders, &[a.clone(), b2.clone()]) || eqv(&binders, &[b2, a])) {
+            return Ok(LOption::none());
+        }
+        arg(&body, 1)
+    } else if is_of_kind(&body, &term("unop")) {
+        if !eqv(&binders, &[arg(&body, 2)]) {
+            return Ok(LOption::none());
+        }
+        arg(&body, 1)
+    } else {
+        return Ok(LOption::none());
+    };
+    // `try Term.resolveId? f catch _ => return none`.
+    match crate::term::term_elab_m::resolve_id_q(m, f, LString::new("term"), false) {
+        Ok(r) => Ok(r),
+        Err(ex)
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+        {
+            Err(ex)
+        }
+        Err(_) => Ok(LOption::none()),
+    }
+}
+
+/// `List.isPerm` on syntax (`BEq Syntax` is `structEq`): `ys` a reordering of `xs`.
+fn is_perm(xs: &[Syntax], ys: &[Syntax]) -> bool {
+    // `isPerm (a :: l₁) l₂ = l₂.contains a && l₁.isPerm (l₂.erase a)`, `isPerm [] l₂ = l₂.isEmpty`.
+    let mut rest: Vec<Syntax> = ys.to_vec();
+    for x in xs {
+        match rest
+            .iter()
+            .position(|y| lean_calls::init::meta::defs::struct_eq(y, x))
+        {
+            Some(i) => {
+                rest.remove(i);
+            }
+            None => return false,
+        }
+    }
+    rest.is_empty()
+}
+
+/// A quoted global `Lean.Parser.<raw>` written `raw` in an `open Lean.Parser` quotation:
+/// preresolved as the declaration and the namespace.
+fn parser_global(q: &crate::quot::Quot, raw: &str) -> Syntax {
+    quoted_global_ns(q, raw, name_of(&["Lean", "Parser", raw]))
+}
+
+/// The namespaces open at `elabParserMacroAux`'s quotations.
+const PARSER_MACRO_OPEN_NAMESPACES: &[&[&str]] = &[
+    &["Lean", "Elab", "Term"],
+    &["Lean", "Parser"],
+    &["Lean", "Meta"],
+];
+
+/// `elabParserMacroAux prec e withAnonymousAntiquot` (private in Lean): `leading_parser`'s
+/// expansion `withAntiquot (mkAntiquot "s" kind b) (leadingNode kind prec e)` with the current
+/// declaration's name as the kind (`s` its last component), wrapped in `withCache kind` when the
+/// local context has only auxiliary declarations (an unparameterized parser).
+pub fn elab_parser_macro_aux(
+    m: &mut TermM<'_>,
+    prec: lean_types::init::prelude::TSyntax,
+    e: lean_types::init::prelude::TSyntax,
+    with_anonymous_antiquot: bool,
+) -> TermResult<Syntax> {
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::local_context::LocalContextApi as _;
+    let Some(decl_name) = crate::term::term_elab_m::get_decl_name_q(m)?.get().cloned() else {
+        return throw(
+            m,
+            text("invalid `leading_parser` macro, it must be used in definitions"),
+        );
+    };
+    let view = lean_calls::init::prelude::extract_macro_scopes(decl_name.clone());
+    let s = match lean_types::init::prelude::MacroScopesViewApi::name(&view).view() {
+        NameView::Str { str, .. } => str.clone(),
+        _ => {
+            return throw(
+                m,
+                text("invalid `leading_parser` macro, unexpected declaration name"),
+            );
+        }
+    };
+    let kind = crate::quot::quote_name(&decl_name);
+    let core_ctx = m.inner().inner().ctx().clone();
+    let cold = core_ctx.to_cold().clone();
+    let q = crate::quot::Quot::new(
+        core_ctx.r#ref(),
+        cold.quot_context().clone(),
+        cold.curr_macro_scope().clone(),
+    );
+    let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
+    let app = |f: Syntax, args: Vec<Syntax>| q.node(term("app"), vec![f, q.null(args)]);
+    let bool_ident = |b: bool| {
+        let n = if b {
+            name_of(&["Bool", "true"])
+        } else {
+            name_of(&["Bool", "false"])
+        };
+        Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident(n).into_obj())
+    };
+    // ``(withAntiquot (mkAntiquot $(quote s) $kind $(quote withAnonymousAntiquot)) (leadingNode $kind $prec $e))
+    let str_lit = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(
+            s,
+            <lean_types::init::prelude::SourceInfo as lean_types::init::prelude::SourceInfoApi>::none(),
+        )
+        .into_obj(),
+    );
+    let mk_antiquot = app(
+        parser_global(&q, "mkAntiquot"),
+        vec![str_lit, kind.clone(), bool_ident(with_anonymous_antiquot)],
+    );
+    let leading_node = app(
+        parser_global(&q, "leadingNode"),
+        vec![
+            kind.clone(),
+            Syntax::from_obj(prec.into_obj()),
+            Syntax::from_obj(e.into_obj()),
+        ],
+    );
+    let p = app(
+        parser_global(&q, "withAntiquot"),
+        vec![
+            q.paren(PARSER_MACRO_OPEN_NAMESPACES, mk_antiquot),
+            q.paren(PARSER_MACRO_OPEN_NAMESPACES, leading_node),
+        ],
+    );
+    // Cache only unparameterized parsers: `(← getLCtx).all (·.isAuxDecl)`.
+    let lctx = {
+        use lean_types::lean::meta::basic::ContextApi as _;
+        m.inner().ctx().lctx().clone()
+    };
+    let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+    let all_aux =
+        decls.iter().all(
+            |d| match LOption::<lean_types::lean::local_context::LocalDecl>::from_obj(
+                d.clone().into_obj(),
+            )
+            .get()
+            {
+                Some(d) => lean_calls::lean::local_context::is_aux_decl(d),
+                None => true,
+            },
+        );
+    if all_aux {
+        let q2 = crate::quot::Quot::new(
+            core_ctx.r#ref(),
+            cold.quot_context().clone(),
+            cold.curr_macro_scope().clone(),
+        );
+        return Ok(q2.node(
+            term("app"),
+            vec![parser_global(&q2, "withCache"), q2.null(vec![kind, p])],
+        ));
+    }
+    Ok(p)
+}
+
+/// `elabLeadingParserMacro`'s expander: `leading_parser:prec (withAnonymousAntiquot := b) e` to
+/// `elabParserMacroAux` (`prec` defaulting to `maxPrec`, `b` to `true`).
+pub fn elab_leading_parser_macro_lam_0(m: &mut TermM<'_>, stx: Syntax) -> TermResult<Syntax> {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
+    let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
+    let unsupported = || Err(crate::exception::unsupported_syntax_exception());
+    if !is_of_kind(&stx, &term("leading_parser")) {
+        return unsupported();
+    }
+    let prec_q = {
+        let a = arg(&stx, 1);
+        if lean_calls::init::meta::defs::is_none(&a) {
+            None
+        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::small(2)) {
+            Some(arg(&a, 1))
+        } else {
+            return unsupported();
+        }
+    };
+    let anon_q = {
+        let a = arg(&stx, 2);
+        if lean_calls::init::meta::defs::is_none(&a) {
+            None
+        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::small(1)) {
+            let w = arg(&a, 0);
+            if !is_of_kind(&w, &term("withAnonymousAntiquot")) {
+                return unsupported();
+            }
+            Some(arg(&w, 3))
+        } else {
+            return unsupported();
+        }
+    };
+    let e = arg(&stx, 3);
+    let prec = prec_q.unwrap_or_else(|| {
+        Syntax::from_obj(
+            lean_calls::init::meta::defs::mk_num_lit(LString::new("1024"), SourceInfo::none())
+                .into_obj(),
+        )
+    });
+    let with_anon = anon_q.is_none_or(|a| is_of_kind(&a, &term("trueVal")));
+    elab_parser_macro_aux(m, tsyntax(prec), tsyntax(e), with_anon)
+}
+
+/// `elabLeadingParserMacro._lam_0 stx` (the expander as compiled, untyped).
+pub fn elab_leading_parser_macro_lam_0_entry(
+    m: &mut TermM<'_>,
+    stx: lean_obj::Obj,
+) -> TermResult<lean_obj::Obj> {
+    elab_leading_parser_macro_lam_0(m, Syntax::from_obj(stx)).map(Value::into_obj)
+}
+
+/// `elabLeadingParserMacro` (`@[builtin_term_elab leading_parser]`).
+pub fn elab_leading_parser_macro(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    let exp = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        |m, args| {
+            let stx = Syntax::from_obj(args[0].clone());
+            elab_leading_parser_macro_lam_0(m, stx)
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+        },
+    );
+    crate::term::term_elab_m::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
+}

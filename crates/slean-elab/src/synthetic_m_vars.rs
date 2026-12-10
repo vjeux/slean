@@ -3,7 +3,7 @@
 //! mutual block, stays compiled for now).
 
 use lean_calls::lean::elab::synthetic_m_vars::{
-    run_tactic, synthesize_synthetic_m_vars, term_synthesize_using_default,
+    synthesize_synthetic_m_vars, term_synthesize_using_default,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -1022,13 +1022,7 @@ pub fn synthesize_synthetic_mvar(
                                 return Ok(false);
                             }
                         }
-                        lean_calls::lean::elab::synthetic_m_vars::run_tactic(
-                            m,
-                            mvar_id.clone(),
-                            tactic_code.clone(),
-                            kind.clone(),
-                            true,
-                        )?;
+                        run_tactic(m, mvar_id.clone(), tactic_code.clone(), kind.clone(), true)?;
                         Ok(true)
                     })()
                     .map(|b| lean_obj::Obj::boxed(b as usize))
@@ -1485,4 +1479,358 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         pending.reverse();
         lean_calls::lean::elab::synthetic_m_vars::synthesize_pending(m, List::from_vec(pending))
     })
+}
+
+/// `TacticMVarKind.maybeWithoutRecovery kind x`: `x` without error recovery (`errToSorry` and the
+/// tactic framework's `recover` off) for auto-param tactic blocks, else `x` itself.
+fn maybe_without_recovery_r<R>(
+    t: &mut lean_types::monad::TacticM<'_>,
+    kind: &lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+    x: impl FnOnce(&mut lean_types::monad::TacticM<'_>) -> R,
+) -> R {
+    use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
+    use lean_types::lean::elab::term::term_elab_m::{
+        ContextApi as TermContextApi, TacticMVarKindView,
+    };
+    match kind.view() {
+        TacticMVarKindView::AutoParam { .. } | TacticMVarKindView::FieldAutoParam { .. } => {
+            // `withoutErrToSorry <| Tactic.withoutRecover <| x`.
+            let term_ctx = t.inner().ctx().clone().with_err_to_sorry(false);
+            t.with_inner(
+                |term| term.rebind(&term_ctx),
+                |t| {
+                    let tctx = t.ctx().clone().with_recover(false);
+                    t.with_ctx(&tctx, x)
+                },
+            )
+        }
+        _ => x(t),
+    }
+}
+
+/// `TacticMVarKind.maybeWithoutRecovery kind x` (`x` a `TacticM` action).
+pub fn maybe_without_recovery(
+    t: &mut lean_types::monad::TacticM<'_>,
+    kind: &lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+    x: Obj,
+) -> TermResult<Obj> {
+    maybe_without_recovery_r(t, kind, |t| {
+        Closure::cast_ref(&x)
+            .call(t, Vec::new())
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// A `TacticM` closure over a Rust action (transient: passed to a compiled callee that runs it
+/// synchronously).
+fn tactic_closure(
+    f: impl Fn(&mut lean_types::monad::TacticM<'_>) -> TermResult<Obj> + 'static,
+) -> Obj {
+    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _args| {
+        f(t).map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+/// A `TermElabM` closure over a Rust action (transient, as `tactic_closure`).
+fn term_closure(f: impl Fn(&mut TermM<'_>) -> TermResult<Obj> + 'static) -> Obj {
+    Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _args| {
+        f(m).map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+/// `runTactic mvarId tacticCode kind report`: the `by` block `tacticCode` run on `mvarId`, which
+/// is then assigned. Leaving an exporting context for a proposition, the tactics run on a fresh
+/// metavariable whose value is abstracted into an auxiliary theorem. With `report`, unsolved goals
+/// and exceptions are reported (the goals admitted under `errToSorry`); otherwise they are thrown.
+pub fn run_tactic(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    tactic_code: Syntax,
+    kind: lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+    report: bool,
+) -> TermResult<()> {
+    let k = term_closure(move |m| {
+        run_tactic_core(
+            m,
+            mvar_id.clone(),
+            tactic_code.clone(),
+            kind.clone(),
+            report,
+        )
+        .map(|()| Obj::boxed(0))
+    });
+    crate::term::term_elab_m::without_auto_bound_implicit(m, k)?;
+    Ok(())
+}
+
+/// `runTactic`'s body under `withoutAutoBoundImplicit`.
+fn run_tactic_core(
+    m: &mut TermM<'_>,
+    mvar_id: MVarId,
+    tactic_code: Syntax,
+    kind: lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+    report: bool,
+) -> TermResult<()> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::data::options::OptionApi as _;
+    use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    let was_exporting = m.inner().inner().with_state(|s| s.env().is_exporting());
+    // Exit the exporting context when entering a proof.
+    let is_no_longer_exporting = was_exporting
+        && {
+            let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+            let decl = lean_calls::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
+            !crate::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
+        }
+        && {
+            let mv = mvar_id.clone();
+            crate::term::term_elab_m::with_mvar_context(m, &mvar_id, move |m| {
+                let ty = lean_calls::lean::meta::tactic::util::get_type(m.inner_mut(), mv.clone())?;
+                lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), ty)
+            })?
+        };
+    lean_calls::lean::elab::synthetic_m_vars::instantiate_mvar_decl_mvars_at_run_tactic(
+        m,
+        mvar_id.clone(),
+    )?;
+    // Leaving the exporting context, the tactics run on a fresh metavariable that is abstracted
+    // into an auxiliary theorem at the end, so that no reference to a private declaration leaks
+    // into the exporting context.
+    let mvar_id2 = if is_no_longer_exporting {
+        let decl = crate::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
+        let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+            m.inner_mut(),
+            decl.lctx().clone(),
+            decl.local_instances().clone(),
+            decl.r#type().clone(),
+            decl.kind() as u8,
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+            lean_obj::Nat::small(0),
+        )?;
+        lean_calls::lean::expr::mvar_id_bang(&e)
+    } else {
+        mvar_id.clone()
+    };
+    let body = term_closure(move |m| {
+        run_tactic_exporting(
+            m,
+            &mvar_id,
+            &mvar_id2,
+            &tactic_code,
+            &kind,
+            report,
+            was_exporting,
+            is_no_longer_exporting,
+        )
+        .map(|()| Obj::boxed(0))
+    });
+    lean_calls::lean::elab::synthetic_m_vars::with_exporting_at_run_tactic(
+        m,
+        body,
+        was_exporting && !is_no_longer_exporting,
+    )?;
+    Ok(())
+}
+
+/// `runTactic`'s `tryCatchRuntimeEx` block, in the exporting context it selected.
+#[allow(clippy::too_many_arguments)]
+fn run_tactic_exporting(
+    m: &mut TermM<'_>,
+    mvar_id: &MVarId,
+    mvar_id2: &MVarId,
+    tactic_code: &Syntax,
+    kind: &lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
+    report: bool,
+    was_exporting: bool,
+    is_no_longer_exporting: bool,
+) -> TermResult<()> {
+    // `tryCatchRuntimeEx`: runtime exceptions (deep recursion, heartbeats) are caught too.
+    let r = lean_obj::except::try_catch_runtime(
+        m,
+        |m| -> TermResult<()> {
+            let (code, kind2, mv2) = (tactic_code.clone(), kind.clone(), mvar_id2.clone());
+            let remaining_goals = with_info_hole_term(m, mvar_id, move |m| {
+                let (code, kind2) = (code.clone(), kind2.clone());
+                let x = tactic_closure(move |t| {
+                    let code = code.clone();
+                    maybe_without_recovery_r(t, &kind2, move |t| {
+                        let code2 = code.clone();
+                        let inner = tactic_closure(move |t| {
+                            // Also an info node on the `by` keyword itself: the token may be
+                            // canonical and thus shown in the info view (#1990).
+                            let code3 = code2.clone();
+                            let by_kw = tactic_closure(move |t| {
+                                let eval = Closure::from_monadic_fn::<
+                                    lean_types::monad::TacticFamily,
+                                >(1, |t, mut args| {
+                                    let stx = Syntax::from_obj(args.pop().expect("one argument"));
+                                    lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx)
+                                        .map_err(|e| e.into_obj())
+                                });
+                                lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                                    t,
+                                    lean_obj::Nat::small(1),
+                                    eval.into_obj(),
+                                    code3.clone(),
+                                )
+                            });
+                            lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                                t,
+                                lean_calls::init::prelude::get_arg(
+                                    &code2,
+                                    &lean_obj::Nat::small(0),
+                                ),
+                                by_kw,
+                            )
+                        });
+                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                            t,
+                            code.clone(),
+                            inner,
+                        )?;
+                        // Pending tactic metavariables may escape `evalTactic` (#4436): no
+                        // incrementality, so that they cannot be confused for top-level blocks.
+                        let synth = tactic_closure(|t| {
+                            synthesize_synthetic_mvars(t.inner_mut(), PostponeBehavior::No, false)?;
+                            Ok(Obj::boxed(0))
+                        });
+                        lean_calls::lean::elab::synthetic_m_vars::without_tactic_incrementality_at_run_tactic(t, true, synth)?;
+                        Ok(Obj::boxed(0))
+                    })
+                });
+                lean_calls::lean::elab::tactic::basic::run(m, mv2.clone(), x)
+            })?;
+            if remaining_goals.iter().next().is_some() {
+                if report {
+                    tactic_mvar_kind_log_error(m, tactic_code, kind.clone())?;
+                    lean_calls::lean::elab::tactic::basic::report_unsolved_goals(
+                        m.inner_mut(),
+                        remaining_goals,
+                    )?;
+                } else {
+                    let msg = lean_types::lean::message::MessageData::compose(
+                        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                            "unsolved goals\n",
+                        )),
+                        lean_calls::lean::elab::tactic::basic::goals_to_message_data(
+                            remaining_goals,
+                        ),
+                    );
+                    lean_calls::lean::elab::synthetic_m_vars::throw_error_at_report_stuck_synthetic_mvar(m, msg)?;
+                    unreachable!("throwError returns no value");
+                }
+            }
+            if is_no_longer_exporting {
+                let mut e = lean_calls::lean::elab::synthetic_m_vars::instantiate_expr_mvars_at_explain_stuck_typeclass_problem(
+                    m,
+                    lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
+                )?;
+                if !lean_calls::lean::expr::is_f_var(&e) {
+                    let (mv, e2) = (mvar_id.clone(), e.clone());
+                    e = crate::term::term_elab_m::with_mvar_context(m, mvar_id2, move |m| {
+                        let (mv, e3) = (mv.clone(), e2.clone());
+                        let abs = term_closure(move |m| {
+                            // Like `abstractProof`, but with the expected rather than the given
+                            // type, which might not make sense outside the module (#11672).
+                            let ty = lean_calls::lean::meta::tactic::util::get_type(
+                                m.inner_mut(),
+                                mv.clone(),
+                            )?;
+                            let cache = !lean_calls::lean::util::sorry::expr_has_sorry(&e3);
+                            lean_calls::lean::meta::closure::mk_aux_theorem(
+                                m.inner_mut(),
+                                ty,
+                                e3.clone(),
+                                true,
+                                lean_types::Option::none(),
+                                cache,
+                            )
+                            .map(Value::into_obj)
+                        });
+                        lean_calls::lean::elab::synthetic_m_vars::with_exporting_at_run_tactic(
+                            m,
+                            abs,
+                            was_exporting,
+                        )
+                        .map(Expr::from_obj)
+                    })?;
+                }
+                lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(
+                    m,
+                    mvar_id.clone(),
+                    e,
+                )?;
+            }
+            Ok(())
+        },
+        |m, ex| -> TermResult<()> {
+            if report {
+                tactic_mvar_kind_log_error(m, tactic_code, kind.clone())?;
+            }
+            if report && m.ctx().err_to_sorry() {
+                let mvars = lean_calls::lean::meta::collect_m_vars::get_m_vars(
+                    m.inner_mut(),
+                    lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
+                )?;
+                for mv in mvars.iter() {
+                    lean_calls::lean::meta::tactic::util::admit(m.inner_mut(), mv.clone(), true)?;
+                }
+                lean_calls::lean::elab::synthetic_m_vars::log_exception_at_resume_postponed(m, ex)?;
+                Ok(())
+            } else {
+                Err(ex)
+            }
+        },
+    );
+    r
+}
+
+/// `withSynthesize`'s functor argument `fun x => withSynthesizeImp x postpone` (its `_lam_0`, as
+/// compiled; `β` erased).
+pub fn with_synthesize_lam_0(m: &mut TermM<'_>, postpone: u8, k: Obj) -> TermResult<Obj> {
+    let postpone = match postpone {
+        0 => PostponeBehavior::Yes,
+        1 => PostponeBehavior::No,
+        _ => PostponeBehavior::Partial,
+    };
+    with_synthesize_imp(m, k, postpone)
+}
+
+/// `withSynthesizeLight`'s functor argument `fun x => withSynthesizeLightImp x` (its `_lam_0`).
+pub fn with_synthesize_light_lam_0(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
+    with_synthesize_light_imp(m, k)
+}
+
+mod with_synthesize_imports {
+    lean_obj::import! {
+        /// `withSynthesize`'s functor argument with `postpone` fixed.
+        pub pap fn with_synthesize_lam_0_pap(postpone: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Term_withSynthesize___redArg___lam__0___boxed" / 10;
+        /// `withSynthesizeLight`'s functor argument.
+        pub pap fn with_synthesize_light_lam_0_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Term_withSynthesizeLight___redArg___lam__0___boxed" / 9;
+    }
+}
+
+/// `withSynthesize k postpone` (`[MonadFunctorT TermElabM m]`; the instance is its `monadMap`):
+/// `k` with `withSynthesizeImp · postpone` mapped over it.
+pub fn with_synthesize_entry(
+    inst: lean_types::init::prelude::MonadFunctorT<Obj, Obj>,
+    k: Obj,
+    postpone: PostponeBehavior,
+) -> Obj {
+    let f = with_synthesize_imports::with_synthesize_lam_0_pap(Obj::boxed(postpone as usize));
+    Closure::cast_ref(inst.as_obj()).apply3(Obj::boxed(0), f.into_obj(), k)
+}
+
+/// `withSynthesizeLight k` (`[MonadFunctorT TermElabM m]`): `k` with `withSynthesizeLightImp`
+/// mapped over it.
+pub fn with_synthesize_light_entry(
+    inst: lean_types::init::prelude::MonadFunctorT<Obj, Obj>,
+    k: Obj,
+) -> Obj {
+    let f = with_synthesize_imports::with_synthesize_light_lam_0_pap();
+    Closure::cast_ref(inst.as_obj()).apply3(Obj::boxed(0), f.into_obj(), k)
 }

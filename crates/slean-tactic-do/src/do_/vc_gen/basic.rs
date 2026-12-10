@@ -617,8 +617,181 @@ pub fn known_jp_q(
     .cloned()
 }
 
+// `declare_config_elab elabConfig VCGen.Config` (Lean/Elab/ConfigEval/Builtins.lean `mkElabConfigCmd`,
+// DeriveEvalConfigItem.lean `defEvalConfigItem`): the expansion's `evalConfigItem.set`, its error
+// handler and `elabConfig`.
+name! {
+    VCGEN_CONFIG = "Lean.Elab.Tactic.Do.VCGen.Config",
+    CFG_TRIVIAL = "Lean.Elab.Tactic.Do.VCGen.Config.trivial",
+    CFG_LEAVE = "Lean.Elab.Tactic.Do.VCGen.Config.leave",
+    CFG_ELIM_LETS = "Lean.Elab.Tactic.Do.VCGen.Config.elimLets",
+    CFG_JP = "Lean.Elab.Tactic.Do.VCGen.Config.jp",
+    CFG_STEP_LIMIT = "Lean.Elab.Tactic.Do.VCGen.Config.stepLimit",
+    CFG_ERROR_ON_MISSING_SPEC = "Lean.Elab.Tactic.Do.VCGen.Config.errorOnMissingSpec",
+    CFG_DEBUG = "Lean.Elab.Tactic.Do.VCGen.Config.debug",
+    CFG_INTERNALIZE = "Lean.Elab.Tactic.Do.VCGen.Config.internalize",
+}
+
+mod config_imports {
+    lean_obj::import! {
+        /// `evalTermOrExprWithElab (α := Option Nat)`, as `evalConfigItem` specializes it.
+        pub fn eval_option_nat(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax) -> Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_ConfigEval_evalTermOrExprWithElab___at___00__private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem_spec__0"(stx, m..6);
+        /// `evalExprWithElab (α := VCGen.Config)`, as `evalConfigItem` specializes it.
+        pub fn eval_config(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_ConfigEval_evalExprWithElab___at___00__private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem_spec__1"(stx, m..6);
+        /// `evalConfigItem` (`EvalConfigItem VCGen.Config`, its `set`).
+        pub pap fn eval_config_item_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem___lam__0___boxed" / 9;
+        /// `EvalConfigItem.defaultOnErr (cfgType? := mkConst ``VCGen.Config)`.
+        pub pap fn on_err_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Tactic_Do_elabConfig___redArg___lam__0___boxed" / 9;
+    }
+}
+
+/// `elabConfig.evalConfigItem.set config item`: the option `item` names set in `config` (each
+/// Boolean field through `evalBoolItem`, `stepLimit` through `evalTermOrExprWithElab`, `config`
+/// replacing the whole structure through `evalExprWithElab`), with the option's completion and
+/// field info; an unknown or over-long key is an invalid option.
+pub fn eval_config_item_set(
+    m: &mut lean_types::monad::TermM<'_>,
+    config: lean_types::lean_std::tactic::r#do::syntax::Config,
+    item: lean_types::lean::elab::config_eval::types::ConfigItem,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::elab::config_eval::types::ConfigItemApi;
+    use lean_types::lean_std::tactic::r#do::syntax::ConfigApi;
+    use slean_elab::config_eval::basic as ce;
+    let invalid = |m: &mut lean_types::monad::TermM<'_>,
+                   it: &lean_types::lean::elab::config_eval::types::ConfigItem| {
+        ce::throw_invalid_option::<lean_obj::Obj>(m, it, Some(VCGEN_CONFIG.get()))
+    };
+    ce::add_completion_info(m, &item, VCGEN_CONFIG.get())?;
+    if ce::is_anonymous(&item) {
+        return invalid(m, &item);
+    }
+    let root = ce::get_root_str(&item);
+    let rest = ce::shift(item.clone());
+    let bool_field = |name: &str| -> Option<(
+        &'static Name,
+        fn(
+            lean_types::lean_std::tactic::r#do::syntax::Config,
+            bool,
+        ) -> lean_types::lean_std::tactic::r#do::syntax::Config,
+    )> {
+        Some(match name {
+            "trivial" => (CFG_TRIVIAL.get(), |c, v| c.with_trivial(v)),
+            "leave" => (CFG_LEAVE.get(), |c, v| c.with_leave(v)),
+            "elimLets" => (CFG_ELIM_LETS.get(), |c, v| c.with_elim_lets(v)),
+            "jp" => (CFG_JP.get(), |c, v| c.with_jp(v)),
+            "errorOnMissingSpec" => (CFG_ERROR_ON_MISSING_SPEC.get(), |c, v| {
+                c.with_error_on_missing_spec(v)
+            }),
+            "debug" => (CFG_DEBUG.get(), |c, v| c.with_debug(v)),
+            "internalize" => (CFG_INTERNALIZE.get(), |c, v| c.with_internalize(v)),
+            _ => return None,
+        })
+    };
+    if let Some((proj_fn, set)) = bool_field(root.as_str()) {
+        ce::add_const_info(m, &item, proj_fn)?;
+        if !ce::is_anonymous(&rest) {
+            return invalid(m, &rest);
+        }
+        let v = slean_elab::config_eval::derive_eval_config_item::eval_bool_item(m, &item)?;
+        return Ok(lean_obj::Value::into_obj(set(config, v)));
+    }
+    match root.as_str() {
+        "stepLimit" => {
+            ce::add_const_info(m, &item, CFG_STEP_LIMIT.get())?;
+            if !ce::is_anonymous(&rest) {
+                return invalid(m, &rest);
+            }
+            ce::check_not_bool(m, &item)?;
+            let v = config_imports::eval_option_nat(m, item.value().clone())?;
+            Ok(lean_obj::Value::into_obj(config.with_step_limit(v)))
+        }
+        "config" => {
+            if !ce::is_anonymous(&rest) {
+                return invalid(m, &rest);
+            }
+            config_imports::eval_config(m, item.value().clone())
+        }
+        _ => invalid(m, &rest),
+    }
+}
+
+/// `elabConfig.evalConfigItem`'s `set` as compiled (its `_lam_0`, untyped).
+pub fn eval_config_item_lam_0(
+    m: &mut lean_types::monad::TermM<'_>,
+    config: lean_obj::Obj,
+    item: lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::util::init();
+    eval_config_item_set(
+        m,
+        lean_obj::Value::from_obj(config),
+        lean_obj::Value::from_obj(item),
+    )
+}
+
+/// `elabConfig`'s error handler `EvalConfigItem.defaultOnErr (cfgType? := mkConst ``VCGen.Config)`
+/// (its `_lam_0`, untyped).
+pub fn elab_config_lam_0(
+    m: &mut lean_types::monad::TermM<'_>,
+    cfg: lean_obj::Obj,
+    cfg_item: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::util::init();
+    let ty = lean_calls::lean::expr::mk_const(VCGEN_CONFIG.get().clone(), lean_types::List::nil());
+    slean_elab::config_eval::basic::default_on_err(
+        m,
+        cfg,
+        &<lean_types::init::prelude::Syntax as lean_obj::Value>::from_obj(cfg_item.clone()),
+        Some(&ty),
+    )
+}
+
+/// `elabConfig cfg init logExceptions`: `setConfig'` with `evalConfigItem`, the default error
+/// handler and exceptions logged when asked and the tactic framework recovers.
+pub fn elab_config(
+    t: &mut lean_types::monad::TacticM<'_>,
+    cfg: lean_types::init::prelude::Syntax,
+    init: lean_types::lean_std::tactic::r#do::syntax::Config,
+    log_exceptions: bool,
+) -> Result<
+    lean_types::lean_std::tactic::r#do::syntax::Config,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
+    let log = log_exceptions && t.ctx().recover();
+    let eval = config_imports::eval_config_item_pap();
+    let on_err = config_imports::on_err_pap();
+    let core = t.inner_mut().inner_mut().inner_mut();
+    slean_elab::config_eval::basic::set_config_prime(
+        core,
+        lean_obj::Value::into_obj(eval),
+        lean_obj::Value::into_obj(init),
+        cfg,
+        lean_obj::Value::into_obj(on_err),
+        log,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
+    pub fn elab_config(
+        t: &mut lean_types::monad::TacticM<'_>,
+        cfg: lean_types::init::prelude::Syntax,
+        init: lean_types::lean_std::tactic::r#do::syntax::Config,
+        log_exceptions: bool,
+    ) -> Result<
+        lean_types::lean_std::tactic::r#do::syntax::Config,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        super::elab_config(t, cfg, init, log_exceptions)
+    }
+
     use super::*;
 
     pub fn known_jp_q(
