@@ -973,3 +973,4 @@ Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pendin
 # pending (batch off until the landing gate): Lean.Meta.DiscrTree.instInhabited = discr_tree::basic::exports::inst_inhabited
 # pending (batch off until the landing gate): Lean.Meta.mkCongrSimpCore? = congr_theorems::exports::mk_congr_simp_core_q
 # pending (batch off until the landing gate): Lean.Meta.Canonicalizer.CanonM.run' = canonicalizer::exports::canon_m_run_prime
+# pending (batch off until the landing gate): Lean.Meta.PProdN.genMk = prod_n::exports::gen_mk

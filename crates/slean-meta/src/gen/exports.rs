@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c05cb640c946be22
+//! ports.txt fingerprint: 1664d2c008b6aa6a
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6208,6 +6208,15 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_pprodn_pending;
+    port "Lean.Meta.PProdN.genMk" = crate::prod_n::exports::gen_mk {
+        fn l_Lean_Meta_PProdN_genMk(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_PProdN_genMk___boxed;
+        red_arg l_Lean_Meta_PProdN_genMk___redArg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_PProdN_genMk___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

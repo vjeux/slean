@@ -258,6 +258,45 @@ pub fn gen_mk(
     Ok(acc)
 }
 
+/// `PProdN.genMk mk xs` for any `α` and a Lean `mk : α → α → MetaM α`: `assert! !xs.isEmpty`
+/// (Lean's message, then the default exception), then `xs.pop.foldrM mk xs.back!`.
+pub fn gen_mk_closure(
+    m: &mut MetaM<'_>,
+    mk: lean_obj::Obj,
+    xs: &LArray<lean_obj::Obj>,
+) -> R<lean_obj::Obj> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let n = xs.len();
+    if n == 0 {
+        let _: Nat = panic_at(
+            Nat::small(0),
+            "Lean.Meta.PProdN.genMk",
+            90,
+            2,
+            "assertion violation: !xs.isEmpty\n  ",
+        );
+        return Err(lc::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone());
+    }
+    let f = lean_obj::closure::Closure::from_obj(mk);
+    let mut acc = xs
+        .get(n - 1)
+        .cloned()
+        .unwrap_or_else(|| lean_obj::Obj::boxed(0));
+    for i in (0..n - 1).rev() {
+        let x = xs
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| lean_obj::Obj::boxed(0));
+        acc = f
+            .call(m, vec![x, acc])
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    }
+    Ok(acc)
+}
+
 /// `PProdN.pack lvl xs`.
 pub fn pack(m: &mut MetaM<'_>, lvl: &Level, xs: &[Expr]) -> R<Expr> {
     if xs.is_empty() {
@@ -485,6 +524,16 @@ pub fn reduce_projs(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `PProdN.genMk mk xs` (`[Inhabited α]` unused but by the assertion's default).
+    pub fn gen_mk(
+        m: &mut MetaM<'_>,
+        _inst: &lean_types::init::prelude::Inhabited<lean_obj::Obj>,
+        mk: lean_obj::Obj,
+        xs: LArray<lean_obj::Obj>,
+    ) -> R<lean_obj::Obj> {
+        super::gen_mk_closure(m, mk, &xs)
+    }
     use super::*;
     use lean_types::Prod;
 
