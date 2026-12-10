@@ -397,6 +397,60 @@ fn get_float_lit_q<F>(
     Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| of_nat(n)))
 }
 
+slean_core::static_name! {
+    N_RAT = "Rat";
+    N_HDIV_HDIV = "HDiv.hDiv";
+}
+
+/// `(n : Rat)`: Rat's `NatCast` instance (the instance object is the function).
+fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
+    let f = lean_obj::closure::Closure::from_obj(lean_obj::Value::into_obj(
+        lean_calls::init::data::rat::basic::INST_NAT_CAST
+            .get()
+            .clone(),
+    ));
+    lean_obj::Value::from_obj(f.apply1(n.into_obj()))
+}
+
+/// `getRatValue?.getRatValueNum? e`: an `OfNat` literal of `Rat`, or `Neg.neg` of one.
+fn get_rat_value_num_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
+    if let Some((n, _)) = get_of_nat_value_q(m, e, N_RAT.get())? {
+        return Ok(Some(nat_to_rat(n)));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    let Some((n, _)) = get_of_nat_value_q(m, &args[2], N_RAT.get())? else {
+        return Ok(None);
+    };
+    Ok(Some(lean_calls::init::data::rat::basic::neg(nat_to_rat(n))))
+}
+
+/// `getRatValue? e`: a `Rat` numeral, its negation, or a numeral divided by a natural literal
+/// (`match_expr` as a `do` element: matched after `instantiateMVarsIfMVarApp`).
+pub fn get_rat_value_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
+    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    if let Some(args) = let_expr(&ei, N_HDIV_HDIV.get(), 6) {
+        let Some(n) = get_rat_value_num_q(m, &args[4])? else {
+            return Ok(None);
+        };
+        let Some((d, _)) = get_of_nat_value_q(m, &args[5], N_RAT.get())? else {
+            return Ok(None);
+        };
+        return Ok(Some(lean_calls::init::data::rat::basic::div(
+            &n,
+            nat_to_rat(d),
+        )));
+    }
+    get_rat_value_num_q(m, e)
+}
+
 /// `getFloatValue? e`: a `Float` literal, or `Neg.neg` of one.
 pub fn get_float_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f64>> {
     let lit = |m: &mut MetaM<'_>, e: &Expr| {
@@ -523,6 +577,16 @@ pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `getRatValue? e`.
+    pub fn get_rat_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<lean_types::init::data::rat::basic::Rat>> {
+        Ok(lean_types::Option::from_option(super::get_rat_value_q(
+            m, &e,
+        )?))
+    }
 
     pub fn norm_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::norm_lit_value(m, &e)
