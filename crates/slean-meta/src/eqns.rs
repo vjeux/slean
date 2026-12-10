@@ -363,8 +363,149 @@ pub fn get_unfold_eqn_for_q(m: &mut MetaM<'_>, decl_name: &Name, non_rec: bool) 
     )
 }
 
+// ---------------------------------------------------------------------------------------------
+// The equation theorem registry (`eqnsExt`) and reserved names
+
+use lean_containers::PersistentHashMapExt as _;
+use lean_obj::closure::Closure;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::meta::eqns::EqnsExtState;
+use slean_core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
+
+fn eqns_ext_state(env: &Environment) -> EqnsExtState {
+    let ext = lc::meta::eqns::EQNS_EXT.get();
+    lc::environment::get_state_unsafe(
+        lc::meta::eqns::INST_INHABITED_EQNS_EXT_STATE.get(),
+        ext,
+        env.clone(),
+        ext.async_mode(),
+        Name::anonymous(),
+        false,
+    )
+}
+
+fn map_inv(st: &EqnsExtState) -> PersistentHashMap<Name, Name> {
+    Value::from_obj(st.map_inv().clone())
+}
+
+/// `isEqnThm? thmName`.
+pub fn is_eqn_thm_q(env: &Environment, thm_name: &Name) -> Option<Name> {
+    map_inv(&eqns_ext_state(env)).find(thm_name).cloned()
+}
+
+/// `isEqnThm thmName`.
+pub fn is_eqn_thm(env: &Environment, thm_name: &Name) -> bool {
+    map_inv(&eqns_ext_state(env)).contains(thm_name)
+}
+
+/// `registerEqnThms declName eqThms`.
+pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name]) {
+    let (d, thms) = (decl_name.clone(), eq_thms.to_vec());
+    let f = Closure::from_fn(1, move |mut args| {
+        let st = EqnsExtState::from_obj(args.remove(0));
+        let mut m = map_inv(&st);
+        for eq_thm in &thms {
+            let prev = m.find(eq_thm).cloned();
+            match prev {
+                Some(prev) => {
+                    if prev != d {
+                        let msg = format!(
+                            "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
+                            lean_calls::init::data::to_string::name::to_string(
+                                eq_thm.clone(),
+                                true
+                            )
+                            .as_str(),
+                            lean_calls::init::data::to_string::name::to_string(prev.clone(), true)
+                                .as_str()
+                        );
+                        m = lean_calls::init::prelude::panic_core(
+                            &lean_types::init::prelude::Inhabited::mk(m.clone()),
+                            lean_obj::LString::new(&msg),
+                        );
+                    }
+                }
+                None => m = m.insert(eq_thm.clone(), d.clone()),
+            }
+        }
+        EqnsExtState::mk(m.into_obj()).into_obj()
+    });
+    let ext = lc::meta::eqns::EQNS_EXT.get().clone();
+    core.modify_env(|env| {
+        lc::environment::env_extension_modify_state(
+            ext.clone(),
+            env,
+            f.clone().into_obj(),
+            ext.async_mode(),
+            Name::anonymous(),
+            true,
+            lean_types::lean::environment::WriteLog::unlogged(),
+        )
+    });
+}
+
+/// `ensureReservedNameAvailable declName suffix` in `CoreM`.
+fn ensure_reserved_name_available(
+    core: &mut CoreM<'_>,
+    decl_name: &Name,
+    suffix: &str,
+) -> CoreResult<()> {
+    let reserved = Name::str(decl_name.clone(), lean_obj::LString::new(suffix));
+    if lc::environment::contains(core.env().clone(), reserved.clone(), true) {
+        let msg = slean_core::m!(
+            "failed to declare `",
+            lc::message::of_const_name(decl_name.clone(), false),
+            "` because `",
+            lc::message::of_const_name(reserved, true),
+            "` has already been declared"
+        );
+        let r = core.ref_();
+        let msg = slean_core::rt::trace::TraceM::add_message_context(core, msg)?;
+        return Err(lean_types::lean::exception::Exception::error(r, msg));
+    }
+    Ok(())
+}
+
+/// `ensureEqnReservedNamesAvailable declName`.
+pub fn ensure_eqn_reserved_names_available(
+    core: &mut CoreM<'_>,
+    decl_name: &Name,
+) -> CoreResult<()> {
+    ensure_reserved_name_available(core, decl_name, "eq_unfold")?;
+    ensure_reserved_name_available(core, decl_name, "eq_def")?;
+    ensure_reserved_name_available(core, decl_name, "eq_1")
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn is_eqn_thm_q(
+        m: &mut CoreM<'_>,
+        thm_name: &Name,
+    ) -> CoreResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(super::is_eqn_thm_q(
+            &m.env(),
+            thm_name,
+        )))
+    }
+    pub fn is_eqn_thm(m: &mut CoreM<'_>, thm_name: &Name) -> CoreResult<bool> {
+        Ok(super::is_eqn_thm(&m.env(), thm_name))
+    }
+    pub fn register_eqn_thms(
+        m: &mut CoreM<'_>,
+        decl_name: Name,
+        eq_thms: LArray<Name>,
+    ) -> CoreResult<()> {
+        let v: Vec<Name> = eq_thms.iter().cloned().collect();
+        super::register_eqn_thms(m, &decl_name, &v);
+        Ok(())
+    }
+    pub fn ensure_eqn_reserved_names_available(
+        m: &mut CoreM<'_>,
+        decl_name: Name,
+    ) -> CoreResult<()> {
+        super::ensure_eqn_reserved_names_available(m, &decl_name)
+    }
     use super::*;
     use lean_types::Prod;
 

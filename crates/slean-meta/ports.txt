@@ -567,3 +567,7 @@ Lean.Meta.DiscrTree.size = discr_tree_util::exports::size
 # pending (batch off until the landing gate): Lean.getMethodSpecTheorems = method_specs::exports::get_method_spec_theorems
 # pending (batch off until the landing gate): _private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.existsi = mk_iff::exports::existsi
 # pending (batch off until the landing gate): _private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.splitThenConstructor = mk_iff::exports::split_then_constructor
+# pending (batch off until the landing gate): Lean.Meta.isEqnThm? = eqns::exports::is_eqn_thm_q
+# pending (batch off until the landing gate): Lean.Meta.isEqnThm = eqns::exports::is_eqn_thm
+# pending (batch off until the landing gate): _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms = eqns::exports::register_eqn_thms
+# pending (batch off until the landing gate): Lean.Meta.ensureEqnReservedNamesAvailable = eqns::exports::ensure_eqn_reserved_names_available
