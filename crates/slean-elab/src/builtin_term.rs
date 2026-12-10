@@ -756,7 +756,7 @@ pub fn elab_let_mvar(
 // `with_annotate_term`, `with_decl_name%`, named-pattern and cdot errors.
 
 static WITH_ANNOTATE_TERM: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "withAnnotateTerm"]));
+    LeanLazy::new(|| name_of(&["Lean", "withAnnotateTerm"]));
 
 /// `elabWithAnnotateTerm`: `with_annotate_term stx e`: `e` with term info on `stx`.
 pub fn elab_with_annotate_term(
