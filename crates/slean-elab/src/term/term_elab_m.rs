@@ -1528,13 +1528,7 @@ pub fn elab_term(
     implicit_lambda: bool,
 ) -> TermResult<Expr> {
     with_ref(m, &stx.clone(), |m| {
-        lean_calls::lean::elab::term::term_elab_m::elab_term_aux(
-            m,
-            expected_type_q,
-            catch_ex_postpone,
-            implicit_lambda,
-            stx,
-        )
+        elab_term_aux(m, expected_type_q, catch_ex_postpone, implicit_lambda, stx)
     })
 }
 
@@ -4443,4 +4437,203 @@ pub fn inst_monad_backtrack_saved_state_term_elab_m()
 pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResult<Obj> {
     saved_state_restore(m, Value::from_obj(b), false)?;
     Ok(Obj::boxed(0))
+}
+
+/// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
+/// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
+/// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
+pub fn elab_term_aux(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+    implicit_lambda: bool,
+    stx: Syntax,
+) -> TermResult<Expr> {
+    use lean_calls::lean::message::{of_expr, of_syntax, string_to_message_data};
+    use lean_types::init::prelude::SyntaxView;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, UseImplicitLambdaResultView};
+    if matches!(stx.view(), SyntaxView::Missing) {
+        return mk_synthetic_sorry_for(m, expected_type_q);
+    }
+    with_fresh_macro_scope_r(m, |m| {
+        with_inc_rec_depth(m, |m| {
+            let cls = crate::options::name_of(&["Elab", "step"]);
+            let tag = lean_calls::init::data::to_string::name::to_string(
+                lean_calls::init::prelude::get_kind(stx.clone()),
+                true,
+            );
+            let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
+            let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
+                let et = match et_msg.get() {
+                    Some(e) => of_expr(e.clone()),
+                    None => string_to_message_data(LString::new("none")),
+                };
+                let t = |s: &str| string_to_message_data(LString::new(s));
+                Ok(MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(t("expected type: "), et),
+                        t(", term\n"),
+                    ),
+                    of_syntax(stx_msg),
+                ))
+            };
+            let body = |m: &mut TermM<'_>| -> TermResult<Expr> {
+                lean_calls::lean::core_m::check_system(
+                    m.inner_mut().inner_mut(),
+                    LString::new("elaborator"),
+                )?;
+                if m.ctx().check_deprecated() {
+                    let ms = m.ctx().macro_stack().clone();
+                    lean_calls::lean::elab::term::term_elab_m::check_deprecated_syntax_at_elab_term_aux(m, stx.clone(), ms)?;
+                }
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                let s2 = stx.clone();
+                let act = Closure::from_fn(2, move |a| {
+                    use lean_types::init::prelude::{Context, State};
+                    lean_calls::lean::elab::util::expand_macro_impl_q(
+                        env.clone(),
+                        s2.clone(),
+                        &Context::from_obj(a[0].clone()),
+                        State::from_obj(a[1].clone()),
+                    )
+                    .into_obj()
+                });
+                let expanded =
+                    lean_calls::lean::elab::term::term_elab_m::lift_macro_m_at_elab_term_aux(
+                        m,
+                        act.into_obj(),
+                    )?;
+                type Expansion = lean_types::Prod<
+                    Name,
+                    lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
+                >;
+                let result = match LOption::<Expansion>::from_obj(expanded).get().cloned() {
+                    Some(p) => {
+                        use lean_types::ProdApi as _;
+                        let (decl, stx_new_q) = (p.fst().clone(), p.snd().clone());
+                        // `liftMacroM <| liftExcept stxNew?`
+                        let act = Closure::from_fn(2, move |a| {
+                            use lean_types::init::prelude::{ExceptView, ResultApi as _, State};
+                            let st = State::from_obj(a[1].clone());
+                            match stx_new_q.view() {
+                                ExceptView::Ok { a0 } => {
+                                    lean_types::init::prelude::Result::<
+                                        lean_types::init::prelude::Exception,
+                                        State,
+                                        Syntax,
+                                    >::ok(a0.clone(), st)
+                                    .into_obj()
+                                }
+                                ExceptView::Error { a0 } => {
+                                    lean_types::init::prelude::Result::<
+                                        lean_types::init::prelude::Exception,
+                                        State,
+                                        Syntax,
+                                    >::error(a0.clone(), st)
+                                    .into_obj()
+                                }
+                                _ => unreachable!("Except has two constructors"),
+                            }
+                        });
+                        let stx_new = Syntax::from_obj(lean_calls::lean::elab::term::term_elab_m::lift_macro_m_at_elab_term_aux(m, act.into_obj())?);
+                        let (s_before, s_new, et) = (stx.clone(), stx_new, expected_type_q.clone());
+                        let inner = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                            0,
+                            move |m, _| {
+                                let (s_before, s_new, et) =
+                                    (s_before.clone(), s_new.clone(), et.clone());
+                                let s_new2 = s_new.clone();
+                                let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                                    0,
+                                    move |m, _| {
+                                        with_ref(m, &s_new2.clone(), |m| {
+                                            elab_term_aux(
+                                                m,
+                                                et.clone(),
+                                                catch_ex_postpone,
+                                                implicit_lambda,
+                                                s_new2.clone(),
+                                            )
+                                        })
+                                        .map(Value::into_obj)
+                                        .map_err(|e| e.into_obj())
+                                    },
+                                );
+                                lean_calls::lean::elab::term::term_elab_m::with_macro_expansion_at_elab_term_aux(m, s_before, s_new, x.into_obj())
+                                .map_err(|e| e.into_obj())
+                            },
+                        );
+                        with_term_info_context_prime(
+                            m,
+                            decl,
+                            stx.clone(),
+                            inner.into_obj(),
+                            expected_type_q.clone(),
+                            LOption::none(),
+                            false,
+                            false,
+                        )?
+                    }
+                    None => {
+                        let use_implicit = if implicit_lambda && m.ctx().implicit_lambda() {
+                            Some(use_implicit_lambda(
+                                m,
+                                stx.clone(),
+                                expected_type_q.clone(),
+                            )?)
+                        } else {
+                            None
+                        };
+                        match use_implicit.as_ref().map(|u| u.view()) {
+                            Some(UseImplicitLambdaResultView::Yes { expected_type }) => {
+                                elab_implicit_lambda(
+                                    m,
+                                    stx.clone(),
+                                    catch_ex_postpone,
+                                    expected_type.clone(),
+                                )?
+                            }
+                            Some(UseImplicitLambdaResultView::Postpone) => {
+                                if m.ctx().may_postpone() {
+                                    if catch_ex_postpone {
+                                        postpone_elab_term(m, stx.clone(), expected_type_q.clone())?
+                                    } else {
+                                        return Err(crate::exception::postpone_exception());
+                                    }
+                                } else {
+                                    elab_using_elab_fns(
+                                        m,
+                                        stx.clone(),
+                                        expected_type_q.clone(),
+                                        catch_ex_postpone,
+                                    )?
+                                }
+                            }
+                            _ => elab_using_elab_fns(
+                                m,
+                                stx.clone(),
+                                expected_type_q.clone(),
+                                catch_ex_postpone,
+                            )?,
+                        }
+                    }
+                };
+                let rcls = crate::options::name_of(&["Elab", "step", "result"]);
+                if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &rcls) {
+                    slean_core::rt::trace::add_trace(m, &rcls, of_expr(result.clone()))?;
+                }
+                Ok(result)
+            };
+            slean_core::rt::trace::with_trace_node(
+                m,
+                &cls,
+                slean_core::rt::trace::default_trace_result,
+                msg,
+                body,
+                true,
+                tag.as_str(),
+            )
+        })
+    })
 }
