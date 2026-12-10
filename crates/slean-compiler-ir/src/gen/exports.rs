@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 70b748a5573b15fe
+//! ports.txt fingerprint: 2f8977eb3a473f39
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -957,196 +957,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_compiler_ir_llvmbindings = "Lean.Compiler.IR.LLVMBindings";
-    initializers runtime_initialize_Lean_Compiler_IR_LLVMBindings, meta_initialize_Lean_Compiler_IR_LLVMBindings, initialize_Lean_Compiler_IR_LLVMBindings;
-    imports [
-        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
-    ];
-    phases runtime [runtime_initialize_Init_System_IO] meta [];
-    forward [
-    ];
-    extern_boxed [
-        l_Lean_LLVM_Value_getName___boxed = lean_llvm_get_value_name2(usize, usize, void) -> O; // Lean.LLVM.Value.getName (boxed, over its extern symbol)
-        l_Lean_LLVM_addAttributeAtIndex___boxed = lean_llvm_add_attribute_at_index(usize, usize, u64, usize, void) -> O; // Lean.LLVM.addAttributeAtIndex (boxed, over its extern symbol)
-        l_Lean_LLVM_addCase___boxed = lean_llvm_add_case(usize, usize, usize, usize, void) -> O; // Lean.LLVM.addCase (boxed, over its extern symbol)
-        l_Lean_LLVM_addFunction___boxed = lean_llvm_add_function(usize, usize, O borrowed, usize, void) -> usize; // Lean.LLVM.addFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_addGlobal___boxed = lean_llvm_add_global(usize, usize, O borrowed, usize, void) -> usize; // Lean.LLVM.addGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_appendBasicBlockInContext___boxed = lean_llvm_append_basic_block_in_context(usize, usize, O borrowed, void) -> usize; // Lean.LLVM.appendBasicBlockInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_arrayType___boxed = lean_llvm_array_type(usize, usize, u64, void) -> usize; // Lean.LLVM.arrayType (boxed, over its extern symbol)
-        l_Lean_LLVM_buildAdd___boxed = lean_llvm_build_add(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildAdd (boxed, over its extern symbol)
-        l_Lean_LLVM_buildAlloca___boxed = lean_llvm_build_alloca(usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildAlloca (boxed, over its extern symbol)
-        l_Lean_LLVM_buildBr___boxed = lean_llvm_build_br(usize, usize, usize, void) -> usize; // Lean.LLVM.buildBr (boxed, over its extern symbol)
-        l_Lean_LLVM_buildCall2___boxed = lean_llvm_build_call2(usize, usize, usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildCall2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildCondBr___boxed = lean_llvm_build_cond_br(usize, usize, usize, usize, usize, void) -> usize; // Lean.LLVM.buildCondBr (boxed, over its extern symbol)
-        l_Lean_LLVM_buildGEP2___boxed = lean_llvm_build_gep2(usize, usize, usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildGEP2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildGlobalString___boxed = lean_llvm_build_global_string(usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildGlobalString (boxed, over its extern symbol)
-        l_Lean_LLVM_buildICmp___boxed = lean_llvm_build_icmp(usize, usize, u64, usize, usize, O, void) -> usize; // Lean.LLVM.buildICmp (boxed, over its extern symbol)
-        l_Lean_LLVM_buildInBoundsGEP2___boxed = lean_llvm_build_inbounds_gep2(usize, usize, usize, usize, O borrowed, O, void) -> usize; // Lean.LLVM.buildInBoundsGEP2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildLoad2___boxed = lean_llvm_build_load2(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildLoad2 (boxed, over its extern symbol)
-        l_Lean_LLVM_buildMul___boxed = lean_llvm_build_mul(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildMul (boxed, over its extern symbol)
-        l_Lean_LLVM_buildNot___boxed = lean_llvm_build_not(usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildNot (boxed, over its extern symbol)
-        l_Lean_LLVM_buildPtrToInt___boxed = lean_llvm_build_ptr_to_int(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildPtrToInt (boxed, over its extern symbol)
-        l_Lean_LLVM_buildRet___boxed = lean_llvm_build_ret(usize, usize, usize, void) -> usize; // Lean.LLVM.buildRet (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSextOrTrunc___boxed = lean_llvm_build_sext_or_trunc(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildSextOrTrunc (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSext___boxed = lean_llvm_build_sext(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildSext (boxed, over its extern symbol)
-        l_Lean_LLVM_buildStore___boxed = lean_llvm_build_store(usize, usize, usize, usize, void) -> O; // Lean.LLVM.buildStore (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSub___boxed = lean_llvm_build_sub(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildSub (boxed, over its extern symbol)
-        l_Lean_LLVM_buildSwitch___boxed = lean_llvm_build_switch(usize, usize, usize, usize, u64, void) -> usize; // Lean.LLVM.buildSwitch (boxed, over its extern symbol)
-        l_Lean_LLVM_buildUnreachable___boxed = lean_llvm_build_unreachable(usize, usize, void) -> usize; // Lean.LLVM.buildUnreachable (boxed, over its extern symbol)
-        l_Lean_LLVM_buildZext___boxed = lean_llvm_build_zext(usize, usize, usize, usize, O, void) -> usize; // Lean.LLVM.buildZext (boxed, over its extern symbol)
-        l_Lean_LLVM_clearInsertionPosition___boxed = lean_llvm_clear_insertion_position(void, O, usize, void) -> O; // Lean.LLVM.clearInsertionPosition (boxed, over its extern symbol)
-        l_Lean_LLVM_constArray___boxed = lean_llvm_const_array(usize, usize, O borrowed, void) -> usize; // Lean.LLVM.constArray (boxed, over its extern symbol)
-        l_Lean_LLVM_constInt___boxed = lean_llvm_const_int(usize, usize, u64, u8, void) -> usize; // Lean.LLVM.constInt (boxed, over its extern symbol)
-        l_Lean_LLVM_constPointerNull___boxed = lean_llvm_const_pointer_null(usize, usize, void) -> usize; // Lean.LLVM.constPointerNull (boxed, over its extern symbol)
-        l_Lean_LLVM_constString___boxed = lean_llvm_const_string(usize, O borrowed, void) -> usize; // Lean.LLVM.constString (boxed, over its extern symbol)
-        l_Lean_LLVM_countBasicBlocks___boxed = lean_llvm_count_basic_blocks(usize, usize, void) -> u64; // Lean.LLVM.countBasicBlocks (boxed, over its extern symbol)
-        l_Lean_LLVM_countParams___boxed = llvm_count_params(usize, usize, void) -> u64; // Lean.LLVM.countParams (boxed, over its extern symbol)
-        l_Lean_LLVM_createBuilderInContext___boxed = lean_llvm_create_builder_in_context(usize, void) -> usize; // Lean.LLVM.createBuilderInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_createContext___boxed = lean_llvm_create_context(void) -> usize; // Lean.LLVM.createContext (boxed, over its extern symbol)
-        l_Lean_LLVM_createMemoryBufferWithContentsOfFile___boxed = lean_llvm_create_memory_buffer_with_contents_of_file(usize, O borrowed, void) -> usize; // Lean.LLVM.createMemoryBufferWithContentsOfFile (boxed, over its extern symbol)
-        l_Lean_LLVM_createModule___boxed = lean_llvm_create_module(usize, O borrowed, void) -> usize; // Lean.LLVM.createModule (boxed, over its extern symbol)
-        l_Lean_LLVM_createStringAttribute___boxed = lean_llvm_create_string_attribute(usize, O, O, void) -> usize; // Lean.LLVM.createStringAttribute (boxed, over its extern symbol)
-        l_Lean_LLVM_createTargetMachine___boxed = lean_llvm_create_target_machine(usize, usize, O borrowed, O borrowed, O borrowed, void) -> usize; // Lean.LLVM.createTargetMachine (boxed, over its extern symbol)
-        l_Lean_LLVM_disposeModule___boxed = lean_llvm_dispose_module(usize, usize, void) -> O; // Lean.LLVM.disposeModule (boxed, over its extern symbol)
-        l_Lean_LLVM_disposeTargetMachine___boxed = lean_llvm_dispose_target_machine(usize, usize, void) -> O; // Lean.LLVM.disposeTargetMachine (boxed, over its extern symbol)
-        l_Lean_LLVM_doubleTypeInContext___boxed = lean_llvm_double_type_in_context(usize, void) -> usize; // Lean.LLVM.doubleTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_floatTypeInContext___boxed = lean_llvm_float_type_in_context(usize, void) -> usize; // Lean.LLVM.floatTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_functionType___boxed = lean_llvm_function_type(usize, usize, O borrowed, u8, void) -> usize; // Lean.LLVM.functionType (boxed, over its extern symbol)
-        l_Lean_LLVM_getBasicBlockParent___boxed = lean_llvm_get_basic_block_parent(usize, usize, void) -> usize; // Lean.LLVM.getBasicBlockParent (boxed, over its extern symbol)
-        l_Lean_LLVM_getDefaultTargetTriple___boxed = lean_llvm_get_default_target_triple(void) -> O; // Lean.LLVM.getDefaultTargetTriple (boxed, over its extern symbol)
-        l_Lean_LLVM_getEntryBasicBlock___boxed = lean_llvm_get_entry_basic_block(usize, usize, void) -> usize; // Lean.LLVM.getEntryBasicBlock (boxed, over its extern symbol)
-        l_Lean_LLVM_getFirstFunction___boxed = lean_llvm_get_first_function(usize, usize, void) -> usize; // Lean.LLVM.getFirstFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_getFirstGlobal___boxed = lean_llvm_get_first_global(usize, usize, void) -> usize; // Lean.LLVM.getFirstGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_getFirstInstruction___boxed = lean_llvm_get_first_instruction(usize, usize, void) -> O; // Lean.LLVM.getFirstInstruction (boxed, over its extern symbol)
-        l_Lean_LLVM_getInsertBlock___boxed = lean_llvm_get_insert_block(void, O, usize, void) -> usize; // Lean.LLVM.getInsertBlock (boxed, over its extern symbol)
-        l_Lean_LLVM_getNamedFunction___boxed = lean_llvm_get_named_function(usize, usize, O borrowed, void) -> O; // Lean.LLVM.getNamedFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_getNamedGlobal___boxed = lean_llvm_get_named_global(usize, usize, O borrowed, void) -> O; // Lean.LLVM.getNamedGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_getNextFunction___boxed = lean_llvm_get_next_function(usize, usize, void) -> usize; // Lean.LLVM.getNextFunction (boxed, over its extern symbol)
-        l_Lean_LLVM_getNextGlobal___boxed = lean_llvm_get_next_global(usize, usize, void) -> usize; // Lean.LLVM.getNextGlobal (boxed, over its extern symbol)
-        l_Lean_LLVM_getParam___boxed = llvm_get_param(usize, usize, u64, void) -> usize; // Lean.LLVM.getParam (boxed, over its extern symbol)
-        l_Lean_LLVM_getTargetFromTriple___boxed = lean_llvm_get_target_from_triple(usize, O borrowed, void) -> usize; // Lean.LLVM.getTargetFromTriple (boxed, over its extern symbol)
-        l_Lean_LLVM_getUndef___boxed = lean_llvm_get_undef(usize, usize, void) -> usize; // Lean.LLVM.getUndef (boxed, over its extern symbol)
-        l_Lean_LLVM_intTypeInContext___boxed = lean_llvm_int_type_in_context(usize, u64, void) -> usize; // Lean.LLVM.intTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_isDeclaration___boxed = llvm_is_declaration(usize, usize, void) -> u8; // Lean.LLVM.isDeclaration (boxed, over its extern symbol)
-        l_Lean_LLVM_linkModules___boxed = lean_llvm_link_modules(usize, usize, usize, void) -> O; // Lean.LLVM.linkModules (boxed, over its extern symbol)
-        l_Lean_LLVM_llvmInitializeTargetInfo___boxed = lean_llvm_initialize_target_info(void) -> O; // Lean.LLVM.llvmInitializeTargetInfo (boxed, over its extern symbol)
-        l_Lean_LLVM_moduleToString___boxed = lean_llvm_module_to_string(usize, usize, void) -> O; // Lean.LLVM.moduleToString (boxed, over its extern symbol)
-        l_Lean_LLVM_opaquePointerTypeInContext___boxed = lean_llvm_opaque_pointer_type_in_context(usize, u64, void) -> usize; // Lean.LLVM.opaquePointerTypeInContext (boxed, over its extern symbol)
-        l_Lean_LLVM_parseBitcode___boxed = lean_llvm_parse_bitcode(usize, usize, void) -> usize; // Lean.LLVM.parseBitcode (boxed, over its extern symbol)
-        l_Lean_LLVM_pointerType___boxed = lean_llvm_pointer_type(usize, usize, void) -> usize; // Lean.LLVM.pointerType (boxed, over its extern symbol)
-        l_Lean_LLVM_positionBuilderAtEnd___boxed = lean_llvm_position_builder_at_end(void, O, usize, usize, void) -> O; // Lean.LLVM.positionBuilderAtEnd (boxed, over its extern symbol)
-        l_Lean_LLVM_positionBuilderBefore___boxed = lean_llvm_position_builder_before(usize, usize, usize, void) -> O; // Lean.LLVM.positionBuilderBefore (boxed, over its extern symbol)
-        l_Lean_LLVM_printModuletoFile___boxed = lean_llvm_print_module_to_file(usize, usize, O borrowed, void) -> O; // Lean.LLVM.printModuletoFile (boxed, over its extern symbol)
-        l_Lean_LLVM_printModuletoString___boxed = lean_llvm_print_module_to_string(usize, usize, void) -> O; // Lean.LLVM.printModuletoString (boxed, over its extern symbol)
-        l_Lean_LLVM_setDLLStorageClass___boxed = lean_llvm_set_dll_storage_class(usize, usize, u64, void) -> O; // Lean.LLVM.setDLLStorageClass (boxed, over its extern symbol)
-        l_Lean_LLVM_setInitializer___boxed = lean_llvm_set_initializer(usize, usize, usize, void) -> O; // Lean.LLVM.setInitializer (boxed, over its extern symbol)
-        l_Lean_LLVM_setLinkage___boxed = lean_llvm_set_linkage(usize, usize, u64, void) -> O; // Lean.LLVM.setLinkage (boxed, over its extern symbol)
-        l_Lean_LLVM_setTailCall___boxed = lean_llvm_set_tail_call(usize, usize, u8, void) -> O; // Lean.LLVM.setTailCall (boxed, over its extern symbol)
-        l_Lean_LLVM_setVisibility___boxed = lean_llvm_set_visibility(usize, usize, u64, void) -> O; // Lean.LLVM.setVisibility (boxed, over its extern symbol)
-        l_Lean_LLVM_targetMachineEmitToFile___boxed = lean_llvm_target_machine_emit_to_file(usize, usize, usize, O borrowed, u64, void) -> O; // Lean.LLVM.targetMachineEmitToFile (boxed, over its extern symbol)
-        l_Lean_LLVM_typeOf___boxed = lean_llvm_type_of(usize, usize, void) -> usize; // Lean.LLVM.typeOf (boxed, over its extern symbol)
-        l_Lean_LLVM_verifyModule___boxed = lean_llvm_verify_module(usize, usize, void) -> O; // Lean.LLVM.verifyModule (boxed, over its extern symbol)
-        l_Lean_LLVM_voidType___boxed = lean_llvm_void_type_in_context(usize, void) -> usize; // Lean.LLVM.voidType (boxed, over its extern symbol)
-        l_Lean_LLVM_writeBitcodeToFile___boxed = lean_llvm_write_bitcode_to_file(usize, usize, O borrowed, void) -> O; // Lean.LLVM.writeBitcodeToFile (boxed, over its extern symbol)
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex: u64, l_Lean_LLVM_AttributeIndex_AttributeReturnIndex: u64, l_Lean_LLVM_CodegenFileType_AssemblyFile: u64, l_Lean_LLVM_CodegenFileType_ObjectFile: u64, l_Lean_LLVM_IntPredicate_EQ: u64, l_Lean_LLVM_IntPredicate_NE: u64, l_Lean_LLVM_IntPredicate_UGT: u64];
-    port "Lean.LLVM.Value.isNull" = crate::compiler::ir::llvm_bindings::value_is_null {
-        fn l_Lean_LLVM_Value_isNull(x0: usize, x1: usize) -> bool;
-        boxed l_Lean_LLVM_Value_isNull___boxed;
-        red_arg l_Lean_LLVM_Value_isNull___redArg(x1) boxed l_Lean_LLVM_Value_isNull___redArg___boxed;
-    }
-    port "Lean.LLVM.i1Type" = crate::compiler::ir::llvm_bindings::i1_type {
-        fn l_Lean_LLVM_i1Type(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_i1Type___boxed;
-    }
-    port "Lean.LLVM.i8Type" = crate::compiler::ir::llvm_bindings::i8_type {
-        fn l_Lean_LLVM_i8Type(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_i8Type___boxed;
-    }
-    port "Lean.LLVM.i16Type" = crate::compiler::ir::llvm_bindings::i16_type {
-        fn l_Lean_LLVM_i16Type(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_i16Type___boxed;
-    }
-    port "Lean.LLVM.i32Type" = crate::compiler::ir::llvm_bindings::i32_type {
-        fn l_Lean_LLVM_i32Type(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_i32Type___boxed;
-    }
-    port "Lean.LLVM.i64Type" = crate::compiler::ir::llvm_bindings::i64_type {
-        fn l_Lean_LLVM_i64Type(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_i64Type___boxed;
-    }
-    port "Lean.LLVM.voidPtrType" = crate::compiler::ir::llvm_bindings::void_ptr_type {
-        fn l_Lean_LLVM_voidPtrType(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_voidPtrType___boxed;
-    }
-    port "Lean.LLVM.i8PtrType" = crate::compiler::ir::llvm_bindings::i8_ptr_type {
-        fn l_Lean_LLVM_i8PtrType(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_i8PtrType___boxed;
-    }
-    port "Lean.LLVM.constTrue" = crate::compiler::ir::llvm_bindings::const_true {
-        fn l_Lean_LLVM_constTrue(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_constTrue___boxed;
-    }
-    port "Lean.LLVM.constFalse" = crate::compiler::ir::llvm_bindings::const_false {
-        fn l_Lean_LLVM_constFalse(x0: usize, x1: void) -> usize;
-        boxed l_Lean_LLVM_constFalse___boxed;
-    }
-    port "Lean.LLVM.constInt'" = crate::compiler::ir::llvm_bindings::const_int_prime {
-        fn l_Lean_LLVM_constInt_x27(x0: usize, x1: u64, x2: u64, x3: bool, x4: void) -> usize;
-        boxed l_Lean_LLVM_constInt_x27___boxed;
-    }
-    port "Lean.LLVM.constInt1" = crate::compiler::ir::llvm_bindings::const_int1 {
-        fn l_Lean_LLVM_constInt1(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
-        boxed l_Lean_LLVM_constInt1___boxed;
-    }
-    port "Lean.LLVM.constInt8" = crate::compiler::ir::llvm_bindings::const_int8 {
-        fn l_Lean_LLVM_constInt8(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
-        boxed l_Lean_LLVM_constInt8___boxed;
-    }
-    port "Lean.LLVM.constInt32" = crate::compiler::ir::llvm_bindings::const_int32 {
-        fn l_Lean_LLVM_constInt32(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
-        boxed l_Lean_LLVM_constInt32___boxed;
-    }
-    port "Lean.LLVM.constInt64" = crate::compiler::ir::llvm_bindings::const_int64 {
-        fn l_Lean_LLVM_constInt64(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
-        boxed l_Lean_LLVM_constInt64___boxed;
-    }
-    port "Lean.LLVM.constIntSizeT" = crate::compiler::ir::llvm_bindings::const_int_size_t {
-        fn l_Lean_LLVM_constIntSizeT(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
-        boxed l_Lean_LLVM_constIntSizeT___boxed;
-    }
-    port "Lean.LLVM.constIntUnsigned" = crate::compiler::ir::llvm_bindings::const_int_unsigned {
-        fn l_Lean_LLVM_constIntUnsigned(x0: usize, x1: u64, x2: bool, x3: void) -> usize;
-        boxed l_Lean_LLVM_constIntUnsigned___boxed;
-    }
-    global l_Lean_LLVM_Visibility_default: u64 = crate::compiler::ir::llvm_bindings::visibility_default;
-    global l_Lean_LLVM_Visibility_hidden: u64 = crate::compiler::ir::llvm_bindings::visibility_hidden;
-    global l_Lean_LLVM_Visibility_protected: u64 = crate::compiler::ir::llvm_bindings::visibility_protected;
-    global l_Lean_LLVM_DLLStorageClass_default: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_default;
-    global l_Lean_LLVM_DLLStorageClass_import: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_import;
-    global l_Lean_LLVM_DLLStorageClass_export: u64 = crate::compiler::ir::llvm_bindings::dll_storage_class_export;
-    global l_Lean_LLVM_Linkage_external: u64 = crate::compiler::ir::llvm_bindings::linkage_external;
-    global l_Lean_LLVM_Linkage_availableExternally: u64 = crate::compiler::ir::llvm_bindings::linkage_available_externally;
-    global l_Lean_LLVM_Linkage_linkOnceAny: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_any;
-    global l_Lean_LLVM_Linkage_linkOnceODR: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_odr;
-    global l_Lean_LLVM_Linkage_linkOnceODRAutoHide: u64 = crate::compiler::ir::llvm_bindings::linkage_link_once_odr_auto_hide;
-    global l_Lean_LLVM_Linkage_weakAny: u64 = crate::compiler::ir::llvm_bindings::linkage_weak_any;
-    global l_Lean_LLVM_Linkage_weakODR: u64 = crate::compiler::ir::llvm_bindings::linkage_weak_odr;
-    global l_Lean_LLVM_Linkage_appending: u64 = crate::compiler::ir::llvm_bindings::linkage_appending;
-    global l_Lean_LLVM_Linkage_internal: u64 = crate::compiler::ir::llvm_bindings::linkage_internal;
-    global l_Lean_LLVM_Linkage_private: u64 = crate::compiler::ir::llvm_bindings::linkage_private;
-    global l_Lean_LLVM_Linkage_dllImport: u64 = crate::compiler::ir::llvm_bindings::linkage_dll_import;
-    global l_Lean_LLVM_Linkage_dllExport: u64 = crate::compiler::ir::llvm_bindings::linkage_dll_export;
-    global l_Lean_LLVM_Linkage_externalWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_external_weak;
-    global l_Lean_LLVM_Linkage_ghost: u64 = crate::compiler::ir::llvm_bindings::linkage_ghost;
-    global l_Lean_LLVM_Linkage_common: u64 = crate::compiler::ir::llvm_bindings::linkage_common;
-    global l_Lean_LLVM_Linkage_linkerPrivate: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private;
-    global l_Lean_LLVM_Linkage_linkerPrivateWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private_weak;
-}
-
-lean_obj::export! {
     module lean_compiler_ir_meta = "Lean.Compiler.IR.Meta";
     initializers runtime_initialize_Lean_Compiler_IR_Meta, meta_initialize_Lean_Compiler_IR_Meta, initialize_Lean_Compiler_IR_Meta;
     imports [
@@ -1732,40 +1542,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    module lean_compiler_lcnf_explicitrc = "Lean.Compiler.LCNF.ExplicitRC";
-    initializers runtime_initialize_Lean_Compiler_LCNF_ExplicitRC, meta_initialize_Lean_Compiler_LCNF_ExplicitRC, initialize_Lean_Compiler_LCNF_ExplicitRC;
-    imports [
-        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
-        Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
-        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
-        Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
-    ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter] meta [];
-    forward [
-    ];
-    aliases [l_Lean_Compiler_LCNF_instInhabitedDerivedValInfo_default, l_Lean_Compiler_LCNF_instInhabitedVarInfo_default];
-    globals [l_Lean_Compiler_LCNF_instInhabitedLiveVars_default, l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_instInhabitedLiveVars];
-    scalar_globals [];
-    port "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc" = crate::compiler::lcnf::explicit_rc::decl_explicit_rc {
-        fn l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_Decl_explicitRc(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
-        boxed l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_Decl_explicitRc___boxed;
-    }
-    port "Lean.Compiler.LCNF.runExplicitRc" = crate::compiler::lcnf::explicit_rc::run_explicit_rc {
-        fn l_Lean_Compiler_LCNF_runExplicitRc(x0: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
-        boxed l_Lean_Compiler_LCNF_runExplicitRc___boxed;
-    }
-    global l_Lean_Compiler_LCNF_explicitRc = crate::compiler::lcnf::explicit_rc::explicit_rc_pass;
-    port "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc" = crate::compiler::lcnf::explicit_rc::is_first_occ {
-        fn l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_isFirstOcc(x0: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x1: lean_obj::Nat) -> bool;
-        boxed l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_isFirstOcc___boxed;
-    }
-    port "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam" = crate::compiler::lcnf::explicit_rc::is_borrow_param {
-        fn l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_isBorrowParam(x0: &lean_types::lean::expr::FVarId, x1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Arg>, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>) -> bool;
-        boxed l___private_Lean_Compiler_LCNF_ExplicitRC_0__Lean_Compiler_LCNF_isBorrowParam___boxed;
-    }
-}
-
-lean_obj::export! {
     module lean_compiler_lcnf_inferborrow = "Lean.Compiler.LCNF.InferBorrow";
     initializers runtime_initialize_Lean_Compiler_LCNF_InferBorrow, meta_initialize_Lean_Compiler_LCNF_InferBorrow, initialize_Lean_Compiler_LCNF_InferBorrow;
     imports [
@@ -2311,30 +2087,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_compiler_options_pending;
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_check {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_1849413889____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    pending lean_compiler_ir_unboxresult_pending;
+    port "_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2" = crate::compiler::ir::unbox_result::init_fn {
+        fn l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
     }
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_trace_unnormalized {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3304370316____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_check_meta {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3249429079____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_relaxed_meta_check {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_4218354360____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_ignore_borrow_annotation {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_17255182____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_postpone_compile {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_222989792____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-    }
-    port "_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4" = crate::compiler::options::init_fn_compiler_in_lean_ir {
-        fn l___private_Lean_Compiler_Options_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Options_3877235242____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+    port "_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._lam_0._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2" = crate::compiler::ir::unbox_result::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_UnboxResult_initFn___lam__0_00___x40_Lean_Compiler_IR_UnboxResult_1925234477____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
     }
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_coalescerc, lean_compiler_lcnf_emitc, lean_compiler_lcnf_emitutil, lean_compiler_lcnf_expandresetreuse, lean_compiler_lcnf_explicitboxing, lean_compiler_lcnf_explicitrc, lean_compiler_lcnf_inferborrow, lean_compiler_lcnf_propagateborrow, lean_compiler_lcnf_resetreuse, lean_compiler_lcnf_simplegroundexpr, lean_compiler_lcnf_toimpure, lean_compiler_lcnf_toimpuretype, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_specialize];
+    pending lean_compiler_neverextractattr_pending;
+    port "_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2" = crate::compiler::never_extract_attr::init_fn {
+        fn l___private_Lean_Compiler_NeverExtractAttr_0__Lean_initFn_00___x40_Lean_Compiler_NeverExtractAttr_1636298006____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+    }
+    port "_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2" = crate::compiler::never_extract_attr::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_NeverExtractAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_NeverExtractAttr_1636298006____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_noncomputableattr_pending;
+    port "_private.Lean.Compiler.NoncomputableAttr.0.Lean.initFn._@.Lean.Compiler.NoncomputableAttr.174063325._hygCtx._hyg.2" = crate::compiler::noncomputable_attr::init_fn {
+        fn l___private_Lean_Compiler_NoncomputableAttr_0__Lean_initFn_00___x40_Lean_Compiler_NoncomputableAttr_174063325____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_coalescerc, lean_compiler_lcnf_emitc, lean_compiler_lcnf_emitutil, lean_compiler_lcnf_expandresetreuse, lean_compiler_lcnf_explicitboxing, lean_compiler_lcnf_inferborrow, lean_compiler_lcnf_propagateborrow, lean_compiler_lcnf_resetreuse, lean_compiler_lcnf_simplegroundexpr, lean_compiler_lcnf_toimpure, lean_compiler_lcnf_toimpuretype, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_specialize];
 }

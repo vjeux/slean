@@ -867,11 +867,20 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 continue;
             }
             // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
-            // nearest constant it is named under. A specialization `f._at_.g.spec_N…` is made in
+            // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
+            // kept after its stripped components). A specialization `f._at_.g.spec_N…` is made in
             // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
-            let mut name = specialization_owner(&p.lean).unwrap_or(p.lean.as_str());
+            let (base, scopes) = match p.lean.split_once("._@.") {
+                Some((base, scopes)) => (base, Some(scopes)),
+                None => (p.lean.as_str(), None),
+            };
+            let mut name = specialization_owner(base).unwrap_or(base);
             let rec = loop {
-                if let Some(r) = tdb.record(name) {
+                let full = match scopes {
+                    Some(s) => format!("{name}._@.{s}"),
+                    None => name.to_string(),
+                };
+                if let Some(r) = tdb.record(&full) {
                     break r;
                 }
                 match name.rsplit_once('.') {

@@ -96,7 +96,10 @@ Lean.hasNeverExtractAttribute = compiler::never_extract_attr::has_never_extract_
 # pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4 = compiler::options::init_fn_compiler_ignore_borrow_annotation
 # pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4 = compiler::options::init_fn_compiler_postpone_compile
 # pending (startup, off until its landing gate): _private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4 = compiler::options::init_fn_compiler_in_lean_ir
+# pending (startup, off until its landing gate): _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn_lam_0 (via Lean.Core.CoreM)
 # Lean.Compiler.NoncomputableAttr:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.NoncomputableAttr.0.Lean.initFn._@.Lean.Compiler.NoncomputableAttr.174063325._hygCtx._hyg.2 = compiler::noncomputable_attr::init_fn
 Lean.addNoncomputable = compiler::noncomputable_attr::add_noncomputable
 Lean.isNoncomputable = compiler::noncomputable_attr::is_noncomputable
 # Lean.Compiler.Old:
@@ -228,6 +231,8 @@ Lean.IR.FnBody.replaceVar = compiler::ir::norm_ids::fn_body_replace_var
 Lean.IR.checkDecl = compiler::ir::checker::check_decl_entry
 Lean.IR.checkDecls = compiler::ir::checker::check_decls
 Lean.IR.UnboxResult.hasUnboxAttr = compiler::ir::unbox_result::has_unbox_attr
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2 = compiler::ir::unbox_result::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._lam_0._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2 = compiler::ir::unbox_result::init_fn_lam_0 (via Lean.Core.CoreM)
 Lean.IR.updateSorryDep = compiler::ir::sorry::update_sorry_dep
 Lean.IR.nameToIRType = compiler::ir::to_ir_type::name_to_ir_type
 Lean.IR.toIRType = compiler::ir::to_ir_type::to_ir_type
