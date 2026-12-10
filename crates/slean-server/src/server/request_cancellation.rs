@@ -130,3 +130,86 @@ pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
             .map_err(lean_obj::Value::into_obj),
     )
 }
+
+// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` dictionary).
+
+lean_obj::import! {
+    pap fn was_cancelled_by_cancel_request_pap(tk: Obj) -> Closure = "l_Lean_Server_RequestCancellationToken_wasCancelledByCancelRequest___boxed" / 2;
+    pap fn cancellable_t_check_cancelled_pap(ty: Obj, inst_monad: Obj, inst_lift: Obj) -> Closure = "l_Lean_Server_CancellableT_checkCancelled___boxed" / 4;
+}
+
+/// `Lean.Server.CancellableT.run tk x`: `x tk`.
+pub fn cancellable_t_run(tk: RequestCancellationToken, x: Obj) -> Obj {
+    Closure::from_obj(x).apply1(tk.into_obj())
+}
+
+/// `Lean.Server.CancellableT.run._redArg`.
+pub fn cancellable_t_run_red_arg(tk: Obj, x: Obj) -> Obj {
+    cancellable_t_run(RequestCancellationToken::from_obj(tk), x)
+}
+
+/// `Lean.Server.CancellableT.checkCancelled tk`: in `m`, `.error .requestCancelled` once the
+/// token was cancelled by a cancel request (asked through the `MonadLiftT BaseIO m` lift), else
+/// `.ok ()`.
+pub fn cancellable_t_check_cancelled(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    tk: &RequestCancellationToken,
+) -> Obj {
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let lifted = Closure::from_obj(inst_lift.into_obj())
+        .apply2(Obj::boxed(0), was_cancelled_by_cancel_request_pap(tk.clone().into_obj()).into_obj());
+    let d2 = d.clone();
+    d.bind(lifted, move |cancelled| {
+        if support::to_bool(&cancelled) {
+            // `RequestCancellation.requestCancelled`: the empty structure.
+            d2.pure(Except::<Obj, Obj>::error(Obj::boxed(0)).into_obj())
+        } else {
+            d2.pure(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
+        }
+    })
+}
+
+/// `Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO`:
+/// `⟨CancellableT.checkCancelled⟩`.
+pub fn inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+) -> lean_types::lean::server::request_cancellation::MonadCancellable<Obj> {
+    Value::from_obj(
+        cancellable_t_check_cancelled_pap(Obj::boxed(0), inst_monad.into_obj(), inst_lift.into_obj()).into_obj(),
+    )
+}
+
+/// `Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO._redArg`.
+pub fn inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io_red_arg(
+    inst_monad: Obj,
+    inst_lift: Obj,
+) -> Obj {
+    inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io(Value::from_obj(inst_monad), Value::from_obj(inst_lift))
+        .into_obj()
+}
+
+/// `Lean.Server.instMonadCancellableOfMonadLift`: `⟨liftM MonadCancellable.checkCancelled⟩`.
+pub fn inst_monad_cancellable_of_monad_lift(
+    inst_lift: lean_types::init::prelude::MonadLift<Obj>,
+    inst: lean_types::lean::server::request_cancellation::MonadCancellable<Obj>,
+) -> lean_types::lean::server::request_cancellation::MonadCancellable<Obj> {
+    Value::from_obj(Closure::from_obj(inst_lift.into_obj()).apply2(Obj::boxed(0), inst.into_obj()))
+}
+
+/// `Lean.Server.instMonadCancellableOfMonadLift._redArg`.
+pub fn inst_monad_cancellable_of_monad_lift_red_arg(inst_lift: Obj, inst: Obj) -> Obj {
+    inst_monad_cancellable_of_monad_lift(Value::from_obj(inst_lift), Value::from_obj(inst)).into_obj()
+}
+
+/// `Lean.Server.RequestCancellation.check`: `MonadCancellable.checkCancelled` (the instance's one
+/// field).
+pub fn request_cancellation_check(inst: &lean_types::lean::server::request_cancellation::MonadCancellable<Obj>) -> Obj {
+    inst.as_obj().clone()
+}
+
+/// `Lean.Server.RequestCancellation.check._redArg`.
+pub fn request_cancellation_check_red_arg(inst: &Obj) -> Obj {
+    inst.clone()
+}

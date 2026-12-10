@@ -1514,3 +1514,17 @@ pub fn inst_inhabited_server_request_response_red_arg() -> Obj {
 pub fn inst_inhabited_server_request_response_default_red_arg() -> Obj {
     inst_inhabited_server_request_response_default().into_obj()
 }
+
+/// `Lean.Server.RequestM.readDoc` (monad-generic): `do let rc ← readThe RequestContext; return
+/// rc.doc` over the caller's `Monad` dictionary.
+pub fn request_m_read_doc(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_reader: lean_types::init::prelude::MonadReaderOf<Obj>,
+) -> Obj {
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let d2 = d.clone();
+    // `MonadReaderOf` has one field: the instance is `read`.
+    d.bind(inst_reader.into_obj(), move |rc| {
+        d2.pure(RequestContext::from_obj(rc).doc().clone().into_obj())
+    })
+}

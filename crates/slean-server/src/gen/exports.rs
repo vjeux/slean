@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c19034579d660871
+//! ports.txt fingerprint: 33eae849b5c33f18
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3725,6 +3725,41 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_requestcancellation_pending;
+    port "Lean.Server.CancellableT.run" = crate::server::request_cancellation::cancellable_t_run {
+        fn l_Lean_Server_CancellableT_run(x0: _ O, x1: _ O, x2: lean_types::lean::server::request_cancellation::RequestCancellationToken, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.CancellableT.run._redArg" = crate::server::request_cancellation::cancellable_t_run_red_arg {
+        fn l_Lean_Server_CancellableT_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.CancellableT.checkCancelled" = crate::server::request_cancellation::cancellable_t_check_cancelled {
+        fn l_Lean_Server_CancellableT_checkCancelled(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: &lean_types::lean::server::request_cancellation::RequestCancellationToken) -> lean_obj::Obj;
+        boxed l_Lean_Server_CancellableT_checkCancelled___boxed;
+        red_arg l_Lean_Server_CancellableT_checkCancelled___redArg(x1, x2, x3 borrowed) boxed l_Lean_Server_CancellableT_checkCancelled___redArg___boxed;
+    }
+    port "Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO" = crate::server::request_cancellation::inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io {
+        fn l_Lean_Server_instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>) -> lean_types::lean::server::request_cancellation::MonadCancellable<lean_obj::Obj>;
+    }
+    port "Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO._redArg" = crate::server::request_cancellation::inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io_red_arg {
+        fn l_Lean_Server_instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.instMonadCancellableOfMonadLift" = crate::server::request_cancellation::inst_monad_cancellable_of_monad_lift {
+        fn l_Lean_Server_instMonadCancellableOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::server::request_cancellation::MonadCancellable<lean_obj::Obj>) -> lean_types::lean::server::request_cancellation::MonadCancellable<lean_obj::Obj>;
+    }
+    port "Lean.Server.instMonadCancellableOfMonadLift._redArg" = crate::server::request_cancellation::inst_monad_cancellable_of_monad_lift_red_arg {
+        fn l_Lean_Server_instMonadCancellableOfMonadLift___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.RequestCancellation.check" = crate::server::request_cancellation::request_cancellation_check {
+        fn l_Lean_Server_RequestCancellation_check(x0: _ O, x1: &lean_types::lean::server::request_cancellation::MonadCancellable<lean_obj::Obj>) -> lean_obj::Obj;
+        boxed l_Lean_Server_RequestCancellation_check___boxed;
+    }
+    port "Lean.Server.RequestCancellation.check._redArg" = crate::server::request_cancellation::request_cancellation_check_red_arg {
+        fn l_Lean_Server_RequestCancellation_check___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Server_RequestCancellation_check___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_server_requests_pending;
     port "Lean.Server.RequestError.methodNotFound" = crate::server::requests::request_error_method_not_found {
         fn l_Lean_Server_RequestError_methodNotFound(x0: &lean_obj::LString) -> lean_types::lean::server::requests::RequestError;
@@ -3952,6 +3987,10 @@ lean_obj::export! {
     port "Lean.Server.instInhabitedServerRequestResponse.default._redArg" = crate::server::requests::inst_inhabited_server_request_response_default_red_arg {
         fn l_Lean_Server_instInhabitedServerRequestResponse_default___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Lean_Server_instInhabitedServerRequestResponse_default___redArg___boxed;
+    }
+    port "Lean.Server.RequestM.readDoc" = crate::server::requests::request_m_read_doc {
+        fn l_Lean_Server_RequestM_readDoc(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_Server_RequestM_readDoc___redArg(x1, x2);
     }
 }
 
