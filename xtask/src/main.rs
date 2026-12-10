@@ -30,6 +30,7 @@ mod oracle;
 mod originals;
 mod perf;
 mod perf_bisect;
+mod perf_ports;
 mod port_context;
 mod port_reach;
 mod port_skeleton;
@@ -82,6 +83,7 @@ fn usage() -> String {
         stall::USAGE,
         link_check::USAGE,
         originals::USAGE,
+        perf_ports::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -149,6 +151,7 @@ fn main() {
         Some("stall-check") => stall::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
+        Some("perf-ports") => perf_ports::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),

@@ -1,0 +1,169 @@
+//! `cargo xtask perf-ports [--on] [--root DIR]`: the ports.txt entries that are off only for
+//! performance (fully ported, but their compiled callers reach them through C exports that cost
+//! more than the body), counted per crate; `--on` switches them on in place, for the all-Rust
+//! finish-line build, where no compiled caller remains (the coordinator, Dec 10).
+
+use std::collections::BTreeMap;
+
+pub const USAGE: &str = "  perf-ports [--on] [--root DIR]
+      The ports.txt entries off only for performance: commented with a measured reason
+      (`# compiled (hot accessor ...): `, `# pending (net loss while callers are compiled ...): `,
+      or a pending reason quoting an instruction count such as `+19.6 G instructions`), counted
+      per crate beside the pending entries not gated yet and the drafts. --on rewrites them to
+      active entries in place (for the all-Rust finish-line build; regenerate the exports after
+      it with `cargo xtask abi-gen --exports`). --root: the checkout (default this one).
+";
+
+/// How a commented ports.txt line stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Off {
+    /// Off only for performance (its entry is ported and gated).
+    Perf,
+    /// Pending, not switched on yet for another reason (not gated, a regression).
+    Pending,
+    /// A draft whose glue does not type-check.
+    Draft,
+}
+
+/// A commented entry line's reason and entry (`# pending (why): Lean.X = path`), or None for a
+/// plain comment.
+pub fn classify(line: &str) -> Option<(Off, &str)> {
+    let rest = line.trim().strip_prefix("# ")?;
+    let (head, entry) = rest.split_once("): ")?;
+    if !entry.contains(" = ") {
+        return None;
+    }
+    if head.starts_with("draft") {
+        return Some((Off::Draft, entry));
+    }
+    if head.starts_with("compiled (hot accessor") {
+        return Some((Off::Perf, entry));
+    }
+    if let Some(why) = head.strip_prefix("pending (") {
+        // A measured cost, not a correctness reason (a Mathlib regression stays off).
+        let measured = why.contains("net loss")
+            || why.contains("instructions")
+            || why.starts_with("mathlib/startup")
+            || why.split_whitespace().any(|w| {
+                let w = w.trim_start_matches(['+', '−', '-']);
+                let num: String = w
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || *c == '.')
+                    .collect();
+                !num.is_empty() && matches!(&w[num.len()..], "G" | "M" | "G," | "M,")
+            });
+        let regression = why.contains("regression");
+        return Some((
+            if measured && !regression {
+                Off::Perf
+            } else {
+                Off::Pending
+            },
+            entry,
+        ));
+    }
+    if head.starts_with("pending") {
+        return Some((Off::Pending, entry));
+    }
+    None
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let on = args.iter().any(|a| a == "--on");
+    let root = args
+        .iter()
+        .position(|a| a == "--root")
+        .and_then(|i| args.get(i + 1))
+        .map_or_else(crate::util::repo_root, std::path::PathBuf::from);
+    // crate -> (perf, pending, draft)
+    let mut counts: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
+    let dirs = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
+    for d in dirs.flatten() {
+        let path = d.path().join("ports.txt");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let name = d.file_name().to_string_lossy().to_string();
+        let mut out = String::with_capacity(text.len());
+        let mut changed = false;
+        for line in text.split_inclusive('\n') {
+            match classify(line) {
+                Some((Off::Perf, entry)) => {
+                    counts.entry(name.clone()).or_default().0 += 1;
+                    if on {
+                        out.push_str(entry.trim_end());
+                        out.push('\n');
+                        changed = true;
+                        continue;
+                    }
+                }
+                Some((Off::Pending, _)) => counts.entry(name.clone()).or_default().1 += 1,
+                Some((Off::Draft, _)) => counts.entry(name.clone()).or_default().2 += 1,
+                None => {}
+            }
+            out.push_str(line);
+        }
+        if changed {
+            std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    let (mut p, mut q, mut r) = (0, 0, 0);
+    println!(
+        "ports.txt entries off{}: | crate | off for performance | pending (not gated) | draft |",
+        if on {
+            " (performance ones now switched on)"
+        } else {
+            ""
+        }
+    );
+    for (c, (a, b, d)) in &counts {
+        println!("| {c} | {a} | {b} | {d} |");
+        p += a;
+        q += b;
+        r += d;
+    }
+    println!("| **all** | {p} | {q} | {r} |");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR30: an entry off for a measured cost is a performance one; a pending entry not
+    /// gated yet, a regression and a draft are not.
+    #[test]
+    fn performance_offs_are_told_apart() {
+        let perf = [
+            "# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Level.Data.hash = vocab::level::data_hash",
+            "# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.X = a::b",
+            "# pending (+19.6 G instructions on lean-bench core/structural, Dec 9, oracle bisect): Lean.Y = a::c",
+            "# pending (mathlib/startup: +2.03 G before the in-place updates): Lean.Z = a::d",
+        ];
+        for l in perf {
+            assert_eq!(classify(l).map(|c| c.0), Some(Off::Perf), "{l}");
+        }
+        assert_eq!(
+            classify(perf[0]).unwrap().1,
+            "Lean.Level.Data.hash = vocab::level::data_hash"
+        );
+        let pending = [
+            "# pending (batch off until the landing gate): Lean.A = a::a",
+            "# pending (ToLCNF batch 5, written, not yet gated; switched on at the next 2,000-line gate): Lean.B = a::b",
+            "# pending (Mathlib regression: \"aliases can only be registered during initialization\" at import, kernel-perf canary 9 of 84, Dec 9): Lean.C = a::c",
+        ];
+        for l in pending {
+            assert_eq!(classify(l).map(|c| c.0), Some(Off::Pending), "{l}");
+        }
+        assert_eq!(
+            classify("# draft (its glue does not type-check yet, spec 016 FR27): Lean.D = a::d")
+                .map(|c| c.0),
+            Some(Off::Draft)
+        );
+        assert_eq!(
+            classify("# Ported Lean declarations and their Rust functions."),
+            None
+        );
+    }
+}
