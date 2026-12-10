@@ -100,10 +100,10 @@ pub mod exports {
     pub fn reduce_method(m: &mut SimpM<'_>, op_name: LString, e: Expr) -> R<Step> {
         super::reduce_method(m, op_name.as_str(), &e)
     }
-    pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
-        super::reduce_beq(m, e)
+    pub fn reduce_beq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_beq(m, &e)
     }
-    pub fn reduce_ord(m: &mut SimpM<'_>, e: &Expr) -> R<Step> {
-        super::reduce_ord(m, e)
+    pub fn reduce_ord(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_ord(m, &e)
     }
 }
