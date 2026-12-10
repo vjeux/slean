@@ -803,20 +803,63 @@ pub fn profileit_simp<T: lean_obj::Value>(
 fn mk_congr_simp_go_q(
     m: &mut MetaM<'_>,
     f: &Expr,
+    congr_consts: bool,
 ) -> R<Option<lean_types::lean::meta::congr_theorems::CongrTheorem>> {
-    use lean_types::lean::meta::congr_theorems::CongrArgKind as K;
+    use lean_types::lean::meta::congr_theorems::{CongrArgKind as K, CongrTheoremApi as _};
     let info = slean_meta::fun_info::get_fun_info(m, f, None)?;
     let kinds = slean_meta::congr_theorems::get_congr_simp_kinds(m, f, &info)?;
     if kinds.iter().all(|k| matches!(k, K::Fixed | K::Eq)) {
         return Ok(None);
     }
-    let kinds: LArray<lean_types::Boxed<K>> =
-        kinds.into_iter().map(lean_types::Boxed::new).collect();
-    Ok(
-        lc::meta::congr_theorems::mk_congr_simp_core_q(m, f.clone(), info, kinds, true)?
+    let core =
+        |m: &mut MetaM<'_>, kinds: &[K]| {
+            let kinds: LArray<lean_types::Boxed<K>> =
+                kinds.iter().map(|k| lean_types::Boxed::new(*k)).collect();
+            Ok(lc::meta::congr_theorems::mk_congr_simp_core_q(
+                m,
+                f.clone(),
+                info.clone(),
+                kinds,
+                true,
+            )?
             .get()
-            .cloned(),
-    )
+            .cloned())
+        };
+    if !congr_consts {
+        return core(m, &kinds);
+    }
+    let ExprView::Const { decl_name, us } = f.view() else {
+        return core(m, &kinds);
+    };
+    let (decl_name, us) = (decl_name.clone(), us.clone());
+    let Some(thm) =
+        slean_meta::congr_theorems::mk_congr_simp_for_const_q(m, decl_name.clone(), us)?
+    else {
+        return core(m, &kinds);
+    };
+    let same = thm.arg_kinds().len() == kinds.len()
+        && thm
+            .arg_kinds()
+            .iter()
+            .zip(&kinds)
+            .all(|(a, b)| a.get() == *b);
+    if same {
+        if is_tracing_enabled_for(m.inner(), C_CONGR_THM.get()) {
+            let msg = m!("used global `", lc::expr::get_app_fn(thm.proof()), "`");
+            add_trace(m, C_CONGR_THM.get(), msg)?;
+        }
+        Ok(Some(thm))
+    } else {
+        if is_tracing_enabled_for(m.inner(), C_CONGR_THM.get()) {
+            let msg = m!(
+                "argKind mismatch while generating congr_simp theorem for `",
+                decl_name,
+                "`"
+            );
+            add_trace(m, C_CONGR_THM.get(), msg)?;
+        }
+        core(m, &kinds)
+    }
 }
 
 /// `mkCongrSimp? f`, ported: none for a matcher application (simple congruence for those), else
@@ -847,7 +890,12 @@ pub fn mk_congr_simp_q_ported(
             return Ok(Some(thm_q.clone()));
         }
         drop(cache);
-        let thm_q = lean_types::Option::from_option(mk_congr_simp_go_q(m.meta_m(), &f)?);
+        let congr_consts = {
+            use lean_types::init::meta_types::SimpConfigApi as _;
+            m.simp_ctx().config().congr_consts()
+        };
+        let thm_q =
+            lean_types::Option::from_option(mk_congr_simp_go_q(m.meta_m(), &f, congr_consts)?);
         let key = f.clone();
         let value = thm_q.clone();
         m.modify_simp_state(|s| {
