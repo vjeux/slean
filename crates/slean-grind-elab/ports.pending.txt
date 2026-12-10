@@ -50,3 +50,4 @@ _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabOptDSimproc =
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpVariant = d_simp::entry_elab_d_simp_variant
 _private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.evalSymDSimp = d_simp::eval_sym_d_simp
 _private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.elabGrindAnnotated = annotated::elab_grind_annotated
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalNestedTactic = builtin_tactic::eval_nested_tactic
