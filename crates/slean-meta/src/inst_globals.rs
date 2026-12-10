@@ -176,3 +176,117 @@ pub fn inst_to_format_unification_hints() -> Closure {
         lc::meta::discr_tree::basic::discr_tree_format(inst, tree).into_obj()
     })
 }
+
+// -------------------------------------------------------------------------------------------------
+// TryThis, Hint (Lean/Meta/TryThis.lean, Lean/Meta/Hint.lean)
+
+use lean_types::lean::meta::try_this::{Suggestion as TryThisSuggestion, SuggestionText};
+
+/// `{ suggestion := t : TryThis.Suggestion }`: every other field at its default `none`.
+fn try_this_suggestion_of(t: SuggestionText) -> TryThisSuggestion {
+    TryThisSuggestion::mk(
+        t,
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    )
+}
+
+/// `instance : ToMessageData SuggestionText`: the syntax, or the string.
+pub fn try_this_inst_to_message_data_suggestion_text() -> Closure {
+    method1(|x| {
+        crate::try_this::suggestion_text_to_message_data(&SuggestionText::from_obj(x)).into_obj()
+    })
+}
+
+/// `instance : Coe String SuggestionText := ⟨.string⟩`.
+pub fn try_this_inst_coe_string_suggestion_text() -> Closure {
+    method1(|x| SuggestionText::string(LString::from_obj(x)).into_obj())
+}
+
+/// `instance : ToMessageData Suggestion`: `s.messageData?.getD (toMessageData s.suggestion)`.
+pub fn try_this_inst_to_message_data_suggestion() -> Closure {
+    method1(|x| {
+        crate::try_this::suggestion_to_message_data(&TryThisSuggestion::from_obj(x)).into_obj()
+    })
+}
+
+/// `instance : Coe SuggestionText Suggestion`: `{ suggestion := t }`.
+pub fn try_this_inst_coe_suggestion_text_suggestion() -> Closure {
+    method1(|x| try_this_suggestion_of(SuggestionText::from_obj(x)).into_obj())
+}
+
+/// `instance : Coe TryThis.SuggestionText Hint.Suggestion`: `{ suggestion := t }`, `span?` and
+/// `previewSpan?` `none`, `diffGranularity := .auto`.
+pub fn hint_inst_coe_suggestion_text_suggestion() -> Closure {
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
+    method1(|x| {
+        Suggestion::mk(
+            try_this_suggestion_of(SuggestionText::from_obj(x)),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            DiffGranularity::Auto,
+        )
+        .into_obj()
+    })
+}
+
+/// `instance : ToMessageData Hint.Suggestion`: `toMessageData s.toTryThisSuggestion`.
+pub fn hint_inst_to_message_data_suggestion() -> Closure {
+    use lean_types::lean::meta::hint::{Suggestion, SuggestionApi as _};
+    method1(|x| {
+        let s = Suggestion::from_obj(x);
+        crate::try_this::suggestion_to_message_data(s.to_try_this_suggestion()).into_obj()
+    })
+}
+
+// -------------------------------------------------------------------------------------------------
+// CoeAttr (Lean/Meta/CoeAttr.lean)
+
+slean_core::static_name! {
+    N_COE_FN_TYPE = "Lean.Meta.CoeFnType";
+    N_COE_FN_TYPE_COE = "Lean.Meta.CoeFnType.coe";
+    N_COE_FN_TYPE_COE_FUN = "Lean.Meta.CoeFnType.coeFun";
+    N_COE_FN_TYPE_COE_SORT = "Lean.Meta.CoeFnType.coeSort";
+    N_COE_FN_INFO = "Lean.Meta.CoeFnInfo";
+    N_COE_FN_INFO_MK = "Lean.Meta.CoeFnInfo.mk";
+}
+
+/// `toExpr` of `CoeFnType`: its constructor's constant.
+fn coe_fn_type_to_expr(t: lean_types::lean::meta::coe_attr::CoeFnType) -> Expr {
+    use lean_types::lean::meta::coe_attr::CoeFnType;
+    cnst(match t {
+        CoeFnType::Coe => N_COE_FN_TYPE_COE.get(),
+        CoeFnType::CoeFun => N_COE_FN_TYPE_COE_FUN.get(),
+        CoeFnType::CoeSort => N_COE_FN_TYPE_COE_SORT.get(),
+    })
+}
+
+/// `instance : ToExpr CoeFnType`.
+pub fn inst_to_expr_coe_fn_type() -> ToExpr<Obj> {
+    use lean_types::lean::meta::coe_attr::CoeFnType;
+    let to_expr = method1(|x| {
+        let t = CoeFnType::from_repr(x.unbox().expect("CoeFnType: a boxed scalar") as u8);
+        coe_fn_type_to_expr(t).into_obj()
+    });
+    ToExpr::mk(to_expr.into_obj(), cnst(N_COE_FN_TYPE.get()))
+}
+
+/// `instance : ToExpr CoeFnInfo`: `mkApp3 (mkConst ``CoeFnInfo.mk) (toExpr a) (toExpr b) (toExpr c)`.
+pub fn inst_to_expr_coe_fn_info() -> ToExpr<lean_types::lean::meta::coe_attr::CoeFnInfo> {
+    use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnInfoApi as _};
+    let to_expr = method1(|x| {
+        let i = CoeFnInfo::from_obj(x);
+        let e = Expr::app(
+            Expr::app(
+                Expr::app(cnst(N_COE_FN_INFO_MK.get()), nat_to_expr(i.num_args())),
+                nat_to_expr(i.coercee()),
+            ),
+            coe_fn_type_to_expr(i.r#type()),
+        );
+        e.into_obj()
+    });
+    ToExpr::mk(to_expr.into_obj(), cnst(N_COE_FN_INFO.get()))
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93299dd846716bc9
+//! ports.txt fingerprint: 505d1f7afc08b3da
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5723,6 +5723,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_coeattr_pending;
+    global l_Lean_Meta_instToExprCoeFnType = crate::inst_globals::inst_to_expr_coe_fn_type;
+    global l_Lean_Meta_instToExprCoeFnInfo = crate::inst_globals::inst_to_expr_coe_fn_info;
+}
+
+lean_obj::export! {
     pending lean_meta_collectmvars_pending;
     port "Lean.Meta.getMVarsAtDecl" = crate::collect_mvars::exports::get_mvars_at_decl {
         fn l_Lean_Meta_getMVarsAtDecl(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
@@ -5815,6 +5821,12 @@ lean_obj::export! {
     global l_Lean_Meta_eqn1ThmSuffix = crate::closed_terms::eqn1_thm_suffix;
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
+}
+
+lean_obj::export! {
+    pending lean_meta_hint_pending;
+    global l_Lean_Meta_Hint_instCoeSuggestionTextSuggestion = crate::inst_globals::hint_inst_coe_suggestion_text_suggestion;
+    global l_Lean_Meta_Hint_instToMessageDataSuggestion = crate::inst_globals::hint_inst_to_message_data_suggestion;
 }
 
 lean_obj::export! {
@@ -6077,6 +6089,14 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_transparencymode_pending;
     global l_Lean_Meta_TransparencyMode_instToString__lean = crate::inst_globals::transparency_mode_inst_to_string;
+}
+
+lean_obj::export! {
+    pending lean_meta_trythis_pending;
+    global l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestionText = crate::inst_globals::try_this_inst_to_message_data_suggestion_text;
+    global l_Lean_Meta_Tactic_TryThis_instCoeStringSuggestionText = crate::inst_globals::try_this_inst_coe_string_suggestion_text;
+    global l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestion = crate::inst_globals::try_this_inst_to_message_data_suggestion;
+    global l_Lean_Meta_Tactic_TryThis_instCoeSuggestionTextSuggestion = crate::inst_globals::try_this_inst_coe_suggestion_text_suggestion;
 }
 
 lean_obj::export! {
