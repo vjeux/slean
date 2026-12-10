@@ -883,3 +883,17 @@ _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon
 _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore = library_suggestions::sine_qua_non::frequency_score
 Lean.LibrarySuggestions.SineQuaNon.sineQuaNon = library_suggestions::sine_qua_non::sine_qua_non
 Lean.LibrarySuggestions.sineQuaNonSelector = library_suggestions::sine_qua_non::sine_qua_non_selector
+Lean.IR.leanMainFn = compiler::ir::emit_llvm::lean_main_fn
+Lean.IR.EmitLLVM.instInhabitedM = compiler::ir::emit_llvm::inst_inhabited_m
+Lean.IR.LLVM.size_tType = compiler::ir::emit_llvm::size_t_type
+Lean.IR.LLVM.unsignedType = compiler::ir::emit_llvm::unsigned_type
+Lean.IR.LLVM.getOrAddFunction = compiler::ir::emit_llvm::get_or_add_function
+Lean.IR.LLVM.getOrAddGlobal = compiler::ir::emit_llvm::get_or_add_global
+Lean.IR.EmitLLVM.toHexDigit = compiler::ir::emit_llvm::to_hex_digit
+Lean.IR.EmitLLVM.quoteString = compiler::ir::emit_llvm::quote_string
+Lean.IR.EmitLLVM.IRType.isIntegerType = compiler::ir::emit_llvm::ir_type_is_integer_type
+Lean.IR.EmitLLVM.ensureHasDefault' = compiler::ir::emit_llvm::ensure_has_default_prime
+Lean.IR.getLeanHBcPath = compiler::ir::emit_llvm::get_lean_h_bc_path
+Lean.IR.getModuleGlobals = compiler::ir::emit_llvm::get_module_globals
+Lean.IR.getModuleFunctions = compiler::ir::emit_llvm::get_module_functions
+Lean.IR.emitLLVM = compiler::ir::emit_llvm::emit_llvm
