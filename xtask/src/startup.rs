@@ -146,7 +146,20 @@ fn bisect(slean: &Path, off: &[String]) -> Result<(), String> {
                 .filter(|m| !part.contains(m))
                 .cloned()
                 .collect();
-            let saved = all.saturating_sub(on(&rest)?);
+            // A configuration can fail (a port reading a static another, switched-off one sets):
+            // it is skipped, named.
+            let saved = match on(&rest) {
+                Ok(n) => all.saturating_sub(n),
+                Err(_) => {
+                    println!(
+                        "startup bisect: {} ports ({} … {}) off: the binary fails; skipped",
+                        part.len(),
+                        part[0],
+                        part[part.len() - 1]
+                    );
+                    continue;
+                }
+            };
             if saved < threshold {
                 continue;
             }
