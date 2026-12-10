@@ -1666,3 +1666,5 @@ Lean.Meta.Grind.Arith.CommRing.ncsreify? = arith::comm_ring::reify::ncsreify_q
 
 # kernel batch 18 (pending until the batch's landing gate)
 # pending: Lean.Meta.Grind.mkGoalCore = main_run::mk_goal_core
+# pending: Lean.Meta.Grind.mkInjectiveTheorem = injective::mk_injective_theorem
+# pending: Lean.Meta.Grind.Extension.addInjectiveAttr = injective::extension_add_injective_attr
