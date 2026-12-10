@@ -52,16 +52,21 @@ pub fn main(args: lean_types::List<LString>) -> Result<Obj, IoError> {
         .iter()
         .map(|m| Import::mk(decode_name(m), false, true, false))
         .collect();
-    let empty_arts = Obj::boxed(0);
+    // `arts := {}`: an empty `NameMap ImportArtifacts`.
+    let empty_arts = <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as lean_containers::tree_map::TreeMapExt<Name, Obj>>::empty();
     let env = lean_calls::lean::environment::import_modules(
         LArray::from_vec(imports),
-        lean_types::lean::data::options::Options::from_obj(Obj::boxed(0)),
+        // `{}`: `Options.empty` (an empty map, no trace option set).
+        <lean_types::lean::data::options::Options as lean_types::lean::data::options::OptionsApi>::mk(
+            lean_obj::Value::into_obj(<lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as lean_containers::tree_map::TreeMapExt<Name, Obj>>::empty()),
+            false,
+        ),
         0,
         LArray::from_vec(Vec::new()),
         false,
         false,
         2,
-        empty_arts,
+        lean_obj::Value::into_obj(empty_arts),
     )?;
     // `constants.tail?.map fun cs => cs.map fun c => decodeNameLit …`.
     let constants_q = match constants.split_first() {

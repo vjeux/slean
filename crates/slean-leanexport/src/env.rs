@@ -3,8 +3,9 @@
 //! exporter's state, and the export of an environment.
 
 use crate::basic::{IoError, M, print_json};
-use lean_containers::rbmap::RBMapExt;
 use lean_containers::smap::SMapExt;
+use lean_containers::tree_map::TreeMapExt;
+use lean_containers::tree_set::TreeSetExt;
 use lean_containers::{HashMapExt, HashSetExt};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -14,8 +15,9 @@ use lean_types::lean_export::basic::{Context, ContextApi, State, StateApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 
-type NameSet = lean_types::lean::data::rb_map::RBNode<Name, Obj>;
-type RecursorMap = lean_types::lean::data::rb_map::RBNode<Name, NameSet>;
+// `NameSet := Std.TreeSet Name Name.quickCmp`, `NameMap α := Std.TreeMap Name α Name.quickCmp`.
+pub(crate) type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+pub(crate) type RecursorMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, NameSet>;
 
 fn cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
     lean_containers::name::quick_cmp(a, b)
@@ -32,7 +34,7 @@ pub(crate) fn default_state() -> State {
     let exprs: HashMap<lean_types::lean::expr::Expr, Nat> = HashMap::with_capacity(10000000);
     let no_m_data: HashMap<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> =
         HashMap::with_capacity(100000);
-    let recursor_map: RecursorMap = RBMapExt::empty();
+    let recursor_map: RecursorMap = TreeMapExt::empty();
     State::mk(
         names,
         levels,
@@ -54,19 +56,20 @@ fn init_state_go(
 ) -> State {
     let consts = lean_calls::lean::environment::constants(env.clone());
     let recursor_map: RecursorMap = consts.fold(
-        RBMapExt::empty(),
+        TreeMapExt::empty(),
         |m: RecursorMap, _k: &Name, info: &ConstantInfo| {
             let ConstantInfoView::RecInfo { val } = info.view() else {
                 return m;
             };
             let rec_name = val.to_constant_val().name().clone();
             let mut m = m;
+            // `recursorMap.alter indName`: the recursor added to the inductive's set.
             for ind in val.all().iter() {
-                let set: NameSet = match m.find(cmp, ind) {
-                    None => RBMapExt::empty(),
+                let set: NameSet = match m.get(cmp, ind) {
+                    None => TreeSetExt::empty(),
                     Some(ns) => ns.clone(),
                 };
-                let set = set.insert(cmp, rec_name.clone(), Obj::boxed(0));
+                let set = set.insert(cmp, rec_name.clone());
                 m = m.insert(cmp, ind.clone(), set);
             }
             m
