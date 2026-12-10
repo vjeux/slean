@@ -2953,10 +2953,10 @@ lean_obj::import! {
 lean_obj::global! {
     /// `TypeName RealizeConstKey` (the key type's name).
     pub static TN_REALIZE_CONST_KEY: Obj =
-        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2952203382____hygCtx___hyg_53";
+        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2952203382____hygCtx___hyg_53_";
     /// `TypeName RealizeConstResult`.
     pub static TN_REALIZE_CONST_RESULT: Obj =
-        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2375967707____hygCtx___hyg_33";
+        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2375967707____hygCtx___hyg_33_";
     /// `BEq RealizeConstKey` (derived).
     pub static INST_BEQ_REALIZE_CONST_KEY: Obj =
         "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey";
