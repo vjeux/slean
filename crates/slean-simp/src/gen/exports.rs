@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8352259cf3ba0d0e
+//! ports.txt fingerprint: 5596e4577fc8197b
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3618,6 +3618,10 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_meta_tactic_simp_arith_int_basic_pending;
+    port "Int.Internal.Linear.Expr.applyPerm" = crate::arith::entry_int_expr_apply_perm {
+        fn l_Int_Internal_Linear_Expr_applyPerm(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>, x1: lean_types::init::data::int::linear::Expr) -> lean_types::init::data::int::linear::Expr;
+        boxed l_Int_Internal_Linear_Expr_applyPerm___boxed;
+    }
     global l_Lean_Meta_Simp_Arith_Int_instToExprPoly = crate::inst_globals::int_inst_to_expr_poly;
     global l_Lean_Meta_Simp_Arith_Int_instToExprExpr = crate::inst_globals::int_inst_to_expr_expr;
 }

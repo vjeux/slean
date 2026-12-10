@@ -1713,3 +1713,31 @@ pub mod exports {
         int::gcd_all(p)
     }
 }
+
+/// `Int.Internal.Linear.Expr.applyPerm perm e` (`Simp/Arith/Int/Basic.lean`): each variable
+/// renamed by the permutation (kept when it has no image).
+pub fn int_expr_apply_perm(
+    perm: &lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>,
+    e: &lean_types::init::data::int::linear::Expr,
+) -> lean_types::init::data::int::linear::Expr {
+    use lean_containers::HashMapExt;
+    use lean_types::init::data::int::linear::{Expr as LExpr, ExprApi as _, ExprView as V};
+    let go = |a: &LExpr| int_expr_apply_perm(perm, a);
+    match e.view() {
+        V::Num { v } => LExpr::num(v.clone()),
+        V::Var { i } => LExpr::var(perm.get(i).cloned().unwrap_or_else(|| i.clone())),
+        V::Neg { a } => LExpr::neg(go(a)),
+        V::Add { a, b } => LExpr::add(go(a), go(b)),
+        V::Sub { a, b } => LExpr::sub(go(a), go(b)),
+        V::MulL { k, a } => LExpr::mul_l(k.clone(), go(a)),
+        V::MulR { a, k } => LExpr::mul_r(go(a), k.clone()),
+    }
+}
+
+/// The export of `Int.Internal.Linear.Expr.applyPerm`.
+pub fn entry_int_expr_apply_perm(
+    perm: &lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>,
+    e: lean_types::init::data::int::linear::Expr,
+) -> lean_types::init::data::int::linear::Expr {
+    int_expr_apply_perm(perm, &e)
+}
