@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b0529da621c99c12
+//! ports.txt fingerprint: a0d9ef6e2d8f262c
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -179,6 +179,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_DocString_Parser] meta [runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_DocString_Parser];
     forward [
+        l_Lean_Parser_Command_declModifiers___redArg() -> O; // Lean.Parser.Command.declModifiers._redArg def (Void) : Object
+        l_Lean_Parser_Command_declModifiers___redArg___boxed(O) -> O; // Lean.Parser.Command.declModifiers._redArg (boxed)
     ];
     aliases [l_Lean_Parser_Command_InternalSyntax_end__local__scope];
     globals [l_Lean_Parser_Command_declId___lam__0___closed__0___boxed__const__1, l_Lean_Parser_Command_declId___lam__0___closed__1___boxed__const__1];
@@ -187,7 +189,6 @@ lean_obj::export! {
     port "Lean.Parser.Command.declModifiers" = crate::command::command_decl_modifiers {
         fn l_Lean_Parser_Command_declModifiers(x0: bool) -> lean_types::lean::parser::types::Parser;
         boxed l_Lean_Parser_Command_declModifiers___boxed;
-        red_arg l_Lean_Parser_Command_declModifiers___redArg(void) boxed l_Lean_Parser_Command_declModifiers___redArg___boxed;
     }
     global l_Lean_Parser_Command_contractDeclVal = crate::command::command_contract_decl_val;
     global l_Lean_Parser_Command_protected = crate::command::command_protected;
@@ -1355,6 +1356,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Term] meta [];
     forward [
+        l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter___redArg() -> O; // Lean.Parser.Term.notFollowedByRedefinedTermToken.formatter._redArg def (Void) : Object
+        l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter___redArg___boxed(O) -> O; // Lean.Parser.Term.notFollowedByRedefinedTermToken.formatter._redArg (boxed)
+        l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer___redArg() -> O; // Lean.Parser.Term.notFollowedByRedefinedTermToken.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.Term.notFollowedByRedefinedTermToken.parenthesizer._redArg (boxed)
     ];
     aliases [l_Lean_Parser_Term_InternalSyntax_doSkip];
     globals [];
@@ -1530,7 +1535,6 @@ lean_obj::export! {
     port "Lean.Parser.Term.notFollowedByRedefinedTermToken.parenthesizer" = crate::gen_pp::r_do::term_not_followed_by_redefined_term_token_parenthesizer {
         fn l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer___boxed;
-        red_arg l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer___redArg(void) boxed l_Lean_Parser_Term_notFollowedByRedefinedTermToken_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.Term.termBeforeDo.parenthesizer" = crate::gen_pp::r_do::term_term_before_do_parenthesizer {
         fn l_Lean_Parser_Term_termBeforeDo_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -1739,7 +1743,6 @@ lean_obj::export! {
     port "Lean.Parser.Term.notFollowedByRedefinedTermToken.formatter" = crate::gen_pp::r_do::term_not_followed_by_redefined_term_token_formatter {
         fn l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter___boxed;
-        red_arg l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter___redArg(void) boxed l_Lean_Parser_Term_notFollowedByRedefinedTermToken_formatter___redArg___boxed;
     }
     port "Lean.Parser.Term.doIfLet.parenthesizer" = crate::gen_pp::r_do::term_do_if_let_parenthesizer {
         fn l_Lean_Parser_Term_doIfLet_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -1959,18 +1962,42 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_PrettyPrinter_Parenthesizer, runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Parser_Basic, runtime_initialize_Lean_Parser_Extension] meta [runtime_initialize_Lean_Hygiene];
     forward [
+        l_Lean_Parser_adaptCacheableContext_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.adaptCacheableContext.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_adaptCacheableContext_formatter___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.adaptCacheableContext.formatter._redArg (boxed)
+        l_Lean_Parser_adaptCacheableContext_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.Parser.adaptCacheableContext.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_adaptCacheableContext_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.adaptCacheableContext.parenthesizer._redArg (boxed)
+        l_Lean_Parser_dbgTraceState_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.dbgTraceState.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_dbgTraceState_formatter___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.dbgTraceState.formatter._redArg (boxed)
+        l_Lean_Parser_dbgTraceState_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.Parser.dbgTraceState.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_dbgTraceState_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.dbgTraceState.parenthesizer._redArg (boxed)
         l_Lean_Parser_decQuotDepth_formatter(O, O, O, O, O) -> O; // Lean.Parser.decQuotDepth.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_decQuotDepth_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.decQuotDepth.formatter (boxed)
         l_Lean_Parser_decQuotDepth_parenthesizer(O, O, O, O, O) -> O; // Lean.Parser.decQuotDepth.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_decQuotDepth_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.decQuotDepth.parenthesizer (boxed)
+        l_Lean_Parser_evalInsideQuot_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.evalInsideQuot.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_evalInsideQuot_formatter___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.evalInsideQuot.formatter._redArg (boxed)
+        l_Lean_Parser_evalInsideQuot_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.Parser.evalInsideQuot.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_evalInsideQuot_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.evalInsideQuot.parenthesizer._redArg (boxed)
         l_Lean_Parser_incQuotDepth_formatter(O, O, O, O, O) -> O; // Lean.Parser.incQuotDepth.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_incQuotDepth_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.incQuotDepth.formatter (boxed)
         l_Lean_Parser_incQuotDepth_parenthesizer(O, O, O, O, O) -> O; // Lean.Parser.incQuotDepth.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_incQuotDepth_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.incQuotDepth.parenthesizer (boxed)
-        l_Lean_Parser_sepBy1Indent(O, O, O, u8) -> O; // Lean.Parser.sepBy1Indent def (Object, Object, Object, UInt8) : Object
-        l_Lean_Parser_sepBy1Indent___boxed(O, O, O, O) -> O; // Lean.Parser.sepBy1Indent (boxed)
-        l_Lean_Parser_sepByIndent(O, O, O, u8) -> O; // Lean.Parser.sepByIndent def (Object, Object, Object, UInt8) : Object
-        l_Lean_Parser_sepByIndent___boxed(O, O, O, O) -> O; // Lean.Parser.sepByIndent (boxed)
+        l_Lean_Parser_notSymbol_formatter___redArg() -> O; // Lean.Parser.notSymbol.formatter._redArg def (Void) : Object
+        l_Lean_Parser_notSymbol_formatter___redArg___boxed(O) -> O; // Lean.Parser.notSymbol.formatter._redArg (boxed)
+        l_Lean_Parser_notSymbol_parenthesizer___redArg() -> O; // Lean.Parser.notSymbol.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_notSymbol_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.notSymbol.parenthesizer._redArg (boxed)
+        l_Lean_Parser_ppAllowUngrouped_parenthesizer___redArg() -> O; // Lean.Parser.ppAllowUngrouped.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_ppAllowUngrouped_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.ppAllowUngrouped.parenthesizer._redArg (boxed)
+        l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer___redArg() -> O; // Lean.Parser.ppHardLineUnlessUngrouped.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.ppHardLineUnlessUngrouped.parenthesizer._redArg (boxed)
+        l_Lean_Parser_ppHardSpace_parenthesizer___redArg() -> O; // Lean.Parser.ppHardSpace.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_ppHardSpace_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.ppHardSpace.parenthesizer._redArg (boxed)
+        l_Lean_Parser_ppLine_parenthesizer___redArg() -> O; // Lean.Parser.ppLine.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_ppLine_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.ppLine.parenthesizer._redArg (boxed)
+        l_Lean_Parser_ppSpace_parenthesizer___redArg() -> O; // Lean.Parser.ppSpace.parenthesizer._redArg def (Void) : Object
+        l_Lean_Parser_ppSpace_parenthesizer___redArg___boxed(O) -> O; // Lean.Parser.ppSpace.parenthesizer._redArg (boxed)
+        l_Lean_Parser_sepBy1Indent_formatter___redArg(O, O, O, O, O, O) -> O; // Lean.Parser.sepBy1Indent.formatter._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_sepBy1Indent_formatter___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepBy1Indent.formatter._redArg (boxed)
         l_Lean_Parser_setExpected_formatter(O, O, O, O, O, O) -> O; // Lean.Parser.setExpected.formatter def (@& TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_setExpected_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.setExpected.formatter (boxed)
         l_Lean_Parser_setExpected_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.setExpected.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1979,6 +2006,10 @@ lean_obj::export! {
         l_Lean_Parser_setExpected_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.setExpected.parenthesizer (boxed)
         l_Lean_Parser_setExpected_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.Parser.setExpected.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_setExpected_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.setExpected.parenthesizer._redArg (boxed)
+        l_Lean_Parser_withCache_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.withCache.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_withCache_formatter___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.withCache.formatter._redArg (boxed)
+        l_Lean_Parser_withCache_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.Parser.withCache.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_withCache_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.withCache.parenthesizer._redArg (boxed)
         l_Lean_Parser_withForbidden_formatter(O, O, O, O, O, O) -> O; // Lean.Parser.withForbidden.formatter def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_withForbidden_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.withForbidden.formatter (boxed)
         l_Lean_Parser_withForbidden_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.withForbidden.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1987,10 +2018,13 @@ lean_obj::export! {
         l_Lean_Parser_withForbidden_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.withForbidden.parenthesizer (boxed)
         l_Lean_Parser_withForbidden_parenthesizer___redArg(O, O, O, O, O) -> O; // Lean.Parser.withForbidden.parenthesizer._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_withForbidden_parenthesizer___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Parser.withForbidden.parenthesizer._redArg (boxed)
+        l_Lean_ppSpace_formatter___redArg(O) -> O; // Lean.ppSpace.formatter._redArg def (@& TObject, Void) : Object
+        l_Lean_ppSpace_formatter___redArg___boxed(O, O) -> O; // Lean.ppSpace.formatter._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Parser_Extra_0__Lean_Parser_mkAntiquot___regBuiltin_Lean_Parser_antiquotNestedExpr_formatter__15, init l___private_Lean_Parser_Extra_0__Lean_Parser_mkAntiquot___regBuiltin_Lean_Parser_antiquotNestedExpr_parenthesizer__35, init l___private_Lean_Parser_Extra_0__Lean_Parser_optional___regBuiltin_Lean_Parser_optional_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_many___regBuiltin_Lean_Parser_many_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_many1___regBuiltin_Lean_Parser_many1_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ident___regBuiltin_Lean_Parser_ident_docString__1, constant l_Lean_Parser_ident "Lean.Parser.ident", constant l_Lean_Parser_identWithPartialTrailingDot "Lean.Parser.identWithPartialTrailingDot", constant l_Lean_Parser_rawIdent "Lean.Parser.rawIdent", init l___private_Lean_Parser_Extra_0__Lean_Parser_hygieneInfo___regBuiltin_Lean_Parser_hygieneInfo_docString__1, constant l_Lean_Parser_hygieneInfo "Lean.Parser.hygieneInfo", init l___private_Lean_Parser_Extra_0__Lean_Parser_numLit___regBuiltin_Lean_Parser_numLit_docString__1, constant l_Lean_Parser_numLit "Lean.Parser.numLit", init l___private_Lean_Parser_Extra_0__Lean_Parser_hexnum___regBuiltin_Lean_Parser_hexnum_docString__1, constant l_Lean_Parser_hexnum "Lean.Parser.hexnum", init l___private_Lean_Parser_Extra_0__Lean_Parser_scientificLit___regBuiltin_Lean_Parser_scientificLit_docString__1, constant l_Lean_Parser_scientificLit "Lean.Parser.scientificLit", init l___private_Lean_Parser_Extra_0__Lean_Parser_strLit___regBuiltin_Lean_Parser_strLit_docString__1, constant l_Lean_Parser_strLit "Lean.Parser.strLit", init l___private_Lean_Parser_Extra_0__Lean_Parser_charLit___regBuiltin_Lean_Parser_charLit_docString__1, constant l_Lean_Parser_charLit "Lean.Parser.charLit", init l___private_Lean_Parser_Extra_0__Lean_Parser_nameLit___regBuiltin_Lean_Parser_nameLit_docString__1, constant l_Lean_Parser_nameLit "Lean.Parser.nameLit", init l___private_Lean_Parser_Extra_0__Lean_Parser_group___regBuiltin_Lean_Parser_group_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_many1Indent___regBuiltin_Lean_Parser_many1Indent_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_manyIndent___regBuiltin_Lean_Parser_manyIndent_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_patternIgnore___regBuiltin_Lean_Parser_patternIgnore_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppHardSpace___regBuiltin_Lean_Parser_ppHardSpace_docString__1, constant l_Lean_Parser_ppHardSpace "Lean.Parser.ppHardSpace", init l___private_Lean_Parser_Extra_0__Lean_Parser_ppSpace___regBuiltin_Lean_Parser_ppSpace_docString__1, constant l_Lean_Parser_ppSpace "Lean.Parser.ppSpace", init l___private_Lean_Parser_Extra_0__Lean_Parser_ppLine___regBuiltin_Lean_Parser_ppLine_docString__1, constant l_Lean_Parser_ppLine "Lean.Parser.ppLine", init l___private_Lean_Parser_Extra_0__Lean_Parser_ppRealFill___regBuiltin_Lean_Parser_ppRealFill_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppRealGroup___regBuiltin_Lean_Parser_ppRealGroup_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppIndent___regBuiltin_Lean_Parser_ppIndent_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppGroup___regBuiltin_Lean_Parser_ppGroup_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppDedent___regBuiltin_Lean_Parser_ppDedent_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppAllowUngrouped___regBuiltin_Lean_Parser_ppAllowUngrouped_docString__1, constant l_Lean_Parser_ppAllowUngrouped "Lean.Parser.ppAllowUngrouped", init l___private_Lean_Parser_Extra_0__Lean_Parser_ppDedentIfGrouped___regBuiltin_Lean_Parser_ppDedentIfGrouped_docString__1, init l___private_Lean_Parser_Extra_0__Lean_Parser_ppHardLineUnlessUngrouped___regBuiltin_Lean_Parser_ppHardLineUnlessUngrouped_docString__1, constant l_Lean_Parser_ppHardLineUnlessUngrouped "Lean.Parser.ppHardLineUnlessUngrouped", init l___private_Lean_Parser_Extra_0__Lean_initFn_00___x40_Lean_Parser_Extra_2431976320____hygCtx___hyg_2_] meta [];
     port "Lean.Parser.ppRealFill" = crate::extra::pp_real_fill_entry {
         fn l_Lean_Parser_ppRealFill(x0: &lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
         boxed l_Lean_Parser_ppRealFill___boxed;
@@ -2065,7 +2099,6 @@ lean_obj::export! {
     port "Lean.Parser.dbgTraceState.parenthesizer" = crate::gen_pp::extra::dbg_trace_state_parenthesizer_entry {
         fn l_Lean_Parser_dbgTraceState_parenthesizer(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_dbgTraceState_parenthesizer___boxed;
-        red_arg l_Lean_Parser_dbgTraceState_parenthesizer___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_dbgTraceState_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.withSetOption.parenthesizer" = crate::gen_pp::extra::with_set_option_parenthesizer {
         fn l_Lean_Parser_withSetOption_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2074,7 +2107,6 @@ lean_obj::export! {
     port "Lean.Parser.adaptCacheableContext.formatter" = crate::gen_pp::extra::adapt_cacheable_context_formatter_entry {
         fn l_Lean_Parser_adaptCacheableContext_formatter(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_adaptCacheableContext_formatter___boxed;
-        red_arg l_Lean_Parser_adaptCacheableContext_formatter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_adaptCacheableContext_formatter___redArg___boxed;
     }
     port "Lean.Parser.scientificLit.parenthesizer" = crate::gen_pp::extra::scientific_lit_parenthesizer {
         fn l_Lean_Parser_scientificLit_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2096,7 +2128,6 @@ lean_obj::export! {
     port "Lean.Parser.evalInsideQuot.parenthesizer" = crate::gen_pp::extra::eval_inside_quot_parenthesizer_entry {
         fn l_Lean_Parser_evalInsideQuot_parenthesizer(x0: &lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_evalInsideQuot_parenthesizer___boxed;
-        red_arg l_Lean_Parser_evalInsideQuot_parenthesizer___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_evalInsideQuot_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.patternIgnore.formatter" = crate::gen_pp::extra::pattern_ignore_formatter {
         fn l_Lean_Parser_patternIgnore_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -2125,7 +2156,6 @@ lean_obj::export! {
     port "Lean.Parser.sepBy1Indent.formatter" = crate::gen_pp::extra::sep_by1_indent_formatter_entry {
         fn l_Lean_Parser_sepBy1Indent_formatter(x0: lean_obj::Obj, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_sepBy1Indent_formatter___boxed;
-        red_arg l_Lean_Parser_sepBy1Indent_formatter___redArg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Parser_sepBy1Indent_formatter___redArg___boxed;
     }
     port "Lean.Parser.mkAntiquot.formatter" = crate::gen_pp::extra::mk_antiquot_formatter {
         fn l_Lean_Parser_mkAntiquot_formatter(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -2142,7 +2172,6 @@ lean_obj::export! {
     port "Lean.Parser.adaptCacheableContext.parenthesizer" = crate::gen_pp::extra::adapt_cacheable_context_parenthesizer_entry {
         fn l_Lean_Parser_adaptCacheableContext_parenthesizer(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_adaptCacheableContext_parenthesizer___boxed;
-        red_arg l_Lean_Parser_adaptCacheableContext_parenthesizer___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_adaptCacheableContext_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.withSetOptionValue.parenthesizer" = crate::gen_pp::extra::with_set_option_value_parenthesizer {
         fn l_Lean_Parser_withSetOptionValue_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2184,7 +2213,6 @@ lean_obj::export! {
     port "Lean.Parser.withCache.parenthesizer" = crate::gen_pp::extra::with_cache_parenthesizer_entry {
         fn l_Lean_Parser_withCache_parenthesizer(x0: &lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_withCache_parenthesizer___boxed;
-        red_arg l_Lean_Parser_withCache_parenthesizer___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_withCache_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.nameLit.parenthesizer" = crate::gen_pp::extra::name_lit_parenthesizer {
         fn l_Lean_Parser_nameLit_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2231,7 +2259,6 @@ lean_obj::export! {
     port "Lean.Parser.notSymbol.parenthesizer" = crate::gen_pp::extra::not_symbol_parenthesizer_entry {
         fn l_Lean_Parser_notSymbol_parenthesizer(x0: &lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_notSymbol_parenthesizer___boxed;
-        red_arg l_Lean_Parser_notSymbol_parenthesizer___redArg(void) boxed l_Lean_Parser_notSymbol_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.optional.parenthesizer" = crate::gen_pp::extra::optional_parenthesizer {
         fn l_Lean_Parser_optional_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2273,7 +2300,6 @@ lean_obj::export! {
     port "Lean.Parser.ppHardLineUnlessUngrouped.parenthesizer" = crate::gen_pp::extra::pp_hard_line_unless_ungrouped_parenthesizer {
         fn l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer___boxed;
-        red_arg l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer___redArg(void) boxed l_Lean_Parser_ppHardLineUnlessUngrouped_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.patternIgnore.parenthesizer" = crate::gen_pp::extra::pattern_ignore_parenthesizer {
         fn l_Lean_Parser_patternIgnore_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2282,7 +2308,6 @@ lean_obj::export! {
     port "Lean.Parser.evalInsideQuot.formatter" = crate::gen_pp::extra::eval_inside_quot_formatter_entry {
         fn l_Lean_Parser_evalInsideQuot_formatter(x0: &lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_evalInsideQuot_formatter___boxed;
-        red_arg l_Lean_Parser_evalInsideQuot_formatter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_evalInsideQuot_formatter___redArg___boxed;
     }
     port "Lean.Parser.termParser.parenthesizer" = crate::gen_pp::extra::term_parser_parenthesizer {
         fn l_Lean_Parser_termParser_parenthesizer(x0: lean_obj::Nat, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2295,7 +2320,6 @@ lean_obj::export! {
     port "Lean.Parser.notSymbol.formatter" = crate::gen_pp::extra::not_symbol_formatter_entry {
         fn l_Lean_Parser_notSymbol_formatter(x0: &lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_notSymbol_formatter___boxed;
-        red_arg l_Lean_Parser_notSymbol_formatter___redArg(void) boxed l_Lean_Parser_notSymbol_formatter___redArg___boxed;
     }
     port "Lean.Parser.mkAntiquotSplice.formatter" = crate::gen_pp::extra::mk_antiquot_splice_formatter {
         fn l_Lean_Parser_mkAntiquotSplice_formatter(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -2304,7 +2328,6 @@ lean_obj::export! {
     port "Lean.Parser.ppAllowUngrouped.parenthesizer" = crate::gen_pp::extra::pp_allow_ungrouped_parenthesizer {
         fn l_Lean_Parser_ppAllowUngrouped_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_ppAllowUngrouped_parenthesizer___boxed;
-        red_arg l_Lean_Parser_ppAllowUngrouped_parenthesizer___redArg(void) boxed l_Lean_Parser_ppAllowUngrouped_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.sepBy1.formatter" = crate::gen_pp::extra::sep_by1_formatter {
         fn l_Lean_Parser_sepBy1_formatter(x0: lean_obj::Obj, x1: lean_obj::LString, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -2322,7 +2345,6 @@ lean_obj::export! {
     port "Lean.Parser.ppLine.parenthesizer" = crate::gen_pp::extra::pp_line_parenthesizer {
         fn l_Lean_Parser_ppLine_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_ppLine_parenthesizer___boxed;
-        red_arg l_Lean_Parser_ppLine_parenthesizer___redArg(void) boxed l_Lean_Parser_ppLine_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.ppGroup.parenthesizer" = crate::gen_pp::extra::pp_group_parenthesizer {
         fn l_Lean_Parser_ppGroup_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2347,7 +2369,6 @@ lean_obj::export! {
     port "Lean.Parser.ppHardSpace.parenthesizer" = crate::gen_pp::extra::pp_hard_space_parenthesizer {
         fn l_Lean_Parser_ppHardSpace_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_ppHardSpace_parenthesizer___boxed;
-        red_arg l_Lean_Parser_ppHardSpace_parenthesizer___redArg(void) boxed l_Lean_Parser_ppHardSpace_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.nodeWithAntiquot.parenthesizer" = crate::gen_pp::extra::node_with_antiquot_parenthesizer {
         fn l_Lean_Parser_nodeWithAntiquot_parenthesizer(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2356,7 +2377,6 @@ lean_obj::export! {
     port "Lean.Parser.ppSpace.parenthesizer" = crate::gen_pp::extra::pp_space_parenthesizer {
         fn l_Lean_Parser_ppSpace_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_ppSpace_parenthesizer___boxed;
-        red_arg l_Lean_Parser_ppSpace_parenthesizer___redArg(void) boxed l_Lean_Parser_ppSpace_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.numLit.formatter" = crate::gen_pp::extra::num_lit_formatter {
         fn l_Lean_Parser_numLit_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -2369,7 +2389,6 @@ lean_obj::export! {
     port "Lean.Parser.withCache.formatter" = crate::gen_pp::extra::with_cache_formatter_entry {
         fn l_Lean_Parser_withCache_formatter(x0: &lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_withCache_formatter___boxed;
-        red_arg l_Lean_Parser_withCache_formatter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_withCache_formatter___redArg___boxed;
     }
     port "Lean.Parser.many1Indent.parenthesizer" = crate::gen_pp::extra::many1_indent_parenthesizer {
         fn l_Lean_Parser_many1Indent_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2403,7 +2422,6 @@ lean_obj::export! {
     port "Lean.ppSpace.formatter" = crate::gen_pp::extra::lean_pp_space_formatter {
         fn l_Lean_ppSpace_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_ppSpace_formatter___boxed;
-        red_arg l_Lean_ppSpace_formatter___redArg(x1 borrowed, void) boxed l_Lean_ppSpace_formatter___redArg___boxed;
     }
     port "Lean.Parser.withOpen.parenthesizer" = crate::gen_pp::extra::with_open_parenthesizer {
         fn l_Lean_Parser_withOpen_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -2479,7 +2497,6 @@ lean_obj::export! {
     port "Lean.Parser.dbgTraceState.formatter" = crate::gen_pp::extra::dbg_trace_state_formatter_entry {
         fn l_Lean_Parser_dbgTraceState_formatter(x0: &lean_obj::LString, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_dbgTraceState_formatter___boxed;
-        red_arg l_Lean_Parser_dbgTraceState_formatter___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Parser_dbgTraceState_formatter___redArg___boxed;
     }
     port "Lean.Parser.withoutPosition.formatter" = crate::gen_pp::extra::without_position_formatter {
         fn l_Lean_Parser_withoutPosition_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
@@ -2548,6 +2565,14 @@ lean_obj::export! {
         fn l_Lean_Parser_sepByIndent_formatter(x0: lean_obj::Obj, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_sepByIndent_formatter___boxed;
         red_arg l_Lean_Parser_sepByIndent_formatter___redArg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Parser_sepByIndent_formatter___redArg___boxed;
+    }
+    port "Lean.Parser.sepByIndent" = crate::extra::sep_by_indent {
+        fn l_Lean_Parser_sepByIndent(x0: lean_types::lean::parser::types::Parser, x1: lean_obj::LString, x2: lean_types::lean::parser::types::Parser, x3: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Parser_sepByIndent___boxed;
+    }
+    port "Lean.Parser.sepBy1Indent" = crate::extra::sep_by1_indent {
+        fn l_Lean_Parser_sepBy1Indent(x0: lean_types::lean::parser::types::Parser, x1: lean_obj::LString, x2: lean_types::lean::parser::types::Parser, x3: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Parser_sepBy1Indent___boxed;
     }
 }
 
@@ -2653,6 +2678,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Parser_Module_moduleTk "Lean.Parser.Module.moduleTk", constant l_Lean_Parser_Module_prelude "Lean.Parser.Module.prelude", constant l_Lean_Parser_Module_public "Lean.Parser.Module.public", constant l_Lean_Parser_Module_meta "Lean.Parser.Module.meta", constant l_Lean_Parser_Module_all "Lean.Parser.Module.all", constant l_Lean_Parser_Module_import "Lean.Parser.Module.import", constant l_Lean_Parser_Module_header "Lean.Parser.Module.header", init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_moduleTk_formatter__3, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_prelude_formatter__7, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_public_formatter__11, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_meta_formatter__15, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_all_formatter__19, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_import_formatter__23, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_header_formatter__27, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_module_formatter__31, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_moduleTk_parenthesizer__35, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_prelude_parenthesizer__39, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_public_parenthesizer__43, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_meta_parenthesizer__47, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_all_parenthesizer__51, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_import_parenthesizer__55, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_header_parenthesizer__59, init l___private_Lean_Parser_Module_Syntax_0__Lean_Parser_Module_module___regBuiltin_Lean_Parser_Module_module_parenthesizer__63, constant l_Lean_Parser_Module_module "Lean.Parser.Module.module"] meta [];
     global l_Lean_Parser_Module_moduleTk = crate::module_syntax::module_module_tk;
     global l_Lean_Parser_Module_public = crate::module_syntax::module_public;
     global l_Lean_Parser_Module_header = crate::module_syntax::module_header;
@@ -3220,11 +3246,15 @@ lean_obj::export! {
     forward [
         l_Lean_Parser_Command_commentBody_formatter(O, O, O, O) -> O; // Lean.Parser.Command.commentBody.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_Command_commentBody_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.commentBody.formatter (boxed)
-        l_Lean_Parser_Command_docCommentOpen(O) -> O; // Lean.Parser.Command.docCommentOpen def (Object) : Object
+        l_Lean_Parser_Command_commentBody_parenthesizer___redArg(O) -> O; // Lean.Parser.Command.commentBody.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_Parser_Command_commentBody_parenthesizer___redArg___boxed(O, O) -> O; // Lean.Parser.Command.commentBody.parenthesizer._redArg (boxed)
+        l_Lean_Parser_Command_docCommentOpen_parenthesizer___redArg(O, O, O, O) -> O; // Lean.Parser.Command.docCommentOpen.parenthesizer._redArg def (Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Parser_Command_docCommentOpen_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.docCommentOpen.parenthesizer._redArg (boxed)
         l_Lean_Parser_Command_versoCommentBodyFn(O, O) -> O; // Lean.Parser.Command.versoCommentBodyFn def (Object, Object) : Object
         l_Lean_Parser_Command_versoCommentBody_formatter(O, O, O, O) -> O; // Lean.Parser.Command.versoCommentBody.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_Command_versoCommentBody_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.versoCommentBody.formatter (boxed)
-        l_Lean_Parser_Term_dropParens(O) -> O; // Lean.Parser.Term.dropParens def (TObject) : TObject
+        l_Lean_Parser_Command_versoCommentBody_parenthesizer___redArg(O) -> O; // Lean.Parser.Command.versoCommentBody.parenthesizer._redArg def (@& TObject, Void) : Object
+        l_Lean_Parser_Command_versoCommentBody_parenthesizer___redArg___boxed(O, O) -> O; // Lean.Parser.Command.versoCommentBody.parenthesizer._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Parser_Term_doubleQuotedName_formatter___closed__3___boxed__const__1];
@@ -3885,7 +3915,6 @@ lean_obj::export! {
     port "Lean.Parser.Command.docCommentOpen.parenthesizer" = crate::gen_pp::term::command_doc_comment_open_parenthesizer {
         fn l_Lean_Parser_Command_docCommentOpen_parenthesizer(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_docCommentOpen_parenthesizer___boxed;
-        red_arg l_Lean_Parser_Command_docCommentOpen_parenthesizer___redArg(x0, x2 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_Parser_Command_docCommentOpen_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.Term.inaccessible.parenthesizer" = crate::gen_pp::term::term_inaccessible_parenthesizer {
         fn l_Lean_Parser_Term_inaccessible_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -4014,7 +4043,6 @@ lean_obj::export! {
     port "Lean.Parser.Command.versoCommentBody.parenthesizer" = crate::gen_pp::term::command_verso_comment_body_parenthesizer {
         fn l_Lean_Parser_Command_versoCommentBody_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_versoCommentBody_parenthesizer___boxed;
-        red_arg l_Lean_Parser_Command_versoCommentBody_parenthesizer___redArg(x1 borrowed, void) boxed l_Lean_Parser_Command_versoCommentBody_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.Term.dotIdent.parenthesizer" = crate::gen_pp::term::term_dot_ident_parenthesizer {
         fn l_Lean_Parser_Term_dotIdent_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -4383,7 +4411,6 @@ lean_obj::export! {
     port "Lean.Parser.Command.commentBody.parenthesizer" = crate::gen_pp::term::command_comment_body_parenthesizer {
         fn l_Lean_Parser_Command_commentBody_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_commentBody_parenthesizer___boxed;
-        red_arg l_Lean_Parser_Command_commentBody_parenthesizer___redArg(x1 borrowed, void) boxed l_Lean_Parser_Command_commentBody_parenthesizer___redArg___boxed;
     }
     port "Lean.Parser.Term.letIdBinder.parenthesizer" = crate::gen_pp::term::term_let_id_binder_parenthesizer {
         fn l_Lean_Parser_Term_letIdBinder_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
@@ -4878,6 +4905,19 @@ lean_obj::export! {
     port "Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1._lam_0" = crate::command_hand::coe_tsyntax_1_lam_0 {
         fn l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__1___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_Term_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean__1___lam__0___boxed;
+    }
+    port "Lean.Parser.Term.dropParens" = crate::command_hand::drop_parens {
+        fn l_Lean_Parser_Term_dropParens(x0: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Parser.Command.docCommentOpen" = crate::command_hand::doc_comment_open {
+        fn l_Lean_Parser_Command_docCommentOpen(x0: lean_obj::LString) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Parser.Command.docCommentOpen._lam_0" = crate::command_hand::doc_comment_open_entries::ws {
+        fn l_Lean_Parser_Command_docCommentOpen___lam__0(x0: u32) -> u8;
+        boxed l_Lean_Parser_Command_docCommentOpen___lam__0___boxed;
+    }
+    port "Lean.Parser.Command.docCommentOpen._lam_1" = crate::command_hand::doc_comment_open_entries::run {
+        fn l_Lean_Parser_Command_docCommentOpen___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
