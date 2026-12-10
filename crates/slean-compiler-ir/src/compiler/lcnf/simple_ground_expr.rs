@@ -9,7 +9,6 @@ use lean_calls::lean::compiler::lcnf::simple_ground_expr::{
     INST_INHABITED_SIMPLE_GROUND_EXT_STATE, SIMPLE_GROUND_DECL_EXT,
 };
 use lean_containers::PersistentHashMapExt;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -84,15 +83,7 @@ pub fn add_simple_ground_decl(
     } else {
         env
     };
-    let f = Closure::from_fn(1, move |mut args| {
-        let s = SimpleGroundExtState::from_obj(args.pop().expect("one argument"));
-        let map = const_names(&s)
-            .clone()
-            .insert(decl_name.clone(), expr.clone());
-        let rev = List::cons(decl_name.clone(), s.rev_names().clone());
-        drop(s);
-        SimpleGroundExtState::mk(map.into_obj(), rev).into_obj()
-    });
+    let f = add_simple_ground_decl_modify(decl_name.into_obj(), expr.into_obj());
     slean_env::environment::modify_state_core(
         x.clone(),
         env,
@@ -831,4 +822,19 @@ pub fn get_simple_ground_expr_with_resolved_refs_entry(
 /// `Lean.Compiler.LCNF.Decl.detectSimpleGround` (owned declaration).
 pub fn decl_detect_simple_ground_entry(m: &mut CompilerM<'_>, d: Decl) -> Result<Obj, Exception> {
     decl_detect_simple_ground(m, &d)
+}
+
+/// `addSimpleGroundDecl`'s `modifyState` function: `fun s => { s with constNames :=
+/// s.constNames.insert declName expr, revNames := declName :: s.revNames }`.
+pub fn add_simple_ground_decl_lam_0(decl_name: Obj, expr: Obj, s: Obj) -> Obj {
+    let (decl_name, expr) = (Name::from_obj(decl_name), SimpleGroundExpr::from_obj(expr));
+    let s = SimpleGroundExtState::from_obj(s);
+    let map = const_names(&s).clone().insert(decl_name.clone(), expr);
+    let rev = List::cons(decl_name, s.rev_names().clone());
+    drop(s);
+    SimpleGroundExtState::mk(map.into_obj(), rev).into_obj()
+}
+
+lean_obj::import! {
+    pap fn add_simple_ground_decl_modify(decl_name: Obj, expr: Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_addSimpleGroundDecl___lam__0" / 3;
 }

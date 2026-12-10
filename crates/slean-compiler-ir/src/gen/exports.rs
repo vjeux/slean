@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b77843b06f8494ab
+//! ports.txt fingerprint: 5557a2cd91d19a07
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -70,6 +70,18 @@ lean_obj::export! {
     scalar_globals [];
     port "Lean.cacheClosedTermName" = crate::compiler::closed_term_cache::cache_closed_term_name {
         fn l_Lean_cacheClosedTermName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::expr::Expr, x2: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.cacheClosedTermName._lam_0" = crate::compiler::closed_term_cache::cache_closed_term_name_lam_0 {
+        fn l_Lean_cacheClosedTermName___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2" = crate::compiler::closed_term_cache::init_fn {
+        fn l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::lean::compiler::closed_term_cache::ClosedTermCache>;
+    }
+    port "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2" = crate::compiler::closed_term_cache::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2" = crate::compiler::closed_term_cache::init_fn_lam_1 {
+        fn l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
     }
     port "Lean.getClosedTermName?" = crate::compiler::closed_term_cache::get_closed_term_name_q {
         fn l_Lean_getClosedTermName_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::init::prelude::Name>;
@@ -1682,6 +1694,9 @@ lean_obj::export! {
     scalar_globals [];
     port "Lean.Compiler.LCNF.addSimpleGroundDecl" = crate::compiler::lcnf::simple_ground_expr::add_simple_ground_decl {
         fn l_Lean_Compiler_LCNF_addSimpleGroundDecl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0" = crate::compiler::lcnf::simple_ground_expr::add_simple_ground_decl_lam_0 {
+        fn l_Lean_Compiler_LCNF_addSimpleGroundDecl___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Compiler.LCNF.getSimpleGroundExpr" = crate::compiler::lcnf::simple_ground_expr::get_simple_ground_expr {
         fn l_Lean_Compiler_LCNF_getSimpleGroundExpr(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr>;
