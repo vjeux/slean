@@ -47,6 +47,25 @@ fn check_constant(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<(
     Ok(())
 }
 
+/// `getFunctionDomain f`: the domain and binder info of `f`'s type, reduced in default
+/// transparency.
+fn get_function_domain(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+) -> MetaResult<(Expr, lean_types::lean::expr::BinderInfo)> {
+    use crate::basic::MetaOps as _;
+    let f_type = m.infer_type(f.clone())?;
+    let f_type = m.whnf_d(f_type)?;
+    match f_type.view() {
+        ExprView::ForallE {
+            binder_type,
+            binder_info,
+            ..
+        } => Ok((binder_type.clone(), binder_info)),
+        _ => crate::infer_type::throw_function_expected(m, f),
+    }
+}
+
 /// `checkApp f a`.
 pub fn check_app(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<()> {
     let f_type = m.infer_type(f.clone())?;
@@ -220,6 +239,21 @@ pub fn is_type_correct(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn ensure_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
+        super::ensure_type(m, &e)
+    }
+    pub fn check_constant(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<()> {
+        super::check_constant(m, &c, &us)
+    }
+    pub fn get_function_domain(
+        m: &mut MetaM<'_>,
+        f: Expr,
+    ) -> MetaResult<lean_types::Prod<Expr, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>
+    {
+        let (d, bi) = super::get_function_domain(m, &f)?;
+        Ok(lean_types::Prod::new(d, lean_types::Boxed::new(bi)))
+    }
     use super::*;
 
     /// `Lean.Meta.check`.
