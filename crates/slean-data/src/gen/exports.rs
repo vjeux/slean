@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0e59ac5a3c69592f
+//! ports.txt fingerprint: e24ee752cc166058
 
 lean_obj::export! {
     module lean = "Lean";
@@ -8689,8 +8689,6 @@ lean_obj::export! {
         l_Lean_MetavarContext_collectForwardDeps___boxed(O, O, O, O, O) -> O; // Lean.MetavarContext.collectForwardDeps (boxed)
         l_Lean_MetavarContext_findLevelDecl_x3f(O, O) -> O; // Lean.MetavarContext.findLevelDecl? def (@& Object, @& TObject) : TObject
         l_Lean_MetavarContext_findLevelDecl_x3f___boxed(O, O) -> O; // Lean.MetavarContext.findLevelDecl? (boxed)
-        l_Lean_MetavarContext_getDecl(O, O) -> O; // Lean.MetavarContext.getDecl def (@& Object, TObject) : Object
-        l_Lean_MetavarContext_getDecl___boxed(O, O) -> O; // Lean.MetavarContext.getDecl (boxed)
         l_Lean_MetavarContext_isWellFormed(O, O, O, O, O) -> O; // Lean.MetavarContext.isWellFormed def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_MetavarContext_isWellFormed___redArg(O, O, O, O) -> O; // Lean.MetavarContext.isWellFormed._redArg def (Object, Object, Object, Object) : TObject
         l_Lean_MetavarContext_mkForall(O, O, u8, u8, u8, u8, O, O) -> O; // Lean.MetavarContext.mkForall def (@& Object, Object, UInt8, UInt8, UInt8, UInt8, @& Object, Object) : Object
@@ -8942,6 +8940,10 @@ lean_obj::export! {
     port "Lean.MVarId.isAssigned" = crate::vocab::metavar_context::mvar_id_is_assigned {
         fn l_Lean_MVarId_isAssigned(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x3: lean_types::lean::expr::MVarId) -> lean_obj::Obj;
         red_arg l_Lean_MVarId_isAssigned___redArg(x1, x2, x3);
+    }
+    port "Lean.MetavarContext.getDecl" = crate::vocab::metavar_context::mctx_get_decl {
+        fn l_Lean_MetavarContext_getDecl(x0: &lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId) -> lean_types::lean::metavar_context::MetavarDecl;
+        boxed l_Lean_MetavarContext_getDecl___boxed;
     }
     port "Lean.instReprMetavarKind.repr" = crate::derived::lean_inst_repr_metavar_kind_repr {
         fn l_Lean_instReprMetavarKind_repr(x0: u8 as lean_types::lean::metavar_context::MetavarKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
