@@ -936,3 +936,4 @@ Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
 # pending (batch off until the landing gate): Lean.Meta.Closure.mkBinding = closure::exports::mk_binding_e
 # pending (batch off until the landing gate): Lean.Meta.Closure.mkLambda = closure::exports::mk_lambda_e
 # pending (batch off until the landing gate): Lean.Meta.Closure.mkForall = closure::exports::mk_forall_e
+# pending (batch off until the landing gate): Lean.Meta.SynthInstanceCache.rollBack = basic_state::exports::synth_instance_cache_roll_back

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 88368a446cd6aaa1
+//! ports.txt fingerprint: 6abfb224077de6ad
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6021,6 +6021,9 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_obj::Nat>, x3: lean_obj::Obj, x4: bool, x5: bool, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___boxed;
         red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___redArg___boxed;
+    }
+    port "Lean.Meta.SynthInstanceCache.rollBack" = crate::basic_state::exports::synth_instance_cache_roll_back {
+        fn l_Lean_Meta_SynthInstanceCache_rollBack(x0: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>>;
     }
 }
 

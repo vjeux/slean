@@ -206,6 +206,43 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
     Ok(SavedState::mk(core, meta))
 }
 
+/// `SynthInstanceCache.rollBack c env`: each key keeps the entries whose recorded dependencies
+/// (tracked generation, change-log position, constant generation) do not exceed `env`'s; a key
+/// left with none is erased, and an unchanged key is not rewritten.
+pub fn synth_instance_cache_roll_back(
+    c: PersistentHashMap<
+        lean_types::lean::meta::basic::SynthInstanceCacheKey,
+        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+    >,
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> PersistentHashMap<
+    lean_types::lean::meta::basic::SynthInstanceCacheKey,
+    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+> {
+    use lean_types::lean::core_m::RecordedDepsApi as _;
+    use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
+    use lean_types::lean::meta::basic::SynthInstanceCacheEntryApi as _;
+    let tracked_gen = lean_calls::lean::environment::tracked_gen(env);
+    let change_log_size = env.decl_change_log().size().clone();
+    let const_gen = env.const_gen().clone();
+    let valid = |e: &lean_types::lean::meta::basic::SynthInstanceCacheEntry| {
+        let d = e.deps();
+        *d.base_tracked_gen() <= tracked_gen
+            && *d.base_change_log_pos() <= change_log_size
+            && *d.base_const_gen() <= const_gen
+    };
+    c.foldl(c.clone(), |acc, key, entries| {
+        let kept: Vec<_> = entries.iter().filter(|e| valid(e)).cloned().collect();
+        if kept.is_empty() {
+            acc.erase(key)
+        } else if kept.len() == entries.len() {
+            acc
+        } else {
+            acc.insert(key.clone(), lean_types::List::from_vec(kept))
+        }
+    })
+}
+
 /// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
 /// postponed constraints. The cache stays, except type class resolution's: taken back from `b`
 /// when the restored environment is newer, rolled back when the environment's stamps went back.
@@ -297,6 +334,19 @@ pub fn config_with_key_set_transparency(
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn synth_instance_cache_roll_back(
+        c: PersistentHashMap<
+            lean_types::lean::meta::basic::SynthInstanceCacheKey,
+            lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+        >,
+        env: lean_types::lean::environment::LeanEnvironment,
+    ) -> PersistentHashMap<
+        lean_types::lean::meta::basic::SynthInstanceCacheKey,
+        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
+    > {
+        super::synth_instance_cache_roll_back(c, &env)
+    }
 
     pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
         super::record_synth_pending_failure(m, ty)
