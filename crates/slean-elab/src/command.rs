@@ -1184,3 +1184,53 @@ pub fn add_module_linter(
     r.set(ls.push(l.into_obj()));
     Ok(())
 }
+
+mod wrap_async_paps {
+    lean_obj::import! {
+        pub pap fn act(st: lean_obj::Obj, act: lean_obj::Obj, ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_wrapAsync___redArg___lam__0___boxed" / 5;
+    }
+}
+
+/// The function `wrapAsync` returns (its `_lam_0`): `act a` run under the captured context, from
+/// the captured state; the final state is dropped.
+pub fn wrap_async_act(st: Obj, act: Obj, ctx: Obj, a: Obj) -> Obj {
+    // `(act a).run ctx |>.run' st`: a fresh state reference; `act`'s `EST.Out` already carries just
+    // its value.
+    let r = lean_calls::init::system::io::mk_ref(st);
+    Closure::cast_ref(&act).apply4(a, ctx, r, Obj::boxed(0))
+}
+
+/// `wrapAsync act cancelTk?`: `act` as a function runnable on another thread, under the current
+/// context (with `cancelTk?`) and a copy of the state whose name generators are children of the
+/// current ones (the parents advanced, so names stay distinct).
+pub fn wrap_async(
+    m: &mut CommandM<'_>,
+    act: Obj,
+    cancel_tk_q: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+) -> CommandResult<Obj> {
+    use lean_types::ProdApi as _;
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    let ctx = m.ctx().clone().with_cancel_tk_q(cancel_tk_q);
+    let ngen = m.with_state(|s| s.ngen().clone());
+    let child = NameGenerator::mk(
+        <Name as lean_types::init::prelude::NameApi>::num(
+            ngen.name_prefix().clone(),
+            ngen.idx().clone(),
+        ),
+        Nat::from_u64(1),
+    );
+    let parent = NameGenerator::mk(
+        ngen.name_prefix().clone(),
+        ngen.idx().add(&Nat::from_u64(1)),
+    );
+    m.state_ref().modify(|s| s.with_ngen(parent));
+    let decl_ngen = m.with_state(|s| s.aux_decl_n_gen().clone());
+    let kids = lean_calls::lean::core_m::mk_child(decl_ngen);
+    m.state_ref()
+        .modify(|s| s.with_aux_decl_n_gen(kids.snd().clone()));
+    let st = m
+        .with_state(|s| s.clone())
+        .with_aux_decl_n_gen(kids.fst().clone())
+        .with_ngen(child);
+    Ok(wrap_async_paps::act(st.into_obj(), act, ctx.into_obj()).into_obj())
+}

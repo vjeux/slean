@@ -1440,3 +1440,5 @@ Lean.Language.SnapshotTask.map = language::basic::snapshot_task_map
 Lean.Language.DynamicSnapshot.ofTyped = language::basic::dynamic_snapshot_of_typed
 Lean.Elab.InfoState.substituteLazy._lam_0 = info_tree::basic::info_state_substitute_lazy_finish
 Lean.Elab.InfoState.substituteLazy = info_tree::basic::info_state_substitute_lazy
+Lean.Elab.Command.wrapAsync._redArg._lam_0 = command::wrap_async_act
+Lean.Elab.Command.wrapAsync = command::wrap_async
