@@ -1,5 +1,6 @@
 //! Ports of `Lean.Elab.PreDefinition.WF`: well-founded recursion compiled to `WellFounded.fix`.
 
+pub mod basic;
 pub mod eqns;
 pub mod fix;
 pub mod guess_lex;

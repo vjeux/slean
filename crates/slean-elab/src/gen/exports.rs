@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c263b9641cf474cb
+//! ports.txt fingerprint: 32be3acda537d2e7
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -7304,6 +7304,14 @@ lean_obj::export! {
     port "Lean.Elab.TerminationHints.ensureNone" = crate::pre_definition::termination_hint::termination_hints_ensure_none {
         fn l_Lean_Elab_TerminationHints_ensureNone(x0: lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_TerminationHints_ensureNone___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_wf_main_pending;
+    port "Lean.Elab.wfRecursion" = crate::pre_definition::wf::main::wf_recursion {
+        fn l_Lean_Elab_wfRecursion(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_wfRecursion___boxed;
     }
 }
 
