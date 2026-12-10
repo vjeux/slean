@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0c1dc7c1a98eff21
+//! ports.txt fingerprint: 8608b693cacaec2b
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -664,10 +664,6 @@ lean_obj::export! {
         l_Lean_mkMapDeclarationExtension___redArg___boxed(O, O, O, O, O) -> O; // Lean.mkMapDeclarationExtension._redArg (boxed)
         l_Lean_mkTagDeclarationExtension(O, O, u8) -> O; // Lean.mkTagDeclarationExtension def (TObject, TObject, UInt8, Void) : Object
         l_Lean_mkTagDeclarationExtension___boxed(O, O, O, O) -> O; // Lean.mkTagDeclarationExtension (boxed)
-        l_Lean_registerSimplePersistentEnvExtension(O, O, O, O) -> O; // Lean.registerSimplePersistentEnvExtension def (Erased, Erased, @& TObject, Object, Void) : Object
-        l_Lean_registerSimplePersistentEnvExtension___boxed(O, O, O, O, O) -> O; // Lean.registerSimplePersistentEnvExtension (boxed)
-        l_Lean_registerSimplePersistentEnvExtension___redArg(O) -> O; // Lean.registerSimplePersistentEnvExtension._redArg def (Object, Void) : Object
-        l_Lean_registerSimplePersistentEnvExtension___redArg___boxed(O, O) -> O; // Lean.registerSimplePersistentEnvExtension._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_TagDeclarationExtension_instInhabited, l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam, l_Lean_TagDeclarationExtension_instInhabited___aux__1, l_Lean_mkMapDeclarationExtension___auto__3, l_Lean_mkTagDeclarationExtension___auto__1];
@@ -720,6 +716,32 @@ lean_obj::export! {
         fn l_Lean_SimplePersistentEnvExtension_replayOfFilter(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_types::List<lean_obj::Obj>, x5: &lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_obj::Obj>;
         boxed l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed;
         red_arg l_Lean_SimplePersistentEnvExtension_replayOfFilter___redArg(x2, x3, x4, x6);
+    }
+    port "Lean.registerSimplePersistentEnvExtension._redArg._lam_0" = crate::env_extension::rspe_add_entry_lam {
+        fn l_Lean_registerSimplePersistentEnvExtension___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.registerSimplePersistentEnvExtension._redArg._lam_1" = crate::env_extension::rspe_export_entries_lam {
+        fn l_Lean_registerSimplePersistentEnvExtension___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.registerSimplePersistentEnvExtension._redArg._lam_2" = crate::env_extension::rspe_stats_lam {
+        fn l_Lean_registerSimplePersistentEnvExtension___redArg___lam__2(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.registerSimplePersistentEnvExtension._redArg._lam_3" = crate::env_extension::rspe_no_entries_lam {
+        fn l_Lean_registerSimplePersistentEnvExtension___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_registerSimplePersistentEnvExtension___redArg___lam__3___boxed;
+    }
+    port "Lean.registerSimplePersistentEnvExtension._redArg._lam_4" = crate::env_extension::rspe_add_imported_lam {
+        fn l_Lean_registerSimplePersistentEnvExtension___redArg___lam__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_registerSimplePersistentEnvExtension___redArg___lam__4___boxed;
+    }
+    port "Lean.registerSimplePersistentEnvExtension._redArg._lam_5" = crate::env_extension::rspe_replay_lam {
+        fn l_Lean_registerSimplePersistentEnvExtension___redArg___lam__5(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_registerSimplePersistentEnvExtension___redArg___lam__5___boxed;
+    }
+    port "Lean.registerSimplePersistentEnvExtension" = crate::env_extension::register_simple_persistent_env_extension {
+        fn l_Lean_registerSimplePersistentEnvExtension(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x3: lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj>, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_registerSimplePersistentEnvExtension___boxed;
+        red_arg l_Lean_registerSimplePersistentEnvExtension___redArg(x3, void) boxed l_Lean_registerSimplePersistentEnvExtension___redArg___boxed;
     }
 }
 

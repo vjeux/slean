@@ -491,3 +491,150 @@ pub fn replay_of_filter(
     let s2 = kept.iter().fold(s, |acc, a| add.apply2(acc, a.clone()));
     lean_types::Prod::new(lean_types::List::from_vec(kept), s2)
 }
+
+// ----- `registerSimplePersistentEnvExtension` (its closures paps of its exported lambdas) -----
+
+/// `registerSimplePersistentEnvExtension`'s `addEntryFn` (`_lam_0`, given the descriptor's):
+/// `fun (entries, s) e => (e :: entries, descr.addEntryFn s e)`.
+pub fn rspe_add_entry_lam(add_entry_fn: Obj, s: Obj, e: Obj) -> Obj {
+    let s = Prod::<List<Obj>, Obj>::from_obj(s);
+    let entries = List::cons(e.clone(), s.fst().clone());
+    let st = Closure::cast_ref(&add_entry_fn).apply2(s.snd().clone(), e);
+    Prod::new(entries, st).into_obj()
+}
+
+/// `registerSimplePersistentEnvExtension`'s `exportEntriesFnEx` (`_lam_1`, given the descriptor's
+/// `exportEntriesFnEx?` and `toArrayFn`): the descriptor's function on the entries in order, or
+/// `.uniform (toArrayFn entries.reverse)`.
+pub fn rspe_export_entries_lam(export_q: Obj, to_array_fn: Obj, env: Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
+    let s = Prod::<List<Obj>, Obj>::from_obj(s);
+    let mut rev: Vec<Obj> = s.fst().iter().cloned().collect();
+    rev.reverse();
+    let entries = List::from_vec(rev);
+    match lean_types::Option::<Obj>::cast_ref(&export_q).get() {
+        None => {
+            let arr = Closure::cast_ref(&to_array_fn).apply1(entries.into_obj());
+            OLeanEntries::<Obj>::mk(arr.clone(), arr.clone(), arr).into_obj()
+        }
+        Some(f) => Closure::cast_ref(f).apply3(env, s.snd().clone(), entries.into_obj()),
+    }
+}
+
+static RSPE_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Format::text(LString::new("number of local entries: ")).into_obj()
+});
+
+/// `registerSimplePersistentEnvExtension`'s `statsFn` (`_lam_2`): `format "number of local
+/// entries: " ++ format s.1.length`.
+pub fn rspe_stats_lam(s: Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    let s = Prod::<List<Obj>, Obj>::from_obj(s);
+    let n = Nat::from_u64(s.fst().iter().count() as u64);
+    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    Format::append(Format::from_obj(RSPE_STATS_PREFIX.get().clone()), text).into_obj()
+}
+
+static RSPE_NO_ENTRIES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+
+/// `registerSimplePersistentEnvExtension`'s `exportEntriesFn` (`_lam_3`): `fun _ => #[]`.
+pub fn rspe_no_entries_lam(_s: &Obj) -> Obj {
+    RSPE_NO_ENTRIES.get().clone()
+}
+
+/// `registerSimplePersistentEnvExtension`'s `addImportedFn` (`_lam_4`, given the descriptor's and
+/// `[]`, an `ImportM` action returning its `EST.Out` cell): `fun as => pure ([], descr.addImportedFn
+/// as)`.
+pub fn rspe_add_imported_lam(add_imported_fn: Obj, nil: Obj, as_: Obj, _ctx: &Obj) -> Obj {
+    let st = Closure::cast_ref(&add_imported_fn).apply1(as_);
+    lean_obj::closure::est_out(Ok(Prod::<Obj, Obj>::new(nil, st).into_obj()))
+}
+
+/// `registerSimplePersistentEnvExtension`'s replay wrapper (`_lam_5`, given the descriptor's
+/// `replay`): the entries `newState` adds over `oldState` replayed on `s`, in front of `s`'s own.
+pub fn rspe_replay_lam(replay: Obj, old: &Obj, new: Obj, _consts: &Obj, s: Obj) -> Obj {
+    type St = Prod<List<Obj>, Obj>;
+    let s = St::from_obj(s);
+    let new = St::from_obj(new);
+    let new_entries =
+        crate::environment::take_new_entries(new.fst().clone(), St::cast_ref(old).fst());
+    let r = St::from_obj(Closure::cast_ref(&replay).apply3(
+        new_entries.into_obj(),
+        new.snd().clone(),
+        s.snd().clone(),
+    ));
+    let mut all: Vec<Obj> = r.fst().iter().cloned().collect();
+    all.extend(s.fst().iter().cloned());
+    Prod::new(List::from_vec(all), r.snd().clone()).into_obj()
+}
+
+static RSPE_EMPTY_IMPORTS: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+
+lean_obj::import! {
+    /// `pure a` in `EIO` (`instMonadEIO`'s pure, `_aux_5`), as the compiled code builds it.
+    pap fn eio_pure_pap(a: Obj, b: Obj, x: Obj) -> Closure = "l_instMonadEIO___aux__5___boxed" / 4;
+    pap fn rspe_add_entry_lam_pap(f: Obj) -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__0" / 3;
+    pap fn rspe_export_entries_lam_pap(e: Obj, t: Obj) -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__1" / 4;
+    pap fn rspe_stats_lam_pap() -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__2" / 1;
+    pap fn rspe_no_entries_lam_pap() -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__3___boxed" / 1;
+    pap fn rspe_add_imported_lam_pap(f: Obj, nil: Obj) -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__4___boxed" / 5;
+    pap fn rspe_replay_lam_pap(replay: Obj) -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__5___boxed" / 5;
+}
+
+/// `registerSimplePersistentEnvExtension descr`: a persistent extension whose state pairs the
+/// module's entries (newest first) with the descriptor's state.
+pub fn register_simple_persistent_env_extension(
+    inst: &Inhabited<Obj>,
+    descr: lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr<Obj, Obj>,
+) -> Result<
+    lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi;
+    use lean_types::lean::environment::{
+        PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
+    };
+    let nil = List::<Obj>::nil().into_obj();
+    let initial =
+        Closure::cast_ref(descr.add_imported_fn()).apply1(RSPE_EMPTY_IMPORTS.get().clone());
+    let mk_initial = eio_pure_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Prod::<Obj, Obj>::new(nil.clone(), initial).into_obj(),
+    );
+    let replay_q = match descr.replay_q().get() {
+        None => lean_types::Option::none(),
+        Some(r) => lean_types::Option::some(rspe_replay_lam_pap(r.clone()).into_obj()),
+    };
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        descr.name().clone(),
+        mk_initial.into_obj(),
+        rspe_add_imported_lam_pap(descr.add_imported_fn().clone(), nil).into_obj(),
+        rspe_add_entry_lam_pap(descr.add_entry_fn().clone()).into_obj(),
+        rspe_export_entries_lam_pap(
+            descr.export_entries_fn_ex_q().clone().into_obj(),
+            descr.to_array_fn().clone(),
+        )
+        .into_obj(),
+        rspe_stats_lam_pap().into_obj(),
+        descr.async_mode().clone(),
+        replay_q,
+        false,
+        descr.log_writes(),
+    );
+    let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        core,
+        rspe_no_entries_lam_pap().into_obj(),
+    );
+    crate::environment::register_persistent_env_extension_unsafe(inst, d)
+}
