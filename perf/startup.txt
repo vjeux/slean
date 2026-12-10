@@ -1,0 +1,1 @@
+415383084 retired user-space instructions of `lean` on an empty file, measured on the build of main 8993f412 (cargo xtask startup --write; the landing gate fails over +5%)
