@@ -1391,15 +1391,130 @@ pub fn forward_messages_handle_message(
     })
 }
 
-/// `Lean.Server.Watchdog.handleQueryModule fw id params` (ServerM, compiled): the query answered in its
-/// own task (cancellable).
+/// `Lean.Server.Watchdog.emitServerRequestResponse r` (IO): the response written to a running
+/// worker (write errors ignored).
+pub fn emit_server_request_response(
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    fw: FileWorker,
+    r: lean_types::lean::data::json_rpc::Response<Obj>,
+) -> Result<Obj, IoError> {
+    if atomically(fw.state(), |s| s.get().get()) != WorkerState::Running {
+        return Ok(Obj::boxed(0));
+    }
+    let _ = lean_calls::lean::data::lsp::communication::write_lsp_response(
+        to_json,
+        file_worker_stdin(fw),
+        r,
+    );
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.emitServerRequestResponseError r` (IO).
+pub fn emit_server_request_response_error(
+    fw: FileWorker,
+    r: lean_types::lean::data::json_rpc::ResponseError<Obj>,
+) -> Result<Obj, IoError> {
+    if atomically(fw.state(), |s| s.get().get()) != WorkerState::Running {
+        return Ok(Obj::boxed(0));
+    }
+    let _ = lean_calls::lean::data::lsp::communication::write_lsp_response_error(
+        file_worker_stdin(fw),
+        r,
+    );
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.handleQueryModule fw id params` (ServerM): the worker's module query
+/// answered in its own task (cancellable), the ten best matches per query.
 pub fn handle_query_module(
     fw: FileWorker,
     id: RequestID,
     params: lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
     ctx: &ServerContext,
 ) -> Result<Prod<ServerTask<Obj>, CancelToken>, IoError> {
-    lean_calls::lean::server::watchdog::handle_query_module(fw, id, params, ctx)
+    use lean_types::lean::data::lsp::internal::LeanIdentifier;
+    use lean_types::lean::server::references::MatchedDefinition;
+    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let refs = get_references(ctx)?;
+    let (fw, id, params, refs, tk) = (
+        lean_obj::Shared::new(fw),
+        lean_obj::Shared::new(id),
+        lean_obj::Shared::new(params),
+        lean_obj::Shared::new(refs),
+        lean_obj::Shared::new(cancel_tk.clone()),
+    );
+    let act = Closure::from_fn(1, move |_| {
+        let r: Result<Obj, IoError> = (|| {
+            let mut query_results = Vec::new();
+            for query in params.get().queries().iter() {
+                let q = lean_obj::Shared::new(query.clone());
+                let filter_map_ident = Closure::from_fn(1, move |a| {
+                    match_against_query_q(q.get(), Name::from_obj(crate::support::arg1(a)))
+                        .into_obj()
+                });
+                let symbols = crate::server::references::references_definitions_matching(
+                    refs.get().clone(),
+                    filter_map_ident.into_obj(),
+                    LOption::some(tk.get().clone()),
+                );
+                let v: Vec<MatchedDefinition<Obj>> = symbols.iter().cloned().collect();
+                let sorted = crate::support::merge_sort(
+                    &v,
+                    &mut |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
+                        module_query_match_fast_compare(
+                            ModuleQueryMatch::cast_ref(a.ident()),
+                            ModuleQueryMatch::cast_ref(b.ident()),
+                        ) == LOrdering::Gt
+                    },
+                );
+                let result: Vec<LeanIdentifier> = sorted
+                    .iter()
+                    .take(10)
+                    .map(|m| {
+                        let ident = ModuleQueryMatch::cast_ref(m.ident());
+                        LeanIdentifier::mk(
+                            m.r#mod().clone(),
+                            ident.decl().clone(),
+                            ident.to_module_query_match_score().is_exact_match(),
+                        )
+                    })
+                    .collect();
+                query_results.push(lean_obj::LArray::from_vec(result));
+            }
+            if lean_calls::init::system::cancel_token::is_set(tk.get()) {
+                emit_server_request_response_error(
+                    fw.get().clone(),
+                    lean_types::lean::data::json_rpc::ResponseError::mk(
+                        id.get().clone(),
+                        ErrorCode::RequestCancelled,
+                        LString::new(""),
+                        LOption::none(),
+                    ),
+                )?;
+                return Ok(Obj::boxed(0));
+            }
+            // `LeanQueryModuleResponse` is represented by its `queryResults`.
+            let response = lean_obj::LArray::from_vec(query_results);
+            emit_server_request_response(
+                Value::from_obj(
+                    lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                fw.get().clone(),
+                lean_types::lean::data::json_rpc::Response::mk(
+                    id.get().clone(),
+                    response.into_obj(),
+                ),
+            )
+        })();
+        lean_obj::closure::est_out(r.map_err(Value::into_obj))
+    });
+    let task = crate::server::server_task::io_as_task(act.into_obj());
+    let to_unit = Closure::from_fn(1, |_| Obj::boxed(0));
+    let task = crate::server::server_task::map_cheap(to_unit.into_obj(), task);
+    Ok(Prod::new(ServerTask::from_obj(task.into_obj()), cancel_tk))
 }
 
 // ---------------------------------------------------------------------------------------------
