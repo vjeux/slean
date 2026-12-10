@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ed9312b901babd05
+//! ports.txt fingerprint: fe24e9ef2d91f7ff
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -7433,8 +7433,6 @@ lean_obj::export! {
         l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f___boxed(O, O) -> O; // Lean.MetavarContext.getDelayedMVarAssignmentCore? (boxed)
         l_Lean_MetavarContext_getExprAssignmentCore_x3f(O, O) -> O; // Lean.MetavarContext.getExprAssignmentCore? def (@& Object, @& TObject) : TObject
         l_Lean_MetavarContext_getExprAssignmentCore_x3f___boxed(O, O) -> O; // Lean.MetavarContext.getExprAssignmentCore? (boxed)
-        l_Lean_MetavarContext_getLevelDecl(O, O) -> O; // Lean.MetavarContext.getLevelDecl def (@& Object, TObject) : Object
-        l_Lean_MetavarContext_getLevelDecl___boxed(O, O) -> O; // Lean.MetavarContext.getLevelDecl (boxed)
         l_Lean_MetavarContext_isWellFormed(O, O, O, O, O) -> O; // Lean.MetavarContext.isWellFormed def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_MetavarContext_isWellFormed___redArg(O, O, O, O) -> O; // Lean.MetavarContext.isWellFormed._redArg def (Object, Object, Object, Object) : TObject
         l_Lean_MetavarContext_mkForall(O, O, u8, u8, u8, u8, O, O) -> O; // Lean.MetavarContext.mkForall def (@& Object, Object, UInt8, UInt8, UInt8, UInt8, @& Object, Object) : Object
@@ -7447,8 +7445,6 @@ lean_obj::export! {
         l_Lean_MetavarKind_ctorElim___redArg___boxed(O) -> O; // Lean.MetavarKind.ctorElim._redArg (boxed)
         l_Lean_MetavarKind_isNatural(u8) -> u8; // Lean.MetavarKind.isNatural def (UInt8) : UInt8
         l_Lean_MetavarKind_isNatural___boxed(O) -> O; // Lean.MetavarKind.isNatural (boxed)
-        l_Lean_MetavarKind_isSyntheticOpaque(u8) -> u8; // Lean.MetavarKind.isSyntheticOpaque def (UInt8) : UInt8
-        l_Lean_MetavarKind_isSyntheticOpaque___boxed(O) -> O; // Lean.MetavarKind.isSyntheticOpaque (boxed)
         l_Lean_MetavarKind_natural_elim(O, u8, O, O) -> O; // Lean.MetavarKind.natural.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_MetavarKind_natural_elim___boxed(O, O, O, O) -> O; // Lean.MetavarKind.natural.elim (boxed)
         l_Lean_MetavarKind_natural_elim___redArg(O) -> O; // Lean.MetavarKind.natural.elim._redArg def (@& TObject) : TObject
@@ -7538,10 +7534,7 @@ lean_obj::export! {
         l_Lean_setMCtx(O, O, O) -> O; // Lean.setMCtx def (Erased, Object, Object) : TObject
         l_Lean_setMCtx___redArg(O, O) -> O; // Lean.setMCtx._redArg def (Object, Object) : TObject
         l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit(O, O, O, O) -> O; // _private.Lean.MetavarContext.0.Lean.DependsOn.dep.visit def (Object, Object, Object, Object) : Object
-        lean_assign_lmvar(O, O, O) -> O; // Lean.assignLevelMVarExp def (Object, TObject, TObject) : Object
         lean_assign_mvar(O, O, O) -> O; // Lean.assignExp def (Object, TObject, Object) : Object
-        lean_delayed_mvar_assignment_fvars(O) -> O; // Lean.DelayedMetavarAssignment.fvarsExp def (Object) : Object
-        lean_delayed_mvar_assignment_mvar_id_pending(O) -> O; // Lean.DelayedMetavarAssignment.mvarIdPendingExp def (Object) : TObject
         lean_get_delayed_mvar_assignment(O, O) -> O; // Lean.MetavarContext.getDelayedMVarAssignmentExp def (Object, TObject) : TObject
         lean_get_lmvar_assignment(O, O) -> O; // Lean.getLevelMVarAssignmentExp def (Object, TObject) : TObject
         lean_get_mvar_assignment(O, O) -> O; // Lean.MetavarContext.getExprAssignmentExp def (Object, TObject) : TObject
@@ -7624,6 +7617,23 @@ lean_obj::export! {
     }
     port "Lean.MetavarContext.levelMVarToParam" = crate::vocab::level_mvar_to_param::level_mvar_to_param {
         fn l_Lean_MetavarContext_levelMVarToParam(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::lean::expr::Expr, x4: lean_types::init::prelude::Name, x5: lean_obj::Nat) -> lean_types::lean::metavar_context::UnivMVarParamResult;
+    }
+    port "Lean.assignLevelMVarExp" = crate::vocab::metavar_context::assign_level_mvar_exp {
+        fn lean_assign_lmvar(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::level::LevelMVarId, x2: lean_types::lean::level::Level) -> lean_types::lean::metavar_context::MetavarContext;
+    }
+    port "Lean.DelayedMetavarAssignment.fvarsExp" = crate::vocab::metavar_context::delayed_mvar_assignment_fvars_exp {
+        fn lean_delayed_mvar_assignment_fvars(x0: lean_types::lean::metavar_context::DelayedMetavarAssignment) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+    }
+    port "Lean.DelayedMetavarAssignment.mvarIdPendingExp" = crate::vocab::metavar_context::delayed_mvar_assignment_mvar_id_pending_exp {
+        fn lean_delayed_mvar_assignment_mvar_id_pending(x0: lean_types::lean::metavar_context::DelayedMetavarAssignment) -> lean_types::lean::expr::MVarId;
+    }
+    port "Lean.MetavarKind.isSyntheticOpaque" = crate::vocab::metavar_context::metavar_kind_is_synthetic_opaque {
+        fn l_Lean_MetavarKind_isSyntheticOpaque(x0: u8 as lean_types::lean::metavar_context::MetavarKind) -> bool;
+        boxed l_Lean_MetavarKind_isSyntheticOpaque___boxed;
+    }
+    port "Lean.MetavarContext.getLevelDecl" = crate::vocab::metavar_context::get_level_decl {
+        fn l_Lean_MetavarContext_getLevelDecl(x0: &lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::level::LevelMVarId) -> lean_types::lean::metavar_context::LevelMetavarDecl;
+        boxed l_Lean_MetavarContext_getLevelDecl___boxed;
     }
 }
 

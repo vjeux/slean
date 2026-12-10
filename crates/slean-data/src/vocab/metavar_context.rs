@@ -296,3 +296,47 @@ pub fn local_instances_erase(
         None => insts,
     }
 }
+
+// ----- Level assignments, delayed assignments and level declarations -----
+
+const L_ASSIGNMENT: usize = 7;
+type LAssignment = PersistentHashMap<LevelMVarId, lean_types::lean::level::Level>;
+
+/// `assignLevelMVarExp mctx mvarId val` (`lean_assign_lmvar`).
+pub fn assign_level_mvar_exp(
+    mctx: MetavarContext,
+    m: LevelMVarId,
+    val: lean_types::lean::level::Level,
+) -> MetavarContext {
+    let (mctx, a): (_, LAssignment) = take_field(mctx, L_ASSIGNMENT);
+    mctx.with_l_assignment(a.insert(m, val))
+}
+
+/// `DelayedMetavarAssignment.fvarsExp d` (`lean_delayed_mvar_assignment_fvars`).
+pub fn delayed_mvar_assignment_fvars_exp(
+    d: lean_types::lean::metavar_context::DelayedMetavarAssignment,
+) -> LArray<Expr> {
+    use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi;
+    d.fvars().clone()
+}
+
+/// `DelayedMetavarAssignment.mvarIdPendingExp d` (`lean_delayed_mvar_assignment_mvar_id_pending`).
+pub fn delayed_mvar_assignment_mvar_id_pending_exp(
+    d: lean_types::lean::metavar_context::DelayedMetavarAssignment,
+) -> MVarId {
+    use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi;
+    d.mvar_id_pending().clone()
+}
+
+/// `MetavarKind.isSyntheticOpaque k`.
+pub fn metavar_kind_is_synthetic_opaque(k: MetavarKind) -> bool {
+    matches!(k, MetavarKind::SyntheticOpaque)
+}
+
+/// `MetavarContext.getLevelDecl mctx mvarId` (an unknown one panics through the original).
+pub fn get_level_decl(mctx: &MetavarContext, m: LevelMVarId) -> LevelMetavarDecl {
+    match mctx.l_decls().find(&m) {
+        Some(d) => d.clone(),
+        None => orig!(get_level_decl(mctx, m)),
+    }
+}
