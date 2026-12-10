@@ -123,3 +123,59 @@ pub fn suspicious_unexpander_patterns() -> lean_types::lean::elab::command::Lint
         "Lean.Linter.suspiciousUnexpanderPatterns",
     )
 }
+
+// The linters whose `run` is `withSetOptionIn fun stx => …`: `run` is `withSetOptionIn` applied
+// to a native closure of the ported lambda (its first, erased argument passed as `box(0)`).
+lean_obj::import! {
+    pap fn with_set_option_in_pap(erased: lean_obj::Obj, cmd: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_withSetOptionIn___boxed" / 6;
+    pap fn check_univs_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_CheckUnivs_checkUnivsLinter___lam__0___boxed" / 4;
+    pap fn def_prop_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_DefProp_defPropLinter___lam__0___boxed" / 4;
+    pap fn index_linter_lam() -> lean_obj::closure::Closure = "l_Lean_Linter_List_indexLinter___lam__0___boxed" / 4;
+    pap fn list_variables_linter_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_List_listVariablesLinter___lam__0___boxed" / 4;
+    pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
+}
+
+fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Closure {
+    with_set_option_in_pap(lean_obj::Obj::boxed(0), lean_obj::Value::into_obj(cmd))
+}
+
+/// `CheckUnivs.checkUnivsLinter`.
+pub fn check_univs_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(check_univs_lam()),
+        "Lean.Linter.CheckUnivs.checkUnivsLinter",
+    )
+}
+/// `DefProp.defPropLinter`.
+pub fn def_prop_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(def_prop_lam()),
+        "Lean.Linter.DefProp.defPropLinter",
+    )
+}
+/// `List.indexLinter`.
+pub fn index_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(index_linter_lam()),
+        "Lean.Linter.List.indexLinter",
+    )
+}
+/// `List.listVariablesLinter`.
+pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(list_variables_linter_lam()),
+        "Lean.Linter.List.listVariablesLinter",
+    )
+}
+/// `InternalModule.internalModuleLinter`.
+pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(internal_module_linter_lam()),
+        "Lean.Linter.InternalModule.internalModuleLinter",
+    )
+}

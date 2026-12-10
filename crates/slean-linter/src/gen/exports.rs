@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 034ad04317a3575a
+//! ports.txt fingerprint: acd35e84c4b9bb33
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -940,6 +940,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_linter_checkunivs_pending;
+    global l_Lean_Linter_CheckUnivs_checkUnivsLinter = crate::constants::check_univs_linter;
+}
+
+lean_obj::export! {
     pending lean_linter_coe_pending;
     global l_Lean_Linter_Coe_coeLinter = crate::constants::coe_linter;
 }
@@ -947,6 +952,22 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_linter_constructorasvariable_pending;
     global l_Lean_Linter_constructorNameAsVariable = crate::constants::constructor_name_as_variable;
+}
+
+lean_obj::export! {
+    pending lean_linter_defprop_pending;
+    global l_Lean_Linter_DefProp_defPropLinter = crate::constants::def_prop_linter;
+}
+
+lean_obj::export! {
+    pending lean_linter_internalmodule_pending;
+    global l_Lean_Linter_InternalModule_internalModuleLinter = crate::constants::internal_module_linter;
+}
+
+lean_obj::export! {
+    pending lean_linter_list_pending;
+    global l_Lean_Linter_List_indexLinter = crate::constants::index_linter;
+    global l_Lean_Linter_List_listVariablesLinter = crate::constants::list_variables_linter;
 }
 
 lean_obj::export! {
