@@ -1416,3 +1416,443 @@ pub fn elog_alternative_lam_4(exc: Obj, state: Obj, bind: Obj, x: Obj, y: Obj) -
 pub fn elog_alternative_lam_0(y: Obj, _u: Obj) -> Obj {
     apply(&y, vec![Obj::boxed(0)])
 }
+
+// ----- `LogT` and `ELogT` (`StateT Log m` and `EStateT Log.Pos Log m`): running, replaying
+// and taking the log, over the instances the caller passes.
+
+lean_obj::import! {
+    pap fn replay_k_pap(logger: Obj) -> lean_obj::closure::Closure = "l_Lake_Log_replay___redArg___lam__0" / 3;
+    pap fn monad_log_error_k_pap(failure: Obj) -> lean_obj::closure::Closure = "l_Lake_MonadLog_error___redArg___lam__0" / 2;
+    pap fn run_prime_k_pap() -> lean_obj::closure::Closure = "l_Lake_LogT_run_x27___redArg___lam__0___boxed" / 1;
+    pap fn to_prod_pap(e1: Obj, e2: Obj, e3: Obj) -> lean_obj::closure::Closure = "l_Lake_EResult_toProd" / 4;
+    pap fn to_prod_q_pap(e1: Obj, e2: Obj, e3: Obj) -> lean_obj::closure::Closure = "l_Lake_EResult_toProd_x3f" / 4;
+    pap fn to_except_pap(e1: Obj, e2: Obj, e3: Obj) -> lean_obj::closure::Closure = "l_Lake_EResult_toExcept___boxed" / 4;
+    pap fn result_q_pap(e1: Obj, e2: Obj, e3: Obj) -> lean_obj::closure::Closure = "l_Lake_EResult_result_x3f___boxed" / 4;
+    pap fn take_and_run_k0_pap(pure: Obj, set: Obj, bind: Obj) -> lean_obj::closure::Closure = "l_Lake_LogT_takeAndRun___redArg___lam__0" / 4;
+    pap fn take_and_run_k1_pap(pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_LogT_takeAndRun___redArg___lam__1" / 3;
+    pap fn take_and_run_k2_pap(x: Obj, lift: Obj, bind: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_LogT_takeAndRun___redArg___lam__2" / 5;
+    pap fn log_t_replay_k2_pap(pure: Obj, zero: Obj, bind: Obj, monad: Obj, step: Obj) -> lean_obj::closure::Closure = "l_Lake_LogT_replayLog___redArg___lam__2___boxed" / 6;
+    pap fn catch_log_k0_pap(f: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_catchLog___redArg___lam__0" / 2;
+    pap fn catch_log_k1_pap(pure: Obj, bind: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_catchLog___redArg___lam__1" / 4;
+    pap fn e_take_and_run_k0_pap(exc: Obj, e: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__0" / 3;
+    pap fn e_take_and_run_k1_pap(pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__1" / 3;
+    pap fn e_take_and_run_k2_pap(pure: Obj, set: Obj, bind: Obj, exc: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__2" / 5;
+    pap fn e_take_and_run_k3_pap(x: Obj, lift: Obj, bind: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__3" / 5;
+    pap fn e_replay_k0_pap(m_app: Obj, pure: Obj, zero: Obj, seq_right: Obj, monad: Obj, step: Obj, fail_k: Obj, step2: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog___redArg___lam__0___boxed" / 9;
+    pap fn e_replay_k3_pap(pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog___redArg___lam__3" / 3;
+    pap fn e_replay_q_k0_pap(a: Obj, pure: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog_x3f___redArg___lam__0" / 3;
+    pap fn e_replay_q_k1_pap(pure: Obj, zero: Obj, seq_right: Obj, monad: Obj, step: Obj, none_k: Obj, step2: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog_x3f___redArg___lam__1___boxed" / 8;
+    pap fn e_replay_q_k2_pap(pure: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog_x3f___redArg___lam__2" / 2;
+}
+
+/// `log.entries.forM step` in the monad (`foldlM` from the start; `pure ()` when empty).
+fn replay_entries(monad: &Obj, step: Obj, log: Obj) -> Obj {
+    let entries = LArray::<Obj>::from_obj(log);
+    let n = entries.len();
+    if n == 0 {
+        return pure_unit(monad);
+    }
+    lean_calls::init::data::array::basic::foldl_m_unsafe_fold(
+        MonadInst::from_obj(monad.clone()),
+        step,
+        entries,
+        0,
+        n,
+        Obj::boxed(0),
+    )
+}
+
+/// `Lake.Log.replay log`: each entry logged with the monad's `logger`.
+pub fn log_replay(monad: MonadInst<Obj>, logger: Obj, log: Obj) -> Obj {
+    replay_entries(monad.as_obj(), replay_k_pap(logger).into_obj(), log)
+}
+
+/// `Lake.Log.replay._redArg._lam_0`: `fun _ e => logger.logEntry e`.
+pub fn log_replay_lam_0(logger: Obj, _acc: Obj, e: Obj) -> Obj {
+    apply(&logger, vec![e])
+}
+
+/// `Lake.MonadLog.error msg`: `logError msg *> failure`.
+pub fn monad_log_error(
+    alt: lean_types::init::control::basic::Alternative<Obj>,
+    logger: Obj,
+    msg: LString,
+) -> Obj {
+    let applicative = inst_field(alt.as_obj(), 0);
+    let failure = inst_field(alt.as_obj(), 1);
+    let seq_right = inst_field(&applicative, 4);
+    let x = apply(&logger, vec![entry(3, msg)]);
+    apply(
+        &seq_right,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            x,
+            monad_log_error_k_pap(failure).into_obj(),
+        ],
+    )
+}
+
+/// `Lake.MonadLog.error._redArg._lam_0`: `fun _ => failure`.
+pub fn monad_log_error_lam_0(failure: Obj, _u: Obj) -> Obj {
+    apply(&failure, vec![Obj::boxed(0)])
+}
+
+/// `Lake.LogT.run self log`: `StateT.run self log`.
+pub fn log_t_run(x: Obj, log: Obj) -> Obj {
+    apply(&x, vec![log])
+}
+
+/// `f <$> (x log)` with a `Functor` instance's `map`.
+fn map_run(functor: &Obj, f: Obj, x: Obj, log: Obj) -> Obj {
+    let r = apply(&x, vec![log]);
+    apply(
+        &inst_field(functor, 0),
+        vec![Obj::boxed(0), Obj::boxed(0), f, r],
+    )
+}
+
+fn erased3() -> (Obj, Obj, Obj) {
+    (Obj::boxed(0), Obj::boxed(0), Obj::boxed(0))
+}
+
+/// `Lake.LogT.run' self log`: `Prod.fst <$> self log`.
+pub fn log_t_run_prime(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
+    map_run(functor.as_obj(), run_prime_k_pap().into_obj(), x, log)
+}
+
+/// `Lake.LogT.run'._redArg._lam_0`: `Prod.fst`.
+pub fn log_t_run_prime_lam_0(p: &Obj) -> Obj {
+    inst_field(p, 0)
+}
+
+/// `Lake.ELogT.run self log`: `EStateT.run log self`.
+pub fn elog_t_run(x: Obj, log: Obj) -> Obj {
+    apply(&x, vec![log])
+}
+
+/// `Lake.ELogT.run' self log`: `EResult.toExcept <$> self log`.
+pub fn elog_t_run_prime(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
+    let (a, b, c) = erased3();
+    map_run(functor.as_obj(), to_except_pap(a, b, c).into_obj(), x, log)
+}
+
+/// `Lake.ELogT.toLogT self`: `fun log => EResult.toProd <$> self log`.
+pub fn elog_t_to_log_t(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
+    let (a, b, c) = erased3();
+    map_run(functor.as_obj(), to_prod_pap(a, b, c).into_obj(), x, log)
+}
+
+/// `Lake.ELogT.toLogT? self`: `fun log => EResult.toProd? <$> self log`.
+pub fn elog_t_to_log_t_q(
+    functor: lean_types::init::prelude::Functor<Obj>,
+    x: Obj,
+    log: Obj,
+) -> Obj {
+    let (a, b, c) = erased3();
+    map_run(functor.as_obj(), to_prod_q_pap(a, b, c).into_obj(), x, log)
+}
+
+/// `Lake.ELogT.run? self log`: `EResult.toProd? <$> self log`.
+pub fn elog_t_run_q(functor: lean_types::init::prelude::Functor<Obj>, x: Obj, log: Obj) -> Obj {
+    let (a, b, c) = erased3();
+    map_run(functor.as_obj(), to_prod_q_pap(a, b, c).into_obj(), x, log)
+}
+
+/// `Lake.ELogT.run?' self log`: `EResult.result? <$> self log`.
+pub fn elog_t_run_q_prime(
+    functor: lean_types::init::prelude::Functor<Obj>,
+    x: Obj,
+    log: Obj,
+) -> Obj {
+    let (a, b, c) = erased3();
+    map_run(functor.as_obj(), result_q_pap(a, b, c).into_obj(), x, log)
+}
+
+/// `Lake.LogT.takeAndRun self`: `self` run on the log taken from the state, which then gets the
+/// resulting log.
+pub fn log_t_take_and_run(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    _fin: &lean_types::init::control::except::MonadFinally<Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let set = inst_field(state.as_obj(), 1);
+    let taken = modify_get(state.as_obj(), take_log_k_pap());
+    let k0 = take_and_run_k0_pap(m.pure, set, m.bind.clone()).into_obj();
+    let k2 = take_and_run_k2_pap(x, lift.into_obj(), m.bind.clone(), k0).into_obj();
+    bind_with(&m.bind, taken, k2)
+}
+
+/// `Lake.LogT.takeAndRun._redArg._lam_2`: `fun log => liftM (self log) >>= k`.
+pub fn log_t_take_and_run_lam_2(x: Obj, lift: Obj, bind: Obj, k: Obj, log: Obj) -> Obj {
+    let r = apply(&lift, vec![Obj::boxed(0), apply(&x, vec![log])]);
+    bind_with(&bind, r, k)
+}
+
+/// `Lake.LogT.takeAndRun._redArg._lam_0`: `fun (a, log) => set log >>= fun _ => pure a`.
+pub fn log_t_take_and_run_lam_0(pure: Obj, set: Obj, bind: Obj, p: Obj) -> Obj {
+    let (a, log) = (inst_field(&p, 0), inst_field(&p, 1));
+    let k = take_and_run_k1_pap(pure, a).into_obj();
+    bind_with(&bind, apply(&set, vec![log]), k)
+}
+
+/// `Lake.LogT.takeAndRun._redArg._lam_1`: `fun _ => pure a`.
+pub fn log_t_take_and_run_lam_1(pure: Obj, a: Obj, _u: Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), a])
+}
+
+/// `Lake.LogT.replayLog self`: `self` run on an empty log, whose entries are then replayed to
+/// the monad's `logger`.
+pub fn log_t_replay_log(
+    monad: MonadInst<Obj>,
+    logger: Obj,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let step = replay_k_pap(logger).into_obj();
+    let r = apply(
+        lift.as_obj(),
+        vec![Obj::boxed(0), apply(&x, vec![log_empty()])],
+    );
+    let k = log_t_replay_k2_pap(
+        m.pure,
+        Obj::boxed(0),
+        m.bind.clone(),
+        monad.into_obj(),
+        step,
+    )
+    .into_obj();
+    bind_with(&m.bind, r, k)
+}
+
+/// `Lake.LogT.replayLog._redArg._lam_2`: `fun (a, log) => log.replay *> pure a`.
+pub fn log_t_replay_log_lam_2(
+    pure: Obj,
+    _zero: &Obj,
+    bind: Obj,
+    monad: Obj,
+    step: Obj,
+    p: Obj,
+) -> Obj {
+    let (a, log) = (inst_field(&p, 0), inst_field(&p, 1));
+    let k = take_and_run_k1_pap(pure, a).into_obj();
+    bind_with(&bind, replay_entries(&monad, step, log), k)
+}
+
+/// `Lake.ELogT.catchLog f self`: on an error at `errPos`, `f` on the log from `errPos` (taken
+/// out of the state).
+pub fn elog_t_catch_log(monad: MonadInst<Obj>, f: Obj, x: Obj, log: Obj) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let k0 = catch_log_k0_pap(f).into_obj();
+    let r = apply(&x, vec![log]);
+    bind_with(
+        &m.bind,
+        r,
+        catch_log_k1_pap(m.pure, m.bind.clone(), k0).into_obj(),
+    )
+}
+
+/// `Lake.ELogT.catchLog._redArg._lam_0`: `fun (taken, log) => f taken log`.
+pub fn elog_t_catch_log_lam_0(f: Obj, p: Obj) -> Obj {
+    apply(&f, vec![inst_field(&p, 0), inst_field(&p, 1)])
+}
+
+/// `Lake.ELogT.catchLog._redArg._lam_1`: `(a, log)` on success; on an error at `pos`, the log
+/// split there handed to `k`.
+pub fn elog_t_catch_log_lam_1(pure: Obj, bind: Obj, k: Obj, r: Obj) -> Obj {
+    let c = r.ctor().expect("an EResult");
+    let (x, log) = (c.field(0).clone(), c.field(1).clone());
+    if c.tag() == 0 {
+        return apply(
+            &pure,
+            vec![Obj::boxed(0), Obj::new_ctor(0, [x, log], 0).finish()],
+        );
+    }
+    let taken = log_take_from(&log, x.clone());
+    let rest = log_drop_from(log, &x);
+    let split = apply(
+        &pure,
+        vec![Obj::boxed(0), Obj::new_ctor(0, [taken, rest], 0).finish()],
+    );
+    bind_with(&bind, split, k)
+}
+
+/// `Lake.ELogT.takeAndRun self`: `self` run on the log taken from the state; the state gets the
+/// resulting log, and an error position is rethrown.
+pub fn elog_t_take_and_run(
+    monad: MonadInst<Obj>,
+    state: MonadStateOf<Obj>,
+    exc: MonadExceptOf<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let set = inst_field(state.as_obj(), 1);
+    let taken = modify_get(state.as_obj(), take_log_k_pap());
+    let k2 = e_take_and_run_k2_pap(m.pure, set, m.bind.clone(), exc.into_obj()).into_obj();
+    let k3 = e_take_and_run_k3_pap(x, lift.into_obj(), m.bind.clone(), k2).into_obj();
+    bind_with(&m.bind, taken, k3)
+}
+
+/// `Lake.ELogT.takeAndRun._redArg._lam_3`: `fun log => liftM (self log) >>= k`.
+pub fn elog_t_take_and_run_lam_3(x: Obj, lift: Obj, bind: Obj, k: Obj, log: Obj) -> Obj {
+    let r = apply(&lift, vec![Obj::boxed(0), apply(&x, vec![log])]);
+    bind_with(&bind, r, k)
+}
+
+/// `Lake.ELogT.takeAndRun._redArg._lam_2`: `set log`, then `return a` or `throw e`.
+pub fn elog_t_take_and_run_lam_2(pure: Obj, set: Obj, bind: Obj, exc: Obj, r: Obj) -> Obj {
+    let c = r.ctor().expect("an EResult");
+    let (x, log) = (c.field(0).clone(), c.field(1).clone());
+    let k = if c.tag() == 0 {
+        e_take_and_run_k1_pap(pure, x).into_obj()
+    } else {
+        e_take_and_run_k0_pap(exc, x).into_obj()
+    };
+    bind_with(&bind, apply(&set, vec![log]), k)
+}
+
+/// `Lake.ELogT.takeAndRun._redArg._lam_1`: `fun _ => pure a`.
+pub fn elog_t_take_and_run_lam_1(pure: Obj, a: Obj, _u: Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), a])
+}
+
+/// `Lake.ELogT.takeAndRun._redArg._lam_0`: `fun _ => throw e`.
+pub fn elog_t_take_and_run_lam_0(exc: Obj, e: Obj, _u: Obj) -> Obj {
+    apply(&inst_field(&exc, 0), vec![Obj::boxed(0), e])
+}
+
+/// `Lake.ELogT.replayLog self`: `self` run on an empty log, whose entries are then replayed to
+/// the monad's `logger`; an error becomes `failure`.
+pub fn elog_t_replay_log(
+    alt: lean_types::init::control::basic::Alternative<Obj>,
+    monad: MonadInst<Obj>,
+    logger: Obj,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    x: Obj,
+) -> Obj {
+    let alt = alt.into_obj();
+    let alt_app = inst_field(&alt, 0);
+    let m = monad_parts(monad.as_obj());
+    let (alt_pure, seq_right) = (inst_field(&alt_app, 1), inst_field(&alt_app, 4));
+    let step = replay_k_pap(logger).into_obj();
+    let fail_k = monad_log_error_k_pap(inst_field(&alt, 1)).into_obj();
+    let r = apply(
+        lift.as_obj(),
+        vec![Obj::boxed(0), apply(&x, vec![log_empty()])],
+    );
+    let k = e_replay_k0_pap(
+        m.applicative,
+        alt_pure,
+        Obj::boxed(0),
+        seq_right,
+        monad.into_obj(),
+        step.clone(),
+        fail_k,
+        step,
+    )
+    .into_obj();
+    bind_with(&m.bind, r, k)
+}
+
+/// `Lake.ELogT.replayLog._redArg._lam_0`: the log replayed, then `pure a` or `failure`.
+#[allow(clippy::too_many_arguments)]
+pub fn elog_t_replay_log_lam_0(
+    m_app: Obj,
+    pure: Obj,
+    _zero: &Obj,
+    seq_right: Obj,
+    monad: Obj,
+    step: Obj,
+    fail_k: Obj,
+    step2: Obj,
+    r: Obj,
+) -> Obj {
+    let _ = m_app;
+    let c = r.ctor().expect("an EResult");
+    let (x, log) = (c.field(0).clone(), c.field(1).clone());
+    let (replayed, k) = if c.tag() == 0 {
+        (
+            replay_entries(&monad, step, log),
+            e_replay_k3_pap(pure, x).into_obj(),
+        )
+    } else {
+        (replay_entries(&monad, step2, log), fail_k)
+    };
+    apply(&seq_right, vec![Obj::boxed(0), Obj::boxed(0), replayed, k])
+}
+
+/// `Lake.ELogT.replayLog._redArg._lam_3`: `fun _ => pure a`.
+pub fn elog_t_replay_log_lam_3(pure: Obj, a: Obj, _u: Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), a])
+}
+
+/// `Lake.ELogT.replayLog? self`: as `replayLog`, an error becoming `none`.
+pub fn elog_t_replay_log_q(
+    monad: MonadInst<Obj>,
+    logger: Obj,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    x: Obj,
+) -> Obj {
+    let m = monad_parts(monad.as_obj());
+    let seq_right = inst_field(&m.applicative, 4);
+    let step = replay_k_pap(logger).into_obj();
+    let r = apply(
+        lift.as_obj(),
+        vec![Obj::boxed(0), apply(&x, vec![log_empty()])],
+    );
+    let none_k = e_replay_q_k2_pap(m.pure.clone()).into_obj();
+    let k = e_replay_q_k1_pap(
+        m.pure,
+        Obj::boxed(0),
+        seq_right,
+        monad.into_obj(),
+        step.clone(),
+        none_k,
+        step,
+    )
+    .into_obj();
+    bind_with(&m.bind, r, k)
+}
+
+/// `Lake.ELogT.replayLog?._redArg._lam_1`: the log replayed, then `pure (some a)` or `pure
+/// none`.
+pub fn elog_t_replay_log_q_lam_1(
+    pure: Obj,
+    _zero: &Obj,
+    seq_right: Obj,
+    monad: Obj,
+    step: Obj,
+    none_k: Obj,
+    step2: Obj,
+    r: Obj,
+) -> Obj {
+    let c = r.ctor().expect("an EResult");
+    let (x, log) = (c.field(0).clone(), c.field(1).clone());
+    let (replayed, k) = if c.tag() == 0 {
+        (
+            replay_entries(&monad, step, log),
+            e_replay_q_k0_pap(x, pure).into_obj(),
+        )
+    } else {
+        (replay_entries(&monad, step2, log), none_k)
+    };
+    apply(&seq_right, vec![Obj::boxed(0), Obj::boxed(0), replayed, k])
+}
+
+/// `Lake.ELogT.replayLog?._redArg._lam_0`: `fun _ => pure (some a)`.
+pub fn elog_t_replay_log_q_lam_0(a: Obj, pure: Obj, _u: Obj) -> Obj {
+    apply(
+        &pure,
+        vec![Obj::boxed(0), Obj::new_ctor(1, [a], 0).finish()],
+    )
+}
+
+/// `Lake.ELogT.replayLog?._redArg._lam_2`: `fun _ => pure none`.
+pub fn elog_t_replay_log_q_lam_2(pure: Obj, _u: Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
+}
