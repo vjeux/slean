@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 803325304af476df
+//! ports.txt fingerprint: 9996e06593044402
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -13975,18 +13975,6 @@ lean_obj::export! {
         fn l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay___boxed;
     }
-    global l_Lake_instMonadWorkspaceJobM = crate::build::consts::job_monad::inst_monad_workspace_job_m;
-}
-
-lean_obj::export! {
-    pending lake_build_data_pending;
-    global l_Lake_dataTypeDecl = crate::build::consts::dsl::data_type_decl;
-    global l_Lake_builtinFacetCommand = crate::build::consts::dsl::builtin_facet_command;
-    global l_Lake_facetDataDecl = crate::build::consts::dsl::facet_data_decl;
-    global l_Lake_packageDataDecl = crate::build::consts::dsl::package_data_decl;
-    global l_Lake_moduleDataDecl = crate::build::consts::dsl::module_data_decl;
-    global l_Lake_libraryDataDecl = crate::build::consts::dsl::library_data_decl;
-    global l_Lake_customDataDecl = crate::build::consts::dsl::custom_data_decl;
 }
 
 lean_obj::export! {
@@ -14021,20 +14009,6 @@ lean_obj::export! {
         fn l_Lake_instInhabitedJob(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         red_arg l_Lake_instInhabitedJob___redArg(void) boxed l_Lake_instInhabitedJob___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lake_build_job_monad_pending;
-    port "Lake.instAlternativeJobM._lam_0" = crate::build::consts::job_monad::alternative_failure_lam_0 {
-        fn l_Lake_instAlternativeJobM___lam__0(x0: _ O, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l_Lake_instAlternativeJobM___lam__0___boxed;
-    }
-    port "Lake.instAlternativeJobM._lam_1" = crate::build::consts::job_monad::alternative_or_else_lam_1 {
-        fn l_Lake_instAlternativeJobM___lam__1(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: void) -> lean_obj::Obj;
-        boxed l_Lake_instAlternativeJobM___lam__1___boxed;
-    }
-    global l_Lake_instAlternativeJobM = crate::build::consts::job_monad::inst_alternative_job_m;
-    global l_Lake_instMonadStateOfJobStateJobM = crate::build::consts::job_monad::inst_monad_state_of_job_state_job_m;
 }
 
 lean_obj::export! {
