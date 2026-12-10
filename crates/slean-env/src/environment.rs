@@ -2929,3 +2929,324 @@ pub fn realize_value(
     lean_calls::init::system::io::set_num_heartbeats(heartbeats);
     Ok(res)
 }
+
+// ----- `Environment.realizeConst` (Lean source: src/Lean/Environment.lean) -----
+//
+// Its realization result lives in a promise other branches read, and its kernel replay runs in
+// tasks: every closure is a pap of the compiled code's own lambda (spec 003 FR13).
+
+lean_obj::import! {
+    pap fn rc_lam_0_pap(skip: Obj, old: Obj, exts: Obj, new_priv: Obj, kenv: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__0___boxed" / 6;
+    pap fn rc_lam_1_pap(sync: Obj, exts: Obj, new_priv: Obj, kenv: Obj, new_checked: Obj, prio: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__1___boxed" / 7;
+    pap fn rc_lam_2_pap(sync: Obj, exts: Obj, new_priv: Obj, new_checked: Obj, prio: Obj, old_checked: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__2___boxed" / 7;
+    pap fn rc_lam_3_pap(const_name: Obj, t: Obj, realize: Obj, tn_result: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__3___boxed" / 7;
+    pap fn rc_lam_4_pap(ex_promise: Obj, kenv: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__4___boxed" / 4;
+    pap fn rc_lam_5_pap(ex_promise: Obj, replay: Obj) -> Closure =
+        "l_Lean_Environment_realizeConst___lam__5___boxed" / 4;
+    pap fn rc_lam_6_pap(new_priv: Obj) -> Closure = "l_Lean_Environment_realizeConst___lam__6" / 2;
+}
+lean_obj::global! {
+    /// `TypeName RealizeConstKey` (the key type's name).
+    pub static TN_REALIZE_CONST_KEY: Obj =
+        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2952203382____hygCtx___hyg_53";
+    /// `TypeName RealizeConstResult`.
+    pub static TN_REALIZE_CONST_RESULT: Obj =
+        "l___private_Lean_Environment_0__Lean_Environment_instImpl_00___x40_Lean_Environment_2375967707____hygCtx___hyg_33";
+    /// `BEq RealizeConstKey` (derived).
+    pub static INST_BEQ_REALIZE_CONST_KEY: Obj =
+        "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey";
+    /// `Hashable RealizeConstKey` (derived).
+    pub static INST_HASHABLE_REALIZE_CONST_KEY: Obj =
+        "l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey";
+}
+
+/// `realizeConst`'s `_lam_0`: `replayConsts.replayKernel skipExisting oldKEnv newKEnv exts
+/// newPrivateConsts kenv`.
+pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: &Obj) -> Obj {
+    lean_calls::lean::environment::replay_kernel(
+        skip != 0,
+        KernelEnvironment::cast_ref(old),
+        KernelEnvironment::cast_ref(new),
+        LArray::cast_ref(exts),
+        List::from_obj(new_priv),
+        KernelEnvironment::from_obj(kenv),
+    )
+    .into_obj()
+}
+/// `_lam_1`: `newChecked.map fun newKEnv => replayKernel ..` (given the old kernel environment).
+pub fn rc_lam_1(
+    sync: u8,
+    exts: Obj,
+    new_priv: Obj,
+    kenv: Obj,
+    new_checked: Obj,
+    prio: Obj,
+    old: Obj,
+) -> Obj {
+    let f = rc_lam_0_pap(Obj::boxed(sync as usize), old, exts, new_priv, kenv);
+    let prio = Nat::from_obj(prio).to_u64().unwrap_or(0) as u32;
+    task_map_core_e(f.into_obj(), new_checked, prio, 0, 0)
+}
+/// `_lam_2`, the result's `replayKernel kenv`: `oldChecked.bind (sync := true) ..`.
+pub fn rc_lam_2(
+    sync: u8,
+    exts: Obj,
+    new_priv: Obj,
+    new_checked: Obj,
+    prio: Obj,
+    old_checked: Obj,
+    kenv: Obj,
+) -> Obj {
+    let p = Nat::from_obj(prio.clone()).to_u64().unwrap_or(0) as u32;
+    let f = rc_lam_1_pap(
+        Obj::boxed(sync as usize),
+        exts,
+        new_priv,
+        kenv,
+        new_checked,
+        prio,
+    );
+    task_bind_core_e(old_checked, f.into_obj(), p, sync, 0)
+}
+/// `_lam_3`, the realization given to `realizeValue`: `realize` on the realizing branch (kernel
+/// checks skipped), then the new constants (realized, with the extension states they saw) and
+/// the kernel replay, as a `Dynamic`.
+#[allow(clippy::too_many_arguments)]
+pub fn rc_lam_3(
+    const_name: Obj,
+    t: u8,
+    realize: Obj,
+    tn_result: Obj,
+    realize_env: Obj,
+    realize_opts: Obj,
+) -> Obj {
+    use lean_types::{Prod, ProdApi};
+    let t = t != 0;
+    let const_name = Name::from_obj(const_name);
+    let realize_env = LeanEnvironment::from_obj(realize_env);
+    let realize_opts = lean_types::lean::data::options::Options::from_obj(realize_opts);
+    use lean_types::lean::environment::{
+        AsyncConst, AsyncConstApi, AsyncConsts, AsyncConstsApi, RealizeConstResult,
+        RealizeConstResultApi, VisibilityMap, VisibilityMapApi,
+    };
+    let renv = enter_async_realizing(const_name, realize_env);
+    let opts = slean_data::data::options::set_bool(
+        realize_opts,
+        {
+            use lean_types::lean::data::options::OptionApi;
+            lean_calls::lean::environment::SKIP_KERNEL_TC
+                .get()
+                .name()
+                .clone()
+        },
+        t,
+    );
+    let r =
+        Closure::cast_ref(&realize).apply3(renv.clone().into_obj(), opts.into_obj(), Obj::boxed(0));
+    let r = Prod::<LeanEnvironment, Obj>::from_obj(r);
+    let (env2, dyn_v) = (r.fst().clone(), r.snd().clone());
+    let new_of = |after: &AsyncConsts, before: &AsyncConsts| -> List<AsyncConst> {
+        let n = after.size().sub(before.size()).to_u64().unwrap_or(0) as usize;
+        let mut v: Vec<AsyncConst> = after.rev_list().iter().take(n).cloned().collect();
+        v.reverse();
+        let exts = env2.base().private().extensions().clone();
+        let mapped: Vec<AsyncConst> = v
+            .into_iter()
+            .map(|c| {
+                let c = c.with_is_realized(t);
+                if c.exts_q().get().is_none() {
+                    let pure = lean_obj::LTask::pure(exts.clone());
+                    c.with_exts_q(LOption::some(Task::from_obj(pure.into_obj())))
+                } else {
+                    c
+                }
+            })
+            .collect();
+        List::from_vec(mapped)
+    };
+    let new_priv = new_of(
+        env2.async_consts_map().private(),
+        renv.async_consts_map().private(),
+    );
+    let new_pub = new_of(
+        env2.async_consts_map().public(),
+        renv.async_consts_map().public(),
+    );
+    let exts = lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+        Obj,
+        Obj,
+    >::cast_ref(
+        lean_calls::lean::environment::ENV_EXTENSIONS_REF
+            .get()
+            .as_obj(),
+    ));
+    let replay = rc_lam_2_pap(
+        Obj::boxed(t as usize),
+        exts,
+        new_priv.clone().into_obj(),
+        env2.checked().clone().into_obj(),
+        Obj::boxed(0),
+        renv.checked().clone().into_obj(),
+    );
+    let res = RealizeConstResult::mk(
+        VisibilityMap::mk(new_priv, new_pub),
+        replay.into_obj(),
+        dyn_v,
+    );
+    // `Dynamic.mk res`: the value with its type's name
+    Prod::<Obj, Obj>::new(tn_result, res.into_obj()).into_obj()
+}
+/// `_lam_4`: the replayed kernel environment, or (the exception resolving `exPromise`) the one
+/// it started from.
+pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
+    let r = lean_types::init::prelude::Except::<Obj, Obj>::from_obj(r);
+    match r.view() {
+        lean_types::init::prelude::ExceptView::Error { a0: e } => {
+            let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(ex_promise);
+            lean_calls::init::system::promise::resolve(e.clone(), p);
+            kenv.clone()
+        }
+        lean_types::init::prelude::ExceptView::Ok { a0: k } => k.clone(),
+    }
+}
+/// `_lam_5`: `BaseIO.mapTask (replayKernel kenv) _lam_4`.
+pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
+    let f = rc_lam_4_pap(ex_promise, kenv.clone());
+    let t = Closure::cast_ref(&replay).apply1(kenv);
+    lean_calls::init::system::io::base_io_map_task::<Obj, Obj>(
+        f.into_obj(),
+        Task::from_obj(t),
+        Nat::small(0),
+        false,
+    )
+    .into_obj()
+}
+/// `_lam_6`: the realized constants added to `allRealizations` (by name).
+pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
+    use lean_types::lean::environment::{AsyncConst, AsyncConstApi};
+    let mut m = NameMapOf::<Obj>::from_obj(all);
+    for c in List::<AsyncConst>::cast_ref(&new_priv).iter() {
+        m = m.insert(
+            quick_cmp,
+            c.const_info().name().clone(),
+            c.clone().into_obj(),
+        );
+    }
+    m.into_obj()
+}
+
+/// `Environment.realizeConst env forConst constName realize`: the constant realized once per
+/// realization context (`realizeValue` under its `RealizeConstKey`), then merged onto this branch:
+/// its new constants observable here, the kernel replay chained to `checked`, `allRealizations`
+/// extended; with the replay's exception promise and the realization's own result.
+pub fn realize_const(
+    env: LeanEnvironment,
+    for_const: Name,
+    const_name: Name,
+    realize: Obj,
+) -> Result<
+    lean_types::Prod<
+        LeanEnvironment,
+        lean_types::Prod<Task<LOption<lean_types::lean::environment::Exception>>, Obj>,
+    >,
+    ExtIoError,
+> {
+    use lean_types::lean::environment::{
+        AsyncConst, AsyncConstApi, RealizeConstResult, RealizeConstResultApi, VisibilityMap,
+        VisibilityMapApi,
+    };
+    use lean_types::{Prod, ProdApi};
+    if !are_realizations_enabled_for_const(&env, &for_const) {
+        return Err(ext_io_user_error(&format!(
+            "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
+            lean_calls::init::data::to_string::name::to_string(const_name, true).as_str(),
+            lean_calls::init::data::to_string::name::to_string(for_const, true).as_str()
+        )));
+    }
+    let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
+    let f = rc_lam_3_pap(
+        const_name.clone().into_obj(),
+        Obj::boxed(1),
+        realize,
+        tn_result.clone(),
+    );
+    let dyn_res = realize_value(
+        lean_types::init::prelude::BEq::from_obj(INST_BEQ_REALIZE_CONST_KEY.get().clone()),
+        lean_types::init::prelude::Hashable::from_obj(
+            INST_HASHABLE_REALIZE_CONST_KEY.get().clone(),
+        ),
+        lean_types::init::dynamic::TypeName::from_obj(TN_REALIZE_CONST_KEY.get().clone()),
+        env.clone(),
+        for_const,
+        const_name.into_obj(),
+        f.into_obj(),
+    )?;
+    // `res.get? RealizeConstResult`
+    let d = Prod::<Name, Obj>::from_obj(dyn_res);
+    if d.fst() != Name::cast_ref(&tn_result) {
+        // `unreachable!`: the key's result has the result type
+        panic!("realizeConst: a realization result of another type");
+    }
+    let res = RealizeConstResult::from_obj(d.snd().clone());
+    let ex_promise: lean_types::init::system::promise::Promise<Obj> =
+        lean_calls::init::system::promise::new();
+    let new_priv = res.new_consts().private().clone();
+    let new_pub = res.new_consts().public().clone();
+    // the realized constants become observable on this branch (keeping a generation they have)
+    let mut env1 = env;
+    for c in new_priv.iter() {
+        if async_consts_find_q(env1.async_consts_map().private(), c.const_info().name())
+            .get()
+            .is_none()
+        {
+            env1 = register_const_added(env1, c.const_info().name().clone());
+        }
+    }
+    let add_new = |mut consts: lean_types::lean::environment::AsyncConsts, l: &List<AsyncConst>| {
+        for c in l.iter() {
+            if async_consts_find_q(&consts, c.const_info().name())
+                .get()
+                .is_none()
+            {
+                consts = async_consts_add(consts, c.clone());
+            }
+        }
+        consts
+    };
+    let private = add_new(env1.async_consts_map().private().clone(), &new_priv);
+    let public = add_new(env1.async_consts_map().public().clone(), &new_pub);
+    let checked =
+        lean_calls::init::system::io::base_io_bind_task::<KernelEnvironment, KernelEnvironment>(
+            env1.checked().clone(),
+            rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()).into_obj(),
+            Nat::small(0),
+            true,
+        );
+    let all = task_map_core_e(
+        rc_lam_6_pap(new_priv.into_obj()).into_obj(),
+        env1.all_realizations().clone().into_obj(),
+        0,
+        1,
+        0,
+    );
+    let env2 = env1
+        .with_checked(Task::from_obj(checked.into_obj()))
+        .with_async_consts_map(VisibilityMap::mk(private, public))
+        .with_all_realizations(Task::from_obj(all));
+    let ex = lean_calls::init::system::promise::result_q(&ex_promise);
+    let dyn_v = res
+        .as_obj()
+        .ctor()
+        .expect("RealizeConstResult: a structure")
+        .field(2)
+        .clone();
+    Ok(Prod::new(
+        env2,
+        Prod::new(Task::from_obj(ex.into_obj()), dyn_v),
+    ))
+}

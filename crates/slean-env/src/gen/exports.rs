@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bff7b52f56882ef8
+//! ports.txt fingerprint: bb72cd06e76cac49
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1131,8 +1131,6 @@ lean_obj::export! {
         l_Lean_Environment_mainModule___boxed(O) -> O; // Lean.Environment.mainModule (boxed)
         l_Lean_Environment_markRecordingStart(O) -> O; // Lean.Environment.markRecordingStart def (Object) : Object
         l_Lean_Environment_raiseRecordingConstGen(O, O) -> O; // Lean.Environment.raiseRecordingConstGen def (Object, TObject) : Object
-        l_Lean_Environment_realizeConst(O, O, O, O) -> O; // Lean.Environment.realizeConst def (Object, TObject, TObject, Object, Void) : Object
-        l_Lean_Environment_realizeConst___boxed(O, O, O, O, O) -> O; // Lean.Environment.realizeConst (boxed)
         l_Lean_Environment_replayConsts(O, O, O, u8) -> O; // Lean.Environment.replayConsts def (Object, Object, Object, UInt8, Void) : Object
         l_Lean_Environment_replayConsts___boxed(O, O, O, O, O) -> O; // Lean.Environment.replayConsts (boxed)
         l_Lean_Environment_setExporting(O, u8) -> O; // Lean.Environment.setExporting def (Object, UInt8) : Object
@@ -1761,6 +1759,37 @@ lean_obj::export! {
         fn l_Lean_Environment_realizeValue(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::init::prelude::Hashable<lean_obj::Obj>, x3: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x4: lean_types::lean::environment::LeanEnvironment, x5: lean_types::init::prelude::Name, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> eio lean_obj::Obj;
         boxed l_Lean_Environment_realizeValue___boxed;
         red_arg l_Lean_Environment_realizeValue___redArg(x1, x2, x3, x4, x5, x6, x7, void) boxed l_Lean_Environment_realizeValue___redArg___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_0" = crate::environment::rc_lam_0 {
+        fn l_Lean_Environment_realizeConst___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_realizeConst___lam__0___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_1" = crate::environment::rc_lam_1 {
+        fn l_Lean_Environment_realizeConst___lam__1(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_realizeConst___lam__1___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_2" = crate::environment::rc_lam_2 {
+        fn l_Lean_Environment_realizeConst___lam__2(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_realizeConst___lam__2___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_3" = crate::environment::rc_lam_3 {
+        fn l_Lean_Environment_realizeConst___lam__3(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_realizeConst___lam__3___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_4" = crate::environment::rc_lam_4 {
+        fn l_Lean_Environment_realizeConst___lam__4(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_realizeConst___lam__4___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_5" = crate::environment::rc_lam_5 {
+        fn l_Lean_Environment_realizeConst___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Environment_realizeConst___lam__5___boxed;
+    }
+    port "Lean.Environment.realizeConst._lam_6" = crate::environment::rc_lam_6 {
+        fn l_Lean_Environment_realizeConst___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Environment.realizeConst" = crate::environment::realize_const {
+        fn l_Lean_Environment_realizeConst(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name, x3: lean_obj::Obj, x4: void) -> eio lean_types::Prod<lean_types::lean::environment::LeanEnvironment, lean_types::Prod<lean_types::Task<lean_types::Option<lean_types::lean::environment::Exception>>, lean_obj::Obj>>;
+        boxed l_Lean_Environment_realizeConst___boxed;
     }
     port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
         fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;
