@@ -531,3 +531,124 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
     Ok(())
 }
+
+static COMMENT_BODY: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "commentBody"]));
+static VERSO_COMMENT_BODY: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "versoCommentBody"]));
+
+/// `runTermElabM fun _ => x` with a Rust body.
+fn run_term_elab_m_r(
+    m: &mut CommandM<'_>,
+    f: impl Fn(&mut lean_types::monad::TermM<'_>) -> CommandResult<Obj> + 'static,
+) -> CommandResult<Obj> {
+    use lean_obj::Value as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, _| f(m).map_err(|e| e.into_obj()),
+    );
+    lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, k.into_obj())
+}
+
+/// `throwErrorAt ref msg` in `CommandElabM`.
+fn throw_error_at<T>(
+    m: &mut CommandM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> CommandResult<T> {
+    with_ref_cmd(m, r, |m| {
+        lean_calls::lean::elab::command::command_throw_error(m, msg)
+            .map(|_| unreachable!("throwError returns no value"))
+    })
+}
+
+/// `elabModuleDoc stx`: a Markdown module doc added to the main module's docs (unless Verso
+/// content is present), a Verso one elaborated (or its parse failure reported).
+pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::SyntaxView;
+    use lean_types::lean::doc_string::add::{VersoDocstringMarkupView, VersoDocstringViewApi as _};
+    use lean_types::lean::doc_string::extension::{ModuleDoc, ModuleDocApi as _};
+    let Some(range) =
+        lean_calls::lean::elab::builtin_command::get_declaration_range_q_at_elab_module_doc(
+            m, &stx,
+        )?
+        .get()
+        .cloned()
+    else {
+        return Ok(());
+    };
+    let body = arg(&stx, 1);
+    match body.view() {
+        SyntaxView::Node { kind, args, .. }
+            if *kind == *COMMENT_BODY.get()
+                && args.len() == 2
+                && matches!(
+                    args.iter().next().map(|a| a.view()),
+                    Some(SyntaxView::Atom { .. })
+                ) =>
+        {
+            let Some(SyntaxView::Atom { val: doc, .. }) = args.iter().next().map(|a| a.view())
+            else {
+                unreachable!()
+            };
+            let doc = doc.clone();
+            let env = m.with_state(|s| s.env().clone());
+            if lean_calls::lean::doc_string::extension::is_empty(
+                &lean_calls::lean::doc_string::extension::get_main_verso_module_docs(env),
+            ) {
+                m.state().update(move |s| {
+                    let env = lean_calls::lean::doc_string::extension::add_main_module_doc(
+                        s.env().clone(),
+                        ModuleDoc::mk(doc, range),
+                    );
+                    s.with_env(env)
+                });
+                Ok(())
+            } else {
+                let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+                    "Can't add Markdown-format module docs because there is already Verso-format content present.",
+                ));
+                lean_calls::lean::elab::command::command_throw_error(m, msg)
+                    .map(|_| unreachable!("throwError returns no value"))
+            }
+        }
+        SyntaxView::Node { kind, .. } if *kind == *VERSO_COMMENT_BODY.get() => {
+            let view =
+                lean_calls::lean::doc_string::add::of(&TSyntax::from_obj(stx.clone().into_obj()));
+            match view.markup().view() {
+                VersoDocstringMarkupView::ParseFailure { .. } => {
+                    run_term_elab_m_r(m, move |m| {
+                        lean_calls::lean::doc_string::add::report_verso_parse_failure(
+                            m.inner_mut().inner_mut(),
+                            &view,
+                        )
+                    })?;
+                }
+                VersoDocstringMarkupView::Document { doc } => {
+                    let doc = doc.clone();
+                    run_term_elab_m_r(m, move |m| {
+                        lean_calls::lean::doc_string::add::add_verso_mod_doc_string(
+                            m,
+                            range.clone(),
+                            &doc,
+                        )
+                    })?;
+                }
+                VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
+            }
+            Ok(())
+        }
+        _ => {
+            use lean_types::lean::message::MessageDataApi as _;
+            let msg = lean_types::lean::message::MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "unexpected module doc string",
+                )),
+                lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+                    stx.clone(),
+                )),
+            );
+            throw_error_at(m, &stx, msg)
+        }
+    }
+}

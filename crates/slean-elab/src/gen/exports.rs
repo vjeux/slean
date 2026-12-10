@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c5ed525cc31fd610
+//! ports.txt fingerprint: 4c057d8c1f212995
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5053,6 +5053,14 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTree.waitAll" = crate::language::basic::wait_all {
         fn l_Lean_Language_SnapshotTree_waitAll(x0: lean_types::lean::language::basic::SnapshotTree, x1: void) -> lean_types::Task<lean_obj::Obj>;
         boxed l_Lean_Language_SnapshotTree_waitAll___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_builtincommand_pending;
+    port "Lean.Elab.Command.elabModuleDoc" = crate::builtin_command::elab_module_doc {
+        fn l_Lean_Elab_Command_elabModuleDoc(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabModuleDoc___boxed;
     }
 }
 
