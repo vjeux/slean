@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2502ad86e2bf3be2
+//! ports.txt fingerprint: c2de57e2c0f4fd66
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -925,8 +925,19 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_linter_builtin_pending;
+    global l_Lean_Linter_suspiciousUnexpanderPatterns = crate::constants::suspicious_unexpander_patterns;
+}
+
+lean_obj::export! {
     pending lean_linter_coe_pending;
     global l_Lean_Linter_Coe_coercionsBannedInCore = crate::constants::coercions_banned_in_core;
+    global l_Lean_Linter_Coe_coeLinter = crate::constants::coe_linter;
+}
+
+lean_obj::export! {
+    pending lean_linter_constructorasvariable_pending;
+    global l_Lean_Linter_constructorNameAsVariable = crate::constants::constructor_name_as_variable;
 }
 
 lean_obj::export! {
@@ -944,6 +955,16 @@ lean_obj::export! {
     global l_Lean_Linter_List_allowedListNames = crate::constants::allowed_list_names;
     global l_Lean_Linter_List_allowedArrayNames = crate::constants::allowed_array_names;
     global l_Lean_Linter_List_allowedVectorNames = crate::constants::allowed_vector_names;
+}
+
+lean_obj::export! {
+    pending lean_linter_missingdocs_pending;
+    global l_Lean_Linter_MissingDocs_missingDocs = crate::constants::missing_docs;
+}
+
+lean_obj::export! {
+    pending lean_linter_unusedsimpargs_pending;
+    global l_Lean_Linter_unusedSimpArgs = crate::constants::unused_simp_args;
 }
 
 lean_obj::export! {

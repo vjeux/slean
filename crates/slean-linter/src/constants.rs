@@ -76,3 +76,50 @@ pub fn internal_decl_namespaces() -> LArray<Name> {
 pub fn coercions_banned_in_core() -> LArray<Name> {
     LArray::from_vec(vec![name("optionCoe"), name("instCoeSubarrayArray")])
 }
+
+// The linters whose `run` is one lambda (`def l : Linter where run := fun stx => …`): `run` is a
+// native closure of the ported lambda (never a Rust closure), `name` the declaration's name
+// (`decl_name%`).
+lean_obj::import! {
+    pap fn coe_linter_run() -> lean_obj::closure::Closure = "l_Lean_Linter_Coe_coeLinter___lam__0___boxed" / 4;
+    pap fn missing_docs_run() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_MissingDocs_missingDocs___lam__0___boxed" / 4;
+    pap fn unused_simp_args_run() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_unusedSimpArgs___lam__0___boxed" / 4;
+    pap fn constructor_name_as_variable_run() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_constructorNameAsVariable___lam__0___boxed" / 4;
+    pap fn suspicious_unexpander_patterns_run() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_suspiciousUnexpanderPatterns___lam__0___boxed" / 4;
+}
+
+fn linter(run: lean_obj::closure::Closure, decl: &str) -> lean_types::lean::elab::command::Linter {
+    use lean_types::lean::elab::command::{Linter, LinterApi};
+    Linter::mk(lean_obj::Value::into_obj(run), name(decl))
+}
+
+/// `Coe.coeLinter`.
+pub fn coe_linter() -> lean_types::lean::elab::command::Linter {
+    linter(coe_linter_run(), "Lean.Linter.Coe.coeLinter")
+}
+/// `MissingDocs.missingDocs`.
+pub fn missing_docs() -> lean_types::lean::elab::command::Linter {
+    linter(missing_docs_run(), "Lean.Linter.MissingDocs.missingDocs")
+}
+/// `unusedSimpArgs`.
+pub fn unused_simp_args() -> lean_types::lean::elab::command::Linter {
+    linter(unused_simp_args_run(), "Lean.Linter.unusedSimpArgs")
+}
+/// `constructorNameAsVariable`.
+pub fn constructor_name_as_variable() -> lean_types::lean::elab::command::Linter {
+    linter(
+        constructor_name_as_variable_run(),
+        "Lean.Linter.constructorNameAsVariable",
+    )
+}
+/// `suspiciousUnexpanderPatterns`.
+pub fn suspicious_unexpander_patterns() -> lean_types::lean::elab::command::Linter {
+    linter(
+        suspicious_unexpander_patterns_run(),
+        "Lean.Linter.suspiciousUnexpanderPatterns",
+    )
+}
