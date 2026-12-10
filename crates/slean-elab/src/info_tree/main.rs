@@ -742,19 +742,25 @@ pub fn context_info_pp_goals(
     if goals.iter().next().is_none() {
         return Ok(ftext("no goals"));
     }
-    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
-        let mut out: Option<Format> = None;
-        for g in goals.iter() {
-            let f = lean_calls::lean::meta::pp_goal::pp_goal(mm, g).map_err(|e| e.into_obj())?;
-            // `Std.Format.prefixJoin "\n"`
-            let f = fapp(ftext("\n"), f);
-            out = Some(match out {
-                None => f,
-                Some(acc) => fapp(acc, f),
-            });
-        }
-        Ok(out.expect("goals are nonempty").into_obj())
-    });
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![goals.into_obj()],
+        0,
+        |mm, caps, _| {
+            let goals = List::<MVarId>::from_obj(caps[0].clone());
+            let mut out: Option<Format> = None;
+            for g in goals.iter() {
+                let f =
+                    lean_calls::lean::meta::pp_goal::pp_goal(mm, g).map_err(|e| e.into_obj())?;
+                // `Std.Format.prefixJoin "\n"`
+                let f = fapp(ftext("\n"), f);
+                out = Some(match out {
+                    None => f,
+                    Some(acc) => fapp(acc, f),
+                });
+            }
+            Ok(out.expect("goals are nonempty").into_obj())
+        },
+    );
     let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
         ctx,
@@ -826,37 +832,41 @@ pub fn term_info_format(
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::info_tree::types::TermInfoApi as _;
     let lctx = info.lctx().clone();
-    let ctx2 = ctx.clone();
-    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
-        use lean_calls::lean::meta::basic::{infer_type, pp_expr};
-        let e = info.expr().clone();
-        let ty = match infer_type(mm, e.clone()).and_then(|t| pp_expr(mm, t)) {
-            Ok(f) => f,
-            Err(ex) => {
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
-                {
-                    return Err(ex.into_obj());
+    let caps = vec![info.into_obj(), ctx.clone().into_obj()];
+    let k =
+        Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |mm, caps, _| {
+            use lean_calls::lean::meta::basic::{infer_type, pp_expr};
+            let info = TermInfo::from_obj(caps[0].clone());
+            let ctx2 =
+                lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].clone());
+            let e = info.expr().clone();
+            let ty = match infer_type(mm, e.clone()).and_then(|t| pp_expr(mm, t)) {
+                Ok(f) => f,
+                Err(ex) => {
+                    if lean_calls::lean::exception::is_interrupt(&ex)
+                        || lean_calls::lean::core_m::is_runtime(ex.clone())
+                    {
+                        return Err(ex.into_obj());
+                    }
+                    ftext("<failed-to-infer-type>")
                 }
-                ftext("<failed-to-infer-type>")
-            }
-        };
-        let fe = pp_expr(mm, e).map_err(|ex| ex.into_obj())?;
-        let binder = if info.is_binder() {
-            "(isBinder := true) "
-        } else {
-            ""
-        };
-        let f = fapp(
-            fapp(fapp(fapp(ftext("[Term] "), fe), ftext(" ")), ftext(binder)),
-            ftext(": "),
-        );
-        let f = fapp(
-            fapp(fapp(f, ty), ftext(" @ ")),
-            format_elab_info(ctx2.clone(), info.to_elab_info().clone()),
-        );
-        Ok(f.into_obj())
-    });
+            };
+            let fe = pp_expr(mm, e).map_err(|ex| ex.into_obj())?;
+            let binder = if info.is_binder() {
+                "(isBinder := true) "
+            } else {
+                ""
+            };
+            let f = fapp(
+                fapp(fapp(fapp(ftext("[Term] "), fe), ftext(" ")), ftext(binder)),
+                ftext(": "),
+            );
+            let f = fapp(
+                fapp(fapp(f, ty), ftext(" @ ")),
+                format_elab_info(ctx2.clone(), info.to_elab_info().clone()),
+            );
+            Ok(f.into_obj())
+        });
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
         ctx,
         lctx,
@@ -873,27 +883,32 @@ pub fn field_info_format(
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::info_tree::types::FieldInfoApi as _;
     let lctx = info.lctx().clone();
-    let ctx2 = ctx.clone();
-    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
-        use lean_calls::lean::meta::basic::{infer_type, pp_expr};
-        let val = info.val().clone();
-        let ty = infer_type(mm, val.clone())
-            .and_then(|t| pp_expr(mm, t))
-            .map_err(|e| e.into_obj())?;
-        let fv = pp_expr(mm, val).map_err(|e| e.into_obj())?;
-        let f = fapp(
-            fapp(
-                fapp(ftext("[Field] "), fname(info.field_name().clone())),
-                ftext(" : "),
-            ),
-            ty,
-        );
-        let f = fapp(
-            fapp(fapp(fapp(f, ftext(" := ")), fv), ftext(" @ ")),
-            format_stx_range(ctx2.clone(), info.stx()),
-        );
-        Ok(f.into_obj())
-    });
+    let caps = vec![info.into_obj(), ctx.clone().into_obj()];
+    let k =
+        Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 0, |mm, caps, _| {
+            use lean_calls::lean::meta::basic::{infer_type, pp_expr};
+            let info =
+                lean_types::lean::elab::info_tree::types::FieldInfo::from_obj(caps[0].clone());
+            let ctx2 =
+                lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].clone());
+            let val = info.val().clone();
+            let ty = infer_type(mm, val.clone())
+                .and_then(|t| pp_expr(mm, t))
+                .map_err(|e| e.into_obj())?;
+            let fv = pp_expr(mm, val).map_err(|e| e.into_obj())?;
+            let f = fapp(
+                fapp(
+                    fapp(ftext("[Field] "), fname(info.field_name().clone())),
+                    ftext(" : "),
+                ),
+                ty,
+            );
+            let f = fapp(
+                fapp(fapp(fapp(f, ftext(" := ")), fv), ftext(" @ ")),
+                format_stx_range(ctx2.clone(), info.stx()),
+            );
+            Ok(f.into_obj())
+        });
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
         ctx,
         lctx,
@@ -931,26 +946,37 @@ pub fn completion_info_format(
             expected_type_q,
             ..
         } => {
-            let (stx, lctx2, et, ctx2, info2) = (
-                stx.clone(),
-                lctx.clone(),
-                expected_type_q.clone(),
-                ctx.clone(),
-                info.clone(),
+            let caps = vec![
+                stx.clone().into_obj(),
+                lctx.clone().into_obj(),
+                expected_type_q.clone().into_obj(),
+                ctx.clone().into_obj(),
+                info.clone().into_obj(),
+            ];
+            let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+                caps,
+                0,
+                move |_, caps, _| {
+                    let stx = Syntax::from_obj(caps[0].clone());
+                    let lctx2 = LocalContext::from_obj(caps[1].clone());
+                    let et = LOption::<Expr>::from_obj(caps[2].clone());
+                    let ctx2 = lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(
+                        caps[3].clone(),
+                    );
+                    let info2 = CompletionInfo::from_obj(caps[4].clone());
+                    let s = context_info_pp_syntax(&ctx2, lctx2.clone(), stx.clone())
+                        .map_err(|e| e.into_obj())?;
+                    let f = fapp(
+                        fapp(fapp(ftext("[Completion-Id] "), s), ftext(" : ")),
+                        opt(&et),
+                    );
+                    let range = format_stx_range(
+                        ctx2.clone(),
+                        &crate::info_tree::basic::completion_info_stx(&info2),
+                    );
+                    Ok(fapp(fapp(f, ftext(" @ ")), range).into_obj())
+                },
             );
-            let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |_, _| {
-                let s = context_info_pp_syntax(&ctx2, lctx2.clone(), stx.clone())
-                    .map_err(|e| e.into_obj())?;
-                let f = fapp(
-                    fapp(fapp(ftext("[Completion-Id] "), s), ftext(" : ")),
-                    opt(&et),
-                );
-                let range = format_stx_range(
-                    ctx2.clone(),
-                    &crate::info_tree::basic::completion_info_stx(&info2),
-                );
-                Ok(fapp(fapp(f, ftext(" @ ")), range).into_obj())
-            });
             lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Format>(
                 ctx,
                 lctx.clone(),
