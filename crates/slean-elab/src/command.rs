@@ -987,3 +987,28 @@ pub fn inst_monad_except_of_throw(_m: &mut CommandM<'_>, ex: Obj) -> CommandResu
 pub fn inst_monad_lift_t_io_command_elab_m() -> Obj {
     info_except_paps::lift_io().into_obj()
 }
+
+/// `liftIO x`: `x` run, its `IO.Error` an `Exception.error` at the context's reference.
+pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    let r = Closure::cast_ref(&x).apply1(Obj::boxed(0));
+    lean_obj::closure::decode_est_out(r).map_err(|e| {
+        use lean_types::init::data::format::basic::FormatApi as _;
+        use lean_types::lean::exception::ExceptionApi as _;
+        let text = lean_calls::init::system::io_error::to_string(
+            lean_types::init::system::io_error::Error::from_obj(e),
+        );
+        let msg = lean_calls::lean::message::of_format(
+            lean_types::init::data::format::basic::Format::text(text),
+        );
+        Exception::error(m.ctx().r#ref().clone(), msg)
+    })
+}
+
+/// `withLoggingExceptions x`: `x` with its exception logged (`withLogging`), and any exception
+/// from the logging itself dropped (`EIO.catchExceptions … fun _ => pure ()`).
+pub fn with_logging_exceptions(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    if let Err(ex) = run(m, &x) {
+        let _ = lean_calls::lean::elab::command::log_exception_at_run_linters(m, ex);
+    }
+    Ok(Obj::boxed(0))
+}

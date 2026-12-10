@@ -1190,3 +1190,5 @@ Lean.Elab.Command.instMonadInfoTreeCommandElabM._lam_1 = command::inst_monad_inf
 # pending (init! would interpret): Lean.Elab.Command.instMonadExceptOfExceptionCommandElabM = command::inst_monad_except_of_exception_command_elab_m
 Lean.Elab.Command.instMonadExceptOfExceptionCommandElabM._lam_0 = command::inst_monad_except_of_throw (via Lean.Elab.Command.CommandElabM)
 # pending (init! would interpret): Lean.Elab.Command.instMonadLiftTIOCommandElabM = command::inst_monad_lift_t_io_command_elab_m
+Lean.Elab.Command.liftIO = command::lift_io
+Lean.Elab.Command.withLoggingExceptions = command::with_logging_exceptions
