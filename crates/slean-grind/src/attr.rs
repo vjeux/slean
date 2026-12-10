@@ -1,7 +1,10 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
 //! `grind` attribute modifier's kind, the quotation patterns of `Parser.Attr.grindMod` as the
 //! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
-//! and `getAttrKindFromOpt`.
+//! and `getAttrKindFromOpt`. The tactic-meta track adds the extension queries and updates
+//! (`Extension.is*`/`add*`/`erase*Attr`, `isGlobalSplit`, `getExtension?`,
+//! `throwInvalidUsrModifier`) and `mkGrindAttr`'s `add` handler (`_lam_2`); `mkGrindAttr`'s
+//! registration, its `erase` handler and `registerAttr` stay Lean's.
 //!
 //! Safe code over the `CoreM` handle and lean-types views; entries from export!.
 
@@ -19,6 +22,7 @@ use slean_core::m;
 
 slean_sym::name! {
     K_GRIND_MOD = "Lean.Parser.Attr.grindMod",
+    K_GRIND = "grind",
     K_EQ = "Lean.Parser.Attr.grindEq",
     K_DEF = "Lean.Parser.Attr.grindDef",
     K_FWD = "Lean.Parser.Attr.grindFwd",
@@ -532,4 +536,224 @@ pub fn get_extension_q(
         m, decl_name, true,
     )?;
     Ok(lean_types::Option::some(ext))
+}
+
+/// The `add` handler of the attributes `mkGrindAttr` registers (`mkGrindAttr._lam_2`, its body
+/// under `MetaM.run'` and `withoutExporting`; tactic-meta track): the attribute's modifier
+/// dispatched to the extension (or, for `symbol`, `norm`, `unfold`, `homo` and `homo_pred`, which
+/// only the default `[grind]` attribute takes, to their own stores).
+#[allow(clippy::too_many_arguments)]
+pub fn entry_lam_add(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: lean_obj::Obj,
+    _lifted_false: u8,
+    attr_kind: u8,
+    stx: lean_obj::Obj,
+    ext: lean_obj::Obj,
+    show_info: u8,
+    min_indexable: u8,
+    attr_name: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::declaration::InductiveValApi as _;
+    use lean_types::lean::meta::tactic::grind::attr::AttrKindView;
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheoremKind, EMatchTheoremKindApi as _, EMatchTheoremKindView,
+    };
+    let decl_name = Name::from_obj(decl_name);
+    let attr_name = Name::from_obj(attr_name);
+    let stx = Syntax::from_obj(stx);
+    let (min_indexable, show_info) = (min_indexable != 0, show_info != 0);
+    let kind = lean_types::lean::attributes::AttributeKind::from_repr(attr_kind);
+    let is_default =
+        lean_containers::name::quick_cmp(&attr_name, K_GRIND.get()) == std::cmp::Ordering::Equal;
+    let only_default = |m: &mut lean_types::monad::MetaM<'_>, what: &str| -> Res<()> {
+        if is_default {
+            return Ok(());
+        }
+        slean_meta::synth_instance::throw_error(
+            m,
+            m!(
+                what.to_string(),
+                " must be set using the default `[grind]` attribute"
+            ),
+        )
+    };
+    let prio_default = || lean_obj::Nat::small(1000);
+    let unit = || Ok(lean_obj::Obj::boxed(0));
+    let k =
+        lean_calls::lean::meta::tactic::grind::attr::get_attr_kind_from_opt(m.inner_mut(), &stx)?;
+    match k.view() {
+        AttrKindView::Symbol { prio } => {
+            only_default(m, "symbol priorities")?;
+            crate::e_match_theorem::add_symbol_priority_attr(m, decl_name, kind, prio.clone())?;
+            unit()
+        }
+        AttrKindView::Norm { post, inv } => {
+            only_default(m, "normalizer")?;
+            lean_calls::lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
+                m,
+                lean_calls::lean::meta::tactic::grind::attr::NORM_EXT
+                    .get()
+                    .clone(),
+                decl_name,
+                post,
+                inv,
+                attr_kind,
+                prio_default(),
+            )?;
+            unit()
+        }
+        AttrKindView::Unfold => {
+            only_default(m, "declaration to unfold")?;
+            let ok = lean_calls::lean::meta::tactic::simp::attr::add_decl_to_unfold(
+                m,
+                lean_calls::lean::meta::tactic::grind::attr::NORM_EXT
+                    .get()
+                    .clone(),
+                decl_name,
+                false,
+                false,
+                prio_default(),
+                attr_kind,
+            )?;
+            if !ok {
+                return slean_meta::synth_instance::throw_error(
+                    m,
+                    m!("cannot mark declaration to be unfolded by `grind`"),
+                );
+            }
+            unit()
+        }
+        AttrKindView::Homo { fallback } => {
+            only_default(m, "homomorphism rules")?;
+            lean_calls::lean::meta::tactic::grind::homo::add_homo_attr(
+                m, decl_name, attr_kind, fallback,
+            )?;
+            unit()
+        }
+        AttrKindView::HomoPred => {
+            only_default(m, "homomorphism predicates")?;
+            lean_calls::lean::meta::tactic::grind::homo::add_homo_pred_attr(
+                m, decl_name, attr_kind,
+            )?;
+            unit()
+        }
+        AttrKindView::Cases { eager } => {
+            extension_add_cases_attr(m.inner_mut(), ext, decl_name, eager, kind)?;
+            unit()
+        }
+        AttrKindView::FunCC => {
+            extension_add_fun_cc_attr(m.inner_mut(), ext, decl_name, kind)?;
+            unit()
+        }
+        AttrKindView::Ext => {
+            extension_add_ext_attr(m.inner_mut(), ext, decl_name, kind)?;
+            unit()
+        }
+        AttrKindView::Ematch { k } if matches!(k.view(), EMatchTheoremKindView::User) => {
+            throw_invalid_usr_modifier(m.inner_mut())
+        }
+        AttrKindView::Ematch { k } => {
+            let prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
+            crate::e_match_theorem::extension_add_e_match_attr(
+                m,
+                ext,
+                decl_name,
+                kind,
+                k.clone(),
+                prios,
+                show_info,
+                min_indexable,
+            )?;
+            unit()
+        }
+        AttrKindView::Intro => {
+            let info =
+                lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_predicate_candidate_q(
+                    m,
+                    decl_name.clone(),
+                    false,
+                )?;
+            let Some(info) = info.get().cloned() else {
+                return slean_meta::synth_instance::throw_error(
+                    m,
+                    m!(
+                        "invalid `[",
+                        lean_calls::lean::message::of_name(attr_name),
+                        " intro]`, `",
+                        lean_calls::lean::message::of_const_name(decl_name, false),
+                        "` is not an inductive predicate"
+                    ),
+                );
+            };
+            for ctor in info.ctors().iter() {
+                let prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
+                crate::e_match_theorem::extension_add_e_match_attr(
+                    m,
+                    ext.clone(),
+                    ctor.clone(),
+                    kind,
+                    EMatchTheoremKind::default(false),
+                    prios,
+                    show_info,
+                    min_indexable,
+                )?;
+            }
+            unit()
+        }
+        AttrKindView::Infer => {
+            let cases = lean_calls::lean::meta::tactic::grind::cases::is_cases_attr_candidate_q(
+                m.inner_mut(),
+                decl_name.clone(),
+                false,
+            )?;
+            if let Some(cases_name) = cases.get().cloned() {
+                extension_add_cases_attr(
+                    m.inner_mut(),
+                    ext.clone(),
+                    cases_name.clone(),
+                    false,
+                    kind,
+                )?;
+                let pred = lean_calls::lean::meta::basic::is_inductive_predicate_q(m, cases_name)?;
+                if let Some(info) = pred.get().cloned() {
+                    for ctor in info.ctors().iter() {
+                        let prios =
+                            crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
+                        crate::e_match_theorem::extension_add_e_match_attr(
+                            m,
+                            ext.clone(),
+                            ctor.clone(),
+                            kind,
+                            EMatchTheoremKind::default(false),
+                            prios,
+                            show_info,
+                            min_indexable,
+                        )?;
+                    }
+                }
+            } else {
+                let prios = crate::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
+                lean_calls::lean::meta::tactic::grind::e_match_theorem::add_e_match_attr_and_suggest(
+                    m,
+                    ext,
+                    stx,
+                    decl_name,
+                    attr_kind,
+                    prios,
+                    min_indexable,
+                    show_info,
+                    false,
+                )?;
+            }
+            unit()
+        }
+        AttrKindView::Inj => {
+            lean_calls::lean::meta::tactic::grind::injective::add_injective_attr(
+                m, ext, decl_name, attr_kind,
+            )?;
+            unit()
+        }
+    }
 }
