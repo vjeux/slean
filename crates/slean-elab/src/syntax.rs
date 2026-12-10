@@ -1795,8 +1795,8 @@ pub mod cat_entries {
         super::declare_syntax_cat_quot_parser(m, &cat_name)
     }
     /// `elabDeclareSyntaxCat` (a `CommandElab`).
-    pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
-        super::elab_declare_syntax_cat(m, &stx)
+    pub fn elab_declare_syntax_cat(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
+        super::elab_declare_syntax_cat(m, stx)
     }
 }
 
@@ -2051,12 +2051,15 @@ pub mod pn_entries {
     /// `Term.elabParserName?`.
     pub fn elab_parser_name_q(
         m: &mut TermM<'_>,
-        stx: Syntax,
+        stx: lean_types::init::prelude::TSyntax,
     ) -> Result<lean_types::Option<ParserResolution>, Exception> {
-        super::elab_parser_name_q(m, &stx).map(lean_types::Option::from_option)
+        super::elab_parser_name_q(m, stx.raw()).map(lean_types::Option::from_option)
     }
     /// `Term.elabParserName`.
-    pub fn elab_parser_name(m: &mut TermM<'_>, stx: Syntax) -> Result<ParserResolution, Exception> {
-        super::elab_parser_name(m, &stx)
+    pub fn elab_parser_name(
+        m: &mut TermM<'_>,
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> Result<ParserResolution, Exception> {
+        super::elab_parser_name(m, stx.raw())
     }
 }
