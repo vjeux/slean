@@ -84,3 +84,4 @@ Lean.Elab.Command.elabDeclareSyntaxCat = syntax::cat_entries::elab_declare_synta
 Lean.Elab.Command.elabSyntaxAbbrev = syntax::sa_entries::elab_syntax_abbrev
 Lean.Elab.Term.elabParserName? = syntax::pn_entries::elab_parser_name_q
 Lean.Elab.Term.elabParserName = syntax::pn_entries::elab_parser_name
+Lean.Elab.ConfigEval.EvalConfigItem.evalSetOptions = config_eval::extra::entries::eval_set_options
