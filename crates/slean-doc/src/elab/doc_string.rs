@@ -4371,4 +4371,185 @@ pub mod constants {
         use lean_obj::Value as _;
         monad_lift_paps::monad_lift().into_obj()
     }
+
+    // `instMonadStateOfInternalStateDocM` and `instMonadStateOfStateDocM` are StateRefT's
+    // instance (`inferInstanceAs`): get, set and modifyGet on DocM's two state references (the
+    // first after the unboxed Context holds InternalState, the second State).
+
+    type R = lean_types::init::system::st::Ref<lean_obj::Obj, lean_obj::Obj>;
+
+    fn st_ref(r: &lean_obj::Obj) -> &R {
+        use lean_obj::Value as _;
+        R::cast_ref(r)
+    }
+
+    /// `EST.Out.ok v`.
+    fn est_ok(v: lean_obj::Obj) -> lean_obj::Obj {
+        lean_obj::Obj::new_ctor(0, [v], 0).finish()
+    }
+
+    fn ref_get(r: &lean_obj::Obj) -> lean_obj::Obj {
+        est_ok(lean_calls::init::system::st::r_ref_get_(st_ref(r)))
+    }
+
+    fn ref_set(r: &lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj {
+        drop(lean_calls::init::system::st::r_ref_swap(st_ref(r), v));
+        est_ok(lean_obj::Obj::boxed(0))
+    }
+
+    fn ref_modify_get(r: &lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        let old: lean_obj::Obj = lean_calls::init::system::st::r_ref_take(st_ref(r));
+        let p = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
+            lean_obj::closure::Closure::cast_ref(&f).apply1(old),
+        );
+        use lean_types::ProdApi as _;
+        let (a, s) = (p.fst().clone(), p.snd().clone());
+        drop(lean_calls::init::system::st::r_ref_put_(st_ref(r), s));
+        est_ok(a)
+    }
+
+    /// `instMonadStateOfInternalStateDocM`'s `get`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn internal_state_get(
+        _ctx: u8,
+        r1: &lean_obj::Obj,
+        _r2: &lean_obj::Obj,
+        _a: &lean_obj::Obj,
+        _b: &lean_obj::Obj,
+        _c: &lean_obj::Obj,
+        _d: &lean_obj::Obj,
+        _e: &lean_obj::Obj,
+        _f: &lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        ref_get(r1)
+    }
+
+    /// `instMonadStateOfInternalStateDocM`'s `set`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn internal_state_set(
+        v: lean_obj::Obj,
+        _ctx: u8,
+        r1: &lean_obj::Obj,
+        _r2: &lean_obj::Obj,
+        _a: &lean_obj::Obj,
+        _b: &lean_obj::Obj,
+        _c: &lean_obj::Obj,
+        _d: &lean_obj::Obj,
+        _e: &lean_obj::Obj,
+        _f: &lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        ref_set(r1, v)
+    }
+
+    /// `instMonadStateOfInternalStateDocM`'s `modifyGet`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn internal_state_modify_get(
+        f: lean_obj::Obj,
+        _ctx: u8,
+        r1: &lean_obj::Obj,
+        _r2: &lean_obj::Obj,
+        _a: &lean_obj::Obj,
+        _b: &lean_obj::Obj,
+        _c: &lean_obj::Obj,
+        _d: &lean_obj::Obj,
+        _e: &lean_obj::Obj,
+        _g: &lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        ref_modify_get(r1, f)
+    }
+
+    /// `instMonadStateOfStateDocM`'s `get`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn state_get(
+        _ctx: u8,
+        _r1: &lean_obj::Obj,
+        r2: &lean_obj::Obj,
+        _a: &lean_obj::Obj,
+        _b: &lean_obj::Obj,
+        _c: &lean_obj::Obj,
+        _d: &lean_obj::Obj,
+        _e: &lean_obj::Obj,
+        _f: &lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        ref_get(r2)
+    }
+
+    /// `instMonadStateOfStateDocM`'s `set`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn state_set(
+        v: lean_obj::Obj,
+        _ctx: u8,
+        _r1: &lean_obj::Obj,
+        r2: &lean_obj::Obj,
+        _a: &lean_obj::Obj,
+        _b: &lean_obj::Obj,
+        _c: &lean_obj::Obj,
+        _d: &lean_obj::Obj,
+        _e: &lean_obj::Obj,
+        _f: &lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        ref_set(r2, v)
+    }
+
+    /// `instMonadStateOfStateDocM`'s `modifyGet`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn state_modify_get(
+        f: lean_obj::Obj,
+        _ctx: u8,
+        _r1: &lean_obj::Obj,
+        r2: &lean_obj::Obj,
+        _a: &lean_obj::Obj,
+        _b: &lean_obj::Obj,
+        _c: &lean_obj::Obj,
+        _d: &lean_obj::Obj,
+        _e: &lean_obj::Obj,
+        _g: &lean_obj::Obj,
+    ) -> lean_obj::Obj {
+        ref_modify_get(r2, f)
+    }
+
+    mod state_paps {
+        lean_obj::import! {
+            pub pap fn internal_get() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0___boxed" / 10;
+            pub pap fn internal_set() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1___boxed" / 11;
+            pub pap fn internal_modify_get() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2___boxed" / 12;
+            pub pap fn get() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadStateOfStateDocM___lam__0___boxed" / 10;
+            pub pap fn set() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadStateOfStateDocM___lam__1___boxed" / 11;
+            pub pap fn modify_get() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadStateOfStateDocM___lam__2___boxed" / 12;
+        }
+    }
+
+    /// `MonadStateOf.mk get set modifyGet`.
+    fn monad_state_of(
+        get: lean_obj::closure::Closure,
+        set: lean_obj::closure::Closure,
+        modify_get: lean_obj::closure::Closure,
+    ) -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        lean_obj::Obj::new_ctor(
+            0,
+            [get.into_obj(), set.into_obj(), modify_get.into_obj()],
+            0,
+        )
+        .finish()
+    }
+
+    /// `instMonadStateOfInternalStateDocM`.
+    pub fn inst_monad_state_of_internal_state_doc_m() -> lean_obj::Obj {
+        monad_state_of(
+            state_paps::internal_get(),
+            state_paps::internal_set(),
+            state_paps::internal_modify_get(),
+        )
+    }
+
+    /// `instMonadStateOfStateDocM`.
+    pub fn inst_monad_state_of_state_doc_m() -> lean_obj::Obj {
+        monad_state_of(
+            state_paps::get(),
+            state_paps::set(),
+            state_paps::modify_get(),
+        )
+    }
 }

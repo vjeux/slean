@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 795e50ed35f77a5a
+//! ports.txt fingerprint: ee7c318b89c9ab22
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -1171,6 +1171,32 @@ lean_obj::export! {
     global l_Lean_Doc_instFromDocArgBool = crate::elab::doc_string::constants::inst_from_doc_arg_bool;
     global l_Lean_Doc_instFromDocArgMessageSeverity = crate::elab::doc_string::constants::inst_from_doc_arg_message_severity;
     global l_Lean_Doc_instMonadLiftTermElabMDocM = crate::elab::doc_string::constants::inst_monad_lift_term_elab_m_doc_m;
+    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_0" = crate::elab::doc_string::constants::internal_state_get {
+        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_1" = crate::elab::doc_string::constants::internal_state_set {
+        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_2" = crate::elab::doc_string::constants::internal_state_modify_get {
+        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2___boxed;
+    }
+    global l_Lean_Doc_instMonadStateOfInternalStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_internal_state_doc_m;
+    port "Lean.Doc.instMonadStateOfStateDocM._lam_0" = crate::elab::doc_string::constants::state_get {
+        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__0___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfStateDocM._lam_1" = crate::elab::doc_string::constants::state_set {
+        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__1___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfStateDocM._lam_2" = crate::elab::doc_string::constants::state_modify_get {
+        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__2___boxed;
+    }
+    global l_Lean_Doc_instMonadStateOfStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_state_doc_m;
 }
 
 lean_obj::export! {
