@@ -1048,3 +1048,46 @@ pub fn entry_run_share_common_m(
     s.state().update(|st| st.with_share(share));
     Ok(r)
 }
+
+/// `registerSymExtension mkInitial`: a new extension, its index the number registered so far
+/// (only during initialization).
+pub fn register_sym_extension(
+    mk_initial: lean_obj::Obj,
+) -> Result<
+    lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+    use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
+    if !lean_calls::lean::importing_flag::initializing() {
+        return Err(IoError::user_error(lean_obj::LString::new(
+            "failed to register `Sym` extension, extensions can only be registered during initialization",
+        )));
+    }
+    let r = lean_types::init::system::st::Ref::<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>>::cast_ref(
+        lean_calls::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
+    );
+    let id = lean_calls::init::system::st::r_ref_get_(r).len();
+    let ext = SymExtension::<lean_obj::Obj>::mk(Nat::from_u64(id as u64), mk_initial);
+    // `symExtensionsRef.modify fun exts => exts.push (unsafe unsafeCast ext)`
+    let exts = lean_calls::init::system::st::r_ref_take(r);
+    let _ = lean_calls::init::system::st::r_ref_put_(r, exts.push(ext.clone().into_obj()));
+    Ok(ext)
+}
+
+/// `registerSymExtension mkInitial`.
+pub fn entry_register_sym_extension(
+    mk_initial: lean_obj::Obj,
+) -> Result<
+    lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    register_sym_extension(mk_initial)
+}
+
+/// `registerSymExtension`'s `unsafe unsafeCast ext` (private): the extension itself.
+pub fn entry_register_sym_extension_unsafe_1(
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj> {
+    ext.clone()
+}

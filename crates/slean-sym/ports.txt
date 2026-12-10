@@ -956,3 +956,6 @@ Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas = bv_decide::normalize:
 # pending: _private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy = alpha_share_common_safe::dummy
 # pending: Lean.Meta.Sym.Internal.instMonadShareCommonSymM = alpha_share_builder::inst_monad_share_common_sym_m
 # pending: Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM = alpha_share_builder::inst_monad_share_common_alpha_share_builder_m
+# Batch U (kernel-perf): SymM's registerSymExtension.
+# pending: Lean.Meta.Sym.registerSymExtension = sym_m::entry_register_sym_extension
+# pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1 = sym_m::entry_register_sym_extension_unsafe_1
