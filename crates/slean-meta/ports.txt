@@ -919,3 +919,4 @@ Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
 # pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.SuggestionStyle.error = try_this::exports::suggestion_style_error
 # pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.SuggestionStyle.warning = try_this::exports::suggestion_style_warning
 # pending (batch off until the landing gate): Lean.Meta.isHCongrReservedNameSuffix = congr_theorems::exports::is_hcongr_reserved_name_suffix
+# pending (batch off until the landing gate): Lean.Expr.instantiateLevelParams = level_params::exports::instantiate_level_params

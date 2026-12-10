@@ -155,6 +155,14 @@ pub mod exports {
     use super::*;
     use lean_obj::LArray;
 
+    /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
+    pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
+        if ps.iter().next().is_none() || us.iter().next().is_none() {
+            return e.clone();
+        }
+        instantiate(e, ps, us)
+    }
+
     /// `e.instantiateLevelParamsNoCache ps us`: Lean's version only skips the cache of shared
     /// nodes, which changes no result.
     pub fn instantiate_level_params_no_cache(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
