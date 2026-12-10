@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-pub const USAGE: &str = "  remaining [--lean-src DIR]
+pub const USAGE: &str = "  remaining [--lean-src DIR] [--root DIR] [--module M]
       The Lean code left to port, per owner, in code lines of declarations with compiled code
       (theorems, structures, inductives, classes and axioms need no port; derived instances have
       no source; Init, Std and the modules kept in Lean are left out), beside what is ported:
@@ -308,7 +308,13 @@ pub fn table(left: &BTreeMap<String, Left>, head: &str) -> String {
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
-    let root = crate::util::repo_root();
+    // --root DIR: the checkout whose ports.txt and Rust sources count (a fresh origin/main for the
+    // hourly report), default this one.
+    let root = args
+        .iter()
+        .position(|a| a == "--root")
+        .and_then(|i| args.get(i + 1))
+        .map_or_else(crate::util::repo_root, std::path::PathBuf::from);
     let src = args
         .iter()
         .position(|a| a == "--lean-src")

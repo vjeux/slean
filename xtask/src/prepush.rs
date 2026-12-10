@@ -7,7 +7,7 @@ use crate::util::{Args, repo_root};
 use std::process::Command;
 
 pub const USAGE: &str =
-    "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...]
+    "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...] [--base REF]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
@@ -206,7 +206,10 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["retry-incoming", "batch-sides"])?;
+    let args = Args::parse(args, &["retry-incoming", "batch-sides", "base"])?;
+    // The main the checks compare with (`--base REF`, default origin/main: the merge queue's
+    // merger names its remote's).
+    let base_ref = args.value("base").unwrap_or("origin/main").to_string();
     // `cargo xtask push`'s retry after a clean rebase: the full checks passed on the previous
     // base; rerun only what the incoming commits (RANGE) can affect.
     let incoming = args.value("retry-incoming").map(String::from);
@@ -220,8 +223,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         git(&["fetch", "-q", "origin", "main"])?;
     }
     let head = git(&["rev-parse", "--short=12", "HEAD"])?;
-    let main = git(&["rev-parse", "--short=12", "origin/main"])?;
-    if git(&["merge-base", "--is-ancestor", "origin/main", "HEAD"]).is_err() {
+    let main = git(&["rev-parse", "--short=12", &base_ref])?;
+    if git(&["merge-base", "--is-ancestor", &base_ref, "HEAD"]).is_err() {
         return Err(format!(
             "HEAD ({head}) does not contain origin/main ({main}): rebase first (`git pull --rebase origin main`), then rerun"
         ));
@@ -237,7 +240,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             stray.join(", ")
         ));
     }
-    let ahead = git(&["rev-list", "--count", "origin/main..HEAD"])?;
+    let ahead = git(&["rev-list", "--count", &format!("{base_ref}..HEAD")])?;
     eprintln!("pre-push: HEAD {head}, {ahead} commit(s) on origin/main {main}");
     // spec 004 FR13: a retry whose incoming and pushed commits change unrelated crates (neither
     // side's crates a dependency of the other's) and nothing global needs no build: the clean

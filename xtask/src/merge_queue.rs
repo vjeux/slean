@@ -452,7 +452,15 @@ pub fn round(
 /// The check of a batch: `cargo xtask pre-push --no-fetch --check-only` on the checked-out tree.
 /// The recheck of a batch rebased onto pushes that landed during its check (`range` is what came
 /// in): `cargo xtask pre-push --no-fetch --check-only --retry-incoming RANGE`.
-fn pre_push_retry(dir: &Path, range: &str) -> Result<(), String> {
+fn pre_push_retry(dir: &Path, range: &str, base: &str) -> Result<(), String> {
+    // `--base` when the batch's pre-push knows it (the merger's remote need not be `origin`).
+    let knows_base = std::fs::read_to_string(dir.join("xtask/src/prepush.rs"))
+        .is_ok_and(|s| s.contains("\"base\""));
+    let base_args: Vec<&str> = if knows_base {
+        vec!["--base", base]
+    } else {
+        vec![]
+    };
     let o = std::process::Command::new("cargo")
         .args([
             "xtask",
@@ -462,6 +470,7 @@ fn pre_push_retry(dir: &Path, range: &str) -> Result<(), String> {
             "--retry-incoming",
             range,
         ])
+        .args(&base_args)
         .current_dir(dir)
         .output()
         .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
@@ -547,20 +556,28 @@ fn sides(dir: &Path, base: &str, applied: &[(Entry, String)]) -> Result<Vec<Stri
 
 /// The check of a batch: `cargo xtask pre-push --no-fetch --check-only --batch-sides SIDES` on the
 /// checked-out tree.
-fn pre_push_check(dir: &Path, sides: &[String]) -> Result<(), String> {
-    // The batch's own pre-push when it knows `--batch-sides`; a tree from before it gets this
-    // binary's (the merger is built in its worktree, so its checks run on the checked-out batch).
-    let knows_sides = std::fs::read_to_string(dir.join("xtask/src/prepush.rs"))
-        .is_ok_and(|s| s.contains("batch-sides"));
-    let mut cmd = if knows_sides {
+fn pre_push_check(dir: &Path, sides: &[String], base: &str) -> Result<(), String> {
+    // The batch's own pre-push when it knows `--batch-sides` and `--base`; a tree from before
+    // them gets this binary's (the merger is built in its worktree, so its checks run on the
+    // checked-out batch).
+    let tree = std::fs::read_to_string(dir.join("xtask/src/prepush.rs")).unwrap_or_default();
+    let own = tree.contains("batch-sides") && tree.contains("\"base\"");
+    let mut cmd = if own {
         let mut c = std::process::Command::new("cargo");
         c.arg("xtask");
         c
     } else {
         std::process::Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
     };
-    cmd.args(["pre-push", "--no-fetch", "--check-only", "--batch-sides"])
-        .arg(sides.join(","));
+    cmd.args([
+        "pre-push",
+        "--no-fetch",
+        "--check-only",
+        "--base",
+        base,
+        "--batch-sides",
+    ])
+    .arg(sides.join(","));
     let o = cmd
         .current_dir(dir)
         .output()
@@ -682,7 +699,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 *l = c;
             }
         }
-        match round(&dir, &remote, &auth, &pre_push_check, &pre_push_retry, true) {
+        let base = format!("{remote}/main");
+        let check = |d: &Path, s: &[String]| pre_push_check(d, s, &base);
+        let retry = |d: &Path, r: &str| pre_push_retry(d, r, &base);
+        match round(&dir, &remote, &auth, &check, &retry, true) {
             Ok(Round::Idle) => {
                 if once {
                     let ours = lock.lock().map(|l| l.clone()).unwrap_or_default();

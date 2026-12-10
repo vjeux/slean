@@ -1038,7 +1038,7 @@ pub fn acquire(
                 }
                 if now.saturating_sub(start) >= max_wait {
                     return Err(format!(
-                        "push: the push lock stayed held ({last_holder}) for {max_wait} s; nothing pushed"
+                        "push: NOTHING LANDED: the push lock stayed held ({last_holder}) for {max_wait} s and this push gave up; your commits are still only local: run `cargo xtask push` again"
                     ));
                 }
                 // The longer a push has waited, the faster it polls (spec 004 FR13: everyone at
