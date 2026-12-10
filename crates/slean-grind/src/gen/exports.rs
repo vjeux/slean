@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c237cff52d0f7656
+//! ports.txt fingerprint: 1a3d164c6298702f
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8654,6 +8654,26 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_simputil_pending;
+    port "Lean.Meta.Grind.getSimpContext" = crate::simp_util::get_simp_context {
+        fn l_Lean_Meta_Grind_getSimpContext(x0: &lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_getSimpContext___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_util_pending;
+    port "Lean.MVarId.instantiateGoalMVars" = crate::util::mvar_id_instantiate_goal_mvars {
+        fn l_Lean_MVarId_instantiateGoalMVars(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_instantiateGoalMVars___boxed;
+    }
+    port "Lean.MVarId.abstractMVars" = crate::util::mvar_id_abstract_mvars {
+        fn l_Lean_MVarId_abstractMVars(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_MVarId_abstractMVars___boxed;
     }
 }
 
