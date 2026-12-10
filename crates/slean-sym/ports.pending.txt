@@ -13,3 +13,6 @@ Lean.Elab.WF.GuessLex.RecCallCache.eval = elab::pre_definition::wf::guess_lex::e
 # Batch Q (kernel-perf): WF.Fix's local-context ids.
 _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId = elab::pre_definition::wf::fix::entry_get_lctx_id
 _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.LCtxId.isValid = elab::pre_definition::wf::fix::entry_lctx_id_is_valid
+# Batch R (kernel-perf): bv_decide Normalize.ApplyControlFlow's simprocs.
+Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc = bv_decide::normalize::apply_control_flow::entry_apply_ite_simproc
+Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc = bv_decide::normalize::apply_control_flow::entry_apply_cond_simproc
