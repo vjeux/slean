@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cfd62846accba62b
+//! ports.txt fingerprint: ff724cfe6817cbe4
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6417,6 +6417,22 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>;
         boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1___boxed;
         red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1___redArg(x1 borrowed) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_bvdecide_external_pending;
+    port "Lean.Meta.Tactic.BVDecide.External.runInterruptible" = crate::bv_decide::external::entry_run_interruptible {
+        fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible(x0: &lean_obj::Nat, x1: lean_types::init::system::io::SpawnArgs, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::bv_decide::external::TimedOut<lean_types::init::system::io::Output> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0" = crate::bv_decide::external::entry_run_interruptible_read {
+        fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__0(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__0___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1" = crate::bv_decide::external::entry_run_interruptible_read {
+        fn l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed;
     }
 }
 

@@ -942,3 +942,7 @@ _private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts = synth_instan
 # Batch U (kernel-perf): SymM's registerSymExtension.
 # pending: Lean.Meta.Sym.registerSymExtension = sym_m::entry_register_sym_extension
 # pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1 = sym_m::entry_register_sym_extension_unsafe_1
+# Batch U (kernel-perf): BVDecide External's runInterruptible (the solver process, polled).
+# pending: Lean.Meta.Tactic.BVDecide.External.runInterruptible = bv_decide::external::entry_run_interruptible
+# pending: Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0 = bv_decide::external::entry_run_interruptible_read
+# pending: Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1 = bv_decide::external::entry_run_interruptible_read
