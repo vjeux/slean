@@ -965,3 +965,4 @@ Lean.Server.FileWorker.setupImports = server::file_worker::setup::setup_imports
 # pending (batch off until the landing gate): Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson = widget::user_widget::exports::get_widget_source_params_from_json
 # pending (batch off until the landing gate): Lean.Widget.instToJsonUserWidgetDefinition.toJson = widget::user_widget::exports::user_widget_definition_to_json
 # pending (batch off until the landing gate): Lean.Widget.instFromJsonUserWidgetDefinition.fromJson = widget::user_widget::exports::user_widget_definition_from_json
+# pending (batch off until the landing gate): Lean.Widget.getWidgets = widget::user_widget::exports::get_widgets

@@ -1,9 +1,10 @@
 //! Port of Lean v4.36.0's `src/Lean/Widget/UserWidget.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the widget module registry and panel widgets
 //! (`addBuiltinModule`, `evalPanelWidgets`, `WidgetInstance.ofHash`, `savePanelWidgetInfo`,
-//! `widgetInfosAt?`), the `getWidgetSource` RPC procedure and the derived JSON instances of
-//! `WidgetSource`, `GetWidgetSourceParams` and `UserWidgetDefinition`. The attributes, the RPC
-//! instances, the monad-generic panel widget helpers and `getWidgets` stay compiled.
+//! `widgetInfosAt?`), the RPC procedures `getWidgetSource` and `getWidgets` (with
+//! `evalUserWidgetDefinition` in `MetaM`) and the derived JSON instances of `WidgetSource`,
+//! `GetWidgetSourceParams` and `UserWidgetDefinition`. The attributes, the RPC instances and the
+//! monad-generic panel widget helpers stay compiled.
 
 #![forbid(unsafe_code)]
 
@@ -368,8 +369,169 @@ fn except<T: Value>(r: Result<T, LString>) -> lean_types::init::prelude::Except<
     }
 }
 
+/// `evalUserWidgetDefinition id` in `MetaM`: `evalConstCheck UserWidgetDefinition
+/// ``UserWidgetDefinition id`, its error string thrown as the message.
+pub fn eval_user_widget_definition(
+    m: &mut MetaM<'_>,
+    id: &Name,
+) -> Result<UserWidgetDefinition, Exception> {
+    use slean_meta::prelude::{CoreOps as _, TraceM as _};
+    let env = m.inner().env();
+    let opts = m.inner().options().clone();
+    let type_name = Name::str(
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("Lean")),
+            LString::new("Widget"),
+        ),
+        LString::new("UserWidgetDefinition"),
+    );
+    let r: lean_types::init::prelude::Except<LString, UserWidgetDefinition> = Value::from_obj(
+        lean_calls::lean::environment::eval_const_check(env, &opts, type_name, id.clone()),
+    );
+    match r.view() {
+        lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
+        lean_types::init::prelude::ExceptView::Error { a0 } => {
+            // `throwError` in `MetaM`: `addMessageContextFull`.
+            let msg = lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::text(a0.clone()),
+            );
+            let r = m.inner().ref_();
+            let msg = m.add_message_context(msg)?;
+            Err(Exception::error(r, msg))
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `env.find? id |>.filter (·.type.isConstOf ``UserWidgetDefinition) |>.mapM fun _ => return
+/// (← evalUserWidgetDefinition id).name`.
+fn user_widget_name_q(
+    m: &mut MetaM<'_>,
+    env: &lean_types::lean::environment::LeanEnvironment,
+    id: &Name,
+) -> Result<Option<LString>, Exception> {
+    let Some(c) = slean_meta::imports::environment_find_q(env, id) else {
+        return Ok(None);
+    };
+    let uwd = Name::str(
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("Lean")),
+            LString::new("Widget"),
+        ),
+        LString::new("UserWidgetDefinition"),
+    );
+    if !lean_calls::lean::expr::is_const_of(&lean_calls::lean::declaration::r_type(&c), &uwd) {
+        return Ok(None);
+    }
+    use lean_types::lean::widget::user_widget::UserWidgetDefinitionApi as _;
+    Ok(Some(eval_user_widget_definition(m, id)?.name().clone()))
+}
+
+/// `getWidgets pos` (`RequestM`, the context last).
+pub fn get_widgets(
+    pos: lean_types::lean::data::lsp::basic_aux::Position,
+    rc: &lean_types::lean::server::requests::RequestContext,
+) -> Result<Obj, lean_types::lean::server::requests::RequestError> {
+    use crate::server::requests;
+    use lean_obj::Shared;
+    use lean_obj::closure::est_out;
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        ContextInfo, InfoTreeView, PartialContextInfoView,
+    };
+    use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
+    use lean_types::lean::server::requests::{RequestContext, RequestContextApi as _};
+    use lean_types::lean::server::utils::DocumentMetaApi as _;
+    use lean_types::lean::widget::user_widget::{GetWidgetsResponse, PanelWidgetInstance};
+    let doc = rc.doc().clone();
+    let filemap = doc.to_editable_document_core().meta().text().clone();
+    let utf8 = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(&filemap, pos.clone());
+    let task = lean_calls::lean::language::lean::util::lean_find_info_tree_at_pos(
+        doc.to_editable_document_core().init_snap().clone(),
+        filemap.clone(),
+        utf8,
+        true,
+    );
+    let task = crate::server::server_task::as_server_task(&lean_types::Task::<Obj>::from_obj(
+        task.into_obj(),
+    ));
+    let (filemap, line) = (Shared::new(filemap), Shared::new(pos.line().clone()));
+    let f = lean_obj::closure::Closure::from_fn(3, move |mut a| {
+        let _w = a.pop();
+        let _rc = RequestContext::from_obj(a.pop().expect("the request context"));
+        let t: lean_types::Option<InfoTree> = Value::from_obj(a.pop().expect("the info tree"));
+        let empty = || GetWidgetsResponse::mk(LArray::new()).into_obj();
+        let Some(info_tree) = t.get().cloned() else {
+            return est_out(Ok(empty()));
+        };
+        let cc = match info_tree.view() {
+            InfoTreeView::Context { i, .. } => match i.view() {
+                PartialContextInfoView::CommandCtx { info } => info.clone(),
+                _ => return est_out(Ok(empty())),
+            },
+            _ => return est_out(Ok(empty())),
+        };
+        let (filemap, line) = (filemap.get().clone(), line.get().clone());
+        let act = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+            0,
+            move |m, _| {
+                let r: Result<GetWidgetsResponse, Exception> = (|| {
+                    use slean_meta::prelude::CoreOps as _;
+                    let env = m.inner().env();
+                    let mut out = Vec::new();
+                    for wi in eval_panel_widgets(m)? {
+                        let name = user_widget_name_q(m, &env, wi.id())?;
+                        out.push(PanelWidgetInstance::mk(
+                            wi,
+                            lean_types::Option::none(),
+                            lean_types::Option::from_option(name),
+                        ));
+                    }
+                    for wi in
+                        widget_infos_at_q(filemap.clone(), info_tree.clone(), line.clone()).iter()
+                    {
+                        let name = user_widget_name_q(m, &env, wi.to_widget_instance().id())?;
+                        let range = lean_calls::lean::syntax::syntax_get_range_q(wi.stx(), false)
+                            .get()
+                            .cloned()
+                            .map(|r| {
+                                lean_calls::lean::server::utils::to_lsp_range(filemap.clone(), r)
+                            });
+                        out.push(PanelWidgetInstance::mk(
+                            wi.to_widget_instance().clone(),
+                            lean_types::Option::from_option(range),
+                            lean_types::Option::from_option(name),
+                        ));
+                    }
+                    Ok(GetWidgetsResponse::mk(LArray::from_vec(out)))
+                })();
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            },
+        );
+        let ctx = ContextInfo::mk(cc, lean_types::Option::none(), LArray::new());
+        let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+        // `ContextInfo.runMetaM … : IO _` lifted into `RequestM`: an IO error becomes a request
+        // error.
+        let r: Result<Obj, IoError> =
+            lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
+                ctx,
+                lctx,
+                act.into_obj(),
+            );
+        est_out(r.map_err(|e| requests::request_error_of_io_error(e).into_obj()))
+    });
+    requests::request_m_map_task_costly(task, f.into_obj(), rc)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn get_widgets(
+        pos: lean_types::lean::data::lsp::basic_aux::Position,
+        rc: &lean_types::lean::server::requests::RequestContext,
+    ) -> Result<Obj, lean_types::lean::server::requests::RequestError> {
+        super::get_widgets(pos, rc)
+    }
 
     pub fn widget_source_to_json(x: WidgetSource) -> Json {
         super::widget_source_to_json(&x)
