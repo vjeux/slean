@@ -483,3 +483,33 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 pub fn unfold_reducible_simproc(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     slean_sym::sym_m::unfold_reducible_step(meta(m), e)
 }
+
+name! {
+    UNFOLD_GE = "GE.ge",
+    UNFOLD_GT = "GT.gt",
+    UNFOLD_NAT_CAST = "Nat.cast",
+    UNFOLD_BOOL_XOR = "Bool.xor",
+    UNFOLD_NE = "Ne",
+}
+
+/// `getNormTheorems`: the `[grind norm]` theorems, with `GE.ge`, `GT.gt`, `Nat.cast`, `Bool.xor`
+/// and `Ne` unfolded.
+pub fn get_norm_theorems(
+    m: &mut MetaM<'_>,
+) -> Res<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> {
+    use lean_calls::lean::meta::tactic::simp::simp_theorems as st;
+    let ext = lean_calls::lean::meta::tactic::grind::attr::NORM_EXT
+        .get()
+        .clone();
+    let mut thms = st::get_theorems(m.inner_mut(), &ext)?;
+    for n in [
+        UNFOLD_GE.get(),
+        UNFOLD_GT.get(),
+        UNFOLD_NAT_CAST.get(),
+        UNFOLD_BOOL_XOR.get(),
+        UNFOLD_NE.get(),
+    ] {
+        thms = st::add_decl_to_unfold(m, thms, n.clone())?;
+    }
+    Ok(thms)
+}
