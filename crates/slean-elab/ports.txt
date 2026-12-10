@@ -1064,3 +1064,5 @@ Lean.Elab.Command.instMonadTraceCommandElabM._lam_2 = command::inst_monad_trace_
 Lean.Elab.Command.instMonadMacroAdapterCommandElabM = command::inst_monad_macro_adapter_command_elab_m
 Lean.Elab.Command.instMonadMacroAdapterCommandElabM._lam_0 = command::inst_monad_macro_adapter_get_next_macro_scope (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.Command.instMonadMacroAdapterCommandElabM._lam_1 = command::inst_monad_macro_adapter_set_next_macro_scope (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM = term::term_elab_m::inst_monad_backtrack_saved_state_term_elab_m
+Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM._lam_0 = term::term_elab_m::inst_monad_backtrack_restore_state (via Lean.Elab.Term.TermElabM)

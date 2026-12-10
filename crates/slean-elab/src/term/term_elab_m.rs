@@ -4420,3 +4420,27 @@ pub fn wrap_async_as_snapshot(
         desc,
     )
 }
+
+mod backtrack_paps {
+    lean_obj::import! {
+        pub pap fn save_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_saveState___boxed" / 7;
+        pub pap fn restore_state() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadBacktrackSavedStateTermElabM___lam__0___boxed" / 8;
+    }
+}
+
+/// `instMonadBacktrackSavedStateTermElabM`: `MonadBacktrack SavedState TermElabM` (`saveState`
+/// and `SavedState.restore`, built over exported Rust functions).
+pub fn inst_monad_backtrack_saved_state_term_elab_m()
+-> lean_types::lean::util::monad_backtrack::MonadBacktrack<Obj> {
+    use lean_types::lean::util::monad_backtrack::MonadBacktrackApi as _;
+    lean_types::lean::util::monad_backtrack::MonadBacktrack::mk(
+        backtrack_paps::save_state().into_obj(),
+        backtrack_paps::restore_state().into_obj(),
+    )
+}
+
+/// `instMonadBacktrackSavedStateTermElabM`'s `restoreState b := b.restore`.
+pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResult<Obj> {
+    saved_state_restore(m, Value::from_obj(b), false)?;
+    Ok(Obj::boxed(0))
+}
