@@ -3,7 +3,7 @@
 //! handle), its methods and configuration, and the inner layers' context changes its ports
 //! need (`withIncRecDepth`, a new local context).
 //!
-//! `DSimpM.run`, `DSimpM.run'` and `Sym.dsimp` start a new `DSimpM` state and stay Lean's.
+//! `DSimpM.run`, `DSimpM.run'` and `Sym.dsimp` run a Rust `DSimpM` computation from `SymM`.
 //! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
 //! `gen/exports.rs`).
 
@@ -236,4 +236,94 @@ pub fn methods_to_methods_ref_impl(m: &Methods) -> lean_obj::Obj {
 /// `MethodsRef.toMethodsImpl m` (`MethodsRef.toMethods`'s implementation): `unsafeCast m`.
 pub fn methods_ref_to_methods_impl(m: &lean_obj::Obj) -> Methods {
     Methods::from_obj(m.clone())
+}
+
+// ----- `DSimpM.run`, `DSimpM.run'` and `Sym.dsimp`: a `DSimpM` computation run from `SymM`.
+
+/// The empty `PHashMap` (`{}`) of the cache.
+fn empty_cache() -> lean_obj::Obj {
+    use lean_containers::PersistentHashMapExt;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+        Expr,
+    >::empty()
+    .into_obj()
+}
+
+/// `DSimpM.run x methods config s`: `x` over `methods` and `config`, from the state `s` (its step
+/// count reset); `x`'s result and the final state.
+pub fn d_simp_m_run<R>(
+    s: &mut SymM<'_>,
+    methods: &Methods,
+    config: Config,
+    st: lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+    f: impl for<'b> FnOnce(&mut DSimpM<'b>) -> Res<R>,
+) -> Res<(R, lean_types::lean::meta::sym::d_simp::d_simp_m::State)> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{Context, ContextApi, StateApi};
+    let ctx = Context::mk(config);
+    let st = st.with_num_steps(lean_obj::Nat::small(0));
+    let (r, st) = lean_obj::monad::Layer::run(&ctx, st, s.reborrow(), |l| {
+        let mut d = lean_obj::monad::ReaderLayer::new(methods, l.reborrow());
+        f(&mut d)
+    });
+    r.map(|r| (r, st))
+}
+
+/// `DSimpM.run' x methods config`: `x` from the empty state, its result.
+pub fn d_simp_m_run_prime<R>(
+    s: &mut SymM<'_>,
+    methods: &Methods,
+    config: Config,
+    f: impl for<'b> FnOnce(&mut DSimpM<'b>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
+    let st = State::mk(lean_obj::Nat::small(0), empty_cache());
+    d_simp_m_run(s, methods, config, st, f).map(|(r, _)| r)
+}
+
+/// `Sym.dsimp e methods config`: `e` simplified in a fresh `DSimpM` run (`e` itself when it is
+/// unchanged).
+pub fn sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: &Methods, config: Config) -> Res<Expr> {
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::ResultView;
+    let r = d_simp_m_run_prime(s, methods, config, |d| {
+        crate::d_simp::main::dsimp_impl(d, e.clone())
+    })?;
+    Ok(match r.view() {
+        ResultView::Step { e_prime, .. } => e_prime.clone(),
+        ResultView::Rfl { .. } | ResultView::_Phantom(..) => e,
+    })
+}
+
+/// `DSimpM.run x methods config s` for a compiled `x`.
+pub fn entry_d_simp_m_run(
+    s: &mut SymM<'_>,
+    x: lean_obj::Obj,
+    methods: Methods,
+    config: Config,
+    st: lean_types::lean::meta::sym::d_simp::d_simp_m::State,
+) -> Res<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::sym::d_simp::d_simp_m::State>> {
+    let x = Closure::from_obj(x);
+    let (r, st) = d_simp_m_run(s, &methods, config, st, |d| {
+        x.call(d, Vec::new()).map_err(Exception::from_obj)
+    })?;
+    Ok(lean_types::Prod::new(r, st))
+}
+
+/// `DSimpM.run' x methods config` for a compiled `x`.
+pub fn entry_d_simp_m_run_prime(
+    s: &mut SymM<'_>,
+    x: lean_obj::Obj,
+    methods: Methods,
+    config: Config,
+) -> Res<lean_obj::Obj> {
+    let x = Closure::from_obj(x);
+    d_simp_m_run_prime(s, &methods, config, |d| {
+        x.call(d, Vec::new()).map_err(Exception::from_obj)
+    })
+}
+
+/// `Sym.dsimp e methods config`.
+pub fn entry_sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<Expr> {
+    sym_dsimp(s, e, &methods, config)
 }

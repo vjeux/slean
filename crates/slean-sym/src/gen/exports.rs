@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a395df44b9b7068c
+//! ports.txt fingerprint: 20c2cba59bdf80fc
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5893,6 +5893,20 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_DSimp_MethodsRef_toMethodsImpl(x0: &lean_obj::Obj) -> lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
         boxed l_Lean_Meta_Sym_DSimp_MethodsRef_toMethodsImpl___boxed;
     }
+    port "Lean.Meta.Sym.DSimp.DSimpM.run" = crate::d_simp::d_simp_m::entry_d_simp_m_run {
+        fn l_Lean_Meta_Sym_DSimp_DSimpM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, x3: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, x4: lean_types::lean::meta::sym::d_simp::d_simp_m::State, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::sym::d_simp::d_simp_m::State> via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_DSimpM_run___boxed;
+        red_arg l_Lean_Meta_Sym_DSimp_DSimpM_run___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Sym_DSimp_DSimpM_run___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.DSimpM.run'" = crate::d_simp::d_simp_m::entry_d_simp_m_run_prime {
+        fn l_Lean_Meta_Sym_DSimp_DSimpM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, x3: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_DSimpM_run_x27___boxed;
+        red_arg l_Lean_Meta_Sym_DSimp_DSimpM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Sym_DSimp_DSimpM_run_x27___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.dsimp" = crate::d_simp::d_simp_m::entry_sym_dsimp {
+        fn l_Lean_Meta_Sym_dsimp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::sym::d_simp::d_simp_m::Methods, x2: lean_types::lean::meta::sym::d_simp::d_simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_dsimp___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6041,6 +6055,20 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Simp.MethodsRef.toMethodsImpl" = crate::simp::simp_m::methods_ref_to_methods_impl {
         fn l_Lean_Meta_Sym_Simp_MethodsRef_toMethodsImpl(x0: &lean_obj::Obj) -> lean_types::lean::meta::sym::simp::simp_m::Methods;
         boxed l_Lean_Meta_Sym_Simp_MethodsRef_toMethodsImpl___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.SimpM.run" = crate::simp::simp_m::entry_simp_m_run {
+        fn l_Lean_Meta_Sym_Simp_SimpM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::sym::simp::simp_m::Methods, x3: lean_types::lean::meta::sym::simp::simp_m::Config, x4: lean_types::lean::meta::sym::simp::simp_m::State, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::sym::simp::simp_m::State> via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_SimpM_run___boxed;
+        red_arg l_Lean_Meta_Sym_Simp_SimpM_run___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Sym_Simp_SimpM_run___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.Simp.SimpM.run'" = crate::simp::simp_m::entry_simp_m_run_prime {
+        fn l_Lean_Meta_Sym_Simp_SimpM_run_x27(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::sym::simp::simp_m::Methods, x3: lean_types::lean::meta::sym::simp::simp_m::Config, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_Simp_SimpM_run_x27___boxed;
+        red_arg l_Lean_Meta_Sym_Simp_SimpM_run_x27___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Meta_Sym_Simp_SimpM_run_x27___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.simp" = crate::simp::simp_m::entry_sym_simp {
+        fn l_Lean_Meta_Sym_simp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: lean_types::lean::meta::sym::simp::simp_m::Config, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_simp___boxed;
     }
 }
 

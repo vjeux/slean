@@ -843,3 +843,11 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.SymM.run = sym_m::entry_sym_m_run
 # pending: Lean.Meta.Sym.SymExtensions.mkInitialStates = sym_m::entry_sym_extensions_mk_initial_states
 # pending: Lean.Meta.Sym.simpGoalUsing = simp::debug::entry_simp_goal_using
+# Batch T (kernel-perf): SimpM.run, SimpM.run' and Sym.simp.
+# pending: Lean.Meta.Sym.Simp.SimpM.run = simp::simp_m::entry_simp_m_run
+# pending: Lean.Meta.Sym.Simp.SimpM.run' = simp::simp_m::entry_simp_m_run_prime
+# pending: Lean.Meta.Sym.simp = simp::simp_m::entry_sym_simp
+# Batch T (kernel-perf): DSimpM.run, DSimpM.run' and Sym.dsimp.
+# pending: Lean.Meta.Sym.DSimp.DSimpM.run = d_simp::d_simp_m::entry_d_simp_m_run
+# pending: Lean.Meta.Sym.DSimp.DSimpM.run' = d_simp::d_simp_m::entry_d_simp_m_run_prime
+# pending: Lean.Meta.Sym.dsimp = d_simp::d_simp_m::entry_sym_dsimp
