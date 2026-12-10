@@ -2,8 +2,8 @@
 pub mod collect_f_vars;
 pub mod collect_level_m_vars;
 pub mod collect_level_params;
-pub mod diff;
 pub mod collect_m_vars;
+pub mod diff;
 pub mod find_expr;
 pub mod fold_consts;
 pub mod for_each_expr;
