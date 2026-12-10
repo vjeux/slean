@@ -110,10 +110,6 @@ _private.Lean.Meta.Match.MatcherApp.Transform.0.Lean.Meta.MatcherApp.withUserNam
 Lean.Meta.MatcherApp.TransformAltFVars.altParams = match_::matcher_app::transform::exports::alt_params
 Lean.Meta.MatcherApp.TransformAltFVars.all = match_::matcher_app::transform::exports::all
 Lean.Meta.getSparseCasesOnEq = constructions::sparse_cases_on_eq::exports::get_sparse_cases_on_eq
-Lean.Meta.Match.congrEqnThmSuffixBase = match_::basic::consts::congr_eqn_thm_suffix_base
-Lean.Meta.Match.congrEqnThmSuffixBasePrefix = match_::basic::consts::congr_eqn_thm_suffix_base_prefix
-Lean.Meta.Match.congrEqn1ThmSuffix = match_::basic::consts::congr_eqn1_thm_suffix
-Lean.Meta.Match.Extension.instInhabitedState = match_::matcher_info::consts::extension_inst_inhabited_state
 # pending (init! would interpret: the module computes other constants): Lean.Meta.Match.congrEqnThmSuffixBase = match_::basic::consts::congr_eqn_thm_suffix_base
 # pending (init! would interpret: the module computes other constants): Lean.Meta.Match.congrEqnThmSuffixBasePrefix = match_::basic::consts::congr_eqn_thm_suffix_base_prefix
 # pending (init! would interpret: the module computes other constants): Lean.Meta.Match.congrEqn1ThmSuffix = match_::basic::consts::congr_eqn1_thm_suffix
