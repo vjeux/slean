@@ -675,3 +675,70 @@ pub fn inst_from_json_notification_red_arg(inst: Obj) -> Obj {
     })
     .into_obj()
 }
+
+// ### The instance constants whose value is their function's closure (spec 002 FR16): built here, so
+// nothing is copied from the compiled original.
+
+lean_obj::import! {
+    pap fn inst_coe_json_number_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instCoeJsonNumberRequestID___lam__0" / 1;
+}
+/// `Lean.JsonRpc.instCoeJsonNumberRequestID`: its function's closure.
+pub fn inst_coe_json_number_request_id() -> lean_obj::Obj {
+    inst_coe_json_number_request_id_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_coe_out_response_error_unit_message_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instCoeOutResponseErrorUnitMessage___lam__0" / 1;
+}
+/// `Lean.JsonRpc.instCoeOutResponseErrorUnitMessage`: its function's closure.
+pub fn inst_coe_out_response_error_unit_message() -> lean_obj::Obj {
+    inst_coe_out_response_error_unit_message_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_coe_string_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instCoeStringRequestID___lam__0" / 1;
+}
+/// `Lean.JsonRpc.instCoeStringRequestID`: its function's closure.
+pub fn inst_coe_string_request_id() -> lean_obj::Obj {
+    inst_coe_string_request_id_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_error_code_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instFromJsonErrorCode___lam__0___boxed" / 1;
+}
+/// `Lean.JsonRpc.instFromJsonErrorCode`: its function's closure.
+pub fn inst_from_json_error_code() -> lean_obj::Obj {
+    inst_from_json_error_code_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instFromJsonRequestID___lam__0" / 1;
+}
+/// `Lean.JsonRpc.instFromJsonRequestID`: its function's closure.
+pub fn inst_from_json_request_id() -> lean_obj::Obj {
+    inst_from_json_request_id_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_error_code_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToJsonErrorCode___lam__0___boxed" / 1;
+}
+/// `Lean.JsonRpc.instToJsonErrorCode`: its function's closure.
+pub fn inst_to_json_error_code() -> lean_obj::Obj {
+    inst_to_json_error_code_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToJsonRequestID___lam__0" / 1;
+}
+/// `Lean.JsonRpc.instToJsonRequestID`: its function's closure.
+pub fn inst_to_json_request_id() -> lean_obj::Obj {
+    inst_to_json_request_id_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_string_request_id_pap() -> lean_obj::closure::Closure = "l_Lean_JsonRpc_instToStringRequestID___lam__0" / 1;
+}
+/// `Lean.JsonRpc.instToStringRequestID`: its function's closure.
+pub fn inst_to_string_request_id() -> lean_obj::Obj {
+    inst_to_string_request_id_pap().into_obj()
+}

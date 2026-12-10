@@ -460,3 +460,174 @@ fn int_is_neg(m: &Int) -> bool {
         None => m.parts().is_some_and(|(neg, _)| neg),
     }
 }
+
+// ### The instance constants whose value is their function's closure (spec 002 FR16): built here, so
+// nothing is copied from the compiled original.
+
+lean_obj::import! {
+    pap fn inst_from_json_completion_identifier_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionIdentifier___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCompletionIdentifier`: its function's closure.
+pub fn inst_from_json_completion_identifier() -> lean_obj::Obj {
+    inst_from_json_completion_identifier_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_completion_item_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionItemKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCompletionItemKind`: its function's closure.
+pub fn inst_from_json_completion_item_kind() -> lean_obj::Obj {
+    inst_from_json_completion_item_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_completion_item_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionItemTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCompletionItemTag`: its function's closure.
+pub fn inst_from_json_completion_item_tag() -> lean_obj::Obj {
+    inst_from_json_completion_item_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_inlay_hint_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonInlayHintKind`: its function's closure.
+pub fn inst_from_json_inlay_hint_kind() -> lean_obj::Obj {
+    inst_from_json_inlay_hint_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_inlay_hint_tooltip_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintTooltip___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonInlayHintTooltip`: its function's closure.
+pub fn inst_from_json_inlay_hint_tooltip() -> lean_obj::Obj {
+    inst_from_json_inlay_hint_tooltip_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_parameter_information_label_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonParameterInformationLabel___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonParameterInformationLabel`: its function's closure.
+pub fn inst_from_json_parameter_information_label() -> lean_obj::Obj {
+    inst_from_json_parameter_information_label_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_signature_help_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureHelpTriggerKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonSignatureHelpTriggerKind`: its function's closure.
+pub fn inst_from_json_signature_help_trigger_kind() -> lean_obj::Obj {
+    inst_from_json_signature_help_trigger_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_symbol_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSymbolKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonSymbolKind`: its function's closure.
+pub fn inst_from_json_symbol_kind() -> lean_obj::Obj {
+    inst_from_json_symbol_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_symbol_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSymbolTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonSymbolTag`: its function's closure.
+pub fn inst_from_json_symbol_tag() -> lean_obj::Obj {
+    inst_from_json_symbol_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_completion_identifier_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionIdentifier___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonCompletionIdentifier`: its function's closure.
+pub fn inst_to_json_completion_identifier() -> lean_obj::Obj {
+    inst_to_json_completion_identifier_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_completion_item_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionItemKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonCompletionItemKind`: its function's closure.
+pub fn inst_to_json_completion_item_kind() -> lean_obj::Obj {
+    inst_to_json_completion_item_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_completion_item_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionItemTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonCompletionItemTag`: its function's closure.
+pub fn inst_to_json_completion_item_tag() -> lean_obj::Obj {
+    inst_to_json_completion_item_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_document_highlight_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentHighlightKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonDocumentHighlightKind`: its function's closure.
+pub fn inst_to_json_document_highlight_kind() -> lean_obj::Obj {
+    inst_to_json_document_highlight_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_folding_range_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonFoldingRangeKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonFoldingRangeKind`: its function's closure.
+pub fn inst_to_json_folding_range_kind() -> lean_obj::Obj {
+    inst_to_json_folding_range_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_inlay_hint_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonInlayHintKind`: its function's closure.
+pub fn inst_to_json_inlay_hint_kind() -> lean_obj::Obj {
+    inst_to_json_inlay_hint_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_inlay_hint_tooltip_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintTooltip___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonInlayHintTooltip`: its function's closure.
+pub fn inst_to_json_inlay_hint_tooltip() -> lean_obj::Obj {
+    inst_to_json_inlay_hint_tooltip_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_parameter_information_label_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonParameterInformationLabel___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonParameterInformationLabel`: its function's closure.
+pub fn inst_to_json_parameter_information_label() -> lean_obj::Obj {
+    inst_to_json_parameter_information_label_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_resolvable_completion_item_data_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonResolvableCompletionItemData___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonResolvableCompletionItemData`: its function's closure.
+pub fn inst_to_json_resolvable_completion_item_data() -> lean_obj::Obj {
+    inst_to_json_resolvable_completion_item_data_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_signature_help_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureHelpTriggerKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonSignatureHelpTriggerKind`: its function's closure.
+pub fn inst_to_json_signature_help_trigger_kind() -> lean_obj::Obj {
+    inst_to_json_signature_help_trigger_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_symbol_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSymbolKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonSymbolKind`: its function's closure.
+pub fn inst_to_json_symbol_kind() -> lean_obj::Obj {
+    inst_to_json_symbol_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_symbol_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSymbolTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonSymbolTag`: its function's closure.
+pub fn inst_to_json_symbol_tag() -> lean_obj::Obj {
+    inst_to_json_symbol_tag_pap().into_obj()
+}

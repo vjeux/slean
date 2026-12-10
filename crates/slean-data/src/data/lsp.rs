@@ -1342,3 +1342,286 @@ pub fn file_system_watcher_change() -> Nat {
 pub fn file_system_watcher_delete() -> Nat {
     Nat::small(4)
 }
+
+// ### The instance constants whose value is their function's closure (spec 002 FR16): built here, so
+// nothing is copied from the compiled original.
+
+lean_obj::import! {
+    pap fn inst_to_string_position_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringPosition___lam__0" / 1;
+}
+/// `Lean.Lsp.instToStringPosition`: its function's closure.
+pub fn inst_to_string_position() -> lean_obj::Obj {
+    inst_to_string_position_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_append_text_edit_batch_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instAppendTextEditBatch___aux__1___boxed" / 2;
+}
+/// `Lean.Lsp.instAppendTextEditBatch`: its function's closure.
+pub fn inst_append_text_edit_batch() -> lean_obj::Obj {
+    inst_append_text_edit_batch_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_coe_text_edit_text_edit_batch_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instCoeTextEditTextEditBatch___lam__0" / 1;
+}
+/// `Lean.Lsp.instCoeTextEditTextEditBatch`: its function's closure.
+pub fn inst_coe_text_edit_text_edit_batch() -> lean_obj::Obj {
+    inst_coe_text_edit_text_edit_batch_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_markup_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonMarkupKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonMarkupKind`: its function's closure.
+pub fn inst_from_json_markup_kind() -> lean_obj::Obj {
+    inst_from_json_markup_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_document_change_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentChange___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonDocumentChange`: its function's closure.
+pub fn inst_to_json_document_change() -> lean_obj::Obj {
+    inst_to_json_document_change_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_markup_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonMarkupKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonMarkupKind`: its function's closure.
+pub fn inst_to_json_markup_kind() -> lean_obj::Obj {
+    inst_to_json_markup_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_string_text_document_position_params_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringTextDocumentPositionParams___lam__0" / 1;
+}
+/// `Lean.Lsp.instToStringTextDocumentPositionParams`: its function's closure.
+pub fn inst_to_string_text_document_position_params() -> lean_obj::Obj {
+    inst_to_string_text_document_position_params_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_code_action_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionTriggerKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCodeActionTriggerKind`: its function's closure.
+pub fn inst_from_json_code_action_trigger_kind() -> lean_obj::Obj {
+    inst_from_json_code_action_trigger_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_code_action_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCodeActionTriggerKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonCodeActionTriggerKind`: its function's closure.
+pub fn inst_to_json_code_action_trigger_kind() -> lean_obj::Obj {
+    inst_to_json_code_action_trigger_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_diagnostic_code_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticCode___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonDiagnosticCode`: its function's closure.
+pub fn inst_from_json_diagnostic_code() -> lean_obj::Obj {
+    inst_from_json_diagnostic_code_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_diagnostic_severity_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticSeverity___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonDiagnosticSeverity`: its function's closure.
+pub fn inst_from_json_diagnostic_severity() -> lean_obj::Obj {
+    inst_from_json_diagnostic_severity_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonDiagnosticTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonDiagnosticTag`: its function's closure.
+pub fn inst_from_json_diagnostic_tag() -> lean_obj::Obj {
+    inst_from_json_diagnostic_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_lean_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanDiagnosticTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonLeanDiagnosticTag`: its function's closure.
+pub fn inst_from_json_lean_diagnostic_tag() -> lean_obj::Obj {
+    inst_from_json_lean_diagnostic_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_diagnostic_code_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticCode___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonDiagnosticCode`: its function's closure.
+pub fn inst_to_json_diagnostic_code() -> lean_obj::Obj {
+    inst_to_json_diagnostic_code_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_diagnostic_severity_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticSeverity___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonDiagnosticSeverity`: its function's closure.
+pub fn inst_to_json_diagnostic_severity() -> lean_obj::Obj {
+    inst_to_json_diagnostic_severity_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDiagnosticTag___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonDiagnosticTag`: its function's closure.
+pub fn inst_to_json_diagnostic_tag() -> lean_obj::Obj {
+    inst_to_json_diagnostic_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_lean_diagnostic_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanDiagnosticTag___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonLeanDiagnosticTag`: its function's closure.
+pub fn inst_to_json_lean_diagnostic_tag() -> lean_obj::Obj {
+    inst_to_json_lean_diagnostic_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_lean_file_progress_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanFileProgressKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonLeanFileProgressKind`: its function's closure.
+pub fn inst_from_json_lean_file_progress_kind() -> lean_obj::Obj {
+    inst_from_json_lean_file_progress_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_wait_for_diagnostics_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonWaitForDiagnostics___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonWaitForDiagnostics`: its function's closure.
+pub fn inst_from_json_wait_for_diagnostics() -> lean_obj::Obj {
+    inst_from_json_wait_for_diagnostics_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_lean_file_progress_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanFileProgressKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonLeanFileProgressKind`: its function's closure.
+pub fn inst_to_json_lean_file_progress_kind() -> lean_obj::Obj {
+    inst_to_json_lean_file_progress_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_wait_for_diagnostics_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonWaitForDiagnostics___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonWaitForDiagnostics`: its function's closure.
+pub fn inst_to_json_wait_for_diagnostics() -> lean_obj::Obj {
+    inst_to_json_wait_for_diagnostics_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_initialized_params_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInitializedParams___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonInitializedParams`: its function's closure.
+pub fn inst_from_json_initialized_params() -> lean_obj::Obj {
+    inst_from_json_initialized_params_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_trace_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTrace___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonTrace`: its function's closure.
+pub fn inst_from_json_trace() -> lean_obj::Obj {
+    inst_from_json_trace_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_initialized_params_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInitializedParams___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonInitializedParams`: its function's closure.
+pub fn inst_to_json_initialized_params() -> lean_obj::Obj {
+    inst_to_json_initialized_params_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn trace_has_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_Trace_hasToJson___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.Trace.hasToJson`: its function's closure.
+pub fn trace_has_to_json() -> lean_obj::Obj {
+    trace_has_to_json_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_import_info_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonImportInfo___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonImportInfo`: its function's closure.
+pub fn inst_from_json_import_info() -> lean_obj::Obj {
+    inst_from_json_import_info_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_decl_info_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDeclInfo___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonDeclInfo`: its function's closure.
+pub fn inst_to_json_decl_info() -> lean_obj::Obj {
+    inst_to_json_decl_info_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_import_info_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonImportInfo___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonImportInfo`: its function's closure.
+pub fn inst_to_json_import_info() -> lean_obj::Obj {
+    inst_to_json_import_info_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_text_document_sync_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonTextDocumentSyncKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonTextDocumentSyncKind`: its function's closure.
+pub fn inst_from_json_text_document_sync_kind() -> lean_obj::Obj {
+    inst_from_json_text_document_sync_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_text_document_sync_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonTextDocumentSyncKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonTextDocumentSyncKind`: its function's closure.
+pub fn inst_to_json_text_document_sync_kind() -> lean_obj::Obj {
+    inst_to_json_text_document_sync_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn text_document_content_change_event_has_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_TextDocumentContentChangeEvent_hasToJson___lam__0" / 1;
+}
+/// `Lean.Lsp.TextDocumentContentChangeEvent.hasToJson`: its function's closure.
+pub fn text_document_content_change_event_has_to_json() -> lean_obj::Obj {
+    text_document_content_change_event_has_to_json_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_message_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonMessageType___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonMessageType`: its function's closure.
+pub fn inst_from_json_message_type() -> lean_obj::Obj {
+    inst_from_json_message_type_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_message_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonMessageType___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonMessageType`: its function's closure.
+pub fn inst_to_json_message_type() -> lean_obj::Obj {
+    inst_to_json_message_type_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_file_change_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonFileChangeType___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonFileChangeType`: its function's closure.
+pub fn inst_from_json_file_change_type() -> lean_obj::Obj {
+    inst_from_json_file_change_type_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_file_change_type_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonFileChangeType___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonFileChangeType`: its function's closure.
+pub fn inst_to_json_file_change_type() -> lean_obj::Obj {
+    inst_to_json_file_change_type_pap().into_obj()
+}
