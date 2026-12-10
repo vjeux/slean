@@ -250,7 +250,6 @@ Lean.Elab.Tactic.Simpa
 Lean.Meta.Hint
 Lean.Elab.PreDefinition.WF.Eqns
 Lean.Meta.Tactic.ExposeNames
-Lean.Elab.Tactic.Simp
 Lean.Elab.Tactic.SimpTrace
 Lean.Elab.Parallel
 Lean.Meta.Tactic.Grind.Attr
