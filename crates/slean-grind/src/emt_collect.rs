@@ -1032,9 +1032,7 @@ pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool)
     let pat = m.instantiate_mvars(pat);
     let pat = lean_calls::lean::meta::sym::sym_m::unfold_reducible(m, pat)?;
     let pat = if normalize_pattern {
-        let cfg = lean_calls::lean::meta::tactic::grind::e_match_theorem::NORM_CONFIG
-            .get()
-            .clone();
+        let cfg = crate::e_match_theorem::norm_config();
         let n = lean_calls::lean::meta::tactic::grind::util::normalize(m, pat, cfg)?;
         slean_sym::eta::eta_reduce_all(m.inner_mut(), n)?
     } else {
