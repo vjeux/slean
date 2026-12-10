@@ -94,6 +94,17 @@ Owners:
 - runtime: the parser, the parser compiler, the pretty printer, linters.
 - build: Lake on `slean-build`, then the server.
 - oracle: test infrastructure and measurement.
+- Dec 9, twenty agents (spec 006 DEC-4), each taking a separable part of a large share:
+  - elab-do: `Lean.Elab.Do`, `Lean.Elab.BuiltinDo`.
+  - elab-decl: `Lean.Elab.Structure`, `Inductive`, `MutualInductive`, `ComputedFields`, `Match`, `PatternVar`.
+  - tactic-meta: `Lean.Meta.Tactic.FunInd`, `TryThis`, `Try`, `Cbv`, `IndependentOf`, `Lean.Elab.Tactic.Try`.
+  - tactic-do: `Lean.Elab.Tactic.Do`, `Lean.Elab.Tactic.VCGen` (mvcgen).
+  - server: `Lean.Server`, `Lean.Widget`.
+  - lake-config: the rest of `Lake.Config`, `Lake.Toml`, `Lake.Util`.
+  - meta-match: `Lean.Meta.Match`, `Lean.Meta.Constructions`, `IndPredBelow`, `SizeOf`.
+  - compiler-ir: `Lean.Compiler.IR` and the other non-LCNF `Lean.Compiler` modules.
+  - grind-elab: `Lean.Elab.Tactic.Grind` and part of `Grind.Arith.CommRing`.
+  - docstring: `Lean.Elab.DocString` and the rest of `Lean.DocString`.
 
 ## Rough timeline
 
