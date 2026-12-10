@@ -584,7 +584,7 @@ pub fn add_have_suggestion(
                     ),
                     None => (
                         mk(&K_TACTIC_HAVE, "have", this(), Some(tstx)),
-                        m!("have : ", of_expr(tt), " := ", of_expr(e), ""),
+                        m!("have : ", of_expr(tt), " := ", of_expr(e)),
                     ),
                 }
             } else {
@@ -606,18 +606,18 @@ pub fn add_have_suggestion(
             match h_q {
                 Some(h) => (
                     mk(&K_TACTIC_HAVE, "have", ident(h), None),
-                    m!("have ", of_name(h), " := ", of_expr(e), ""),
+                    m!("have ", of_name(h), " := ", of_expr(e)),
                 ),
                 None => (
                     mk(&K_TACTIC_HAVE, "have", this(), None),
-                    m!("have := ", of_expr(e), ""),
+                    m!("have := ", of_expr(e)),
                 ),
             }
         } else {
             let h = h_q.cloned().unwrap_or_else(|| N_UNDERSCORE.get().clone());
             (
                 mk(&K_TACTIC_LET, "let", ident(&h), None),
-                m!("let ", of_name(&h), " := ", of_expr(e), ""),
+                m!("let ", of_name(&h), " := ", of_expr(e)),
             )
         };
         let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
