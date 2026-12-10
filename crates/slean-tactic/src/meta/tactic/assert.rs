@@ -8,7 +8,7 @@ use crate::meta::tactic::revert::revert_after;
 use crate::meta::tactic::util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar,
 };
-use lean_obj::LeanStatic;
+use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
@@ -321,6 +321,27 @@ pub mod exports {
     use lean_types::Prod;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
+
+    pub fn assert_hypotheses(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        hs: LArray<lean_types::lean::meta::tactic::assert::Hypothesis>,
+    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
+        use lean_types::lean::meta::tactic::assert::HypothesisApi;
+        crate::init_ports();
+        let hs: Vec<super::Hypothesis> = hs
+            .iter()
+            .map(|h| super::Hypothesis {
+                user_name: h.user_name().clone(),
+                ty: h.r#type().clone(),
+                value: h.value().clone(),
+                binder_info: h.binder_info(),
+                kind: h.kind(),
+            })
+            .collect();
+        let (fvars, g) = super::assert_hypotheses(m, &mvar_id, &hs)?;
+        Ok(Prod::new(LArray::from_vec(fvars), g))
+    }
 
     pub fn assert(
         m: &mut MetaM<'_>,

@@ -1449,6 +1449,62 @@ pub fn promise_result_d_with<T: lean_obj::Value + Clone + 'static>(
     task_map_core(f.into_obj(), t, 0, 1, 0)
 }
 
+/// `withSaveInfoContext x` at `TacticM` (Lean/Elab/InfoTree/Main.lean): with info trees enabled,
+/// the trees `x` adds (its metavariables substituted) wrapped in the command context after it
+/// ran, failing or not, after the trees that were there before.
+pub fn with_save_info_context<R>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfo, CommandContextInfoApi, InfoStateApi, InfoTree, InfoTreeApi,
+        PartialContextInfo, PartialContextInfoApi,
+    };
+    use lean_types::lean::meta::basic::StateApi as _;
+    if !core(t).with_state(|s| s.info_state().enabled()) {
+        return x(t);
+    }
+    // getResetInfoTrees
+    let trees_saved = core(t).with_state(|s| s.info_state().trees().clone());
+    core(t).state().update(|s| {
+        let i = s
+            .info_state()
+            .clone()
+            .with_trees(lean_calls::lean::data::persistent_array::empty());
+        s.with_info_state(i)
+    });
+    let r = x(t);
+    // The finalizer: `CommandContextInfo.save` (each tree's context; nothing changes between them).
+    let ctx = core(t).ctx().clone();
+    let (env, ngen, st) =
+        core(t).with_state(|s| (s.env().clone(), s.ngen().clone(), s.info_state().clone()));
+    let info = CommandContextInfo::mk(
+        env,
+        lean_types::Option::none(),
+        ctx.to_cold().file_map().clone(),
+        meta(t).with_state(|s| s.mctx().clone()),
+        lean_calls::lean::core_m::checked_options(&ctx),
+        ctx.to_cold().curr_namespace().clone(),
+        ctx.to_cold().open_decls().clone(),
+        ngen,
+    );
+    let assignment = st.assignment().clone();
+    use lean_obj::Value;
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let tree = InfoTree::from_obj(args.remove(0));
+        let tree = lean_calls::lean::elab::info_tree::basic::substitute(tree, &assignment);
+        InfoTree::context(PartialContextInfo::command_ctx(info.clone()), tree).into_obj()
+    });
+    let trees = lean_calls::lean::data::persistent_array::map(f.into_obj(), st.trees().clone());
+    let merged = lean_calls::lean::data::persistent_array::append(trees_saved, &trees);
+    core(t).state().update(|s| {
+        let i = s.info_state().clone().with_trees(merged);
+        s.with_info_state(i)
+    });
+    r
+}
+
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
 /// has a position.
 pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {

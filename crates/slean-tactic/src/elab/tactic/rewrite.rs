@@ -29,7 +29,7 @@ use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};
 use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
-use lean_types::monad::{MetaFamily, MetaM, TacticFamily, TacticM};
+use lean_types::monad::{MetaFamily, MetaM, TacticM};
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
@@ -38,10 +38,14 @@ use slean_meta::imports::MetaResult;
 use slean_meta::term::TermOps;
 
 static NAME_REWRITE: LeanStatic<Name> = LeanStatic::new();
+static K_EXPLICIT: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_REWRITE.set(names::simple("rewrite"));
+    K_EXPLICIT.set(crate::elab::deriving::dotted(&[
+        "Lean", "Parser", "Term", "explicit",
+    ]));
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -285,6 +289,176 @@ pub fn rewrite_local_decl(
     rewrite_local_decl_core(t, stx, symm, fvar_id, config).map(drop)
 }
 
+/// `foldRWRulesSeq token rwRulesSeqStx init x`: `x` folded over the rewrite rules, each under its
+/// tactic info; a rule naming a global definition with equation theorems (and not a local) tries
+/// each equation theorem in turn.
+pub fn fold_rw_rules_seq<A: Clone>(
+    t: &mut TacticM<'_>,
+    token: &Syntax,
+    rw_rules_seq_stx: &Syntax,
+    init: A,
+    x: &dyn Fn(&mut TacticM<'_>, A, bool, Syntax) -> TacticResult<A>,
+) -> TacticResult<A> {
+    use crate::elab::tactic::basic::{with_main_context, with_ref, with_tactic_info_context};
+    use crate::runtime::TacticOps;
+    use lean_types::init::prelude::SyntaxView;
+    let lbrak = syntax::arg(rw_rules_seq_stx, 0);
+    let rules: Vec<Syntax> = syntax::args(&syntax::arg(rw_rules_seq_stx, 1))
+        .iter()
+        .cloned()
+        .collect();
+    with_tactic_info_context(
+        t,
+        &crate::syntax::mk_null_node(vec![token.clone(), lbrak]),
+        |_| Ok(()),
+    )?;
+    let mut acc = init;
+    let num_rules = rules.len().div_ceil(2);
+    for i in 0..num_rules {
+        let rule = rules[i * 2].clone();
+        let sep = rules
+            .get(i * 2 + 1)
+            .cloned()
+            .unwrap_or_else(Syntax::missing);
+        let acc0 = acc.clone();
+        let rule2 = rule.clone();
+        let null = crate::syntax::mk_null_node(vec![rule.clone(), sep]);
+        let acc2 = with_tactic_info_context(t, &null, move |t| {
+            with_ref(t, &rule2.clone(), move |t| {
+                let symm = !syntax::is_none(&syntax::arg(&rule2, 0));
+                let term = syntax::arg(&rule2, 1);
+                let process_id = |t: &mut TacticM<'_>, id: &Syntax| -> TacticResult<A> {
+                    let local = with_main_context(t, |t| {
+                        lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(
+                            t.inner_mut(),
+                            id.clone(),
+                        )
+                    })?;
+                    if local.get().is_some() {
+                        return x(t, acc0.clone(), symm, term.clone());
+                    }
+                    let decl_name = match t.try_catch_restore(
+                        |t| {
+                            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                                t.inner_mut().inner_mut().inner_mut(),
+                                id.clone(),
+                            )
+                            .map(Some)
+                        },
+                        |_, _| Ok(None),
+                    )? {
+                        Some(n) => n,
+                        None => return x(t, acc0.clone(), symm, term.clone()),
+                    };
+                    let eq_thms =
+                        lean_calls::lean::meta::eqns::get_eqns_for_q(meta(t), decl_name.clone())?;
+                    let Some(eq_thms) = eq_thms.get().cloned() else {
+                        return x(t, acc0.clone(), symm, term.clone());
+                    };
+                    let eq_thms: Vec<Name> = eq_thms.iter().cloned().collect();
+                    let hint = if eq_thms.len() == 1 {
+                        m!("")
+                    } else {
+                        let unfold = lean_types::init::prelude::Name::str(
+                            decl_name.clone(),
+                            lean_calls::lean::meta::eqns::UNFOLD_THM_SUFFIX
+                                .get()
+                                .clone(),
+                        );
+                        lean_calls::lean::message::hint_prime(m!(
+                            "Try rewriting with `",
+                            unfold,
+                            "`"
+                        ))
+                    };
+                    let c = slean_meta::meta_basic::mk_const_with_fresh_mvar_levels(
+                        meta(t),
+                        &decl_name,
+                    )?;
+                    let lctx = meta(t).lctx().clone();
+                    lean_calls::lean::elab::term::term_elab_m::add_term_info(
+                        t.inner_mut(),
+                        id.clone(),
+                        c,
+                        lean_types::Option::none(),
+                        lean_types::Option::some(lctx),
+                        crate::names::anonymous(),
+                        false,
+                        false,
+                        true,
+                    )?;
+                    // `go eqThms.toList`: each equation theorem, backtracking to the next.
+                    fn go<A: Clone>(
+                        t: &mut TacticM<'_>,
+                        x: &dyn Fn(&mut TacticM<'_>, A, bool, Syntax) -> TacticResult<A>,
+                        acc: &A,
+                        symm: bool,
+                        id: &Syntax,
+                        decl_name: &Name,
+                        hint: &lean_types::lean::message::MessageData,
+                        thms: &[Name],
+                    ) -> TacticResult<A> {
+                        match thms.split_first() {
+                            None => crate::meta::tactic::util::throw_error(
+                                meta(t),
+                                m!(
+                                    m!(
+                                        "Failed to rewrite using equation theorems for `",
+                                        lean_calls::lean::message::of_const_name(
+                                            decl_name.clone(),
+                                            false
+                                        ),
+                                        "`"
+                                    ),
+                                    hint.clone()
+                                ),
+                            ),
+                            Some((thm, rest)) => {
+                                let stx = Syntax::from_obj(
+                                    lean_calls::init::meta::defs::mk_c_ident_from(
+                                        id,
+                                        thm.clone(),
+                                        false,
+                                    )
+                                    .into_obj(),
+                                );
+                                t.or_else(
+                                    |t| x(t, acc.clone(), symm, stx),
+                                    |t| go(t, x, acc, symm, id, decl_name, hint, rest),
+                                )
+                            }
+                        }
+                    }
+                    go(t, x, &acc0, symm, id, &decl_name, &hint, &eq_thms)
+                };
+                match term.view() {
+                    SyntaxView::Ident { .. } => process_id(t, &term),
+                    _ if syntax::is_node_of(&term, K_EXPLICIT.get(), 2)
+                        && matches!(syntax::arg(&term, 1).view(), SyntaxView::Ident { .. }) =>
+                    {
+                        process_id(t, &syntax::arg(&term, 1))
+                    }
+                    _ => x(t, acc0.clone(), symm, term.clone()),
+                }
+            })
+        })?;
+        acc = acc2;
+    }
+    Ok(acc)
+}
+
+/// `withRWRulesSeq token rwRulesSeqStx x`.
+pub fn with_rw_rules_seq(
+    t: &mut TacticM<'_>,
+    token: &Syntax,
+    rw_rules_seq_stx: &Syntax,
+    x: &dyn Fn(&mut TacticM<'_>, bool, Syntax) -> TacticResult<()>,
+) -> TacticResult<()> {
+    fold_rw_rules_seq(t, token, rw_rules_seq_stx, (), &|t, (), symm, term| {
+        x(t, symm, term)
+    })
+}
+
 /// `evalRewriteSeq`: `rw [rules] at loc` / `rewrite [rules] at loc`, each rule through the
 /// compiled `withRWRulesSeq`.
 pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
@@ -295,12 +469,10 @@ pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         true,
     )?;
     let loc = expand_opt_location(&syntax::arg(stx, 3));
-    let x = Closure::from_monadic_fn::<TacticFamily>(2, move |t, mut args| {
-        let term = Syntax::from_obj(args.pop().expect("two arguments"));
-        let symm = args.pop().expect("two arguments").unbox() == Some(1);
+    let x = move |t: &mut TacticM<'_>, symm: bool, term: Syntax| -> TacticResult<()> {
         let (c1, c2) = (cfg.clone(), cfg.clone());
         let (term1, term2) = (term.clone(), term);
-        let r = with_location(
+        with_location(
             t,
             &loc,
             move |t, f| rewrite_local_decl(t, &term1, symm, &f, &c1),
@@ -311,21 +483,67 @@ pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 );
                 throw_tactic_ex(meta(t), NAME_REWRITE.get(), &g, Some(&msg))
             },
-        );
-        r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
-    });
-    lean_calls::lean::elab::tactic::rewrite::with_rw_rules_seq(
-        t,
-        syntax::arg(stx, 0),
-        &syntax::arg(stx, 2),
-        x.into_obj(),
-    )
-    .map(drop)
+        )
+    };
+    with_rw_rules_seq(t, &syntax::arg(stx, 0), &syntax::arg(stx, 2), &x)
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn fold_rw_rules_seq(
+        t: &mut TacticM<'_>,
+        token: Syntax,
+        rw_rules_seq_stx: &Syntax,
+        init: Obj,
+        x: Obj,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::fold_rw_rules_seq(t, &token, rw_rules_seq_stx, init, &|t, acc, symm, term| {
+            x.call(t, vec![acc, Obj::boxed(symm as usize), term.into_obj()])
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    pub fn with_rw_rules_seq(
+        t: &mut TacticM<'_>,
+        token: Syntax,
+        rw_rules_seq_stx: &Syntax,
+        x: Obj,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let x = Closure::from_obj(x);
+        super::with_rw_rules_seq(t, &token, rw_rules_seq_stx, &|t, symm, term| {
+            x.call(t, vec![Obj::boxed(symm as usize), term.into_obj()])
+                .map(drop)
+                .map_err(Exception::from_obj)
+        })
+    }
+
+    pub fn elab_rewrite(
+        t: &mut TacticM<'_>,
+        mvar_id: MVarId,
+        e: Expr,
+        stx: Syntax,
+        symm: bool,
+        config: RewriteConfig,
+    ) -> TacticResult<RewriteResult> {
+        crate::init_ports();
+        super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
+    }
+
+    pub fn rewrite_local_decl_core(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        symm: bool,
+        fvar_id: FVarId,
+        config: RewriteConfig,
+    ) -> TacticResult<FVarId> {
+        crate::init_ports();
+        super::rewrite_local_decl_core(t, &stx, symm, &fvar_id, &config)
+    }
 
     pub fn finish_elab_rewrite(m: &mut MetaM<'_>, r: RewriteResult) -> MetaResult<RewriteResult> {
         crate::init_ports();

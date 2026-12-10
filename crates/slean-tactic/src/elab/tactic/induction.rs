@@ -36,6 +36,9 @@ use slean_meta::basic::MetaOps;
 use slean_meta::imports::MetaResult;
 
 static KIND_HOLE: LeanStatic<Name> = LeanStatic::new();
+static KIND_ELIM_TARGET: LeanStatic<Name> = LeanStatic::new();
+static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
+static NAME_H: LeanStatic<Name> = LeanStatic::new();
 static KIND_SYNTHETIC_HOLE: LeanStatic<Name> = LeanStatic::new();
 static KIND_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static KIND_CASES: LeanStatic<Name> = LeanStatic::new();
@@ -58,6 +61,9 @@ fn dotted(parts: &[&str]) -> Name {
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     KIND_HOLE.set(dotted(&["Lean", "Parser", "Term", "hole"]));
+    KIND_ELIM_TARGET.set(dotted(&["Lean", "Parser", "Tactic", "elimTarget"]));
+    KIND_BINDER_IDENT.set(dotted(&["Lean", "binderIdent"]));
+    NAME_H.set(dotted(&["h"]));
     NAME_ELAB_INDUCTION.set(dotted(&["Elab", "induction"]));
     KIND_SYNTHETIC_HOLE.set(dotted(&["Lean", "Parser", "Term", "syntheticHole"]));
     KIND_INDUCTION.set(dotted(&["Lean", "Parser", "Tactic", "induction"]));
@@ -779,12 +785,12 @@ pub fn get_elim_name_info(
     if syntax::is_none(opt_elim_id) {
         let opts = calls::options(meta(t));
         if calls::options_get_bool(&opts, OPT_CUSTOM_ELIMINATORS.get(), true) {
-            let r = lean_calls::lean::meta::tactic::elim_info::get_custom_eliminator_q(
+            let r = crate::meta::tactic::elim_info::get_custom_eliminator_q(
                 meta(t),
-                &LArray::from_vec(targets.to_vec()),
+                targets,
                 induction,
             )?;
-            if let Some(elim_name) = r.get().cloned() {
+            if let Some(elim_name) = r {
                 let base = get_base_name(meta(t), &elim_name);
                 return get_elim_info(meta(t), &elim_name, base.as_ref());
             }
@@ -930,6 +936,48 @@ pub fn check_induction_targets(m: &mut MetaM<'_>, targets: &[Expr]) -> MetaResul
     Ok(())
 }
 
+/// `mkTargetView target`: `h : e`, `_ : e` (a fresh hygienic `h`) or `e`.
+pub fn mk_target_view(
+    t: &mut TacticM<'_>,
+    target: &Syntax,
+) -> TacticResult<lean_types::lean::elab::tactic::induction::ElimTargetView> {
+    use lean_types::init::prelude::{SyntaxView, TSyntax};
+    use lean_types::lean::elab::tactic::induction::{ElimTargetView, ElimTargetViewApi};
+    let missing = || ElimTargetView::mk(lean_types::Option::none(), Syntax::missing());
+    if !syntax::is_node_of(target, KIND_ELIM_TARGET.get(), 2) {
+        return Ok(missing());
+    }
+    let opt = syntax::arg(target, 0);
+    let term = syntax::arg(target, 1);
+    if !syntax::is_node_of(&opt, crate::syntax::null_kind(), syntax::num_args(&opt)) {
+        return Ok(missing());
+    }
+    match syntax::num_args(&opt) {
+        0 => Ok(ElimTargetView::mk(lean_types::Option::none(), term)),
+        2 => {
+            let b = syntax::arg(&opt, 0);
+            if !syntax::is_node_of(&b, KIND_BINDER_IDENT.get(), 1) {
+                return Ok(missing());
+            }
+            let inner = syntax::arg(&b, 0);
+            if matches!(inner.view(), SyntaxView::Ident { .. }) {
+                let h = TSyntax::from_obj(inner.into_obj());
+                Ok(ElimTargetView::mk(lean_types::Option::some(h), term))
+            } else if syntax::is_node_of(&inner, KIND_HOLE.get(), 1) {
+                let h = crate::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                    meta(t),
+                    NAME_H.get().clone(),
+                )?;
+                let id = lean_calls::init::meta::defs::mk_ident_from(&inner, h, true);
+                Ok(ElimTargetView::mk(lean_types::Option::some(id), term))
+            } else {
+                Ok(missing())
+            }
+        }
+        _ => Ok(missing()),
+    }
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 /// `elabElimTargets targets`: the targets elaborated; those named (`h : e`) or not plain
 /// variables generalized, with the `h` hypotheses to tag.
@@ -946,8 +994,7 @@ pub fn elab_elim_targets(
         }
         let mut infos = Vec::new();
         for target in targets {
-            let view =
-                lean_calls::lean::elab::tactic::induction::mk_target_view(t, target.clone())?;
+            let view = mk_target_view(t, target)?;
             let expr = lean_calls::lean::elab::tactic::elab_term::elab_term(
                 t,
                 view.term().clone(),
@@ -1253,6 +1300,14 @@ pub fn eval_cases_core(
 
 pub mod exports {
     use super::*;
+
+    pub fn mk_target_view(
+        t: &mut TacticM<'_>,
+        target: Syntax,
+    ) -> TacticResult<lean_types::lean::elab::tactic::induction::ElimTargetView> {
+        crate::init_ports();
+        super::mk_target_view(t, &target)
+    }
 
     pub fn elab_elim_targets(
         t: &mut TacticM<'_>,

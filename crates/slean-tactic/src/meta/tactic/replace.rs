@@ -447,6 +447,38 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    fn call_expr_fn(
+        m: &mut MetaM<'_>,
+        f: &lean_obj::closure::Closure,
+        e: Expr,
+    ) -> MetaResult<Expr> {
+        f.call(m, vec![e.into_obj()])
+            .map(Expr::from_obj)
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+
+    pub fn modify_target(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        f: lean_obj::Obj,
+    ) -> MetaResult<MVarId> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let f = lean_obj::closure::Closure::from_obj(f);
+        super::modify_target(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
+    }
+
+    pub fn modify_target_eq_lhs(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        f: lean_obj::Obj,
+    ) -> MetaResult<MVarId> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let f = lean_obj::closure::Closure::from_obj(f);
+        super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, &f, e))
+    }
+
     pub fn replace_target_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

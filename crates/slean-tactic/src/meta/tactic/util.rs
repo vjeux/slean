@@ -400,6 +400,16 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    pub fn throw_tactic_ex(
+        m: &mut MetaM<'_>,
+        tactic_name: Name,
+        mvar_id: MVarId,
+        msg: lean_types::Option<MessageData>,
+    ) -> MetaResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::throw_tactic_ex(m, &tactic_name, &mvar_id, msg.get())
+    }
+
     pub fn get_tag(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Name> {
         crate::init_ports();
         super::get_tag(m, &mvar_id)

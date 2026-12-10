@@ -1,15 +1,10 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Tactic.Omega.Core` (Lean/Elab/Tactic/Omega/Core.lean): the
 //! `omega` problem and its algorithm (solving equalities, then Fourier-Motzkin elimination).
-//!
-//! Not ported yet (the compiled originals run, called from here): the proof term builders
-//! (`Justification.tidyProof`, `combineProof`, `comboProof`, `bmodProof`, `proof`,
-//! `Problem.proveFalse`, `addInequality_proof`, `addEquality_proof`), `Justification.toString`
-//! and the `ToExpr`/`ToString` instances. The proofs a problem holds are `OmegaM Expr` closures;
-//! the ones built here call those originals.
+//! The proofs a problem holds are `OmegaM Expr` closures (`Proof`), built from the proof term
+//! builders here (`Justification.proof`, `Problem.proveFalse`, `addInequality_proof`, ...).
 
 use crate::calls;
 use lean_calls::init::omega::{coeffs as coeffs_calls, constraint as cst};
-use lean_calls::lean::elab::tactic::omega::core as orig;
 use lean_calls::lean_std::data::hash_map::basic as hm;
 use lean_calls::lean_std::data::hash_set::basic as hs;
 use lean_obj::closure::Closure;
@@ -20,11 +15,13 @@ use lean_types::lean::elab::tactic::omega::core::{
     Fact, FactApi, FourierMotzkinData, FourierMotzkinDataApi, Justification, JustificationApi,
     Problem, ProblemApi,
 };
+use lean_types::lean::expr::Expr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::monad::{MetaM, OmegaFamily, OmegaM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_core::m;
 use slean_meta::imports::MetaResult;
 
 type Coeffs = List<Int>;
@@ -210,13 +207,323 @@ fn fresh_problem(
         .with_eliminations(eliminations)
 }
 
+// ----- The proof terms (Lean/Elab/Tactic/Omega/Core.lean) -----
+
+lean_obj::import! {
+    // `Thunk.mk fn` (the boxed form: the erased type first).
+    fn thunk_mk_boxed(alpha: Obj, f: Obj) -> Obj = "l_Thunk_mk___boxed";
+}
+
+fn omega_const(parts: &[&str]) -> lean_types::lean::expr::Expr {
+    lean_types::lean::expr::Expr::r#const(dotted_name(parts), lean_types::List::nil())
+}
+
+fn nat_to_expr(n: &Nat) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::mk_nat_lit(n.clone())
+}
+
+fn app_n(
+    f: lean_types::lean::expr::Expr,
+    args: Vec<lean_types::lean::expr::Expr>,
+) -> lean_types::lean::expr::Expr {
+    args.into_iter().fold(f, lean_types::lean::expr::Expr::app)
+}
+
+/// `Justification.tidyProof s x v prf`.
+pub fn tidy_proof(s: &Constraint, x: &Coeffs, v: &Expr, prf: Expr) -> Expr {
+    app_n(
+        omega_const(&["Lean", "Omega", "tidy_sat"]),
+        vec![constraint_to_expr(s), coeffs_to_expr(x), v.clone(), prf],
+    )
+}
+
+/// `Justification.combineProof s t x v ps pt`.
+pub fn combine_proof(
+    s: &Constraint,
+    t: &Constraint,
+    x: &Coeffs,
+    v: &Expr,
+    ps: Expr,
+    pt: Expr,
+) -> Expr {
+    app_n(
+        omega_const(&["Lean", "Omega", "Constraint", "combine_sat'"]),
+        vec![
+            constraint_to_expr(s),
+            constraint_to_expr(t),
+            coeffs_to_expr(x),
+            v.clone(),
+            ps,
+            pt,
+        ],
+    )
+}
+
+/// `Justification.comboProof s t a x b y v px py`.
+#[allow(clippy::too_many_arguments)]
+pub fn combo_proof(
+    s: &Constraint,
+    t: &Constraint,
+    a: &Int,
+    x: &Coeffs,
+    b: &Int,
+    y: &Coeffs,
+    v: &Expr,
+    px: Expr,
+    py: Expr,
+) -> Expr {
+    app_n(
+        omega_const(&["Lean", "Omega", "combo_sat'"]),
+        vec![
+            constraint_to_expr(s),
+            constraint_to_expr(t),
+            int_to_expr(a),
+            coeffs_to_expr(x),
+            int_to_expr(b),
+            coeffs_to_expr(y),
+            v.clone(),
+            px,
+            py,
+        ],
+    )
+}
+
+/// `Justification.bmodProof m r i x v w`.
+pub fn bmod_proof(
+    mm: &mut MetaM<'_>,
+    m: &Nat,
+    r: &Int,
+    i: &Nat,
+    x: &Coeffs,
+    v: &Expr,
+    w: Expr,
+) -> MetaResult<Expr> {
+    use lean_types::lean::expr::Expr as E;
+    let m = nat_to_expr(m);
+    let r = int_to_expr(r);
+    let i = nat_to_expr(i);
+    let x = coeffs_to_expr(x);
+    let le = app_n(
+        E::r#const(
+            dotted_name(&["LE", "le"]),
+            lean_types::List::cons(
+                lean_types::lean::level::Level::zero(),
+                lean_types::List::nil(),
+            ),
+        ),
+        vec![
+            E::r#const(dotted_name(&["Nat"]), lean_types::List::nil()),
+            E::r#const(dotted_name(&["instLENat"]), lean_types::List::nil()),
+            E::app(
+                omega_const(&["Lean", "Omega", "Coeffs", "length"]),
+                x.clone(),
+            ),
+            i.clone(),
+        ],
+    );
+    let h = lean_calls::lean::meta::app_builder::mk_decide_proof(mm, le)?;
+    let lhs = app_n(
+        omega_const(&["Lean", "Omega", "Coeffs", "get"]),
+        vec![v.clone(), i.clone()],
+    );
+    let rhs = app_n(
+        omega_const(&["Lean", "Omega", "bmod_div_term"]),
+        vec![m.clone(), x.clone(), v.clone()],
+    );
+    let p = super::omega_m::mk_eq_refl_with_expected_type(mm, lhs, rhs)?;
+    Ok(app_n(
+        omega_const(&["Lean", "Omega", "bmod_sat"]),
+        vec![m, r, i, x, v.clone(), h, p, w],
+    ))
+}
+
+/// Runs a delayed proof (`OmegaM Expr`).
+fn run_proof(m: &mut OmegaM<'_>, p: &Obj) -> MetaResult<Expr> {
+    Closure::from_obj(p.clone())
+        .call(m, vec![])
+        .map(Expr::from_obj)
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+fn meta_of<'m, 'a>(m: &'m mut OmegaM<'a>) -> &'m mut MetaM<'a> {
+    m.inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+}
+
+/// `Justification.proof v assumptions j`: the proof that `s.sat' c v = true`.
+pub fn justification_proof(
+    m: &mut OmegaM<'_>,
+    v: &Expr,
+    assumptions: &LArray<Obj>,
+    j: &Justification,
+) -> MetaResult<Expr> {
+    use lean_types::lean::elab::tactic::omega::core::JustificationView as J;
+    match j.view() {
+        J::Assumption { i, .. } => match assumptions.get(calls::nat_to_usize(i)) {
+            Some(p) => run_proof(m, p),
+            None => {
+                calls::lean_panic("index out of bounds");
+                Ok(lean_types::lean::expr::Expr::bvar(Nat::small(0)))
+            }
+        },
+        J::Tidy { s, c, j } => {
+            let prf = justification_proof(m, v, assumptions, j)?;
+            Ok(tidy_proof(s, c, v, prf))
+        }
+        J::Combine { s, t, c, j, k } => {
+            let pj = justification_proof(m, v, assumptions, j)?;
+            let pk = justification_proof(m, v, assumptions, k)?;
+            Ok(combine_proof(s, t, c, v, pj, pk))
+        }
+        J::Combo {
+            s,
+            t,
+            x,
+            y,
+            a,
+            j,
+            b,
+            k,
+        } => {
+            let pj = justification_proof(m, v, assumptions, j)?;
+            let pk = justification_proof(m, v, assumptions, k)?;
+            Ok(combo_proof(s, t, a, x, b, y, v, pj, pk))
+        }
+        J::Bmod { m: mm, r, i, x, j } => {
+            let w = justification_proof(m, v, assumptions, j)?;
+            bmod_proof(meta_of(m), mm, r, i, x, v, w)
+        }
+    }
+}
+
+/// `Problem.proveFalse j assumptions`: the proof of `False` from an impossible constraint.
+pub fn prove_false(
+    m: &mut OmegaM<'_>,
+    s: &Constraint,
+    x: &Coeffs,
+    j: &Justification,
+    assumptions: &LArray<Obj>,
+) -> MetaResult<Expr> {
+    use lean_types::lean::expr::Expr as E;
+    let v = super::omega_m::atoms_coeffs(m)?;
+    let prf = justification_proof(m, &v, assumptions, j)?;
+    let x = coeffs_to_expr(x);
+    let s = constraint_to_expr(s);
+    let mm = meta_of(m);
+    let lhs = E::app(
+        omega_const(&["Lean", "Omega", "Constraint", "isImpossible"]),
+        s.clone(),
+    );
+    let eq = calls::mk_eq(
+        mm,
+        lhs,
+        E::r#const(dotted_name(&["Bool", "true"]), lean_types::List::nil()),
+    )?;
+    let impossible = lean_calls::lean::meta::app_builder::mk_decide_proof(mm, eq)?;
+    Ok(app_n(
+        omega_const(&["Lean", "Omega", "Constraint", "not_sat'_of_isImpossible"]),
+        vec![s, impossible, x, v, prf],
+    ))
+}
+
+fn bullet(s: &str) -> String {
+    format!("• {}", s.replace('\n', "\n  "))
+}
+
+/// `Justification.toString j` (for `j : Justification s x`): the justification as an indented tree.
+pub fn justification_to_string(s: &Constraint, x: &Coeffs, j: &Justification) -> String {
+    use lean_types::lean::elab::tactic::omega::core::JustificationView as J;
+    let (xs, ss) = (int_list_to_string(x), constraint_to_string(s));
+    match j.view() {
+        J::Assumption { i, .. } => format!("{xs} ∈ {ss}: assumption {i}"),
+        J::Tidy { s: s2, c: x2, j } => {
+            let inner = justification_to_string(s2, x2, j);
+            if constraint_eq(s, s2) && coeffs_eq(x, x2) {
+                inner
+            } else {
+                format!("{xs} ∈ {ss}: tidying up:\n{}", bullet(&inner))
+            }
+        }
+        J::Combine { s: s1, t, c, j, k } => format!(
+            "{xs} ∈ {ss}: combination of:\n{}\n{}",
+            bullet(&justification_to_string(s1, c, j)),
+            bullet(&justification_to_string(t, c, k))
+        ),
+        J::Combo {
+            s: s1,
+            t,
+            x: x1,
+            y,
+            a,
+            j,
+            b,
+            k,
+        } => format!(
+            "{xs} ∈ {ss}: {a} * x + {b} * y combo of:\n{}\n{}",
+            bullet(&justification_to_string(s1, x1, j)),
+            bullet(&justification_to_string(t, y, k))
+        ),
+        J::Bmod { m, r, i, x: x1, j } => format!(
+            "{xs} ∈ {ss}: bmod with m={m} and i={i} of:\n{}",
+            bullet(&justification_to_string(
+                &Constraint::mk(
+                    lean_types::Option::some(r.clone()),
+                    lean_types::Option::some(r.clone())
+                ),
+                x1,
+                j
+            ))
+        ),
+    }
+}
+
+/// `Problem.addInequality_proof c x p`.
+pub fn add_inequality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: &Obj) -> MetaResult<Expr> {
+    let v = super::omega_m::atoms_coeffs(m)?;
+    let prf = run_proof(m, p)?;
+    Ok(app_n(
+        omega_const(&["Lean", "Omega", "Constraint", "addInequality_sat"]),
+        vec![int_to_expr(c), coeffs_to_expr(x), v, prf],
+    ))
+}
+
+/// `Problem.addEquality_proof c x p`.
+pub fn add_equality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: &Obj) -> MetaResult<Expr> {
+    let v = super::omega_m::atoms_coeffs(m)?;
+    let prf = run_proof(m, p)?;
+    Ok(app_n(
+        omega_const(&["Lean", "Omega", "Constraint", "addEquality_sat"]),
+        vec![int_to_expr(c), coeffs_to_expr(x), v, prf],
+    ))
+}
+
 /// `Problem.insertConstraint p f`: `f` stored without combining with an existing constraint.
 pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
     let x = f.coeffs().clone();
     let s = f.constraint().clone();
     if cst::is_impossible(&s) {
-        // The compiled original: its proof of `False` and explanation thunk.
-        return orig::insert_constraint(p, f);
+        // `proveFalse? := some (proveFalse j p.assumptions)` (a delayed proof) and
+        // `explanation? := Thunk.mk fun _ => j.toString`.
+        let j = f.justification().clone();
+        let assumptions = p.assumptions().clone();
+        let (s2, x2, j2) = (s.clone(), x.clone(), j.clone());
+        let prove = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
+            to_result(prove_false(m, &s2, &x2, &j2, &assumptions))
+        });
+        let explain = Closure::from_fn(1, move |_| {
+            lean_obj::LString::new(&justification_to_string(&s, &x, &j)).into_obj()
+        });
+        let thunk = lean_types::Thunk::<lean_obj::LString>::from_obj(thunk_mk_boxed(
+            Obj::boxed(0),
+            explain.into_obj(),
+        ));
+        return p
+            .with_possible(false)
+            .with_prove_false_q(lean_types::Option::some(prove.into_obj()))
+            .with_explanation_q(thunk);
     }
     let num_vars = {
         let len = coeffs_calls::length(&x);
@@ -383,9 +690,64 @@ pub fn solve_easy_equality(p: Problem, c: &Coeffs) -> Problem {
     p2
 }
 
-/// `Problem.dealWithHardEquality p c` (the compiled original: its `toExpr` terms).
+/// `Problem.dealWithHardEquality p c`: a new atom for the balanced-mod quotient, and the
+/// equality's `bmod` step.
 pub fn deal_with_hard_equality(m: &mut OmegaM<'_>, p: Problem, c: &Coeffs) -> MetaResult<Problem> {
-    orig::deal_with_hard_equality(m, p, c.clone())
+    use lean_types::init::omega::constraint::ConstraintApi;
+    let Some(f) = get_q(p.constraints(), c) else {
+        return Ok(p);
+    };
+    let s = f.constraint().clone();
+    let (Some(r), Some(r2)) = (
+        s.lower_bound().get().cloned(),
+        s.upper_bound().get().cloned(),
+    ) else {
+        return Ok(p);
+    };
+    let j = f.justification().clone();
+    let mm = min_nat_abs(c).add(&Nat::small(1));
+    let v = super::omega_m::atoms_coeffs(m)?;
+    let x = app_n(
+        omega_const(&["Lean", "Omega", "bmod_div_term"]),
+        vec![nat_to_expr(&mm), coeffs_to_expr(c), v],
+    );
+    let (i, facts) = super::omega_m::lookup(m, x)?;
+    if r2 != r {
+        return crate::meta::tactic::util::throw_error(
+            meta_of(m),
+            calls::string_to_message_data("Invalid constraint, expected an equation."),
+        );
+    }
+    match facts {
+        None => {
+            return crate::meta::tactic::util::throw_error(
+                meta_of(m),
+                calls::string_to_message_data(
+                    "When solving hard equality, new atom had been seen before!",
+                ),
+            );
+        }
+        Some(facts) if !facts.is_empty() => {
+            return crate::meta::tactic::util::throw_error(
+                meta_of(m),
+                calls::string_to_message_data(
+                    "When solving hard equality, there were unexpected new facts!",
+                ),
+            );
+        }
+        Some(_) => {}
+    }
+    let j2 = Justification::bmod(mm.clone(), r.clone(), i.clone(), c.clone(), j);
+    let b = lean_calls::init::data::int::div_mod::basic::bmod(&r, mm.clone());
+    let fact = Fact::mk(
+        lean_calls::init::omega::constraint::bmod_coeffs(mm, &i, c.clone()),
+        Constraint::mk(
+            lean_types::Option::some(b.clone()),
+            lean_types::Option::some(b),
+        ),
+        j2,
+    );
+    Ok(add_constraint(p, fact))
 }
 
 /// `Problem.solveEquality p c m`.
@@ -446,9 +808,9 @@ fn add_assumption(
     let (c1, x1) = (r_const.clone(), coeffs.clone());
     let proof = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
         to_result(if equality {
-            orig::add_equality_proof(m, &c1, &x1, prf.clone())
+            add_equality_proof(m, &c1, &x1, &prf)
         } else {
-            orig::add_inequality_proof(m, &c1, &x1, prf.clone())
+            add_inequality_proof(m, &c1, &x1, &prf)
         })
     });
     let assumptions = p.assumptions().clone().push(proof.into_obj());
@@ -583,12 +945,81 @@ fn fm_exact(d: &FourierMotzkinData) -> bool {
     d.lower_exact() || d.upper_exact()
 }
 
-/// `Problem.fourierMotzkinSelect data` (the compiled original: its trace formats tuples).
+/// `Problem.fourierMotzkinSelect data`: the variable to eliminate, preferring eliminations
+/// adding no new inequalities, then exact ones, then the fewest new inequalities.
 pub fn fourier_motzkin_select(
     m: &mut MetaM<'_>,
     data: Vec<FourierMotzkinData>,
 ) -> MetaResult<FourierMotzkinData> {
-    orig::fourier_motzkin_select(m, &LArray::from_vec(data))
+    use lean_calls::lean::message::{of_format, of_list, paren};
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    let data: Vec<FourierMotzkinData> = data.into_iter().filter(|d| !fm_is_empty(d)).collect();
+    // `ToMessageData (α × β)`: `.paren (a ++ "," ++ Format.line ++ b)`, nested for triples.
+    let pair = |a: lean_types::lean::message::MessageData,
+                b: lean_types::lean::message::MessageData| {
+        paren(m!(a, ",", of_format(Format::line()), b))
+    };
+    let fmt = |s: String| of_format(Format::text(lean_obj::LString::new(&s)));
+    let triples: Vec<lean_types::lean::message::MessageData> = data
+        .iter()
+        .map(|d| {
+            pair(
+                fmt(d.var().to_string()),
+                pair(fmt(fm_size(d).to_string()), fmt(fm_exact(d).to_string())),
+            )
+        })
+        .collect();
+    slean_core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
+        m!(
+            "Selecting variable to eliminate from (idx, size, exact) triples:\n",
+            of_list(lean_types::List::from_vec(triples))
+        )
+    })?;
+    let get = |i: usize| -> FourierMotzkinData {
+        data.get(i).cloned().unwrap_or_else(|| {
+            calls::lean_panic("index out of bounds");
+            lean_calls::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
+                .get()
+                .default()
+                .clone()
+        })
+    };
+    let first = get(0);
+    let mut best_idx = 0;
+    let mut best_size = fm_size(&first);
+    let mut best_exact = fm_exact(&first);
+    if best_size == Nat::small(0) {
+        let v = first.var().clone();
+        slean_core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
+            m!("Selected variable ", fmt(v.to_string()), ".")
+        })?;
+        return Ok(first);
+    }
+    for (i, d) in data.iter().enumerate().skip(1) {
+        let exact = fm_exact(d);
+        let size = fm_size(d);
+        if size == Nat::small(0)
+            || (!best_exact && exact)
+            || (best_exact == exact && size < best_size)
+        {
+            if size == Nat::small(0) {
+                let v = d.var().clone();
+                slean_core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
+                    m!("Selected variable ", fmt(v.to_string()))
+                })?;
+                return Ok(d.clone());
+            }
+            best_idx = i;
+            best_exact = exact;
+            best_size = size;
+        }
+    }
+    let best = get(best_idx);
+    let v = best.var().clone();
+    slean_core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
+        m!("Selected variable ", fmt(v.to_string()), ".")
+    })?;
+    Ok(best)
 }
 
 /// `Problem.fourierMotzkin p`: one variable eliminated.
@@ -850,6 +1281,122 @@ pub fn prove_false_spec_auto_param() -> lean_types::init::prelude::Syntax {
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn tidy_proof(s: &Constraint, x: &Coeffs, v: Expr, prf: Expr) -> Expr {
+        crate::init_ports();
+        super::tidy_proof(s, x, &v, prf)
+    }
+
+    pub fn combine_proof(
+        s: &Constraint,
+        t: &Constraint,
+        x: &Coeffs,
+        v: Expr,
+        ps: Expr,
+        pt: Expr,
+    ) -> Expr {
+        crate::init_ports();
+        super::combine_proof(s, t, x, &v, ps, pt)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn combo_proof(
+        s: &Constraint,
+        t: &Constraint,
+        a: &Int,
+        x: &Coeffs,
+        b: &Int,
+        y: &Coeffs,
+        v: Expr,
+        px: Expr,
+        py: Expr,
+    ) -> Expr {
+        crate::init_ports();
+        super::combo_proof(s, t, a, x, b, y, &v, px, py)
+    }
+
+    pub fn bmod_proof(
+        mm: &mut MetaM<'_>,
+        m: Nat,
+        r: &Int,
+        i: Nat,
+        x: &Coeffs,
+        v: Expr,
+        w: Expr,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::bmod_proof(mm, &m, r, &i, x, &v, w)
+    }
+
+    pub fn justification_proof(
+        m: &mut OmegaM<'_>,
+        s: &Constraint,
+        c: &Coeffs,
+        v: Expr,
+        assumptions: &LArray<Obj>,
+        j: Justification,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        let _ = (s, c);
+        super::justification_proof(m, &v, assumptions, &j)
+    }
+
+    pub fn prove_false(
+        m: &mut OmegaM<'_>,
+        s: &Constraint,
+        x: &Coeffs,
+        j: Justification,
+        assumptions: &LArray<Obj>,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::prove_false(m, s, x, &j, assumptions)
+    }
+
+    pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
+        crate::init_ports();
+        super::insert_constraint(p, f)
+    }
+
+    pub fn add_inequality_proof(
+        m: &mut OmegaM<'_>,
+        c: &Int,
+        x: &Coeffs,
+        p: Obj,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::add_inequality_proof(m, c, x, &p)
+    }
+
+    pub fn add_equality_proof(m: &mut OmegaM<'_>, c: &Int, x: &Coeffs, p: Obj) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::add_equality_proof(m, c, x, &p)
+    }
+
+    pub fn deal_with_hard_equality(
+        m: &mut OmegaM<'_>,
+        p: Problem,
+        c: Coeffs,
+    ) -> MetaResult<Problem> {
+        crate::init_ports();
+        super::deal_with_hard_equality(m, p, &c)
+    }
+
+    pub fn fourier_motzkin_select(
+        m: &mut MetaM<'_>,
+        data: &LArray<FourierMotzkinData>,
+    ) -> MetaResult<FourierMotzkinData> {
+        crate::init_ports();
+        super::fourier_motzkin_select(m, data.iter().cloned().collect())
+    }
+
+    pub fn justification_to_string(
+        s: Constraint,
+        x: Coeffs,
+        j: Justification,
+    ) -> lean_obj::LString {
+        crate::init_ports();
+        lean_obj::LString::new(&super::justification_to_string(&s, &x, &j))
+    }
 
     pub fn to_expr_linear_combo_lam(inst: Obj, lc: Obj) -> Obj {
         crate::init_ports();

@@ -745,6 +745,10 @@ pub mod exports {
         super::apply_n(m, &mvar_id, e, &n, use_approx_def_eq)
     }
 
+    pub fn split_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
+        split_and_core(m, mvar_id)
+    }
+
     pub fn split_and_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<List<MVarId>> {
         crate::init_ports();
         super::split_and_core(m, &mvar_id)

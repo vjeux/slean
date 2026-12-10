@@ -819,20 +819,83 @@ fn is(f: &Option<Name>, n: &LeanStatic<Name>) -> bool {
     f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
 }
 
+/// `mkEvalRflProof e lc`: `rfl : e = lc.eval atoms`.
+pub fn mk_eval_rfl_proof(m: &mut OmegaM<'_>, e: &Expr, lc: &Lc) -> MetaResult<Expr> {
+    let atoms = super::omega_m::atoms_coeffs(m)?;
+    let rhs = Expr::app(
+        Expr::app(
+            Expr::r#const(N_LC_EVAL.get().clone(), List::nil()),
+            super::core::linear_combo_to_expr(lc),
+        ),
+        atoms,
+    );
+    super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), rhs)
+}
+
+/// `mkCoordinateEvalAtomsEq e n`: for the `n`-th atom `e`, `e = (coordinate n).eval atoms`.
+pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> MetaResult<Expr> {
+    let lc_name = |s: &str| {
+        lean_types::init::prelude::Name::str(
+            crate::elab::deriving::dotted(&["Lean", "Omega", "LinearCombo"]),
+            lean_obj::LString::new(s),
+        )
+    };
+    match n.to_u64() {
+        Some(k) if k < 10 => {
+            let k = k as usize;
+            let atoms = super::omega_m::atoms(m);
+            let int = Expr::r#const(crate::elab::deriving::dotted(&["Int"]), List::nil());
+            let rest: Vec<Expr> = atoms.iter().skip(k + 1).cloned().collect();
+            let tail = lean_calls::lean::meta::app_builder::mk_list_lit(
+                meta(m),
+                int,
+                List::from_vec(rest),
+            )?;
+            let lem = lc_name(&format!("coordinate_eval_{k}"));
+            let mut args: Vec<Expr> = atoms.iter().take(k + 1).cloned().collect();
+            args.push(tail);
+            let app = args
+                .into_iter()
+                .fold(Expr::r#const(lem, List::nil()), Expr::app);
+            lean_calls::lean::meta::app_builder::mk_eq_symm(meta(m), app)
+        }
+        _ => {
+            let atoms = super::omega_m::atoms_coeffs(m)?;
+            let ne = lean_calls::lean::expr::mk_nat_lit(n.clone());
+            let get = Expr::app(
+                Expr::app(
+                    Expr::r#const(
+                        crate::elab::deriving::dotted(&["Lean", "Omega", "Coeffs", "get"]),
+                        List::nil(),
+                    ),
+                    atoms.clone(),
+                ),
+                ne.clone(),
+            );
+            let eq = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), get)?;
+            let ce = Expr::app(
+                Expr::app(Expr::r#const(lc_name("coordinate_eval"), List::nil()), ne),
+                atoms,
+            );
+            let symm = lean_calls::lean::meta::app_builder::mk_eq_symm(meta(m), ce)?;
+            lean_calls::lean::meta::app_builder::mk_eq_trans(meta(m), eq, symm)
+        }
+    }
+}
+
 /// `mkAtomLinearCombo e`.
 fn mk_atom_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
     let (n, facts) = super::omega_m::lookup(m, e.clone())?;
     let lc = lean_calls::init::omega::linear_combo::coordinate(&n);
     let e2 = e.clone();
-    let prf =
-        proof_fn(move |m| meta_err(orig::mk_coordinate_eval_atoms_eq(m, e2.clone(), n.clone())));
+    let prf = proof_fn(move |m| meta_err(mk_coordinate_eval_atoms_eq(m, &e2, &n)));
     Ok((lc, prf, facts.unwrap_or_default()))
 }
 
 /// `mkEvalRflProof e lc`, as a closure.
 fn eval_rfl_proof(e: &Expr, lc: &Lc) -> Obj {
     let (e, lc) = (e.clone(), lc.clone());
-    proof_fn(move |m| meta_err(orig::mk_eval_rfl_proof(m, e.clone(), &lc)))
+    proof_fn(move |m| meta_err(mk_eval_rfl_proof(m, &e, &lc)))
 }
 
 fn omega_cache(m: &mut OmegaM<'_>) -> Obj {
@@ -1918,6 +1981,16 @@ pub fn meta_problem_inst_inhabited() -> lean_types::init::prelude::Inhabited<
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn mk_eval_rfl_proof(m: &mut OmegaM<'_>, e: Expr, lc: &Lc) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::mk_eval_rfl_proof(m, &e, lc)
+    }
+
+    pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: Expr, n: Nat) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::mk_coordinate_eval_atoms_eq(m, &e, &n)
+    }
 
     pub fn omega_tactic(
         t: &mut lean_types::monad::TacticM<'_>,

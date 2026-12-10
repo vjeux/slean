@@ -1,8 +1,6 @@
 //! `Lean.Elab.Tactic.Location` (`Lean/Elab/Tactic/Location.lean`): the `at h₁ h₂ ⊢` / `at *`
 //! locations of tactics (`expandLocation`, `expandOptLocation`).
-//!
-//! Not ported yet (the compiled original runs): `withLocation`, whose wildcard case saves info
-//! contexts (`withSaveInfoContext`).
+//! `withLocation` too, with `withSaveInfoContext` (Lean/Elab/InfoTree/Main.lean) in Rust.
 
 use crate::names;
 use crate::syntax;
@@ -64,47 +62,106 @@ pub mod exports {
         crate::init_ports();
         super::expand_opt_location(stx)
     }
+
+    pub fn with_location(
+        t: &mut lean_types::monad::TacticM<'_>,
+        loc: &Location,
+        at_local: lean_obj::Obj,
+        at_target: lean_obj::Obj,
+        failed: lean_obj::Obj,
+    ) -> crate::runtime::TacticResult<()> {
+        use lean_obj::closure::Closure;
+        use lean_obj::{Obj, Value};
+        use lean_types::lean::exception::Exception;
+        crate::init_ports();
+        let (at_local, at_target, failed) = (
+            Closure::from_obj(at_local),
+            Closure::from_obj(at_target),
+            Closure::from_obj(failed),
+        );
+        let call = |t: &mut lean_types::monad::TacticM<'_>, f: &Closure, args: Vec<Obj>| {
+            f.call(t, args).map(drop).map_err(Exception::from_obj)
+        };
+        super::with_location(
+            t,
+            loc,
+            |t, f| call(t, &at_local, vec![f.into_obj()]),
+            |t| call(t, &at_target, vec![]),
+            |t, g| call(t, &failed, vec![g.into_obj()]),
+        )
+    }
 }
 
-/// `withLocation loc atLocal atTarget failed` (the compiled original, given Rust actions as Lean
-/// closures): each hypothesis, then the target; with `*`, the target then the hypotheses in
-/// reverse, `failed` when nothing worked.
+/// `withLocation loc atLocal atTarget failed`: each hypothesis, then the target; with `*`, the
+/// target then the hypotheses in reverse (implementation details skipped), each under
+/// `withSaveInfoContext` and backtracking when it fails, `failed` when nothing worked.
 pub fn with_location(
     t: &mut lean_types::monad::TacticM<'_>,
     loc: &Location,
     at_local: impl Fn(
         &mut lean_types::monad::TacticM<'_>,
         lean_types::lean::expr::FVarId,
-    ) -> crate::runtime::TacticResult<()>
-    + 'static,
-    at_target: impl Fn(&mut lean_types::monad::TacticM<'_>) -> crate::runtime::TacticResult<()>
-    + 'static,
+    ) -> crate::runtime::TacticResult<()>,
+    at_target: impl Fn(&mut lean_types::monad::TacticM<'_>) -> crate::runtime::TacticResult<()>,
     failed: impl Fn(
         &mut lean_types::monad::TacticM<'_>,
         lean_types::lean::expr::MVarId,
-    ) -> crate::runtime::TacticResult<()>
-    + 'static,
+    ) -> crate::runtime::TacticResult<()>,
 ) -> crate::runtime::TacticResult<()> {
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
-    use lean_types::monad::TacticFamily;
-    let unit =
-        |r: crate::runtime::TacticResult<()>| r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj());
-    let at_local = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
-        let f = lean_types::lean::expr::FVarId::from_obj(args.pop().expect("one argument"));
-        unit(at_local(t, f))
-    });
-    let at_target = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| unit(at_target(t)));
-    let failed = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
-        let g = lean_types::lean::expr::MVarId::from_obj(args.pop().expect("one argument"));
-        unit(failed(t, g))
-    });
-    lean_calls::lean::elab::tactic::location::with_location(
-        t,
-        loc,
-        at_local.into_obj(),
-        at_target.into_obj(),
-        failed.into_obj(),
-    )
-    .map(drop)
+    use crate::elab::tactic::basic::{
+        get_main_goal, try_tactic, with_main_context, with_save_info_context,
+    };
+    use crate::runtime::TacticOps;
+    use lean_types::lean::elab::tactic::location::LocationView;
+    use slean_meta::basic::MetaOps;
+    match loc.view() {
+        LocationView::Targets { hypotheses, r#type } => {
+            for hyp in hypotheses.iter() {
+                with_main_context(t, |t| {
+                    let f = crate::elab::tactic::elab_term::get_fvar_id(t, hyp)?;
+                    at_local(t, f)
+                })?;
+            }
+            if r#type {
+                with_main_context(t, |t| at_target(t))?;
+            }
+            Ok(())
+        }
+        LocationView::Wildcard => {
+            let worked = try_tactic(t, |t| {
+                with_save_info_context(t, |t| with_main_context(t, |t| at_target(t)))
+            })?;
+            // `try getMainGoal catch _ => return ()`: `atTarget` closed the goal.
+            let Some(g) = t.try_catch_restore(|t| get_main_goal(t).map(Some), |_, _| Ok(None))?
+            else {
+                return Ok(());
+            };
+            t.with_mvar_context_tactic(&g, |t| {
+                let mut worked = worked;
+                let fvars =
+                    lean_calls::lean::local_context::get_f_var_ids(t.inner().inner().lctx());
+                let fvars: Vec<lean_types::lean::expr::FVarId> = fvars.iter().cloned().collect();
+                for f in fvars.iter().rev() {
+                    let decl = t
+                        .inner_mut()
+                        .inner_mut()
+                        .get_fvar_local_decl(&lean_types::lean::expr::Expr::fvar(f.clone()))?;
+                    if lean_calls::lean::local_context::is_implementation_detail(&decl) {
+                        continue;
+                    }
+                    let w = try_tactic(t, |t| {
+                        with_save_info_context(t, |t| {
+                            with_main_context(t, |t| at_local(t, f.clone()))
+                        })
+                    })?;
+                    worked = worked || w;
+                }
+                if !worked {
+                    let g = get_main_goal(t)?;
+                    failed(t, g)?;
+                }
+                Ok(())
+            })
+        }
+    }
 }

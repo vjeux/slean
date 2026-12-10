@@ -334,6 +334,49 @@ lean_obj::import! {
     fn smap_insert(map: lean_obj::Obj, key: lean_obj::Obj, value: Name) -> lean_obj::Obj = "l_Lean_SMap_insert___at___00Lean_Meta_addCustomEliminatorEntry_spec__0___redArg";
 }
 
+lean_obj::import! {
+    // `ScopedEnvExtension.getState ext env asyncMode asyncDecl` (`_redArg`: the `Inhabited σ`
+    // instance first).
+    fn scoped_env_ext_get_state(inst: &lean_obj::Obj, ext: &lean_obj::Obj, env: lean_obj::Obj, async_mode: &lean_obj::Obj, async_decl: u8) -> lean_obj::Obj = "l_Lean_ScopedEnvExtension_getState___redArg";
+    // `SMap.find?` at the custom eliminators' map (`(induction, key)`).
+    fn custom_eliminators_find_q(map: &lean_obj::Obj, key: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_SMap_find_x3f___at___00Lean_Meta_getCustomEliminator_x3f_spec__1___redArg";
+}
+
+/// `getCustomEliminator? targets induction`: the custom eliminator registered for the head
+/// constants of the targets' types, if any.
+pub fn get_custom_eliminator_q(
+    m: &mut MetaM<'_>,
+    targets: &[Expr],
+    induction: bool,
+) -> MetaResult<Option<Name>> {
+    use slean_core::rt::views::ExprExt;
+    let mut key = Vec::new();
+    for target in targets {
+        let ty = m.infer_type(target.clone())?;
+        let ty = lean_calls::lean::expr::head_beta(m.instantiate_mvars(ty));
+        let lean_types::lean::expr::ExprView::Const { decl_name, .. } = ty.get_app_fn().view()
+        else {
+            return Ok(None);
+        };
+        key.push(decl_name.clone());
+    }
+    let ext = lean_calls::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
+        .get()
+        .clone();
+    // `ext.ext.toEnvExtension.asyncMode`
+    let field = |o: &lean_obj::Obj, i: usize| o.ctor().expect("a structure").field(i).clone();
+    let async_mode = field(&field(&field(&ext, 1), 0), 2);
+    let inst = lean_calls::lean::meta::tactic::elim_info::INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
+    let state = scoped_env_ext_get_state(&inst, &ext, m.env().into_obj(), &async_mode, 0);
+    let k =
+        lean_types::Prod::new(lean_types::Boxed::new(induction), LArray::from_vec(key)).into_obj();
+    let r = custom_eliminators_find_q(&state, &k);
+    Ok(lean_types::Option::<Name>::from_obj(r).get().cloned())
+}
+
 /// `addCustomEliminatorEntry es e`: `e`'s eliminator registered under `(e.induction,
 /// e.typeNames)`.
 pub fn add_custom_eliminator_entry(
@@ -358,6 +401,16 @@ pub fn add_custom_eliminator_entry(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn get_custom_eliminator_q(
+        m: &mut MetaM<'_>,
+        targets: &LArray<Expr>,
+        induction: bool,
+    ) -> MetaResult<lean_types::Option<Name>> {
+        crate::init_ports();
+        let ts: Vec<Expr> = targets.iter().cloned().collect();
+        super::get_custom_eliminator_q(m, &ts, induction).map(lean_types::Option::from_option)
+    }
 
     pub fn add_custom_eliminator_entry(
         es: lean_types::lean::meta::tactic::elim_info::CustomEliminators,

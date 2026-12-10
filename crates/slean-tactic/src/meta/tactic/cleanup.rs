@@ -202,6 +202,15 @@ pub fn cleanup_core(
 pub mod exports {
     use super::*;
 
+    pub fn cleanup(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        to_preserve: LArray<FVarId>,
+        indirect_props: bool,
+    ) -> MetaResult<MVarId> {
+        cleanup_core(m, mvar_id, to_preserve, indirect_props)
+    }
+
     pub fn cleanup_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
