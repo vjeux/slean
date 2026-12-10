@@ -464,3 +464,61 @@ fn dotted(s: &str) -> lean_types::init::prelude::Name {
     s.split('.')
         .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
 }
+
+fn dump_names_go(
+    names: &lean_types::List<lean_types::init::prelude::Name>,
+    s: State,
+) -> Result<(Vec<Nat>, State), IoError> {
+    let mut s = s;
+    let mut idxs = Vec::new();
+    for n in names.iter() {
+        let (i, s2) = dump_name_go(n, s)?;
+        s = s2;
+        idxs.push(i);
+    }
+    Ok((idxs, s))
+}
+
+fn nats_json(idxs: Vec<Nat>) -> Json {
+    Json::arr(lean_obj::LArray::from_vec(
+        idxs.into_iter().map(nat_json).collect(),
+    ))
+}
+
+/// `dumpUparams uparams`: the names, then their `Level.param`s, dumped; the names' indices.
+pub fn dump_uparams(
+    uparams: lean_types::List<lean_types::init::prelude::Name>,
+    _ctx: &Context,
+    s: State,
+) -> M<Json> {
+    use lean_types::lean::level::{Level, LevelApi};
+    let (idxs, mut s) = dump_names_go(&uparams, s)?;
+    for n in uparams.iter() {
+        let (_, s2) = dump_level_go(&Level::param(n.clone()), s)?;
+        s = s2;
+    }
+    Ok(lean_types::Prod::new(nats_json(idxs), s))
+}
+
+/// `dumpNames names`.
+pub fn dump_names(
+    names: lean_types::List<lean_types::init::prelude::Name>,
+    _ctx: &Context,
+    s: State,
+) -> M<Json> {
+    let (idxs, s) = dump_names_go(&names, s)?;
+    Ok(lean_types::Prod::new(nats_json(idxs), s))
+}
+
+/// `dumpExpr e`: metadata removed first (with a fresh `noMDataExprs`) unless it is exported.
+pub fn dump_expr(e: Expr, ctx: &Context, s: State) -> M<Nat> {
+    use lean_containers::HashMapExt;
+    let (e, s) = if s.export_m_data() {
+        (e, s)
+    } else {
+        let s = s.with_no_m_data_exprs(HashMapExt::empty());
+        remove_m_data_go(&e, s)
+    };
+    let (i, s) = dump_expr_aux_go(&e, ctx, s)?;
+    Ok(lean_types::Prod::new(i, s))
+}

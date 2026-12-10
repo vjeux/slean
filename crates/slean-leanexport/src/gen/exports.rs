@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 709fa5a8fb16c331
+//! ports.txt fingerprint: 4a3690fea52dc67f
 
 lean_obj::export! {
     pending leanexport_basic_pending;
@@ -38,6 +38,18 @@ lean_obj::export! {
     port "LeanExport.dumpExprAux" = crate::basic::dump_expr_aux {
         fn l_LeanExport_dumpExprAux(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
         boxed l_LeanExport_dumpExprAux___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpUparams" = crate::basic::dump_uparams {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpUparams(x0: lean_types::List<lean_types::init::prelude::Name>, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::data::json::basic::Json, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpUparams___boxed;
+    }
+    port "_private.LeanExport.Basic.0.LeanExport.dumpNames" = crate::basic::dump_names {
+        fn l___private_LeanExport_Basic_0__LeanExport_dumpNames(x0: lean_types::List<lean_types::init::prelude::Name>, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_types::lean::data::json::basic::Json, lean_types::lean_export::basic::State>;
+        boxed l___private_LeanExport_Basic_0__LeanExport_dumpNames___boxed;
+    }
+    port "LeanExport.dumpExpr" = crate::basic::dump_expr {
+        fn l_LeanExport_dumpExpr(x0: lean_types::lean::expr::Expr, x1: &lean_types::lean_export::basic::Context, x2: lean_types::lean_export::basic::State, x3: void) -> eio lean_types::Prod<lean_obj::Nat, lean_types::lean_export::basic::State>;
+        boxed l_LeanExport_dumpExpr___boxed;
     }
 }
 
