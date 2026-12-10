@@ -1,9 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/ShowState.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the `show_*` tactics printing grind's state (asserted
-//! facts, true and false propositions, equivalence classes, the term built so far).
-//!
-//! Stay Lean's: `evalShowCases` and `evalShowLocalThms` (they go through `HasAnchor`-generic
-//! helpers).
+//! facts, true and false propositions, equivalence classes, case-split candidates, local theorems,
+//! the term built so far).
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -357,5 +355,101 @@ pub fn eval_show_term(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     with_mvar_context(t, &mvar_id.clone(), move |t| {
         let e = slean_meta::basic::MetaOps::instantiate_mvars(meta(t), Expr::mvar(mvar_id));
         log_info(t, slean_core::rt::message::of_expr(&e))
+    })
+}
+
+name! {
+    SPLIT = "split",
+    SPLITS = "splits",
+    THM = "thm",
+    THMS = "thms",
+}
+
+/// `#<anchor> := e`, the anchor printed with `numDigits` digits.
+fn anchor_entry(cls: &Name, num_digits: &lean_obj::Nat, anchor: u64, e: Expr) -> MessageData {
+    let s = lean_calls::lean::meta::tactic::grind::types::anchor_to_string(num_digits, anchor);
+    MessageData::trace(
+        trace_data(cls, true),
+        m!(
+            "#",
+            slean_tactic::calls::string_to_message_data(s.as_str()),
+            " := ",
+            slean_core::rt::message::of_expr(&e)
+        ),
+        LArray::new(),
+    )
+}
+
+/// `evalShowCases`: `show_cases filter?`, the case-split candidates (with their anchors) the
+/// filter keeps.
+pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::split::{
+        SplitCandidateAnchorsApi, SplitCandidateWithAnchorApi,
+    };
+    let stx = &stx;
+    with_main_context(t, |t| {
+        let filter = filter_arg(stx)?;
+        let filter = elab_filter(t, filter)?;
+        let r = lift_goal_m(t, move |g| {
+            let f = filter.clone();
+            let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(
+                1,
+                move |g, mut args| {
+                    let e = Expr::from_obj(args.remove(0));
+                    lean_calls::lean::meta::tactic::grind::filter::eval(g, f.clone(), e)
+                        .map(|b| lean_obj::Obj::boxed(usize::from(b)))
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            lean_calls::lean::meta::tactic::grind::split::get_split_candidate_anchors(
+                g,
+                lean_obj::Value::into_obj(eval),
+                lean_types::Option::none(),
+            )
+        })?;
+        let candidates = r.candidates().clone();
+        if candidates.is_empty() {
+            return throw_error(t, m!("no case splits"));
+        }
+        let num_digits = r.num_digits().clone();
+        let msgs: Vec<MessageData> = candidates
+            .iter()
+            .map(|c| anchor_entry(SPLIT.get(), &num_digits, c.anchor(), c.e().clone()))
+            .collect();
+        let msg = MessageData::trace(
+            trace_data(SPLITS.get(), false),
+            m!("Case split candidates"),
+            LArray::from_vec(msgs),
+        );
+        log_info(t, msg)
+    })
+}
+
+/// `evalShowLocalThms`: the goal's local theorems with their anchors.
+pub fn eval_show_local_thms(t: &mut GrindTacticM<'_>, _stx: Syntax) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchorApi;
+    with_main_context(t, |t| {
+        let goal = get_main_goal(t)?;
+        let entries = crate::basic::lift_grind_m(t, move |g| {
+            lean_calls::lean::meta::tactic::grind::e_match_theorem_param::get_local_theorem_anchors(
+                g, &goal,
+            )
+        })?;
+        let num_digits = lean_calls::lean::meta::tactic::grind::anchor::get_num_digits_for_anchors(
+            lean_calls::lean::meta::tactic::grind::anchor::INST_HAS_ANCHOR_EXPR_WITH_ANCHOR
+                .get()
+                .clone(),
+            entries.clone(),
+        );
+        let msgs: Vec<MessageData> = entries
+            .iter()
+            .map(|x| anchor_entry(THM.get(), &num_digits, x.anchor(), x.e().clone()))
+            .collect();
+        let msg = MessageData::trace(
+            trace_data(THMS.get(), false),
+            m!("Local theorems"),
+            LArray::from_vec(msgs),
+        );
+        log_info(t, msg)
     })
 }
