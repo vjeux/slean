@@ -29,6 +29,7 @@ pub mod e_match_add;
 pub mod e_match_diagnostics;
 pub mod e_match_inst;
 pub mod e_match_theorem;
+pub mod e_match_theorem_param;
 pub mod ematch_round;
 pub mod ematch_theorem_ptr;
 pub mod emt_collect;
