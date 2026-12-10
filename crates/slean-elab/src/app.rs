@@ -3889,3 +3889,90 @@ fn find_method_in(
         }
     }
 }
+
+/// `elabAppArgs.elabAsElim?` (private in Lean): the eliminator info to elaborate `f args` with
+/// when `f` is an `elab_as_elim` constant whose motive the arguments do not provide.
+pub fn elab_app_args_elab_as_elim_q(
+    m: &mut TermM<'_>,
+    f: Expr,
+    named_args: LArray<NamedArg>,
+    args: LArray<lean_types::lean::elab::arg::Arg>,
+    explicit: bool,
+    ellipsis: bool,
+) -> Result<LOption<lean_types::lean::elab::app::ElabElimInfo>> {
+    use lean_types::lean::elab::app::{ElabElimInfo, ElabElimInfoApi as _};
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    if !m.ctx().heed_elab_as_elim() || explicit || ellipsis {
+        return Ok(LOption::none());
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(LOption::none());
+    };
+    let decl_name = decl_name.clone();
+    if !should_elab_as_elim(m.inner_mut().inner_mut(), decl_name.clone())? {
+        return Ok(LOption::none());
+    }
+    let elim_info = get_elab_elim_info(m.inner_mut(), decl_name)?;
+    let fty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f)?;
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+        let xs = LArray::<Expr>::from_obj(a[0].clone());
+        let r = (|| -> Result<LOption<ElabElimInfo>> {
+            let motive_pos = elim_info.motive_pos().to_u64().unwrap_or(u64::MAX) as usize;
+            let mut args: Vec<lean_types::lean::elab::arg::Arg> = args.iter().cloned().collect();
+            let mut args_from = 0usize;
+            let mut named: List<NamedArg> = List::from_vec(named_args.iter().cloned().collect());
+            let decl_of = |m: &mut TermM<'_>, x: &Expr| {
+                let fvar_id = lean_calls::lean::expr::fvar_id_bang(x);
+                lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), fvar_id)
+            };
+            for x in xs.iter().take(motive_pos) {
+                let decl = decl_of(m, x)?;
+                if find_named_arg_q(&named, &lean_calls::lean::local_context::user_name(&decl))
+                    .get()
+                    .is_some()
+                {
+                    named =
+                        erase_named_arg(named, &lean_calls::lean::local_context::user_name(&decl));
+                } else if lean_calls::lean::local_context::binder_info(&decl) == 0 {
+                    args_from = (args_from + 1).min(args.len());
+                }
+            }
+            let rest = args.split_off(args_from);
+            let Some(x) = xs.iter().nth(motive_pos) else {
+                unreachable!("motivePos < xs.size by construction of the eliminator info")
+            };
+            let decl = decl_of(m, x)?;
+            if find_named_arg_q(&named, &lean_calls::lean::local_context::user_name(&decl))
+                .get()
+                .is_some()
+            {
+                return Ok(LOption::none());
+            }
+            use lean_types::lean::elab::arg::ArgView;
+            match (
+                lean_calls::lean::local_context::binder_info(&decl) == 0,
+                rest.first().map(|a| a.view()),
+            ) {
+                (true, Some(ArgView::Expr { .. })) => Ok(LOption::none()),
+                (true, Some(ArgView::Stx { val })) => {
+                    if lean_calls::init::prelude::is_of_kind(val.clone(), TERM_HOLE.get()) {
+                        Ok(LOption::some(elim_info.clone()))
+                    } else {
+                        Ok(LOption::none())
+                    }
+                }
+                _ => Ok(LOption::some(elim_info.clone())),
+            }
+        })();
+        r.map(Value::into_obj).map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim(
+        m,
+        fty,
+        k.into_obj(),
+        false,
+        false,
+    )?;
+    Ok(LOption::from_obj(r))
+}

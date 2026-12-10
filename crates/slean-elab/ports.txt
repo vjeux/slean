@@ -1067,3 +1067,4 @@ Lean.Elab.Command.instMonadMacroAdapterCommandElabM._lam_1 = command::inst_monad
 Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM = term::term_elab_m::inst_monad_backtrack_saved_state_term_elab_m
 Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM._lam_0 = term::term_elab_m::inst_monad_backtrack_restore_state (via Lean.Elab.Term.TermElabM)
 Lean.Language.SnapshotTask.transform._redArg = language::basic::task_transform_red_arg
+_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppArgs.elabAsElim? = app::elab_app_args_elab_as_elim_q
