@@ -1029,3 +1029,40 @@ pub fn element_view_of_red_arg(inst_monad: Obj, inst_error: Obj, stx: Obj) -> Ob
         TSyntax::from_obj(stx),
     )
 }
+
+/// `Lean.Html.Syntax.InterpView.of`: `@Interp.view`.
+pub fn interp_view_of(
+    is_many: bool,
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: Obj,
+) -> Obj {
+    interp_view(is_many, inst_monad, inst_error, stx)
+}
+
+/// `Lean.Html.Syntax.AttrValView.of`: `@AttrVal.view`.
+pub fn attr_val_view_of(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: &TSyntax,
+) -> Obj {
+    attr_val_view(inst_monad, inst_error, stx)
+}
+
+/// `Lean.Html.Syntax.AttrView.of`: `@Attr.view`.
+pub fn attr_view_of(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: &TSyntax,
+) -> Obj {
+    attr_view(inst_monad, inst_error, stx)
+}
+
+/// `Lean.Html.Syntax.ElementView.of`: `@Element.view`.
+pub fn element_view_of(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_error: lean_types::lean::exception::MonadError<Obj>,
+    stx: TSyntax,
+) -> Obj {
+    element_view(inst_monad, inst_error, stx)
+}
