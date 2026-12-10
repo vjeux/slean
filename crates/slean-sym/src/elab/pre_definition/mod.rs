@@ -7,5 +7,6 @@ pub mod eqns;
 pub mod mk_inhabitant;
 pub mod partial_fixpoint;
 pub mod structural;
+pub mod termination_measure;
 pub(crate) mod util;
 pub mod wf;
