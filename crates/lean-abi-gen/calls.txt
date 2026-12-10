@@ -878,3 +878,4 @@ Lean.Elab.MatchAltView
 Lean.Meta.ProdN
 Lean.Meta.Match.Match
 Lean.Elab.Quotation.Util
+Lean.Meta.Sym.DSimp.Rewrite
