@@ -9,7 +9,7 @@
 use crate::handles::Res;
 use lean_obj::closure::Closure;
 use lean_obj::monad::{MonadHandle, StateLayer};
-use lean_obj::{Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Syntax, SyntaxApi, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
@@ -565,4 +565,105 @@ pub fn entry_skip_if_na(
         .call(m, vec![goal.into_obj(), kp.clone(), kp])
         .map_err(Exception::from_obj)?;
     Ok(ActionResult::from_obj(r))
+}
+
+/// A Lean continuation `fun goal => body goal` in `GrindM`, built from a Rust closure.
+fn cont(body: impl Fn(&mut GrindM<'_>, Goal) -> Res<ActionResult> + 'static) -> Obj {
+    use lean_types::monad::GrindFamily;
+    Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
+        let g = Goal::from_obj(args[0].clone());
+        body(m, g).map(|r| r.into_obj()).map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+fn run_action(m: &mut GrindM<'_>, x: &Obj, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
+    let r = Closure::cast_ref(x)
+        .call(m, vec![goal.into_obj(), kna, kp])
+        .map_err(Exception::from_obj)?;
+    Ok(ActionResult::from_obj(r))
+}
+
+/// `Action.andThen x y goal kna kp`: `x goal kna fun goal' => y goal' kp kp`.
+pub fn entry_and_then(
+    m: &mut GrindM<'_>,
+    x: Obj,
+    y: Obj,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    let k = cont(move |m, g| run_action(m, &y, g, kp.clone(), kp.clone()));
+    run_action(m, &x, goal, kna, k)
+}
+
+/// `Action.orElse x y goal kna kp`: `x goal (fun goal => y goal kna kp) kp`.
+pub fn entry_or_else(
+    m: &mut GrindM<'_>,
+    x: Obj,
+    y: Obj,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    let kp1 = kp.clone();
+    let k = cont(move |m, g| run_action(m, &y, g, kna.clone(), kp1.clone()));
+    run_action(m, &x, goal, k, kp)
+}
+
+/// `Action.andAlso x y goal kna kp` (`Types.lean`): `x goal (fun goal => y goal kna kp)
+/// (fun goal => y goal kp kp)`.
+pub fn entry_and_also(
+    m: &mut GrindM<'_>,
+    x: Obj,
+    y: Obj,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    let (y1, kp1) = (y.clone(), kp.clone());
+    let k_na = cont(move |m, g| run_action(m, &y1, g, kna.clone(), kp1.clone()));
+    let k_p = cont(move |m, g| run_action(m, &y, g, kp.clone(), kp.clone()));
+    run_action(m, &x, goal, k_na, k_p)
+}
+
+/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies; a heartbeat or
+/// recursion-depth exception (caught as `tryCatchRuntimeEx` does) is reported and leaves the goal
+/// stuck.
+pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
+    let r = if n == Nat::small(0) {
+        call_k(m, &kp, goal.clone())
+    } else {
+        let n1 = n.sub(&Nat::small(1));
+        let (x2, kp2) = (x.clone(), kp.clone());
+        let k = cont(move |m, g| action_loop(m, n1.clone(), x2.clone(), g, kp2.clone()));
+        run_action(m, &x, goal.clone(), kp, k)
+    };
+    match r {
+        Ok(r) => Ok(r),
+        Err(ex) => {
+            if lean_calls::lean::core_m::is_max_heartbeat(ex.clone())
+                || lean_calls::lean::exception::is_max_rec_depth(ex.clone())
+            {
+                let msg = lean_calls::lean::exception::to_message_data(ex);
+                let sym = m.inner_mut().inner_mut();
+                lean_calls::lean::meta::sym::sym_m::report_issue_if_verbose(sym, msg)?;
+                Ok(ActionResult::stuck(List::from_vec(vec![goal])))
+            } else {
+                Err(ex)
+            }
+        }
+    }
+}
+
+/// `Action.loop`'s C entry signature (`kna` unused).
+pub fn entry_loop(
+    m: &mut GrindM<'_>,
+    n: Nat,
+    x: Obj,
+    goal: Goal,
+    _kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    action_loop(m, n, x, goal, kp)
 }
