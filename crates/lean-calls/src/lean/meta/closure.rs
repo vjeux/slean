@@ -107,3 +107,10 @@ lean_obj::global! {
     /// `Lean.Meta.Closure.instInhabitedToProcessElement`
     pub static INST_INHABITED_TO_PROCESS_ELEMENT: lean_types::init::prelude::Inhabited<lean_types::lean::meta::closure::ToProcessElement> = "l_Lean_Meta_Closure_instInhabitedToProcessElement";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Meta.Closure.mkForall` (calls-aux.txt)
+    pub fn closure_mk_forall(decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, b: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Closure_mkForall"(decls, b);
+    /// `Lean.Meta.Closure.mkLambda` (calls-aux.txt)
+    pub fn closure_mk_lambda(decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, b: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Closure_mkLambda"(decls, b);
+}
