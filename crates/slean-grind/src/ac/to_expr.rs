@@ -52,3 +52,37 @@ fn ac_expr(m: &AcExpr) -> Expr {
         }
     }
 }
+
+mod to_expr_paps {
+    lean_obj::import! {
+        pub pap fn of_seq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_ofSeq" / 1;
+        pub pap fn of_expr() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_ofExpr" / 1;
+    }
+}
+
+fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let n = ty
+        .iter()
+        .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        });
+    let t = lean_types::lean::expr::Expr::r#const(n, lean_types::List::nil());
+    lean_obj::Obj::new_ctor(0, [f.into_obj(), t.into_obj()], 0).finish()
+}
+
+/// `AC.instToExprSeq`: `{ toExpr := ofSeq, toTypeExpr := mkConst ``AC.Seq }`, built once.
+pub fn inst_to_expr_seq() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        to_expr_dict(to_expr_paps::of_seq(), &["Lean", "Grind", "AC", "Seq"])
+    });
+    V.get().clone()
+}
+
+/// `AC.instToExprExpr`: `{ toExpr := ofExpr, toTypeExpr := mkConst ``AC.Expr }`, built once.
+pub fn inst_to_expr_expr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        to_expr_dict(to_expr_paps::of_expr(), &["Lean", "Grind", "AC", "Expr"])
+    });
+    V.get().clone()
+}

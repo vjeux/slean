@@ -1499,3 +1499,7 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: Lean.Grind.AC.instAppendSeq_lean = ac::seq::inst_append_seq
 # pending: Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM._lam_0 = action::entry_inst_monad_backtrack_lam (via Lean.Meta.Grind.GrindM)
 # pending: Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM = action::inst_monad_backtrack_saved_state_grind_m
+# pending: Lean.Meta.Grind.AC.instToExprSeq = ac::to_expr::inst_to_expr_seq
+# pending: Lean.Meta.Grind.AC.instToExprExpr = ac::to_expr::inst_to_expr_expr
+# pending: Lean.Meta.Grind.Arith.Linear.instToExprPoly = arith::linear::to_expr::inst_to_expr_poly
+# pending: Lean.Meta.Grind.Arith.Linear.instToExprExpr = arith::linear::to_expr::inst_to_expr_expr

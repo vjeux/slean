@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5e15d2746fee0254
+//! ports.txt fingerprint: 3e9a57dab9865cf4
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9114,6 +9114,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_toexpr_pending;
+    global l_Lean_Meta_Grind_AC_instToExprSeq = crate::ac::to_expr::inst_to_expr_seq;
+    global l_Lean_Meta_Grind_AC_instToExprExpr = crate::ac::to_expr::inst_to_expr_expr;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_ac_types_pending;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof = crate::inhabited::ac_eq_cnstr_proof;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstr = crate::inhabited::ac_eq_cnstr;
@@ -9151,6 +9157,12 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_CommRing_instMonadCommSemiringSemiringM = crate::arith::comm_ring::instances::inst_monad_comm_semiring_semiring_m;
     global l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingSemiringM = crate::arith::comm_ring::instances::inst_monad_comm_ring_semiring_m;
     global l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateSemiringM = crate::arith::comm_ring::instances::inst_monad_semiring_state_semiring_m;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_toexpr_pending;
+    global l_Lean_Meta_Grind_Arith_Linear_instToExprPoly = crate::arith::linear::to_expr::inst_to_expr_poly;
+    global l_Lean_Meta_Grind_Arith_Linear_instToExprExpr = crate::arith::linear::to_expr::inst_to_expr_expr;
 }
 
 lean_obj::export! {

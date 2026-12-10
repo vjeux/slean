@@ -65,3 +65,44 @@ fn lin_expr(e: &LinExpr) -> Expr {
         ExprView::IntMul { k, a } => apps(konst(EXPR_INT_MUL.get()), [int_to_expr(k), lin_expr(a)]),
     }
 }
+
+mod to_expr_paps {
+    lean_obj::import! {
+        pub pap fn of_poly() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_ofPoly" / 1;
+        pub pap fn of_lin_expr() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_ofLinExpr" / 1;
+    }
+}
+
+fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let n = ty
+        .iter()
+        .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        });
+    let t = lean_types::lean::expr::Expr::r#const(n, lean_types::List::nil());
+    lean_obj::Obj::new_ctor(0, [f.into_obj(), t.into_obj()], 0).finish()
+}
+
+/// `Linear.instToExprPoly`: `{ toExpr := ofPoly, toTypeExpr := mkConst ``Poly }`, built once.
+pub fn inst_to_expr_poly() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        to_expr_dict(
+            to_expr_paps::of_poly(),
+            &["Lean", "Grind", "Linarith", "Poly"],
+        )
+    });
+    V.get().clone()
+}
+
+/// `Linear.instToExprExpr`: `{ toExpr := ofLinExpr, toTypeExpr := mkConst ``Linarith.Expr }`,
+/// built once.
+pub fn inst_to_expr_expr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        to_expr_dict(
+            to_expr_paps::of_lin_expr(),
+            &["Lean", "Grind", "Linarith", "Expr"],
+        )
+    });
+    V.get().clone()
+}
