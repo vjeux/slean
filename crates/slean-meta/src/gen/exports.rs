@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1ed218759f1ecbc2
+//! ports.txt fingerprint: 3e36249fb59772de
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6151,6 +6151,15 @@ lean_obj::export! {
     port "Lean.Meta.mkUnfoldAxiomsNote" = crate::check::exports::mk_unfold_axioms_note {
         fn l_Lean_Meta_mkUnfoldAxiomsNote(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkUnfoldAxiomsNote___boxed;
+    }
+    port "Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0" = crate::check::exports::mk_has_type_lam_0 {
+        fn l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.mkHasTypeButIsExpectedMsg" = crate::check::exports::mk_has_type_but_is_expected_msg {
+        fn l_Lean_Meta_mkHasTypeButIsExpectedMsg(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::message::MessageData>, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkHasTypeButIsExpectedMsg___boxed;
+        red_arg l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg(x0, x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___boxed;
     }
 }
 

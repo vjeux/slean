@@ -300,6 +300,121 @@ slean_core::static_name! {
     N_DIAGNOSTICS_OPT = "diagnostics";
 }
 
+fn s2m(s: &str) -> slean_core::rt::message::MessageData {
+    slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
+}
+
+fn compose(
+    a: slean_core::rt::message::MessageData,
+    b: slean_core::rt::message::MessageData,
+) -> slean_core::rt::message::MessageData {
+    use lean_types::lean::message::MessageDataApi as _;
+    slean_core::rt::message::MessageData::compose(a, b)
+}
+
+/// `has type{indentExpr g}\nbut is expected to have type{indentExpr e}{trailing}`, `trailing`
+/// being `"\n" ++ t` or nothing.
+fn has_type_simple_msg(
+    g: &Expr,
+    e: &Expr,
+    trailing: &Option<slean_core::rt::message::MessageData>,
+) -> slean_core::rt::message::MessageData {
+    let trailing = match trailing {
+        Some(t) => compose(s2m("\n"), t.clone()),
+        None => lc::message::NIL.get().clone(),
+    };
+    let msg = compose(s2m("has type"), lc::message::indent_expr(g.clone()));
+    let msg = compose(msg, s2m("\nbut is expected to have type"));
+    let msg = compose(msg, lc::message::indent_expr(e.clone()));
+    compose(msg, trailing)
+}
+
+/// `mkHasTypeButIsExpectedMsg._lam_0 config givenType expectedType trailing?`: the lazy message's
+/// body, at the caller's configuration. When the types' types are defeq (guarded), the exposed
+/// types follow "has type"/"but is expected to have type"; otherwise their sorts follow too. Any
+/// non-runtime exception falls back to the first form. Then the unfolded-axioms note.
+pub fn mk_has_type_lam_0(
+    m: &mut MetaM<'_>,
+    config: lean_obj::Obj,
+    given: lean_obj::Obj,
+    expected: lean_obj::Obj,
+    trailing: &lean_obj::Obj,
+) -> MetaResult<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let config = lean_types::lean::meta::basic::Config::from_obj(config);
+    let given = Expr::from_obj(given);
+    let expected = Expr::from_obj(expected);
+    let trailing: Option<slean_core::rt::message::MessageData> =
+        lean_types::Option::<slean_core::rt::message::MessageData>::cast_ref(trailing)
+            .get()
+            .cloned();
+    crate::imports::with_config(m, config, |m| {
+        let (g0, e0, tr0) = (given.clone(), expected.clone(), trailing.clone());
+        let msg = lean_obj::except::try_catch(
+            m,
+            |m| {
+                let gt = m.infer_type(given.clone())?;
+                let et = m.infer_type(expected.clone())?;
+                if crate::meta_basic::is_expr_def_eq_guarded(m, gt.clone(), et.clone())? {
+                    let (g, e) =
+                        add_pp_explicit_to_expose_diff(m, given.clone(), expected.clone())?;
+                    return Ok(has_type_simple_msg(&g, &e, &trailing));
+                }
+                let (g, e) = add_pp_explicit_to_expose_diff(m, given.clone(), expected.clone())?;
+                let (gt, et) = add_pp_explicit_to_expose_diff(m, gt, et)?;
+                let tr = match &trailing {
+                    None => lc::message::inline_expr_trailing(et, Nat::small(30)),
+                    Some(t) => compose(lc::message::inline_expr(et, Nat::small(30)), t.clone()),
+                };
+                let msg = compose(s2m("has type"), lc::message::indent_expr(g));
+                let msg = compose(msg, s2m("\nof sort"));
+                let msg = compose(msg, lc::message::inline_expr(gt, Nat::small(30)));
+                let msg = compose(msg, s2m("but is expected to have type"));
+                let msg = compose(msg, lc::message::indent_expr(e));
+                let msg = compose(msg, s2m("\nof sort"));
+                Ok(compose(msg, tr))
+            },
+            |m, _| {
+                let (g, e) = add_pp_explicit_to_expose_diff(m, g0, e0)?;
+                Ok(has_type_simple_msg(&g, &e, &tr0))
+            },
+        )?;
+        let note = mk_unfold_axioms_note(m, &given, &expected)?;
+        Ok(compose(msg, note).into_obj())
+    })
+}
+
+/// `mkHasTypeButIsExpectedMsg givenType expectedType trailing? trailingExprs`: a
+/// `MessageData.ofLazyM` over the expressions and the body above at the current configuration
+/// (`pap` of its boxed form, as the compiled code builds it).
+pub fn mk_has_type_but_is_expected_msg(
+    m: &mut MetaM<'_>,
+    given: Expr,
+    expected: Expr,
+    trailing: lean_types::Option<slean_core::rt::message::MessageData>,
+    trailing_exprs: &lean_obj::LArray<Expr>,
+) -> MetaResult<slean_core::rt::message::MessageData> {
+    lean_obj::import! {
+        pap fn lam_0(
+            config: lean_types::lean::meta::basic::Config,
+            given: Expr,
+            expected: Expr,
+            trailing: lean_types::Option<slean_core::rt::message::MessageData>,
+        ) -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed" / 9;
+    }
+    use lean_obj::Value as _;
+    let config = m.config_ref().clone();
+    let mut es = lean_obj::LArray::new()
+        .push(given.clone())
+        .push(expected.clone());
+    for x in trailing_exprs.iter() {
+        es = es.push(x.clone());
+    }
+    let f = lam_0(config, given, expected, trailing).into_obj();
+    Ok(crate::basic_misc::message_data_of_lazy_m(f, es))
+}
+
 /// `mkUnfoldAxiomsNote givenType expectedType`: in a module, the definitions that a
 /// diagnostics-on `isDefEq givenType expectedType` (observed, its state kept) newly counted as
 /// unfolded axioms (their definitions not exposed), as a note; the diagnostics are put back.
@@ -708,6 +823,25 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_has_type_lam_0(
+        m: &mut MetaM<'_>,
+        config: lean_obj::Obj,
+        given: lean_obj::Obj,
+        expected: lean_obj::Obj,
+        trailing: &lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        super::mk_has_type_lam_0(m, config, given, expected, trailing)
+    }
+    pub fn mk_has_type_but_is_expected_msg(
+        m: &mut MetaM<'_>,
+        given: Expr,
+        expected: Expr,
+        trailing: lean_types::Option<slean_core::rt::message::MessageData>,
+        trailing_exprs: &lean_obj::LArray<Expr>,
+    ) -> MetaResult<slean_core::rt::message::MessageData> {
+        super::mk_has_type_but_is_expected_msg(m, given, expected, trailing, trailing_exprs)
+    }
 
     pub fn mk_unfold_axioms_note(
         m: &mut MetaM<'_>,
