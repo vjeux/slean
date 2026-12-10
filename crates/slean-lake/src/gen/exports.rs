@@ -3584,7 +3584,7 @@ lean_obj::export! {
     }
     global l___private_Lake_CLI_Check_0__Lake_Check_standardAxioms = crate::cli::check::standard_axioms;
     port "_private.Lake.CLI.Check.0.Lake.Check.checkUsedAxioms" = crate::cli::check::check_used_axioms {
-        fn l___private_Lake_CLI_Check_0__Lake_Check_checkUsedAxioms(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> eio ();
+        fn l___private_Lake_CLI_Check_0__Lake_Check_checkUsedAxioms(x0: lean_types::lean_export::parse::ExportedEnv, x1: &lean_obj::Obj, x2: void) -> eio ();
         boxed l___private_Lake_CLI_Check_0__Lake_Check_checkUsedAxioms___boxed;
         red_arg l___private_Lake_CLI_Check_0__Lake_Check_checkUsedAxioms___redArg(x0, void) boxed l___private_Lake_CLI_Check_0__Lake_Check_checkUsedAxioms___redArg___boxed;
     }
@@ -4319,10 +4319,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     port "Lake.Check.usedAxioms" = crate::check::used_axioms_port {
-        fn l_Lake_Check_usedAxioms(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>;
+        fn l_Lake_Check_usedAxioms(x0: lean_types::lean_export::parse::ExportedEnv) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>;
     }
     port "Lake.Check.checkAxioms" = crate::check::check_axioms {
-        fn l_Lake_Check_checkAxioms(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+        fn l_Lake_Check_checkAxioms(x0: lean_types::lean_export::parse::ExportedEnv, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
         boxed l_Lake_Check_checkAxioms___boxed;
     }
 }
@@ -4347,7 +4347,7 @@ lean_obj::export! {
         boxed l_Lake_Check_definitionHoleMatches___boxed;
     }
     port "Lake.Check.compareAt" = crate::check::compare_at {
-        fn l_Lake_Check_compareAt(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: &lean_obj::LArray<lean_types::init::prelude::Name>, x4: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+        fn l_Lake_Check_compareAt(x0: lean_types::lean_export::parse::ExportedEnv, x1: lean_types::lean_export::parse::ExportedEnv, x2: &lean_obj::LArray<lean_types::init::prelude::Name>, x3: &lean_obj::LArray<lean_types::init::prelude::Name>, x4: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
         boxed l_Lake_Check_compareAt___boxed;
     }
 }

@@ -205,11 +205,12 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
 /// (theorems, then definitions, of those kinds in the solution) checked to use only legal
 /// axioms.
 pub fn check_axioms(
-    solution: Obj,
+    solution: lean_types::lean_export::parse::ExportedEnv,
     theorems: &LArray<Name>,
     definitions: &LArray<Name>,
     legal: &LArray<Name>,
 ) -> lean_types::init::prelude::Except<LString, lean_types::init::prelude::PUnit> {
+    let solution = lean_obj::Value::into_obj(solution);
     let r = (|| {
         let mut worklist = Vec::new();
         for t in theorems.iter() {
@@ -256,12 +257,16 @@ pub fn definition_hole_matches(challenge: &Obj, solution: &Obj) -> bool {
 /// holes compared, then every constant they reach checked equal between challenge and solution
 /// (only the types of the targets' solutions).
 pub fn compare_at(
-    challenge: Obj,
-    solution: Obj,
+    challenge: lean_types::lean_export::parse::ExportedEnv,
+    solution: lean_types::lean_export::parse::ExportedEnv,
     theorems: &LArray<Name>,
     definitions: &LArray<Name>,
     primitive: LArray<Name>,
 ) -> lean_types::init::prelude::Except<LString, lean_types::init::prelude::PUnit> {
+    let (challenge, solution) = (
+        lean_obj::Value::into_obj(challenge),
+        lean_obj::Value::into_obj(solution),
+    );
     let r = (|| {
         let mut worklist: Vec<Name> = primitive.iter().cloned().collect();
         for t in theorems.iter() {
@@ -386,7 +391,10 @@ fn compare_loop(
 }
 
 /// `Lake.Check.usedAxioms` export.
-pub fn used_axioms_port(env: Obj) -> LArray<lean_types::Prod<Name, Name>> {
+pub fn used_axioms_port(
+    env: lean_types::lean_export::parse::ExportedEnv,
+) -> LArray<lean_types::Prod<Name, Name>> {
+    let env = lean_obj::Value::into_obj(env);
     LArray::from_obj(used_axioms(&env).into_obj())
 }
 
