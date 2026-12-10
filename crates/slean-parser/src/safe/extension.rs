@@ -2343,3 +2343,20 @@ pub mod resolve_entries {
         Ok(List::from_vec(rs))
     }
 }
+
+lean_obj::import! {
+    pap fn eval_inside_quot_fn(f: lean_obj::closure::Closure, decl_name: Name) -> lean_obj::closure::Closure =
+        "l_Lean_Parser_evalInsideQuot___lam__1" / 4;
+}
+
+/// `evalInsideQuot declName p` (src/Lean/Parser/Extension.lean): `withFn` of the function that,
+/// inside a quotation and with `internal.parseQuotWithCurrentStage` set, runs the current stage's
+/// `declName` (its lambda, still Lean's, a native closure here).
+pub fn eval_inside_quot(decl_name: Name, p: Parser) -> Parser {
+    use lean_obj::Value as _;
+    let f = eval_inside_quot_fn(
+        lean_obj::closure::Closure::from_obj(p.r#fn().clone()),
+        decl_name,
+    );
+    p.with_fn(f.into_obj())
+}

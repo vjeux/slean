@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 752bfc7557737ff4
+//! ports.txt fingerprint: 7404e01c2870cffd
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3144,6 +3144,9 @@ lean_obj::export! {
     global l_Lean_Parser_instCoeParserParserAliasValue = crate::safe::constants::inst_coe_parser_alias_value;
     global l_Lean_Parser_instCoeForallParserParserAliasValue = crate::safe::constants::inst_coe_forall_parser_alias_value;
     global l_Lean_Parser_instCoeForallParserForallParserAliasValue = crate::safe::constants::inst_coe_forall_forall_parser_alias_value;
+    port "Lean.Parser.evalInsideQuot" = crate::safe::extension::eval_inside_quot {
+        fn l_Lean_Parser_evalInsideQuot(x0: lean_types::init::prelude::Name, x1: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
 }
 
 lean_obj::export! {
