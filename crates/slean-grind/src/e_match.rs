@@ -162,9 +162,27 @@ pub fn gen_pattern_info_assign_q(
     assign_delayed_eq_proof_q(g, c, gen_info.h_idx())
 }
 
-/// `matchGroundPattern pArg eArg` (private).
+/// `matchGroundPattern pArg eArg` (private): the ground pattern argument equal to the term (in its
+/// class, else definitionally at instances transparency); with universe metavariables, by
+/// `isDefEq` alone without assigning them (`withoutModifyingMCtx`).
 pub fn match_ground_pattern(g: &mut GoalM<'_>, p_arg: Expr, e_arg: Expr) -> Res<bool> {
-    lean_calls::lean::meta::tactic::grind::e_match::match_ground_pattern(g, p_arg, e_arg)
+    use lean_types::init::meta_types::TransparencyMode;
+    use slean_meta::basic::MetaOps;
+    if p_arg.has_level_mvar() {
+        let meta = crate::handles::meta(g);
+        let saved = meta.mctx();
+        let r = meta.with_transparency(TransparencyMode::Instances, |m| {
+            lean_calls::lean::meta::basic::is_def_eq(m, p_arg, e_arg)
+        });
+        meta.set_mctx(saved);
+        return r;
+    }
+    if crate::goal_types::is_eqv(g, &p_arg, &e_arg)? {
+        return Ok(true);
+    }
+    crate::handles::meta(g).with_transparency(TransparencyMode::Instances, |m| {
+        lean_calls::lean::meta::basic::is_def_eq(m, p_arg, e_arg)
+    })
 }
 
 /// `matchArg? c pArg eArg` (private): the pattern argument matched against the term, assigned,
@@ -759,9 +777,17 @@ pub fn ematch_theorems(m: &mut EMatchM<'_>, thms: &lean_obj::Obj) -> Res<()> {
     Ok(())
 }
 
-/// `markTheoremInstanceProof proof uniqueId` (private): the proof under the instance's mark.
+/// `markTheoremInstanceProof proof uniqueId` (private): the proof under the instance's mark
+/// (`Expr.mdata (KVMap.empty.insert thmInstanceKey uniqueId) proof`).
 pub fn mark_theorem_instance_proof(proof: Expr, unique_id: Name) -> Expr {
-    lean_calls::lean::meta::tactic::grind::e_match::mark_theorem_instance_proof(proof, unique_id)
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
+    let empty = KVMap::mk(lean_types::List::nil());
+    let d = lean_calls::lean::data::kv_map::insert(
+        empty,
+        THM_INSTANCE_KEY.get().clone(),
+        DataValue::of_name(unique_id),
+    );
+    Expr::mdata(d, proof)
 }
 
 /// `isTheoremInstanceProof? proof`: the instance's mark.
