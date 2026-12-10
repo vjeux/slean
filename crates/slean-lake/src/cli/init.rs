@@ -1,8 +1,7 @@
 //! Port of Lake's `Lake.CLI.Init` (`src/lake/Lake/CLI/Init.lean`): the file templates of
 //! `lake new` and `lake init`, the template names, and the configuration file for a template.
-//! The constant files (the `.gitignore`, the basic and main sources, the CI workflows) stay the
-//! original's globals; the package initialization (`initPkg`, `init`, `new`, oracle's port) is in
-//! `initialize` below. Lake code is not under a heartbeat budget.
+//! The package initialization (`initPkg`, `init`, `new`, oracle's port) is in `initialize` below
+//! (it reads the constant files through their globals). Lake code is not under a heartbeat budget.
 //!
 //! `InitTemplate`: 0 `std`, 1 `exe`, 2 `lib`, 3 `mathLax`, 4 `math`; `ConfigLang`: 0 `lean`,
 //! 1 `toml`.
@@ -30,6 +29,38 @@ fn repr(s: &str) -> String {
 
 fn lstr(s: String) -> LString {
     LString::new(&s)
+}
+
+/// `Lake.defaultExeRoot`: `` `Main ``.
+pub fn default_exe_root() -> Name {
+    use lean_types::init::prelude::NameApi;
+    Name::str(Name::anonymous(), LString::new("Main"))
+}
+
+/// `Lake.gitignoreContents` (private): the Lake directory, ignored.
+pub fn gitignore_contents() -> LString {
+    use lean_types::init::system::file_path::FilePathApi;
+    let dir = crate::config::defaults::default_lake_dir();
+    lstr(format!("/{}\n", dir.to_string().as_str()))
+}
+
+/// `Lake.basicFileContents` (private).
+pub fn basic_file_contents() -> LString {
+    LString::new("def hello := \"world\"\n")
+}
+
+/// `Lake.mainFileName` (private): `<defaultExeRoot>.lean`.
+pub fn main_file_name() -> lean_types::init::system::file_path::FilePath {
+    use lean_types::init::system::file_path::{FilePath, FilePathApi};
+    FilePath::mk(lstr(format!(
+        "{}.lean",
+        name_str(&default_exe_root(), true)
+    )))
+}
+
+/// `Lake.exeFileContents` (private).
+pub fn exe_file_contents() -> LString {
+    LString::new("def main : IO Unit :=\n  IO.println s!\"Hello, world!\"\n")
 }
 
 fn lib_root_file(lib_name: &str, lib_root: &str) -> String {
@@ -238,6 +269,130 @@ pub fn math_readme_file_contents(pkg: &LString) -> LString {
          After following the steps above, you can remove this section from the README file.\n",
         pkg.as_str()
     ))
+}
+
+/// `Lake.leanActionWorkflowContents` (private).
+pub fn lean_action_workflow_contents() -> LString {
+    LString::new(
+        "name: Lean Action CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: leanprover/lean-action@v1
+",
+    )
+}
+
+/// `Lake.mathBuildActionWorkflowContents` (private).
+pub fn math_build_action_workflow_contents() -> LString {
+    LString::new(
+        "name: Lean Action CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+permissions:
+  contents: read # Read access to repository contents
+  pages: write # Write access to GitHub Pages
+  id-token: write # Write access to ID tokens
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: leanprover/lean-action@v1
+      - uses: leanprover-community/docgen-action@v1
+",
+    )
+}
+
+/// `Lake.mathUpdateActionWorkflowContents` (private).
+pub fn math_update_action_workflow_contents() -> LString {
+    LString::new("name: Update Dependencies
+
+on:
+  # schedule:             # Sets a schedule to trigger the workflow
+  #   - cron: \"0 8 * * *\" # Every day at 08:00 AM UTC (see https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)
+  workflow_dispatch:    # Allows the workflow to be triggered manually via the GitHub interface
+
+jobs:
+  check-for-updates: # Determines which updates to apply.
+    runs-on: ubuntu-latest
+    outputs:
+      is-update-available: ${{ steps.check-for-updates.outputs.is-update-available }}
+      new-tags: ${{ steps.check-for-updates.outputs.new-tags }}
+    steps:
+      - name: Run the action
+        id: check-for-updates
+        uses: leanprover-community/mathlib-update-action@v1
+        # START CONFIGURATION BLOCK 1
+        # END CONFIGURATION BLOCK 1
+  do-update: # Runs the upgrade, tests it, and makes a PR/issue/commit.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # Grants permission to push changes to the repository
+      issues: write        # Grants permission to create or update issues
+      pull-requests: write # Grants permission to create or update pull requests
+    needs: check-for-updates
+    if: ${{ needs.check-for-updates.outputs.is-update-available == 'true' }}
+    strategy: # Runs for each update discovered by the `check-for-updates` job.
+      max-parallel: 1 # Ensures that the PRs/issues are created in order.
+      matrix:
+        tag: ${{ fromJSON(needs.check-for-updates.outputs.new-tags) }}
+    steps:
+      - name: Run the action
+        id: update-the-repo
+        uses: leanprover-community/mathlib-update-action/do-update@v1
+        with:
+          tag: ${{ matrix.tag }}
+          # START CONFIGURATION BLOCK 2
+          on_update_succeeds: pr # Create a pull request if the update succeeds
+          on_update_fails: issue # Create an issue if the update fails
+          # END CONFIGURATION BLOCK 2
+")
+}
+
+/// `Lake.createReleaseActionWorkflowContents` (private).
+pub fn create_release_action_workflow_contents() -> LString {
+    LString::new(
+        "name: Create Release
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'master'
+    paths:
+      - 'lean-toolchain'
+
+jobs:
+  lean-release-tag:
+    name: Add Lean release tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - name: lean-release-tag action
+      uses: leanprover-community/lean-release-tag@v1
+      with:
+        do-release: true
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+",
+    )
 }
 
 /// `Lake.InitTemplate.ofString?`.
@@ -660,6 +815,39 @@ mod initialize {
 
     /// `Lake.init name tmp lang env cwd offline`: a new package in `cwd` (named after it for
     /// `.`).
+    /// `validatePkgName pkgName` (private), as an entry (`LogIO`).
+    pub fn validate_pkg_name_port(name: LString, log: Obj) -> Obj {
+        let mut log = Log::of(log);
+        let r = validate_pkg_name(&mut log, name.as_str()).map(|()| Obj::boxed(0));
+        log.finish(r)
+    }
+
+    /// `createLeanActionWorkflow dir tmp` (private), as an entry (`LogIO`).
+    pub fn create_lean_action_workflow_port(dir: FilePath, tmp: u8, log: Obj) -> Obj {
+        let mut log = Log::of(log);
+        let dir = path_str(dir.as_obj());
+        let r = create_lean_action_workflow(&mut log, &dir, tmp).map(|()| Obj::boxed(0));
+        log.finish(r)
+    }
+
+    /// `initPkg dir name tmp lang env offline` (private), as an entry (`LoggerIO`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn init_pkg_port(
+        dir: FilePath,
+        name: lean_types::init::prelude::Name,
+        tmp: u8,
+        lang: u8,
+        env: Obj,
+        offline: bool,
+        logger: &Obj,
+    ) -> Result<Obj, Obj> {
+        let lg = Logger(logger);
+        let dir = path_str(dir.as_obj());
+        init_pkg(&lg, &dir, name.into_obj(), tmp, lang, &env, offline)
+            .map(|()| Obj::boxed(0))
+            .map_err(|()| Obj::boxed(0))
+    }
+
     pub fn init(
         name: LString,
         tmp: u8,
@@ -731,4 +919,6 @@ mod initialize {
     }
 }
 
-pub use initialize::{init, new};
+pub use initialize::{
+    create_lean_action_workflow_port, init, init_pkg_port, new, validate_pkg_name_port,
+};

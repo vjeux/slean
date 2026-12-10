@@ -41,8 +41,13 @@ lean_obj::import! {
 
 }
 
-/// `Lake.invalidConfigEnvVar`.
+/// `Lake.invalidConfigEnvVar`, as a Rust constant.
 const INVALID_CONFIG_ENV_VAR: &str = "LAKE_INVALID_CONFIG";
+
+/// `Lake.invalidConfigEnvVar`: set when `lake serve` falls back to plain `lean --server`.
+pub fn invalid_config_env_var() -> LString {
+    LString::new(INVALID_CONFIG_ENV_VAR)
+}
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a constructor object").field(i)

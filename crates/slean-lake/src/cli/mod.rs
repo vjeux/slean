@@ -6,4 +6,6 @@ pub mod check;
 pub mod error;
 pub mod help;
 pub mod init;
+pub mod main;
 pub mod serve;
+pub mod translate;
