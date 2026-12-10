@@ -260,3 +260,50 @@ pub(crate) fn with_deprecation_context_from_attrs<T>(
         x(m)
     }
 }
+
+/// `modifyEnv f` in `MetaM` (and the monads over it): the core state's environment and cache, and
+/// the meta cache reset too.
+pub(crate) fn meta_modify_env(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(
+        lean_types::lean::environment::LeanEnvironment,
+    ) -> lean_types::lean::environment::LeanEnvironment,
+) {
+    use lean_types::lean::meta::basic::StateApi as MetaStateApi;
+    use slean_core::rt::CoreOps;
+    m.inner_mut().modify_env(f);
+    let empty = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone();
+    m.state().update(|s| s.with_cache(empty));
+}
+
+/// `withOptions f x` in `TermElabM` (`MonadWithOptions CoreM` lifted): `Core.withOptionsUnrestricted`
+/// (options, their flags and `maxRecDepth`, the kernel's diagnostics switched to match), or the
+/// violation report when the core context records its dependencies.
+pub(crate) fn with_options_t<T>(
+    m: &mut TermM<'_>,
+    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    use slean_core::rt::CoreOps;
+    let recording = {
+        use lean_types::lean::core_m::ContextApi as CoreContextApi;
+        m.inner().inner().ctx().is_recording_deps()
+    };
+    let f: Box<
+        dyn FnOnce(
+            lean_types::lean::data::options::Options,
+        ) -> lean_types::lean::data::options::Options,
+    > = if recording {
+        Box::new(lean_calls::lean::core_m::report_violation)
+    } else {
+        Box::new(f)
+    };
+    // the context `withOptionsUnrestricted` would run `x` in (its environment update happens now)
+    let ctx = m
+        .inner_mut()
+        .inner_mut()
+        .with_options_unrestricted(f, |core| core.ctx().clone());
+    with_core_ctx_t(m, move |_| ctx, x)
+}
