@@ -71,3 +71,67 @@ pub mod entries {
         super::comment_body_fn(&c, s)
     }
 }
+
+/// `versoCommentBodyFn c s` (src/Lean/Parser/Term.lean): a documentation comment's text parsed as
+/// a Verso document (bounded by the comment), or one atom of the text under
+/// `Doc.parseFailureKind` when it does not parse (its errors are reported when the docstring is
+/// re-parsed), then the closer; the initial recovered errors are kept.
+pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    use super::basic as b;
+    let ic = input_of(c);
+    // the opening `/--` or `/-!` is the token on the stack
+    let open_pos = if state_stack_size(&s) == 0 {
+        None
+    } else {
+        lean_calls::init::prelude::syntax_get_pos_q(&stack_back(s.stx_stack()), false)
+            .get()
+            .map(pos_usize)
+    };
+    let Some(open_pos) = open_pos else {
+        return mk_error(
+            s,
+            "internal error: expected the documentation comment's opening delimiter",
+        );
+    };
+    let start_pos = state_pos(&s);
+    let s = finish_comment_block(true, 1, c, s);
+    if has_error(&s) {
+        return s;
+    }
+    let ini_sz = state_stack_size(&s);
+    let comment_end = state_pos(&s);
+    let raw_end = ic.input_string().as_str().len();
+    let end_pos = input_prev(ic, input_prev(ic, comment_end)).min(raw_end);
+    let c2 = super::entries::parser_context_set_end_pos(c.clone(), pos(end_pos));
+    let block = super::doc::block_ctxt_for_doc_string(ic.file_map(), open_pos, start_pos, end_pos);
+    // parsed with no recovered errors, so those left are the docstring's
+    let ini_errs = s.recovered_errors().clone();
+    let s = set_pos(s.with_recovered_errors(lean_obj::LArray::new()), start_pos);
+    let s = super::doc::document_fn(&block, &c2, s);
+    let s = if s.error_msg().get().is_some()
+        || !s.recovered_errors().is_empty()
+        || !input_at_end(input_of(&c2), state_pos(&s))
+    {
+        let s = restore(s, ini_sz, end_pos);
+        let info = SourceInfo::original(
+            mk_empty_substring_at(ic, start_pos),
+            pos(start_pos),
+            mk_empty_substring_at(ic, end_pos),
+            pos(end_pos),
+        );
+        let s = push_syntax(s, Syntax::atom(info, input_extract(ic, start_pos, end_pos)));
+        mk_node(
+            s,
+            b::name(&["Lean", "Doc", "Parser", "parseFailure"]),
+            ini_sz,
+        )
+    } else {
+        s
+    };
+    doc_comment_close_fn(c, s.with_recovered_errors(ini_errs))
+}
+
+/// `versoCommentBodyFn`, as exported.
+pub fn verso_comment_body_fn_entry(c: ParserContext, s: ParserState) -> ParserState {
+    verso_comment_body_fn(&c, s)
+}
