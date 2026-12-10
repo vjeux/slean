@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b884e70439cee1c1
+//! ports.txt fingerprint: 803325304af476df
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14249,6 +14249,14 @@ lean_obj::export! {
         fn l_Lake_Package_gitHubReleaseFacetConfig___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: lean_obj::Obj, x10: void) -> lean_obj::Obj;
         boxed l_Lake_Package_gitHubReleaseFacetConfig___lam__2___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lake_cli_shake_pending;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_priv = crate::cli::shake::needs_kind_priv;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
+    global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
 }
 
 lean_obj::export! {

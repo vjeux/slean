@@ -2040,3 +2040,31 @@ pub fn needs_modify(needs: Obj, k: &Obj, f: Obj) -> Obj {
     let new = lean_obj::closure::Closure::cast_ref(&f).apply1(old);
     needs_set_port(needs, k, new)
 }
+
+/// A `NeedsKind` (`isExported`, `isMeta`: two bytes, no objects).
+fn needs_kind(is_exported: bool, is_meta: bool) -> Obj {
+    Obj::new_ctor(0, [], 2)
+        .u8(0, is_exported as u8)
+        .u8(1, is_meta as u8)
+        .finish()
+}
+
+/// `Lake.Shake.NeedsKind.priv` (private): `{isExported := false, isMeta := false}`.
+pub fn needs_kind_priv() -> Obj {
+    needs_kind(false, false)
+}
+
+/// `Lake.Shake.NeedsKind.pub` (private): `{isExported := true, isMeta := false}`.
+pub fn needs_kind_pub() -> Obj {
+    needs_kind(true, false)
+}
+
+/// `Lake.Shake.NeedsKind.metaPriv` (private): `{isExported := false, isMeta := true}`.
+pub fn needs_kind_meta_priv() -> Obj {
+    needs_kind(false, true)
+}
+
+/// `Lake.Shake.NeedsKind.metaPub` (private): `{isExported := true, isMeta := true}`.
+pub fn needs_kind_meta_pub() -> Obj {
+    needs_kind(true, true)
+}
