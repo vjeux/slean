@@ -600,3 +600,6 @@ impl lean_obj::closure::MonadFamily for PrecheckFamily {
 impl lean_obj::closure::MonadFamily for ComputedFieldsFamily {
     type Handle<'a> = ComputedFieldsM<'a>;
 }
+
+/// `TryTacticM := ReaderT Try.Ctx TacticM` (`Lean/Elab/Tactic/Try.lean`, the tactic-meta track).
+pub type TryTacticM<'a> = ReaderLayer<'a, crate::lean::elab::tactic::r#try::Ctx, TacticM<'a>>;

@@ -2901,38 +2901,42 @@ pub mod exports {
     }
 
     pub fn eval_suggest_chain(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac1: TSyntax,
         tac2: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_chain(t, &ctx, &tac1, &tac2)
     }
 
     pub fn eval_suggest_seq(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_seq(t, &ctx, &vec(&tacs))
     }
 
     pub fn eval_suggest_seq_core(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<Syntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_seq_core(t, &ctx, &tacs.iter().cloned().collect::<Vec<_>>())
     }
 
     pub fn eval_suggest_tactic_seq(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         s: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_tactic_seq(t, &ctx, raw(&s))
     }
@@ -2942,50 +2946,55 @@ pub mod exports {
     }
 
     pub fn eval_suggest_first(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_first(t, &ctx, &seqs(&tacs))
     }
 
     pub fn eval_suggest_first_go(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
         i: lean_obj::Nat,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_first_go(t, &ctx, &seqs(&tacs), i.to_small().unwrap_or(usize::MAX))
     }
 
     pub fn eval_suggest_try(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_try(t, &ctx, raw(&tac))
     }
 
     pub fn eval_suggest_attempt_all(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_attempt_all(t, &ctx, &seqs(&tacs))
     }
 
     pub fn eval_suggest_attempt_all_go(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
         i: lean_obj::Nat,
         saved_q: lean_types::Option<TacticSavedState>,
         acc: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_attempt_all_go(
             t,
@@ -2998,118 +3007,131 @@ pub mod exports {
     }
 
     pub fn eval_suggest_attempt_all_par(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_attempt_all_par(t, &ctx, &seqs(&tacs))
     }
 
     pub fn eval_suggest_first_par(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_first_par(t, &ctx, &seqs(&tacs))
     }
 
     pub fn eval_suggest_chain_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_chain_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_first_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_first_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_paren_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_paren_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_try_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_try_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_attempt_all_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_attempt_all_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_attempt_all_par_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_attempt_all_par_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_first_par_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_first_par_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_seq1_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_seq1_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_exact_tac(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_exact_tac(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_impl(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_impl(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_impl_eval_suggest_core(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_impl(t, &ctx, &tac)
     }
@@ -3124,60 +3146,65 @@ pub mod exports {
     }
 
     pub fn eval_suggest_impl_throw_exs(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
         fs: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
-        _ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let _ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_impl_throw_exs(t, &tac, &failures(&fs))
     }
 
     pub fn eval_suggest_impl_eval(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
         s: TacticSavedState,
         eval_fns: List<AttributeEntry<Obj>>,
         fs: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         let eval_fns: Vec<AttributeEntry<Obj>> = eval_fns.iter().cloned().collect();
         super::eval_suggest_impl_eval(t, &ctx, &tac, &s, &eval_fns, failures(&fs))
     }
 
     pub fn eval_suggest_grind_trace(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_grind_trace(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_simp_trace(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_simp_trace(t, &ctx, &tac)
     }
 
     pub fn eval_suggest_simp_all_trace(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::eval_suggest_simp_all_trace(t, &ctx, &tac)
     }
 
     pub fn merge_all_q(
-        _t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tacs: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<lean_types::Option<TSyntax>> {
+        let ctx = m.ctx().clone();
         crate::init_ports();
         Ok(lean_types::Option::from_option(super::merge_all_q(
             &ctx,
@@ -3186,26 +3213,28 @@ pub mod exports {
     }
 
     pub fn mk_chain_result(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac1: TSyntax,
         tacss2: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<TSyntax> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::mk_chain_result(t, &ctx, &tac1, &vec(&tacss2))
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn mk_chain_result_go(
-        t: &mut TacticM<'_>,
+        m: &mut lean_types::monad::TryTacticM<'_>,
         tac1: TSyntax,
         tacss2: LArray<LArray<TSyntax>>,
         i: lean_obj::Nat,
         acc: List<TSyntax>,
         kind_q: lean_types::Option<Name>,
         s: LArray<TSyntax>,
-        ctx: TryCtx,
     ) -> TacticResult<lean_types::Prod<Obj, LArray<TSyntax>>> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         let tacss2: Vec<Vec<TSyntax>> = tacss2.iter().map(vec).collect();
         let mut acc: Vec<TSyntax> = acc.iter().cloned().collect();
@@ -3258,7 +3287,9 @@ pub mod exports {
         super::simp_trace_to_simp(t, &tac)
     }
 
-    pub fn check_terminal_goals(t: &mut TacticM<'_>, ctx: TryCtx) -> TacticResult<Obj> {
+    pub fn check_terminal_goals(m: &mut lean_types::monad::TryTacticM<'_>) -> TacticResult<Obj> {
+        let ctx = m.ctx().clone();
+        let t = m.inner_mut();
         crate::init_ports();
         super::check_terminal_goals(t, &ctx).map(|()| Obj::boxed(0))
     }
