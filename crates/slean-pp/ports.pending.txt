@@ -1,3 +1,8 @@
 # Ported declarations waiting for their batch's landing gate (spec 004 FR3).
 Lean.PrettyPrinter.ppLevel = pretty_printer::entries4::pp_level
 Lean.ParserCompiler.CombinatorAttribute.getDeclFor? = parser_compiler::attribute_entries::get_decl_for_q
+_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.maybePrependExprSizes = pretty_printer::entries5::maybe_prepend_expr_sizes
+Lean.PrettyPrinter.ppModule = pretty_printer::entries5::pp_module
+Lean.MessageData.ofFormatWithInfosM = pretty_printer::entries5::of_format_with_infos_m
+Lean.MessageData.ofConst = pretty_printer::entries5::of_const
+Lean.MessageData.signature = pretty_printer::entries5::signature

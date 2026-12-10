@@ -112,7 +112,8 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 type InfoMap = TreeMap<lean_obj::Nat, lean_types::lean::elab::info_tree::types::Info>;
 
 lean_obj::import! {
-    /// `maybePrependExprSizes e f` (private, `pp.exprSizes`), compiled.
+    /// `maybePrependExprSizes e f` (private, `pp.exprSizes`): the compiled symbol, which the port
+    /// below replaces once switched on.
     fn maybe_prepend_expr_sizes(m: &mut lean_types::monad::MetaM<'_>, e: Expr, f: Format) -> Result<Format, Exception> =
         "l___private_Lean_PrettyPrinter_0__Lean_PrettyPrinter_maybePrependExprSizes"(e, f, m..4);
     /// `getConstInfo c` at `MetaM`, as compiled code specializes it for `ppSignature`.
@@ -358,5 +359,167 @@ pub mod entries4 {
         l: lean_types::lean::level::Level,
     ) -> Result<Format, Exception> {
         super::pp_level(m, l)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// PrettyPrinter.lean: maybePrependExprSizes, ppModule, MessageData.ofFormatWithInfosM,
+// MessageData.ofConst, MessageData.signature
+
+lean_obj::import! {
+    /// `mkPanicMessageWithDecl modName declName line col msg`.
+    fn mk_panic_message_with_decl(m: lean_obj::LString, d: lean_obj::LString, line: lean_obj::Nat, col: lean_obj::Nat, msg: lean_obj::LString) -> lean_obj::LString = "l_mkPanicMessageWithDecl";
+    /// `Expr.numObjs e` (IO).
+    fn expr_num_objs(e: &Expr) -> Result<lean_obj::Nat, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numObjs";
+    /// `ShareCommon.shareCommon' e`.
+    fn share_common_quick(e: Expr) -> Expr = "lean_sharecommon_quick";
+    /// `ofFormatWithInfosM`'s lazy body, the format action captured.
+    pap fn of_format_with_infos_m_lam_0(fmt: Obj) -> lean_obj::closure::Closure = "l_Lean_MessageData_ofFormatWithInfosM___lam__0___boxed" / 3;
+    /// `ofFormatWithInfosM`'s `hasSyntheticSorry`.
+    pap fn of_format_with_infos_m_lam_1() -> lean_obj::closure::Closure = "l_Lean_MessageData_ofFormatWithInfosM___lam__1___boxed" / 1;
+    /// `ofFormatWithInfosM`'s missing-context rendering.
+    pap fn of_format_with_infos_m_lam_2() -> lean_obj::closure::Closure = "l_Lean_MessageData_ofFormatWithInfosM___lam__2___boxed" / 2;
+    /// `MessageData.signature`'s lazy body, the constant captured.
+    pap fn signature_lam_0(c: Name) -> lean_obj::closure::Closure = "l_Lean_MessageData_signature___lam__0___boxed" / 3;
+    /// `withOptionAtCurrPos k v d` as a `Delab`.
+    pap fn with_option_at_curr_pos_pap(u: Obj, k: Name, v: lean_types::lean::data::kv_map::DataValue, d: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_Delaborator_withOptionAtCurrPos___boxed" / 11;
+    /// `delabConst` as a `Delab`.
+    pap fn delab_const_pap() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_delabConst___boxed" / 7;
+    /// `ppExprWithInfos e optsPerPos delab` as a `MetaM FormatWithInfos`.
+    pap fn pp_expr_with_infos_pap(e: Expr, opts_per_pos: Obj, delab: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_PrettyPrinter_ppExprWithInfos___boxed" / 8;
+    /// `Lean.Parser.Module.module.parenthesizer`.
+    pap fn module_parenthesizer() -> lean_obj::closure::Closure = "l_Lean_Parser_Module_module_parenthesizer___boxed" / 5;
+    /// `Lean.Parser.Module.module.formatter`.
+    pap fn module_formatter() -> lean_obj::closure::Closure = "l_Lean_Parser_Module_module_formatter___boxed" / 5;
+}
+
+/// `maybePrependExprSizes e f` (private): under `pp.exprSizes`, `f` prefixed with the expression's
+/// size without sharing, its object count, and its object count after sharing common subterms.
+pub fn maybe_prepend_expr_sizes_native(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    f: Format,
+) -> Result<Format, Exception> {
+    use lean_types::init::data::format::basic::FormatApi;
+    let opts = checked_options_meta(m);
+    if !lean_calls::lean::data::options::options_get_bool(&opts, &cat(&["pp", "exprSizes"]), false)
+    {
+        return Ok(f);
+    }
+    let io_err = |m: &lean_types::monad::MetaM<'_>,
+                  err: lean_types::init::system::io_error::Error| {
+        use lean_types::lean::core_m::ContextApi as _;
+        let msg = lean_calls::lean::message::string_to_message_data(
+            lean_calls::init::system::io_error::to_string(err),
+        );
+        Exception::error(m.inner().ctx().r#ref().clone(), msg)
+    };
+    let n1 = expr_num_objs(&e).map_err(|err| io_err(m, err))?;
+    let n2 = expr_num_objs(&share_common_quick(e.clone())).map_err(|err| io_err(m, err))?;
+    let size = lean_calls::lean::expr::size_without_sharing(&e);
+    let t = |s: &str| Format::text(lean_obj::LString::new(s));
+    let n = |k: &lean_obj::Nat| Format::text(lean_calls::init::data::repr::repr_fast(k.clone()));
+    let out = Format::append(t("[size "), n(&size));
+    let out = Format::append(out, t("/"));
+    let out = Format::append(out, n(&n1));
+    let out = Format::append(out, t("/"));
+    let out = Format::append(out, n(&n2));
+    let out = Format::append(out, t("] "));
+    Ok(Format::append(out, f))
+}
+
+/// `ppModule stx`: the module parenthesized, then formatted.
+pub fn pp_module(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
+    let p = lean_obj::Value::into_obj(module_parenthesizer());
+    let stx = crate::parenthesizer::parenthesize(m, &p, stx.raw().clone())?;
+    let f = lean_obj::Value::into_obj(module_formatter());
+    crate::formatter::format(m, &f, stx)
+}
+
+/// `MessageData.ofFormatWithInfosM fmt`: a lazy message running `fmt` when rendered.
+pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
+    use lean_obj::Value as _;
+    lean_calls::lean::message::lazy(
+        of_format_with_infos_m_lam_0(fmt).into_obj(),
+        of_format_with_infos_m_lam_1().into_obj(),
+        of_format_with_infos_m_lam_2().into_obj(),
+    )
+}
+
+/// `MessageData.ofConst e`: a constant printed with `delabConst` (function names tagged), or a
+/// panic for any other expression.
+pub fn of_const(e: Expr) -> MessageData {
+    use lean_obj::Value as _;
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    if !lean_calls::lean::expr::is_const(&e) {
+        use lean_types::init::data::format::basic::FormatApi;
+        let header = MessageData::compose(
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                "[Error pretty printing: expression not a constant]",
+            )),
+            lean_calls::lean::message::of_format(Format::line()),
+        );
+        let default = MessageData::compose(header, lean_calls::lean::message::of_expr(e));
+        let msg = mk_panic_message_with_decl(
+            lean_obj::LString::new("Lean.PrettyPrinter"),
+            lean_obj::LString::new("Lean.MessageData.ofConst"),
+            lean_obj::Nat::small(156),
+            lean_obj::Nat::small(4),
+            lean_obj::LString::new("not a constant"),
+        );
+        let inst =
+            lean_types::init::prelude::Inhabited::<MessageData>::from_obj(default.into_obj());
+        return lean_calls::init::prelude::panic_core(&inst, msg);
+    }
+    let delab = with_option_at_curr_pos_pap(
+        Obj::boxed(0),
+        cat(&["pp", "tagAppFns"]),
+        DataValue::of_bool(true),
+        delab_const_pap().into_obj(),
+    );
+    // `optsPerPos := {}`.
+    let action = pp_expr_with_infos_pap(e, Obj::boxed(1), delab.into_obj());
+    of_format_with_infos_m(action.into_obj())
+}
+
+/// `MessageData.signature c`: a lazy message rendering `ppSignature c`.
+pub fn signature(c: Name) -> MessageData {
+    use lean_obj::Value as _;
+    lean_calls::lean::message::lazy(
+        signature_lam_0(c).into_obj(),
+        of_format_with_infos_m_lam_1().into_obj(),
+        of_format_with_infos_m_lam_2().into_obj(),
+    )
+}
+
+/// Port entries of the rest of `Lean.PrettyPrinter`.
+pub mod entries5 {
+    use super::*;
+
+    /// `maybePrependExprSizes` (private).
+    pub fn maybe_prepend_expr_sizes(
+        m: &mut lean_types::monad::MetaM<'_>,
+        e: Expr,
+        f: Format,
+    ) -> Result<Format, Exception> {
+        super::maybe_prepend_expr_sizes_native(m, e, f)
+    }
+    /// `PrettyPrinter.ppModule`.
+    pub fn pp_module(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
+        super::pp_module(m, stx)
+    }
+    /// `MessageData.ofFormatWithInfosM`.
+    pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
+        super::of_format_with_infos_m(fmt)
+    }
+    /// `MessageData.ofConst`.
+    pub fn of_const(e: Expr) -> MessageData {
+        super::of_const(e)
+    }
+    /// `MessageData.signature`.
+    pub fn signature(c: Name) -> MessageData {
+        super::signature(c)
     }
 }
