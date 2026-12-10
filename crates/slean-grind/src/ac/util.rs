@@ -146,7 +146,7 @@ pub fn modify_struct_with(m: &mut ACM<'_>, f: impl FnOnce(Struct) -> Struct) {
         let mut structs: Vec<Struct> = s.structs().iter().cloned().collect();
         let s = s.with_structs(LArray::new());
         if i < structs.len() {
-            let cur = std::mem::replace(&mut structs[i], inst_inhabited_struct_default());
+            let cur = std::mem::replace(&mut structs[i], struct_template());
             structs[i] = f(cur);
         }
         s.with_structs(LArray::from_vec(structs))
@@ -428,7 +428,7 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         None => (LOption::none(), LOption::none()),
     };
     let id = Nat::small(get_prime(g)?.structs().len());
-    let st = inst_inhabited_struct_default()
+    let st = struct_template()
         .with_id(id.clone())
         .with_type(alpha)
         .with_u(u)
@@ -560,7 +560,7 @@ pub fn not_assoc_set() -> NameHashSet {
     NOT_ASSOC_SET.get().clone()
 }
 
-static STRUCT_DEFAULT: lean_obj::LeanLazy<
+static STRUCT_TEMPLATE: lean_obj::LeanLazy<
     lean_types::lean::meta::tactic::grind::ac::types::Struct,
 > = lean_obj::LeanLazy::new(|| {
     use lean_containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
@@ -605,7 +605,8 @@ static STRUCT_DEFAULT: lean_obj::LeanLazy<
         )
 });
 
-/// `instInhabitedStruct.default` (`AC/Types.lean`), built once.
-pub fn inst_inhabited_struct_default() -> lean_types::lean::meta::tactic::grind::ac::types::Struct {
-    STRUCT_DEFAULT.get().clone()
+/// A `Struct` with its defaulted fields at their defaults, for `{ id, type, … }` (the caller sets
+/// the fields without defaults), built once.
+pub fn struct_template() -> lean_types::lean::meta::tactic::grind::ac::types::Struct {
+    STRUCT_TEMPLATE.get().clone()
 }

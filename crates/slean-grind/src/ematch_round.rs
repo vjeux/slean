@@ -46,7 +46,10 @@ fn profiler_on(g: &mut GoalM<'_>) -> bool {
 fn default_ctx() -> Context {
     Context::mk(
         true,
-        crate::emt_misc::inst_inhabited_ematch_theorem_default(),
+        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_E_MATCH_THEOREM
+            .get()
+            .default()
+            .clone(),
         lean_calls::lean::expr::INST_INHABITED_EXPR
             .get()
             .default()

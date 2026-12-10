@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e13b81d27dcae8c9
+//! ports.txt fingerprint: 1f70b1843b22f0ed
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8987,18 +8987,12 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_seq_pending;
     global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a = crate::ac::seq::a;
-    global l_Lean_Grind_AC_instInhabitedStartsWithResult_default = crate::inhabited::ac_starts_with_result;
-    global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult = crate::inhabited::ac_starts_with_result;
 }
 
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_types_pending;
-    global l_Lean_Meta_Grind_AC_instInhabitedStruct_default = crate::ac::util::inst_inhabited_struct_default;
-    global l_Lean_Meta_Grind_AC_instInhabitedStruct = crate::ac::util::inst_inhabited_struct_default;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof = crate::inhabited::ac_eq_cnstr_proof;
     global l_Lean_Meta_Grind_AC_instInhabitedEqCnstr = crate::inhabited::ac_eq_cnstr;
-    global l_Lean_Meta_Grind_AC_instInhabitedState_default = crate::inhabited::ac_state;
-    global l_Lean_Meta_Grind_AC_instInhabitedState = crate::inhabited::ac_state;
 }
 
 lean_obj::export! {
@@ -9061,8 +9055,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars(x0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars___boxed;
     }
-    global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls_default = crate::inhabited::cutsat_epoch_decls;
-    global l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls = crate::inhabited::cutsat_epoch_decls;
 }
 
 lean_obj::export! {
@@ -9075,12 +9067,6 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_Cutsat_reorderDiseqSplits(x0: &lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Nat>) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_Arith_Cutsat_reorderDiseqSplits___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_arith_cutsat_search_pending;
-    global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default = crate::inhabited::cutsat_find_int_val_result;
-    global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult = crate::inhabited::cutsat_find_int_val_result;
 }
 
 lean_obj::export! {
@@ -9147,22 +9133,6 @@ lean_obj::export! {
     pending lean_meta_tactic_grind_ematch_pending;
     global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_unassigned = crate::e_match::unassigned;
     global l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_delayedEqProof = crate::e_match::delayed_eq_proof;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedChoice_default = crate::inhabited::ematch_choice;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedChoice = crate::inhabited::ematch_choice;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedCnstr_default = crate::inhabited::ematch_cnstr;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedCnstr = crate::inhabited::ematch_cnstr;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedContext_default = crate::inhabited::ematch_context;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedContext = crate::inhabited::ematch_context;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedSearchState_default = crate::inhabited::ematch_search_state;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedSearchState = crate::inhabited::ematch_search_state;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_ematchdiagnostics_pending;
-    global l_Lean_Meta_Grind_instInhabitedInstGraph_default = crate::inhabited::inst_graph;
-    global l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedInstGraph = crate::inhabited::inst_graph;
-    global l_Lean_Meta_Grind_instInhabitedNodeInfo_default = crate::inhabited::node_info;
-    global l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedNodeInfo = crate::inhabited::node_info;
 }
 
 lean_obj::export! {
@@ -9179,54 +9149,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_grind_extension_pending;
-    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind_default = crate::emt_misc::inst_inhabited_ematch_theorem_kind_default;
-    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind = crate::emt_misc::inst_inhabited_ematch_theorem_kind_default;
-    global l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default = crate::emt_misc::inst_inhabited_ematch_theorem_default;
-    global l_Lean_Meta_Grind_instInhabitedEMatchTheorem = crate::emt_misc::inst_inhabited_ematch_theorem_default;
-    global l_Lean_Meta_Grind_instInhabitedCnstrRHS_default = crate::inhabited::cnstr_rhs;
-    global l_Lean_Meta_Grind_instInhabitedCnstrRHS = crate::inhabited::cnstr_rhs;
-    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint_default = crate::inhabited::ematch_theorem_constraint;
-    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint = crate::inhabited::ematch_theorem_constraint;
-    global l_Lean_Meta_Grind_instInhabitedInjectiveTheorem_default = crate::inhabited::injective_theorem;
-    global l_Lean_Meta_Grind_instInhabitedInjectiveTheorem = crate::inhabited::injective_theorem;
-    global l_Lean_Meta_Grind_instInhabitedEntry_default = crate::inhabited::entry;
-    global l_Lean_Meta_Grind_instInhabitedEntry = crate::inhabited::entry;
-    global l_Lean_Meta_Grind_instInhabitedCasesTypes_default = crate::inhabited::cases_types;
-    global l_Lean_Meta_Grind_instInhabitedCasesTypes = crate::inhabited::cases_types;
-    global l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default = crate::inhabited::symbol_priorities;
-    global l_Lean_Meta_Grind_instInhabitedSymbolPriorities = crate::inhabited::symbol_priorities;
-}
-
-lean_obj::export! {
     pending lean_meta_tactic_grind_filter_pending;
     port "_private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.Filter.eval.go" = crate::filter::entry_filter_eval_go {
         fn l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::GoalM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go___boxed;
         red_arg l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go___redArg(x0, x1, x2 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_order_types_pending;
-    global l_Lean_Meta_Grind_Order_instInhabitedStruct_default = crate::order::order_m::inst_inhabited_struct_default;
-    global l_Lean_Meta_Grind_Order_instInhabitedStruct = crate::order::order_m::inst_inhabited_struct_default;
-    global l_Lean_Meta_Grind_Order_instInhabitedWeight_default = crate::inhabited::order_weight;
-    global l_Lean_Meta_Grind_Order_instInhabitedWeight = crate::inhabited::order_weight;
-    global l_Lean_Meta_Grind_Order_instInhabitedProofInfo_default = crate::inhabited::order_proof_info;
-    global l_Lean_Meta_Grind_Order_instInhabitedProofInfo = crate::inhabited::order_proof_info;
-    global l_Lean_Meta_Grind_Order_instInhabitedTermMapEntry_default = crate::inhabited::order_term_map_entry;
-    global l_Lean_Meta_Grind_Order_instInhabitedTermMapEntry = crate::inhabited::order_term_map_entry;
-    global l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default = crate::inhabited::order_to_propagate;
-    global l_Lean_Meta_Grind_Order_instInhabitedToPropagate = crate::inhabited::order_to_propagate;
-    global l_Lean_Meta_Grind_Order_instInhabitedState_default = crate::inhabited::order_state;
-    global l_Lean_Meta_Grind_Order_instInhabitedState = crate::inhabited::order_state;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_theorems_pending;
-    global l_Lean_Meta_Grind_instInhabitedOrigin_default = crate::emt_misc::inst_inhabited_origin_default;
-    global l_Lean_Meta_Grind_instInhabitedOrigin = crate::emt_misc::inst_inhabited_origin_default;
 }
 
 lean_obj::export! {
@@ -9246,44 +9174,6 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_congrPlaceholderProof = crate::types_misc::congr_placeholder_proof;
     global l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof = crate::types_misc::eq_congr_symm_placeholder_proof;
-    global l_Lean_Meta_Grind_instInhabitedSplitSource_default = crate::inhabited::split_source;
-    global l_Lean_Meta_Grind_instInhabitedSplitSource = crate::inhabited::split_source;
-    global l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default = crate::inhabited::ematch_diag_source;
-    global l_Lean_Meta_Grind_instInhabitedEMatchDiagSource = crate::inhabited::ematch_diag_source;
-    global l_Lean_Meta_Grind_instInhabitedSplitInfo_default = crate::inhabited::split_info;
-    global l_Lean_Meta_Grind_instInhabitedSplitInfo = crate::inhabited::split_info;
-    global l_Lean_Meta_Grind_instInhabitedSolverTerms_default = crate::inhabited::solver_terms;
-    global l_Lean_Meta_Grind_instInhabitedSolverTerms = crate::inhabited::solver_terms;
-    global l_Lean_Meta_Grind_instInhabitedCounters_default = crate::inhabited::counters;
-    global l_Lean_Meta_Grind_instInhabitedCounters = crate::inhabited::counters;
-    global l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default = crate::inhabited::ematch_diag_node;
-    global l_Lean_Meta_Grind_instInhabitedEMatchDiagNode = crate::inhabited::ematch_diag_node;
-    global l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default = crate::inhabited::ematch_diag_info;
-    global l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo = crate::inhabited::ematch_diag_info;
-    global l_Lean_Meta_Grind_instInhabitedNewRawFact_default = crate::inhabited::new_raw_fact;
-    global l_Lean_Meta_Grind_instInhabitedNewRawFact = crate::inhabited::new_raw_fact;
-    global l_Lean_Meta_Grind_instInhabitedCaseTrace_default = crate::inhabited::case_trace;
-    global l_Lean_Meta_Grind_instInhabitedCaseTrace = crate::inhabited::case_trace;
-    global l_Lean_Meta_Grind_instInhabitedTheoremGuard_default = crate::inhabited::theorem_guard;
-    global l_Lean_Meta_Grind_instInhabitedTheoremGuard = crate::inhabited::theorem_guard;
-    global l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default = crate::inhabited::delayed_theorem_instance;
-    global l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance = crate::inhabited::delayed_theorem_instance;
-    global l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default = crate::inhabited::injective_info;
-    global l_Lean_Meta_Grind_instInhabitedInjectiveInfo = crate::inhabited::injective_info;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedState_default = crate::inhabited::ematch_state;
-    global l_Lean_Meta_Grind_EMatch_instInhabitedState = crate::inhabited::ematch_state;
-    global l_Lean_Meta_Grind_Split_instInhabitedState_default = crate::inhabited::split_state;
-    global l_Lean_Meta_Grind_Split_instInhabitedState = crate::inhabited::split_state;
-    global l_Lean_Meta_Grind_Clean_instInhabitedState_default = crate::inhabited::clean_state;
-    global l_Lean_Meta_Grind_Clean_instInhabitedState = crate::inhabited::clean_state;
-    global l_Lean_Meta_Grind_UnitLike_instInhabitedState_default = crate::inhabited::unit_like_state;
-    global l_Lean_Meta_Grind_UnitLike_instInhabitedState = crate::inhabited::unit_like_state;
-    global l_Lean_Meta_Grind_Injective_instInhabitedState_default = crate::inhabited::injective_state;
-    global l_Lean_Meta_Grind_Injective_instInhabitedState = crate::inhabited::injective_state;
-    global l_Lean_Meta_Grind_instInhabitedParentSet_default = crate::inhabited::parent_set;
-    global l_Lean_Meta_Grind_instInhabitedParentSet = crate::inhabited::parent_set;
-    global l_Lean_Meta_Grind_instInhabitedENode_default = crate::inhabited::enode;
-    global l_Lean_Meta_Grind_instInhabitedENode = crate::inhabited::enode;
     global l_Lean_Meta_Grind_instInhabitedENodeMap = crate::inhabited::enode_map;
     global l_Lean_Meta_Grind_instInhabitedENodeMap___private__1 = crate::inhabited::enode_map;
 }

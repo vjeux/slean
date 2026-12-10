@@ -106,10 +106,10 @@ pub fn get_order(m: &mut OrderM<'_>) -> Res<Order> {
 
 /// `{ id := structId }`: an empty structure.
 fn empty_struct(id: Nat) -> Struct {
-    inst_inhabited_struct_default().with_id(id)
+    struct_template().with_id(id)
 }
 
-static STRUCT_DEFAULT: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
+static STRUCT_TEMPLATE: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
     use lean_types::lean::meta::tactic::grind::order::types::StructApi;
     let parray = || {
         lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty()
@@ -122,7 +122,7 @@ static STRUCT_DEFAULT: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
         >::empty()
         .into_obj()
     };
-    // `deriving Inhabited` on a structure: `{}` with `id := default` (`Order/Types.lean`).
+    // Every field but `id` has a default (`Order/Types.lean`).
     Struct::mk(
         Nat::small(0),
         parray(),
@@ -136,9 +136,9 @@ static STRUCT_DEFAULT: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
     )
 });
 
-/// `instInhabitedStruct.default` (`Order/Types.lean`), built once.
-pub fn inst_inhabited_struct_default() -> Struct {
-    STRUCT_DEFAULT.get().clone()
+/// `{ id := 0 }`, the base of `{ id := structId }`, built once.
+fn struct_template() -> Struct {
+    STRUCT_TEMPLATE.get().clone()
 }
 
 /// `getStruct`: the current structure (`structs.getD structId { id := structId }`).
