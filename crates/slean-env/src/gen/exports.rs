@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d663ad265c0109bc
+//! ports.txt fingerprint: 99cddc5cc1f9bb17
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2341,8 +2341,6 @@ lean_obj::export! {
         l_Lean_registerStructure(O, O) -> O; // Lean.registerStructure def (Object, Object) : Object
         l_Lean_setStructureParents(O, O, O, O, O, O) -> O; // Lean.setStructureParents def (Erased, Object, Object, Object, TObject, Object) : TObject
         l_Lean_setStructureParents___redArg(O, O, O, O, O) -> O; // Lean.setStructureParents._redArg def (Object, Object, Object, TObject, Object) : TObject
-        l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f(O, O) -> O; // _private.Lean.Structure.0.Lean.getStructureResolutionOrder? def (Object, @& TObject) : TObject
-        l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f___boxed(O, O) -> O; // _private.Lean.Structure.0.Lean.getStructureResolutionOrder? (boxed)
     ];
     aliases [l_Lean_instInhabitedStructureDescr, l_Lean_instInhabitedStructureDescr_default, l_Lean_instInhabitedStructureFieldInfo, l_Lean_instInhabitedStructureFieldInfo_default, l_Lean_instInhabitedStructureInfo, l_Lean_instInhabitedStructureInfo_default, l_Lean_instInhabitedStructureParentInfo, l_Lean_instInhabitedStructureParentInfo_default, l_Lean_instInhabitedStructureResolutionOrderConflict, l_Lean_instInhabitedStructureResolutionOrderConflict_default, l_Lean_instInhabitedStructureResolutionOrderResult, l_Lean_instInhabitedStructureResolutionOrderResult_default, l_Lean_instReprStructureFieldInfo];
     globals [l_Lean_instInhabitedStructureResolutionState, l_Lean_instInhabitedStructureResolutionState_default, l_Lean_instInhabitedStructureState_default, l_Lean_structureResolutionExt, l___private_Lean_Structure_0__Lean_instInhabitedStructureState, l___private_Lean_Structure_0__Lean_structureExt];
@@ -2431,6 +2429,10 @@ lean_obj::export! {
     }
     port "Lean.getProjFnInfoForField?" = crate::structure::get_proj_fn_info_for_field_q {
         fn l_Lean_getProjFnInfoForField_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::proj_fns::ProjectionFunctionInfo>>;
+    }
+    port "_private.Lean.Structure.0.Lean.getStructureResolutionOrder?" = crate::structure::get_structure_resolution_order_q {
+        fn l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>>;
+        boxed l___private_Lean_Structure_0__Lean_getStructureResolutionOrder_x3f___boxed;
     }
 }
 
