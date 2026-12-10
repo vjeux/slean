@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5eb94d279b03bfea
+//! ports.txt fingerprint: 69f378262090702f
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5972,6 +5972,30 @@ lean_obj::export! {
     port "Lean.Meta.instMonadBacktrackSavedStateMetaM._lam_0" = crate::inst_globals::lams::restore_state {
         fn l_Lean_Meta_instMonadBacktrackSavedStateMetaM___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_instMonadBacktrackSavedStateMetaM___lam__0___boxed;
+    }
+    port "Lean.Meta.isListLevelDefEqAux" = crate::expr_def_eq::exports::is_list_level_def_eq_aux {
+        fn l_Lean_Meta_isListLevelDefEqAux(x0: lean_types::List<lean_types::lean::level::Level>, x1: lean_types::List<lean_types::lean::level::Level>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isListLevelDefEqAux___boxed;
+    }
+    port "Lean.Meta.getPPContext" = crate::basic_misc::exports::get_pp_context {
+        fn l_Lean_Meta_getPPContext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::data::pp_context::PPContext via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getPPContext___boxed;
+    }
+    port "Lean.Meta.ppExprWithInfos" = crate::basic_misc::exports::pp_expr_with_infos {
+        fn l_Lean_Meta_ppExprWithInfos(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::util::pp_ext::FormatWithInfos via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_ppExprWithInfos___boxed;
+    }
+    port "Lean.Meta.ppExpr" = crate::basic_misc::exports::pp_expr {
+        fn l_Lean_Meta_ppExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_ppExpr___boxed;
+    }
+    port "Lean.Meta.setInlineAttribute" = crate::basic_misc::exports::set_inline_attribute {
+        fn l_Lean_Meta_setInlineAttribute(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::compiler::inline_attrs::InlineAttributeKind, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_setInlineAttribute___boxed;
+    }
+    port "Lean.Meta.etaExpand" = crate::basic_misc::exports::eta_expand {
+        fn l_Lean_Meta_etaExpand(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_etaExpand___boxed;
     }
 }
 

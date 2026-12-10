@@ -3386,6 +3386,14 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    pub fn is_list_level_def_eq_aux(
+        m: &mut MetaM<'_>,
+        us: List<Level>,
+        vs: List<Level>,
+    ) -> MetaResult<bool> {
+        super::is_list_level_def_eq_aux(m, &us, &vs)
+    }
+
     // The helpers' own entries (the module's sweep).
 
     use lean_types::lean::data::l_bool::LBool as LeanLBool;

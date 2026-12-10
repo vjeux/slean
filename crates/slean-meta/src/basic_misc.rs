@@ -325,8 +325,106 @@ pub fn replace_fvars_m(
     Ok(lean_calls::lean::expr::instantiate_rev(&a, vs))
 }
 
+/// `getPPContext`: the environment, the metavariable and local contexts, Core's unrestricted
+/// options, the current namespace and the open declarations.
+pub fn get_pp_context(m: &mut MetaM<'_>) -> lean_types::lean::data::pp_context::PPContext {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::data::pp_context::{PPContext, PPContextApi as _};
+    let cold = m.inner().ctx().to_cold().clone();
+    PPContext::mk(
+        m.env(),
+        m.mctx().clone(),
+        m.lctx().clone(),
+        cold.options().clone(),
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+    )
+}
+
+/// `ppExprWithInfos e` in `MetaM`: `Lean.ppExprWithInfos` under `getPPContext`.
+pub fn pp_expr_with_infos(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> lean_types::lean::util::pp_ext::FormatWithInfos {
+    let ctx = get_pp_context(m);
+    lean_calls::lean::util::pp_ext::pp_expr_with_infos(ctx, e)
+}
+
+/// `ppExpr e` in `MetaM`: the format of `ppExprWithInfos e`.
+pub fn pp_expr(m: &mut MetaM<'_>, e: Expr) -> lean_types::init::data::format::basic::Format {
+    use lean_types::lean::util::pp_ext::FormatWithInfosApi as _;
+    pp_expr_with_infos(m, e).fmt_().clone()
+}
+
+/// `setInlineAttribute declName kind`: `Compiler.setInlineAttribute`'s environment, or its error.
+pub fn set_inline_attribute(m: &mut MetaM<'_>, decl_name: Name, kind: u8) -> MetaResult<()> {
+    use lean_types::init::prelude::ExceptView;
+    let env = m.env();
+    let r = lean_calls::lean::compiler::inline_attrs::set_inline_attribute(env, decl_name, kind);
+    match r.view() {
+        ExceptView::Ok { a0 } => {
+            let env = a0.clone();
+            crate::imports::meta_modify_env(m, move |_| env);
+            Ok(())
+        }
+        ExceptView::Error { a0 } => {
+            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            crate::imports::throw_error_meta(m, msg)
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `etaExpand e`: `fun xs => e xs` over the telescope of `e`'s type, at default transparency.
+pub fn eta_expand(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    m.with_transparency(crate::basic::TransparencyMode::Default, |m| {
+        let ty = m.infer_type(e.clone())?;
+        m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
+            let body = xs.iter().fold(e.clone(), |f, x| Expr::app(f, x.clone()));
+            crate::binding::mk_lambda_fvars(
+                m,
+                &LArray::from_vec(xs.to_vec()),
+                body,
+                false,
+                true,
+                false,
+                true,
+                lean_types::lean::expr::BinderInfo::Implicit,
+            )
+        })
+    })
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn get_pp_context(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::data::pp_context::PPContext> {
+        Ok(super::get_pp_context(m))
+    }
+    pub fn pp_expr_with_infos(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::util::pp_ext::FormatWithInfos> {
+        Ok(super::pp_expr_with_infos(m, e))
+    }
+    pub fn pp_expr(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::init::data::format::basic::Format> {
+        Ok(super::pp_expr(m, e))
+    }
+    pub fn set_inline_attribute(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        kind: lean_types::lean::compiler::inline_attrs::InlineAttributeKind,
+    ) -> MetaResult<()> {
+        super::set_inline_attribute(m, decl_name, kind as u8)
+    }
+    pub fn eta_expand(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::eta_expand(m, e)
+    }
 
     pub fn fvar_id_throw_unknown(
         c: &mut slean_core::rt::core_m::CoreM<'_>,
