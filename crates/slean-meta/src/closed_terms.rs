@@ -138,3 +138,15 @@ pub fn lazy_discr_tree_tmp_mvar_id() -> MVarId {
 pub fn lazy_discr_tree_tmp_star() -> Expr {
     Expr::mvar(discr_tree_tmp_mvar_id())
 }
+
+/// `eqnAffectingOptions`: `#[backward.eqns.nonrecursive, backward.eqns.deepRecursiveSplit,
+/// backward.defeqAttrib.useBackward]`, the option objects themselves.
+pub fn eqn_affecting_options()
+-> lean_obj::LArray<lean_types::lean::data::options::Option<lean_types::Boxed<bool>>> {
+    use lean_calls::lean as lc;
+    lean_obj::LArray::from_vec(vec![
+        lc::meta::eqns::NONRECURSIVE.get().clone(),
+        lc::meta::eqns::DEEP_RECURSIVE_SPLIT.get().clone(),
+        lc::def_eq_attrib::USE_BACKWARD.get().clone(),
+    ])
+}

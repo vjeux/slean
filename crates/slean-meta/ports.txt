@@ -893,3 +893,4 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): Lean.Meta.instMonadEnvMetaM._lam_0 = inst_globals::lams::get_env (via Lean.Meta.MetaM)
 # pending (batch off until the landing gate): Lean.Meta.instMonadEnvMetaM._lam_1 = inst_globals::lams::modify_env (via Lean.Meta.MetaM)
 # pending (batch off until the landing gate): Lean.Meta.instMonadBacktrackSavedStateMetaM._lam_0 = inst_globals::lams::restore_state (via Lean.Meta.MetaM)
+# pending (batch off until the landing gate): Lean.Meta.eqnAffectingOptions = closed_terms::eqn_affecting_options
