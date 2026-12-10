@@ -283,3 +283,9 @@ pub(crate) fn with_register_job_rs(
     let (job, log) = ensure(kind, log, run);
     eresult(0, register(ctx, caption, job, optional), log)
 }
+
+/// `ensureJob x` with `x` a Rust body (the log to an `EResult`).
+pub(crate) fn ensure_job_rs(kind: Obj, log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
+    let (job, log) = ensure(kind, log, run);
+    eresult(0, job, log)
+}
