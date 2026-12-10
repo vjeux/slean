@@ -6,6 +6,7 @@ pub mod linear_m;
 pub mod mbtc;
 pub mod model;
 pub mod of_nat_module;
+pub mod pp;
 pub mod proof;
 pub mod propagate_eq;
 pub mod reify;

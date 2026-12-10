@@ -696,18 +696,16 @@ pub fn goal_diag_to_message_data(
     if let Some(msg) = cutsat_pp_q(m, goal)?.get() {
         out.push(msg.clone());
     }
-    if let Some(msg) =
-        lean_calls::lean::meta::tactic::grind::arith::linear::pp::pp_q(m, goal)?.get()
-    {
-        out.push(msg.clone());
+    if let Some(msg) = crate::arith::linear::pp::pp_q(m, goal)? {
+        out.push(msg);
     }
     if let Some(msg) =
         lean_calls::lean::meta::tactic::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get()
     {
         out.push(msg.clone());
     }
-    if let Some(msg) = lean_calls::lean::meta::tactic::grind::ac::pp::pp_q(m, goal)?.get() {
-        out.push(msg.clone());
+    if let Some(msg) = crate::ac::pp::pp_q(m, goal)? {
+        out.push(msg);
     }
     pp_thresholds(m, goal, config, &mut out)?;
     Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))

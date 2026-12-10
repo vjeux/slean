@@ -45,3 +45,6 @@ Lean.Meta.Grind.AC.checkDiseqs = ac::inv::entry_check_diseqs
 Lean.Meta.Grind.AC.checkStructInvs = ac::inv::entry_check_struct_invs
 Lean.Meta.Grind.AC.checkInvariants = ac::inv::entry_check_invariants
 Lean.Meta.Grind.Action.checkSeqAt = action::entry_check_seq_at
+Lean.Meta.Grind.Arith.Linear.ppStruct? = arith::linear::pp::entry_pp_struct_q
+Lean.Meta.Grind.Arith.Linear.pp? = arith::linear::pp::entry_pp_q
+Lean.Meta.Grind.AC.pp? = ac::pp::entry_pp_q

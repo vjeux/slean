@@ -74,7 +74,7 @@ fn trace_goal_m(
 // ---------------------------------------------------------------------------------------------
 // AC/DenoteExpr.lean
 
-fn struct_var(s: &Struct, x: &Nat) -> Res<Expr> {
+pub(crate) fn struct_var(s: &Struct, x: &Nat) -> Res<Expr> {
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
     let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
     match vars.get(i) {
