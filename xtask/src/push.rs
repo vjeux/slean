@@ -550,26 +550,8 @@ pub fn push_until_landed(
         }
     }
     let _release = Release(dir.to_path_buf());
-    // The reservation this push takes for a rebuilding retry (dropped when it returns).
-    struct Reserved(
-        std::path::PathBuf,
-        String,
-        Vec<String>,
-        std::cell::RefCell<Option<String>>,
-    );
-    impl Drop for Reserved {
-        fn drop(&mut self) {
-            if let Some(sha) = self.3.borrow_mut().take() {
-                unreserve(&self.0, &self.1, &self.2, &sha);
-            }
-        }
-    }
-    let reserved = Reserved(
-        dir.to_path_buf(),
-        remote.to_string(),
-        auth.to_vec(),
-        std::cell::RefCell::new(None),
-    );
+    // The reservation this push takes for a slow retry (dropped when it returns).
+    let reserved: std::cell::RefCell<Option<Reservation>> = std::cell::RefCell::new(None);
     let mut waited = take()?;
     let mut held_since = std::time::Instant::now();
     let mut held = true;
@@ -656,14 +638,33 @@ pub fn push_until_landed(
                 // sources on both sides, a global file) reserves the lock, so the pushes arriving
                 // meanwhile wait behind it instead of landing first and forcing it again; a
                 // retry checking related crates (minutes) does not.
-                if reserves(&why)
-                    && reserved.3.borrow().is_none()
-                    && let Ok(Some(sha)) = reserve(dir, remote, auth, &holder, unix_now())
-                {
-                    eprintln!(
-                        "push: reserved the push lock for this retry (at most {RESERVE_SECS} s)"
-                    );
-                    *reserved.3.borrow_mut() = Some(sha);
+                if reserves(&why) && reserved.borrow().is_none() {
+                    match Reservation::take(dir, remote, auth, &holder) {
+                        Ok(Some(r)) => {
+                            eprintln!(
+                                "push: reserved the push lock for this retry (a {RESERVE_LEASE_SECS} s lease renewed while it runs, at most {RESERVE_MAX_SECS} s)"
+                            );
+                            *reserved.borrow_mut() = Some(r);
+                        }
+                        // Another push's slow retry holds the reservation: this retry would be
+                        // undone when that one lands. Wait behind it (taking the lock waits for
+                        // the reservation), then rebase and reserve (build, Dec 10: its retry ran
+                        // unreserved behind elab-do's and lost again).
+                        Ok(None) => {
+                            outside -= 1;
+                            eprintln!(
+                                "push: another push reserved the lock for its slow retry: waiting for it, then this retry"
+                            );
+                            if held {
+                                release_held_for(dir);
+                                held = false;
+                            }
+                            continue;
+                        }
+                        Err(e) => {
+                            eprintln!("push: reserving the lock failed ({e}); retrying unreserved")
+                        }
+                    }
                 }
                 run_outside(&mut held, &range, &format!("the retry builds ({why})"))?;
                 checked_on = base;
@@ -1592,6 +1593,104 @@ mod tests {
         ));
     }
 
+    /// spec 004 FR13: a slow retry that finds another push's reservation waits behind it instead
+    /// of running unreserved, then reserves the lock itself and lands; the reservation is a
+    /// renewable lease, dropped when the push returns (build, Dec 10).
+    #[test]
+    fn a_slow_retry_queues_behind_another_reservation() {
+        let base = std::env::temp_dir().join(format!("slean-push-queue-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::write(a.join("f"), "1").unwrap();
+        run(&a, &["add", "f"]);
+        run(&a, &["commit", "-q", "-m", "one"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let b = clone("b");
+        std::fs::write(b.join("h"), "3").unwrap();
+        run(&b, &["add", "h"]);
+        run(&b, &["commit", "-q", "-m", "b"]);
+        TEST_HOLDER.with(|h| *h.borrow_mut() = Some("pusher b".into()));
+        let other_until: std::cell::Cell<u64> = std::cell::Cell::new(0);
+        let retries = std::cell::Cell::new(0);
+        let reserved_in_retry: std::cell::RefCell<Vec<Option<String>>> = Default::default();
+        let land = |file: &str, msg: &str| {
+            std::fs::write(a.join(file), msg).unwrap();
+            run(&a, &["add", file]);
+            run(&a, &["commit", "-q", "-m", msg]);
+            run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        };
+        landed_for_tests(&b, 3, &|incoming| {
+            match incoming {
+                // During b's full check, a lands an unrelated change: b's first retry is fast,
+                // under the lock.
+                None => land("g", "light"),
+                Some(_) => {
+                    retries.set(retries.get() + 1);
+                    if retries.get() == 1 {
+                        // During that retry, a lands a Cargo.lock change (b's next retry is
+                        // slow) and another push reserves the lock for 8 s.
+                        land("Cargo.lock", "lock");
+                        other_until.set(unix_now() + 8);
+                        reserve(&a, "origin", &[], "pusher x", other_until.get())
+                            .unwrap()
+                            .unwrap();
+                    } else {
+                        reserved_in_retry.borrow_mut().push(
+                            read_reservation(&b, "origin", &[], unix_now())
+                                .unwrap()
+                                .map(|r| r.0),
+                        );
+                    }
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert!(
+            unix_now() >= other_until.get(),
+            "b waited for the other reservation"
+        );
+        assert_eq!(
+            reserved_in_retry.into_inner(),
+            vec![Some(format!("pusher b [{}]", machine_tag()))],
+            "b's retry ran once, under its own reservation"
+        );
+        assert!(
+            read_reservation(&b, "origin", &[], unix_now())
+                .unwrap()
+                .is_none(),
+            "dropped"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// lands after it, not before (positive control: with the reservation deleted, it lands
     /// first).
     #[test]
@@ -2012,11 +2111,15 @@ pub fn acquire(
 /// while that retry runs outside the lock (spec 004 FR13): other pushes wait for the lock behind
 /// it instead of landing first, so its retry does not have to start over (Dec 10: meta-match's
 /// push lost every race for two hours, each retry an 11-minute `abi-gen --exports --force`). An
-/// empty commit naming the holder and the reservation's end, at most [`RESERVE_SECS`] after
-/// it is taken; the holder drops it once it lands or fails.
+/// empty commit naming the holder and the reservation's end: a lease of [`RESERVE_LEASE_SECS`]
+/// its holder renews every minute while its retry runs, up to [`RESERVE_MAX_SECS`] after it was
+/// taken (build, Dec 10: a 25-minute regenerating retry outlived a fixed 20-minute reservation);
+/// the holder drops it once it lands or fails, and a dead holder's lapses within the lease.
 pub const RESERVE_REF: &str = "refs/heads/push-reserve";
-/// The longest a reservation lasts.
-pub const RESERVE_SECS: u64 = 20 * 60;
+/// A reservation's lease: renewed every minute while its holder lives.
+pub const RESERVE_LEASE_SECS: u64 = 5 * 60;
+/// The longest a reservation lasts, renewals included.
+pub const RESERVE_MAX_SECS: u64 = 45 * 60;
 
 /// Who reserves the lock, when someone does and the reservation has not ended: (holder, end in
 /// unix seconds, commit).
@@ -2048,15 +2151,16 @@ pub fn read_reservation(
     Ok((until > now).then(|| (who.to_string(), until, sha.to_string())))
 }
 
-/// Reserves the lock for `holder` until `now + RESERVE_SECS` when nobody else does (a lapsed
+/// Reserves the lock for `holder` until `until` (unix seconds) when nobody else does (a lapsed
 /// reservation is taken over): the reservation commit, or None when someone else holds one.
 pub fn reserve(
     dir: &Path,
     remote: &str,
     auth: &[String],
     holder: &str,
-    now: u64,
+    until: u64,
 ) -> Result<Option<String>, String> {
+    let now = unix_now();
     let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
     a.extend(["ls-remote", remote, RESERVE_REF]);
     let expected = git_out(dir, &a)?
@@ -2069,13 +2173,87 @@ pub fn reserve(
     {
         return Ok(None);
     }
-    let msg = format!("push-reserve: {holder} until {}", now + RESERVE_SECS);
+    let msg = format!("push-reserve: {holder} until {until}");
     let commit = git_out(dir, &["commit-tree", EMPTY_TREE, "-m", &msg])?;
     let lease = format!("--force-with-lease={RESERVE_REF}:{expected}");
     let refspec = format!("{commit}:{RESERVE_REF}");
     let mut p: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
     p.extend(["push", "-q", &lease, remote, &refspec]);
     Ok(git_out(dir, &p).ok().map(|_| commit))
+}
+
+/// A reservation this push holds: a lease renewed every minute by a thread, up to
+/// [`RESERVE_MAX_SECS`] after it was taken, and dropped when the handle is.
+pub struct Reservation {
+    dir: std::path::PathBuf,
+    remote: String,
+    auth: Vec<String>,
+    sha: std::sync::Arc<std::sync::Mutex<String>>,
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    renewer: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Reservation {
+    /// Reserves the lock for `holder`, or None when another push holds a reservation.
+    pub fn take(
+        dir: &Path,
+        remote: &str,
+        auth: &[String],
+        holder: &str,
+    ) -> Result<Option<Reservation>, String> {
+        let start = unix_now();
+        let Some(sha) = reserve(dir, remote, auth, holder, start + RESERVE_LEASE_SECS)? else {
+            return Ok(None);
+        };
+        let sha = std::sync::Arc::new(std::sync::Mutex::new(sha));
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (d, r, a, h) = (
+            dir.to_path_buf(),
+            remote.to_string(),
+            auth.to_vec(),
+            holder.to_string(),
+        );
+        let (s, st) = (sha.clone(), stop.clone());
+        let renewer = std::thread::spawn(move || {
+            loop {
+                for _ in 0..60 {
+                    if st.load(std::sync::atomic::Ordering::SeqCst) {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+                let now = unix_now();
+                let until = (now + RESERVE_LEASE_SECS).min(start + RESERVE_MAX_SECS);
+                if until <= now {
+                    return;
+                }
+                if let Ok(Some(new)) = reserve(&d, &r, &a, &h, until)
+                    && let Ok(mut cur) = s.lock()
+                {
+                    *cur = new;
+                }
+            }
+        });
+        Ok(Some(Reservation {
+            dir: dir.to_path_buf(),
+            remote: remote.to_string(),
+            auth: auth.to_vec(),
+            sha,
+            stop,
+            renewer: Some(renewer),
+        }))
+    }
+}
+
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(h) = self.renewer.take() {
+            let _ = h.join();
+        }
+        let sha = self.sha.lock().map(|s| s.clone()).unwrap_or_default();
+        unreserve(&self.dir, &self.remote, &self.auth, &sha);
+    }
 }
 
 /// Drops the reservation `ours` (a no-op when it is no longer ours).
