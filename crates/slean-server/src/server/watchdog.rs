@@ -2516,3 +2516,252 @@ pub fn find_worker_path() -> Result<lean_types::init::system::file_path::FilePat
     }
     Ok(worker_path)
 }
+
+/// `Lean.Server.Watchdog.handleWorkspaceSymbol p`: the definitions fuzzily matching the query,
+/// best first (at most 1000).
+pub fn handle_workspace_symbol(
+    p: lean_types::lean::data::lsp::language_features::WorkspaceSymbolParams,
+    ctx: &ReferenceRequestContext,
+) -> Result<
+    lean_obj::LArray<lean_types::lean::data::lsp::language_features::SymbolInformation>,
+    IoError,
+> {
+    use lean_types::lean::server::references::MatchedDefinition;
+    if p.query().as_bytes().is_empty() {
+        return Ok(lean_obj::LArray::new());
+    }
+    let query = lean_obj::Shared::new(p.query().clone());
+    let filter_map_ident = Closure::from_fn(1, move |a| {
+        let ident = Name::from_obj(crate::support::arg1(a));
+        let ident = lean_calls::lean::private_name::private_to_user_name_q(ident.clone())
+            .get()
+            .cloned()
+            .unwrap_or(ident);
+        let ident = crate::support::name_to_string(&ident);
+        match lean_calls::lean::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
+            query.get(),
+            &ident,
+            0.2,
+        )
+        .get()
+        {
+            Some(score) => LOption::some(Prod::new(ident, score.clone())).into_obj(),
+            None => LOption::<Obj>::none().into_obj(),
+        }
+    });
+    let symbols = crate::server::references::references_definitions_matching(
+        ctx.references().clone(),
+        filter_map_ident.into_obj(),
+        LOption::none(),
+    );
+    let key = |m: &MatchedDefinition<Obj>| -> (LString, f64) {
+        let pr = Prod::<LString, lean_types::Boxed<f64>>::cast_ref(m.ident());
+        let (i, s) = pr.view();
+        (i.clone(), s.get())
+    };
+    let v: Vec<MatchedDefinition<Obj>> = symbols.iter().cloned().collect();
+    let sorted = crate::support::merge_sort(
+        &v,
+        &mut |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
+            let (i1, s1) = key(a);
+            let (i2, s2) = key(b);
+            if s1 == s2 {
+                i1.as_str().chars().count() < i2.as_str().chars().count()
+            } else {
+                s1 > s2
+            }
+        },
+    );
+    let out: Vec<_> = sorted
+        .iter()
+        .take(1000)
+        .map(|m| {
+            lean_types::lean::data::lsp::language_features::SymbolInformation::mk(
+                key(m).0,
+                SymbolKind::Constant,
+                lean_obj::LArray::new(),
+                Location::mk(m.mod_uri().clone(), m.range().clone()),
+                LOption::none(),
+            )
+        })
+        .collect();
+    Ok(lean_obj::LArray::from_vec(out))
+}
+
+/// `modifyReferences f` with a Rust `f`.
+fn modify_references_with(ctx: &ServerContext, f: impl FnOnce(References) -> References) {
+    atomically(ctx.reference_data(), |r| {
+        r.modify(|rd| {
+            let refs = rd.references().clone();
+            let rd = rd.with_references(references_empty());
+            rd.with_references(f(refs))
+        })
+    });
+}
+
+/// `Lean.Server.Watchdog.handleDidChangeWatchedFiles p` (ServerM): dependents of changed .lean
+/// files told they are stale; changed .ilean files (re)loaded or forgotten.
+pub fn handle_did_change_watched_files(
+    p: &lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams,
+    ctx: &ServerContext,
+) -> Result<Obj, IoError> {
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::init::system::file_path::FilePath;
+    use lean_types::lean::data::lsp::workspace::FileChangeType;
+    let changes: Vec<(lean_types::lean::data::lsp::workspace::FileEvent, FilePath)> = p
+        .changes()
+        .iter()
+        .filter_map(|c| {
+            lean_calls::init::system::uri::file_uri_to_path_q(c.uri().clone())
+                .get()
+                .cloned()
+                .map(|path| (c.clone(), path))
+        })
+        .collect();
+    let ext_is = |path: &FilePath, e: &str| {
+        lean_calls::init::system::file_path::extension(path.clone())
+            .get()
+            .is_some_and(|x| x.as_str() == e)
+    };
+    let lean_changes: Vec<_> = changes
+        .iter()
+        .filter(|(_, path)| ext_is(path, "lean"))
+        .cloned()
+        .collect();
+    let ilean_changes: Vec<_> = changes
+        .iter()
+        .filter(|(_, path)| ext_is(path, "ilean"))
+        .cloned()
+        .collect();
+    if !lean_changes.is_empty() {
+        let import_data =
+            lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
+                ctx.import_data().clone(),
+            )
+            .expect("importData is an IO.Ref")
+            .get();
+        for (c, _) in &lean_changes {
+            let dependents = import_data
+                .imported_by()
+                .get(cmp_str, c.uri())
+                .cloned()
+                .unwrap_or_else(UriSet::empty);
+            for dependent in dependents.foldl(Vec::new(), |mut v, k| {
+                v.push(k.clone());
+                v
+            }) {
+                notify_about_stale_dependency(dependent, c.uri().clone(), ctx)?;
+            }
+        }
+    }
+    if !ilean_changes.is_empty() {
+        let olean_search_path = lean_types::List::<FilePath>::from_obj(
+            lean_obj::monad::LeanRef::<Obj>::new(
+                lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone(),
+            )
+            .expect("searchPathRef is an IO.Ref")
+            .get(),
+        );
+        for (c, path) in ilean_changes {
+            if c.r#type() == FileChangeType::Deleted {
+                modify_references_with(ctx, |refs| {
+                    crate::server::references::references_remove_ilean(refs, &path)
+                });
+                continue;
+            }
+            let in_search_path = lean_calls::lean::util::path::search_module_name_of_file_name(
+                path.clone(),
+                &olean_search_path,
+            )?
+            .get()
+            .is_some();
+            if !in_search_path {
+                continue;
+            }
+            let r: Result<(), IoError> = (|| {
+                let ilean = crate::server::references::ilean_load(&path)?;
+                if c.r#type() == FileChangeType::Changed {
+                    modify_references_io_with(ctx, |refs| {
+                        let refs = crate::server::references::references_remove_ilean(refs, &path);
+                        crate::server::references::references_add_ilean(refs, path.clone(), ilean)
+                    })
+                } else {
+                    modify_references_io_with(ctx, |refs| {
+                        crate::server::references::references_add_ilean(refs, path.clone(), ilean)
+                    })
+                }
+            })();
+            match r {
+                Ok(()) => {}
+                // The .ilean vanished.
+                Err(e)
+                    if matches!(
+                        e.view(),
+                        lean_types::init::system::io_error::ErrorView::NoFileOrDirectory { .. }
+                    ) =>
+                {
+                    modify_references_with(ctx, |refs| {
+                        crate::server::references::references_remove_ilean(refs, &path)
+                    });
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.Watchdog.startLoadingReferences referenceData` (IO): the .ileans of the search
+/// path loaded in a task (load errors ignored), the task recorded as the loading task.
+pub fn start_loading_references(
+    reference_data: lean_types::lean_std::sync::mutex::Mutex<
+        lean_types::lean::server::watchdog::ReferenceData,
+    >,
+) -> Result<Obj, IoError> {
+    let rd_mutex = lean_obj::Shared::new(reference_data.clone());
+    let act = Closure::from_fn(1, move |_| {
+        let r: Result<Obj, IoError> = (|| {
+            let olean_search_path =
+                lean_types::List::<lean_types::init::system::file_path::FilePath>::from_obj(
+                    lean_obj::monad::LeanRef::<Obj>::new(
+                        lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone(),
+                    )
+                    .expect("searchPathRef is an IO.Ref")
+                    .get(),
+                );
+            for path in lean_calls::lean::util::path::find_all_with_ext(
+                &olean_search_path,
+                LString::new("ilean"),
+            )?
+            .iter()
+            {
+                let loaded: Result<(), IoError> = (|| {
+                    let ilean = crate::server::references::ilean_load(path)?;
+                    atomically(rd_mutex.get(), |r| {
+                        let rd = r.get();
+                        let refs = rd.references().clone();
+                        let rd = rd.with_references(references_empty());
+                        let refs = crate::server::references::references_add_ilean(
+                            refs,
+                            path.clone(),
+                            ilean,
+                        )?;
+                        r.set(rd.with_references(refs));
+                        Ok(())
+                    })
+                })();
+                // A race with the build system, for example: not fatal.
+                let _ = loaded;
+            }
+            Ok(Obj::boxed(0))
+        })();
+        lean_obj::closure::est_out(r.map_err(Value::into_obj))
+    });
+    let task = crate::server::server_task::io_as_task(act.into_obj());
+    let to_unit = Closure::from_fn(1, |_| Obj::boxed(0));
+    let loading = crate::server::server_task::map_cheap(to_unit.into_obj(), task);
+    atomically(&reference_data, |r| {
+        r.modify(|rd| rd.with_loading_task(ServerTask::from_obj(loading.into_obj())))
+    });
+    Ok(Obj::boxed(0))
+}
