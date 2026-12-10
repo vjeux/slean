@@ -98,3 +98,17 @@ pub fn push(ctx: AutoBoundImplicitContext, x: Expr) -> AutoBoundImplicitContext 
     let vars = pa_push(vars, x);
     ctx.with_bound_variables(vars.into_obj())
 }
+
+/// `instEmptyCollectionAutoBoundImplicitContext`: `{}` is auto-implicits disabled and no bound
+/// variables.
+pub fn inst_empty_collection_auto_bound_implicit_context()
+-> lean_types::lean::elab::auto_bound::AutoBoundImplicitContext {
+    use lean_types::lean::elab::auto_bound::{
+        AutoBoundImplicitContext, AutoBoundImplicitContextApi as _,
+    };
+    AutoBoundImplicitContext::mk(
+        false,
+        lean_calls::lean::data::persistent_array::empty::<lean_types::lean::expr::Expr>()
+            .into_obj(),
+    )
+}

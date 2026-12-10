@@ -1412,3 +1412,4 @@ _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.Handle
 _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.checkStruct = config_eval::derive_eval_config_item::entries2::check_struct
 _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.assemble = config_eval::derive_eval_config_item::entries2::assemble
 _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.mkCmd = config_eval::derive_eval_config_item::entries2::mk_cmd
+Lean.Elab.instEmptyCollectionAutoBoundImplicitContext = auto_bound::inst_empty_collection_auto_bound_implicit_context
