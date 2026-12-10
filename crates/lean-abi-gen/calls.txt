@@ -881,3 +881,4 @@ Lean.Elab.Quotation.Util
 Lean.Meta.Sym.DSimp.Rewrite
 Lean.Meta.Sym.Simp.Variant
 Lean.Meta.Sym.DSimp.Variant
+Lean.Meta.Tactic.Grind.NormSym

@@ -19,6 +19,7 @@ pub mod let_to_have;
 pub mod lift_let;
 pub mod lint;
 pub mod main_;
+pub mod norm;
 pub mod param;
 pub mod quote;
 pub mod register_sym_d_simp;
