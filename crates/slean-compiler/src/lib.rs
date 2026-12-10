@@ -15,6 +15,7 @@ pub mod lcnf {
     pub mod compiler_m;
     pub mod constant_fold;
     pub mod cse;
+    pub mod decl_hash;
     pub mod depends_on;
     pub mod elim_dead;
     pub mod elim_dead_branches;
