@@ -7,6 +7,7 @@ pub mod basic;
 pub mod collect_hyps;
 pub mod embedded_constraint;
 pub mod enums;
+pub mod int_to_bit_vec;
 pub mod procs;
 pub mod short_circuit;
 pub mod simproc;

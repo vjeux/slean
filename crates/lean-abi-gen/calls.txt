@@ -62,6 +62,7 @@ Std.Internal.Parsec.ByteArray
 Std.Tactic.BVDecide.LRAT.Parser
 Lean.Meta.Tactic.BVDecide.Normalize.Basic
 Lean.Meta.Tactic.BVDecide.Normalize.Enums
+Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec
 Lean.Meta.Tactic.BVDecide.Normalize.Simproc
 Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis
 Lean.Meta.Tactic.BVDecide.Reflect.Basic

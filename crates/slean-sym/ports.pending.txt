@@ -3,3 +3,4 @@
 # Batch R (kernel-perf): bv_decide Normalize.AndFlatten's pass body (PreProcessM withContext via basic::with_mvar_context).
 Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass._lam_0 = bv_decide::normalize::and_flatten::entry_and_flattening_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
 Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1 = bv_decide::normalize::short_circuit::entry_short_circuit_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
+Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_1 = bv_decide::normalize::int_to_bit_vec::entry_int_to_bit_vec_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
