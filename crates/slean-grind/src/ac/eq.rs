@@ -550,7 +550,7 @@ pub fn diseq_cnstr_assert(m: &mut ACM<'_>, c: DiseqCnstr) -> Res<()> {
         trace_m(m, CLS_AC_ASSERT.get(), m!(d))?;
     }
     if seq_eq(c.c_lhs(), c.c_rhs()) {
-        lean_calls::lean::meta::tactic::grind::ac::proof::set_unsat(m, c)?;
+        crate::ac::proof::diseq_cnstr_set_unsat(m, &c)?;
         return Ok(());
     }
     save_diseq(m, c);

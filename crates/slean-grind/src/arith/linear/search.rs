@@ -688,24 +688,13 @@ fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case>
     }
 }
 
-/// `CollectDecVarsM.run (h.collectDecVars) decVars`.
-fn collect_dec_vars(h: &UnsatProof, dec_vars: &TreeSet<FVarId>) -> TreeSet<FVarId> {
-    use lean_types::ProdApi;
-    use lean_types::lean::meta::tactic::grind::arith::util::{
-        State as CState, StateApi as CStateApi,
-    };
-    let init = CState::mk(
-        Value::from_obj(lean_containers::hash_map::raw::empty(8)),
-        <TreeSet<FVarId> as TreeSetExt<FVarId>>::empty(),
-    );
-    let r =
-        lean_calls::lean::meta::tactic::grind::arith::linear::proof::unsat_proof_collect_dec_vars(
-            h.clone(),
-            dec_vars,
-            init,
-        );
-    let p = lean_types::Prod::<lean_obj::Obj, CState>::from_obj(r);
-    p.snd().found().clone()
+/// `CollectDecVarsM.run (h.collectDecVars) decVars`: the decisions `h` depends on, as an `FVarIdSet`.
+fn collect_dec_vars(h: &UnsatProof, _dec_vars: &TreeSet<FVarId>) -> TreeSet<FVarId> {
+    crate::arith::linear::proof::unsat_proof_collect_dec_vars(h)
+        .into_iter()
+        .fold(<TreeSet<FVarId> as TreeSetExt<FVarId>>::empty(), |s, x| {
+            s.insert(fvar_cmp, x)
+        })
 }
 
 /// `resolveConflict h`: the goal closed when `h` depends on no decision, else the innermost
@@ -726,11 +715,7 @@ pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
         Ok(m!("dec vars: ", names_msg(&dv)))
     })?;
     if dec_vars.is_empty() {
-        let proof =
-            lean_calls::lean::meta::tactic::grind::arith::linear::proof::unsat_proof_to_expr_proof(
-                m.inner_mut(),
-                h,
-            )?;
+        let proof = crate::arith::linear::proof::unsat_proof_to_expr_proof(m.inner_mut(), h)?;
         return crate::types_misc::close_goal(m.inner_mut().inner_mut(), proof);
     }
     let c = find_case(m, &dec_vars)?;

@@ -739,11 +739,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
             ))
         })?;
     }
-    let proof =
-        lean_calls::lean::meta::tactic::grind::e_match_theorem::get_proof_with_fresh_m_var_levels(
-            meta_m(m),
-            thm.clone(),
-        )?;
+    let proof = crate::emt_misc::ematch_theorem_get_proof_with_fresh_mvar_levels(meta_m(m), &thm)?;
     let num_params = thm.num_params().clone();
     if Nat::from_u64(c.assignment().len() as u64) != num_params {
         return panic_m(

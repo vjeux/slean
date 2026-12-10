@@ -60,18 +60,15 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let r = simp_core(grind(g), e.clone())?;
     let e2 = instantiate_mvars(meta(g), r.expr().clone());
     let e2 = unfold_reducible(meta(g), e2)?;
-    let e2 = lean_calls::lean::meta::tactic::grind::types::abstract_nested_proofs(grind(g), e2)?;
+    let e2 = crate::types_misc2::grind_abstract_nested_proofs(grind(g), e2)?;
     let e2 = crate::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
-    let e2 = lean_calls::lean::meta::tactic::grind::util::erase_irrelevant_m_data(core(g), e2)?;
+    let e2 = crate::util::erase_irrelevant_mdata(core(g), e2)?;
     let e2 = crate::util::fold_projs(meta(g), e2)?;
     let e2 = lean_calls::lean::meta::sym::util::normalize_levels(core(g), e2)?;
-    let r2 = lean_calls::lean::meta::tactic::grind::match_discr_only::erase_simp_match_discrs_only(
-        meta(g),
-        e2,
-    )?;
+    let r2 = crate::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
     let r = result_mk_eq_trans(meta(g), r, r2.clone())?;
     let e2 = r2.expr().clone();
-    let r2 = lean_calls::lean::meta::tactic::grind::util::replace_pre_match_cond(meta(g), e2)?;
+    let r2 = crate::util::replace_pre_match_cond(meta(g), e2)?;
     let r = result_mk_eq_trans(meta(g), r, r2.clone())?;
     let e2 = r2.expr().clone();
     let e2 = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e2)?;
@@ -123,7 +120,7 @@ pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
     let e = unfold_reducible(meta(g), e)?;
     let e = crate::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
-    let e = lean_calls::lean::meta::tactic::grind::util::erase_irrelevant_m_data(core(g), e)?;
+    let e = crate::util::erase_irrelevant_mdata(core(g), e)?;
     let e = crate::util::fold_projs(meta(g), e)?;
     let e = lean_calls::lean::meta::sym::util::normalize_levels(core(g), e)?;
     let e = lean_calls::lean::meta::sym::canon::sym_canon(sym(g), e)?;
