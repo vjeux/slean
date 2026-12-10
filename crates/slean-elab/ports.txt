@@ -619,3 +619,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValueUs
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.registerFieldMVarError = struct_inst::register_field_mvar_error
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructField = struct_inst::elab_struct_field
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.finalize = struct_inst::finalize
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.loop = struct_inst::r#loop

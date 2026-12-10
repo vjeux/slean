@@ -3408,6 +3408,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_finalize(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_finalize___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.loop" = crate::struct_inst::r#loop {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_loop(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::StructInstM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_loop___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -333,3 +333,113 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
         )
     }
 }
+
+/// `loop`: the structure's fields in order: a value inferred from a parent instance, a provided
+/// field (`processField`), or an absent one (`processNoField`); then `finalize`.
+pub fn r#loop(m: &mut StructInstM<'_>) -> Result<Expr> {
+    let r = m.ctx().view_().r#ref().clone();
+    with_ref(m, &r, loop_body)
+}
+
+fn loop_closure() -> Obj {
+    Closure::from_monadic_fn::<lean_types::monad::StructInstFamily>(0, |m, _| {
+        r#loop(m).map(Value::into_obj).map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
+    let ty = m.with_state(|s| s.r#type().clone());
+    let ExprView::ForallE {
+        binder_name: field_name,
+        binder_type: field_type,
+        binder_info: binfo,
+        ..
+    } = ty.view()
+    else {
+        return finalize(m);
+    };
+    let (field_name, field_type) = (field_name.clone(), field_type.clone());
+    let fields = m.with_state(|s| s.fields().clone());
+    let n = lean_obj::Nat::from_u64(fields.len() as u64);
+    let field_type = lean_calls::lean::meta::infer_type::instantiate_beta_rev_range(
+        field_type,
+        &lean_obj::Nat::from_u64(0),
+        &n,
+        &fields,
+    );
+    let field_map = m.with_state(|s| s.field_map().clone());
+    if let Some(field_value) =
+        lean_calls::lean::data::name_map::basic::find_q::<Expr>(&field_map, &field_name)
+            .get()
+            .cloned()
+    {
+        let (n2, t2, v2) = (field_name.clone(), field_type.clone(), field_value.clone());
+        slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+            let parts = [
+                text("processing inferred field `"),
+                lean_calls::lean::message::of_name(n2),
+                text("` : "),
+                lean_calls::lean::message::of_expr(t2),
+                text("\ninferred value:"),
+                lean_calls::lean::message::inline_expr_trailing(v2, lean_obj::Nat::from_u64(30)),
+            ];
+            parts
+                .into_iter()
+                .reduce(MessageData::compose)
+                .expect("nonempty")
+        })?;
+        let value_type = lean_calls::lean::meta::basic::infer_type(
+            m.inner_mut().inner_mut(),
+            field_value.clone(),
+        )?;
+        if !lean_calls::lean::meta::basic::is_expr_def_eq(
+            m.inner_mut().inner_mut(),
+            field_type.clone(),
+            value_type.clone(),
+        )? {
+            let has_type = lean_calls::lean::meta::check::mk_has_type_but_is_expected_msg(
+                m.inner_mut().inner_mut(),
+                value_type,
+                field_type,
+                LOption::none(),
+                &lean_obj::LArray::new(),
+            )?;
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        text("field `"),
+                        lean_calls::lean::message::of_name(field_name),
+                    ),
+                    text("` inferred from a parent class "),
+                ),
+                has_type,
+            );
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)
+                .map(|_| unreachable!("throwError returns no value"));
+        }
+        add_struct_field_aux(m, field_name, field_value)?;
+        return r#loop(m);
+    }
+    let field_views = m.ctx().field_views().clone();
+    if let Some(field) = lean_calls::lean::data::name_map::basic::find_q::<
+        lean_types::lean::elab::struct_inst::ExpandedField,
+    >(&field_views, &field_name)
+    .get()
+    .cloned()
+    {
+        return lean_calls::lean::elab::struct_inst::process_field::<Expr>(
+            m,
+            loop_closure(),
+            field,
+            field_type,
+        );
+    }
+    lean_calls::lean::elab::struct_inst::process_no_field::<Expr>(
+        m,
+        loop_closure(),
+        field_name,
+        binfo as u8,
+        field_type,
+    )
+}
