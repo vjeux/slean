@@ -24,3 +24,4 @@ pub mod struct_proj_cases;
 pub mod to_expr;
 pub mod to_lcnf;
 pub mod types;
+pub mod util;

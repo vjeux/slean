@@ -37,6 +37,12 @@ Lean.Compiler.LCNF.toMonoType = lcnf::mono_types::to_mono_type_entry
 Lean.Compiler.LCNF.Decl.toMono = lcnf::to_mono::decl_to_mono
 Lean.Compiler.LCNF.computeSpecEntries = lcnf::spec_info::compute_spec_entries
 _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main = lcnf::specialize::specialize_main
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLit = lcnf::to_lcnf::visit_lit
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitMData = lcnf::to_lcnf::visit_m_data
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProj = lcnf::to_lcnf::visit_proj
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.mkOverApplication = lcnf::to_lcnf::mk_over_application
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.etaIfUnderApplied = lcnf::to_lcnf::eta_if_under_applied
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppDefaultConst = lcnf::to_lcnf::visit_app_default_const
 Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default
 # Lean.Compiler.LCNF.PhaseExt: keyed recording for build's B2 reuse (INCREMENTAL.md 11). Every
 # entry that reaches a lookup or a save is ported (the original's internal calls stay internal).
@@ -55,3 +61,6 @@ Lean.Compiler.LCNF.Decl.saveBase = lcnf::phase_ext::decl_save_base
 Lean.Compiler.LCNF.Decl.saveMono = lcnf::phase_ext::decl_save_mono
 Lean.Compiler.LCNF.Decl.saveImpure = lcnf::phase_ext::decl_save_impure
 Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
+# pending (ToLCNF batch 2, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppArg = lcnf::to_lcnf::visit_app_arg
+# pending (ToLCNF batch 2, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitLet = lcnf::to_lcnf::visit_let
+# pending (ToLCNF batch 2, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp = lcnf::to_lcnf::visit_app
