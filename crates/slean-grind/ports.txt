@@ -1668,3 +1668,5 @@ Lean.Meta.Grind.Arith.CommRing.ncsreify? = arith::comm_ring::reify::ncsreify_q
 # pending: Lean.Meta.Grind.mkGoalCore = main_run::mk_goal_core
 # pending: Lean.Meta.Grind.mkInjectiveTheorem = injective::mk_injective_theorem
 # pending: Lean.Meta.Grind.Extension.addInjectiveAttr = injective::extension_add_injective_attr
+# pending: Lean.Meta.Grind.mkEMatchTheoremAndSuggest = emt_suggest::mk_ematch_theorem_and_suggest
+# pending: Lean.Meta.Grind.Extension.addEMatchAttrAndSuggest = emt_suggest::extension_add_ematch_attr_and_suggest
