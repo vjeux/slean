@@ -25,6 +25,7 @@ pub mod r_cases;
 pub mod rename_inaccessibles;
 pub mod repeat;
 pub mod rewrite;
+pub mod rwa;
 pub mod simp;
 pub mod simp_trace;
 pub mod simpa;

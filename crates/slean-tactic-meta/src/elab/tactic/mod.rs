@@ -5,6 +5,7 @@ pub mod cbv_simproc;
 pub mod classical;
 pub mod conv;
 pub mod meta;
+pub mod rwa;
 pub mod simp_trace;
 pub mod simpa;
 pub mod r#try;
