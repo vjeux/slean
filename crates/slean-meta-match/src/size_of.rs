@@ -1,6 +1,5 @@
 //! `Lean.Meta.SizeOf` (`Lean/Meta/SizeOf.lean`): the `SizeOf` instances of inductive types and
-//! their specification theorems. `mkSizeOfSpecTheorem` stays compiled: it builds the
-//! `grind =` attribute syntax with a quotation.
+//! their specification theorems.
 
 use crate::constructions::{add_decl, get_const_info_induct, get_const_info_rec, has_const};
 use crate::util::*;
@@ -37,6 +36,12 @@ crate::name! {
     MM = "m",
     SIZE_OF_SPEC = "sizeOf_spec",
     SIZE_OF_INST = "_sizeOf_inst",
+    NULL_KIND = "null",
+    ATTR_GRIND = "Lean.Parser.Attr.grind",
+    ATTR_GRIND_MOD = "Lean.Parser.Attr.grindMod",
+    ATTR_GRIND_EQ = "Lean.Parser.Attr.grindEq",
+    SIMP = "simp",
+    GRIND = "grind",
     SIZE_OF_BASE = "_sizeOf",
     TR = "Meta.sizeOf",
     TR_MINOR = "Meta.sizeOf.minor",
@@ -414,7 +419,7 @@ pub fn mk_size_of_spec_lemma_name(ctor_name: &Name) -> Name {
     name_append(ctor_name, SIZE_OF_SPEC.get())
 }
 
-/// `matchConstAux e failK k`: `k` on the unfoldable constant at the head of `e`.
+/// `matchConst e failK k` (`Lean/MonadEnv.lean`): `k` on the environment constant at the head of `e`.
 fn match_const_info(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -422,8 +427,7 @@ fn match_const_info(
     let ExprView::Const { decl_name, us } = e.view() else {
         return Ok(None);
     };
-    let (n, us) = (decl_name.clone(), us.clone());
-    Ok(slean_meta::get_unfoldable_const::get_unfoldable_const_q(m, &n)?.map(|c| (c, us)))
+    Ok(env_find(m, decl_name).map(|c| (c, us.clone())))
 }
 
 /// `mkSizeOfSpecLemmaInstance ctorApp`: the `sizeOf_spec` lemma of a constructor application.
@@ -487,7 +491,7 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    fn from_lean(c: &lean_types::lean::meta::size_of::Context) -> Ctx {
+    pub fn from_lean(c: &lean_types::lean::meta::size_of::Context) -> Ctx {
         use lean_containers::TreeMapExt;
         use lean_types::lean::meta::size_of::ContextApi as _;
         let mut rec_map = HashMap::new();
@@ -858,8 +862,164 @@ fn spec_nested_step(m: &mut MetaM<'_>, cx: &Ctx, lhs: &Expr, rhs: &Expr) -> R<Ex
     mk_size_of_aux_lemma(m, cx, &lhs, rhs)
 }
 
-/// `mkSizeOfSpecTheorems indTypeNames sizeOfFns recMap` (each theorem by the compiled
-/// `mkSizeOfSpecTheorem`).
+/// `` `(attr| grind =) `` in `MetaM`: the `grind =` attribute syntax, with `SourceInfo.fromRef` of
+/// the current reference (no identifiers, so no macro scopes).
+fn grind_eq_attr_syntax(m: &MetaM<'_>) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SourceInfo, Syntax, SyntaxApi};
+    use lean_types::lean::core_m::ContextApi;
+    let r = m.inner().ctx().r#ref().clone();
+    let info: SourceInfo = lean_calls::init::prelude::from_ref(&r, false);
+    let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    let node =
+        |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));
+    let null0 = node(NULL_KIND.get(), Vec::new());
+    let grind_eq = node(ATTR_GRIND_EQ.get(), vec![atom("="), null0]);
+    let grind_mod = node(ATTR_GRIND_MOD.get(), vec![grind_eq]);
+    let null1 = node(NULL_KIND.get(), vec![grind_mod]);
+    node(ATTR_GRIND.get(), vec![atom("grind"), null1])
+}
+
+/// `ofExcept <| getAttributeImpl env attrName` at `MetaM`.
+fn get_attribute_impl(
+    m: &mut MetaM<'_>,
+    attr_name: &Name,
+) -> R<lean_types::lean::attributes::AttributeImpl> {
+    use lean_types::init::prelude::ExceptView;
+    let r = lean_calls::lean::attributes::get_attribute_impl(m.env().clone(), attr_name.clone());
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => {
+            let msg = slean_core::rt::message::of_str(a0.as_str());
+            throw_error(m, msg)
+        }
+    }
+}
+
+/// `attr.add declName stx kind` (an `AttrM` = `CoreM` action).
+fn attribute_add(
+    m: &mut MetaM<'_>,
+    attr: &lean_types::lean::attributes::AttributeImpl,
+    decl_name: &Name,
+    stx: lean_types::init::prelude::Syntax,
+    kind: u8,
+) -> R<()> {
+    use lean_types::lean::attributes::AttributeImplApi;
+    let add: lean_obj::closure::Closure = lean_obj::Value::from_obj(attr.add().clone());
+    add.call(
+        m.inner_mut(),
+        vec![
+            decl_name.clone().into_obj(),
+            stx.into_obj(),
+            lean_obj::Obj::boxed(kind as usize),
+        ],
+    )
+    .map(drop)
+    .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `mkSizeOfSpecTheorem indInfo sizeOfFns recMap ctorName`: the `ctor.sizeOf_spec` theorem,
+/// tagged `@[simp, grind =]`.
+fn mk_size_of_spec_theorem(
+    m: &mut MetaM<'_>,
+    ind_info: &InductiveVal,
+    size_of_fns: &[Name],
+    rec_map: &[(Name, Name)],
+    ctor_name: &Name,
+) -> R<()> {
+    use crate::constructions::ctor_idx::with_exporting;
+    let exporting = !is_private_name(ctor_name);
+    with_exporting(m, exporting, |m| {
+        let ctor_info = crate::constructions::get_const_info_ctor(m, ctor_name)?;
+        let ccval = ctor_info.to_constant_val().clone();
+        let us = list(level_params(ccval.level_params()));
+        let simp_attr = get_attribute_impl(m, SIMP.get())?;
+        let grind_attr = get_attribute_impl(m, GRIND.get())?;
+        let grind_attr_stx = grind_eq_attr_syntax(m);
+        let np = small(ctor_info.num_params());
+        m.forall_telescope_reducing(ccval.r#type().clone(), false, false, |m, xs, _| {
+            let params = slice(xs, 0, np);
+            let fields = slice(xs, np, xs.len());
+            let ctor_app = mk_app_n(mk_const(ctor_name.clone(), us.clone()), xs);
+            mk_local_instances(m, &params, |m, local_insts| {
+                let ctor_app_type = infer(m, &ctor_app)?;
+                let ctor_app_type_args = get_app_args(&ctor_app_type);
+                let indices_from_type = slice(
+                    &ctor_app_type_args,
+                    small(ind_info.num_params()),
+                    ctor_app_type_args.len(),
+                );
+                let inst_decl_name =
+                    name_append(ind_info.to_constant_val().name(), SIZE_OF_INST.get());
+                let mut inst_args = params.clone();
+                inst_args.extend(indices_from_type);
+                inst_args.extend(local_insts.iter().cloned());
+                let inst = mk_app_n(mk_const(inst_decl_name, us.clone()), &inst_args);
+                let u = get_level(m, &ctor_app_type)?;
+                let lhs = mk_app_n(
+                    mk_const(SIZE_OF_SIZE_OF.get().clone(), list(vec![u])),
+                    &[ctor_app_type.clone(), inst, ctor_app.clone()],
+                );
+                let mut rhs = ab::mk_numeral(m, mk_const0(NAT.get()), Nat::small(1))?;
+                for field in &fields {
+                    if !ignore_field(m, field)? {
+                        let s = mk_app_m(m, SIZE_OF_SIZE_OF.get(), std::slice::from_ref(field))?;
+                        rhs = ab::mk_add(m, rhs, s)?;
+                    }
+                }
+                let target = mk_eq(m, lhs.clone(), rhs.clone())?;
+                trace(m, TR.get(), || {
+                    m!("ctor: ", ccval.name(), ", target: ", target)
+                })?;
+                let thm_name = mk_size_of_spec_lemma_name(ctor_name);
+                let mut thm_params = params.clone();
+                thm_params.extend(local_insts.iter().cloned());
+                thm_params.extend(fields.iter().cloned());
+                let thm_type = mk_forall_fvars(m, &thm_params, target)?;
+                trace(m, TR.get(), || m!("sizeOf spec theorem name: ", thm_name))?;
+                trace(m, TR.get(), || m!("sizeOf spec theorem type: ", thm_type))?;
+                let thm_value = with_exporting(m, false, |m| {
+                    let thm_value = if small(ind_info.num_nested()) > 0 {
+                        let cx = Ctx {
+                            size_of_fns: size_of_fns.to_vec(),
+                            ctor_name: ctor_name.clone(),
+                            params: params.clone(),
+                            local_insts: local_insts.clone(),
+                            rec_map: rec_map.iter().cloned().collect(),
+                        };
+                        spec_nested_main(m, &cx, &lhs, &rhs)?
+                    } else {
+                        mk_eq_refl(m, rhs.clone())?
+                    };
+                    let thm_value = mk_lambda_fvars(m, &thm_params, thm_value)?;
+                    trace(m, TR.get(), || m!("sizeOf spec theorem value: ", thm_value))?;
+                    let t = infer(m, &thm_value)?;
+                    if !is_def_eq(m, &t, &thm_type)? {
+                        return throw_error(m, m!("type mismatch"));
+                    }
+                    Ok(thm_value)
+                })?;
+                add_decl(
+                    m,
+                    Declaration::thm_decl(TheoremVal::mk(
+                        ConstantVal::mk(thm_name.clone(), ccval.level_params().clone(), thm_type),
+                        thm_value,
+                        List::cons(thm_name.clone(), List::nil()),
+                    )),
+                )?;
+                attribute_add(
+                    m,
+                    &simp_attr,
+                    &thm_name,
+                    lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
+                    0,
+                )?;
+                attribute_add(m, &grind_attr, &thm_name, grind_attr_stx.clone(), 0)
+            })
+        })
+    })
+}
+
+/// `mkSizeOfSpecTheorems indTypeNames sizeOfFns recMap`.
 fn mk_size_of_spec_theorems(
     m: &mut MetaM<'_>,
     ind_type_names: &[Name],
@@ -869,13 +1029,7 @@ fn mk_size_of_spec_theorems(
     for ind_type_name in ind_type_names {
         let ind_info = get_const_info_induct(m, ind_type_name)?;
         for ctor_name in vec_of(ind_info.ctors()) {
-            lean_calls::lean::meta::size_of::mk_size_of_spec_theorem(
-                m,
-                ind_info.clone(),
-                larray(size_of_fns),
-                lean_obj::Value::into_obj(name_map(rec_map)),
-                ctor_name,
-            )?;
+            mk_size_of_spec_theorem(m, &ind_info, size_of_fns, rec_map, &ctor_name)?;
         }
     }
     Ok(())
@@ -1033,16 +1187,6 @@ pub mod exports {
 
     pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: Expr) -> R<Expr> {
         super::mk_size_of_spec_lemma_instance(m, &ctor_app)
-    }
-
-    pub fn main(
-        m: &mut MetaM<'_>,
-        lhs: Expr,
-        rhs: Expr,
-        ctx: lean_types::lean::meta::size_of::Context,
-    ) -> R<Expr> {
-        let cx = Ctx::from_lean(&ctx);
-        super::spec_nested_main(m, &cx, &lhs, &rhs)
     }
 
     pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: Name) -> R<()> {

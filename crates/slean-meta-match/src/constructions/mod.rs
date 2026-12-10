@@ -4,10 +4,13 @@
 
 pub mod b_rec_on;
 pub mod cases_on;
+pub mod cases_on_same_ctor;
 pub mod ctor_elim;
 pub mod ctor_idx;
 pub mod no_confusion;
 pub mod rec_on;
+pub mod sparse_cases_on;
+pub mod sparse_cases_on_eq;
 
 use crate::util::*;
 use lean_types::List;

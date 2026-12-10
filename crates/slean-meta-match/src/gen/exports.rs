@@ -4,6 +4,267 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_meta_constructions_brecon = "Lean.Meta.Constructions.BRecOn";
+    initializers runtime_initialize_Lean_Meta_Constructions_BRecOn, meta_initialize_Lean_Meta_Constructions_BRecOn, initialize_Lean_Meta_Constructions_BRecOn;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_Meta_PProdN: runtime_initialize_Lean_Meta_PProdN, initialize_Lean_Meta_PProdN;
+        Lean_Meta_Tactic_Cases: runtime_initialize_Lean_Meta_Tactic_Cases, initialize_Lean_Meta_Tactic_Cases;
+        Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_PProdN, runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.mkBelow" = crate::constructions::b_rec_on::exports::mk_below {
+        fn l_Lean_mkBelow(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkBelow___boxed;
+    }
+    port "Lean.mkBRecOn" = crate::constructions::b_rec_on::exports::mk_b_rec_on {
+        fn l_Lean_mkBRecOn(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkBRecOn___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_caseson = "Lean.Meta.Constructions.CasesOn";
+    initializers runtime_initialize_Lean_Meta_Constructions_CasesOn, meta_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
+    imports [
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_Meta_InferType: runtime_initialize_Lean_Meta_InferType, initialize_Lean_Meta_InferType;
+    ];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_InferType] meta [];
+    forward [
+        l_Lean_mkCasesOnImp___boxed(O, O) -> O; // Lean.mkCasesOnImp (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.isCasesOnViaProjs" = crate::constructions::cases_on::exports::is_cases_on_via_projs {
+        fn l_Lean_isCasesOnViaProjs(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_isCasesOnViaProjs___boxed;
+    }
+    port "Lean.mkCasesOnViaProjs?" = crate::constructions::cases_on::exports::mk_cases_on_via_projs_q {
+        fn l_Lean_mkCasesOnViaProjs_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::declaration::DefinitionVal> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkCasesOnViaProjs_x3f___boxed;
+    }
+    port "Lean.mkCasesOn" = crate::constructions::cases_on::exports::mk_cases_on {
+        fn l_Lean_mkCasesOn(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkCasesOn___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_casesonsamector = "Lean.Meta.Constructions.CasesOnSameCtor";
+    initializers runtime_initialize_Lean_Meta_Constructions_CasesOnSameCtor, meta_initialize_Lean_Meta_Constructions_CasesOnSameCtor, initialize_Lean_Meta_Constructions_CasesOnSameCtor;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
+        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
+        Lean_Meta_Constructions_CtorElim: runtime_initialize_Lean_Meta_Constructions_CtorElim, initialize_Lean_Meta_Constructions_CtorElim;
+        Lean_Elab_App: runtime_initialize_Lean_Elab_App, initialize_Lean_Elab_App;
+        Lean_Meta_SameCtorUtils: runtime_initialize_Lean_Meta_SameCtorUtils, initialize_Lean_Meta_SameCtorUtils;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim, runtime_initialize_Lean_Elab_App, runtime_initialize_Lean_Meta_SameCtorUtils] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.mkCasesOnSameCtorHet" = crate::constructions::cases_on_same_ctor::exports::mk_cases_on_same_ctor_het {
+        fn l_Lean_mkCasesOnSameCtorHet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkCasesOnSameCtorHet___boxed;
+    }
+    port "Lean.mkCasesOnSameCtor" = crate::constructions::cases_on_same_ctor::exports::mk_cases_on_same_ctor {
+        fn l_Lean_mkCasesOnSameCtor(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkCasesOnSameCtor___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_ctorelim = "Lean.Meta.Constructions.CtorElim";
+    initializers runtime_initialize_Lean_Meta_Constructions_CtorElim, meta_initialize_Lean_Meta_Constructions_CtorElim, initialize_Lean_Meta_Constructions_CtorElim;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
+        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
+        Lean_Meta_NatTable: runtime_initialize_Lean_Meta_NatTable, initialize_Lean_Meta_NatTable;
+        Lean_Elab_App: runtime_initialize_Lean_Elab_App, initialize_Lean_Elab_App;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_NatTable, runtime_initialize_Lean_Elab_App] meta [];
+    forward [
+        l_Lean_mkConstructorElimName(O, O) -> O; // Lean.mkConstructorElimName def (@& TObject, TObject) : TObject
+        l_Lean_mkConstructorElimName___boxed(O, O) -> O; // Lean.mkConstructorElimName (boxed)
+        l_Lean_mkCtorElimName(O) -> O; // Lean.mkCtorElimName def (TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.mkCtorElim" = crate::constructions::ctor_elim::exports::mk_ctor_elim {
+        fn l_Lean_mkCtorElim(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkCtorElim___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_ctoridx = "Lean.Meta.Constructions.CtorIdx";
+    initializers runtime_initialize_Lean_Meta_Constructions_CtorIdx, meta_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
+        Lean_Linter_Deprecated: runtime_initialize_Lean_Linter_Deprecated, initialize_Lean_Linter_Deprecated;
+        Lean_Compiler_ImplementedByAttr: runtime_initialize_Lean_Compiler_ImplementedByAttr, initialize_Lean_Compiler_ImplementedByAttr;
+        Lean_Compiler_LCNF_Util: runtime_initialize_Lean_Compiler_LCNF_Util, initialize_Lean_Compiler_LCNF_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_Util] meta [];
+    forward [
+        l_Lean_isCtorIdx_x3f(O, O, O, O, O) -> O; // Lean.isCtorIdx? def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_isCtorIdx_x3f___boxed(O, O, O, O, O, O) -> O; // Lean.isCtorIdx? (boxed)
+        l_Lean_isCtorIdx_x3f___redArg(O, O) -> O; // Lean.isCtorIdx?._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_isCtorIdx_x3f___redArg___boxed(O, O, O) -> O; // Lean.isCtorIdx?._redArg (boxed)
+        l_Lean_mkCtorIdxName(O) -> O; // Lean.mkCtorIdxName def (TObject) : TObject
+    ];
+    aliases [];
+    globals [l___private_Lean_Meta_Constructions_CtorIdx_0__Lean_genCtorIdx];
+    scalar_globals [];
+    port "Lean.isCtorIdxCore?" = crate::constructions::ctor_idx::exports::is_ctor_idx_core_q {
+        fn l_Lean_isCtorIdxCore_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::declaration::InductiveVal>;
+    }
+    port "Lean.mkCtorIdx" = crate::constructions::ctor_idx::exports::mk_ctor_idx {
+        fn l_Lean_mkCtorIdx(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkCtorIdx___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_noconfusion = "Lean.Meta.Constructions.NoConfusion";
+    initializers runtime_initialize_Lean_Meta_Constructions_NoConfusion, meta_initialize_Lean_Meta_Constructions_NoConfusion, initialize_Lean_Meta_Constructions_NoConfusion;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
+        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
+        Lean_Meta_Constructions_CtorElim: runtime_initialize_Lean_Meta_Constructions_CtorElim, initialize_Lean_Meta_Constructions_CtorElim;
+        Lean_Meta_Tactic_Subst: runtime_initialize_Lean_Meta_Tactic_Subst, initialize_Lean_Meta_Tactic_Subst;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim, runtime_initialize_Lean_Meta_Tactic_Subst] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l___private_Lean_Meta_Constructions_NoConfusion_0__Lean_backward_linearNoConfusionType];
+    scalar_globals [];
+    port "Lean.mkNoConfusion" = crate::constructions::no_confusion::exports::mk_no_confusion {
+        fn l_Lean_mkNoConfusion(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkNoConfusion___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_recon = "Lean.Meta.Constructions.RecOn";
+    initializers runtime_initialize_Lean_Meta_Constructions_RecOn, meta_initialize_Lean_Meta_Constructions_RecOn, initialize_Lean_Meta_Constructions_RecOn;
+    imports [
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
+        Lean_Meta_Constructions_CasesOn: runtime_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
+    ];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CasesOn] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.mkRecOnViaCasesOn?" = crate::constructions::rec_on::exports::mk_rec_on_via_cases_on_q {
+        fn l_Lean_mkRecOnViaCasesOn_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::declaration::DefinitionVal> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkRecOnViaCasesOn_x3f___boxed;
+    }
+    port "Lean.mkRecOn" = crate::constructions::rec_on::exports::mk_rec_on {
+        fn l_Lean_mkRecOn(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_mkRecOn___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_sparsecaseson = "Lean.Meta.Constructions.SparseCasesOn";
+    initializers runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, meta_initialize_Lean_Meta_Constructions_SparseCasesOn, initialize_Lean_Meta_Constructions_SparseCasesOn;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
+        Lean_Meta_HasNotBit: runtime_initialize_Lean_Meta_HasNotBit, initialize_Lean_Meta_HasNotBit;
+        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Transform] meta [];
+    forward [
+        l_Lean_Meta_getSparseCasesOnInfo(O, O, O) -> O; // Lean.Meta.getSparseCasesOnInfo def (TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_getSparseCasesOnInfoCore(O, O) -> O; // Lean.Meta.getSparseCasesOnInfoCore def (Object, TObject) : TObject
+        l_Lean_Meta_getSparseCasesOnInfo___boxed(O, O, O, O) -> O; // Lean.Meta.getSparseCasesOnInfo (boxed)
+        l_Lean_Meta_getSparseCasesOnInfo___redArg(O, O) -> O; // Lean.Meta.getSparseCasesOnInfo._redArg def (TObject, @& TObject, Void) : Object
+        l_Lean_Meta_getSparseCasesOnInfo___redArg___boxed(O, O, O) -> O; // Lean.Meta.getSparseCasesOnInfo._redArg (boxed)
+    ];
+    aliases [l_Lean_Meta_instInhabitedSparseCasesOnInfo, l_Lean_Meta_instInhabitedSparseCasesOnInfo_default];
+    globals [l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnCacheExt, l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnInfoExt];
+    scalar_globals [];
+    port "Lean.Meta.mkSparseCasesOn" = crate::constructions::sparse_cases_on::exports::mk_sparse_cases_on {
+        fn l_Lean_Meta_mkSparseCasesOn(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkSparseCasesOn___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_constructions_sparsecasesoneq = "Lean.Meta.Constructions.SparseCasesOnEq";
+    initializers runtime_initialize_Lean_Meta_Constructions_SparseCasesOnEq, meta_initialize_Lean_Meta_Constructions_SparseCasesOnEq, initialize_Lean_Meta_Constructions_SparseCasesOnEq;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Lean_Meta_Constructions_SparseCasesOn: runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, initialize_Lean_Meta_Constructions_SparseCasesOn;
+        Lean_Meta_HasNotBit: runtime_initialize_Lean_Meta_HasNotBit, initialize_Lean_Meta_HasNotBit;
+        Lean_Meta_Tactic_Cases: runtime_initialize_Lean_Meta_Tactic_Cases, initialize_Lean_Meta_Tactic_Cases;
+        Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
+    forward [
+        l_Lean_Meta_getSparseCasesOnEq(O, O, O, O, O) -> O; // Lean.Meta.getSparseCasesOnEq def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_getSparseCasesOnEq___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.getSparseCasesOnEq (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.getSparseCasesOnEq.realize" = crate::constructions::sparse_cases_on_eq::exports::realize {
+        fn l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_getSparseCasesOnEq_realize(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_getSparseCasesOnEq_realize___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_indpredbelow = "Lean.Meta.IndPredBelow";
+    initializers runtime_initialize_Lean_Meta_IndPredBelow, meta_initialize_Lean_Meta_IndPredBelow, initialize_Lean_Meta_IndPredBelow;
+    imports [
+        Lean_Meta_Match_MatcherApp_Basic: runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, initialize_Lean_Meta_Match_MatcherApp_Basic;
+        Lean_Meta_Constructions_CasesOn: runtime_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
+        Lean_Meta_Match_Match: runtime_initialize_Lean_Meta_Match_Match, initialize_Lean_Meta_Match_Match;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.IndPredBelow.mkBelow" = crate::ind_pred_below::exports::mk_below {
+        fn l_Lean_Meta_IndPredBelow_mkBelow(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_IndPredBelow_mkBelow___boxed;
+    }
+    port "Lean.Meta.IndPredBelow.mkBelowMatcher" = crate::ind_pred_below::exports::mk_below_matcher {
+        fn l_Lean_Meta_IndPredBelow_mkBelowMatcher(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: lean_types::lean::meta::ind_pred_below::RecursionContext, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_IndPredBelow_mkBelowMatcher___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_match_alttelescopes = "Lean.Meta.Match.AltTelescopes";
     initializers runtime_initialize_Lean_Meta_Match_AltTelescopes, meta_initialize_Lean_Meta_Match_AltTelescopes, initialize_Lean_Meta_Match_AltTelescopes;
     imports [
@@ -261,20 +522,10 @@ lean_obj::export! {
         l_Lean_Meta_Match_logIncorrectNumberOfPatternsAt___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.logIncorrectNumberOfPatternsAt (boxed)
         l_Lean_Meta_Match_logIncorrectNumberOfPatternsAt___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.logIncorrectNumberOfPatternsAt._redArg def (Object, TObject, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : TObject
         l_Lean_Meta_Match_logIncorrectNumberOfPatternsAt___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.logIncorrectNumberOfPatternsAt._redArg (boxed)
-        l_Lean_Meta_Match_mkMatcherAuxDefinition(O, O, O, u8, O, O, O, O) -> O; // Lean.Meta.Match.mkMatcherAuxDefinition def (TObject, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Match_mkMatcherAuxDefinition___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.mkMatcherAuxDefinition (boxed)
         l_Lean_Meta_Match_throwIncorrectNumberOfPatternsAt(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.throwIncorrectNumberOfPatternsAt def (Erased, Object, TObject, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Match_throwIncorrectNumberOfPatternsAt___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.throwIncorrectNumberOfPatternsAt (boxed)
         l_Lean_Meta_Match_throwIncorrectNumberOfPatternsAt___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.throwIncorrectNumberOfPatternsAt._redArg def (Object, TObject, Object, TObject, TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : TObject
         l_Lean_Meta_Match_throwIncorrectNumberOfPatternsAt___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.throwIncorrectNumberOfPatternsAt._redArg (boxed)
-        l_Lean_Meta_Match_withCleanLCtxFor(O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.withCleanLCtxFor def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Match_withCleanLCtxFor___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.withCleanLCtxFor (boxed)
-        l_Lean_Meta_Match_withCleanLCtxFor___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Match.withCleanLCtxFor._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Match_withCleanLCtxFor___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.withCleanLCtxFor._redArg (boxed)
-        l_Lean_Meta_Match_withMkMatcherInput(O, O, u8, O, O, O, O, O) -> O; // Lean.Meta.Match.withMkMatcherInput def (Erased, TObject, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Match_withMkMatcherInput___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.withMkMatcherInput (boxed)
-        l_Lean_Meta_Match_withMkMatcherInput___redArg(O, u8, O, O, O, O, O) -> O; // Lean.Meta.Match.withMkMatcherInput._redArg def (TObject, UInt8, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Match_withMkMatcherInput___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.withMkMatcherInput._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Match_backward_match_rowMajor, l_Lean_Meta_Match_backward_match_sparseCases, l_Lean_Meta_Match_bootstrap_genMatcherCode, l_Lean_Meta_Match_match_maxCounterExamples, l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt];
@@ -315,6 +566,20 @@ lean_obj::export! {
         fn l_Lean_Meta_Match_getMkMatcherInputInContext(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::r#match::r#match::MkMatcherInput via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_getMkMatcherInputInContext___boxed;
     }
+    port "Lean.Meta.Match.mkMatcherAuxDefinition" = crate::match_::match_::exports::mk_matcher_aux_definition {
+        fn l_Lean_Meta_Match_mkMatcherAuxDefinition(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Option<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Match_mkMatcherAuxDefinition___boxed;
+    }
+    port "Lean.Meta.Match.withCleanLCtxFor" = crate::match_::match_::exports::with_clean_lctx_for {
+        fn l_Lean_Meta_Match_withCleanLCtxFor(x0: _ O, x1: lean_types::lean::meta::r#match::r#match::MkMatcherInput, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Match_withCleanLCtxFor___boxed;
+        red_arg l_Lean_Meta_Match_withCleanLCtxFor___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Match_withCleanLCtxFor___redArg___boxed;
+    }
+    port "Lean.Meta.Match.withMkMatcherInput" = crate::match_::match_::exports::with_mk_matcher_input {
+        fn l_Lean_Meta_Match_withMkMatcherInput(x0: _ O, x1: lean_types::init::prelude::Name, x2: bool, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Match_withMkMatcherInput___boxed;
+        red_arg l_Lean_Meta_Match_withMkMatcherInput___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Match_withMkMatcherInput___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -336,8 +601,6 @@ lean_obj::export! {
     forward [
         l_Lean_Meta_Match_genMatchCongrEqnsImpl___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.genMatchCongrEqnsImpl (boxed)
         l_Lean_Meta_Match_getEquationsForImpl___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.getEquationsForImpl (boxed)
-        lean_get_congr_match_equations_for(O, O, O, O, O) -> O; // Lean.Meta.Match.genMatchCongrEqnsImpl def (TObject, Object, TObject, Object, TObject, Void) : Object
-        lean_get_match_equations_for(O, O, O, O, O) -> O; // Lean.Meta.Match.getEquationsForImpl def (TObject, Object, TObject, Object, TObject, Void) : Object
     ];
     aliases [];
     globals [];
@@ -357,6 +620,66 @@ lean_obj::export! {
     port "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.genMatchCongrEqnsImpl.go" = crate::match_::match_eqs::exports::gen_match_congr_eqns_impl_go {
         fn l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_genMatchCongrEqnsImpl_go(x0: lean_types::init::prelude::Name, x1: slot owned, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_genMatchCongrEqnsImpl_go___boxed;
+    }
+    port "Lean.Meta.Match.getEquationsForImpl" = crate::match_::match_eqs::exports::get_equations_for_impl {
+        fn lean_get_match_equations_for(x0: lean_types::init::prelude::Name, x1: slot owned, x2: slot owned cell, x3: slot owned, x4: slot owned cell, x5: void) -> eio lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns via lean_types::monad::MetaM<'_>;
+        boxed lean_get_match_equations_for___boxed;
+    }
+    port "Lean.Meta.Match.genMatchCongrEqnsImpl" = crate::match_::match_eqs::exports::gen_match_congr_eqns_impl {
+        fn lean_get_congr_match_equations_for(x0: lean_types::init::prelude::Name, x1: slot owned, x2: slot owned cell, x3: slot owned, x4: slot owned cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed lean_get_congr_match_equations_for___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_match_matcheqsext = "Lean.Meta.Match.MatchEqsExt";
+    initializers runtime_initialize_Lean_Meta_Match_MatchEqsExt, meta_initialize_Lean_Meta_Match_MatchEqsExt, initialize_Lean_Meta_Match_MatchEqsExt;
+    imports [
+        Lean_Meta_Match_Basic: runtime_initialize_Lean_Meta_Match_Basic, initialize_Lean_Meta_Match_Basic;
+        Lean_Meta_Match_MatcherInfo: runtime_initialize_Lean_Meta_Match_MatcherInfo, initialize_Lean_Meta_Match_MatcherInfo;
+        Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Match_Basic, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Meta_Eqns] meta [];
+    forward [
+        l_Lean_Meta_Match_genMatchCongrEqns___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.genMatchCongrEqns (boxed)
+        l_Lean_Meta_Match_getEquationsFor___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.getEquationsFor (boxed)
+        l_Lean_Meta_Match_instReprMatchEqns_repr(O, O) -> O; // Lean.Meta.Match.instReprMatchEqns.repr def (Object, @& TObject) : TObject
+        l_Lean_Meta_Match_instReprMatchEqns_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprMatchEqns.repr (boxed)
+        l_Lean_Meta_Match_instReprMatchEqns_repr___redArg(O) -> O; // Lean.Meta.Match.instReprMatchEqns.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Lean_Meta_Match_instReprMatchEqns];
+    globals [l_Lean_Meta_Match_instInhabitedMatchEqns, l_Lean_Meta_Match_instInhabitedMatchEqnsExtState, l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default, l_Lean_Meta_Match_instInhabitedMatchEqns_default, l_Lean_Meta_Match_matchEqnsExt];
+    scalar_globals [];
+    port "Lean.Meta.Match.MatchEqns.size" = crate::match_::match_eqs_ext::exports::size {
+        fn l_Lean_Meta_Match_MatchEqns_size(x0: &lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns) -> lean_obj::Nat;
+        boxed l_Lean_Meta_Match_MatchEqns_size___boxed;
+    }
+    port "Lean.Meta.Match.registerMatchEqns" = crate::match_::match_eqs_ext::exports::register_match_eqns {
+        fn l_Lean_Meta_Match_registerMatchEqns(x0: lean_types::init::prelude::Name, x1: lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Match_registerMatchEqns___boxed;
+        red_arg l_Lean_Meta_Match_registerMatchEqns___redArg(x0, x1, x3 borrowed, void) boxed l_Lean_Meta_Match_registerMatchEqns___redArg___boxed;
+    }
+    port "Lean.Meta.Match.isMatchEqnTheorem" = crate::match_::match_eqs_ext::exports::is_match_eqn_theorem {
+        fn l_Lean_Meta_Match_isMatchEqnTheorem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_Match_isMatchEqnTheorem___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_match_matchpatternattr = "Lean.Meta.Match.MatchPatternAttr";
+    initializers runtime_initialize_Lean_Meta_Match_MatchPatternAttr, meta_initialize_Lean_Meta_Match_MatchPatternAttr, initialize_Lean_Meta_Match_MatchPatternAttr;
+    imports [
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+    ];
+    phases runtime [runtime_initialize_Lean_Attributes] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [l_Lean_matchPatternAttr];
+    scalar_globals [];
+    port "Lean.hasMatchPatternAttribute" = crate::match_::match_pattern_attr::exports::has_match_pattern_attribute {
+        fn l_Lean_hasMatchPatternAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_hasMatchPatternAttribute___boxed;
     }
 }
 
@@ -658,5 +981,51 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_match_alttelescopes, lean_meta_match_basic, lean_meta_match_casearraysizes, lean_meta_match_casevalues, lean_meta_match_mvarrenaming, lean_meta_match_match, lean_meta_match_matcheqs, lean_meta_match_matcherapp_basic, lean_meta_match_matcherapp_transform, lean_meta_match_matcherinfo, lean_meta_match_namedpatterns, lean_meta_match_rewrite, lean_meta_match_simph, lean_meta_match_solveoverlap, lean_meta_match_value];
+    module lean_meta_sizeof = "Lean.Meta.SizeOf";
+    initializers runtime_initialize_Lean_Meta_SizeOf, meta_initialize_Lean_Meta_SizeOf, initialize_Lean_Meta_SizeOf;
+    imports [
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
+        Lean_DefEqAttrib: runtime_initialize_Lean_DefEqAttrib, initialize_Lean_DefEqAttrib;
+        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
+    ];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_DefEqAttrib, runtime_initialize_Lean_Meta_WHNF] meta [];
+    forward [
+        l_Lean_Meta_SizeOfSpecNested_main(O, O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.main def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SizeOfSpecNested_main___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.main (boxed)
+        l_Lean_Meta_SizeOfSpecNested_throwFailed(O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwFailed def (Erased, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SizeOfSpecNested_throwFailed___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwFailed (boxed)
+        l_Lean_Meta_SizeOfSpecNested_throwFailed___redArg(O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwFailed._redArg def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SizeOfSpecNested_throwFailed___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwFailed._redArg (boxed)
+        l_Lean_Meta_SizeOfSpecNested_throwUnexpected(O, O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwUnexpected def (Erased, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SizeOfSpecNested_throwUnexpected___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwUnexpected (boxed)
+        l_Lean_Meta_SizeOfSpecNested_throwUnexpected___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwUnexpected._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_SizeOfSpecNested_throwUnexpected___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.SizeOfSpecNested.throwUnexpected._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_genSizeOf, l_Lean_Meta_genSizeOfSpec];
+    scalar_globals [];
+    port "Lean.Meta.mkSizeOfFn" = crate::size_of::exports::mk_size_of_fn {
+        fn l_Lean_Meta_mkSizeOfFn(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkSizeOfFn___boxed;
+    }
+    port "Lean.Meta.mkSizeOfFns" = crate::size_of::exports::mk_size_of_fns {
+        fn l_Lean_Meta_mkSizeOfFns(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkSizeOfFns___boxed;
+    }
+    port "Lean.Meta.mkSizeOfSpecLemmaName" = crate::size_of::exports::mk_size_of_spec_lemma_name {
+        fn l_Lean_Meta_mkSizeOfSpecLemmaName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Meta.mkSizeOfSpecLemmaInstance" = crate::size_of::exports::mk_size_of_spec_lemma_instance {
+        fn l_Lean_Meta_mkSizeOfSpecLemmaInstance(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkSizeOfSpecLemmaInstance___boxed;
+    }
+    port "Lean.Meta.mkSizeOfInstances" = crate::size_of::exports::mk_size_of_instances {
+        fn l_Lean_Meta_mkSizeOfInstances(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkSizeOfInstances___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_meta_constructions_brecon, lean_meta_constructions_caseson, lean_meta_constructions_casesonsamector, lean_meta_constructions_ctorelim, lean_meta_constructions_ctoridx, lean_meta_constructions_noconfusion, lean_meta_constructions_recon, lean_meta_constructions_sparsecaseson, lean_meta_constructions_sparsecasesoneq, lean_meta_indpredbelow, lean_meta_match_alttelescopes, lean_meta_match_basic, lean_meta_match_casearraysizes, lean_meta_match_casevalues, lean_meta_match_mvarrenaming, lean_meta_match_match, lean_meta_match_matcheqs, lean_meta_match_matcheqsext, lean_meta_match_matchpatternattr, lean_meta_match_matcherapp_basic, lean_meta_match_matcherapp_transform, lean_meta_match_matcherinfo, lean_meta_match_namedpatterns, lean_meta_match_rewrite, lean_meta_match_simph, lean_meta_match_solveoverlap, lean_meta_match_value, lean_meta_sizeof];
 }
