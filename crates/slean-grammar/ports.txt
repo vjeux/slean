@@ -1631,3 +1631,4 @@ Lean.Parser.Command.docCommentOpen._lam_0 = command_hand::doc_comment_open_entri
 Lean.Parser.Command.docCommentOpen._lam_1 = command_hand::doc_comment_open_entries::run
 # pending (runtime, reached batch 5): Lean.Parser.Command.versoCommentBodyFn = ::slean_parser::safe::term_comments::verso_comment_body_fn_entry
 # pending (runtime, reached batch 5): Lean.Parser.Term.binderDefault.parenthesizer = pp_hand::binder_default_parenthesizer
+# pending (runtime, reached batch 6): Lean.Parser.Command.commentBody.formatter = ::slean_pp::formatter::comment_body_formatter
