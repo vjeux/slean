@@ -773,3 +773,39 @@ pub fn inst_monad_trace_get_inherited_trace_options(
         .expect("inheritedTraceOptions is a reference");
     Ok(r.get())
 }
+
+mod macro_adapter_paps {
+    lean_obj::import! {
+        pub pap fn get_next_macro_scope() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadMacroAdapterCommandElabM___lam__0___boxed" / 3;
+        pub pap fn set_next_macro_scope() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instMonadMacroAdapterCommandElabM___lam__1___boxed" / 4;
+    }
+}
+
+/// `instMonadMacroAdapterCommandElabM`: `MonadMacroAdapter CommandElabM` (over
+/// `instMonadQuotationCommandElabM`).
+pub fn inst_monad_macro_adapter_command_elab_m()
+-> lean_types::lean::elab::util::MonadMacroAdapter<Obj> {
+    use lean_types::lean::elab::util::MonadMacroAdapterApi as _;
+    lean_types::lean::elab::util::MonadMacroAdapter::mk(
+        lean_calls::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
+            .get()
+            .clone(),
+        macro_adapter_paps::get_next_macro_scope().into_obj(),
+        macro_adapter_paps::set_next_macro_scope().into_obj(),
+    )
+}
+
+/// `instMonadMacroAdapterCommandElabM`'s `getNextMacroScope := return (← get).nextMacroScope`.
+pub fn inst_monad_macro_adapter_get_next_macro_scope(m: &mut CommandM<'_>) -> CommandResult<Obj> {
+    Ok(m.with_state(|s| s.next_macro_scope().clone().into_obj()))
+}
+
+/// `instMonadMacroAdapterCommandElabM`'s `setNextMacroScope next := modify ({ · with nextMacroScope := next })`.
+pub fn inst_monad_macro_adapter_set_next_macro_scope(
+    m: &mut CommandM<'_>,
+    next: Obj,
+) -> CommandResult<Obj> {
+    m.state()
+        .update(|s| s.with_next_macro_scope(Value::from_obj(next)));
+    Ok(Obj::boxed(0))
+}
