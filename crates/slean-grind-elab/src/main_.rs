@@ -1706,3 +1706,104 @@ pub fn elab_grind_pattern(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) 
 fn num_args_of(stx: &Syntax) -> usize {
     args(stx).len()
 }
+
+lean_obj::import! {
+    /// `mkGrindParams`'s library-suggestion filter `fun _ => pure true`, as Lean's compiled code
+    /// builds it (over the boxed `suggestions` flag).
+    pap fn mk_grind_params_lam_0_pap(b: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_mkGrindParams___lam__0___boxed" / 7;
+}
+
+slean_sym::name! {
+    TRACE_GRIND_DEBUG_INJ = "grind.debug.inj",
+}
+
+/// `mkGrindParams config only ps mvarId extensions?`: the parameters of a `grind` call (its
+/// theorem arguments, library suggestions and local theorems).
+pub fn mk_grind_params(
+    m: &mut lean_types::monad::TermM<'_>,
+    config: lean_types::init::grind::config::Config,
+    only: bool,
+    ps: &Obj,
+    mvar_id: lean_types::lean::expr::MVarId,
+    extensions: Option<LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>>,
+) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
+    use lean_obj::Value;
+    use lean_types::init::grind::config::ConfigApi;
+    use lean_types::lean::library_suggestions::basic::{
+        Config as LsConfig, ConfigApi as LsConfigApi,
+    };
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
+    use lean_types::lean::meta::tactic::grind::main::ParamsApi;
+    let params = match extensions {
+        Some(exts) => lean_calls::lean::meta::tactic::grind::main::mk_params(
+            m.inner_mut(),
+            config.clone(),
+            exts,
+        )?,
+        None if only => lean_calls::lean::meta::tactic::grind::main::mk_only_params(
+            m.inner_mut(),
+            config.clone(),
+        )?,
+        None => lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+            m.inner_mut(),
+            config.clone(),
+        )?,
+    };
+    let mut params = crate::param::elab_grind_params(m, params, ps, only, config.lax(), false)?;
+    if config.suggestions() {
+        let filter = mk_grind_params_lam_0_pap(Obj::boxed(usize::from(config.suggestions())));
+        let max = match config.max_suggestions().get() {
+            Some(n) => n.clone(),
+            None => Nat::small(100),
+        };
+        let ls_config = LsConfig::mk(
+            max,
+            lean_types::Option::some(lean_obj::LString::new("grind")),
+            filter.into_obj(),
+            lean_types::Option::none(),
+        );
+        let suggestions = lean_calls::lean::library_suggestions::basic::select(
+            m.inner_mut(),
+            mvar_id,
+            ls_config,
+        )?;
+        params = elab_grind_suggestions(m.inner_mut(), params, &suggestions)?;
+    }
+    if config.locals() {
+        params = elab_grind_locals(m.inner_mut(), params)?;
+    }
+    if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), TRACE_GRIND_DEBUG_INJ.get())
+    {
+        // `params.extensions[0]!` (the default extension state when there is none)
+        let ext0 = match params.extensions().iter().next() {
+            Some(e) => e.clone(),
+            None => lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE_DEFAULT.get().clone(),
+        };
+        let origins = lean_calls::lean::meta::tactic::grind::theorems::get_origins(ext0.inj());
+        let pps: Vec<lean_types::lean::message::MessageData> = origins
+            .iter()
+            .map(|o| lean_calls::lean::meta::tactic::grind::theorems::pp(o.clone()))
+            .collect();
+        let msg = lean_calls::lean::message::of_list(lean_types::List::from_vec(pps));
+        slean_core::rt::trace::add_trace(m.inner_mut(), TRACE_GRIND_DEBUG_INJ.get(), msg)?;
+    }
+    if params.anchor_refs_q().get().is_some() {
+        let cfg = params.config().clone().with_clean(false);
+        params = params.with_config(cfg);
+    }
+    Ok(params)
+}
+
+/// The export of `mkGrindParams`.
+pub fn entry_mk_grind_params(
+    m: &mut lean_types::monad::TermM<'_>,
+    config: lean_types::init::grind::config::Config,
+    only: bool,
+    ps: Obj,
+    mvar_id: lean_types::lean::expr::MVarId,
+    extensions: lean_types::Option<
+        LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>,
+    >,
+) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
+    mk_grind_params(m, config, only, &ps, mvar_id, extensions.get().cloned())
+}
