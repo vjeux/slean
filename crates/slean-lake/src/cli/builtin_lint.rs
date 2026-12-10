@@ -58,8 +58,8 @@ lean_obj::import! {
     fn entry_to_json(e: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_Linter_CodeQuality_instToJsonEntry_toJson";
     /// `Lean.findOLean mod` (IO)
     fn find_olean(m: Name) -> Result<FilePath, IoError> = "l_Lean_findOLean";
-    /// `Lean.MessageData.format` (IO)
-    fn message_data_format(msg: Obj) -> Result<Obj, IoError> = "l_Lean_MessageData_format";
+    /// `Lean.MessageData.format msg ctx?` (BaseIO: the format itself)
+    fn message_data_format(msg: Obj, ctx: Obj) -> Obj = "l_Lean_MessageData_format";
     /// `ST.Ref.get`
     fn ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
     /// `Lean.CompactedRegion.free region` (IO, unsafe)
@@ -958,7 +958,7 @@ pub fn run_package_code_quality_checks(sp: Obj, env: Obj, m: Name) -> Result<Obj
         );
         let failed = !errors.is_empty();
         for e in errors.iter() {
-            let fmt = core_io(message_data_format(e.clone()))?;
+            let fmt = message_data_format(e.clone(), Obj::boxed(0));
             core_io(eprintln(
                 lean_calls::init::data::format::basic::pretty(
                     lean_types::init::data::format::basic::Format::from_obj(fmt),
