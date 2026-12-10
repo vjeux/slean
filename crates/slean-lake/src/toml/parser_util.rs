@@ -117,6 +117,11 @@ pub fn skip_fn(_c: &ParserContext, s: &ParserState) -> ParserState {
     s.clone()
 }
 
+/// `Lake.Toml.skipFn._redArg s`: the state unchanged.
+pub fn skip_fn_red_arg(s: &Obj) -> Obj {
+    s.clone()
+}
+
 /// `Lake.Toml.usePosFn f`: `f` of the current position.
 pub fn use_pos_fn(f: Obj, c: ParserContext, s: ParserState) -> ParserState {
     let pos = s.pos().clone();
@@ -804,4 +809,53 @@ mod tests {
         assert!(is_oct_digit('7') && !is_oct_digit('8'));
         assert!(is_hex_digit('F') && is_hex_digit('a') && !is_hex_digit('g'));
     }
+}
+
+// ----- The `_redArg` forms the compiled code calls (the formatters' and parenthesizers' unused
+// arguments dropped), on untyped objects; each returns the `EStateM` result object.
+
+lean_obj::import! {
+    /// `Lean.PrettyPrinter.Parenthesizer.visitToken._redArg`
+    fn parenthesizer_visit_token_red_arg(st: &Obj) -> Obj = "l_Lean_PrettyPrinter_Parenthesizer_visitToken___redArg";
+    /// `Lean.PrettyPrinter.Formatter.visitAtom`
+    fn formatter_visit_atom(kind: Obj, ctx: &Obj, st_ref: &Obj, core_ctx: &Obj, core_st: &Obj) -> Obj = "l_Lean_PrettyPrinter_Formatter_visitAtom";
+    /// `Lean.PrettyPrinter.Formatter.symbolNoAntiquot.formatter`
+    fn formatter_symbol_no_antiquot(sym: Obj, ctx: &Obj, st_ref: &Obj, core_ctx: &Obj, core_st: &Obj) -> Obj = "l_Lean_PrettyPrinter_Formatter_symbolNoAntiquot_formatter";
+}
+
+/// `Lake.Toml.chAtom.parenthesizer._redArg`: `visitToken`.
+pub fn ch_atom_parenthesizer_red_arg(st: &Obj) -> Obj {
+    parenthesizer_visit_token_red_arg(st)
+}
+
+/// `Lake.Toml.lit.parenthesizer._redArg`: `visitToken`.
+pub fn lit_parenthesizer_red_arg(st: &Obj) -> Obj {
+    parenthesizer_visit_token_red_arg(st)
+}
+
+/// `Lake.Toml.strAtom.parenthesizer._redArg`: `visitToken`.
+pub fn str_atom_parenthesizer_red_arg(st: &Obj) -> Obj {
+    parenthesizer_visit_token_red_arg(st)
+}
+
+/// `Lake.Toml.lit.formatter._redArg kind`: `visitAtom kind`.
+pub fn lit_formatter_red_arg(
+    kind: Obj,
+    ctx: &Obj,
+    st_ref: &Obj,
+    core_ctx: &Obj,
+    core_st: &Obj,
+) -> Obj {
+    formatter_visit_atom(kind, ctx, st_ref, core_ctx, core_st)
+}
+
+/// `Lake.Toml.strAtom.formatter._redArg s`: `symbolNoAntiquot.formatter s`.
+pub fn str_atom_formatter_red_arg(
+    s: Obj,
+    ctx: &Obj,
+    st_ref: &Obj,
+    core_ctx: &Obj,
+    core_st: &Obj,
+) -> Obj {
+    formatter_symbol_no_antiquot(s, ctx, st_ref, core_ctx, core_st)
 }

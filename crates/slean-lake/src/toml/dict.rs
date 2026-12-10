@@ -302,3 +302,48 @@ pub fn fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
         f.apply3(s, kv.fst().clone(), kv.snd().clone())
     })
 }
+
+/// `Lake.Toml.RBDict.empty._redArg`: without the comparison.
+pub fn empty_red_arg() -> Obj {
+    empty(&Obj::boxed(0))
+}
+
+/// `Lake.Toml.RBDict.size._redArg`: without the comparison.
+pub fn size_red_arg(t: &Obj) -> Nat {
+    size(&Obj::boxed(0), t)
+}
+
+/// `Lake.Toml.RBDict.isEmpty._redArg`: without the comparison.
+pub fn is_empty_red_arg(t: &Obj) -> u8 {
+    u8::from(is_empty(&Obj::boxed(0), t))
+}
+
+/// `Lake.Toml.RBDict.map._redArg f t`: without the comparison.
+pub fn map_red_arg(f: Obj, t: Obj) -> Obj {
+    map(&Obj::boxed(0), f, t)
+}
+
+/// `Lake.Toml.RBDict.fold._redArg f init t`: without the comparison.
+pub fn fold_red_arg(f: Obj, init: Obj, t: Obj) -> Obj {
+    fold(&Obj::boxed(0), f, init, t)
+}
+
+/// `Lake.Toml.RBDict.find?._redArg cmp k t`: [`find_q`] without the erased types.
+pub fn find_q_red_arg(cmp: Obj, k: Obj, t: Obj) -> Obj {
+    find_q(cmp, k, t).into_obj()
+}
+
+/// `Lake.Toml.RBDict.append._redArg`: [`append`] without the erased types.
+pub fn append_red_arg(cmp: Obj, t: Obj, other: &Obj) -> Obj {
+    append(cmp, t, other)
+}
+
+/// `Lake.Toml.RBDict.filter._redArg`: [`filter`] without the erased types.
+pub fn filter_red_arg(cmp: Obj, p: Obj, t: Obj) -> Obj {
+    filter(cmp, p, t)
+}
+
+/// `Lake.Toml.RBDict.filterMap._redArg`: [`filter_map`] without the erased types.
+pub fn filter_map_red_arg(cmp: Obj, f: Obj, t: Obj) -> Obj {
+    filter_map(cmp, f, t)
+}

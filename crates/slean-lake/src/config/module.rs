@@ -596,3 +596,8 @@ pub fn root_modules(lib: Obj) -> LArray<Obj> {
         .collect();
     LArray::from_vec(v)
 }
+
+/// `Lake.ModuleMap.empty._redArg`: [`module_map_empty`] without the erased type.
+pub fn module_map_empty_red_arg() -> Obj {
+    module_map_empty()
+}

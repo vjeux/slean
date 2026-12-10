@@ -334,6 +334,11 @@ pub fn rel_lake_dir(_pkg: &Obj) -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
 
+/// `Lake.Package.relLakeDir._redArg`: `.lake`, whatever the package.
+pub fn rel_lake_dir_red_arg() -> FilePath {
+    FilePath::mk(LString::new(".lake"))
+}
+
 /// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
 pub fn build_archive_file(pkg: Obj) -> FilePath {
     let archive = LString::cast_ref(field(&pkg, 21)).as_str().to_string();

@@ -25,3 +25,23 @@ pub fn cast(a: &Obj) -> Obj {
 pub fn cast_to(a: &Obj) -> Obj {
     a.clone()
 }
+
+/// `Lake.POpaque.mk._redArg`: [`popaque_mk`] without the erased type.
+pub fn popaque_mk_red_arg(a: &Obj) -> Obj {
+    popaque_mk(a)
+}
+
+/// `Lake.Opaque.mk._redArg`: [`opaque_mk`] without the erased type.
+pub fn opaque_mk_red_arg(a: &Obj) -> Obj {
+    opaque_mk(a)
+}
+
+/// `Lake.POpaque.cast._redArg`: [`cast`] without the erased type.
+pub fn cast_red_arg(a: &Obj) -> Obj {
+    cast(a)
+}
+
+/// `Lake.POpaque.castTo._redArg`: [`cast_to`] without the erased type.
+pub fn cast_to_red_arg(a: &Obj) -> Obj {
+    cast_to(a)
+}

@@ -22,3 +22,9 @@ pub fn inst_monad_error_of_monad_lift(lift: MonadLift<Obj>, error: Obj) -> Obj {
     })
     .into_obj()
 }
+
+/// `Lake.instMonadErrorOfMonadLift._redArg`: [`inst_monad_error_of_monad_lift`] on untyped
+/// objects.
+pub fn inst_monad_error_of_monad_lift_red_arg(lift: Obj, error: Obj) -> Obj {
+    inst_monad_error_of_monad_lift(MonadLift::from_obj(lift), error)
+}

@@ -145,3 +145,23 @@ mod tests {
         }
     }
 }
+
+/// `Lake.Pattern.ofFn._redArg f name`: [`pattern_of_fn`] on untyped objects.
+pub fn pattern_of_fn_red_arg(f: Obj, name: Obj) -> Obj {
+    pattern_of_fn(f, Name::from_obj(name))
+}
+
+/// `Lake.Pattern.matches._redArg a p`: [`pattern_matches`] without the erased types.
+pub fn pattern_matches_red_arg(a: Obj, p: Obj) -> u8 {
+    u8::from(pattern_matches(a, p))
+}
+
+/// `Lake.PatternDescr.empty._redArg`: [`pattern_descr_empty`] without the erased types.
+pub fn pattern_descr_empty_red_arg() -> Obj {
+    pattern_descr_empty()
+}
+
+/// `Lake.PatternDescr.star._redArg`: [`pattern_descr_star`] without the erased types.
+pub fn pattern_descr_star_red_arg() -> Obj {
+    pattern_descr_star()
+}

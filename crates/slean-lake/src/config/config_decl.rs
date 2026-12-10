@@ -55,9 +55,19 @@ pub fn p_config_decl_config_q(_p: &Name, kind: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, kind)
 }
 
+/// `Lake.PConfigDecl.config?._redArg kind self`: without the package index.
+pub fn p_config_decl_config_q_red_arg(kind: &Obj, d: &Obj) -> LOption<Obj> {
+    config_of_kind(d, Name::cast_ref(kind))
+}
+
 /// `Lake.NConfigDecl.config? kind self`.
 pub fn n_config_decl_config_q(_p: &Name, _n: &Name, kind: &Name, d: &Obj) -> LOption<Obj> {
     config_of_kind(d, kind)
+}
+
+/// `Lake.NConfigDecl.config?._redArg kind self`: without the package and name indices.
+pub fn n_config_decl_config_q_red_arg(kind: &Obj, d: &Obj) -> LOption<Obj> {
+    config_of_kind(d, Name::cast_ref(kind))
 }
 
 /// `Lake.PConfigDecl.config'`.
@@ -124,4 +134,54 @@ pub fn n_config_decl_opaque_target_config_q(_p: &Name, _n: &Name, d: &Obj) -> LO
 pub fn config_decl_partial_key(d: &Obj) -> Obj {
     let anon = lean_obj::Obj::boxed(0);
     Obj::new_ctor(3, [anon, field(d, 1).clone()], 0).finish()
+}
+
+/// `Lake.PConfigDecl.config'._redArg`: without the index.
+pub fn p_config_decl_config_prime_red_arg(d: &Obj) -> Obj {
+    config(d)
+}
+
+/// `Lake.NConfigDecl.config'._redArg`: without the indices.
+pub fn n_config_decl_config_prime_red_arg(d: &Obj) -> Obj {
+    config(d)
+}
+
+/// `Lake.NConfigDecl.leanLibConfig?._redArg`: without the indices.
+pub fn n_config_decl_lean_lib_config_q_red_arg(d: &Obj) -> LOption<Obj> {
+    config_of_kind(d, LEAN_LIB_CONFIG_KIND.get())
+}
+
+/// `Lake.NConfigDecl.leanExeConfig?._redArg`: without the indices.
+pub fn n_config_decl_lean_exe_config_q_red_arg(d: &Obj) -> LOption<Obj> {
+    config_of_kind(d, LEAN_EXE_CONFIG_KIND.get())
+}
+
+/// `Lake.PConfigDecl.externLibConfig?._redArg`: without the index.
+pub fn p_config_decl_extern_lib_config_q_red_arg(d: &Obj) -> LOption<Obj> {
+    config_of_kind(d, EXTERN_LIB_CONFIG_KIND.get())
+}
+
+/// `Lake.NConfigDecl.externLibConfig?._redArg`: without the indices.
+pub fn n_config_decl_extern_lib_config_q_red_arg(d: &Obj) -> LOption<Obj> {
+    config_of_kind(d, EXTERN_LIB_CONFIG_KIND.get())
+}
+
+/// `Lake.PConfigDecl.opaqueTargetConfig._redArg`: without the index and the proof.
+pub fn p_config_decl_opaque_target_config_red_arg(d: &Obj) -> Obj {
+    config(d)
+}
+
+/// `Lake.NConfigDecl.opaqueTargetConfig._redArg`: without the indices and the proof.
+pub fn n_config_decl_opaque_target_config_red_arg(d: &Obj) -> Obj {
+    config(d)
+}
+
+/// `Lake.PConfigDecl.opaqueTargetConfig?._redArg`: without the index.
+pub fn p_config_decl_opaque_target_config_q_red_arg(d: &Obj) -> LOption<Obj> {
+    opaque_config(d)
+}
+
+/// `Lake.NConfigDecl.opaqueTargetConfig?._redArg`: without the indices.
+pub fn n_config_decl_opaque_target_config_q_red_arg(d: &Obj) -> LOption<Obj> {
+    opaque_config(d)
 }

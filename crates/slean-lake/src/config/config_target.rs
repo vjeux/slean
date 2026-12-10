@@ -649,3 +649,8 @@ pub fn add_package(pkg: Obj, ws: Obj) -> Obj {
     );
     add_package_prime(pkg, ws)
 }
+
+/// `Lake.Workspace.addPackage'._redArg`: [`add_package_prime`] without the erased proofs.
+pub fn add_package_prime_red_arg(pkg: Obj, ws: Obj) -> Obj {
+    add_package_prime(pkg, ws)
+}

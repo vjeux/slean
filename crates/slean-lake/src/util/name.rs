@@ -101,3 +101,23 @@ pub fn ord_name_map_empty() -> Obj {
 pub fn mk_ord_name_map() -> Obj {
     rb_array_empty()
 }
+
+/// `Lake.NameMap.empty._redArg`: [`name_map_empty`] without the erased type.
+pub fn name_map_empty_red_arg() -> Obj {
+    name_map_empty()
+}
+
+/// `Lake.DNameMap.empty._redArg`: [`dname_map_empty`] without the erased type.
+pub fn dname_map_empty_red_arg() -> Obj {
+    dname_map_empty()
+}
+
+/// `Lake.OrdNameMap.empty._redArg`: [`ord_name_map_empty`] without the erased type.
+pub fn ord_name_map_empty_red_arg() -> Obj {
+    ord_name_map_empty()
+}
+
+/// `Lake.mkOrdNameMap._redArg`: [`mk_ord_name_map`] without the erased type.
+pub fn mk_ord_name_map_red_arg() -> Obj {
+    mk_ord_name_map()
+}

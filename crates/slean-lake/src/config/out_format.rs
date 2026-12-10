@@ -75,3 +75,13 @@ pub fn pp_module_header(header: &ModuleHeader) -> LString {
     }
     LString::new(&s)
 }
+
+/// `Lake.arrayToLines._redArg`: [`array_to_lines`] on untyped objects.
+pub fn array_to_lines_red_arg(items: Obj, f: Obj) -> Obj {
+    array_to_lines(LArray::from_obj(items), f).into_obj()
+}
+
+/// `Lake.listToLines._redArg`: [`list_to_lines`] on untyped objects.
+pub fn list_to_lines_red_arg(items: Obj, f: Obj) -> Obj {
+    list_to_lines(List::from_obj(items), f).into_obj()
+}

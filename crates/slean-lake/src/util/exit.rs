@@ -29,3 +29,13 @@ pub fn exit_if_error_code(pure: Pure<Obj>, exit: Obj, rc: u32) -> Obj {
         Closure::from_obj(pure.into_obj()).apply2(Obj::boxed(0), Obj::boxed(0))
     }
 }
+
+/// `Lake.instMonadExitOfMonadLift._redArg`: [`inst_monad_exit_of_monad_lift`] on untyped objects.
+pub fn inst_monad_exit_of_monad_lift_red_arg(lift: Obj, exit: Obj) -> Obj {
+    inst_monad_exit_of_monad_lift(MonadLift::from_obj(lift), exit)
+}
+
+/// `Lake.exitIfErrorCode._redArg`: [`exit_if_error_code`] on untyped objects.
+pub fn exit_if_error_code_red_arg(pure: Obj, exit: Obj, rc: u32) -> Obj {
+    exit_if_error_code(Pure::from_obj(pure), exit, rc)
+}

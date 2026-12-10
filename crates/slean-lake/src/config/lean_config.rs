@@ -76,6 +76,11 @@ pub fn lean_args(_t: u8) -> LArray<LString> {
     LArray::new()
 }
 
+/// `Lake.BuildType.leanArgs._redArg`: none, whatever the build type.
+pub fn lean_args_red_arg() -> LArray<LString> {
+    LArray::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

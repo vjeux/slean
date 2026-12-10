@@ -499,3 +499,122 @@ pub fn table_try_decode_d(
         None => ok(default, es),
     }
 }
+
+// ----- The `_redArg` forms the compiled code calls: the declarations above without their
+// erased arguments, on untyped objects.
+
+/// `Lake.Toml.ensureDecode._redArg`.
+pub fn ensure_decode_red_arg(x: Obj, es: Obj) -> Obj {
+    ensure_decode(x, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.tryDecodeD._redArg`.
+pub fn try_decode_d_red_arg(default: Obj, x: Obj, es: Obj) -> Obj {
+    try_decode_d(default, x, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.tryDecode?._redArg`.
+pub fn try_decode_q_red_arg(x: Obj, es: Obj) -> Obj {
+    try_decode_q(x, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.tryDecode._redArg`.
+pub fn try_decode_red_arg(inst: Obj, x: Obj, es: Obj) -> Obj {
+    try_decode(
+        lean_types::init::prelude::Inhabited::from_obj(inst),
+        x,
+        Errors::from_obj(es),
+    )
+    .into_obj()
+}
+
+/// `Lake.Toml.optDecodeD._redArg`.
+pub fn opt_decode_d_red_arg(default: Obj, a_q: Obj, f: Obj, es: Obj) -> Obj {
+    opt_decode_d(default, LOption::from_obj(a_q), f, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.optDecode._redArg`.
+pub fn opt_decode_red_arg(inst: Obj, a_q: Obj, f: Obj, es: Obj) -> Obj {
+    opt_decode(
+        lean_types::init::prelude::Inhabited::from_obj(inst),
+        LOption::from_obj(a_q),
+        f,
+        Errors::from_obj(es),
+    )
+    .into_obj()
+}
+
+/// `Lake.Toml.optDecode?._redArg`.
+pub fn opt_decode_q_red_arg(a_q: Obj, f: Obj, es: Obj) -> Obj {
+    opt_decode_q(LOption::from_obj(a_q), f, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.throwDecodeErrorAt._redArg`.
+pub fn throw_decode_error_at_red_arg(r: Obj, msg: Obj, es: Obj) -> Obj {
+    throw_decode_error_at(
+        Syntax::from_obj(r),
+        LString::from_obj(msg),
+        Errors::from_obj(es),
+    )
+    .into_obj()
+}
+
+/// `Lake.decodeToml._redArg`.
+pub fn decode_toml_red_arg(dec: Obj, v: Obj, es: Obj) -> Obj {
+    decode_toml(dec, v, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.Value.decodeArray._redArg`.
+pub fn value_decode_array_red_arg(dec: Obj, v: Obj, es: Obj) -> Obj {
+    value_decode_array(dec, v, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.Value.decodeArrayOrSingleton._redArg`.
+pub fn decode_array_or_singleton_red_arg(dec: Obj, v: Obj, es: Obj) -> Obj {
+    decode_array_or_singleton(dec, v, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.Table.decode._redArg`.
+pub fn table_decode_red_arg(dec: Obj, t: Obj, k: Obj, r: Obj, es: Obj) -> Obj {
+    table_decode(
+        dec,
+        t,
+        Name::from_obj(k),
+        Syntax::from_obj(r),
+        Errors::from_obj(es),
+    )
+    .into_obj()
+}
+
+/// `Lake.Toml.Table.decode?._redArg`.
+pub fn table_decode_q_red_arg(dec: Obj, t: Obj, k: Obj, es: Obj) -> Obj {
+    table_decode_q(dec, t, Name::from_obj(k), Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.Table.decodeD._redArg`.
+pub fn table_decode_d_red_arg(dec: Obj, t: Obj, k: Obj, default: Obj, es: Obj) -> Obj {
+    table_decode_d(dec, t, Name::from_obj(k), default, Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.Table.tryDecode._redArg`.
+pub fn table_try_decode_red_arg(inst: Obj, dec: Obj, t: Obj, k: Obj, r: Obj, es: Obj) -> Obj {
+    table_try_decode(
+        lean_types::init::prelude::Inhabited::from_obj(inst),
+        dec,
+        t,
+        Name::from_obj(k),
+        Syntax::from_obj(r),
+        Errors::from_obj(es),
+    )
+    .into_obj()
+}
+
+/// `Lake.Toml.Table.tryDecode?._redArg`.
+pub fn table_try_decode_q_red_arg(dec: Obj, t: Obj, k: Obj, es: Obj) -> Obj {
+    table_try_decode_q(dec, t, Name::from_obj(k), Errors::from_obj(es)).into_obj()
+}
+
+/// `Lake.Toml.Table.tryDecodeD._redArg`.
+pub fn table_try_decode_d_red_arg(dec: Obj, k: Obj, default: Obj, t: Obj, es: Obj) -> Obj {
+    table_try_decode_d(dec, Name::from_obj(k), default, t, Errors::from_obj(es)).into_obj()
+}

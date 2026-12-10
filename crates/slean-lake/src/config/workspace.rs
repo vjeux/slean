@@ -108,6 +108,11 @@ pub fn rel_lake_dir(_ws: &Obj) -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
 
+/// `Lake.Workspace.relLakeDir._redArg`: `.lake`, whatever the workspace.
+pub fn rel_lake_dir_red_arg() -> FilePath {
+    FilePath::mk(LString::new(".lake"))
+}
+
 fn or_root(ws: &Obj, env_field: usize, pkg_field: usize) -> LOption<Boxed<bool>> {
     let own = LOption::<Boxed<bool>>::cast_ref(field(lake_env(ws), env_field));
     if own.get().is_some() {
