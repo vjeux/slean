@@ -3358,3 +3358,7 @@ Lake.Script.run = config::script::script_run
 # pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.pub = cli::shake::needs_kind_pub
 # pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPriv = cli::shake::needs_kind_meta_priv
 # pending (batch off until the landing gate): _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind.metaPub = cli::shake::needs_kind_meta_pub
+# pending (batch off until the landing gate): Lake.BuildSpec.fetch = cli::build::build_spec_fetch
+# pending (batch off until the landing gate): Lake.BuildSpec.query = cli::build::build_spec_query
+# pending (batch off until the landing gate): Lake.buildSpecs = cli::build::build_specs
+# pending (batch off until the landing gate): Lake.querySpecs = cli::build::query_specs

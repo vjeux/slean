@@ -269,3 +269,171 @@ pub fn parse_target_specs(ws: &Obj, specs: &lean_types::List<LString>) -> Result
     }
     Ok(LArray::from_vec(results).into_obj())
 }
+
+// ----- `BuildSpec.fetch`/`build`/`query`, `buildSpecs`, `querySpecs` (in `FetchM`: the index
+// build function, the package, the call stack, the store, the context and the log)
+
+/// An `EResult`'s value and state, or the error result itself.
+fn eresult_ok(r: Obj) -> Result<(Obj, Obj), Obj> {
+    let c = r.ctor().expect("an EResult");
+    if c.tag() == 0 {
+        Ok((c.field(0).clone(), c.field(1).clone()))
+    } else {
+        Err(r.clone())
+    }
+}
+
+fn ok(v: Obj, log: Obj) -> Obj {
+    Obj::new_ctor(0, [v, log], 0).finish()
+}
+
+/// The registration caption of a spec's job: its key's simple string.
+fn spec_caption(info: &Obj) -> LString {
+    crate::build::key::to_simple_string(crate::build::fetch::build_info_key_port(info.clone()))
+}
+
+/// `Lake.BuildSpec.fetch self`: `maybeRegisterJob self.info.key.toSimpleString (← self.info.fetch)`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_spec_fetch(
+    spec: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &crate::build::job_m::Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let info = spec.ctor().expect("a BuildSpec").field(0).clone();
+    let r = crate::build::fetch::build_info_fetch(
+        info.clone(),
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    );
+    match eresult_ok(r) {
+        Ok((job, log)) => crate::build::register::maybe_register_job(
+            spec_caption(&info),
+            job,
+            &fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        ),
+        Err(e) => e,
+    }
+}
+
+/// `Lake.BuildSpec.query self fmt`: the fetched job's value formatted with `self.format fmt`,
+/// registered like `fetch`'s.
+#[allow(clippy::too_many_arguments)]
+pub fn build_spec_query(
+    spec: Obj,
+    fmt: u8,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &crate::build::job_m::Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let c = spec.ctor().expect("a BuildSpec");
+    let (info, format) = (c.field(0).clone(), c.field(1).clone());
+    let r = crate::build::fetch::build_info_fetch(
+        info.clone(),
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    );
+    match eresult_ok(r) {
+        Ok((job, log)) => {
+            let f = lean_obj::closure::Closure::cast_ref(&format).apply1(Obj::boxed(fmt as usize));
+            let job = crate::build::job_monad::job_map(
+                <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
+                )
+                .into_obj(),
+                f,
+                job,
+                lean_obj::Nat::from_u64(0),
+                false,
+            );
+            crate::build::register::maybe_register_job(
+                spec_caption(&info),
+                job,
+                &fetch,
+                pkg,
+                stack,
+                store,
+                ctx,
+                log,
+            )
+        }
+        Err(e) => e,
+    }
+}
+
+/// `Lake.buildSpecs specs`: `Job.mixArray (← specs.mapM (·.build))`.
+#[allow(clippy::too_many_arguments)]
+pub fn build_specs(
+    specs: LArray<Obj>,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &crate::build::job_m::Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let mut log = log;
+    let mut jobs = Vec::with_capacity(specs.len());
+    for s in specs.iter() {
+        let r = build_spec_fetch(s.clone(), fetch.clone(), pkg, stack, store, ctx, log);
+        match eresult_ok(r) {
+            Ok((job, l)) => {
+                jobs.push(crate::build::job_basic::to_opaque(job));
+                log = l;
+            }
+            Err(e) => return e,
+        }
+    }
+    let job =
+        crate::build::job_monad::mix_array(&LArray::from_vec(jobs), LString::new("<collection>"));
+    ok(job, log)
+}
+
+/// `Lake.querySpecs specs fmt`: `Job.collectArray (← specs.mapM (·.query fmt))`.
+#[allow(clippy::too_many_arguments)]
+pub fn query_specs(
+    specs: LArray<Obj>,
+    fmt: u8,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &crate::build::job_m::Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let mut log = log;
+    let mut jobs = Vec::with_capacity(specs.len());
+    for s in specs.iter() {
+        let r = build_spec_query(s.clone(), fmt, fetch.clone(), pkg, stack, store, ctx, log);
+        match eresult_ok(r) {
+            Ok((job, l)) => {
+                jobs.push(job);
+                log = l;
+            }
+            Err(e) => return e,
+        }
+    }
+    let job = crate::build::job_monad::collect_array(
+        &LArray::from_vec(jobs),
+        LString::new("<collection>"),
+    );
+    ok(job, log)
+}
