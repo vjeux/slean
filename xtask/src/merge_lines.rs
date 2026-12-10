@@ -138,9 +138,12 @@ pub struct Dedupe {
     /// Stale pending lines dropped: a key with an on entry and an identical pending one older
     /// than it (the union merge kept the pre-switch-on line).
     pub stale_pending: usize,
-    /// Keys whose pending entry is newer than their on entry (a switch-off a merge undid), for
-    /// their owners.
+    /// Keys whose pending entry is newer than their on entry by both author and committer time
+    /// (a switch-off a merge undid), for their owners.
     pub undone_switch_offs: Vec<String>,
+    /// Keys whose pending and on entries the two times order differently (a rebase rewrote one),
+    /// for their owners.
+    pub ambiguous: Vec<String>,
     /// Other keys whose duplicates differ, for their owners.
     pub differing: Vec<String>,
 }
@@ -148,7 +151,7 @@ pub struct Dedupe {
 /// `text` without the union merge's leftovers: exact duplicate lines of a key (the first stays),
 /// and pending duplicates of an on entry older than it (`times[i]`: line i's last change, unix
 /// seconds, from `git blame`; none: every pending duplicate counts as older).
-pub fn dedupe(path: &str, text: &str, times: &[u64]) -> (String, Dedupe) {
+pub fn dedupe(path: &str, text: &str, times: &[(u64, u64)]) -> (String, Dedupe) {
     let lines: Vec<&str> = text.lines().collect();
     let keyed = |k: &str| k.starts_with("decl\t") || k.starts_with("row\t");
     let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
@@ -194,14 +197,17 @@ pub fn dedupe(path: &str, text: &str, times: &[u64]) -> (String, Dedupe) {
             .collect();
         let same = |i: usize, j: usize| entry_of(lines[i]) == entry_of(lines[j]);
         if on.len() == 1 && !pending.is_empty() && pending.iter().all(|&p| same(p, on[0])) {
-            let t = |i: usize| times.get(i).copied().unwrap_or(0);
-            if pending.iter().all(|&p| t(p) <= t(on[0])) {
+            let t = |i: usize| times.get(i).copied().unwrap_or((0, 0));
+            let (on_a, on_c) = t(on[0]);
+            if pending.iter().all(|&p| t(p).0 <= on_a && t(p).1 <= on_c) {
                 for p in pending {
                     drop[p] = true;
                     report.stale_pending += 1;
                 }
-            } else {
+            } else if pending.iter().all(|&p| t(p).0 > on_a && t(p).1 > on_c) {
                 report.undone_switch_offs.push(name);
+            } else {
+                report.ambiguous.push(name);
             }
         } else {
             report.differing.push(name);
@@ -220,7 +226,7 @@ pub fn dedupe(path: &str, text: &str, times: &[u64]) -> (String, Dedupe) {
 /// Each line's last change in `git blame` (its author time, unix seconds: a rebase rewrites the
 /// committer time, not the author's), for [`dedupe`]: run in the file's own
 /// directory, so the blame is of the checkout the file is in.
-fn blame_times(_root: &Path, file: &str) -> Vec<u64> {
+fn blame_times(_root: &Path, file: &str) -> Vec<(u64, u64)> {
     let p = Path::new(file);
     let dir = p
         .parent()
@@ -237,10 +243,16 @@ fn blame_times(_root: &Path, file: &str) -> Vec<u64> {
     else {
         return vec![];
     };
-    String::from_utf8_lossy(&o.stdout)
-        .lines()
-        .filter_map(|l| l.strip_prefix("author-time "))
-        .filter_map(|t| t.trim().parse().ok())
+    let text = String::from_utf8_lossy(&o.stdout);
+    let field = |k: &str| -> Vec<u64> {
+        text.lines()
+            .filter_map(|l| l.strip_prefix(k))
+            .filter_map(|t| t.trim().parse().ok())
+            .collect()
+    };
+    field("author-time ")
+        .into_iter()
+        .zip(field("committer-time "))
         .collect()
 }
 
@@ -284,16 +296,37 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             if removed > 0 {
                 std::fs::write(f, &out).map_err(|e| format!("{f}: {e}"))?;
             }
-            if removed > 0 || !r.undone_switch_offs.is_empty() || !r.differing.is_empty() {
+            if removed > 0
+                || !r.undone_switch_offs.is_empty()
+                || !r.ambiguous.is_empty()
+                || !r.differing.is_empty()
+            {
                 println!(
-                    "{f}: {} exact and {} stale pending duplicate(s) removed; {} switch-off(s) a merge undid: {}; {} other differing key(s): {}",
+                    "{f}: {} exact and {} stale pending duplicate(s) removed; {} switch-off(s) a merge undid: {}; {} ambiguous (the times disagree): {}; {} other differing key(s): {}",
                     r.exact,
                     r.stale_pending,
                     r.undone_switch_offs.len(),
                     r.undone_switch_offs.join(", "),
+                    r.ambiguous.len(),
+                    r.ambiguous.join(", "),
                     r.differing.len(),
                     r.differing.join(", ")
                 );
+            }
+            // Each reported key's lines with their author and committer times, for its owner.
+            for k in r
+                .undone_switch_offs
+                .iter()
+                .chain(&r.ambiguous)
+                .chain(&r.differing)
+            {
+                println!("  {k}:");
+                for (i, l) in text.lines().enumerate() {
+                    if key_of(f, l).split('\t').nth(1) == Some(k.as_str()) {
+                        let (a, c) = times.get(i).copied().unwrap_or((0, 0));
+                        println!("    line {} (authored {a}, committed {c}): {l}", i + 1);
+                    }
+                }
             }
         }
         println!("merge-lines --dedupe: {total} line(s) removed");
@@ -361,7 +394,18 @@ mod tests {
         // f: an exact duplicate; g: a stale pending (older) of an on entry; h: a pending newer
         // than its on entry (a switch-off a merge undid); k: two on entries with different paths.
         let text = "# a\nLean.A.f = a::f\nLean.A.f = a::f\n# pending: Lean.A.g = a::g\nLean.A.g = a::g\nLean.A.h = a::h\n# pending (perf): Lean.A.h = a::h\nLean.A.k = a::k\nLean.A.k = b::k\n# a\n";
-        let times = [1, 1, 1, 1, 2, 1, 3, 1, 1, 1];
+        let times = [
+            (1, 1),
+            (1, 1),
+            (1, 1),
+            (1, 1),
+            (2, 2),
+            (1, 1),
+            (3, 3),
+            (1, 1),
+            (1, 1),
+            (1, 1),
+        ];
         let (out, r) = dedupe(p, text, &times);
         assert_eq!(
             out,
