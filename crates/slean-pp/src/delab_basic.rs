@@ -832,12 +832,13 @@ fn body_uses_suggestion(
     body: &Expr,
     suggestion: &Name,
 ) -> bool {
-    let l2 = l.clone();
-    let s2 = suggestion.clone();
-    let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+    let caps = vec![l.clone().into_obj(), suggestion.clone().into_obj()];
+    let p = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, args| {
+        let l2 = lean_types::lean::local_context::LocalContext::from_obj(c[0].clone());
+        let s2 = Name::from_obj(c[1].clone());
         let e = Expr::from_obj(args[0].clone());
         let hit = matches!(e.view(), ExprView::Fvar { .. })
-            && match lean_calls::lean::local_context::find_f_var_q(l2.clone(), &e).get() {
+            && match lean_calls::lean::local_context::find_f_var_q(l2, &e).get() {
                 Some(d) => lean_calls::lean::local_context::user_name(d) == s2,
                 None => false,
             };

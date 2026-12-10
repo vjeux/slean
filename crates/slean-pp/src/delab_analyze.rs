@@ -497,11 +497,18 @@ pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         }
     }
     // `e.replaceLevel fun | .param n => replaceMap[n]! | l => if !l.hasParam then some l else none`
-    let f = lean_obj::closure::Closure::from_fn(1, move |args: Vec<Obj>| {
+    let (names, levels): (Vec<Name>, Vec<Level>) = map.into_iter().unzip();
+    let caps = vec![
+        lean_obj::LArray::from_vec(names).into_obj(),
+        lean_obj::LArray::from_vec(levels).into_obj(),
+    ];
+    let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, args: Vec<Obj>| {
+        let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
+        let levels = lean_obj::LArray::<Level>::cast_ref(&c[1]);
         let l = Level::from_obj(args[0].clone());
         let r = match l.view() {
-            LevelView::Param { a0: n } => match map.iter().find(|(k, _)| k == n) {
-                Some((_, v)) => Some(v.clone()),
+            LevelView::Param { a0: n } => match names.iter().position(|k| k == n) {
+                Some(i) => levels.get(i).cloned(),
                 None => Some(Level::zero()),
             },
             _ if !l.has_param() => Some(l.clone()),

@@ -95,7 +95,9 @@ fn get_arg_bang(e: &Expr, i: usize) -> Expr {
 pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
     let ty = mk_const(ty_name(ctx));
     let parser = name(&["Lean", "Parser", "Parser"]);
-    let f = lean_obj::closure::Closure::from_fn(1, move |args: Vec<Obj>| {
+    let caps = vec![ty.into_obj(), parser.into_obj()];
+    let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, args: Vec<Obj>| {
+        let (ty, parser) = (Expr::cast_ref(&c[0]), Name::cast_ref(&c[1]));
         let e = Expr::from_obj(args[0].clone());
         let e = if lean_calls::lean::expr::is_opt_param(&e) {
             match e.view() {
@@ -108,7 +110,7 @@ pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
         } else {
             e
         };
-        if is_const_of(&e, &parser) {
+        if is_const_of(&e, parser) {
             lean_types::Option::some(ty.clone()).into_obj()
         } else {
             lean_types::Option::<Expr>::none().into_obj()

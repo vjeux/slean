@@ -283,17 +283,18 @@ fn names_to_string(ns: &[Name]) -> String {
 
 /// The local declarations of a context, in order.
 fn decls(l: &LocalContext) -> Vec<LocalDecl> {
-    let acc = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let a2 = acc.clone();
-    // `LocalContext.foldr` from the last declaration to the first; collected then reversed
-    let f = Closure::from_fn(2, move |args| {
-        a2.borrow_mut().push(LocalDecl::from_obj(args[0].clone()));
-        args[1].clone()
+    // `LocalContext.foldr` from the last declaration to the first, consing: the list in order
+    let f = Closure::from_fn_with(vec![], 2, |_, mut args| {
+        let acc = args.pop().expect("the list");
+        let d = args.pop().expect("a declaration");
+        lean_types::List::<Obj>::cons(d, lean_types::List::<Obj>::from_obj(acc)).into_obj()
     });
-    let _: Obj = lean_calls::lean::local_context::foldr(l.clone(), f.into_obj(), Obj::boxed(0));
-    let mut v = acc.borrow().clone();
-    v.reverse();
-    v
+    let nil = lean_types::List::<Obj>::nil().into_obj();
+    let l: Obj = lean_calls::lean::local_context::foldr(l.clone(), f.into_obj(), nil);
+    lean_types::List::<Obj>::from_obj(l)
+        .iter()
+        .map(|d| LocalDecl::from_obj(d.clone()))
+        .collect()
 }
 
 fn decl_fvar_id(d: &LocalDecl) -> FVarId {
