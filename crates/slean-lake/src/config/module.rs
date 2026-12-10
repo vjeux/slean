@@ -639,8 +639,8 @@ fn module_name_of(m: &Obj) -> &Name {
 }
 
 /// `Lake.instBEqModule._lam_0`: `m.name == n.name`.
-pub fn inst_beq_module_lam_0(m: &Obj, n: &Obj) -> bool {
-    lean_calls::init::prelude::name_beq(module_name_of(m), module_name_of(n))
+pub fn inst_beq_module_lam_0(m: &Obj, n: &Obj) -> u8 {
+    lean_calls::init::prelude::name_beq(module_name_of(m), module_name_of(n)) as u8
 }
 
 /// `Lake.instHashableModule._lam_0`: `hash m.name`.

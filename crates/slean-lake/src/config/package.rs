@@ -497,9 +497,9 @@ pub fn inst_type_name_post_update_hook_decl() -> Obj {
 // ----- The instances' lambdas (the closures' code, exported for the instance paps).
 
 /// `Lake.Package.instBEq._lam_0`: `p1.wsIdx == p2.wsIdx`.
-pub fn package_inst_beq_lam_0(p1: &Obj, p2: &Obj) -> bool {
+pub fn package_inst_beq_lam_0(p1: &Obj, p2: &Obj) -> u8 {
     let idx = |p: &Obj| Nat::cast_ref(p.ctor().expect("a Package").field(0)).clone();
-    idx(p1) == idx(p2)
+    (idx(p1) == idx(p2)) as u8
 }
 
 /// `Lake.Package.instHashable._lam_0`: `hash pkg.keyName`.

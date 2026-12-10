@@ -368,8 +368,3 @@ pub(crate) fn insert_some(ord: Order<'_>, k: Obj, v: Option<Obj>, t: Obj) -> Obj
         None => t,
     }
 }
-
-/// `Lake.Toml.RBDict.insert._redArg`.
-pub fn insert_red_arg(cmp: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
-    insert(cmp, k, v, t)
-}

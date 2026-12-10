@@ -407,11 +407,6 @@ pub fn inst_smart_insert_option(inst: Obj) -> Obj {
 
 // ----- The `_redArg` forms (no type arguments; objects throughout).
 
-/// `Lake.Toml.encodeArray?._redArg`.
-pub fn encode_array_q_red_arg(inst: Obj, xs: Obj) -> Obj {
-    encode_array_q(inst, LArray::from_obj(xs)).into_obj()
-}
-
 /// `Lake.Toml.Table.insert._redArg`.
 pub fn table_insert_red_arg(inst: Obj, k: Obj, v: Obj, t: Obj) -> Obj {
     table_insert(inst, Name::from_obj(k), v, t)

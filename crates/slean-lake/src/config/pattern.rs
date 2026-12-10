@@ -272,6 +272,6 @@ pub fn inst_coe_array_string_str_pat_descr_lam_0(xs: Obj) -> Obj {
 
 /// `Lake.instInhabitedPattern.default_1._redArg._lam_0`: the default filter (`default`:
 /// `false`).
-pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> bool {
-    false
+pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> u8 {
+    0
 }
