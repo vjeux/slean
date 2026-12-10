@@ -368,6 +368,23 @@ pub type ElabElimM<'a> = Layer<
     crate::lean::elab::app::ElabElimState,
     TermM<'a>,
 >;
+/// `Lean.Elab.Do.DoElabM := ReaderT Do.Context TermElabM` (`Lean/Elab/Do/Basic.lean`; elab-do
+/// track).
+pub type DoElabM<'a> = ReaderLayer<'a, crate::lean::elab::r#do::basic::Context, TermM<'a>>;
+/// [`DoElabM`]'s family (the `do` elaborator's continuations are `DoElabM` actions).
+pub struct DoElabFamily;
+impl lean_obj::closure::MonadFamily for DoElabFamily {
+    type Handle<'a> = DoElabM<'a>;
+}
+/// `Lean.Elab.Term.Do.ToCodeBlock.M := ReaderT ToCodeBlock.Context TermElabM` (the legacy `do`
+/// elaborator's code-block builder, `Lean/Elab/Do/Legacy.lean`; elab-do track).
+pub type ToCodeBlockM<'a> =
+    ReaderLayer<'a, crate::lean::elab::r#do::legacy::ToCodeBlockContext, TermM<'a>>;
+/// [`ToCodeBlockM`]'s family.
+pub struct ToCodeBlockFamily;
+impl lean_obj::closure::MonadFamily for ToCodeBlockFamily {
+    type Handle<'a> = ToCodeBlockM<'a>;
+}
 pub struct ElabAppArgsFamily;
 pub struct ElabElimFamily;
 impl lean_obj::closure::MonadFamily for ElabAppArgsFamily {

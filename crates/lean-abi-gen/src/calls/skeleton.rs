@@ -549,6 +549,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         "-c-c-c-c",
     ),
     ("Lean.Elab.Term.ElabElim.M", "ElabElimM", 8, "-c-c-c-c"),
+    // `ReaderT Do.Context TermElabM` (elab-do: Lean/Elab/Do/Basic.lean).
+    ("Lean.Elab.Do.DoElabM", "DoElabM", 7, "--c-c-c"),
+    (
+        "Lean.Elab.Term.Do.ToCodeBlock.M",
+        "ToCodeBlockM",
+        7,
+        "--c-c-c",
+    ),
     (
         "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM",
         "StructInstM",
