@@ -19,7 +19,11 @@ pub const USAGE: &str = "  originals [--root DIR]
 /// One owner's counts.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub struct Counts {
+    /// Forwards whose declaration is unported.
     pub forwards: usize,
+    /// Forwards of aux symbols (`___boxed`, `_redArg`, `_lam_N`, `_closed_N`, `_spec_N`,
+    /// `match_N`) of declarations already ported.
+    pub aux_forwards: usize,
     pub initializers: usize,
     pub globals: usize,
     pub lookups: usize,
@@ -27,12 +31,15 @@ pub struct Counts {
 
 impl Counts {
     fn total(&self) -> usize {
-        self.forwards + self.initializers + self.globals + self.lookups
+        self.forwards + self.aux_forwards + self.initializers + self.globals + self.lookups
     }
 }
 
 /// The counts of one generated exports file, per Lean module.
-pub fn count_exports(text: &str) -> BTreeMap<String, Counts> {
+pub fn count_exports(
+    text: &str,
+    ported: &std::collections::BTreeSet<String>,
+) -> BTreeMap<String, Counts> {
     let mut out: BTreeMap<String, Counts> = BTreeMap::new();
     let mut module: Option<String> = None;
     let mut init_steps = false;
@@ -46,10 +53,13 @@ pub fn count_exports(text: &str) -> BTreeMap<String, Counts> {
             if t.ends_with("];") {
                 let c = out.entry(module.clone().unwrap_or_default()).or_default();
                 if *kind == "forward" {
-                    c.forwards += buf
-                        .lines()
-                        .filter(|l| l.contains('(') && l.contains("->"))
-                        .count();
+                    for l in buf.lines().filter(|l| l.contains('(') && l.contains("->")) {
+                        if is_aux_of_ported(l, ported) {
+                            c.aux_forwards += 1;
+                        } else {
+                            c.forwards += 1;
+                        }
+                    }
                 } else {
                     c.globals += list_len(buf);
                 }
@@ -99,6 +109,48 @@ pub fn count_exports(text: &str) -> BTreeMap<String, Counts> {
     out
 }
 
+/// Whether a forward entry line (`l_x(O) -> O; // Lean.X.y._redArg def ...`) is an aux symbol
+/// (`___boxed`, `_redArg`, `_lam_N`, `_closed_N`, `_spec_N`, `match_N`, ...) of a declaration
+/// in `ported`.
+fn is_aux_of_ported(line: &str, ported: &std::collections::BTreeSet<String>) -> bool {
+    let Some((_, comment)) = line.split_once("// ") else {
+        return false;
+    };
+    let mut words = comment.split_whitespace();
+    let Some(decl) = words.next() else {
+        return false;
+    };
+    let boxed = words.next() == Some("(boxed)");
+    let base = base_decl(decl);
+    (boxed || base != decl) && ported.contains(base)
+}
+
+/// The declaration an aux name belongs to: the components before the first aux one (one
+/// starting with `_`, past a leading `_private` prefix, or `match_N`/`proof_N`).
+fn base_decl(name: &str) -> &str {
+    let parts: Vec<&str> = name.split('.').collect();
+    // A private name (`_private.Lean.M.0.Lean.f`) keeps its prefix up to the `0`.
+    let start = if parts.first() == Some(&"_private") {
+        parts.iter().position(|p| *p == "0").map_or(1, |i| i + 1)
+    } else {
+        0
+    };
+    let aux = parts.iter().enumerate().skip(start + 1).find(|(_, p)| {
+        p.starts_with('_')
+            || ["match_", "proof_", "eq_"].iter().any(|k| {
+                p.strip_prefix(k)
+                    .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+            })
+    });
+    match aux {
+        Some((i, _)) => {
+            let len: usize = parts[..i].iter().map(|p| p.len() + 1).sum::<usize>() - 1;
+            &name[..len]
+        }
+        None => name,
+    }
+}
+
 /// The entries of a `[a, b, c];` list's text (the part after `[`).
 fn list_len(buf: &str) -> usize {
     let inner = buf.split("];").next().unwrap_or("");
@@ -138,6 +190,7 @@ pub fn count_lookups(text: &str) -> usize {
 /// The counts per owner in the checkout at `root`.
 pub fn originals(root: &Path) -> BTreeMap<String, Counts> {
     let mut out: BTreeMap<String, Counts> = BTreeMap::new();
+    let (ported, _) = crate::remaining::port_entries(root);
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
         return out;
     };
@@ -161,11 +214,12 @@ pub fn originals(root: &Path) -> BTreeMap<String, Counts> {
             };
             if f.components().any(|c| c.as_os_str() == "gen") {
                 if text.contains("export! {") {
-                    for (m, c) in count_exports(&text) {
+                    for (m, c) in count_exports(&text, &ported) {
                         let o = out
                             .entry(crate::porting::owner(&m).to_string())
                             .or_default();
                         o.forwards += c.forwards;
+                        o.aux_forwards += c.aux_forwards;
                         o.initializers += c.initializers;
                         o.globals += c.globals;
                     }
@@ -192,7 +246,7 @@ pub fn table(counts: &BTreeMap<String, Counts>, head: &str) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
-        "Compiled originals still reached at run time at {head} (all must reach 0 for the all-Rust binary):\n\n| owner | forwards | original initializers | globals/aliases | hand-written lookups | total |\n|---|--:|--:|--:|--:|--:|"
+        "Compiled originals still reached at run time at {head} (all must reach 0 for the all-Rust binary):\n\n| owner | (a) forwards, declaration unported | (b) aux forwards of ported declarations | (c) original initializers | (d) globals/aliases | hand-written lookups | total |\n|---|--:|--:|--:|--:|--:|--:|"
     );
     let mut rows: Vec<(&String, &Counts)> = counts.iter().filter(|(_, c)| c.total() > 0).collect();
     rows.sort_by_key(|(_, c)| std::cmp::Reverse(c.total()));
@@ -200,22 +254,25 @@ pub fn table(counts: &BTreeMap<String, Counts>, head: &str) -> String {
     for (o, c) in rows {
         let _ = writeln!(
             s,
-            "| {o} | {} | {} | {} | {} | {} |",
+            "| {o} | {} | {} | {} | {} | {} | {} |",
             c.forwards,
+            c.aux_forwards,
             c.initializers,
             c.globals,
             c.lookups,
             c.total()
         );
         t.forwards += c.forwards;
+        t.aux_forwards += c.aux_forwards;
         t.initializers += c.initializers;
         t.globals += c.globals;
         t.lookups += c.lookups;
     }
     let _ = writeln!(
         s,
-        "| **all** | {} | {} | {} | {} | **{}** |",
+        "| **all** | {} | {} | {} | {} | {} | **{}** |",
         t.forwards,
+        t.aux_forwards,
         t.initializers,
         t.globals,
         t.lookups,
@@ -246,29 +303,43 @@ mod tests {
     use super::*;
 
     /// spec 040 FR28: an export! block's forwards, copied globals and (without init_steps) its
-    /// original's initializer count; a hand-written lookup of an original counts.
+    /// spec 040 FR28: an export! block's forwards (split into unported declarations and aux
+    /// symbols of ported ones), copied globals and (without init_steps) its original's
+    /// initializer count; a hand-written lookup of an original counts.
     #[test]
     fn originals_reached_at_run_time_are_counted() {
-        let text = "lean_obj::export! {\n    module lean_a = \"Lean.A\";\n    initializers r, m, i;\n    forward [\n        l_f(O) -> O; // f\n        l_g(O, O) -> O; // g\n    ];\n    aliases [l_x, l_y];\n    globals [];\n    scalar_globals [\n        l_s: u8,\n    ];\n}\n\nlean_obj::export! {\n    module lean_b = \"Lean.B\";\n    init_steps runtime [constant l_c \"c\"];\n    forward [];\n    aliases [];\n    globals [l_z];\n    scalar_globals [];\n}\n";
-        let c = count_exports(text);
+        let text = "lean_obj::export! {\n    module lean_a = \"Lean.A\";\n    initializers r, m, i;\n    forward [\n        l_f(O) -> O; // Lean.f def (Object) : Object\n        l_g___redArg(O, O) -> O; // Lean.g._redArg def (Object, Object) : Object\n        l_g___boxed(O, O) -> O; // Lean.g (boxed)\n        l_h___lam__0(O) -> O; // Lean.h._lam_0 def (Object) : Object\n    ];\n    aliases [l_x, l_y];\n    globals [];\n    scalar_globals [\n        l_s: u8,\n    ];\n}\n\nlean_obj::export! {\n    module lean_b = \"Lean.B\";\n    init_steps runtime [constant l_c \"c\"];\n    forward [];\n    aliases [];\n    globals [l_z];\n    scalar_globals [];\n}\n";
+        let ported: std::collections::BTreeSet<String> = ["Lean.g".to_string()].into();
+        let c = count_exports(text, &ported);
         assert_eq!(
             c["Lean.A"],
             Counts {
                 forwards: 2,
+                aux_forwards: 2,
                 initializers: 1,
                 globals: 3,
                 lookups: 0
-            }
+            },
+            "Lean.f and Lean.h._lam_0 (h unported) are unported; Lean.g's _redArg and boxed are aux"
         );
         assert_eq!(
             c["Lean.B"],
             Counts {
                 forwards: 0,
+                aux_forwards: 0,
                 initializers: 0,
                 globals: 1,
                 lookups: 0
             }
         );
+        assert_eq!(base_decl("Lean.Elab.f._redArg"), "Lean.Elab.f");
+        assert_eq!(base_decl("Lean.f.match_3"), "Lean.f");
+        assert_eq!(base_decl("Lean.f._at_.Lean.g._spec_2"), "Lean.f");
+        assert_eq!(
+            base_decl("_private.Lean.M.0.Lean.f._lam_1"),
+            "_private.Lean.M.0.Lean.f"
+        );
+        assert_eq!(base_decl("Lean.f"), "Lean.f");
         let src = "let f = unsafe { port::original::<F>(\"l_Lean_addDecl\") };\nlet a = original_addr(\"l_x\");\nfn my_original(x: u8) {}\n";
         assert_eq!(count_lookups(src), 2);
     }
