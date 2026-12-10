@@ -1465,3 +1465,52 @@ pub fn elab_infer_instance_as(
         LOption::none(),
     )
 }
+
+/// `elabSetOption` (term `set_option o v in e`): `e` elaborated (with its info context saved)
+/// under the updated options, the deprecation of `o` checked first; the diagnostics report runs
+/// afterwards when `o` is `diagnostics`.
+pub fn elab_set_option(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_obj::closure::Closure;
+    use lean_types::ProdApi as _;
+    let (id, val) = (crate::quot::arg(stx, 1), crate::quot::arg(stx, 3));
+    let r = lean_calls::lean::elab::builtin_term::elab_set_option_at_elab_set_option(
+        m,
+        id.clone(),
+        val,
+    )?;
+    let (options, decl) = (r.fst().clone(), r.snd().clone());
+    let name = lean_calls::init::prelude::get_id(&id);
+    let erased = lean_calls::init::prelude::erase_macro_scopes(&name);
+    tem::with_ref(m, &id, |m| {
+        lean_calls::lean::elab::builtin_term::check_deprecated_option_at_elab_set_option(
+            m, erased, decl,
+        )
+    })?;
+    let is_diag = lean_containers::name::quick_cmp(&name, &name_of(&["diagnostics"]))
+        == std::cmp::Ordering::Equal;
+    let body = crate::quot::arg(stx, 5);
+    crate::port_util::with_options_t(
+        m,
+        move |_| options,
+        move |m| {
+            let x = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                tem::elab_term(m, body.clone(), expected_type_q.clone(), true, true)
+                    .map(Value::into_obj)
+                    .map_err(|e| e.into_obj())
+            });
+            let r = lean_calls::lean::elab::builtin_term::with_save_info_context_at_elab_open(
+                m,
+                x.into_obj(),
+            );
+            // `finally`: the diagnostics report, whose error wins.
+            if is_diag {
+                lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut())?;
+            }
+            Ok(Expr::from_obj(r?))
+        },
+    )
+}
