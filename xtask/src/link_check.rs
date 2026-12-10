@@ -369,8 +369,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     let report = tmp.join("lean-tests.json");
+    // Its own oracle work directory: Lean's tests run in place in the corpus's run tree, so a
+    // second lean-tests run in the shared one deletes and overwrites the files of a run in
+    // progress (Dec 9: the nightly's memcheck pass got 124 errors and the all-Rust binary's
+    // output from the first --run-tests). The sources, toolchains, tools and reference cache are
+    // shared read-mostly through symlinks.
+    let shared = crate::oracle::work_dir(None);
+    let work = shared.with_file_name("slean-oracle-allrust");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    for d in ["src", "toolchains", "tools", "cache"] {
+        if !work.join(d).exists() && shared.join(d).exists() {
+            std::os::unix::fs::symlink(shared.join(d), work.join(d))
+                .map_err(|e| format!("{}: {e}", work.join(d).display()))?;
+        }
+    }
     let _ = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
         .current_dir(&root)
+        .env("SLEAN_ORACLE_DIR", &work)
+        .env("SLEAN_IMAGE_DIR", work.join("images"))
         .args(["oracle", "lean-tests", "--slean"])
         .arg(&bin)
         .args(["-j", &jobs, "--no-latest", "--json"])

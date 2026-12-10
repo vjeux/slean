@@ -45,6 +45,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR26 — Remaining work.** `cargo xtask remaining` MUST print one table of the Lean code left to port per owner (PORTING.md's owners; Init, Std and the modules kept in Lean excluded), in code lines of declarations with compiled code (not theorems, structures, inductives, classes, axioms or UpperCamelCase type-level definitions; derived instances have no source): the modules none of whose declarations is ported, the declarations left in the others, and beside them the ported lines, split into on (an active ports.txt entry names the declaration), pending (a pending entry does) and Rust-internal (a Rust function, or a doc comment naming it, in a file whose header names the module's source file mirrors it); `--module M` lists the status of each of M's declarations.
 - **FR27 — All-Rust link check.** `cargo xtask link-check` MUST link slean without Lean's compiled implementation (libLean.a and libLeanOriginals.a: every module outside Init and Std), from slean-cli's own link command with every undefined symbol reported, and print the unresolved symbols per owner and module (each symbol's module is the object of Lean's implementation that defines it).
 - **FR28 — Originals reached at run time.** `cargo xtask originals` MUST count, per owner, the compiled Lean originals the Rust port still reaches at run time (forwarders resolve them with dlsym, so a link never sees them): the `forward [...]` entries of the generated export! blocks, the swapped modules without `init_steps` (their initializer runs the original's), the globals, aliases and scalar globals copied from an original, and the hand-written lookups (`original::<F>("sym")`, `original_addr`, `original_global`).
+- **FR29 — One run per corpus run tree.** A lean-tests corpus run MUST hold an exclusive lock on its run tree in the work directory (`runs/<corpus>.lock`) for its whole run, and a second run of that corpus in the same work directory MUST say it waits and wait: Lean's tests run in place in the run tree, so concurrent runs delete and overwrite each other's files. `link-check --run-tests` runs in its own work directory.
 
 ## Verification plan
 
@@ -78,6 +79,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR26 | `remaining_work_counts_modules_and_declarations`; `xtask remaining` | unit |
 | FR27 | `link_commands_and_undefined_symbols_are_read`; `xtask link-check` | unit |
 | FR28 | `originals_reached_at_run_time_are_counted`; `xtask originals` | unit |
+| FR29 | `a_second_corpus_run_waits_for_the_first` | unit |
 
 ## Decision log
 

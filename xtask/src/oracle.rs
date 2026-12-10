@@ -237,6 +237,31 @@ pub fn build_slean() -> Result<PathBuf, String> {
     Ok(root.join("target").join("release").join("slean"))
 }
 
+/// The exclusive lock of a corpus's run tree in `work` (`runs/<corpus>.lock`), held while the
+/// returned file lives; a second run prints that it waits, then waits (spec 040 FR29).
+pub fn lock_corpus(work: &std::path::Path, name: &str) -> Result<std::fs::File, String> {
+    let dir = work.join("runs");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join(format!("{name}.lock")))
+        .map_err(|e| e.to_string())?;
+    match f.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => {
+            eprintln!(
+                "oracle: another {name} run uses {}; waiting for it",
+                work.display()
+            );
+            f.lock().map_err(|e| e.to_string())?;
+        }
+        Err(std::fs::TryLockError::Error(e)) => return Err(e.to_string()),
+    }
+    Ok(f)
+}
+
 pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
     explicit
         .or_else(|| std::env::var_os("SLEAN_ORACLE_DIR").map(PathBuf::from))
@@ -420,6 +445,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             names.join(", ")
         )
     })?;
+    // spec 040 FR29: Lean's tests run in place in the corpus's run tree (`runs/<corpus>/side-*`),
+    // so a second run of it in the same work directory would delete and overwrite a running one's
+    // files (Dec 9: the nightly's memcheck pass got 124 errors and another binary's output from a
+    // concurrent lean-tests run). A second run waits for the first.
+    let _corpus_lock = if corpus.name().starts_with("lean-tests") {
+        Some(lock_corpus(&work, corpus.name())?)
+    } else {
+        None
+    };
     let modes = a
         .mode
         .iter()
@@ -1214,6 +1248,26 @@ pub fn canary_modules(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR29: a corpus's run tree is locked while a run uses it; a second lock of it
+    /// would wait, and the lock goes with the run.
+    #[test]
+    fn a_second_corpus_run_waits_for_the_first() {
+        let dir = std::env::temp_dir().join(format!("slean-corpus-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let first = lock_corpus(&dir, "lean-tests").unwrap();
+        let other = std::fs::OpenOptions::new()
+            .write(true)
+            .open(dir.join("runs/lean-tests.lock"))
+            .unwrap();
+        assert!(matches!(
+            other.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(first);
+        assert!(other.try_lock().is_ok(), "the lock goes with the run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 040 FR23: the canary is the file's modules, without its comments; the committed
     /// file holds this morning's regressions.
