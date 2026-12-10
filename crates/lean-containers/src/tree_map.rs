@@ -431,3 +431,18 @@ pub mod raw {
         erase_obj(cmp, t, k)
     }
 }
+
+/// `Impl.min?`'s key (Std/Data/DTreeMap/Internal/Queries.lean): the leftmost node's key.
+pub(crate) fn min_key_obj(t: &Obj) -> Option<&Obj> {
+    if is_leaf(t) {
+        return None;
+    }
+    let mut cur = t;
+    loop {
+        let (_, k, _, l, _) = node(cur);
+        if is_leaf(l) {
+            return Some(k);
+        }
+        cur = l;
+    }
+}

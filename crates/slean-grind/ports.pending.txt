@@ -68,3 +68,4 @@ _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.mkCleanState = main_hyps:
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initCore = main_hyps::entry_init_core
 Lean.Meta.Grind.Arith.Linear.mkModel = arith::linear::model::entry_mk_model
 Lean.Meta.Grind.Arith.Cutsat.mkModel = arith::cutsat::model::entry_mk_model
+Lean.Meta.Grind.Arith.CommRing.getNext? = arith::comm_ring::ring_m::entry_get_next_q
