@@ -549,10 +549,11 @@ fn embed_at(embeds: &LArray<EmbedFmt>, n: &Nat) -> EmbedFmt {
 /// `Lean.Widget.msgToInteractiveDiagnostic text m hasWidgets` (BaseIO): the message as an LSP
 /// diagnostic with an interactive message.
 pub fn msg_to_interactive_diagnostic(
-    text: &FileMap,
+    text: FileMap,
     m: BaseMessage<MessageData>,
     has_widgets: bool,
 ) -> DiagnosticWith<InteractiveMessage> {
+    let text = &text;
     let low: LspPosition = utf16::lean_pos_to_lsp_pos(text.clone(), m.pos().clone());
     let full_high = utf16::lean_pos_to_lsp_pos(
         text.clone(),

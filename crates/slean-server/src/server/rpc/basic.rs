@@ -39,7 +39,7 @@ fn rpc_ref_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
 }
 
 /// `instBEqOfDecidableEq` at `USize` and `instHashableUSize` (`hash n := n.toUInt64`).
-fn usize_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
+pub(crate) fn usize_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
     static BEQ: LeanLazy<Obj> = LeanLazy::new(|| {
         Closure::from_fn(2, |a| {
             let eq = Boxed::<usize>::cast_ref(&a[0]).get() == Boxed::<usize>::cast_ref(&a[1]).get();
