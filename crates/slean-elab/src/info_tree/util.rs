@@ -876,8 +876,8 @@ fn fmt_hover_body(m: &mut MetaM<'_>, i: Info) -> Result<LOption<FormatWithInfos>
 /// context.
 pub fn fmt_hover_q(ci: ContextInfo, i: Info) -> Result<LOption<FormatWithInfos>, IoError> {
     let node_lctx = lctx(&i);
-    let x = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
-        fmt_hover_body(m, i.clone())
+    let x = Closure::from_monadic_fn_with::<MetaFamily>(vec![i.into_obj()], 0, |m, caps, _| {
+        fmt_hover_body(m, Info::from_obj(caps[0].clone()))
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
