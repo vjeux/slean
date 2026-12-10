@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 44d671166628ba46
+//! ports.txt fingerprint: fdd2247f49562635
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5791,6 +5791,9 @@ lean_obj::export! {
         fn l_Lean_Meta_getInstanceAttrKind_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getInstanceAttrKind_x3f___boxed;
         red_arg l_Lean_Meta_getInstanceAttrKind_x3f___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_getInstanceAttrKind_x3f___redArg___boxed;
+    }
+    port "Lean.Meta.addDefaultInstanceEntry" = crate::instances::exports::add_default_instance_entry {
+        fn l_Lean_Meta_addDefaultInstanceEntry(x0: lean_types::lean::meta::instances::DefaultInstances, x1: lean_types::lean::meta::instances::DefaultInstanceEntry) -> lean_types::lean::meta::instances::DefaultInstances;
     }
 }
 

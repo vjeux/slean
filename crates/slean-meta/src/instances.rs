@@ -518,6 +518,38 @@ pub fn instances_erase_core(d: Instances, decl_name: Name) -> Instances {
         .with_instance_names(lean_obj::Value::into_obj(names))
 }
 
+/// `addDefaultInstanceEntry d e`: the priority into the (descending) priority set, and
+/// `(instanceName, priority)` consed onto the class's list.
+pub fn add_default_instance_entry(
+    d: lean_types::lean::meta::instances::DefaultInstances,
+    e: &lean_types::lean::meta::instances::DefaultInstanceEntry,
+) -> lean_types::lean::meta::instances::DefaultInstances {
+    use lean_containers::{TreeMapExt as _, TreeSetExt as _};
+    use lean_types::lean::meta::instances::{
+        DefaultInstanceEntryApi as _, DefaultInstancesApi as _,
+    };
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let prio = e.priority().clone();
+    let priorities = d
+        .priorities()
+        .clone()
+        .insert(|x: &Nat, y: &Nat| y.cmp(x), prio.clone());
+    let d = d.with_priorities(priorities);
+    let map: TreeMap<Name, lean_types::List<lean_types::Prod<Name, Nat>>> =
+        lean_obj::Value::from_obj(d.default_instances().clone());
+    let entry = lean_types::Prod::new(e.instance_name().clone(), prio);
+    let insts = match map.get(lean_containers::name::quick_cmp, e.class_name()) {
+        Some(insts) => lean_types::List::cons(entry, insts.clone()),
+        None => lean_types::List::cons(entry, lean_types::List::nil()),
+    };
+    let map = map.insert(
+        lean_containers::name::quick_cmp,
+        e.class_name().clone(),
+        insts,
+    );
+    d.with_default_instances(lean_obj::Value::into_obj(map))
+}
+
 /// `isInstanceCore env declName`.
 pub fn is_instance_core(
     env: &lean_types::lean::environment::LeanEnvironment,
@@ -528,6 +560,13 @@ pub fn is_instance_core(
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn add_default_instance_entry(
+        d: lean_types::lean::meta::instances::DefaultInstances,
+        e: lean_types::lean::meta::instances::DefaultInstanceEntry,
+    ) -> lean_types::lean::meta::instances::DefaultInstances {
+        super::add_default_instance_entry(d, &e)
+    }
 
     // The instance table's accessors.
 
