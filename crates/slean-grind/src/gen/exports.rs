@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 03554cc199117a00
+//! ports.txt fingerprint: 0f1031cf908c9596
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8987,6 +8987,8 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_grind_ac_seq_pending;
     global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a = crate::ac::seq::a;
+    global l_Lean_Grind_AC_instInhabitedStartsWithResult_default = crate::inhabited::ac_starts_with_result;
+    global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult = crate::inhabited::ac_starts_with_result;
 }
 
 lean_obj::export! {
@@ -9059,6 +9061,8 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars(x0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x1: &lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x2: lean_types::lean::meta::tactic::grind::arith::util::State) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars___boxed;
     }
+    global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls_default = crate::inhabited::cutsat_epoch_decls;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls = crate::inhabited::cutsat_epoch_decls;
 }
 
 lean_obj::export! {
@@ -9071,6 +9075,12 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_Cutsat_reorderDiseqSplits(x0: &lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Nat>) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_Arith_Cutsat_reorderDiseqSplits___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_cutsat_search_pending;
+    global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default = crate::inhabited::cutsat_find_int_val_result;
+    global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult = crate::inhabited::cutsat_find_int_val_result;
 }
 
 lean_obj::export! {

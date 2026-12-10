@@ -320,3 +320,25 @@ defaults! {
         )
     };
 }
+
+// ---------------------------------------------------------------------------------------------
+// AC/Seq.lean, Cutsat's Search.lean and Proof.lean
+// ---------------------------------------------------------------------------------------------
+
+defaults! {
+    /// `instInhabitedStartsWithResult.default` (private, `AC/Seq.lean`): `.false`.
+    ac_starts_with_result: lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult = {
+        use lean_types::lean::meta::tactic::grind::ac::seq::{StartsWithResult, StartsWithResultApi};
+        StartsWithResult::r#false()
+    };
+    /// `Cutsat.instInhabitedFindIntValResult.default`: `.found default`.
+    cutsat_find_int_val_result: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult = {
+        use lean_types::lean::meta::tactic::grind::arith::cutsat::search::{FindIntValResult, FindIntValResultApi};
+        FindIntValResult::found(lean_obj::Int::from_i64(0))
+    };
+    /// `Cutsat.instInhabitedEpochDecls.default` (private, `Cutsat/Proof.lean`): three empty maps.
+    cutsat_epoch_decls: lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls = {
+        use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{EpochDecls, EpochDeclsApi};
+        EpochDecls::mk(std_hash_map(), std_hash_map(), std_hash_map())
+    };
+}
