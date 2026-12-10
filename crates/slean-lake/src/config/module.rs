@@ -1,6 +1,7 @@
 //! Port of Lake's `Lake.Config.Module` (`src/lake/Lake/Config/Module.lean`): a module's source and
-//! build file paths. The module sets and maps, the library lookups and the rest are the
-//! original's. Lake code is not under a heartbeat budget.
+//! build file paths, module sets and maps, and the library lookups. `Module.postponeCompile`
+//! (an option of the module's options) and the instances are the original's. Lake code is not
+//! under a heartbeat budget.
 //!
 //! A `Module` holds its `LeanLib` (field 0) and name (1); a `LeanLib` its `Package` (0) and
 //! `LeanLibConfig` (2, whose `srcDir` is field 1); a `Package` its `dir` (4) and `PackageConfig`
@@ -361,6 +362,21 @@ ir_files! {
     module_ltar_file = "ltar";
 }
 
+/// `Lake.Module.bcFile?`: the LLVM bitcode file, with an LLVM backend.
+pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
+    use lean_types::containers::OptionApi;
+    if lean_calls::init::meta::defs::has_llvm_backend(Obj::boxed(0)) {
+        lean_types::Option::some(module_ir_path(&LString::new("bc"), m))
+    } else {
+        lean_types::Option::none()
+    }
+}
+
+/// `Lake.Module.dynlibSuffix`: `-1`.
+pub fn module_dynlib_suffix() -> LString {
+    LString::new("-1")
+}
+
 /// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.
 pub fn module_dynlib_name(m: Obj) -> LString {
     let id = pkg_cfg::id_q(m_pkg(&m).clone());
@@ -457,6 +473,24 @@ pub fn module_lean_include_dir_q(m: Obj) -> lean_types::Option<FilePath> {
     }
 }
 
+/// `Lake.ModuleSet.empty`: `∅`.
+pub fn module_set_empty() -> Obj {
+    use lean_containers::HashSetExt;
+    // The empty set's layout does not depend on the element type.
+    lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty().into_obj()
+}
+
+/// `Lake.OrdModuleSet.empty`: `OrdHashSet.empty`, an empty set and array.
+pub fn ord_module_set_empty() -> Obj {
+    Obj::new_ctor(0, [module_set_empty(), LArray::<Obj>::new().into_obj()], 0).finish()
+}
+
+/// `Lake.ModuleMap.empty`.
+pub fn module_map_empty() -> Obj {
+    use lean_containers::TreeMapExt;
+    lean_types::lean_std::data::tree_map::basic::TreeMap::<Obj, Obj>::empty().into_obj()
+}
+
 fn module_of(lib: &Obj, name: Name) -> Obj {
     Obj::new_ctor(0, [lib.clone(), name.into_obj()], 0).finish()
 }
@@ -469,6 +503,69 @@ pub fn lean_lib_find_module_q(m: Name, lib: Obj) -> lean_types::Option<Obj> {
     } else {
         lean_types::Option::none()
     }
+}
+
+/// `FilePath.fileStem` of a file name: up to its last `.`, unless that starts it.
+fn file_stem(name: &str) -> &str {
+    match name.rfind('.') {
+        Some(i) if i > 0 => &name[..i],
+        _ => name,
+    }
+}
+
+/// `FilePath.extension` of a file name: after its last `.`, unless that starts it.
+fn file_extension(name: &str) -> Option<&str> {
+    match name.rfind('.') {
+        Some(i) if i > 0 => Some(&name[i + 1..]),
+        _ => None,
+    }
+}
+
+/// `Lean.forEachModuleInDir dir f` in `getModuleArray`: the modules of the directory's `.lean`
+/// files and subdirectories, recursively, in `readDir` order, named under `pre`.
+fn modules_in_dir(
+    dir: &FilePath,
+    pre: &Name,
+    out: &mut Vec<Name>,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::init::prelude::NameApi;
+    use lean_types::init::system::io::DirEntryApi;
+    for entry in lean_calls::init::system::io::read_dir(dir)?.iter() {
+        let name = entry.file_name().as_str();
+        // `DirEntry.path`: `root / fileName`.
+        let path = FilePath::mk(LString::new(&join(entry.root().to_string().as_str(), name)));
+        if lean_calls::init::system::io::is_dir(&path) {
+            modules_in_dir(&path, &Name::str(pre.clone(), LString::new(name)), out)?;
+        } else if file_extension(name) == Some("lean") {
+            out.push(Name::str(pre.clone(), LString::new(file_stem(name))));
+        }
+    }
+    Ok(())
+}
+
+/// `Lake.LeanLib.getModuleArray self`: the library's modules, as its globs give them (`one`,
+/// `submodules`, `andSubmodules`: the module and its submodules in its source directory).
+pub fn lean_lib_get_module_array(
+    lib: Obj,
+) -> Result<LArray<Obj>, lean_types::init::system::io_error::Error> {
+    let cfg = lib_cfg::config(&lib);
+    let src = lib_cfg::src_dir(lib.clone());
+    let mut mods = Vec::new();
+    for g in LArray::<Obj>::cast_ref(field(&cfg, 3)).iter() {
+        let c = g.ctor().expect("a Glob is a constructor");
+        let n = Name::cast_ref(c.field(0));
+        if c.tag() != 1 {
+            mods.push(module_of(&lib, n.clone()));
+        }
+        if c.tag() != 0 {
+            let dir =
+                lean_calls::lean::util::path::mod_to_file_path(&src, n.clone(), &LString::new(""));
+            let mut names = Vec::new();
+            modules_in_dir(&dir, n, &mut names)?;
+            mods.extend(names.into_iter().map(|m| module_of(&lib, m)));
+        }
+    }
+    Ok(LArray::from_vec(mods))
 }
 
 /// `Lake.LeanLib.rootModules`: the roots the library builds.

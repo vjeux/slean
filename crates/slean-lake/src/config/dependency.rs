@@ -1,6 +1,6 @@
 //! Port of Lake's `Lake.Config.Dependency` (`src/lake/Lake/Config/Dependency.lean`): a dependency's
-//! version and names. `InputVer.parse` (through `VerRange.parse`), the sources and instances are
-//! the original's. Lake code is not under a heartbeat budget.
+//! version and names. The sources and instances are the original's. Lake code is not under a
+//! heartbeat budget.
 //!
 //! `InputVer`: 0 `none`, 1 `git rev`, 2 `ver range` (a `VerRange` holds its string first); a
 //! `Dependency` holds `name`, `scope`, `version`, `src?` and `opts` in that order.
@@ -10,10 +10,21 @@
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name};
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
+}
+
+/// `Lake.InputVer.parse ver`: `git#<rev>`, or a version range.
+pub fn input_ver_parse(ver: LString) -> Except<LString, Obj> {
+    if let Some(rev) = ver.as_str().strip_prefix("git#") {
+        return Except::ok(Obj::new_ctor(1, [LString::new(rev).into_obj()], 0).finish());
+    }
+    match crate::util::version::ver_range_parse(ver).view() {
+        ExceptView::Ok { a0 } => Except::ok(Obj::new_ctor(2, [a0.clone()], 0).finish()),
+        ExceptView::Error { a0 } => Except::error(a0.clone()),
+    }
 }
 
 /// `Lake.InputVer.toString?`: nothing, `git#rev`, or the range's string.
@@ -55,4 +66,20 @@ pub fn full_name(dep: Obj) -> LString {
         LString::cast_ref(field(&dep, 1)).as_str(),
         unescaped_name(&dep).as_str()
     ))
+}
+
+/// `Lake.Dependency.resolverDescr dep`: `scope/name@version`, without the parts it lacks; how the
+/// resolver names the dependency.
+pub fn resolver_descr(dep: Obj) -> LString {
+    let name = unescaped_name(&dep);
+    let name = match input_ver_to_string_q(field(&dep, 2).clone()).get() {
+        Some(v) => format!("{}@{}", name.as_str(), v.as_str()),
+        None => name.as_str().to_string(),
+    };
+    let scope = LString::cast_ref(field(&dep, 1)).as_str();
+    if scope.is_empty() {
+        LString::new(&name)
+    } else {
+        LString::new(&format!("{scope}/{name}"))
+    }
 }

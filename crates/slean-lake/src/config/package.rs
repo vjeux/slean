@@ -293,14 +293,30 @@ pub fn reservoir_name(pkg: Obj) -> LString {
     plain(field(&pkg, 3))
 }
 
-/// `Lake.Package.reservoirScope?`: `<scope>/<original name>`, unless the scope is empty.
-pub fn reservoir_scope_q(pkg: Obj) -> LOption<Obj> {
+/// `Lake.PackageSet.empty`: `∅`.
+pub fn package_set_empty() -> Obj {
+    crate::config::module::module_set_empty()
+}
+
+/// `Lake.OrdPackageSet.empty`: `OrdHashSet.empty`.
+pub fn ord_package_set_empty() -> Obj {
+    crate::config::module::ord_module_set_empty()
+}
+
+/// `Lake.Package.reservoirScope` (private): `<scope>/<original name>`, unescaped.
+pub fn reservoir_scope(pkg: Obj) -> Obj {
     let scope = LString::cast_ref(field(&pkg, 10)).as_str();
-    if scope.is_empty() {
-        return LOption::none();
-    }
     let s = format!("{scope}/{}", plain(field(&pkg, 3)).as_str());
-    LOption::some(crate::config::cache::scope_of_string(LString::new(&s)))
+    crate::config::cache::scope_of_string(LString::new(&s))
+}
+
+/// `Lake.Package.reservoirScope?`: `reservoirScope`, unless the scope is empty.
+pub fn reservoir_scope_q(pkg: Obj) -> LOption<Obj> {
+    if LString::cast_ref(field(&pkg, 10)).as_str().is_empty() {
+        LOption::none()
+    } else {
+        LOption::some(reservoir_scope(pkg))
+    }
 }
 
 /// `Lake.Package.remoteUrl?`: the remote URL, unless it is empty.

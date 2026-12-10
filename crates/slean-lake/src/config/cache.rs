@@ -1,6 +1,7 @@
 //! Port of Lake's `Lake.Config.Cache` (`src/lake/Lake/Config/Cache.lean`): the cache's directory
-//! layout and the platform and toolchain keys. The cache maps, outputs, services and transfers
-//! (JSON, files, curl) are the original's. Lake code is not under a heartbeat budget.
+//! layout, the platform and toolchain keys, outputs, services, the cache map files (JSON Lines)
+//! and the artifact and revision transfers (curl). The functions generic in `ToJson` or in their
+//! monad and the instances are the original's. Lake code is not under a heartbeat budget.
 //!
 //! A `Cache` is its directory; a `CachePlatform` and a `CacheToolchain` are their raw strings
 //! (one-field structures).
@@ -690,4 +691,1758 @@ lean_obj::import! {
 pub fn cache_ref_get_q(h: u64, cache: &Obj) -> LOption<Json> {
     let m = st_ref_get(cache);
     cache_map_get_q(h, CacheMap::cast_ref(&m))
+}
+
+// ----- Cache map files, artifact transfers and revision outputs: `LogIO` (a function of the log,
+// `crate::util::elog`) and `LoggerIO` (a function of the logger, `crate::load::resolve::Logger`)
+// over JSON Lines files and curl. `CacheMap.insert`, `CacheRef.insert`, `Cache.writeOutputs`
+// (generic in `ToJson`) and the monad-generic `parseCacheEntry` are the original's; the Rust
+// callers use plain helpers for the last.
+//
+// A `TransferInfo` holds `url`, `path`, `extraPaths` and the `hash` scalar; a `TransferDict`
+// `infos`, `indices` (a `Std.HashMap Hash Nat`); a `TransferConfig` `scope`, `infos`, `key` and the
+// `kind` byte (0 `get`, 1 `put`); a `TransferState` `numSuccesses` and the `didError` byte.
+
+use crate::load::resolve::{Lio, Logger, join_rel};
+use lean_obj::LArray;
+use lean_types::Prod;
+use lean_types::containers::BoxedApi;
+use lean_types::containers::ProdApi;
+use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+use lean_types::init::system::io::{
+    Child, ChildApi, OutputApi, SpawnArgs, Stdio, StdioConfig, StdioConfigApi,
+};
+
+const WARNING: u8 = 2;
+
+lean_obj::import! {
+    /// `Lake.Hash.ofByteArray`.
+    fn hash_of_byte_array(bytes: &lean_types::ByteArray) -> u64 = "l_Lake_Hash_ofByteArray";
+}
+
+/// A `Nat` object.
+fn nat_obj(n: u64) -> Obj {
+    Nat::from_u64(n).into_obj()
+}
+
+/// `Lake.CacheMap.schemaVersion`: 2026-03-17.
+pub fn cache_map_schema_version() -> Obj {
+    Obj::new_ctor(0, [nat_obj(2026), nat_obj(3), nat_obj(17)], 0).finish()
+}
+
+/// A date's year, month and day (`Date`'s derived `Ord` compares them in this order).
+fn date_key(d: &Obj) -> (Nat, Nat, Nat) {
+    let c = d.ctor().expect("a Date is a structure");
+    let n = |i| Nat::cast_ref(c.field(i)).clone();
+    (n(0), n(1), n(2))
+}
+
+/// `Json.parse s`.
+pub(crate) fn json_parse(s: &str) -> Result<Json, String> {
+    match lean_calls::lean::data::json::parser::parse(LString::new(s)).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+    }
+}
+
+use crate::util::json_object::{
+    get_q_with as obj_get_q, get_with as obj_get, json_nat, json_object, json_str as json_get_str,
+};
+
+/// `data.get? "response_code" <|> data.get? "http_code"` (`Except`'s `<|>`: the second only after
+/// an error).
+pub(crate) fn curl_response_code(data: &Obj) -> Result<Option<Nat>, String> {
+    match obj_get_q(data, "response_code", json_nat) {
+        Ok(c) => Ok(c),
+        Err(_) => obj_get_q(data, "http_code", json_nat),
+    }
+}
+
+/// `checkSchemaVersion` within a running `LogIO` port.
+fn check_schema(log: &mut ELog, input_name: &str, line: &str) -> Result<(), LogFailed> {
+    if line.is_empty() {
+        return Err(log.error(&format!("{input_name}: expected schema version on line 1")));
+    }
+    let ver = json_parse(line).and_then(|j| match crate::util::date::from_json_q(j).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+    });
+    match ver {
+        Ok(ver) => {
+            if date_key(&ver) < date_key(&cache_map_schema_version()) {
+                let ver = crate::util::date::to_string_port(ver);
+                log.push(
+                    WARNING,
+                    &format!(
+                        "{input_name}: unknown schema version '{}'; may not parse correctly",
+                        ver.as_str()
+                    ),
+                );
+            }
+        }
+        Err(e) => log.push(
+            WARNING,
+            &format!("{input_name}: invalid header on line 1: {e}"),
+        ),
+    }
+    Ok(())
+}
+
+/// `_private.Lake.Config.Cache.0.Lake.CacheMap.checkSchemaVersion inputName line`: warns about an
+/// older or invalid schema version on the first line, fails without one.
+pub fn check_schema_version(input_name: LString, line: LString, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r = check_schema(&mut log, input_name.as_str(), line.as_str()).map(|()| Obj::boxed(0));
+    log.finish(r)
+}
+
+/// `parseCacheEntry.go`'s checks: the input hash and output data of a `[hash, out]` line.
+fn parse_entry(line: &str) -> Result<(u64, Json), String> {
+    let json = json_parse(line)?;
+    let a = match json.as_obj().ctor() {
+        Some(c) if c.tag() == 4 => LArray::<Json>::cast_ref(c.field(0)).clone(),
+        _ => {
+            let j = lean_calls::lean::data::json::printer::pretty(json, &Nat::from_u64(80));
+            return Err(format!("expected JSON array, got '{}'", j.as_str()));
+        }
+    };
+    let hash = match a.get(0) {
+        None => return Err("expected array of size > 0".to_string()),
+        Some(j) => match crate::build::trace::from_json_q(j.clone()).view() {
+            ExceptView::Ok { a0 } => a0.get(),
+            ExceptView::Error { a0 } => return Err(a0.as_str().to_string()),
+        },
+    };
+    let out = match a.get(1) {
+        None => return Err("expected array of size > 1".to_string()),
+        Some(j) => j.clone(),
+    };
+    Ok((hash, out))
+}
+
+/// `parseCacheEntry.go` (private): the cache with the line's mapping.
+pub fn parse_cache_entry_go(
+    cache: CacheMap,
+    line: LString,
+    platform_independent: bool,
+) -> Except<LString, CacheMap> {
+    match parse_entry(line.as_str()) {
+        Ok((h, out)) => Except::ok(cache_map_insert_core(h, out, cache, platform_independent)),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}
+
+/// `parseCacheEntry inputName lineNo cache line platformIndependent` in a Rust caller's monad: an
+/// invalid line is a warning (through `warn`) and leaves the cache as it was.
+fn parse_cache_entry(
+    warn: &mut dyn FnMut(&str),
+    input_name: &str,
+    line_no: &Nat,
+    cache: CacheMap,
+    line: &str,
+    platform_independent: bool,
+) -> CacheMap {
+    match parse_entry(line) {
+        Ok((h, out)) => cache_map_insert_core(h, out, cache, platform_independent),
+        Err(e) => {
+            warn(&format!(
+                "{input_name}: invalid JSON on line {line_no}: {e}"
+            ));
+            cache
+        }
+    }
+}
+
+/// `{}` for a `CacheMap`.
+fn empty_cache_map() -> CacheMap {
+    use lean_containers::HashMapExt;
+    CacheMap::empty()
+}
+
+/// A `LogIO` computation lifted into `LoggerIO` (`ELogT.replayLog`): run from an empty log, its
+/// entries replayed to the logger, a failure the logger's.
+fn lift_log<T>(lg: &Logger<'_>, f: impl FnOnce(&mut ELog) -> Result<T, LogFailed>) -> Lio<T> {
+    let mut log = ELog::of(LArray::<Obj>::new().into_obj());
+    let r = f(&mut log);
+    for e in LArray::<Obj>::from_obj(log.take()).iter() {
+        lg.entry(e.clone());
+    }
+    r.map_err(|_| ())
+}
+
+/// A `LoggerIO` port's result: failures are `()`, already logged.
+fn lio_ret<T>(r: Lio<T>) -> Result<T, Obj> {
+    r.map_err(|()| Obj::boxed(0))
+}
+
+/// The byte position of the next `\n` from `pos`, or the end (`pos.find '\n'`).
+fn find_lf(s: &str, pos: usize) -> usize {
+    s.as_bytes()[pos..]
+        .iter()
+        .position(|&b| b == b'\n')
+        .map_or(s.len(), |i| pos + i)
+}
+
+/// `parse.loop`'s lines, from line `i` at byte `pos`.
+fn parse_lines(
+    lg: &Logger<'_>,
+    input_name: &str,
+    platform_independent: bool,
+    mut i: Nat,
+    mut cache: CacheMap,
+    contents: &str,
+    mut pos: usize,
+) -> CacheMap {
+    loop {
+        let lf = find_lf(contents, pos);
+        let line = &contents[pos..lf];
+        if crate::util::elog::trim_ascii(line).is_empty() {
+            return cache;
+        }
+        cache = parse_cache_entry(
+            &mut |m| lg.warning(m),
+            input_name,
+            &i,
+            cache,
+            line,
+            platform_independent,
+        );
+        if lf >= contents.len() {
+            return cache;
+        }
+        i = i.add(&Nat::from_u64(1));
+        pos = lf + 1;
+    }
+}
+
+/// `parse.loop inputName platformIndependent i cache pos` (private): the mappings from line `i`,
+/// up to a blank line or the end.
+#[allow(clippy::too_many_arguments)]
+pub fn cache_map_parse_loop(
+    input_name: LString,
+    platform_independent: bool,
+    i: Nat,
+    cache: CacheMap,
+    contents: LString,
+    pos: lean_types::init::data::string::defs::StringPos,
+    logger: &Obj,
+) -> Result<CacheMap, Obj> {
+    // A `String.Pos` is its byte offset (`Pos.Raw`, a one-field structure).
+    let pos = Nat::cast_ref(pos.as_obj())
+        .to_u64()
+        .map_or(usize::MAX, |p| p as usize);
+    let pos = pos.min(contents.as_bytes().len());
+    let lg = Logger(logger);
+    Ok(parse_lines(
+        &lg,
+        input_name.as_str(),
+        platform_independent,
+        i,
+        cache,
+        contents.as_str(),
+        pos,
+    ))
+}
+
+/// `Lake.CacheMap.parse inputName contents platformIndependent`: a cache map from JSON Lines (the
+/// schema version first; invalid lines are warnings).
+pub fn cache_map_parse(
+    input_name: LString,
+    contents: LString,
+    platform_independent: bool,
+    logger: &Obj,
+) -> Result<CacheMap, Obj> {
+    let lg = Logger(logger);
+    let (name, s) = (input_name.as_str(), contents.as_str());
+    let lf = find_lf(s, 0);
+    let first = crate::util::elog::trim_ascii(&s[..lf]);
+    lio_ret(lift_log(&lg, |log| check_schema(log, name, first)))?;
+    if lf >= s.len() {
+        return Ok(empty_cache_map());
+    }
+    let two = Nat::from_u64(2);
+    Ok(parse_lines(
+        &lg,
+        name,
+        platform_independent,
+        two,
+        empty_cache_map(),
+        s,
+        lf + 1,
+    ))
+}
+
+/// `loadCore.loop`'s lines (`h.getLine` until it is empty).
+fn load_lines(
+    log: &mut ELog,
+    h: &Obj,
+    file_name: &str,
+    platform_independent: bool,
+    mut i: Nat,
+    mut cache: CacheMap,
+) -> Result<CacheMap, LogFailed> {
+    loop {
+        let line = log.io(lean_calls::init::system::io::get_line(h))?;
+        if line.as_str().is_empty() {
+            return Ok(cache);
+        }
+        cache = parse_cache_entry(
+            &mut |m| log.push(WARNING, m),
+            file_name,
+            &i,
+            cache,
+            line.as_str(),
+            platform_independent,
+        );
+        i = i.add(&Nat::from_u64(1));
+    }
+}
+
+/// `loadCore.loop h fileName platformIndependent i cache` (private).
+pub fn load_core_loop(
+    h: &Obj,
+    file_name: LString,
+    platform_independent: bool,
+    i: Nat,
+    cache: CacheMap,
+    log: Obj,
+) -> Obj {
+    let mut log = ELog::of(log);
+    let r = load_lines(
+        &mut log,
+        h,
+        file_name.as_str(),
+        platform_independent,
+        i,
+        cache,
+    )
+    .map(CacheMap::into_obj);
+    log.finish(r)
+}
+
+/// `loadCore` within a running `LogIO` port.
+fn load_core_in(
+    log: &mut ELog,
+    h: &Obj,
+    file_name: &str,
+    platform_independent: bool,
+) -> Result<CacheMap, LogFailed> {
+    let line = log.io(lean_calls::init::system::io::get_line(h))?;
+    check_schema(log, file_name, line.as_str())?;
+    load_lines(
+        log,
+        h,
+        file_name,
+        platform_independent,
+        Nat::from_u64(2),
+        empty_cache_map(),
+    )
+}
+
+/// `loadCore h fileName platformIndependent` (private): a cache map from an open file.
+pub fn load_core(h: &Obj, file_name: LString, platform_independent: bool, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r =
+        load_core_in(&mut log, h, file_name.as_str(), platform_independent).map(CacheMap::into_obj);
+    log.finish(r)
+}
+
+/// `IO.FS.Mode`: 0 `read`, 1 `write`, 2 `writeNew`, 3 `readWrite`, 4 `append`.
+const MODE_READ: u8 = 0;
+const MODE_WRITE: u8 = 1;
+const MODE_READ_WRITE: u8 = 3;
+const MODE_APPEND: u8 = 4;
+
+/// `load` and `load?` within a running `LogIO` port: `None` for a missing file when `optional`.
+fn load_in(
+    log: &mut ELog,
+    file: &FilePath,
+    platform_independent: bool,
+    optional: bool,
+) -> Result<Option<CacheMap>, LogFailed> {
+    match lean_calls::init::system::io::mk(file, MODE_READ) {
+        Ok(h) => {
+            log.io(lean_calls::init::system::io::lock(&h, false))?;
+            let name = file.to_string();
+            load_core_in(log, &h, name.as_str(), platform_independent).map(Some)
+        }
+        Err(e) if optional && matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(None),
+        Err(e) => {
+            let e = lean_calls::init::system::io_error::to_string(e);
+            Err(log.error(&format!(
+                "{}: failed to open file: {}",
+                file.to_string().as_str(),
+                e.as_str()
+            )))
+        }
+    }
+}
+
+/// `Lake.CacheMap.load file platformIndependent`: the cache map of a JSON Lines file, read under a
+/// shared lock.
+pub fn cache_map_load(file: FilePath, platform_independent: bool, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r = load_in(&mut log, &file, platform_independent, false)
+        .map(|m| m.expect("a cache map").into_obj());
+    log.finish(r)
+}
+
+/// `Lake.CacheMap.load? file platformIndependent`: as `load`, nothing for a missing file.
+pub fn cache_map_load_q(file: FilePath, platform_independent: bool, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r = load_in(&mut log, &file, platform_independent, true)
+        .map(|m| LOption::from_option(m).into_obj());
+    log.finish(r)
+}
+
+/// `(Json.arr #[toJson k, toJson v]).compress`.
+fn entry_line(k: u64, v: &Json) -> LString {
+    let arr = LArray::from_vec(vec![crate::build::trace::to_json(k), v.clone()]);
+    let j = Json::from_obj(Obj::new_ctor(4, [arr.into_obj()], 0).finish());
+    lean_calls::lean::data::json::printer::compress(j)
+}
+
+/// `writeCacheEntries` within a running `LogIO` port.
+fn write_entries(
+    log: &mut ELog,
+    h: &Obj,
+    cache: &CacheMap,
+    platform_independent: bool,
+) -> Result<(), LogFailed> {
+    use lean_containers::HashMapExt;
+    use lean_types::containers::BoxedApi;
+    cache.fold(Ok(()), |r: Result<(), LogFailed>, k, e| {
+        r?;
+        let c = e.ctor().expect("a CacheMap.Entry");
+        // A platform-independent map skips the platform-dependent outputs.
+        if platform_independent && c.u8(0) == 0 {
+            return Ok(());
+        }
+        let line = entry_line(k.get(), Json::cast_ref(c.field(0)));
+        log.io(lean_calls::init::system::io::handle_put_str_ln(h, line))
+            .map(drop)
+    })
+}
+
+/// `writeCacheEntries h cache platformIndependent` (private).
+pub fn write_cache_entries(h: &Obj, cache: CacheMap, platform_independent: bool, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r = write_entries(&mut log, h, &cache, platform_independent).map(|()| Obj::boxed(0));
+    log.finish(r)
+}
+
+/// The message of a failed open.
+fn open_failed(log: &mut ELog, file: &FilePath, e: IoError) -> LogFailed {
+    let e = lean_calls::init::system::io_error::to_string(e);
+    log.error(&format!(
+        "{}: failed to open file: {}",
+        file.to_string().as_str(),
+        e.as_str()
+    ))
+}
+
+/// `Lake.CacheMap.updateFile file cache`: the file's mappings updated with the map's, under an
+/// exclusive lock (entries only in the file are kept).
+pub fn cache_map_update_file(file: FilePath, cache: &CacheMap, log: Obj) -> Obj {
+    use lean_containers::HashMapExt;
+    let mut log = ELog::of(log);
+    let r = (|| {
+        log.io(crate::util::io::create_parent_dirs(file.clone()))?;
+        // Ensure the file exists.
+        drop(log.io(lean_calls::init::system::io::mk(&file, MODE_APPEND))?);
+        let h = match lean_calls::init::system::io::mk(&file, MODE_READ_WRITE) {
+            Ok(h) => h,
+            Err(e) => return Err(open_failed(&mut log, &file, e)),
+        };
+        log.io(lean_calls::init::system::io::lock(&h, true))?;
+        let name = file.to_string();
+        let curr = load_core_in(&mut log, &h, name.as_str(), false)?;
+        let merged = cache.fold(curr, |m, k, v| m.insert(k.clone(), v.clone()));
+        log.io(lean_calls::init::system::io::rewind(&h))?;
+        write_entries(&mut log, &h, &merged, false)?;
+        Ok(Obj::boxed(0))
+    })();
+    log.finish(r)
+}
+
+/// `Lake.CacheMap.writeFile file cache platformIndependent`: the schema version, then the map's
+/// mappings (only the platform-independent ones when `platformIndependent`).
+pub fn cache_map_write_file(
+    file: FilePath,
+    cache: CacheMap,
+    platform_independent: bool,
+    log: Obj,
+) -> Obj {
+    let mut log = ELog::of(log);
+    let r = (|| {
+        log.io(crate::util::io::create_parent_dirs(file.clone()))?;
+        let h = match lean_calls::init::system::io::mk(&file, MODE_WRITE) {
+            Ok(h) => h,
+            Err(e) => return Err(open_failed(&mut log, &file, e)),
+        };
+        log.io(lean_calls::init::system::io::lock(&h, true))?;
+        let version = crate::util::date::to_json(cache_map_schema_version());
+        let line = lean_calls::lean::data::json::printer::compress(version);
+        log.io(lean_calls::init::system::io::handle_put_str_ln(&h, line))?;
+        write_entries(&mut log, &h, &cache, platform_independent)?;
+        Ok(Obj::boxed(0))
+    })();
+    log.finish(r)
+}
+
+/// `{hash}`: an `ArtifactDescr` with the default extension `art`.
+fn artifact_descr(hash: u64) -> Obj {
+    crate::config::artifact::artifact_with_ext(hash, LString::new("art"))
+}
+
+/// `collectOutputDescrs.go` within a running `LogIO` port.
+fn collect_go(log: &mut ELog, mut acc: LArray<Obj>, o: &Obj) -> LArray<Obj> {
+    let Some(c) = o.ctor() else {
+        // `null`
+        return acc;
+    };
+    match c.tag() {
+        // `bool`: boolean metadata is allowed.
+        1 => acc,
+        2 => {
+            let n = lean_types::lean::data::json::basic::JsonNumber::cast_ref(c.field(0));
+            match crate::build::trace::of_json_number_q(n).view() {
+                ExceptView::Ok { a0 } => acc.push(artifact_descr(a0.get())),
+                ExceptView::Error { a0 } => {
+                    let n = lean_calls::lean::data::json::basic::to_string(n.clone());
+                    log.push(
+                        crate::util::elog::ERROR,
+                        &format!("unsupported output; {}: {}", a0.as_str(), n.as_str()),
+                    );
+                    acc
+                }
+            }
+        }
+        3 => {
+            let p = FilePath::mk(LString::cast_ref(c.field(0)).clone());
+            match crate::config::artifact::of_file_path_q(&p).view() {
+                ExceptView::Ok { a0 } => acc.push(a0.clone()),
+                ExceptView::Error { a0 } => {
+                    log.push(
+                        crate::util::elog::ERROR,
+                        &format!("unsupported output: {}", a0.as_str()),
+                    );
+                    acc
+                }
+            }
+        }
+        4 => {
+            for x in LArray::<Obj>::cast_ref(c.field(0)).iter() {
+                acc = collect_go(log, acc, x);
+            }
+            acc
+        }
+        _ => {
+            use lean_containers::TreeMapExt;
+            type Obj2 = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
+            let t = Obj2::cast_ref(c.field(0));
+            t.foldl(acc, |acc, _, x| collect_go(log, acc, x))
+        }
+    }
+}
+
+/// `collectOutputDescrs.go as o` (private): the artifact descriptions of an output's data.
+pub fn collect_output_descrs_go(acc: LArray<Obj>, o: Json, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r = collect_go(&mut log, acc, o.as_obj());
+    log.finish(Ok(r.into_obj()))
+}
+
+/// `collectOutputDescrs` within a running `LogIO` port.
+fn collect_in(log: &mut ELog, map: &CacheMap) -> Result<LArray<Obj>, LogFailed> {
+    use lean_containers::HashMapExt;
+    // `throwIfLogs`: an entry logged fails at the position before them.
+    let ini = log.pos();
+    let r = map.fold(LArray::new(), |acc, _, e| {
+        let out = e.ctor().expect("a CacheMap.Entry").field(0);
+        collect_go(log, acc, out)
+    });
+    if log.pos() != ini {
+        Err(LogFailed(ini))
+    } else {
+        Ok(r)
+    }
+}
+
+/// `Lake.CacheMap.collectOutputDescrs map`: the artifact descriptions of every output, failing
+/// with the unsupported ones logged.
+pub fn collect_output_descrs(map: CacheMap, log: Obj) -> Obj {
+    let mut log = ELog::of(log);
+    let r = collect_in(&mut log, &map).map(LArray::into_obj);
+    log.finish(r)
+}
+
+/// `Lake.CacheRef.mk init`.
+pub fn cache_ref_mk(init: CacheMap) -> Obj {
+    lean_calls::init::system::io::mk_ref(init)
+}
+
+/// `writeMap` (each mapping's outputs written to the cache).
+fn write_map_in(
+    cache: &Obj,
+    scope: &LString,
+    map: &CacheMap,
+    service: &LOption<Obj>,
+    remote_scope: &LOption<Obj>,
+    overwrite: bool,
+) -> Result<(), IoError> {
+    use lean_containers::HashMapExt;
+    use lean_types::containers::BoxedApi;
+    map.fold(Ok(()), |r, i, e| {
+        r?;
+        let out = Json::cast_ref(e.ctor().expect("a CacheMap.Entry").field(0)).clone();
+        write_outputs_core(
+            cache.clone(),
+            scope.clone(),
+            i.get(),
+            out,
+            service.clone(),
+            remote_scope.clone(),
+            overwrite,
+        )
+    })
+}
+
+/// `Lake.Cache.writeMap cache scope map service? remoteScope? overwrite`.
+pub fn write_map(
+    cache: Obj,
+    scope: LString,
+    map: &CacheMap,
+    service: LOption<Obj>,
+    remote_scope: LOption<Obj>,
+    overwrite: bool,
+) -> Result<Obj, IoError> {
+    write_map_in(&cache, &scope, map, &service, &remote_scope, overwrite).map(|()| Obj::boxed(0))
+}
+
+/// Spawn arguments of curl with piped standard output and error.
+fn curl_piped(args: Vec<String>) -> SpawnArgs {
+    use lean_types::init::system::io::SpawnArgsApi;
+    let curl = crate::util::url::get_curl();
+    let s = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+    s.with_to_stdio_config(StdioConfig::mk(Stdio::Inherit, Stdio::Piped, Stdio::Piped))
+}
+
+/// `uploadS3` in a running `LoggerIO` port.
+fn upload_s3_in(
+    lg: &Logger<'_>,
+    file: &FilePath,
+    content_type: &str,
+    url: &str,
+    key: &str,
+) -> Lio<()> {
+    let args: Vec<String> = [
+        "-s",
+        "-w",
+        "%{stderr}%{json}\n",
+        "--aws-sigv4",
+        "aws:amz:auto:s3",
+        "--user",
+        key,
+        "-X",
+        "PUT",
+        "-T",
+        file.to_string().as_str(),
+        url,
+        "-H",
+        &format!("Content-Type: {content_type}"),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let curl = crate::util::url::get_curl();
+    let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+    let out = lift_log(lg, |log| {
+        crate::util::proc::capture_proc_prime_in(log, &spawn)
+    })?;
+    let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
+    match json_parse(stderr).and_then(|j| json_object(&j)) {
+        Ok(data) => {
+            let code = match curl_response_code(&data) {
+                Ok(Some(code)) => code,
+                Ok(None) => {
+                    return lg.error(&format!(
+                        "curl's JSON output did not contain a response code; JSON received:\n{stderr}"
+                    ));
+                }
+                Err(e) => {
+                    return lg.error(&format!(
+                        "curl's JSON output contained an invalid JSON response code: {e}; JSON received:\n{stderr}"
+                    ));
+                }
+            };
+            if code != Nat::from_u64(200) {
+                return lg.error(&format!(
+                    "failed to upload artifact, error {code}; received:\n{stdout}"
+                ));
+            }
+            Ok(())
+        }
+        Err(e) => lg.error(&format!(
+            "curl produced invalid JSON output: {e}; received:\n{stderr}"
+        )),
+    }
+}
+
+/// `uploadS3 file contentType url key` (private): an upload with the Amazon S3 protocol.
+pub fn upload_s3(
+    file: FilePath,
+    content_type: &LString,
+    url: LString,
+    key: LString,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    lio_ret(upload_s3_in(
+        &lg,
+        &file,
+        content_type.as_str(),
+        url.as_str(),
+        key.as_str(),
+    ))
+    .map(|()| Obj::boxed(0))
+}
+
+/// `cache.artifactDir / descr.relPath`.
+fn cached_artifact_path(cache: &Obj, descr: &Obj) -> FilePath {
+    let dir = artifact_dir(cache.clone());
+    let rel = crate::config::artifact::rel_path(descr);
+    path(join_rel(dir.to_string().as_str(), rel.to_string().as_str()))
+}
+
+/// An artifact description's hash.
+fn descr_hash(descr: &Obj) -> u64 {
+    descr.ctor().expect("an ArtifactDescr").u64(0)
+}
+
+fn hash_str(h: u64) -> String {
+    crate::build::trace::to_string_port(h).as_str().to_string()
+}
+
+/// `Lake.CacheService.downloadArtifact descr cache service scope force`: the artifact, unless it is
+/// in the cache already (or `force`).
+pub fn download_artifact(
+    descr: &Obj,
+    cache: Obj,
+    service: Obj,
+    scope: Obj,
+    force: bool,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let hash = descr_hash(descr);
+    let url = artifact_url(hash, service, scope.clone());
+    let p = cached_artifact_path(&cache, descr);
+    if lean_calls::init::system::io::path_exists(&p) && !force {
+        return Ok(Obj::boxed(0));
+    }
+    lg.info(&format!(
+        "{}: downloading artifact {}\n  local path: {}\n  remote URL: {}",
+        scope_str(&scope).1,
+        hash_str(hash),
+        p.to_string().as_str(),
+        url.as_str()
+    ));
+    let r = download_artifact_core(hash, url, p, LArray::<Obj>::new().into_obj());
+    lio_ret(lg.replay(r)).map(|_| Obj::boxed(0))
+}
+
+/// `Lake.CacheService.uploadArtifact contentHash art service scope`.
+pub fn upload_artifact(
+    content_hash: u64,
+    art: FilePath,
+    service: Obj,
+    scope: Obj,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let url = s3_artifact_url(content_hash, service.clone(), scope.clone());
+    lg.info(&format!(
+        "{}: uploading artifact {}\n  local path: {}\n  remote URL: {}",
+        scope_str(&scope).1,
+        hash_str(content_hash),
+        art.to_string().as_str(),
+        url.as_str()
+    ));
+    let key = lstr(service_field(&service, 1)).clone();
+    let r = upload_s3_in(
+        &lg,
+        &art,
+        artifact_content_type().as_str(),
+        url.as_str(),
+        key.as_str(),
+    );
+    lio_ret(r).map(|()| Obj::boxed(0))
+}
+
+/// A `TransferInfo`.
+fn transfer_info(url: Obj, hash: u64, path: Obj, extra_paths: Obj) -> Obj {
+    Obj::new_ctor(0, [url, path, extra_paths], 8)
+        .u64(0, hash)
+        .finish()
+}
+
+/// A transfer's `url`, `hash`, `path` and `extraPaths`.
+fn info_parts(info: &Obj) -> (&LString, u64, &FilePath, &LArray<FilePath>) {
+    let c = info.ctor().expect("a TransferInfo");
+    (
+        LString::cast_ref(c.field(0)),
+        c.u64(0),
+        FilePath::cast_ref(c.field(1)),
+        LArray::cast_ref(c.field(2)),
+    )
+}
+
+/// `TransferInfo.addPath self path extra` (private): another path for a downloaded artifact (an
+/// extra copy, or the preferred path, the old one becoming a copy).
+pub fn transfer_info_add_path(info: Obj, p: FilePath, extra: bool) -> Obj {
+    let (url, hash, old, extras) = info_parts(&info);
+    let (url, old, extras) = (url.clone(), old.clone(), extras.clone());
+    if extra {
+        transfer_info(
+            url.into_obj(),
+            hash,
+            old.into_obj(),
+            extras.push(p).into_obj(),
+        )
+    } else {
+        transfer_info(
+            url.into_obj(),
+            hash,
+            p.into_obj(),
+            extras.push(old).into_obj(),
+        )
+    }
+}
+
+/// `TransferDict`'s infos and indices.
+type Indices = lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::Boxed<u64>, Nat>;
+
+fn dict_parts(d: &Obj) -> (&LArray<Obj>, &Indices) {
+    let c = d.ctor().expect("a TransferDict");
+    (LArray::cast_ref(c.field(0)), Indices::cast_ref(c.field(1)))
+}
+
+fn dict(infos: LArray<Obj>, indices: Indices) -> Obj {
+    Obj::new_ctor(0, [infos.into_obj(), indices.into_obj()], 0).finish()
+}
+
+/// `TransferDict.empty` (private).
+pub fn transfer_dict_empty() -> Obj {
+    use lean_containers::HashMapExt;
+    dict(LArray::new(), Indices::empty())
+}
+
+/// `TransferDict.push self url hash path` (private).
+pub fn transfer_dict_push(d: Obj, url: LString, hash: u64, p: FilePath) -> Obj {
+    use lean_containers::HashMapExt;
+    let (infos, indices) = dict_parts(&d);
+    let (infos, indices) = (infos.clone(), indices.clone());
+    drop(d);
+    let n = Nat::from_u64(infos.len() as u64);
+    let info = transfer_info(
+        url.into_obj(),
+        hash,
+        p.into_obj(),
+        LArray::<Obj>::new().into_obj(),
+    );
+    dict(infos.push(info), indices.insert(hash_key(hash), n))
+}
+
+/// `TransferDict.addIfNew self url hash path` (private).
+pub fn transfer_dict_add_if_new(d: Obj, url: LString, hash: u64, p: FilePath) -> Obj {
+    use lean_containers::HashMapExt;
+    if dict_parts(&d).1.contains(&hash_key(hash)) {
+        d
+    } else {
+        transfer_dict_push(d, url, hash, p)
+    }
+}
+
+/// `TransferDict.add self url hash path extra` (private): another path of a known artifact, or a
+/// new transfer.
+pub fn transfer_dict_add(d: Obj, url: LString, hash: u64, p: FilePath, extra: bool) -> Obj {
+    use lean_containers::HashMapExt;
+    let j = dict_parts(&d)
+        .1
+        .get(&hash_key(hash))
+        .map(|j| j.to_u64().unwrap_or(u64::MAX) as usize);
+    match j {
+        Some(j) => {
+            let (infos, indices) = dict_parts(&d);
+            let (mut infos, indices) = (infos.clone(), indices.clone());
+            drop(d);
+            if j < infos.len() {
+                let info = infos.make_mut().take(j);
+                infos = infos.set(j, transfer_info_add_path(info, p, extra));
+            }
+            dict(infos, indices)
+        }
+        None => transfer_dict_push(d, url, hash, p),
+    }
+}
+
+/// A `TransferConfig`'s `kind` (0 `get`, 1 `put`), `scope`, `infos` and `key`.
+fn config_parts(cfg: &Obj) -> (u8, &Obj, &LArray<Obj>, &LString) {
+    let c = cfg.ctor().expect("a TransferConfig");
+    (
+        c.u8(0),
+        c.field(0),
+        LArray::cast_ref(c.field(1)),
+        LString::cast_ref(c.field(2)),
+    )
+}
+
+fn transfer_config(kind: u8, scope: Obj, infos: LArray<Obj>, key: LString) -> Obj {
+    Obj::new_ctor(0, [scope, infos.into_obj(), key.into_obj()], 1)
+        .u8(0, kind)
+        .finish()
+}
+
+/// A `TransferState`'s `didError` and `numSuccesses`.
+#[derive(Clone)]
+struct TransferState {
+    did_error: bool,
+    num_successes: Nat,
+}
+
+impl TransferState {
+    fn of(s: &Obj) -> Self {
+        let c = s.ctor().expect("a TransferState");
+        TransferState {
+            did_error: c.u8(0) != 0,
+            num_successes: Nat::cast_ref(c.field(0)).clone(),
+        }
+    }
+
+    fn into_obj(self) -> Obj {
+        Obj::new_ctor(0, [self.num_successes.into_obj()], 1)
+            .u8(0, u8::from(self.did_error))
+            .finish()
+    }
+
+    fn succeeded(&mut self) {
+        self.num_successes = self.num_successes.add(&Nat::from_u64(1));
+    }
+}
+
+fn scope_name(scope: &Obj) -> &str {
+    scope_str(scope).1
+}
+
+/// `monitorTransfer.getInfo? out` (private): the transfer a curl report's `urlnum` names.
+pub fn monitor_transfer_get_info_q(cfg: &Obj, out: &Raw<LString, Json>) -> LOption<Obj> {
+    LOption::from_option(get_info(cfg, out.as_obj()))
+}
+
+fn get_info(cfg: &Obj, out: &Obj) -> Option<Obj> {
+    let i = obj_get(out, "urlnum", json_nat).ok()?;
+    let infos = config_parts(cfg).2;
+    i.to_u64().and_then(|i| infos.get(i as usize).cloned())
+}
+
+/// `monitorTransfer.handleFailure` in a running `LoggerIO` port.
+#[allow(clippy::too_many_arguments)]
+fn handle_failure_in(
+    lg: &Logger<'_>,
+    cfg: &Obj,
+    h_out: &Obj,
+    info: &Obj,
+    code: &Result<Nat, String>,
+    out: &Obj,
+    line: &str,
+) -> Lio<()> {
+    let (kind, scope, _, _) = config_parts(cfg);
+    let (url, hash, p, _) = info_parts(info);
+    let action = if kind == 0 { "download" } else { "upload" };
+    let mut msg = format!(
+        "{}: failed to {action} artifact {}",
+        scope_name(scope),
+        hash_str(hash)
+    );
+    if let Ok(code) = code {
+        msg = format!("{msg} (status code: {code})");
+    }
+    if let Ok(err) = obj_get(out, "errormsg", json_get_str) {
+        msg = format!("{msg}\n  curl error: {}", err.as_str());
+    }
+    msg = format!(
+        "{msg}\n  local path: {}\n  remote URL: {}",
+        p.to_string().as_str(),
+        url.as_str()
+    );
+    if kind == 0 {
+        let tmp = tmp_path(p.clone());
+        // Response bodies of 404s are ignored.
+        if !matches!(code, Ok(c) if *c == Nat::from_u64(404)) {
+            if let Ok(size) = obj_get(out, "size_download", json_nat) {
+                if size > Nat::from_u64(0) {
+                    if let Ok(ty) = obj_get(out, "content_type", json_get_str) {
+                        if ty.as_str() != artifact_content_type().as_str() {
+                            if let Ok(resp) = lean_calls::init::system::io::read_file(&tmp) {
+                                msg = format!("{msg}\nunexpected response:\n{}", resp.as_str());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else if let Ok(size) = obj_get(out, "size_download", json_nat) {
+        if size > Nat::from_u64(0) {
+            // `size.toUSize`: wraps past the word size.
+            let n = size.to_u64().unwrap_or(0) as usize;
+            let bytes = lg.io(lean_calls::init::system::io::handle_read(h_out, n))?;
+            if let Ok(resp) =
+                std::str::from_utf8(lean_obj::LByteArray::cast_ref(bytes.obj()).as_slice())
+            {
+                msg = format!("{msg}\nunexpected response:\n{resp}");
+            }
+        }
+    }
+    lg.log(crate::util::elog::ERROR, &msg);
+    let line = line.trim_end_matches([' ', '\t', '\r', '\n']);
+    lg.verbose(&format!("curl JSON: {line}"));
+    Ok(())
+}
+
+/// `monitorTransfer.handleFailure info code? out line` (private): the failed transfer's error,
+/// with the response when it is not an artifact.
+#[allow(clippy::too_many_arguments)]
+pub fn monitor_transfer_handle_failure(
+    cfg: Obj,
+    h_out: &Obj,
+    info: Obj,
+    code: Except<LString, Nat>,
+    out: &Raw<LString, Json>,
+    line: LString,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let code = match code.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+    };
+    let out = out.as_obj();
+    lio_ret(handle_failure_in(
+        &lg,
+        &cfg,
+        h_out,
+        &info,
+        &code,
+        out,
+        line.as_str(),
+    ))
+    .map(|()| Obj::boxed(0))
+}
+
+/// `monitorTransfer.handleTransfer` in a running `LoggerIO` port, on the state `s`.
+#[allow(clippy::too_many_arguments)]
+fn handle_transfer_in(
+    lg: &Logger<'_>,
+    cfg: &Obj,
+    h_out: &Obj,
+    info: &Obj,
+    code: &Nat,
+    out: &Obj,
+    line: &str,
+    s: &mut TransferState,
+) -> Lio<()> {
+    let (kind, scope, _, _) = config_parts(cfg);
+    let (url, hash, p, extra_paths) = info_parts(info);
+    if kind != 0 {
+        lg.info(&format!(
+            "{}: uploaded artifact {}\n  local path: {}\n  remote URL: {}",
+            scope_name(scope),
+            hash_str(hash),
+            p.to_string().as_str(),
+            url.as_str()
+        ));
+        s.succeeded();
+        return Ok(());
+    }
+    let log_download = || {
+        lg.info(&format!(
+            "{}: downloaded artifact {}\n  local path: {}\n  remote URL: {}",
+            scope_name(scope),
+            hash_str(hash),
+            p.to_string().as_str(),
+            url.as_str()
+        ))
+    };
+    let tmp = tmp_path(p.clone());
+    match lean_calls::init::system::io::read_bin_file(&tmp) {
+        Ok(contents) => {
+            log_download();
+            let actual = hash_of_byte_array(&contents);
+            if actual != hash {
+                lg.log(
+                    crate::util::elog::ERROR,
+                    &format!(
+                        "{}: downloaded artifact hash mismatch, got {}",
+                        tmp.to_string().as_str(),
+                        hash_str(actual)
+                    ),
+                );
+                s.did_error = true;
+            } else if let Err(e) = lean_calls::init::system::io::rename(&tmp, p) {
+                let e = lean_calls::init::system::io_error::to_string(e);
+                lg.log(
+                    crate::util::elog::ERROR,
+                    &format!(
+                        "{}: failed to persist temporary artifact: {}",
+                        p.to_string().as_str(),
+                        e.as_str()
+                    ),
+                );
+                s.did_error = true;
+            } else {
+                // No intra-cache hard links (they break permissions and pruning): copies.
+                for extra in extra_paths.iter() {
+                    if let Err(e) = lean_calls::init::system::io::write_bin_file(extra, &contents) {
+                        let e = lean_calls::init::system::io_error::to_string(e);
+                        lg.log(
+                            crate::util::elog::ERROR,
+                            &format!(
+                                "{}: failed to copy artifact: {}",
+                                extra.to_string().as_str(),
+                                e.as_str()
+                            ),
+                        );
+                        s.did_error = true;
+                    }
+                }
+                s.succeeded();
+            }
+            Ok(())
+        }
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {
+            handle_failure_in(lg, cfg, h_out, info, &Ok(code.clone()), out, line)?;
+            s.did_error = true;
+            Ok(())
+        }
+        Err(e) => {
+            log_download();
+            let e = lean_calls::init::system::io_error::to_string(e);
+            lg.log(
+                crate::util::elog::ERROR,
+                &format!(
+                    "{}: failed to read downloaded artifact: {}",
+                    tmp.to_string().as_str(),
+                    e.as_str()
+                ),
+            );
+            s.did_error = true;
+            Ok(())
+        }
+    }
+}
+
+/// `monitorTransfer.handleTransfer info code out line` (private, `StateT TransferState
+/// LoggerIO`): a completed transfer (a download checked against its hash and moved into place).
+#[allow(clippy::too_many_arguments)]
+pub fn monitor_transfer_handle_transfer(
+    cfg: Obj,
+    h_out: &Obj,
+    info: Obj,
+    code: Nat,
+    out: &Raw<LString, Json>,
+    line: LString,
+    s: Obj,
+    logger: &Obj,
+) -> Result<Prod<Obj, Obj>, Obj> {
+    let lg = Logger(logger);
+    let out = out.as_obj();
+    let mut st = TransferState::of(&s);
+    let r = handle_transfer_in(&lg, &cfg, h_out, &info, &code, out, line.as_str(), &mut st);
+    lio_ret(r).map(|()| Prod::new(Obj::boxed(0), st.into_obj()))
+}
+
+/// `monitorTransfer` in a running `LoggerIO` port: each curl report line until a blank one.
+fn monitor_in(
+    lg: &Logger<'_>,
+    cfg: &Obj,
+    h: &Obj,
+    h_out: &Obj,
+    mut s: TransferState,
+) -> Lio<TransferState> {
+    loop {
+        let line = lg.io(lean_calls::init::system::io::get_line(h))?;
+        let line = line.as_str();
+        let trimmed = crate::util::elog::trim_ascii(line);
+        if trimmed.is_empty() {
+            return Ok(s);
+        }
+        let scope = config_parts(cfg).1;
+        match json_parse(line).and_then(|j| json_object(&j)) {
+            Ok(out) => {
+                let Some(info) = get_info(cfg, &out) else {
+                    lg.log(
+                        crate::util::elog::ERROR,
+                        &format!(
+                            "{}: unidentifiable transfer completed: {trimmed}",
+                            scope_name(scope)
+                        ),
+                    );
+                    s.did_error = true;
+                    continue;
+                };
+                // `.ok none` or `.ok (some 0)`.
+                let exit_ok = obj_get_q(&out, "exitcode", json_nat)
+                    .is_ok_and(|c| c.is_none_or(|c| c.is_zero()));
+                if exit_ok {
+                    match obj_get(&out, "http_code", json_nat) {
+                        Ok(code) if code == Nat::from_u64(200) || code == Nat::from_u64(201) => {
+                            handle_transfer_in(lg, cfg, h_out, &info, &code, &out, line, &mut s)?;
+                        }
+                        code => {
+                            handle_failure_in(lg, cfg, h_out, &info, &code, &out, line)?;
+                            s.did_error = true;
+                        }
+                    }
+                } else {
+                    let code = obj_get(&out, "http_code", json_nat);
+                    handle_failure_in(lg, cfg, h_out, &info, &code, &out, line)?;
+                    s.did_error = true;
+                }
+            }
+            Err(e) => {
+                lg.log(
+                    crate::util::elog::ERROR,
+                    &format!("curl produced invalid JSON: {e}; received: {trimmed}"),
+                );
+                s.did_error = true;
+            }
+        }
+    }
+}
+
+/// `monitorTransfer cfg h hOut s` (private): the transfers curl reports on `h`, one JSON object a
+/// line.
+pub fn monitor_transfer(cfg: Obj, h: &Obj, h_out: Obj, s: Obj, logger: &Obj) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let r = monitor_in(&lg, &cfg, h, &h_out, TransferState::of(&s));
+    lio_ret(r).map(TransferState::into_obj)
+}
+
+/// `IO.FS.withTempFile f` in `LoggerIO`: `f` on a new temporary file, removed afterwards (its
+/// removal failing fails the whole).
+fn with_temp_file<T>(lg: &Logger<'_>, f: impl FnOnce(&Obj, &FilePath) -> Lio<T>) -> Lio<T> {
+    let hp = lg.io(lean_calls::init::system::io::create_temp_file())?;
+    let (h, p) = (hp.fst().clone(), hp.snd().clone());
+    drop(hp);
+    let r = f(&h, &p);
+    lg.io(lean_calls::init::system::io::remove_file(&p))?;
+    r
+}
+
+/// `transferArtifacts` in a running `LoggerIO` port.
+fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
+    let (kind, scope, infos, key) = config_parts(cfg);
+    with_temp_file(lg, |h, cfg_path| {
+        let q = |s: &str| {
+            lean_calls::init::data::repr::string_quote(LString::new(s))
+                .as_str()
+                .to_string()
+        };
+        let put = |s: String| -> Lio<()> {
+            lg.io(lean_calls::init::system::io::handle_put_str_ln(
+                h,
+                LString::new(&s),
+            ))
+            .map(drop)
+        };
+        let config = cfg_path.to_string().as_str().to_string();
+        let strs = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+        let args: Vec<String> = if kind == 0 {
+            for info in infos.iter() {
+                let (url, _, p, _) = info_parts(info);
+                let tmp = tmp_path(p.clone());
+                lg.io(crate::util::io::remove_file_if_exists(&tmp))?;
+                put(format!("url = {}", q(url.as_str())))?;
+                put(format!("-o {}", q(tmp.to_string().as_str())))?;
+            }
+            lg.io(lean_calls::init::system::io::flush(h))?;
+            strs(&[
+                "-Z",
+                "-X",
+                "GET",
+                "-L",
+                // Intermittent network errors can occur.
+                "--retry",
+                "3",
+                "-s",
+                "-w",
+                "%{stderr}%{json}\n",
+                "--config",
+                &config,
+            ])
+        } else {
+            for info in infos.iter() {
+                let (url, _, p, _) = info_parts(info);
+                put(format!("-T {}", q(p.to_string().as_str())))?;
+                put(format!("url = {}", q(url.as_str())))?;
+            }
+            lg.io(lean_calls::init::system::io::flush(h))?;
+            let ct = format!("Content-Type: {}", artifact_content_type().as_str());
+            strs(&[
+                "-Z",
+                "-X",
+                "PUT",
+                "-L",
+                "-H",
+                &ct,
+                "--retry",
+                "3",
+                "--aws-sigv4",
+                "aws:amz:auto:s3",
+                "--user",
+                key.as_str(),
+                "-s",
+                "-w",
+                "%{stderr}%{json}\n",
+                "--config",
+                &config,
+            ])
+        };
+        let spawn = curl_piped(args);
+        let cfg_stdio = StdioConfig::mk(Stdio::Inherit, Stdio::Piped, Stdio::Piped);
+        let child: Child = lg.io(lean_calls::init::system::io::spawn(spawn))?;
+        let s = monitor_in(
+            lg,
+            cfg,
+            child.stderr(),
+            child.stdout(),
+            TransferState {
+                did_error: false,
+                num_successes: Nat::from_u64(0),
+            },
+        )?;
+        let rc = lg.io(lean_calls::init::system::io::child_wait(&cfg_stdio, &child))?;
+        let stdout = lg.io(lean_calls::init::system::io::handle_read_to_end(
+            child.stdout(),
+        ))?;
+        let mut did_error = s.did_error;
+        if s.num_successes < Nat::from_u64(infos.len() as u64) {
+            let action = if kind == 0 { "download" } else { "upload" };
+            lg.log(
+                crate::util::elog::ERROR,
+                &format!("{}: failed to {action} some artifacts", scope_name(scope)),
+            );
+            did_error = true;
+        }
+        if !stdout.as_str().is_empty() {
+            lg.warning(&format!(
+                "{}: curl produced unexpected output:\n{}",
+                scope_name(scope),
+                stdout.as_str().trim_end_matches([' ', '\t', '\r', '\n'])
+            ));
+        }
+        if rc != 0 {
+            lg.log(
+                crate::util::elog::ERROR,
+                &format!("{}: curl exited with code {rc}", scope_name(scope)),
+            );
+            did_error = true;
+        }
+        if did_error { Err(()) } else { Ok(()) }
+    })
+}
+
+/// `transferArtifacts cfg` (private): the transfers with one curl process (`-Z`), monitored
+/// through its JSON reports.
+pub fn transfer_artifacts(cfg: Obj, logger: &Obj) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    lio_ret(transfer_in(&lg, &cfg)).map(|()| Obj::boxed(0))
+}
+
+/// `downloadArtifacts.createExtraPaths path extraPaths` (private): copies of the artifact.
+pub fn download_artifacts_create_extra_paths(
+    p: &FilePath,
+    extra_paths: &LArray<FilePath>,
+) -> Result<Obj, IoError> {
+    let contents = lean_calls::init::system::io::read_bin_file(p)?;
+    for extra in extra_paths.iter() {
+        lean_calls::init::system::io::write_bin_file(extra, &contents)?;
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `ReservoirResp (Array String)`'s `fromJson?`: the URLs, or Reservoir's status and message.
+fn reservoir_urls(val: &Json) -> Result<Result<Vec<LString>, (Nat, LString)>, String> {
+    crate::util::reservoir::from_json_with(val, |j| match j.as_obj().ctor() {
+        Some(c) if c.tag() == 4 => LArray::<Obj>::cast_ref(c.field(0))
+            .iter()
+            .map(json_get_str)
+            .collect(),
+        _ => Err("expected JSON array".to_string()),
+    })
+}
+
+/// `downloadArtifacts.fetchUrls` in a running `LoggerIO` port.
+fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<Obj>> {
+    with_temp_file(lg, |h, p| {
+        let hashes = infos
+            .iter()
+            .map(|i| crate::build::trace::to_json(info_parts(i).1))
+            .collect::<Vec<_>>();
+        let body =
+            Json::from_obj(Obj::new_ctor(4, [LArray::from_vec(hashes).into_obj()], 0).finish());
+        let body = lean_calls::lean::data::json::printer::compress(body);
+        lg.io(lean_calls::init::system::io::put_str(h, &body))?;
+        lg.io(lean_calls::init::system::io::flush(h))?;
+        let mut args: Vec<String> = [
+            "-X",
+            "POST",
+            "-L",
+            "-d",
+            &format!("@{}", p.to_string().as_str()),
+            "--retry",
+            "3",
+            "-s",
+            "-w",
+            "%{stderr}%{json}\n",
+            "-H",
+            "Content-Type: application/json",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        for header in crate::util::reservoir::lake_headers().iter() {
+            args.push("-H".to_string());
+            args.push(header.as_str().to_string());
+        }
+        args.push(url.to_string());
+        let spawn = curl_piped(args);
+        lg.verbose(crate::util::proc::mk_cmd_log(spawn.clone()).as_str());
+        let out = lg.io(lean_calls::init::system::io::output(
+            spawn,
+            &LOption::none(),
+        ))?;
+        let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
+        match json_parse(stdout).and_then(|j| reservoir_urls(&j)) {
+            Ok(Ok(urls)) => {
+                if infos.len() == urls.len() {
+                    let mut infos = infos;
+                    for (i, u) in urls.into_iter().enumerate() {
+                        let info = infos.make_mut().take(i);
+                        let (_, hash, p, extras) = info_parts(&info);
+                        let info2 = transfer_info(
+                            u.into_obj(),
+                            hash,
+                            p.clone().into_obj(),
+                            extras.clone().into_obj(),
+                        );
+                        infos = infos.set(i, info2);
+                    }
+                    Ok(infos)
+                } else {
+                    lg.error(&format!(
+                        "failed to fetch artifact URLs\n  POST {url}\nIncorrect number of results: expected {}, got {}",
+                        infos.len(),
+                        urls.len()
+                    ))
+                }
+            }
+            Ok(Err((status, message))) => lg.error(&format!(
+                "failed to fetch artifact URLs (status code: {status})\n  POST {url}\nReservoir error: {}", message.as_str()
+            )),
+            Err(_) => {
+                match json_parse(stderr).and_then(|j| json_object(&j)) {
+                    Ok(out) => {
+                        let mut msg = "failed to fetch artifact URLs".to_string();
+                        if let Ok(code) = obj_get(&out, "http_code", json_nat) {
+                            msg = format!("{msg} (status code: {code})");
+                        }
+                        msg = format!("{msg}\n  POST {url}");
+                        if let Ok(err) = obj_get(&out, "errormsg", json_get_str) {
+                            msg = format!("{msg}\n  Transfer error: {}", err.as_str());
+                        }
+                        if !stdout.is_empty() {
+                            msg = format!(
+                                "{msg}\nstdout:\n{}",
+                                stdout.trim_end_matches([' ', '\t', '\r', '\n'])
+                            );
+                        }
+                        lg.log(crate::util::elog::ERROR, &msg);
+                        lg.verbose(&format!(
+                            "curl JSON:\n{}",
+                            stderr.trim_end_matches([' ', '\t', '\r', '\n'])
+                        ));
+                    }
+                    Err(e) => {
+                        // The source's second line has no string gap: its newline and indentation
+                        // are part of the message.
+                        lg.log(
+                            crate::util::elog::ERROR,
+                            &format!(
+                                "failed to fetch artifact URLs\n  POST {url}\n          \nInvalid curl JSON: {e}; received: {}",
+                                crate::util::elog::trim_ascii(stderr)
+                            ),
+                        );
+                        if !stdout.is_empty() {
+                            lg.warning(&format!(
+                                "curl produced unexpected output:\n{}",
+                                stdout.trim_end_matches([' ', '\t', '\r', '\n'])
+                            ));
+                        }
+                    }
+                }
+                lg.error(&format!("curl exited with code {}", out.exit_code()))
+            }
+        }
+    })
+}
+
+/// `downloadArtifacts.fetchUrls url infos` (private): the artifacts' cloud storage URLs, from one
+/// Reservoir request.
+pub fn download_artifacts_fetch_urls(
+    url: LString,
+    infos: LArray<Obj>,
+    logger: &Obj,
+) -> Result<LArray<Obj>, Obj> {
+    let lg = Logger(logger);
+    lio_ret(fetch_urls_in(&lg, url.as_str(), infos))
+}
+
+/// `downloadArtifacts` in a running `LoggerIO` port.
+fn download_artifacts_in(
+    lg: &Logger<'_>,
+    descrs: &LArray<Obj>,
+    cache: &Obj,
+    service: &Obj,
+    scope: &Obj,
+    force: bool,
+) -> Lio<()> {
+    if descrs.is_empty() {
+        lg.warning("no artifacts to download");
+        return Ok(());
+    }
+    let mut d = transfer_dict_empty();
+    for descr in descrs.iter() {
+        let hash = descr_hash(descr);
+        let url = artifact_url(hash, service.clone(), scope.clone());
+        let p = cached_artifact_path(cache, descr);
+        d = if force {
+            lg.io(crate::util::io::remove_file_if_exists(&p))?;
+            transfer_dict_add(d, url, hash, p, true)
+        } else if lean_calls::init::system::io::path_exists(&p) {
+            transfer_dict_add(d, url, hash, p, false)
+        } else {
+            transfer_dict_add(d, url, hash, p, true)
+        };
+    }
+    let all = dict_parts(&d).0.clone();
+    let mut infos = Vec::new();
+    for info in all.iter() {
+        let (_, _, p, extras) = info_parts(info);
+        let keep = if extras.is_empty() {
+            !lean_calls::init::system::io::path_exists(p)
+        } else {
+            match download_artifacts_create_extra_paths(p, extras) {
+                Ok(_) => false,
+                Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => true,
+                Err(e) => {
+                    let e = lean_calls::init::system::io_error::to_string(e);
+                    return lg.error(&format!("failed to copy artifact: {}", e.as_str()));
+                }
+            }
+        };
+        if keep {
+            infos.push(info.clone());
+        }
+    }
+    if infos.is_empty() {
+        return Ok(());
+    }
+    let mut infos = LArray::from_vec(infos);
+    if cache_service_is_reservoir(service) {
+        // One request for the cloud storage URLs, not to hammer Reservoir's web host.
+        let url = reservoir_artifacts_url(service.clone(), scope.clone());
+        infos = fetch_urls_in(lg, url.as_str(), infos)?;
+    }
+    lg.io(lean_calls::init::system::io::create_dir_all(artifact_dir(
+        cache.clone(),
+    )))?;
+    let cfg = transfer_config(0, scope.clone(), infos, LString::new(""));
+    transfer_in(lg, &cfg)
+}
+
+/// `Lake.CacheService.downloadArtifacts descrs cache service scope force`: the artifacts not in the
+/// cache yet (copies of the ones it has), with one curl process.
+pub fn download_artifacts(
+    descrs: &LArray<Obj>,
+    cache: Obj,
+    service: Obj,
+    scope: Obj,
+    force: bool,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let r = download_artifacts_in(&lg, descrs, &cache, &service, &scope, force);
+    lio_ret(r).map(|()| Obj::boxed(0))
+}
+
+/// `Lake.CacheService.downloadOutputArtifacts map cache service localScope remoteScope force`
+/// (deprecated): the map's outputs written to the cache, then their artifacts downloaded.
+pub fn download_output_artifacts(
+    map: CacheMap,
+    cache: Obj,
+    service: Obj,
+    local_scope: LString,
+    remote_scope: Obj,
+    force: bool,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let r = (|| {
+        let name = LOption::<Obj>::cast_ref(service_field(&service, 0)).clone();
+        lg.io(write_map_in(
+            &cache,
+            &local_scope,
+            &map,
+            &name,
+            &LOption::some(remote_scope.clone()),
+            true,
+        ))?;
+        let descrs = lift_log(&lg, |log| collect_in(log, &map))?;
+        download_artifacts_in(&lg, &descrs, &cache, &service, &remote_scope, force)
+    })();
+    lio_ret(r).map(|()| Obj::boxed(0))
+}
+
+/// `Lake.CacheService.uploadArtifacts descrs paths service scope`: the artifacts, once each, with
+/// one curl process.
+pub fn upload_artifacts(
+    n: Nat,
+    descrs: &lean_types::init::data::vector::basic::Vector<Obj>,
+    paths: &lean_types::init::data::vector::basic::Vector<FilePath>,
+    service: Obj,
+    scope: Obj,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    if n.is_zero() {
+        lg.warning("no artifacts to upload");
+        return Ok(Obj::boxed(0));
+    }
+    let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
+    // A `Vector` is its array.
+    let descrs = LArray::<Obj>::cast_ref(descrs.as_obj());
+    let paths = LArray::<FilePath>::cast_ref(paths.as_obj());
+    let mut d = transfer_dict_empty();
+    for (descr, p) in descrs.iter().zip(paths.iter()).take(n) {
+        let hash = descr_hash(descr);
+        let url = artifact_url(hash, service.clone(), scope.clone());
+        d = transfer_dict_add_if_new(d, url, hash, p.clone());
+    }
+    let infos = dict_parts(&d).0.clone();
+    let key = lstr(service_field(&service, 1)).clone();
+    let cfg = transfer_config(1, scope, infos, key);
+    lio_ret(transfer_in(&lg, &cfg)).map(|()| Obj::boxed(0))
+}
+
+/// `Lake.CacheService.downloadRevisionOutputs? rev cache service localScope remoteScope platform
+/// toolchain force`: the revision's input-to-output mappings, downloaded unless they are in the
+/// cache (nothing when the service has none).
+#[allow(clippy::too_many_arguments)]
+pub fn download_revision_outputs_q(
+    rev: LString,
+    cache: Obj,
+    service: Obj,
+    local_scope: LString,
+    remote_scope: Obj,
+    platform: &Obj,
+    toolchain: &Obj,
+    force: bool,
+    logger: &Obj,
+) -> Result<LOption<CacheMap>, Obj> {
+    let lg = Logger(logger);
+    let pi = cache_platform_is_none(platform);
+    let r = (|| {
+        let p = revision_path(cache.clone(), local_scope.clone(), rev.clone());
+        let load = |lg: &Logger<'_>, p: &FilePath| {
+            lift_log(lg, |log| load_in(log, p, pi, false))
+                .map(|m| LOption::some(m.expect("a cache map")))
+        };
+        if lean_calls::init::system::io::path_exists(&p) && !force {
+            return load(&lg, &p);
+        }
+        let url = revision_url(
+            &rev,
+            service.clone(),
+            remote_scope.clone(),
+            platform,
+            toolchain,
+        );
+        lg.info(&format!(
+            "{}: downloading build outputs for revision {}\n  local path: {}\n  remote URL: {}",
+            local_scope.as_str(),
+            rev.as_str(),
+            p.to_string().as_str(),
+            url.as_str()
+        ));
+        let headers = if cache_service_is_reservoir(&service) {
+            crate::util::reservoir::lake_headers()
+        } else {
+            LArray::new()
+        };
+        let contents = lift_log(&lg, |log| {
+            crate::util::url::get_url_q_in(log, url.as_str(), &headers)
+        });
+        let contents = match contents {
+            Ok(c) => c,
+            Err(()) => {
+                lg.log(
+                    crate::util::elog::ERROR,
+                    &format!("{}: output lookup failed", scope_name(&remote_scope)),
+                );
+                return Err(());
+            }
+        };
+        let Some(contents) = contents else {
+            return Ok(LOption::none());
+        };
+        lg.io(crate::util::io::create_parent_dirs(p.clone()))?;
+        lg.io(lean_calls::init::system::io::write_file(
+            &p,
+            &LString::new(&contents),
+        ))?;
+        load(&lg, &p)
+    })();
+    lio_ret(r)
+}
+
+/// `Lake.CacheService.uploadRevisionOutputs rev outputs service scope platform toolchain`.
+pub fn upload_revision_outputs(
+    rev: &LString,
+    outputs: FilePath,
+    service: Obj,
+    scope: Obj,
+    platform: &Obj,
+    toolchain: &Obj,
+    logger: &Obj,
+) -> Result<Obj, Obj> {
+    let lg = Logger(logger);
+    let url = s3_revision_url(rev, service.clone(), scope.clone(), platform, toolchain);
+    lg.info(&format!(
+        "{}: uploading build outputs for revision {}\n  local path: {}\n  remote URL: {}",
+        scope_name(&scope),
+        rev.as_str(),
+        outputs.to_string().as_str(),
+        url.as_str()
+    ));
+    let key = lstr(service_field(&service, 1)).clone();
+    let r = upload_s3_in(
+        &lg,
+        &outputs,
+        map_content_type().as_str(),
+        url.as_str(),
+        key.as_str(),
+    );
+    lio_ret(r).map(|()| Obj::boxed(0))
 }

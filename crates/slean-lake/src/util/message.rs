@@ -1,15 +1,86 @@
-//! Port of Lake's `Lake.Util.Message` (`src/lake/Lake/Util/Message.lean`): the printed form of a
-//! message. Building messages from parser errors and exceptions, and rendering a message's data
-//! (`mkMessageString`, `mkMessageLogString`), are the original's. Lake code is not under a
-//! heartbeat budget.
+//! Port of Lake's `Lake.Util.Message` (`src/lake/Lake/Util/Message.lean`): messages built from
+//! parser errors and exceptions, and their printed form. Lake code is not under a heartbeat
+//! budget.
 
 #![forbid(unsafe_code)]
 
 use lean_obj::LString;
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::prelude::{PosRaw, PosRawApi};
 use lean_types::lean::data::position::Position;
+use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageSeverity;
+use lean_types::lean::message::{BaseMessage, BaseMessageApi, MessageData, MessageLog};
+use lean_types::lean::parser::types::{
+    Error as ParserError, InputContext, InputContextApi, ParserState, ParserStateApi,
+};
+
+/// A `Message` (`BaseMessage MessageData`).
+type Message = BaseMessage<MessageData>;
+
+/// `Lake.mkParserErrorMessage ictx s e`: the parser error at the state's position, its full
+/// range kept.
+pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserError) -> Message {
+    let pos = lean_calls::lean::data::position::to_position(ictx.file_map().clone(), s.pos());
+    let text = lean_calls::lean::parser::types::to_string(e);
+    Message::mk(
+        ictx.file_name().clone(),
+        pos,
+        LOption::none(),
+        true,
+        MessageSeverity::Error,
+        false,
+        LString::new(""),
+        slean_core::rt::message::of_format(Format::text(text)),
+    )
+}
+
+/// `Lake.mkExceptionMessage ictx e`: the exception's message at its reference's range (the
+/// start of the input without a position).
+pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
+    let r = lean_calls::lean::exception::get_ref(&e);
+    let fmap = ictx.file_map();
+    let start = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+        Some(p) => p.clone(),
+        None => PosRaw::mk(lean_obj::Nat::from_u64(0)),
+    };
+    let pos = lean_calls::lean::data::position::to_position(fmap.clone(), &start);
+    let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false)
+        .get()
+        .map(|p| lean_calls::lean::data::position::to_position(fmap.clone(), p));
+    Message::mk(
+        ictx.file_name().clone(),
+        pos,
+        LOption::from_option(end_pos),
+        false,
+        MessageSeverity::Error,
+        false,
+        LString::new(""),
+        lean_calls::lean::exception::to_message_data(e),
+    )
+}
+
+/// `Lake.mkMessageNoPos ictx data severity`: the message at the start of the input.
+pub fn mk_message_no_pos(
+    ictx: InputContext,
+    data: MessageData,
+    severity: MessageSeverity,
+) -> Message {
+    let start = PosRaw::mk(lean_obj::Nat::from_u64(0));
+    let pos = lean_calls::lean::data::position::to_position(ictx.file_map().clone(), &start);
+    Message::mk(
+        ictx.file_name().clone(),
+        pos,
+        LOption::none(),
+        false,
+        severity,
+        false,
+        LString::new(""),
+        data,
+    )
+}
 
 /// `Lake.mkMessageStringCore severity fileName caption body pos endPos? infoWithPos`: the body
 /// under its caption, after `file:line:col: <severity>: ` (information only with
@@ -47,4 +118,35 @@ pub fn mk_message_string_core(
         s.push('\n');
     }
     LString::new(&s)
+}
+
+/// `Lake.mkMessageString msg includeEndPos infoWithPos`: the printed message, its data rendered
+/// (with its end position only when `includeEndPos`).
+pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: bool) -> LString {
+    let end_pos = if include_end_pos {
+        msg.end_pos().clone()
+    } else {
+        LOption::none()
+    };
+    let s = lean_calls::lean::message::message_data_to_string(msg.data().clone());
+    mk_message_string_core(
+        msg.severity(),
+        msg.file_name().clone(),
+        msg.caption().clone(),
+        s,
+        msg.pos().clone(),
+        end_pos,
+        info_with_pos,
+    )
+}
+
+/// `Lake.mkMessageLogString log`: the log's messages printed one after the other (information
+/// with its position).
+pub fn mk_message_log_string(log: &MessageLog) -> LString {
+    use lean_types::containers::ListApi;
+    let mut out = String::new();
+    for m in lean_calls::lean::message::to_list(log).iter() {
+        out.push_str(mk_message_string(m.clone(), false, true).as_str());
+    }
+    LString::new(&out)
 }

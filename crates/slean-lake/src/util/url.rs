@@ -115,3 +115,69 @@ pub fn get_url(
     let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
     crate::util::proc::capture_proc(spawn, log)
 }
+
+/// `getUrl?` within a running `LogIO` port: the body of a `GET` request (silent `curl` with its
+/// JSON report on standard error, following redirects, three retries), `None` on a 404; any other
+/// status or report is an error, failing at the position before the request.
+pub(crate) fn get_url_q_in(
+    log: &mut crate::util::elog::Log,
+    url: &str,
+    headers: &lean_obj::LArray<LString>,
+) -> Result<Option<String>, crate::util::elog::Failed> {
+    use lean_types::init::system::io::OutputApi;
+    crate::util::elog::with_log_error_pos(log, |log| {
+        let mut args: Vec<String> = ["-s", "-L", "-w", "%{stderr}%{json}\n", "--retry", "3"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        for h in headers.iter() {
+            args.push("-H".to_string());
+            args.push(h.as_str().to_string());
+        }
+        args.push(url.to_string());
+        let curl = get_curl();
+        let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+        let out = crate::util::proc::capture_proc_prime_in(log, &spawn)?;
+        let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
+        let cache = crate::config::cache::json_parse(stderr)
+            .and_then(|j| crate::util::json_object::json_object(&j));
+        match cache {
+            Ok(data) => {
+                let code = match crate::config::cache::curl_response_code(&data) {
+                    Ok(Some(code)) => code,
+                    Ok(None) => {
+                        return Err(log.error("curl's JSON output did not contain a response code"));
+                    }
+                    Err(e) => {
+                        return Err(log.error(&format!(
+                            "curl's JSON output contained an invalid JSON response code: {e}"
+                        )));
+                    }
+                };
+                if code == lean_obj::Nat::from_u64(200) {
+                    Ok(Some(crate::util::elog::trim_ascii(stdout).to_string()))
+                } else if code == lean_obj::Nat::from_u64(404) {
+                    Ok(None)
+                } else {
+                    Err(log.error(&format!(
+                        "failed to GET URL, error {code}; received:\n{stdout}"
+                    )))
+                }
+            }
+            Err(e) => Err(log.error(&format!("curl produced invalid JSON output: {e}"))),
+        }
+    })
+}
+
+/// `Lake.getUrl? url headers`: the body of a `GET` request, nothing on a 404.
+pub fn get_url_q(
+    url: LString,
+    headers: &lean_obj::LArray<LString>,
+    log: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::containers::OptionApi;
+    let mut log = crate::util::elog::Log::of(log);
+    let r = get_url_q_in(&mut log, url.as_str(), headers)
+        .map(|s| lean_types::Option::from_option(s.map(|s| LString::new(&s))).into_obj());
+    log.finish(r)
+}

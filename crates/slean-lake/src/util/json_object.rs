@@ -83,3 +83,63 @@ pub fn erase(obj: Raw, prop: &LString) -> Raw {
     let t = Tree::from_obj(obj.into_obj()).erase(str_cmp, prop);
     Raw::from_obj(t.into_obj())
 }
+
+// ----- Typed lookups (`get`, `get?`: generic in `FromJson`, inlined at their callers) for Rust
+// callers, the value decoded by `dec`; with the decoders of the instances they use.
+
+/// `JsonObject.fromJson? j` (`Json.getObj?`): the object's tree.
+pub(crate) fn json_object(j: &Json) -> Result<Obj, String> {
+    match j.as_obj().ctor() {
+        Some(c) if c.tag() == 5 => Ok(c.field(0).clone()),
+        _ => Err("object expected".to_string()),
+    }
+}
+
+/// `Json.getNat?`: a number with a non-negative mantissa and no exponent.
+pub(crate) fn json_nat(j: &Obj) -> Result<lean_obj::Nat, String> {
+    if let Some(c) = j.ctor().filter(|c| c.tag() == 2) {
+        let n = c.field(0).ctor().expect("a JsonNumber is a structure");
+        let (m, e) = (
+            lean_obj::Int::cast_ref(n.field(0)),
+            lean_obj::Nat::cast_ref(n.field(1)),
+        );
+        if e.is_zero() && *m >= lean_obj::Int::from_i64(0) {
+            return Ok(m.to_nat());
+        }
+    }
+    Err("Natural number expected".to_string())
+}
+
+/// `Json.getStr?`.
+pub(crate) fn json_str(j: &Obj) -> Result<LString, String> {
+    match j.ctor() {
+        Some(c) if c.tag() == 3 => Ok(LString::cast_ref(c.field(0)).clone()),
+        _ => Err("String expected".to_string()),
+    }
+}
+
+/// `obj.get? prop` (through `FromJson (Option α)`: a JSON `null` is `none`); a decoding error is
+/// prefixed with the property.
+pub(crate) fn get_q_with<T>(
+    obj: &Obj,
+    prop: &str,
+    dec: impl FnOnce(&Obj) -> Result<T, String>,
+) -> Result<Option<T>, String> {
+    match tree_get(obj, prop) {
+        None => Ok(None),
+        Some(v) if v.unbox() == Some(0) => Ok(None),
+        Some(v) => dec(v).map(Some).map_err(|e| format!("{prop}: {e}")),
+    }
+}
+
+/// `obj.get prop`.
+pub(crate) fn get_with<T>(
+    obj: &Obj,
+    prop: &str,
+    dec: impl FnOnce(&Obj) -> Result<T, String>,
+) -> Result<T, String> {
+    match tree_get(obj, prop) {
+        None => Err(format!("property not found: {prop}")),
+        Some(v) => dec(v).map_err(|e| format!("{prop}: {e}")),
+    }
+}

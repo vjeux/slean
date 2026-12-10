@@ -45,6 +45,11 @@ pub fn table_mk_empty(capacity: &Nat) -> Obj {
     super::dict::mk_empty(&Obj::boxed(0), capacity)
 }
 
+/// `Lake.Toml.Value.table ref t`: `table' ref t` (constructor 6).
+pub fn value_table(r: Syntax, t: Obj) -> Obj {
+    Obj::new_ctor(6, [r.into_obj(), t], 0).finish()
+}
+
 /// `Lake.Toml.Value.ref`: the value's syntax.
 pub fn value_ref(v: &Obj) -> Syntax {
     Syntax::cast_ref(v.ctor().expect("a TOML value").field(0)).clone()
@@ -160,6 +165,13 @@ fn append_keyval(s: &mut String, k: &Obj, v: &Obj) {
     s.push_str(" = ");
     value_string(v, s);
     s.push('\n');
+}
+
+/// `ppTable.appendKeyval s k v` (private).
+pub fn pp_table_append_keyval(s: LString, k: Name, v: Obj) -> LString {
+    let mut out = s.as_str().to_string();
+    append_keyval(&mut out, k.as_obj(), &v);
+    LString::new(&out)
 }
 
 /// `Lake.Toml.ppTable t`: the root keys, then the subtables (`[k]`) and arrays of tables

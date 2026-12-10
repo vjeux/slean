@@ -80,6 +80,44 @@ fn remove_exts(s: &[u8]) -> &[u8] {
     &s[..e]
 }
 
+/// `modOfFilePath.removeExts s i e` (private): `s` up to `e`, moved to each `.` met going back from
+/// `i`, until a `/` or the start.
+pub fn mod_of_file_path_remove_exts(
+    s: &LString,
+    i: lean_types::init::prelude::PosRaw,
+    e: lean_types::init::prelude::PosRaw,
+) -> LString {
+    use lean_types::init::prelude::PosRawApi;
+    let st = s.as_str();
+    let pos = |p: lean_types::init::prelude::PosRaw| {
+        p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize)
+    };
+    let (mut i, mut e) = (pos(i).min(st.len()), pos(e));
+    // `Pos.Raw.extract s 0 e`: past the end, or off a character boundary, the rest.
+    let extract = |e: usize| {
+        if e < st.len() && st.is_char_boundary(e) {
+            LString::new(&st[..e])
+        } else {
+            s.clone()
+        }
+    };
+    loop {
+        if i == 0 {
+            return extract(e);
+        }
+        // `i.prev s`: the start of the character before `i`.
+        let mut j = i - 1;
+        while j > 0 && !st.is_char_boundary(j) {
+            j -= 1;
+        }
+        match st[j..].chars().next() {
+            Some('/') => return extract(e),
+            Some('.') => (i, e) = (j, j),
+            _ => i = j,
+        }
+    }
+}
+
 /// The components of `modOfFilePath path`: extensions removed, one trailing `/` dropped, split
 /// at `/` (empty components kept).
 pub fn mod_components(path: &[u8]) -> Vec<&[u8]> {

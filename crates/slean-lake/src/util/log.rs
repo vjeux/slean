@@ -355,6 +355,13 @@ pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) ->
     entry(level, LString::new(&format!("{file}:{line}:{col}: {text}")))
 }
 
+/// `Lake.LogEntry.ofMessage msg`: the entry of the serialized message.
+pub fn entry_of_message(
+    msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
+) -> Obj {
+    entry_of_serial_message(lean_calls::lean::message::serialize(msg))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

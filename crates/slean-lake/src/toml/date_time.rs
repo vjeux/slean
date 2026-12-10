@@ -27,6 +27,12 @@ fn time_obj(h: Nat, m: Nat, s: Nat, fe: Nat, fm: Nat) -> Obj {
     Obj::new_ctor(0, f, 0).finish()
 }
 
+/// `Lake.Toml.Time.zero`: midnight.
+pub fn time_zero() -> Obj {
+    let z = || Nat::from_u64(0);
+    time_obj(z(), z(), z(), z(), z())
+}
+
 /// `Time.ofValid?` on parsed numbers: hour ≤ 23, minute ≤ 59, second ≤ 60.
 fn valid(h: &Nat, m: &Nat, s: &Nat) -> bool {
     let le = |n: &Nat, max: u64| n.to_u64().is_some_and(|v| v <= max);
