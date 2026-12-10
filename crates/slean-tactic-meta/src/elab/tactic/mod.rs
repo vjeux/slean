@@ -3,6 +3,7 @@ pub mod auto_try;
 pub mod calc;
 pub mod cbv_simproc;
 pub mod conv;
+pub mod meta;
 pub mod simp_trace;
 pub mod simpa;
 pub mod r#try;

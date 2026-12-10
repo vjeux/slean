@@ -4,4 +4,6 @@
 lean_obj::import! {
     /// `Lean.Elab.runTactic` (calls-aux.txt)
     pub fn run_tactic_meta(m: &mut lean_types::monad::MetaM<'_>, mvar_id: lean_types::lean::expr::MVarId, tactic_code: lean_types::init::prelude::Syntax, ctx: lean_types::lean::elab::term::term_elab_m::Context, s: lean_types::lean::elab::term::term_elab_m::TermState) -> core::result::Result<lean_types::Prod<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::elab::term::term_elab_m::TermState>, lean_types::lean::exception::Exception> = "l_Lean_Elab_runTactic"(mvar_id, tactic_code, ctx, s, m..4);
+    /// `Lean.instantiateMVarDeclMVars._at_.Lean.Elab.runTactic.spec_0` (calls-aux.txt)
+    pub fn instantiate_mvar_decl_mvars_at_run_tactic(m: &mut lean_types::monad::MetaM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_instantiateMVarDeclMVars___at___00Lean_Elab_runTactic_spec__0"(mvar_id, m..4);
 }
