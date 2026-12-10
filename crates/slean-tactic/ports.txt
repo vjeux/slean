@@ -895,3 +895,6 @@ Lean.Elab.Tactic.elabDecideConfig = elab::tactic::decide::exports::elab_decide_c
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.mkGenDiseqMask.go = meta::tactic::contradiction::exports::mk_gen_diseq_mask_go
 # pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq = meta::tactic::contradiction::exports::process_gen_diseq
 # pending (batch off until the landing gate): Lean.MVarId.liftReflToEq = meta::tactic::rfl::exports::lift_refl_to_eq
+# pending (batch off until the landing gate): Lean.Elab.DerivingClassView.ofSyntax = elab::deriving::basic::exports::deriving_class_view_of_syntax
+# pending (batch off until the landing gate): Lean.Elab.getOptDerivingClasses = elab::deriving::basic::exports::get_opt_deriving_classes
+# pending (batch off until the landing gate): Lean.Elab.DerivingClassView.getClassName = elab::deriving::basic::exports::get_class_name

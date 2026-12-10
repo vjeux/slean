@@ -2,6 +2,7 @@
 
 use lean_types::init::prelude::{Name, NameApi};
 
+pub mod basic;
 pub mod beq;
 pub mod dec_eq;
 pub mod from_to_json;
