@@ -231,3 +231,4 @@ Lean.Elab.Tactic.Conv.evalCbv = elab::tactic::conv::cbv::exports::eval_cbv
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpTrace = elab::tactic::simp_trace::exports::eval_simp_trace
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAllTrace = elab::tactic::simp_trace::exports::eval_simp_all_trace
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalDSimpTrace = elab::tactic::simp_trace::exports::eval_dsimp_trace
+# pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.addRewriteSuggestion = meta::tactic::try_this::exports::add_rewrite_suggestion
