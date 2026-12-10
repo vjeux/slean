@@ -429,6 +429,49 @@ fn callees(decl: &Decl, local: &BTreeMap<String, &Decl>) -> Vec<String> {
     out
 }
 
+/// The IO convention of a declaration's result and closure parameters (4.36's IR: a `BaseIO`
+/// function or closure returns its value directly, with no `EST.Out` cell; only `IO`/`EIO` return
+/// `EST.Out`, so reading a `BaseIO` result as `EST.Out` misreads one-field values).
+fn io_note(tdb: &TypeDb, name: &str) -> Option<String> {
+    let rec = tdb.record(name)?;
+    let t = tdb.db.terms();
+    // The head constant of a type's final codomain.
+    let head = |mut e: ExprId| -> Option<String> {
+        loop {
+            match t.expr_view(e) {
+                ExprView::Pi(_, _, b, _) => e = b,
+                ExprView::App(f, _) => e = f,
+                ExprView::MData(_, x) => e = x,
+                ExprView::Const(n, _) => return Some(tdb.name(n)),
+                _ => return None,
+            }
+        }
+    };
+    let conv = |h: &str| match h {
+        "BaseIO" => Some("BaseIO: returns its value directly, no EST.Out"),
+        "IO" | "EIO" => Some("IO/EIO: returns EST.Out"),
+        _ => None,
+    };
+    let mut notes = vec![];
+    let mut e = ExprId(tdb.db.consts()[rec as usize].ty);
+    while let ExprView::Pi(b, dom, body, _) = t.expr_view(e) {
+        if matches!(t.expr_view(dom), ExprView::Pi(..))
+            && let Some(c) = head(dom).as_deref().and_then(conv)
+        {
+            notes.push(format!("closure parameter `{}` is {c}", tdb.name(b)));
+        }
+        e = body;
+    }
+    if let Some(c) = head(e).as_deref().and_then(conv) {
+        notes.insert(0, c.to_string());
+    }
+    if notes.is_empty() {
+        None
+    } else {
+        Some(notes.join("; "))
+    }
+}
+
 /// The inductive types a declaration's Lean type mentions, outside the basic ones every porter
 /// knows.
 fn types_of(tdb: &TypeDb, name: &str) -> Vec<String> {
@@ -727,6 +770,7 @@ pub fn generate(root: &Path, lean: &Path, lib: &Path, module: &str) -> Result<St
             rust: "your::path".into(),
             unchecked: false,
             value_only: false,
+            via: None,
         };
         match lean_abi_gen::calls::exports::port_items(
             &tdb,
@@ -797,7 +841,10 @@ pub fn generate(root: &Path, lean: &Path, lib: &Path, module: &str) -> Result<St
                 } else {
                     "no compiled declaration found".into()
                 };
-                let _ = writeln!(out, "- `{shown}` → {line}");
+                let io = io_note(&tdb, shown)
+                    .or_else(|| io_note(&tdb, c))
+                    .map_or(String::new(), |n| format!(" ({n})"));
+                let _ = writeln!(out, "- `{shown}` → {line}{io}");
             }
             let _ = writeln!(out);
         }
