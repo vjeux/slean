@@ -182,3 +182,51 @@ pub fn lsp_range_of_stx_q(
         None => lean_types::Option::none(),
     }
 }
+
+/// `Lean.String.csize16 c` (private): `c`'s UTF-16 length.
+pub fn csize16_nat(c: char) -> Nat {
+    nat(csize16(c))
+}
+
+/// `Lean.String.codepointPosToUtf16PosFromAux s cp utf8pos utf16pos` (private): `utf16pos` plus the
+/// UTF-16 length of the `cp` code points from byte `utf8pos`.
+pub fn codepoint_pos_to_utf16_pos_from_aux(
+    s: &LString,
+    cp: Nat,
+    utf8pos: PosRaw,
+    utf16pos: Nat,
+) -> Nat {
+    let s = s.as_str();
+    let mut p = raw(&utf8pos);
+    let mut u = utf16pos;
+    for _ in 0..to_usize(&cp) {
+        u = u.add(&nat(csize16(get(s, p))));
+        p = next(s, p);
+    }
+    u
+}
+
+/// `Lean.String.utf16PosToCodepointPosFromAux s utf16pos utf8pos cp` (private): `cp` plus the code
+/// points from byte `utf8pos` covering `utf16pos` UTF-16 units.
+pub fn utf16_pos_to_codepoint_pos_from_aux(
+    s: &LString,
+    utf16pos: Nat,
+    utf8pos: PosRaw,
+    cp: Nat,
+) -> Nat {
+    let s = s.as_str();
+    let mut u = utf16pos.to_u64().unwrap_or(u64::MAX);
+    let mut p = raw(&utf8pos);
+    let mut cp = cp;
+    while u != 0 {
+        u = u.saturating_sub(csize16(get(s, p)));
+        p = next(s, p);
+        cp = cp.add(&nat(1));
+    }
+    cp
+}
+
+/// `Lean.FileMap.lineStartPos text line` (private).
+pub fn line_start_pos_port(text: &FileMap, line: &Nat) -> PosRaw {
+    pos(line_start_pos(text, to_usize(line)))
+}
