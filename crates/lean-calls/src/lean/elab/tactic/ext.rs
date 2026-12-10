@@ -222,3 +222,10 @@ lean_obj::import! {
     #[slot]
     pub fn mk_ext_type(m: &mut lean_types::monad::MetaM<'_>, struct_name0: lean_types::init::prelude::Name, flat1: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_mkExtType"(struct_name0, flat1, m..4);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Linter.logLint._at_._private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt.spec_4` (calls-aux.txt)
+    pub fn log_lint_at_eval_ext(m: &mut lean_types::monad::TacticM<'_>, linter_option: lean_obj::Obj, stx: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_logLint___at___00__private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt_spec__4"(linter_option, stx, msg, m..8);
+    /// `Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_._private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.realizeExtTheorem.spec_5.spec_9.spec_13` (calls-aux.txt)
+    pub fn option_get_bool_at_ext(opts: &lean_types::lean::data::options::Options, opt: &lean_obj::Obj) -> bool = "l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00__private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_realizeExtTheorem_spec__5_spec__9_spec__13"(opts, opt);
+}
