@@ -245,6 +245,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandMacrosInPatterns`
     #[slot]
     pub fn expand_macros_in_patterns(k0: &lean_types::List<lean_types::init::prelude::Name>, match_alts1: lean_obj::LArray<lean_types::lean::elab::match_alt_view::MatchAltView>, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::LArray<lean_types::lean::elab::match_alt_view::MatchAltView>> = "l_Lean_Elab_Term_expandMacrosInPatterns";
+    /// `Lean.Elab.Term.expandMacrosInPatterns` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_macros_in_patterns_m(m: &mut lean_types::monad::MacroM<'_>, k0: &lean_types::List<lean_types::init::prelude::Name>, match_alts1: lean_obj::LArray<lean_types::lean::elab::match_alt_view::MatchAltView>) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::match_alt_view::MatchAltView>, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandMacrosInPatterns"(k0, match_alts1, m..2 value);
     /// `_private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAltView`
     #[slot]
     pub fn elab_match_alt_view(m: &mut lean_types::monad::TermM<'_>, discrs0: lean_obj::LArray<lean_types::lean::elab::r#match::Discr>, alt1: lean_types::lean::elab::match_alt_view::MatchAltView, match_type2: lean_types::lean::expr::Expr, to_clear3: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> core::result::Result<lean_types::init::prelude::Except<lean_types::lean::elab::r#match::PatternElabException, lean_types::Prod<lean_types::lean::meta::r#match::basic::AltLHS, lean_types::lean::expr::Expr>>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Match_0__Lean_Elab_Term_elabMatchAltView"(discrs0, alt1, match_type2, to_clear3, m..6);

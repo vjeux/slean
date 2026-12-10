@@ -1293,22 +1293,30 @@ impl Drop for Interp {
 pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String> {
     // Lean's initializers run before anything else binds the interpreter to the runtime.
     abi::load_process()?;
-    static ENVS: OnceLock<std::sync::Mutex<FxMap<String, Arc<dyn Env>>>> = OnceLock::new();
-    let env = {
-        let mut envs = ENVS.get_or_init(Default::default).lock().unwrap();
-        match envs.get(module) {
-            Some(e) => e.clone(),
-            None => {
-                let e: Arc<dyn Env> = Arc::new(crate::fileenv::FileEnv::open_modules(
-                    &[Name::from_dotted(module)],
-                    &[init_lib_dir()?],
-                )?);
-                envs.insert(module.to_string(), e.clone());
-                e
-            }
+    // spec 016 FR22: one environment per package root (`Lean`, `Init`, `Std`, `Lake` each import
+    // their whole package), loaded once per process, and one interpreter over it, whose constant
+    // cache every step shares: a module's steps then load no IR of their own and evaluate each
+    // closed term once. A module outside those roots gets its own environment.
+    thread_local! {
+        static INTERPS: std::cell::RefCell<FxMap<String, std::rc::Rc<Interp>>> =
+            std::cell::RefCell::new(FxMap::default());
+    }
+    let root = match module.split('.').next() {
+        Some(r @ ("Lean" | "Init" | "Std" | "Lake")) => r.to_string(),
+        _ => module.to_string(),
+    };
+    let interp = match INTERPS.with(|m| m.borrow().get(&root).cloned()) {
+        Some(i) => i,
+        None => {
+            let env: Arc<dyn Env> = Arc::new(crate::fileenv::FileEnv::open_modules(
+                &[Name::from_dotted(&root)],
+                &[init_lib_dir()?],
+            )?);
+            let i = std::rc::Rc::new(Interp::new(env));
+            INTERPS.with(|m| m.borrow_mut().insert(root, i.clone()));
+            i
         }
     };
-    let interp = Interp::new(env);
     let f = intern(&Name::parse_escaped(decl));
     let v = interp.catch(|| interp.eval_body(f))?;
     Ok(v as usize)

@@ -10,6 +10,9 @@ lean_obj::import! {
     /// `Lean.Elab.Do.expandDoIf`
     #[slot]
     pub fn expand_do_if(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Do_expandDoIf";
+    /// `Lean.Elab.Do.expandDoIf` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_if_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Do_expandDoIf"(a0, m..2 value);
     /// `_private.Lean.Elab.BuiltinDo.If.0.Lean.Elab.Do.elabDoIf._regBuiltin.Lean.Elab.Do.elabDoIf_1`
     #[slot]
     pub fn elab_do_if_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinDo_If_0__Lean_Elab_Do_elabDoIf___regBuiltin_Lean_Elab_Do_elabDoIf__1";

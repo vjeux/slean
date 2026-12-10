@@ -445,6 +445,16 @@ pub(crate) fn import_order_of(m: &slean_ir::fileenv::ModuleInfo) -> Vec<(String,
 pub(crate) struct SkeletonParts {
     /// Forwarded symbols: (symbol, parameter C types, result C type, comment).
     pub fns: Vec<(String, Vec<&'static str>, &'static str, String)>,
+    /// The boxed forms of `@[extern]` declarations, built in Rust over the extern's C symbol
+    /// (spec 016 FR35): (boxed symbol, C symbol, parameter C types with their borrows, result C
+    /// type, comment).
+    pub extern_boxed: Vec<(
+        String,
+        String,
+        Vec<(&'static str, bool)>,
+        &'static str,
+        String,
+    )>,
     /// Initialized object globals (`SyncPtr`, aliased to the original's).
     pub aliases: Vec<String>,
     /// Zero-initialized object globals (copied from the original's after its initializer).
@@ -486,6 +496,7 @@ pub(crate) fn skeleton_parts(
         }
     }
     let (mut fns, mut aliases, mut globals, mut todo) = (vec![], vec![], vec![], vec![]);
+    let mut extern_boxed = vec![];
     // Scalar globals (`uint8_t l_M_flag`, say) and their types.
     let mut scalars: Vec<(String, &str)> = vec![];
     for s in required_symbols(module, obj, referenced)? {
@@ -509,6 +520,41 @@ pub(crate) fn skeleton_parts(
             todo.push(format!("{s}: no declaration in {module}.ir"));
             continue;
         };
+        // spec 016 FR35: an `@[extern]` declaration's boxed form only calls its C symbol: built in
+        // Rust over that symbol (whichever side defines it), not forwarded to the original's.
+        if base != s
+            && let Decl::Extern { ext, .. } = d
+            && let Some(c) = ext.iter().find_map(|e| match e {
+                slean_ir::types::ExternEntry::Standard(_, c) => Some(c.clone()),
+                _ => None,
+            })
+            // A C symbol the original's wrapper references: a linkable function, not one of
+            // lean.h's `static inline` ones (`lean_uint8_to_uint64`), which only the original's
+            // compiled wrapper has.
+            && undefined.contains(&c)
+        {
+            let ps: Option<Vec<(&'static str, bool)>> = d
+                .params()
+                .iter()
+                .map(|p| {
+                    // EmitC passes an extern's C symbol only the relevant arguments: the world
+                    // and irrelevant ones (type arguments, instances: `Idbg.idbgClientLoop`'s `α`)
+                    // stay in the boxed signature only.
+                    if p.ty == slean_ir::types::IrType::Void
+                        || p.ty == slean_ir::types::IrType::Erased
+                    {
+                        Some(("void", false))
+                    } else {
+                        rust_type(&p.ty).map(|t| (t, p.borrow))
+                    }
+                })
+                .collect();
+            if let (Some(ps), Some(r)) = (ps, rust_type(d.result_type())) {
+                let comment = format!("{} (boxed, over its extern symbol)", d.name());
+                extern_boxed.push((s.clone(), c, ps, r, comment));
+                continue;
+            }
+        }
         let (params, result): (Vec<&str>, &str) = if base != s {
             (d.params().iter().map(|_| "O").collect(), "O")
         } else {
@@ -574,6 +620,7 @@ pub(crate) fn skeleton_parts(
     let own = |l: &[&str]| l.iter().map(|m| m.to_string()).collect::<Vec<_>>();
     Ok(SkeletonParts {
         fns,
+        extern_boxed,
         aliases,
         globals,
         scalars,
@@ -596,7 +643,8 @@ pub(crate) fn skeleton(
 ) -> Result<String, String> {
     use std::fmt::Write;
     let SkeletonParts {
-        fns,
+        mut fns,
+        extern_boxed,
         aliases,
         globals,
         scalars,
@@ -605,6 +653,12 @@ pub(crate) fn skeleton(
         phase_runtime,
         phase_meta,
     } = skeleton_parts(module, ir, env, obj, referenced, skip, import_order)?;
+    // The raw glue has no `extern_boxed` form: those boxed forms are forwarded, as objects.
+    fns.extend(
+        extern_boxed
+            .into_iter()
+            .map(|(b, _, ps, _, comment)| (b, ps.iter().map(|_| "O").collect(), "O", comment)),
+    );
     let init = module.replace('.', "_");
     let fns: Vec<String> = fns
         .iter()

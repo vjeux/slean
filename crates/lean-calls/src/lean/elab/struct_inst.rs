@@ -48,6 +48,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.StructInst.expandStructInstFields`
     #[slot]
     pub fn expand_struct_inst_fields(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_StructInst_expandStructInstFields";
+    /// `Lean.Elab.Term.StructInst.expandStructInstFields` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_struct_inst_fields_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_StructInst_expandStructInstFields"(a0, m..2 value);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstExpectedType._regBuiltin.Lean.Elab.Term.StructInst.expandStructInstExpectedType_1`
     #[slot]
     pub fn expand_struct_inst_expected_type_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType__1";
@@ -57,6 +60,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.toFieldLHS`
     #[slot]
     pub fn to_field_lhs(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::lean::elab::struct_inst::FieldLHS>> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS";
+    /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.toFieldLHS` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn to_field_lhs_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::List<lean_types::lean::elab::struct_inst::FieldLHS>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_toFieldLHS"(stx0, m..2 value);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.processNoField`
     #[slot]
     pub fn process_no_field<T0: lean_obj::Value>(m: &mut lean_types::monad::StructInstM<'_>, r_loop1: lean_obj::Obj, field_name2: lean_types::init::prelude::Name, binfo3: u8, field_type4: lean_types::lean::expr::Expr) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_processNoField"(_, r_loop1, field_name2, binfo3, field_type4, m..8);
@@ -84,6 +90,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructInstField`
     #[slot]
     pub fn mk_struct_inst_field(lval0: lean_types::init::prelude::TSyntax, binders1: &lean_obj::Obj, type_q2: lean_types::Option<lean_types::init::prelude::TSyntax>, is_private3: bool, val4: lean_types::init::prelude::TSyntax, a5: &lean_types::init::prelude::Context, a6: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructInstField";
+    /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructInstField` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_struct_inst_field_m(m: &mut lean_types::monad::MacroM<'_>, lval0: lean_types::init::prelude::TSyntax, binders1: &lean_obj::Obj, type_q2: lean_types::Option<lean_types::init::prelude::TSyntax>, is_private3: bool, val4: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructInstField"(lval0, binders1, type_q2, is_private3, val4, m..2 value);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabModifyOp`
     #[slot]
     pub fn elab_modify_op(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax, modify_op1: lean_types::init::prelude::Syntax, sources_view2: &lean_types::lean::elab::struct_inst::SourcesView, expected_type_q3: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabModifyOp"(stx0, modify_op1, sources_view2, expected_type_q3, m..6);
@@ -150,6 +159,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.StructInst.expandStructInstExpectedType`
     #[slot]
     pub fn expand_struct_inst_expected_type(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_StructInst_expandStructInstExpectedType";
+    /// `Lean.Elab.Term.StructInst.expandStructInstExpectedType` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_struct_inst_expected_type_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_StructInst_expandStructInstExpectedType"(a0, m..2 value);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.synthOptParamFields.handleStuck`
     #[slot]
     pub fn handle_stuck(m: &mut lean_types::monad::StructInstM<'_>, pending_fields0: lean_obj::LArray<lean_types::lean::elab::struct_inst::PendingField>, assign_errors1: lean_obj::LArray<lean_types::lean::message::MessageData>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_synthOptParamFields_handleStuck"(pending_fields0, assign_errors1, m..8);
@@ -222,6 +234,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructView`
     #[slot]
     pub fn mk_struct_view(stx0: lean_types::init::prelude::Syntax, sources1: lean_types::lean::elab::struct_inst::SourcesView, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::struct_inst::StructInstView> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView";
+    /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructView` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_struct_view_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax, sources1: lean_types::lean::elab::struct_inst::SourcesView) -> core::result::Result<lean_types::lean::elab::struct_inst::StructInstView, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_mkStructView"(stx0, sources1, m..2 value);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.loop`
     #[slot]
     pub fn r_loop(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_loop"(m..8);
@@ -252,6 +267,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstField`
     #[slot]
     pub fn expand_struct_inst_field(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstField";
+    /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandStructInstField` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_struct_inst_field_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstField"(stx0, m..2 value);
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.saveState`
     #[slot]
     pub fn save_state(m: &mut lean_types::monad::StructInstM<'_>) -> core::result::Result<lean_types::lean::elab::struct_inst::SavedState, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_saveState"(m..8);

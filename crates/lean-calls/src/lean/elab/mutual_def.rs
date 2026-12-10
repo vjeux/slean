@@ -180,6 +180,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.expandWhereStructInst`
     #[slot]
     pub fn expand_where_struct_inst(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_expandWhereStructInst";
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.expandWhereStructInst` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_where_struct_inst_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_expandWhereStructInst"(a0, m..2 value);
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.isExampleParams?`
     #[slot]
     pub fn is_example_params_q(views0: &lean_obj::LArray<lean_types::lean::elab::def_view::DefView>) -> lean_types::Option<lean_types::List<lean_types::init::prelude::Name>> = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_isExampleParams_x3f";

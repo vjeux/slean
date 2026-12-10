@@ -92,6 +92,18 @@ pub struct Layer<'a, C: Value, S: Value, I> {
 
 /// What every handle provides: its arguments in compiled order (for the generated glue) and a
 /// reborrow for nested computations.
+/// A handle over `ReaderT C (EStateM E S)` (`MacroM`, spec 016 FR33): its context borrowed and
+/// its state a value that each call into compiled Lean consumes and returns in its
+/// `EStateM.Result`. `import!`'s `m..N value` slots go through it.
+pub trait ValueStateHandle {
+    /// The context, borrowed for the call.
+    fn ctx_obj(&self) -> &Obj;
+    /// The state, moved out for a call that consumes it.
+    fn take_state_obj(&mut self) -> Obj;
+    /// The next state, from the call's result.
+    fn put_state_obj(&mut self, s: Obj);
+}
+
 pub trait MonadHandle {
     /// The number of trailing arguments a compiled function in this monad takes.
     const ARGS: usize;

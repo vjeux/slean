@@ -152,8 +152,9 @@ pub struct RedArg {
 }
 
 /// The `_redArg` declarations among `decls` with the parameters they keep, read off the full
-/// form's body, which forwards to the reduced form with a subset of its own parameters. A
-/// `_redArg` whose full form does not forward that way is left out.
+/// form's body, which forwards to the reduced form with a subset of its own parameters, or, when
+/// the simplifier inlined that call back, off the parameters the full form's body uses
+/// ([`kept_by_use`]). A `_redArg` neither reading gives is left out.
 pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
     use slean_ir::types::{Arg, Expr, Instr};
     let by_name: rustc_hash::FxHashMap<&Name, &Decl> =
@@ -178,18 +179,20 @@ pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
             Instr::Vdecl(_, _, Expr::Fap(f, ys)) if f == r.name() => Some(ys),
             _ => None,
         });
-        let Some(ys) = call else { continue };
-        let kept: Option<Vec<Option<(usize, bool)>>> = ys
-            .iter()
-            .zip(r.params())
-            .map(|(y, rp)| match y {
-                Arg::Var(v) => params
-                    .iter()
-                    .position(|p| p.x == *v)
-                    .map(|i| Some((i, rp.borrow))),
-                _ => Some(None),
-            })
-            .collect();
+        let kept: Option<Vec<Option<(usize, bool)>>> = match call {
+            Some(ys) => ys
+                .iter()
+                .zip(r.params())
+                .map(|(y, rp)| match y {
+                    Arg::Var(v) => params
+                        .iter()
+                        .position(|p| p.x == *v)
+                        .map(|i| Some((i, rp.borrow))),
+                    _ => Some(None),
+                })
+                .collect(),
+            None => kept_by_use(params, body, r.params()),
+        };
         if let Some(kept) = kept
             && kept.len() == r.params().len()
         {
@@ -201,6 +204,94 @@ pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
         }
     }
     out
+}
+
+/// The reduced form's kept parameters when its full form no longer calls it (the simplifier
+/// inlined the call back, as in `Grind.getRoot`): LCNF's ReduceArity keeps the parameters the
+/// body uses, in their order, so they are the full form's used parameters, provided their number
+/// and C types match the reduced form's non-`Void` parameters.
+fn kept_by_use(
+    params: &[slean_ir::types::Param],
+    body: &slean_ir::types::FnBody,
+    red: &[slean_ir::types::Param],
+) -> Option<Vec<Option<(usize, bool)>>> {
+    let mut used = FxHashSet::default();
+    used_vars(body, &mut used);
+    let mut full = params
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.ty != IrType::Void && used.contains(&p.x));
+    let mut kept = Vec::new();
+    for rp in red {
+        if rp.ty == IrType::Void {
+            kept.push(None);
+            continue;
+        }
+        let (i, p) = full.next()?;
+        if c_type(&p.ty)? != c_type(&rp.ty)? {
+            return None;
+        }
+        kept.push(Some((i, rp.borrow)));
+    }
+    full.next().is_none().then_some(kept)
+}
+
+/// The variables `b` reads, in its instructions, join points, alternatives and terminal. Reference
+/// counting instructions are not reads: LCNF's ReduceArity runs before they exist.
+fn used_vars(b: &slean_ir::types::FnBody, out: &mut FxHashSet<slean_ir::types::VarId>) {
+    use slean_ir::types::{Arg, Expr, Instr, Terminal, VarId};
+    fn arg(a: &Arg, out: &mut FxHashSet<VarId>) {
+        if let Arg::Var(v) = a {
+            out.insert(*v);
+        }
+    }
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, ys) | Expr::Fap(_, ys) | Expr::Pap(_, ys) => {
+                    ys.iter().for_each(|y| arg(y, out))
+                }
+                Expr::Reuse(x, _, _, ys) | Expr::Ap(x, ys) => {
+                    out.insert(*x);
+                    ys.iter().for_each(|y| arg(y, out));
+                }
+                Expr::Reset(_, x)
+                | Expr::Proj(_, x)
+                | Expr::UProj(_, x)
+                | Expr::SProj(_, _, x)
+                | Expr::Box(_, x)
+                | Expr::Unbox(x)
+                | Expr::IsShared(x) => {
+                    out.insert(*x);
+                }
+                Expr::Lit(..) => {}
+            },
+            Instr::Jdecl(_, _, body) => used_vars(body, out),
+            Instr::Set(x, _, a) => {
+                out.insert(*x);
+                arg(a, out);
+            }
+            Instr::SetTag(x, _) => {
+                out.insert(*x);
+            }
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                out.insert(*x);
+                out.insert(*y);
+            }
+            Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => {}
+        }
+    }
+    match &b.term {
+        Terminal::Case { x, alts, .. } => {
+            out.insert(*x);
+            for a in alts {
+                used_vars(a.body(), out);
+            }
+        }
+        Terminal::Ret(a) => arg(a, out),
+        Terminal::Jmp(_, ys) => ys.iter().for_each(|y| arg(y, out)),
+        Terminal::Unreachable => {}
+    }
 }
 
 /// The C type of an IR type, `None` for `Void` (never passed) or an unsupported one.
@@ -542,6 +633,14 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         "-r-c-c-c",
     ),
     // `ReaderT Context (StateRefT State TermElabM)` (frontend: Lean/Elab/App.lean).
+    (
+        "Lean.MacroM",
+        "MacroM",
+        2,
+        // `MacroM := ReaderT Macro.Context (EStateM Macro.Exception Macro.State)`: the context, then
+        // the state as a value the call consumes and returns (`v`, spec 016 FR33).
+        "-v",
+    ),
     (
         "Lean.Elab.Term.ElabAppArgs.M",
         "ElabAppArgsM",
@@ -916,14 +1015,20 @@ fn import_item(
         .zip(d.params())
         .filter(|(p, q)| p.from_monad && q.ty != IrType::Void)
         .count();
-    let handle = IMPORT_HANDLES
+    let found = IMPORT_HANDLES
         .iter()
         .find(|(m, _, n, _)| monad.as_deref() == Some(*m) && *n == monad_args);
+    // spec 016 FR33: a value-state monad (`MacroM`) keeps its raw import under the declaration's
+    // name, as before it had a handle, with a wrapper over its handle beside it (`<name>_m`).
+    let value_state = found.is_some_and(|(_, _, _, roles)| roles.contains('v'));
+    let handle = found.filter(|_| !value_state);
     let mut generics: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
     let mut rust_params: Vec<String> = Vec::new();
     let mut call: Vec<String> = Vec::new();
     let mut slots = 0;
     let mut owned_slots: Vec<usize> = Vec::new();
+    // The value-state monad's context and state: whether each is borrowed.
+    let mut vs_borrows: Vec<bool> = Vec::new();
     if let Some((_, h, _, _)) = handle {
         rust_params.push(format!("m: &mut lean_types::monad::{h}<'_>"));
     }
@@ -969,6 +1074,9 @@ fn import_item(
             rust_params.push(format!("{pname}: &{ty}"));
         } else {
             rust_params.push(format!("{pname}: {ty}"));
+        }
+        if value_state && p.from_monad {
+            vs_borrows.push(q.borrow && !q.ty.is_scalar());
         }
         call.push(pname);
     }
@@ -1020,6 +1128,9 @@ fn import_item(
             )
         }
     };
+    let generic_ids: Vec<u32> = generics.iter().copied().collect();
+    let arg_names: Vec<String> = call.iter().filter(|c| *c != "_").cloned().collect();
+    let call_list: Vec<String> = call.clone();
     let generics = if generics.is_empty() {
         String::new()
     } else {
@@ -1045,10 +1156,56 @@ fn import_item(
     } else {
         ""
     };
-    Ok(format!(
+    let line = format!(
         "    /// `{lean}`\n{slot}    pub fn {name}{generics}({}) -> {ret_ty} = \"{symbol}\"{call};\n",
         rust_params.join(", ")
-    ))
+    );
+    if !value_state {
+        return Ok(line);
+    }
+    // spec 016 FR33: `<name>_m` over a `MacroM` handle: it passes the handle's context and state
+    // (the raw import's last two arguments) and keeps the result's state as the handle's.
+    let (head, args) = spine(tdb, st, sig.result);
+    let n = rust_params.len();
+    if head.as_deref() != Some("EStateM.Result")
+        || args.len() != 3
+        || vs_borrows.len() != 2
+        || arg_names.len() != n
+    {
+        return Err("a MacroM function whose result is not an EStateM.Result".into());
+    }
+    let mut g_set: std::collections::BTreeSet<u32> = generic_ids.iter().copied().collect();
+    let value = tdb.rust_type_in(st, args[2], arity, arity);
+    let error = tdb.rust_type_in(st, args[0], arity, arity);
+    params_of(&value, &mut g_set);
+    params_of(&error, &mut g_set);
+    if g_set.len() != generic_ids.len() {
+        return Err("a MacroM result naming type parameters its raw import does not".into());
+    }
+    let stored = |rt: &RustTy| match rt {
+        RustTy::Erased | RustTy::Unit => "lean_obj::Obj".to_string(),
+        _ => lt(crate::safe_views::sty(rt, &generic_ids)),
+    };
+    let (vt, et) = (stored(&value), stored(&error));
+    if vs_borrows[1] {
+        // A borrowed state cannot be moved out for the call: the raw import only.
+        return Ok(line);
+    }
+    // The C arguments: the declaration's own (`_` for an erased one), then the handle's context
+    // (owned when the IR takes it owned) and its state, moved out (`m..2 value`).
+    let own_call: String = call_list[..call_list.len() - 2]
+        .iter()
+        .map(|a| format!("{a}, "))
+        .collect();
+    let owned_ctx = if vs_borrows[0] { "" } else { " owned(0)" };
+    let m_line = format!(
+        "    /// `{lean}` over a `MacroM` handle: its context and state, the result's state kept as\n    /// the handle's (spec 016 FR33).\n    pub fn {name}_m{generics}(m: &mut lean_types::monad::MacroM<'_>{}) -> core::result::Result<{vt}, {et}> = \"{symbol}\"({own_call}m..2 value{owned_ctx});\n",
+        rust_params[..n - 2]
+            .iter()
+            .map(|p| format!(", {p}"))
+            .collect::<String>(),
+    );
+    Ok(format!("{line}{m_line}"))
 }
 
 /// One forwarding function.

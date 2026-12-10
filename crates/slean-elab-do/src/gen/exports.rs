@@ -555,8 +555,6 @@ lean_obj::export! {
         l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim (boxed)
         l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg(O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Do_DoElemContKind_nonDuplicable_elim___redArg___boxed(O) -> O; // Lean.Elab.Do.DoElemContKind.nonDuplicable.elim._redArg (boxed)
-        l_Lean_Elab_Do_SavedState_restore___redArg(O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Do.SavedState.restore._redArg def (Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_SavedState_restore___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.SavedState.restore._redArg (boxed)
         l_Lean_Elab_Do_controlAtTermElabM(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM def (Erased, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Do_controlAtTermElabM___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM (boxed)
         l_Lean_Elab_Do_controlAtTermElabM___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.controlAtTermElabM._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -573,8 +571,6 @@ lean_obj::export! {
         l_Lean_Elab_Do_mkDoElemElabAttributeUnsafe___boxed(O, O) -> O; // Lean.Elab.Do.mkDoElemElabAttributeUnsafe (boxed)
         l_Lean_Elab_Do_warnIntrinsicExperimental(O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental def (Erased, Object, Object, TObject, Object, TObject, Object) : TObject
         l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental._redArg def (Object, Object, TObject, Object, TObject, Object) : TObject
-        l_Lean_Elab_Do_withDoBlockResultType___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.withDoBlockResultType._redArg def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Do_withDoBlockResultType___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.withDoBlockResultType._redArg (boxed)
     ];
     aliases [l_Lean_Elab_Do_DoOps_default, l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default, l_Lean_Elab_Do_instInhabitedMutVar, l_Lean_Elab_Do_instInhabitedMutVar_default, l_Lean_Elab_Do_instToMessageDataCodeLiveness, l_Lean_Elab_Do_instToStringCodeLiveness];
     globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instMonadBacktrackSavedStateDoElabM, l_Lean_Elab_Do_instToMessageDataMutVar, l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_ContInfoRefPointed, l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_DoOpsRefPointed];
@@ -770,6 +766,7 @@ lean_obj::export! {
     port "Lean.Elab.Do.SavedState.restore" = crate::do_::basic::saved_state_restore {
         fn l_Lean_Elab_Do_SavedState_restore(x0: lean_types::lean::elab::r#do::basic::SavedState, x1: bool, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::DoElabM<'_>;
         boxed l_Lean_Elab_Do_SavedState_restore___boxed;
+        red_arg l_Lean_Elab_Do_SavedState_restore___redArg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Elab_Do_SavedState_restore___redArg___boxed;
     }
     port "Lean.Elab.Do.DoElabM.saveState" = crate::do_::basic::do_elab_m_save_state {
         fn l_Lean_Elab_Do_DoElabM_saveState(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::elab::r#do::basic::SavedState via lean_types::monad::DoElabM<'_>;
@@ -813,6 +810,7 @@ lean_obj::export! {
     port "Lean.Elab.Do.withDoBlockResultType" = crate::do_::basic::with_do_block_result_type {
         fn l_Lean_Elab_Do_withDoBlockResultType(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DoElabM<'_>;
         boxed l_Lean_Elab_Do_withDoBlockResultType___boxed;
+        red_arg l_Lean_Elab_Do_withDoBlockResultType___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Do_withDoBlockResultType___redArg___boxed;
     }
     port "Lean.Elab.Do.withRefinedResultType" = crate::do_::basic::with_refined_result_type {
         fn l_Lean_Elab_Do_withRefinedResultType(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::DoElabM<'_>;

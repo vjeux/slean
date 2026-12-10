@@ -64,6 +64,9 @@ lean_obj::import! {
     /// `Lean.Elab.expandMacroImpl?`
     #[slot]
     pub fn expand_macro_impl_q(env0: lean_types::lean::environment::LeanEnvironment, a1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Except<lean_types::init::prelude::Exception, lean_types::init::prelude::Syntax>>>> = "l_Lean_Elab_expandMacroImpl_x3f";
+    /// `Lean.Elab.expandMacroImpl?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_macro_impl_q_m(m: &mut lean_types::monad::MacroM<'_>, env0: lean_types::lean::environment::LeanEnvironment, a1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Except<lean_types::init::prelude::Exception, lean_types::init::prelude::Syntax>>>, lean_types::init::prelude::Exception> = "l_Lean_Elab_expandMacroImpl_x3f"(env0, a1, m..2 value);
     /// `Lean.MacroScopesView.format`
     #[slot]
     pub fn format(view0: lean_types::init::prelude::MacroScopesView, main_module1: &lean_types::init::prelude::Name) -> lean_types::init::data::format::basic::Format = "l_Lean_MacroScopesView_format";
@@ -76,6 +79,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Util.0.Lean.Elab.mkUnusedBaseName.loop`
     #[slot]
     pub fn r_loop(base_name0: lean_types::init::prelude::Name, curr_namespace1: lean_types::init::prelude::Name, idx2: lean_obj::Nat, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = "l___private_Lean_Elab_Util_0__Lean_Elab_mkUnusedBaseName_loop";
+    /// `_private.Lean.Elab.Util.0.Lean.Elab.mkUnusedBaseName.loop` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn r_loop_m(m: &mut lean_types::monad::MacroM<'_>, base_name0: lean_types::init::prelude::Name, curr_namespace1: lean_types::init::prelude::Name, idx2: lean_obj::Nat) -> core::result::Result<lean_types::init::prelude::Name, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Util_0__Lean_Elab_mkUnusedBaseName_loop"(base_name0, curr_namespace1, idx2, m..2 value);
     /// `Lean.Elab.logException`
     #[slot]
     pub fn log_exception<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::log::MonadLog<T0>, inst3: lean_types::lean::message::AddMessageContext<T0>, inst4: lean_types::lean::data::options::MonadOptions<T0>, inst5: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, T0>, ex6: lean_types::lean::exception::Exception) -> T0 = "l_Lean_Elab_logException"(_, inst1, inst2, inst3, inst4, inst5, ex6);
@@ -85,6 +91,9 @@ lean_obj::import! {
     /// `Lean.Elab.expandOptNamedPrio`
     #[slot]
     pub fn expand_opt_named_prio(stx0: &lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat> = "l_Lean_Elab_expandOptNamedPrio";
+    /// `Lean.Elab.expandOptNamedPrio` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_opt_named_prio_m(m: &mut lean_types::monad::MacroM<'_>, stx0: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Nat, lean_types::init::prelude::Exception> = "l_Lean_Elab_expandOptNamedPrio"(stx0, m..2 value);
     /// `Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces`
     #[slot]
     pub fn check_syntax_node_kind_at_current_namespaces(m: &mut lean_types::monad::CoreM<'_>, k0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces"(k0, m..2);
@@ -109,6 +118,9 @@ lean_obj::import! {
     /// `Lean.Elab.mkUnusedBaseName`
     #[slot]
     pub fn mk_unused_base_name(base_name0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = "l_Lean_Elab_mkUnusedBaseName";
+    /// `Lean.Elab.mkUnusedBaseName` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_unused_base_name_m(m: &mut lean_types::monad::MacroM<'_>, base_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::init::prelude::Exception> = "l_Lean_Elab_mkUnusedBaseName"(base_name0, m..2 value);
     /// `Lean.Elab.mkElabAttribute`
     #[slot]
     pub fn mk_elab_attribute<T0: lean_obj::Value>(attr_builtin_name1: lean_types::init::prelude::Name, attr_name2: lean_types::init::prelude::Name, parser_namespace3: lean_types::init::prelude::Name, type_name4: lean_types::init::prelude::Name, kind5: lean_obj::LString, attr_decl_name6: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<T0>, lean_types::init::system::io_error::Error> = "l_Lean_Elab_mkElabAttribute"(_, attr_builtin_name1, attr_name2, parser_namespace3, type_name4, kind5, attr_decl_name6);

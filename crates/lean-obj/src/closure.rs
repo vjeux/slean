@@ -364,6 +364,19 @@ pub fn est_out(r: Result<Obj, Obj>) -> Obj {
     }
 }
 
+/// Decodes an `EStateM.Result` (`ok [value, state]`, tag 0, or `error [exception, state]`, tag 1;
+/// spec 016 FR33): the value or exception, and the next state.
+pub fn decode_estate_result(r: Obj) -> (Result<Obj, Obj>, Obj) {
+    let c = r.ctor().expect("EStateM.Result: a constructor object");
+    assert!(
+        c.has_shape(2, 0) && c.tag() <= 1,
+        "EStateM.Result: ok or error with two fields"
+    );
+    let v = c.field(0).clone();
+    let s = c.field(1).clone();
+    (if c.tag() == 0 { Ok(v) } else { Err(v) }, s)
+}
+
 /// Decodes an `EST.Out`; an exclusive cell is kept for the next [`est_out`] on this thread.
 pub fn decode_est_out(r: Obj) -> Result<Obj, Obj> {
     let c = r.ctor().expect("EST.Out: a constructor object");

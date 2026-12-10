@@ -549,6 +549,15 @@ struct Forward {
     ret: CTy,
 }
 
+/// spec 016 FR35: the boxed form `bsym` of an `@[extern]` declaration, over its C symbol `csym`:
+/// each parameter's C type, whether it is the world (`void`), and whether `csym` borrows it.
+struct ExternBoxed {
+    bsym: Ident,
+    csym: Ident,
+    params: Vec<(CTy, bool, bool)>,
+    ret: CTy,
+}
+
 struct Import {
     module: Ident,
     runtime: Ident,
@@ -563,6 +572,8 @@ pub(crate) struct Module {
     phase_runtime: Vec<Ident>,
     phase_meta: Vec<Ident>,
     forwards: Vec<Forward>,
+    /// The boxed forms of `@[extern]` declarations, built over their C symbols (spec 016 FR35).
+    extern_boxed: Vec<ExternBoxed>,
     /// Initialized object globals (`SyncPtr`, aliased to the original's after its initializer).
     aliases: Vec<Ident>,
     /// Zero-initialized object globals, copied from the original's after its initializer.
@@ -572,6 +583,9 @@ pub(crate) struct Module {
     /// Constants defined in Rust: `global sym = path;`, the value `path()` stored into the
     /// C-visible global after the original's initializer.
     global_ports: Vec<(Ident, Path)>,
+    /// Scalar constants defined in Rust: `global sym: u64 = path;` (spec 016 FR36), stored into
+    /// the C-visible scalar global and the original's.
+    scalar_global_ports: Vec<(Ident, CTy, Path)>,
     /// `init!`: the runtime and meta initializers' steps, run instead of the original's.
     init_steps: Option<(Vec<InitStep>, Vec<InitStep>)>,
 }
@@ -651,6 +665,50 @@ impl Parse for Module {
             }
         }
         input.parse::<Token![;]>()?;
+        // spec 016 FR35: `extern_boxed [l_X___boxed = lean_x(u8, O borrowed, void) -> O; ...];`, the
+        // boxed forms of `@[extern]` declarations over their C symbols.
+        let mut extern_boxed = Vec::new();
+        if peek_kw(input, "extern_boxed") {
+            input.parse::<Ident>()?;
+            let inner;
+            bracketed!(inner in input);
+            while !inner.is_empty() {
+                let bsym: Ident = inner.parse()?;
+                inner.parse::<Token![=]>()?;
+                let csym: Ident = inner.parse()?;
+                let ps;
+                parenthesized!(ps in inner);
+                let mut params = Vec::new();
+                while !ps.is_empty() {
+                    if peek_kw(&ps, "void") {
+                        ps.parse::<Ident>()?;
+                        params.push((CTy::O, true, false));
+                    } else {
+                        let c = parse_cty(&ps)?;
+                        let borrowed = peek_kw(&ps, "borrowed");
+                        if borrowed {
+                            ps.parse::<Ident>()?;
+                        }
+                        params.push((c, false, borrowed));
+                    }
+                    if ps.peek(Token![,]) {
+                        ps.parse::<Token![,]>()?;
+                    }
+                }
+                inner.parse::<Token![->]>()?;
+                let ret = parse_cty(&inner)?;
+                extern_boxed.push(ExternBoxed {
+                    bsym,
+                    csym,
+                    params,
+                    ret,
+                });
+                if inner.peek(Token![;]) {
+                    inner.parse::<Token![;]>()?;
+                }
+            }
+            input.parse::<Token![;]>()?;
+        }
         kw(input, "aliases")?;
         let aliases = idents(input)?;
         input.parse::<Token![;]>()?;
@@ -685,14 +743,25 @@ impl Parse for Module {
         };
         let mut ports = Vec::new();
         let mut global_ports = Vec::new();
+        let mut scalar_global_ports = Vec::new();
         while !input.is_empty() {
             if peek_kw(input, "global") {
                 input.parse::<Ident>()?;
                 let symbol: Ident = input.parse()?;
+                // spec 016 FR36: `global sym: u64 = path;`, a scalar constant.
+                let scalar = if input.peek(Token![:]) {
+                    input.parse::<Token![:]>()?;
+                    Some(parse_cty(input)?)
+                } else {
+                    None
+                };
                 input.parse::<Token![=]>()?;
                 let path: Path = input.parse()?;
                 input.parse::<Token![;]>()?;
-                global_ports.push((symbol, path));
+                match scalar {
+                    Some(t) => scalar_global_ports.push((symbol, t, path)),
+                    None => global_ports.push((symbol, path)),
+                }
             } else {
                 ports.push(input.parse()?);
             }
@@ -705,11 +774,13 @@ impl Parse for Module {
             phase_runtime,
             phase_meta,
             forwards,
+            extern_boxed,
             aliases,
             globals,
             scalar_globals,
             ports,
             global_ports,
+            scalar_global_ports,
             init_steps,
         })
     }
@@ -858,7 +929,7 @@ pub(crate) enum Export {
     Natives(Option<Ident>, Vec<Native>, Vec<Port>),
     /// `pending <name>;` and one module's pending ports (`# pending` in `ports.txt`, spec 016
     /// FR27).
-    Pending(Ident, Vec<Port>),
+    Pending(Ident, Vec<Port>, Vec<(Ident, Option<CTy>, Path)>),
 }
 
 impl Parse for Export {
@@ -874,20 +945,28 @@ impl Parse for Export {
             let name: Ident = input.parse()?;
             input.parse::<Token![;]>()?;
             let mut ports = Vec::new();
+            let mut globals = Vec::new();
             while !input.is_empty() {
                 if peek_kw(input, "global") {
-                    // A pending ported constant: its glue is the module's initializer, which a
-                    // pending port does not swap.
+                    // A pending ported constant: its value's type is checked (spec 016 FR27); its
+                    // glue is the module's initializer, which a pending port does not swap.
                     input.parse::<Ident>()?;
-                    input.parse::<Ident>()?;
+                    let symbol: Ident = input.parse()?;
+                    let scalar = if input.peek(Token![:]) {
+                        input.parse::<Token![:]>()?;
+                        Some(parse_cty(input)?)
+                    } else {
+                        None
+                    };
                     input.parse::<Token![=]>()?;
-                    input.parse::<Path>()?;
+                    let path: Path = input.parse()?;
                     input.parse::<Token![;]>()?;
+                    globals.push((symbol, scalar, path));
                 } else {
                     ports.push(input.parse()?);
                 }
             }
-            return Ok(Export::Pending(name, ports));
+            return Ok(Export::Pending(name, ports, globals));
         }
         let name = if peek_kw(input, "natives") {
             input.parse::<Ident>()?;
@@ -1735,6 +1814,44 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         slot_regs.extend(reg);
         originals.push(original_item(p)?);
     }
+    // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols.
+    for eb in &m.extern_boxed {
+        let cname = format_ident!("__extern_{}", eb.csym);
+        let link = eb.csym.to_string();
+        let cps: Vec<Tokens> = eb
+            .params
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, void, _))| !*void)
+            .map(|(i, (c, _, _))| {
+                let a = format_ident!("x{}", i);
+                let t = c.tokens();
+                quote!(#a: #t)
+            })
+            .collect();
+        let r = eb.ret.tokens();
+        ports.extend(quote! {
+            unsafe extern "C" {
+                #[link_name = #link]
+                fn #cname(#(#cps),*) -> #r;
+            }
+        });
+        let ps: Vec<(Ident, CTy, bool, bool)> = eb
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, (c, void, borrowed))| {
+                (
+                    format_ident!("x{}", i),
+                    *c,
+                    *void,
+                    *borrowed && matches!(c, CTy::O),
+                )
+            })
+            .collect();
+        ports.extend(boxed(&eb.bsym, &cname, &ps, eb.ret)?);
+        port_symbols.push(eb.bsym.clone());
+    }
     let originals = if originals.is_empty() {
         Tokens::new()
     } else {
@@ -1754,6 +1871,19 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     // (once, persistent, as Lean's initializer stores its constants).
     let gp_syms: Vec<&Ident> = m.global_ports.iter().map(|(s, _)| s).collect();
     let gp_paths: Vec<&Path> = m.global_ports.iter().map(|(_, p)| p).collect();
+    // spec 016 FR36: the scalar constants defined in Rust.
+    let sgp_syms: Vec<&Ident> = m.scalar_global_ports.iter().map(|(s, _, _)| s).collect();
+    let sgp_names: Vec<String> = m
+        .scalar_global_ports
+        .iter()
+        .map(|(s, _, _)| s.to_string())
+        .collect();
+    let sgp_types: Vec<Tokens> = m
+        .scalar_global_ports
+        .iter()
+        .map(|(_, c, _)| c.tokens())
+        .collect();
+    let sgp_paths: Vec<&Path> = m.scalar_global_ports.iter().map(|(_, _, p)| p).collect();
     let copy = quote! {
         #(
             if #globals.is_null() {
@@ -1765,6 +1895,11 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 let v = ::lean_obj::ffi::into_raw(#gp_paths());
                 lean_mark_persistent(v);
                 #gp_syms = v;
+            })*
+            #({
+                let v: #sgp_types = #sgp_paths();
+                #sgp_syms = v;
+                *(::slean_leanobj::port::original_addr(#sgp_names) as *mut #sgp_types) = v;
             })*
         }
     };
@@ -1862,16 +1997,26 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 } => {
                     let sym_s = sym.to_string();
                     let t = c.tokens();
-                    let value = match c {
-                        CTy::F64 => quote!(f64::from_bits(bits)),
-                        CTy::F32 => quote!(f32::from_bits(bits as u32)),
-                        _ => quote!(bits as #t),
-                    };
-                    quote! {
-                        let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
-                        let v: #t = #value;
-                        #sym = v;
-                        *(::slean_leanobj::port::original_addr(#sym_s) as *mut #t) = v;
+                    // spec 016 FR36: a scalar constant ported in Rust takes its Rust value.
+                    match m.scalar_global_ports.iter().find(|(g, _, _)| g == sym) {
+                        Some((_, _, path)) => quote! {
+                            let v: #t = #path();
+                            #sym = v;
+                            *(::slean_leanobj::port::original_addr(#sym_s) as *mut #t) = v;
+                        },
+                        None => {
+                            let value = match c {
+                                CTy::F64 => quote!(f64::from_bits(bits)),
+                                CTy::F32 => quote!(f32::from_bits(bits as u32)),
+                                _ => quote!(bits as #t),
+                            };
+                            quote! {
+                                let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
+                                let v: #t = #value;
+                                #sym = v;
+                                *(::slean_leanobj::port::original_addr(#sym_s) as *mut #t) = v;
+                            }
+                        }
                     }
                 }
                 InitStep::Constant { sym, decl, .. } => {
@@ -1917,6 +2062,16 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             let rest_syms: Vec<&Ident> = rest.iter().map(|(g, _)| *g).collect();
             let rest_names: Vec<String> = rest.iter().map(|(g, _)| g.to_string()).collect();
             let rest_paths: Vec<&Path> = rest.iter().map(|(_, p)| *p).collect();
+            // spec 016 FR36: the scalar constants defined in Rust that no step stores.
+            let srest: Vec<&(Ident, CTy, Path)> = m
+                .scalar_global_ports
+                .iter()
+                .filter(|(g, _, _)| !stepped.contains(&g))
+                .collect();
+            let srest_syms: Vec<&Ident> = srest.iter().map(|(g, _, _)| g).collect();
+            let srest_names: Vec<String> = srest.iter().map(|(g, _, _)| g.to_string()).collect();
+            let srest_types: Vec<Tokens> = srest.iter().map(|(_, c, _)| c.tokens()).collect();
+            let srest_paths: Vec<&Path> = srest.iter().map(|(_, _, p)| p).collect();
             // The object constants the steps store, registered first for the startup check (spec
             // 016 FR23): a step that never runs leaves its constant null, which the check reports.
             let registered: Vec<&Ident> = rs
@@ -1945,6 +2100,11 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         lean_mark_persistent(v);
                         #rest_syms = v;
                         ::slean_leanobj::port::set_original_global(#rest_names, v);
+                    })*
+                    #({
+                        let v: #srest_types = #srest_paths();
+                        #srest_syms = v;
+                        *(::slean_leanobj::port::original_addr(#srest_names) as *mut #srest_types) = v;
                     })*
                     #rt_steps
                 },
@@ -1981,6 +2141,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             )*
             #(
                 #[unsafe(no_mangle)]
+                pub static mut #sgp_syms: #sgp_types = 0 as #sgp_types;
+            )*
+            #(
+                #[unsafe(no_mangle)]
                 pub static mut #scalar_names: #scalar_types = 0 as #scalar_types;
             )*
 
@@ -2006,6 +2170,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     #(&raw const #aliases as *const (),)*
                     #(&raw const #globals as *const (),)*
                     #(&raw const #gp_syms as *const (),)*
+                    #(&raw const #sgp_syms as *const (),)*
                     #(&raw const #scalar_names as *const (),)*
                     #rt as *const (),
                     #mt as *const (),
@@ -2090,12 +2255,31 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
-        Export::Pending(name, ports) => {
-            let fns = ports
+        Export::Pending(name, ports, globals) => {
+            let mut fns = ports
                 .iter()
                 .enumerate()
                 .map(|(i, p)| expand_pending(p, i))
                 .collect::<syn::Result<Vec<_>>>()?;
+            // spec 016 FR27: a pending constant's Rust value type-checked as the C global's.
+            for (i, (symbol, scalar, path)) in globals.iter().enumerate() {
+                let f = format_ident!("pending_global_{}", i);
+                let what = format!("The pending constant `{symbol}`'s value, type-checked.");
+                let ty = match scalar {
+                    Some(c) => c.tokens(),
+                    None => quote!(::lean_obj::Obj),
+                };
+                let value = match scalar {
+                    Some(_) => quote!(#path()),
+                    None => quote!(::lean_obj::Value::into_obj(#path())),
+                };
+                fns.push(quote! {
+                    #[doc = #what]
+                    pub fn #f() {
+                        let _rust = move || -> #ty { #value };
+                    }
+                });
+            }
             Ok(quote! {
                 #[doc = "This module's pending ports (`# pending` in `ports.txt`): the glue of their entries, type-checked but neither exported nor swapped in (spec 016 FR27)."]
                 pub mod #name {

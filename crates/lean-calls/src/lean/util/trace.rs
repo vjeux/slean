@@ -87,6 +87,9 @@ lean_obj::import! {
     /// `_private.Lean.Util.Trace.0.Lean.expandTraceMacro`
     #[slot]
     pub fn expand_trace_macro(id0: &lean_types::init::prelude::Syntax, s1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Util_Trace_0__Lean_expandTraceMacro";
+    /// `_private.Lean.Util.Trace.0.Lean.expandTraceMacro` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_trace_macro_m(m: &mut lean_types::monad::MacroM<'_>, id0: &lean_types::init::prelude::Syntax, s1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::init::prelude::Exception> = "l___private_Lean_Util_Trace_0__Lean_expandTraceMacro"(id0, s1, m..2 value);
     /// `Lean.trace.profiler.isExporting`
     #[slot]
     pub fn is_exporting(opts0: &lean_types::lean::data::options::Options) -> bool = "l_Lean_trace_profiler_isExporting";

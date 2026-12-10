@@ -784,7 +784,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError" = crate::compiler::ir::compiler_m::has_compile_error {
         fn lean_has_compile_error(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
-        boxed lean_has_compile_error___boxed;
+        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_hasCompileError___boxed;
     }
     port "Lean.IR.findDecl" = crate::compiler::ir::compiler_m::find_decl {
         fn l_Lean_IR_findDecl(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::ir::basic::Decl> via lean_types::monad::CoreM<'_>;
@@ -840,7 +840,7 @@ lean_obj::export! {
     }
     port "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames" = crate::compiler::ir::compiler_m::get_ir_extra_const_names {
         fn lean_get_ir_extra_const_names(x0: lean_types::lean::environment::LeanEnvironment, x1: u8 as lean_types::lean::environment::OLeanLevel, x2: bool) -> lean_obj::LArray<lean_types::init::prelude::Name>;
-        boxed lean_get_ir_extra_const_names___boxed;
+        boxed l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_getIRExtraConstNames___boxed;
     }
 }
 
@@ -1238,8 +1238,10 @@ lean_obj::export! {
         l_Lean_registerInitAttr___boxed(O, O, O, O) -> O; // Lean.registerInitAttr (boxed)
         l_Lean_runInitAttrsForModules(O, O, O) -> O; // Lean.runInitAttrsForModules def (Object, @& Object, @& Object, Void) : Object
         l_Lean_runInitAttrsForModules___boxed(O, O, O, O) -> O; // Lean.runInitAttrsForModules (boxed)
-        l_Lean_runInit___boxed(O, O, O, O, O) -> O; // Lean.runInit (boxed)
         lean_run_init_attrs(O, O) -> O; // _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs def (Object, Object, Void) : Object
+    ];
+    extern_boxed [
+        l_Lean_runInit___boxed = lean_run_init(O borrowed, O borrowed, O borrowed, O borrowed, void) -> O; // Lean.runInit (boxed, over its extern symbol)
     ];
     aliases [];
     globals [l_Lean_builtinInitAttr, l_Lean_interpretedModInits, l_Lean_regularInitAttr, l_Lean_registerInitAttr___auto__1];

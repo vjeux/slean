@@ -22,6 +22,9 @@ lean_obj::import! {
     pub fn is_id_rest_ascii(c0: u8) -> bool = "l_Lean_isIdRestAscii";
     /// `Lean.evalPrio`
     pub fn eval_prio(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat> = "l_Lean_evalPrio";
+    /// `Lean.evalPrio` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn eval_prio_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Nat, lean_types::init::prelude::Exception> = "l_Lean_evalPrio"(stx0, m..2 value);
     /// `Lean.Meta.instReprConfig_1.repr`
     pub fn inst_repr_config_1_repr(x0: lean_types::init::meta_types::SimpConfig, prec1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Meta_instReprConfig__1_repr";
     /// `Lean.Name.reprPrec`
@@ -54,6 +57,9 @@ lean_obj::import! {
     pub fn to_string(n0: lean_types::init::prelude::Name, escape1: bool) -> lean_obj::LString = "l___private_Init_Meta_Defs_0__Lean_Name_Internal_Meta_toString";
     /// `Lean.evalPrec`
     pub fn eval_prec(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat> = "l_Lean_evalPrec";
+    /// `Lean.evalPrec` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn eval_prec_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Nat, lean_types::init::prelude::Exception> = "l_Lean_evalPrec"(stx0, m..2 value);
     /// `_private.Init.Meta.Defs.0.Lean.Syntax.decodeScientificLitVal?.decodeAfterExp`
     pub fn decode_after_exp(s0: &lean_obj::LString, i1: lean_types::init::prelude::PosRaw, val2: lean_obj::Nat, e3: &lean_obj::Nat, sign4: bool, exp5: lean_obj::Nat) -> lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>> = "l___private_Init_Meta_Defs_0__Lean_Syntax_decodeScientificLitVal_x3f_decodeAfterExp";
     /// `Lean.Name.appendAfter`
@@ -68,6 +74,9 @@ lean_obj::import! {
     pub fn curr(g0: lean_types::init::meta_types::NameGenerator) -> lean_types::init::prelude::Name = "l_Lean_NameGenerator_curr";
     /// `Lean.TSyntax.expandInterpolatedStr`
     pub fn expand_interpolated_str(interp_str0: &lean_types::init::prelude::TSyntax, r_type1: lean_types::init::prelude::TSyntax, of_interp_fn2: lean_types::init::prelude::TSyntax, of_lit_fn3: lean_types::init::prelude::TSyntax, a4: &lean_types::init::prelude::Context, a5: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l_Lean_TSyntax_expandInterpolatedStr";
+    /// `Lean.TSyntax.expandInterpolatedStr` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_interpolated_str_m(m: &mut lean_types::monad::MacroM<'_>, interp_str0: &lean_types::init::prelude::TSyntax, r_type1: lean_types::init::prelude::TSyntax, of_interp_fn2: lean_types::init::prelude::TSyntax, of_lit_fn3: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::init::prelude::Exception> = "l_Lean_TSyntax_expandInterpolatedStr"(interp_str0, r_type1, of_interp_fn2, of_lit_fn3, m..2 value);
     /// `_private.Init.Meta.Defs.0.Lean.Name.hasNum`
     pub fn has_num(a0: &lean_types::init::prelude::Name) -> bool = "l___private_Init_Meta_Defs_0__Lean_Name_hasNum";
     /// `Lean.TSyntax.Compat.instCoeTailArraySyntaxTSepArray`
@@ -90,6 +99,9 @@ lean_obj::import! {
     pub fn inst_repr_t_syntax_repr(ks0: &lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::TSyntax, prec2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format = "l_Lean_Syntax_instReprTSyntax_repr";
     /// `Lean.TSyntax.expandInterpolatedStrChunks`
     pub fn expand_interpolated_str_chunks(chunks0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, mk_append1: lean_obj::Obj, mk_elem2: lean_obj::Obj, mk_lit3: lean_obj::Obj, a4: &lean_types::init::prelude::Context, a5: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_TSyntax_expandInterpolatedStrChunks";
+    /// `Lean.TSyntax.expandInterpolatedStrChunks` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_interpolated_str_chunks_m(m: &mut lean_types::monad::MacroM<'_>, chunks0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, mk_append1: lean_obj::Obj, mk_elem2: lean_obj::Obj, mk_lit3: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_TSyntax_expandInterpolatedStrChunks"(chunks0, mk_append1, mk_elem2, mk_lit3, m..2 value);
     /// `Lean.mkIdentFrom`
     pub fn mk_ident_from(src0: &lean_types::init::prelude::Syntax, val1: lean_types::init::prelude::Name, canonical2: bool) -> lean_types::init::prelude::TSyntax = "l_Lean_mkIdentFrom";
     /// `Lean.Syntax.setTailInfoAux`
@@ -250,6 +262,9 @@ lean_obj::import! {
     pub fn mk_char_lit(val0: u32, info1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax = "l_Lean_Syntax_mkCharLit";
     /// `Lean.evalOptPrio`
     pub fn eval_opt_prio(a0: lean_types::Option<lean_types::init::prelude::TSyntax>, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Nat> = "l_Lean_evalOptPrio";
+    /// `Lean.evalOptPrio` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn eval_opt_prio_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::Option<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_obj::Nat, lean_types::init::prelude::Exception> = "l_Lean_evalOptPrio"(a0, m..2 value);
     /// `Lean.isLetterLike`
     pub fn is_letter_like(c0: u32) -> bool = "l_Lean_isLetterLike";
     /// `Lean.Name.appendIndexAfter`
@@ -390,6 +405,9 @@ lean_obj::import! {
     pub fn mk_scientific_lit(val0: lean_obj::LString, info1: lean_types::init::prelude::SourceInfo) -> lean_types::init::prelude::TSyntax = "l_Lean_Syntax_mkScientificLit";
     /// `Lean.expandMacros`
     pub fn expand_macros(stx0: lean_types::init::prelude::Syntax, p1: lean_obj::Obj, a2: lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_expandMacros";
+    /// `Lean.expandMacros` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_macros_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax, p1: lean_obj::Obj) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_expandMacros"(stx0, p1, m..2 value owned(0));
     /// `Lean.Name.modifyBase`
     pub fn modify_base(n0: lean_types::init::prelude::Name, f1: lean_obj::Obj) -> lean_types::init::prelude::Name = "l_Lean_Name_modifyBase";
     /// `_private.Init.Meta.Defs.0.Lean.isAlphanumAscii`

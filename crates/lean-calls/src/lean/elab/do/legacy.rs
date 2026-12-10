@@ -25,6 +25,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.expandDoIf?`
     #[slot]
     pub fn expand_do_if_q(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_expandDoIf_x3f";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.expandDoIf?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_if_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_expandDoIf_x3f"(stx0, m..2 value);
     /// `Lean.Elab.Term.Do.mkIte`
     #[slot]
     pub fn r_do_mk_ite(m: &mut lean_types::monad::TermM<'_>, r_ref0: lean_types::init::prelude::Syntax, opt_ident1: lean_types::init::prelude::Syntax, cond2: lean_types::init::prelude::Syntax, then_branch3: lean_types::lean::elab::r#do::legacy::CodeBlock, else_branch4: lean_types::lean::elab::r#do::legacy::CodeBlock) -> core::result::Result<lean_types::lean::elab::r#do::legacy::CodeBlock, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_Do_mkIte"(r_ref0, opt_ident1, cond2, then_branch3, else_branch4, m..6);
@@ -43,12 +46,18 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.convertTerminalActionIntoJmp.loop`
     #[slot]
     pub fn convert_terminal_action_into_jmp_r_loop(jp0: lean_types::init::prelude::Name, xs1: lean_obj::LArray<lean_types::init::prelude::Syntax>, a2: lean_types::lean::elab::r#do::legacy::Code, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::r#do::legacy::Code> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_convertTerminalActionIntoJmp_loop";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.convertTerminalActionIntoJmp.loop` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn convert_terminal_action_into_jmp_r_loop_m(m: &mut lean_types::monad::MacroM<'_>, jp0: lean_types::init::prelude::Name, xs1: lean_obj::LArray<lean_types::init::prelude::Syntax>, a2: lean_types::lean::elab::r#do::legacy::Code) -> core::result::Result<lean_types::lean::elab::r#do::legacy::Code, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_convertTerminalActionIntoJmp_loop"(jp0, xs1, a2, m..2 value);
     /// `Lean.Elab.Term.Do.hasBreakContinueReturn`
     #[slot]
     pub fn has_break_continue_return(c0: lean_types::lean::elab::r#do::legacy::Code) -> bool = "l_Lean_Elab_Term_Do_hasBreakContinueReturn";
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.destructTuple`
     #[slot]
     pub fn destruct_tuple(uvars0: lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_types::init::prelude::Syntax, body2: lean_types::init::prelude::Syntax, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_destructTuple";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.destructTuple` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn destruct_tuple_m(m: &mut lean_types::monad::MacroM<'_>, uvars0: lean_obj::LArray<lean_types::init::prelude::Syntax>, x1: lean_types::init::prelude::Syntax, body2: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_destructTuple"(uvars0, x1, body2, m..2 value);
     /// `Lean.Elab.Term.Do.Code.reassign.elim`
     #[slot]
     pub fn reassign_elim<T0: lean_obj::Value>(t1: lean_types::lean::elab::r#do::legacy::Code, reassign3: lean_obj::Obj) -> T0 = "l_Lean_Elab_Term_Do_Code_reassign_elim"(_, t1, _, reassign3);
@@ -85,9 +94,15 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.convertTerminalActionIntoJmp`
     #[slot]
     pub fn convert_terminal_action_into_jmp(code0: lean_types::lean::elab::r#do::legacy::Code, jp1: lean_types::init::prelude::Name, xs2: lean_obj::LArray<lean_types::init::prelude::Syntax>, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::r#do::legacy::Code> = "l_Lean_Elab_Term_Do_convertTerminalActionIntoJmp";
+    /// `Lean.Elab.Term.Do.convertTerminalActionIntoJmp` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn convert_terminal_action_into_jmp_m(m: &mut lean_types::monad::MacroM<'_>, code0: lean_types::lean::elab::r#do::legacy::Code, jp1: lean_types::init::prelude::Name, xs2: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::lean::elab::r#do::legacy::Code, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_convertTerminalActionIntoJmp"(code0, jp1, xs2, m..2 value);
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.destructTuple.destruct`
     #[slot]
     pub fn destruct(r_as0: lean_types::List<lean_types::init::prelude::Syntax>, x1: lean_types::init::prelude::Syntax, body2: lean_types::init::prelude::Syntax, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_destructTuple_destruct";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.destructTuple.destruct` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn destruct_m(m: &mut lean_types::monad::MacroM<'_>, r_as0: lean_types::List<lean_types::init::prelude::Syntax>, x1: lean_types::init::prelude::Syntax, body2: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_destructTuple_destruct"(r_as0, x1, body2, m..2 value);
     /// `Lean.Elab.Term.Do.ToCodeBlock.expandNestedAction`
     #[slot]
     pub fn expand_nested_action(m: &mut lean_types::monad::ToCodeBlockM<'_>, do_elem0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Prod<lean_types::List<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Syntax>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_Do_ToCodeBlock_expandNestedAction"(do_elem0, m..7);
@@ -97,6 +112,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.mkPureUnitAction`
     #[slot]
     pub fn mk_pure_unit_action(a0: &lean_types::init::prelude::Context, a1: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::r#do::legacy::CodeBlock> = "l_Lean_Elab_Term_Do_mkPureUnitAction";
+    /// `Lean.Elab.Term.Do.mkPureUnitAction` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_pure_unit_action_m(m: &mut lean_types::monad::MacroM<'_>) -> core::result::Result<lean_types::lean::elab::r#do::legacy::CodeBlock, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_mkPureUnitAction"(m..2 value);
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.hasNestedAction`
     #[slot]
     pub fn has_nested_action(a0: &lean_types::init::prelude::Syntax) -> bool = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_hasNestedAction";
@@ -124,18 +142,27 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.ToTerm.mkIte`
     #[slot]
     pub fn to_term_mk_ite(opt_ident0: &lean_types::init::prelude::Syntax, cond1: lean_types::init::prelude::Syntax, then_branch2: lean_types::init::prelude::Syntax, else_branch3: lean_types::init::prelude::Syntax, a4: &lean_types::init::prelude::Context, a5: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_ToTerm_mkIte";
+    /// `Lean.Elab.Term.Do.ToTerm.mkIte` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn to_term_mk_ite_m(m: &mut lean_types::monad::MacroM<'_>, opt_ident0: &lean_types::init::prelude::Syntax, cond1: lean_types::init::prelude::Syntax, then_branch2: lean_types::init::prelude::Syntax, else_branch3: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_ToTerm_mkIte"(opt_ident0, cond1, then_branch2, else_branch3, m..2 value);
     /// `Lean.Elab.Term.Do.CodeBlock.toMessageData`
     #[slot]
     pub fn to_message_data(code_block0: lean_types::lean::elab::r#do::legacy::CodeBlock) -> lean_types::lean::message::MessageData = "l_Lean_Elab_Term_Do_CodeBlock_toMessageData";
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkTuple`
     #[slot]
     pub fn mk_tuple(elems0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_mkTuple";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkTuple` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_tuple_m(m: &mut lean_types::monad::MacroM<'_>, elems0: &lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_mkTuple"(elems0, m..2 value);
     /// `Lean.Elab.Term.Do.isDoExpr?`
     #[slot]
     pub fn is_do_expr_q(do_elem0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_isDoExpr_x3f";
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkPureUnit`
     #[slot]
     pub fn mk_pure_unit(a0: &lean_types::init::prelude::Context, a1: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_mkPureUnit";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkPureUnit` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_pure_unit_m(m: &mut lean_types::monad::MacroM<'_>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_mkPureUnit"(m..2 value);
     /// `Lean.Elab.Term.Do.ToTerm.Kind.nestedPRBC.elim`
     #[slot]
     pub fn nested_prbc_elim<T0: lean_obj::Value>(t1: u8, nested_prbc3: &T0) -> T0 = "l_Lean_Elab_Term_Do_ToTerm_Kind_nestedPRBC_elim"(_, t1, _, nested_prbc3);
@@ -196,6 +223,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.expandDoLetExpr?`
     #[slot]
     pub fn expand_do_let_expr_q(stx0: lean_types::init::prelude::Syntax, do_elems1: lean_types::List<lean_types::init::prelude::Syntax>, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_expandDoLetExpr_x3f";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.expandDoLetExpr?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_let_expr_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax, do_elems1: lean_types::List<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_expandDoLetExpr_x3f"(stx0, do_elems1, m..2 value);
     /// `Lean.Elab.Term.Do.AltExpr.vars`
     #[slot]
     pub fn vars<T0: lean_obj::Value>(alt1: lean_types::lean::elab::r#do::legacy::AltExpr<T0>) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_AltExpr_vars"(_, alt1);
@@ -229,6 +259,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.ToTerm.mkNestedTerm`
     #[slot]
     pub fn mk_nested_term(code0: lean_types::lean::elab::r#do::legacy::Code, m1: lean_types::init::prelude::Syntax, return_type2: lean_types::init::prelude::Syntax, uvars3: lean_obj::LArray<lean_types::init::prelude::Syntax>, a4: bool, r5: bool, bc6: bool, a7: &lean_types::init::prelude::Context, a8: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_ToTerm_mkNestedTerm";
+    /// `Lean.Elab.Term.Do.ToTerm.mkNestedTerm` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_nested_term_m(m: &mut lean_types::monad::MacroM<'_>, code0: lean_types::lean::elab::r#do::legacy::Code, m1: lean_types::init::prelude::Syntax, return_type2: lean_types::init::prelude::Syntax, uvars3: lean_obj::LArray<lean_types::init::prelude::Syntax>, a4: bool, r5: bool, bc6: bool) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_ToTerm_mkNestedTerm"(code0, m1, return_type2, uvars3, a4, r5, bc6, m..2 value);
     /// `Lean.Elab.Term.Do.ToCodeBlock.doReassignArrowToCode`
     #[slot]
     pub fn do_reassign_arrow_to_code(m: &mut lean_types::monad::ToCodeBlockM<'_>, do_reassign_arrow0: &lean_types::init::prelude::Syntax, do_elems1: lean_types::List<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::lean::elab::r#do::legacy::CodeBlock, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_Do_ToCodeBlock_doReassignArrowToCode"(do_reassign_arrow0, do_elems1, m..7);
@@ -238,6 +271,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.ToTerm.matchNestedTermResult`
     #[slot]
     pub fn match_nested_term_result(term0: lean_types::init::prelude::Syntax, uvars1: &lean_obj::LArray<lean_types::init::prelude::Syntax>, a2: bool, r3: bool, bc4: bool, a5: &lean_types::init::prelude::Context, a6: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::init::prelude::Syntax>> = "l_Lean_Elab_Term_Do_ToTerm_matchNestedTermResult";
+    /// `Lean.Elab.Term.Do.ToTerm.matchNestedTermResult` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn match_nested_term_result_m(m: &mut lean_types::monad::MacroM<'_>, term0: lean_types::init::prelude::Syntax, uvars1: &lean_obj::LArray<lean_types::init::prelude::Syntax>, a2: bool, r3: bool, bc4: bool) -> core::result::Result<lean_types::List<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_ToTerm_matchNestedTermResult"(term0, uvars1, a2, r3, bc4, m..2 value);
     /// `Lean.Elab.Term.Do.ToTerm.breakToTerm`
     #[slot]
     pub fn break_to_term(a0: &lean_types::lean::elab::r#do::legacy::ToTermContext, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_ToTerm_breakToTerm";
@@ -247,6 +283,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.mkUnless`
     #[slot]
     pub fn mk_unless(cond0: lean_types::init::prelude::Syntax, c1: &lean_types::lean::elab::r#do::legacy::CodeBlock, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::lean::elab::r#do::legacy::CodeBlock> = "l_Lean_Elab_Term_Do_mkUnless";
+    /// `Lean.Elab.Term.Do.mkUnless` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_unless_m(m: &mut lean_types::monad::MacroM<'_>, cond0: lean_types::init::prelude::Syntax, c1: &lean_types::lean::elab::r#do::legacy::CodeBlock) -> core::result::Result<lean_types::lean::elab::r#do::legacy::CodeBlock, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_mkUnless"(cond0, c1, m..2 value);
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.nestedActionDelimiter`
     #[slot]
     pub fn nested_action_delimiter(k0: &lean_types::init::prelude::Name) -> bool = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_nestedActionDelimiter";
@@ -256,6 +295,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkUnit`
     #[slot]
     pub fn mk_unit(a0: &lean_types::init::prelude::Context, a1: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_mkUnit";
+    /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.Do.mkUnit` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn mk_unit_m(m: &mut lean_types::monad::MacroM<'_>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_Do_mkUnit"(m..2 value);
     /// `Lean.Elab.Term.Do.getLetIdVars`
     #[slot]
     pub fn get_let_id_vars(let_id0: lean_types::init::prelude::Syntax) -> lean_obj::LArray<lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_getLetIdVars";
@@ -337,6 +379,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.Do.ToTerm.run`
     #[slot]
     pub fn to_term_run(code0: lean_types::lean::elab::r#do::legacy::Code, m1: lean_types::init::prelude::Syntax, return_type2: lean_types::init::prelude::Syntax, uvars3: lean_obj::LArray<lean_types::init::prelude::Syntax>, kind4: u8, a5: &lean_types::init::prelude::Context, a6: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_Do_ToTerm_run";
+    /// `Lean.Elab.Term.Do.ToTerm.run` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn to_term_run_m(m: &mut lean_types::monad::MacroM<'_>, code0: lean_types::lean::elab::r#do::legacy::Code, m1: lean_types::init::prelude::Syntax, return_type2: lean_types::init::prelude::Syntax, uvars3: lean_obj::LArray<lean_types::init::prelude::Syntax>, kind4: u8) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_Do_ToTerm_run"(code0, m1, return_type2, uvars3, kind4, m..2 value);
     /// `_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeq`
     #[slot]
     pub fn get_do_seq(do_stx0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_getDoSeq";

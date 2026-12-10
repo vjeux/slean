@@ -4,9 +4,15 @@ lean_obj::import! {
     /// `_private.Lean.Elab.BindersUtil.0.Lean.Elab.Term.expandMatchAlts?.expand`
     #[slot]
     pub fn expand(alts0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>> = "l___private_Lean_Elab_BindersUtil_0__Lean_Elab_Term_expandMatchAlts_x3f_expand";
+    /// `_private.Lean.Elab.BindersUtil.0.Lean.Elab.Term.expandMatchAlts?.expand` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_m(m: &mut lean_types::monad::MacroM<'_>, alts0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_BindersUtil_0__Lean_Elab_Term_expandMatchAlts_x3f_expand"(alts0, m..2 value);
     /// `Lean.Elab.Term.expandMatchAlts?`
     #[slot]
     pub fn expand_match_alts_q(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>> = "l_Lean_Elab_Term_expandMatchAlts_x3f";
+    /// `Lean.Elab.Term.expandMatchAlts?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_match_alts_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandMatchAlts_x3f"(stx0, m..2 value);
     /// `Lean.Elab.Term.clearInMatchAlt`
     #[slot]
     pub fn clear_in_match_alt(stx0: lean_types::init::prelude::TSyntax, vars1: &lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> lean_types::init::prelude::TSyntax = "l_Lean_Elab_Term_clearInMatchAlt";
@@ -19,6 +25,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.clearInMatch`
     #[slot]
     pub fn clear_in_match(stx0: lean_types::init::prelude::Syntax, vars1: &lean_obj::LArray<lean_types::init::prelude::TSyntax>, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_clearInMatch";
+    /// `Lean.Elab.Term.clearInMatch` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn clear_in_match_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax, vars1: &lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_clearInMatch"(stx0, vars1, m..2 value);
     /// `Lean.Elab.Term.getMatchAltsNumPatterns`
     #[slot]
     pub fn get_match_alts_num_patterns(match_alts0: &lean_types::init::prelude::Syntax) -> lean_obj::Nat = "l_Lean_Elab_Term_getMatchAltsNumPatterns";

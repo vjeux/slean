@@ -306,19 +306,20 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Prelude] meta [];
     forward [
-        l_Lean_closureMaxArgsFn___boxed(O) -> O; // Lean.closureMaxArgsFn (boxed)
         l_Lean_getMaxCtorNumObjs___boxed(O) -> O; // Lean.getMaxCtorNumObjs (boxed)
         l_Lean_getMaxCtorScalarsSize___boxed(O) -> O; // Lean.getMaxCtorScalarsSize (boxed)
         l_Lean_getMaxCtorTag___boxed(O) -> O; // Lean.getMaxCtorTag (boxed)
         l_Lean_getUSizeSize___boxed(O) -> O; // Lean.getUSizeSize (boxed)
-        l_Lean_libUVVersionFn___boxed(O) -> O; // Lean.libUVVersionFn (boxed)
-        l_Lean_maxSmallNatFn___boxed(O) -> O; // Lean.maxSmallNatFn (boxed)
-        l_Lean_openSSLVersionFn___boxed(O) -> O; // Lean.openSSLVersionFn (boxed)
+    ];
+    extern_boxed [
+        l_Lean_closureMaxArgsFn___boxed = lean_closure_max_args(O) -> O; // Lean.closureMaxArgsFn (boxed, over its extern symbol)
+        l_Lean_libUVVersionFn___boxed = lean_libuv_version(O) -> O; // Lean.libUVVersionFn (boxed, over its extern symbol)
+        l_Lean_maxSmallNatFn___boxed = lean_max_small_nat(O) -> O; // Lean.maxSmallNatFn (boxed, over its extern symbol)
+        l_Lean_openSSLVersionFn___boxed = lean_openssl_version(O) -> O; // Lean.openSSLVersionFn (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_maxCtorNumObjs "Lean.maxCtorNumObjs", constant l_Lean_maxCtorScalarsSize "Lean.maxCtorScalarsSize", constant l_Lean_maxCtorTag "Lean.maxCtorTag", constant l_Lean_usizeSize "Lean.usizeSize", constant l_Lean_closureMaxArgs "Lean.closureMaxArgs", constant l_Lean_maxSmallNat "Lean.maxSmallNat", constant l_Lean_libUVVersion "Lean.libUVVersion", constant l_Lean_openSSLVersion "Lean.openSSLVersion"] meta [];
     global l_Lean_maxCtorNumObjs = crate::runtime::max_ctor_num_objs;
     global l_Lean_maxCtorScalarsSize = crate::runtime::max_ctor_scalars_size;
     global l_Lean_maxCtorTag = crate::runtime::max_ctor_tag;
@@ -341,7 +342,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_instToLevel "Lean.instToLevel"] meta [];
     global l_Lean_instToLevel = crate::to_level::inst_to_level;
     port "Lean.instToLevel_1" = crate::to_level::inst_to_level_1 {
         fn l_Lean_instToLevel__1(x0: lean_types::lean::to_level::ToLevel) -> lean_types::lean::to_level::ToLevel;

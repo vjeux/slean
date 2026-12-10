@@ -44,6 +44,9 @@ lean_obj::import! {
     /// `Lean.Elab.Do.expandDoErasedArrow`
     #[slot]
     pub fn expand_do_erased_arrow(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Do_expandDoErasedArrow";
+    /// `Lean.Elab.Do.expandDoErasedArrow` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_erased_arrow_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Do_expandDoErasedArrow"(a0, m..2 value);
     /// `Lean.Elab.Do.LetOrReassign.getLetMutTk?`
     #[slot]
     pub fn get_let_mut_tk_q(let_or_reassign0: &lean_types::lean::elab::builtin_do::r#let::LetOrReassign) -> lean_types::Option<lean_types::init::prelude::Syntax> = "l_Lean_Elab_Do_LetOrReassign_getLetMutTk_x3f";

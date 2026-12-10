@@ -79,6 +79,9 @@ lean_obj::import! {
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro`
     #[slot]
     pub fn expand_report_issue_macro(s0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro";
+    /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.expandReportIssueMacro` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_report_issue_macro_m(m: &mut lean_types::monad::MacroM<'_>, s0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::init::prelude::Exception> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_expandReportIssueMacro"(s0, m..2 value);
     /// `Lean.Meta.Sym.shareCommon`
     #[slot]
     pub fn share_common(m: &mut lean_types::monad::SymM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_shareCommon"(e0, m..6);
@@ -172,6 +175,9 @@ lean_obj::import! {
     /// `Lean.Meta.Sym.expandReportDbgIssueMacro`
     #[slot]
     pub fn expand_report_dbg_issue_macro(s0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l_Lean_Meta_Sym_expandReportDbgIssueMacro";
+    /// `Lean.Meta.Sym.expandReportDbgIssueMacro` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_report_dbg_issue_macro_m(m: &mut lean_types::monad::MacroM<'_>, s0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::init::prelude::Exception> = "l_Lean_Meta_Sym_expandReportDbgIssueMacro"(s0, m..2 value);
     /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.checkedShareCtx`
     #[slot]
     pub fn checked_share_ctx(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::meta::sym::alpha_share_common::Context, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_checkedShareCtx"(m..6);

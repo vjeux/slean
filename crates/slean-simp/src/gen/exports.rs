@@ -2427,7 +2427,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_mainCore(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mainCore def (Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_mainCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mainCore (boxed)
         l_Lean_Meta_Simp_main___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.main (boxed)
-        l_Lean_Meta_Simp_simpImpl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simpImpl (boxed)
         l_Lean_Meta_Simp_withCatchingRuntimeEx(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withCatchingRuntimeEx def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_withCatchingRuntimeEx___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withCatchingRuntimeEx (boxed)
         l_Lean_Meta_Simp_withCatchingRuntimeEx___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withCatchingRuntimeEx._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -2467,7 +2466,7 @@ lean_obj::export! {
     scalar_globals [];
     port "Lean.Meta.Simp.simpImpl" = crate::main::exports::simp_impl {
         fn lean_simp(x0: lean_types::lean::expr::Expr, x1: slot owned, x2: slot owned, x3: slot owned cell, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaSimpM<'_>;
-        boxed lean_simp___boxed;
+        boxed l_Lean_Meta_Simp_simpImpl___boxed;
     }
     port "Lean.Meta.Simp.simpProj" = crate::main::exports::simp_proj {
         fn l_Lean_Meta_Simp_simpProj(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaSimpM<'_>;
@@ -2649,8 +2648,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_mkSEvalMethods___boxed(O, O, O) -> O; // Lean.Meta.Simp.mkSEvalMethods (boxed)
         l_Lean_Meta_Simp_mkSEvalMethods___redArg(O) -> O; // Lean.Meta.Simp.mkSEvalMethods._redArg def (@& TObject, Void) : Object
         l_Lean_Meta_Simp_mkSEvalMethods___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.mkSEvalMethods._redArg (boxed)
-        l_Lean_Meta_Simp_simpUsingDecide___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simpUsingDecide._redArg def (Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Simp_simpUsingDecide___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simpUsingDecide._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -2722,6 +2719,7 @@ lean_obj::export! {
     port "Lean.Meta.Simp.simpUsingDecide" = crate::rewrite::exports::simp_using_decide {
         fn l_Lean_Meta_Simp_simpUsingDecide(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_simpUsingDecide___boxed;
+        red_arg l_Lean_Meta_Simp_simpUsingDecide___redArg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Simp_simpUsingDecide___redArg___boxed;
     }
     port "Lean.Meta.Simp.simpArith" = crate::rewrite::exports::simp_arith {
         fn l_Lean_Meta_Simp_simpArith(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
@@ -3228,19 +3226,10 @@ lean_obj::export! {
         l_Lean_Meta_Simp_andThen___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.andThen (boxed)
         l_Lean_Meta_Simp_dandThen(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.dandThen def (Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_dandThen___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.dandThen (boxed)
-        l_Lean_Meta_Simp_dsimp___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.dsimp (boxed)
-        l_Lean_Meta_Simp_getConfig___redArg(O) -> O; // Lean.Meta.Simp.getConfig._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Simp_getConfig___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getConfig._redArg (boxed)
-        l_Lean_Meta_Simp_getContext___redArg(O) -> O; // Lean.Meta.Simp.getContext._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Simp_getContext___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getContext._redArg (boxed)
         l_Lean_Meta_Simp_getMethods(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getMethods def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_getMethods___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getMethods (boxed)
         l_Lean_Meta_Simp_getMethods___redArg(O) -> O; // Lean.Meta.Simp.getMethods._redArg def (@& TObject, Void) : Object
         l_Lean_Meta_Simp_getMethods___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getMethods._redArg (boxed)
-        l_Lean_Meta_Simp_getSimpCongrTheorems___redArg(O) -> O; // Lean.Meta.Simp.getSimpCongrTheorems._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Simp_getSimpCongrTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getSimpCongrTheorems._redArg (boxed)
-        l_Lean_Meta_Simp_getSimpTheorems___redArg(O) -> O; // Lean.Meta.Simp.getSimpTheorems._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Simp_getSimpTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getSimpTheorems._redArg (boxed)
         l_Lean_Meta_Simp_getUserConfig(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfig def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_getUserConfigOption(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfigOption def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_getUserConfigOption___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfigOption (boxed)
@@ -3249,8 +3238,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_getUserConfig___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.getUserConfig (boxed)
         l_Lean_Meta_Simp_getUserConfig___redArg(O) -> O; // Lean.Meta.Simp.getUserConfig._redArg def (@& Object, Void) : Object
         l_Lean_Meta_Simp_getUserConfig___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.getUserConfig._redArg (boxed)
-        l_Lean_Meta_Simp_inDSimp___redArg(O) -> O; // Lean.Meta.Simp.inDSimp._redArg def (@& Object, Void) : Object
-        l_Lean_Meta_Simp_inDSimp___redArg___boxed(O, O) -> O; // Lean.Meta.Simp.inDSimp._redArg (boxed)
         l_Lean_Meta_Simp_mkCongrSimp_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mkCongrSimp? def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_mkCongrSimp_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mkCongrSimp? (boxed)
         l_Lean_Meta_Simp_mkContext(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.mkContext def (Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -3281,7 +3268,6 @@ lean_obj::export! {
         l_Lean_Meta_Simp_recordTriedSimpTheorem___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.recordTriedSimpTheorem (boxed)
         l_Lean_Meta_Simp_recordTriedSimpTheorem___redArg(O, O, O) -> O; // Lean.Meta.Simp.recordTriedSimpTheorem._redArg def (Object, @& TObject, @& Object, Void) : Object
         l_Lean_Meta_Simp_recordTriedSimpTheorem___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.recordTriedSimpTheorem._redArg (boxed)
-        l_Lean_Meta_Simp_simp___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.simp (boxed)
         l_Lean_Meta_Simp_withDischarger(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger def (Erased, Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_withDischarger___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger (boxed)
         l_Lean_Meta_Simp_withDischarger___redArg(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withDischarger._redArg def (Object, UInt8, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -3328,6 +3314,10 @@ lean_obj::export! {
         l_Lean_Meta_Simp_withUserConfig___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withUserConfig._redArg (boxed)
         l_Lean_Meta_applySimpResultToTarget(O, O, O, O, O, O, O) -> O; // Lean.Meta.applySimpResultToTarget def (TObject, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_applySimpResultToTarget___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.applySimpResultToTarget (boxed)
+    ];
+    extern_boxed [
+        l_Lean_Meta_Simp_dsimp___boxed = lean_dsimp(O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Simp.dsimp (boxed, over its extern symbol)
+        l_Lean_Meta_Simp_simp___boxed = lean_simp(O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Simp.simp (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_Simp_instAndThenDSimproc, l_Lean_Meta_Simp_instAndThenSimproc, l_Lean_Meta_Simp_instInhabitedMethods, l_Lean_Meta_Simp_instInhabitedMethods_default, l_Lean_Meta_Simp_instInhabitedSimprocOLeanEntry, l_Lean_Meta_Simp_instInhabitedSimprocOLeanEntry_default];
     globals [l_Lean_Meta_Simp_backward_dsimp_instances, l_Lean_Meta_Simp_instInhabitedContext, l_Lean_Meta_Simp_instInhabitedContext_default, l_Lean_Meta_Simp_instInhabitedDiagnostics, l_Lean_Meta_Simp_instInhabitedDiagnostics_default, l_Lean_Meta_Simp_instInhabitedResult, l_Lean_Meta_Simp_instInhabitedResult_default, l_Lean_Meta_Simp_instInhabitedSimprocs, l_Lean_Meta_Simp_instInhabitedSimprocs_default, l_Lean_Meta_Simp_instInhabitedStats, l_Lean_Meta_Simp_instInhabitedStats_default, l_Lean_Meta_Simp_instInhabitedStep, l_Lean_Meta_Simp_instInhabitedStep_default, l_Lean_Meta_Simp_instInhabitedUsedSimps, l_Lean_Meta_Simp_instInhabitedUsedSimps_default, l___private_Lean_Meta_Tactic_Simp_Types_0__Lean_Meta_Simp_MethodsRefPointed];
@@ -3445,22 +3435,27 @@ lean_obj::export! {
     port "Lean.Meta.Simp.getContext" = crate::types::exports::get_context {
         fn l_Lean_Meta_Simp_getContext(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_getContext___boxed;
+        red_arg l_Lean_Meta_Simp_getContext___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getContext___redArg___boxed;
     }
     port "Lean.Meta.Simp.getConfig" = crate::types::exports::get_config {
         fn l_Lean_Meta_Simp_getConfig(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::init::meta_types::SimpConfig via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_getConfig___boxed;
+        red_arg l_Lean_Meta_Simp_getConfig___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getConfig___redArg___boxed;
     }
     port "Lean.Meta.Simp.getSimpTheorems" = crate::types::exports::get_simp_theorems {
         fn l_Lean_Meta_Simp_getSimpTheorems(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_getSimpTheorems___boxed;
+        red_arg l_Lean_Meta_Simp_getSimpTheorems___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getSimpTheorems___redArg___boxed;
     }
     port "Lean.Meta.Simp.getSimpCongrTheorems" = crate::types::exports::get_simp_congr_theorems {
         fn l_Lean_Meta_Simp_getSimpCongrTheorems(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_getSimpCongrTheorems___boxed;
+        red_arg l_Lean_Meta_Simp_getSimpCongrTheorems___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getSimpCongrTheorems___redArg___boxed;
     }
     port "Lean.Meta.Simp.inDSimp" = crate::types::exports::in_dsimp {
         fn l_Lean_Meta_Simp_inDSimp(x0: slot, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_inDSimp___boxed;
+        red_arg l_Lean_Meta_Simp_inDSimp___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_inDSimp___redArg___boxed;
     }
     port "Lean.Meta.Simp.Context.setSimpTheorems" = crate::types::exports::context_set_simp_theorems {
         fn l_Lean_Meta_Simp_Context_setSimpTheorems(x0: lean_types::lean::meta::tactic::simp::types::Context, x1: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>) -> lean_types::lean::meta::tactic::simp::types::Context;

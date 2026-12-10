@@ -46,4 +46,7 @@ lean_obj::import! {
     /// `Lean.Elab.Do.expandDoFor`
     #[slot]
     pub fn expand_do_for(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Do_expandDoFor";
+    /// `Lean.Elab.Do.expandDoFor` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_for_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Do_expandDoFor"(a0, m..2 value);
 }

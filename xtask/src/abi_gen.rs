@@ -837,6 +837,28 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 );
             }
             let _ = writeln!(out, "    ];");
+            if !parts.extern_boxed.is_empty() {
+                // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols.
+                let _ = writeln!(out, "    extern_boxed [");
+                for (b, c, ps, r, comment) in &parts.extern_boxed {
+                    let ps: Vec<String> = ps
+                        .iter()
+                        .map(|(t, borrowed)| {
+                            if *borrowed {
+                                format!("{t} borrowed")
+                            } else {
+                                t.to_string()
+                            }
+                        })
+                        .collect();
+                    let _ = writeln!(
+                        out,
+                        "        {b} = {c}({}) -> {r}; // {comment}",
+                        ps.join(", ")
+                    );
+                }
+                let _ = writeln!(out, "    ];");
+            }
             let _ = writeln!(out, "    aliases [{}];", parts.aliases.join(", "));
             let _ = writeln!(out, "    globals [{}];", parts.globals.join(", "));
             let _ = writeln!(
@@ -863,9 +885,47 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 let c = |n: &slean_ir::name::Name| {
                     env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
                 };
-                let computed = schedule.iter().any(|s| {
-                    matches!(s, Step::Constant { name, .. } if ported.contains(c(name).as_str()))
-                });
+                // spec 016 FR22: the steps only when one of the module's own init entries reads a
+                // ported computed constant (its function's IR, through the module's functions).
+                // Other modules reach the Rust globals through the swapped symbols, so a module
+                // whose registrations read none runs its compiled initializer, with the Rust values
+                // stored after it and no constant interpreted.
+                let ported_consts: std::collections::HashSet<slean_ir::name::Name> = schedule
+                    .iter()
+                    .filter_map(|s| match s {
+                        Step::Constant { name, .. } if ported.contains(c(name).as_str()) => {
+                            Some(name.clone())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let by_name: std::collections::HashMap<
+                    &slean_ir::name::Name,
+                    &slean_ir::types::Decl,
+                > = ir.decls.iter().map(|d| (d.name(), d)).collect();
+                let reads_ported = |root: &slean_ir::name::Name| {
+                    let mut seen = std::collections::HashSet::new();
+                    let mut stack = vec![root.clone()];
+                    while let Some(n) = stack.pop() {
+                        if ported_consts.contains(&n) {
+                            return true;
+                        }
+                        if !seen.insert(n.clone()) {
+                            continue;
+                        }
+                        if let Some(slean_ir::types::Decl::Fdecl { body, .. }) = by_name.get(&n) {
+                            let mut out = Vec::new();
+                            body.callees(&mut out);
+                            stack.extend(out);
+                        }
+                    }
+                    false
+                };
+                let computed = !ported_consts.is_empty()
+                    && schedule.iter().any(|s| match s {
+                        Step::Init(e) => reads_ported(e.init_fn.as_ref().unwrap_or(&e.decl)),
+                        Step::Constant { .. } => false,
+                    });
                 if computed {
                     let render = |meta: bool| -> Result<String, String> {
                         let mut steps = Vec::new();

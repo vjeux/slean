@@ -1511,7 +1511,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Server_FileWorker_RpcSession_keepAliveTimeMs "Lean.Server.FileWorker.RpcSession.keepAliveTimeMs"] meta [];
     port "_private.Lean.Server.FileWorker.Utils.0.Lean.Server.FileWorker.mkCmdSnaps" = crate::server::file_worker::utils::mk_cmd_snaps {
         fn l___private_Lean_Server_FileWorker_Utils_0__Lean_Server_FileWorker_mkCmdSnaps(x0: lean_types::lean::language::lean::types::HeaderParsedSnapshot) -> lean_types::lean::server::async_list::AsyncList<lean_types::init::system::io_error::Error, lean_types::lean::server::snapshots::Snapshot>;
     }
@@ -2025,7 +2024,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Server_RequestCancellation_requestCancelled "Lean.Server.RequestCancellation.requestCancelled"] meta [];
     port "Lean.Server.RequestCancellationToken.new" = crate::server::request_cancellation::request_cancellation_token_new {
         fn l_Lean_Server_RequestCancellationToken_new(x0: void) -> lean_types::lean::server::request_cancellation::RequestCancellationToken;
         boxed l_Lean_Server_RequestCancellationToken_new___boxed;
@@ -2557,7 +2555,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [] meta [constant l_Lean_Server_ServerTask_waitAny___auto__1 "Lean.Server.ServerTask.waitAny._auto_1"];
     port "Lean.Server.ServerTask.pure" = crate::server::server_task::pure {
         fn l_Lean_Server_ServerTask_pure(x0: _ O, x1: lean_obj::Obj) -> lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>;
     }
@@ -3307,7 +3304,6 @@ lean_obj::export! {
     aliases [l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData, l_Lean_Server_Watchdog_instInhabitedRequestData, l_Lean_Server_Watchdog_instInhabitedRequestData_default, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap, l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default, l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData];
     globals [l_Lean_Server_Watchdog_instInhabitedLogMsg, l_Lean_Server_Watchdog_instInhabitedLogMsg_default];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Server_Watchdog_instInhabitedLogMsg_default "Lean.Server.Watchdog.instInhabitedLogMsg.default", constant l_Lean_Server_Watchdog_instInhabitedLogMsg "Lean.Server.Watchdog.instInhabitedLogMsg", constant l_Lean_Server_Watchdog_mkLeanServerCapabilities "Lean.Server.Watchdog.mkLeanServerCapabilities"] meta [];
     port "Lean.Server.Watchdog.parseParams" = crate::server::watchdog::parse_params {
         fn l_Lean_Server_Watchdog_parseParams(x0: _ O, x1: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>, x2: lean_types::lean::data::json::basic::Json, x3: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_Watchdog_parseParams___boxed;
@@ -4767,9 +4763,11 @@ lean_obj::export! {
     port "Lean.Server.RequestM.run" = crate::server::requests::request_m_run {
         fn l_Lean_Server_RequestM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::Obj;
         boxed l_Lean_Server_RequestM_run___boxed;
+        red_arg l_Lean_Server_RequestM_run___redArg(x1, x2, void) boxed l_Lean_Server_RequestM_run___redArg___boxed;
     }
     port "Lean.Server.RequestTask.pure" = crate::server::requests::request_task_pure {
         fn l_Lean_Server_RequestTask_pure(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_RequestTask_pure___redArg(x1);
     }
     port "Lean.Server.RequestM.runInIO" = crate::server::requests::request_m_run_in_io {
         fn l_Lean_Server_RequestM_runInIO(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_obj::Obj;

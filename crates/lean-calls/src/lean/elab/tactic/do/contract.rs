@@ -4,6 +4,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.extractSpecSection`
     #[slot]
     pub fn extract_spec_section(v0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Syntax>> = "l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_extractSpecSection";
+    /// `_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.extractSpecSection` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn extract_spec_section_m(m: &mut lean_types::monad::MacroM<'_>, v0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Prod<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_extractSpecSection"(v0, m..2 value);
     /// `_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.whereDeclsPath?`
     #[slot]
     pub fn where_decls_path_q(v0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::List<lean_obj::Nat>> = "l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_whereDeclsPath_x3f";
@@ -55,6 +58,9 @@ lean_obj::import! {
     /// `Lean.Elab.Tactic.Do.expandDefContract`
     #[slot]
     pub fn expand_def_contract(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Tactic_Do_expandDefContract";
+    /// `Lean.Elab.Tactic.Do.expandDefContract` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_def_contract_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Tactic_Do_expandDefContract"(a0, m..2 value);
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {

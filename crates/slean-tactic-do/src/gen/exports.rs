@@ -1392,6 +1392,7 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.eraseQuoteMacroScopesFromTSyntax" = crate::do_::vc_gen::suggest_invariant::exports::erase_quote_macro_scopes_from_tsyntax {
         fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_eraseQuoteMacroScopesFromTSyntax(x0: &lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::TSyntax) -> lean_types::init::prelude::TSyntax;
         boxed l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_eraseQuoteMacroScopesFromTSyntax___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_eraseQuoteMacroScopesFromTSyntax___redArg(x1);
     }
     port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.tryHoistPure" = crate::do_::vc_gen::suggest_invariant::exports::try_hoist_pure {
         fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_tryHoistPure(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
@@ -1656,7 +1657,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_Tactic_VCGen_instInhabitedFrameProcs "Lean.Elab.Tactic.VCGen.instInhabitedFrameProcs", constant l_Lean_Elab_Tactic_VCGen_meetFrameProc "Lean.Elab.Tactic.VCGen.meetFrameProc"] meta [];
     port "_private.Lean.Elab.Tactic.VCGen.FrameProc.0.Lean.Elab.Tactic.VCGen.meetOp" = crate::vc_gen::frame_proc::exports::meet_op {
         fn l___private_Lean_Elab_Tactic_VCGen_FrameProc_0__Lean_Elab_Tactic_VCGen_meetOp(x0: &lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_VCGen_FrameProc_0__Lean_Elab_Tactic_VCGen_meetOp___boxed;
@@ -1798,7 +1798,6 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Elab_Tactic_VCGen_latticeOps "Lean.Elab.Tactic.VCGen.latticeOps"] meta [];
     port "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsRewritableOperand" = crate::vc_gen::lattice_op::exports::projects_rewritable_operand {
         fn l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsRewritableOperand(x0: lean_types::lean::expr::Expr) -> bool;
         boxed l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsRewritableOperand___boxed;

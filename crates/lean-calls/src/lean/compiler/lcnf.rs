@@ -48,3 +48,4 @@ pub mod to_impure_type;
 pub mod to_lcnf;
 pub mod types;
 pub mod util;
+pub mod with_ptr_eq;

@@ -40,7 +40,9 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_InferType] meta [];
     forward [
-        l_Lean_mkCasesOnImp___boxed(O, O) -> O; // Lean.mkCasesOnImp (boxed)
+    ];
+    extern_boxed [
+        l_Lean_mkCasesOnImp___boxed = lean_mk_cases_on(O, O borrowed) -> O; // Lean.mkCasesOnImp (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -603,8 +605,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_SplitIf, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, runtime_initialize_Lean_Meta_Match_SimpH, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_Match_NamedPatterns, runtime_initialize_Lean_Meta_SplitSparseCasesOn] meta [];
     forward [
-        l_Lean_Meta_Match_genMatchCongrEqnsImpl___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.genMatchCongrEqnsImpl (boxed)
-        l_Lean_Meta_Match_getEquationsForImpl___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.getEquationsForImpl (boxed)
     ];
     aliases [];
     globals [];
@@ -627,11 +627,11 @@ lean_obj::export! {
     }
     port "Lean.Meta.Match.getEquationsForImpl" = crate::match_::match_eqs::exports::get_equations_for_impl {
         fn lean_get_match_equations_for(x0: lean_types::init::prelude::Name, x1: slot owned, x2: slot owned cell, x3: slot owned, x4: slot owned cell, x5: void) -> eio lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns via lean_types::monad::MetaM<'_>;
-        boxed lean_get_match_equations_for___boxed;
+        boxed l_Lean_Meta_Match_getEquationsForImpl___boxed;
     }
     port "Lean.Meta.Match.genMatchCongrEqnsImpl" = crate::match_::match_eqs::exports::gen_match_congr_eqns_impl {
         fn lean_get_congr_match_equations_for(x0: lean_types::init::prelude::Name, x1: slot owned, x2: slot owned cell, x3: slot owned, x4: slot owned cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
-        boxed lean_get_congr_match_equations_for___boxed;
+        boxed l_Lean_Meta_Match_genMatchCongrEqnsImpl___boxed;
     }
 }
 
@@ -645,11 +645,13 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Match_Basic, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Meta_Eqns] meta [];
     forward [
-        l_Lean_Meta_Match_genMatchCongrEqns___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.genMatchCongrEqns (boxed)
-        l_Lean_Meta_Match_getEquationsFor___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Match.getEquationsFor (boxed)
         l_Lean_Meta_Match_instReprMatchEqns_repr(O, O) -> O; // Lean.Meta.Match.instReprMatchEqns.repr def (Object, @& TObject) : TObject
         l_Lean_Meta_Match_instReprMatchEqns_repr___boxed(O, O) -> O; // Lean.Meta.Match.instReprMatchEqns.repr (boxed)
         l_Lean_Meta_Match_instReprMatchEqns_repr___redArg(O) -> O; // Lean.Meta.Match.instReprMatchEqns.repr._redArg def (Object) : TObject
+    ];
+    extern_boxed [
+        l_Lean_Meta_Match_genMatchCongrEqns___boxed = lean_get_congr_match_equations_for(O, O, O, O, O, void) -> O; // Lean.Meta.Match.genMatchCongrEqns (boxed, over its extern symbol)
+        l_Lean_Meta_Match_getEquationsFor___boxed = lean_get_match_equations_for(O, O, O, O, O, void) -> O; // Lean.Meta.Match.getEquationsFor (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_Match_instReprMatchEqns];
     globals [l_Lean_Meta_Match_instInhabitedMatchEqns, l_Lean_Meta_Match_instInhabitedMatchEqnsExtState, l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default, l_Lean_Meta_Match_instInhabitedMatchEqns_default, l_Lean_Meta_Match_matchEqnsExt];

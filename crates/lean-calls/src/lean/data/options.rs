@@ -28,6 +28,9 @@ lean_obj::import! {
     /// `_private.Lean.Data.Options.0.Lean.Option.declWithDeprecation`
     #[slot]
     pub fn decl_with_deprecation(attr0: lean_types::init::prelude::Syntax, r_type1: lean_types::init::prelude::TSyntax, decl2: lean_types::init::prelude::TSyntax, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax> = "l___private_Lean_Data_Options_0__Lean_Option_declWithDeprecation";
+    /// `_private.Lean.Data.Options.0.Lean.Option.declWithDeprecation` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn decl_with_deprecation_m(m: &mut lean_types::monad::MacroM<'_>, attr0: lean_types::init::prelude::Syntax, r_type1: lean_types::init::prelude::TSyntax, decl2: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::init::prelude::TSyntax, lean_types::init::prelude::Exception> = "l___private_Lean_Data_Options_0__Lean_Option_declWithDeprecation"(attr0, r_type1, decl2, m..2 value);
     /// `Lean.Option.set`
     #[slot]
     pub fn option_set<T0: lean_obj::Value>(inst1: lean_types::lean::data::kv_map::Value<T0>, opts2: lean_types::lean::data::options::Options, opt3: lean_types::lean::data::options::Option<T0>, val4: T0) -> lean_types::lean::data::options::Options = "l_Lean_Option_set"(_, inst1, opts2, opt3, val4);

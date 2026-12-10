@@ -96,6 +96,9 @@ lean_obj::import! {
     pub fn byte_array_mk(data0: lean_obj::LArray<lean_types::Boxed<u8>>) -> lean_types::ByteArray = "lean_byte_array_mk";
     /// `Lean.Macro.resolveNamespace`
     pub fn resolve_namespace(n0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::init::prelude::Name>> = "l_Lean_Macro_resolveNamespace";
+    /// `Lean.Macro.resolveNamespace` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn resolve_namespace_m(m: &mut lean_types::monad::MacroM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::List<lean_types::init::prelude::Name>, lean_types::init::prelude::Exception> = "l_Lean_Macro_resolveNamespace"(n0, m..2 value);
     /// `Except.ok.elim`
     pub fn ok_elim<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(t3: lean_types::init::prelude::Except<T0, T1>, ok5: lean_obj::Obj) -> T2 = "l_Except_ok_elim"(_, _, _, t3, _, ok5);
     /// `EStateM.dummyRestore`
@@ -150,6 +153,9 @@ lean_obj::import! {
     pub fn get_the<T1: lean_obj::Value>(inst2: &lean_types::init::prelude::MonadStateOf<T1>) -> T1 = "l_getThe"(_, _, inst2);
     /// `Lean.Macro.trace`
     pub fn trace(cls_name0: lean_types::init::prelude::Name, msg1: lean_obj::LString, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_obj::Obj> = "l_Lean_Macro_trace";
+    /// `Lean.Macro.trace` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn trace_m(m: &mut lean_types::monad::MacroM<'_>, cls_name0: lean_types::init::prelude::Name, msg1: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::prelude::Exception> = "l_Lean_Macro_trace"(cls_name0, msg1, m..2 value);
     /// `instMonadExceptOfMonadExceptOf`
     pub fn inst_monad_except_of_monad_except_of<T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadExceptOf<T1>) -> lean_types::init::prelude::MonadExcept<T1> = "l_instMonadExceptOfMonadExceptOf"(_, _, inst2);
     /// `Lean.ParserDescr.unicodeSymbol.elim`
@@ -186,6 +192,9 @@ lean_obj::import! {
     pub fn replace_ref(r_ref0: &lean_types::init::prelude::Syntax, old_ref1: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_replaceRef";
     /// `Lean.Macro.withIncRecDepth`
     pub fn with_inc_rec_depth<T0: lean_obj::Value>(r_ref1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, T0> = "l_Lean_Macro_withIncRecDepth"(_, r_ref1, x2, a3, a4);
+    /// `Lean.Macro.withIncRecDepth` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn with_inc_rec_depth_m<T0: lean_obj::Value>(m: &mut lean_types::monad::MacroM<'_>, r_ref1: lean_types::init::prelude::Syntax, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::init::prelude::Exception> = "l_Lean_Macro_withIncRecDepth"(_, r_ref1, x2, m..2 value);
     /// `modify`
     pub fn modify<T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadState<T1>, f3: lean_obj::Obj) -> T1 = "l_modify"(_, _, inst2, f3);
     /// `monadFunctorRefl`
@@ -228,6 +237,9 @@ lean_obj::import! {
     pub fn e_state_m_bind<T0: lean_obj::Value, T1: lean_obj::Value, T3: lean_obj::Value>(x4: lean_obj::Obj, f5: lean_obj::Obj, a6: T1) -> lean_types::init::prelude::Result<T0, T1, T3> = "l_EStateM_bind"(_, _, _, _, x4, f5, a6);
     /// `Lean.Macro.getCurrNamespace`
     pub fn get_curr_namespace(a0: &lean_types::init::prelude::Context, a1: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = "l_Lean_Macro_getCurrNamespace";
+    /// `Lean.Macro.getCurrNamespace` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn get_curr_namespace_m(m: &mut lean_types::monad::MacroM<'_>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::init::prelude::Exception> = "l_Lean_Macro_getCurrNamespace"(m..2 value);
     /// `instMonadLiftT`
     pub fn inst_monad_lift_t<T0: lean_obj::Value>() -> lean_types::init::prelude::MonadLiftT<T0, T0> = "l_instMonadLiftT"(_);
     /// `String.toByteArray`
@@ -260,6 +272,9 @@ lean_obj::import! {
     pub fn sep_by1_elim<T0: lean_obj::Value>(t1: lean_types::init::prelude::ParserDescr, sep_by13: lean_obj::Obj) -> T0 = "l_Lean_ParserDescr_sepBy1_elim"(_, t1, _, sep_by13);
     /// `Lean.Macro.addMacroScope`
     pub fn r_macro_add_macro_scope(n0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = "l_Lean_Macro_addMacroScope";
+    /// `Lean.Macro.addMacroScope` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn r_macro_add_macro_scope_m(m: &mut lean_types::monad::MacroM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::init::prelude::Exception> = "l_Lean_Macro_addMacroScope"(n0, m..2 value);
     /// `ReaderT.mk`
     pub fn reader_t_mk<T0: lean_obj::Value, T1: lean_obj::Value>(x3: lean_obj::Obj, a4: &T0) -> T1 = "l_ReaderT_mk"(_, _, _, x3, a4);
     /// `Lean.Syntax.getNumArgs`
@@ -282,6 +297,9 @@ lean_obj::import! {
     pub fn infer_instance<T0: lean_obj::Value>(i1: &T0) -> T0 = "l_inferInstance"(_, i1);
     /// `Lean.Macro.throwError`
     pub fn throw_error<T0: lean_obj::Value>(msg1: lean_obj::LString, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, T0> = "l_Lean_Macro_throwError"(_, msg1, a2, a3);
+    /// `Lean.Macro.throwError` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn throw_error_m<T0: lean_obj::Value>(m: &mut lean_types::monad::MacroM<'_>, msg1: lean_obj::LString) -> core::result::Result<T0, lean_types::init::prelude::Exception> = "l_Lean_Macro_throwError"(_, msg1, m..2 value);
     /// `namedPattern`
     pub fn named_pattern<T0: lean_obj::Value>(x1: &T0, a2: &T0) -> T0 = "l_namedPattern"(_, x1, a2, _);
     /// `_private.Init.Prelude.0.Lean.assembleParts`
@@ -294,6 +312,9 @@ lean_obj::import! {
     pub fn inst_inhabited_except<T0: lean_obj::Value, T1: lean_obj::Value>(inst2: lean_types::init::prelude::Inhabited<T0>) -> lean_types::init::prelude::Inhabited<lean_types::init::prelude::Except<T0, T1>> = "l_instInhabitedExcept"(_, _, inst2);
     /// `Lean.Macro.resolveGlobalName`
     pub fn resolve_global_name(n0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>>> = "l_Lean_Macro_resolveGlobalName";
+    /// `Lean.Macro.resolveGlobalName` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn resolve_global_name_m(m: &mut lean_types::monad::MacroM<'_>, n0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>>, lean_types::init::prelude::Exception> = "l_Lean_Macro_resolveGlobalName"(n0, m..2 value);
     /// `List.toByteArray.loop`
     pub fn to_byte_array_r_loop(x0: &lean_types::List<lean_types::Boxed<u8>>, x1: lean_types::ByteArray) -> lean_types::ByteArray = "l_List_toByteArray_loop";
     /// `instPowOfHomogeneousPow`
@@ -364,6 +385,9 @@ lean_obj::import! {
     pub fn adapt<T1: lean_obj::Value, T2: lean_obj::Value>(f4: lean_obj::Obj, a5: lean_obj::Obj, a6: &T2) -> T1 = "l_ReaderT_adapt"(_, _, _, _, f4, a5, a6);
     /// `Lean.Macro.getMethodsImp`
     pub fn get_methods_imp(a0: &lean_types::init::prelude::Context, a1: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Methods> = "l_Lean_Macro_getMethodsImp";
+    /// `Lean.Macro.getMethodsImp` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn get_methods_imp_m(m: &mut lean_types::monad::MacroM<'_>) -> core::result::Result<lean_types::init::prelude::Methods, lean_types::init::prelude::Exception> = "l_Lean_Macro_getMethodsImp"(m..2 value);
     /// `instBEqOfDecidableEq`
     pub fn inst_b_eq_of_decidable_eq<T0: lean_obj::Value>(inst1: lean_obj::Obj) -> lean_types::init::prelude::BEq<T0> = "l_instBEqOfDecidableEq"(_, inst1);
     /// `EStateM.set`
@@ -412,6 +436,9 @@ lean_obj::import! {
     pub fn get_modify<T1: lean_obj::Value>(inst2: lean_types::init::prelude::MonadState<T1>, f3: lean_obj::Obj) -> T1 = "l_getModify"(_, _, inst2, f3);
     /// `Lean.Macro.hasDecl`
     pub fn has_decl(decl_name0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Boxed<bool>> = "l_Lean_Macro_hasDecl";
+    /// `Lean.Macro.hasDecl` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn has_decl_m(m: &mut lean_types::monad::MacroM<'_>, decl_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Boxed<bool>, lean_types::init::prelude::Exception> = "l_Lean_Macro_hasDecl"(decl_name0, m..2 value);
     /// `instTransEq`
     pub fn inst_trans_eq<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>() -> lean_types::init::prelude::Trans<T0, T0, T1, lean_obj::Obj, T2> = "l_instTransEq"(_, _, _);
     /// `readThe`
@@ -494,6 +521,9 @@ lean_obj::import! {
     pub fn inst_monad_state_of() -> lean_types::init::prelude::MonadStateOf<lean_obj::Obj> = "l_EStateM_instMonadStateOf"(_, _);
     /// `Lean.Macro.throwErrorAt`
     pub fn throw_error_at<T0: lean_obj::Value>(r_ref1: &lean_types::init::prelude::Syntax, msg2: lean_obj::LString, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, T0> = "l_Lean_Macro_throwErrorAt"(_, r_ref1, msg2, a3, a4);
+    /// `Lean.Macro.throwErrorAt` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn throw_error_at_m<T0: lean_obj::Value>(m: &mut lean_types::monad::MacroM<'_>, r_ref1: &lean_types::init::prelude::Syntax, msg2: lean_obj::LString) -> core::result::Result<T0, lean_types::init::prelude::Exception> = "l_Lean_Macro_throwErrorAt"(_, r_ref1, msg2, m..2 value);
     /// `instDecidableEqList`
     pub fn inst_decidable_eq_list<T0: lean_obj::Value>(inst1: lean_obj::Obj, a2: lean_types::List<T0>, b3: lean_types::List<T0>) -> bool = "l_instDecidableEqList"(_, inst1, a2, b3);
     /// `Array.mkArray5`
@@ -516,6 +546,9 @@ lean_obj::import! {
     pub fn reader_t_run<T0: lean_obj::Value, T1: lean_obj::Value>(x3: lean_obj::Obj, r4: T0) -> T1 = "l_ReaderT_run"(_, _, _, x3, r4);
     /// `Lean.Macro.throwUnsupported`
     pub fn throw_unsupported<T0: lean_obj::Value>(a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, T0> = "l_Lean_Macro_throwUnsupported"(_, a1, a2);
+    /// `Lean.Macro.throwUnsupported` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn throw_unsupported_m<T0: lean_obj::Value>(m: &mut lean_types::monad::MacroM<'_>) -> core::result::Result<T0, lean_types::init::prelude::Exception> = "l_Lean_Macro_throwUnsupported"(_, m..2 value);
     /// `Array.mkArray6`
     pub fn mk_array6<T0: lean_obj::Value>(a11: T0, a22: T0, a33: T0, a44: T0, a55: T0, a66: T0) -> lean_obj::LArray<T0> = "l_Array_mkArray6"(_, a11, a22, a33, a44, a55, a66);
     /// `Except.error.elim`
@@ -660,6 +693,9 @@ lean_obj::import! {
     pub fn zero_elim<T0: lean_obj::Value>(t1: &lean_obj::Nat, zero3: T0) -> T0 = "l_Nat_zero_elim"(_, t1, _, zero3);
     /// `Lean.Macro.expandMacro?`
     pub fn expand_macro_q(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_types::init::prelude::Syntax>> = "l_Lean_Macro_expandMacro_x3f";
+    /// `Lean.Macro.expandMacro?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_macro_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Syntax>, lean_types::init::prelude::Exception> = "l_Lean_Macro_expandMacro_x3f"(stx0, m..2 value);
     /// `Lean.Syntax.node8`
     pub fn node8(info0: lean_types::init::prelude::SourceInfo, kind1: lean_types::init::prelude::Name, a12: lean_types::init::prelude::Syntax, a23: lean_types::init::prelude::Syntax, a34: lean_types::init::prelude::Syntax, a45: lean_types::init::prelude::Syntax, a56: lean_types::init::prelude::Syntax, a67: lean_types::init::prelude::Syntax, a78: lean_types::init::prelude::Syntax, a89: lean_types::init::prelude::Syntax) -> lean_types::init::prelude::Syntax = "l_Lean_Syntax_node8";
     /// `instInhabitedForall`
@@ -714,6 +750,9 @@ lean_obj::import! {
     pub fn with_ref<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::init::prelude::MonadRef<T0>, r_ref4: lean_types::init::prelude::Syntax, x5: T0) -> T0 = "l_Lean_withRef"(_, inst1, inst2, _, r_ref4, x5);
     /// `Lean.Macro.withFreshMacroScope`
     pub fn with_fresh_macro_scope<T0: lean_obj::Value>(x1: lean_obj::Obj, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, T0> = "l_Lean_Macro_withFreshMacroScope"(_, x1, a2, a3);
+    /// `Lean.Macro.withFreshMacroScope` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn with_fresh_macro_scope_m<T0: lean_obj::Value>(m: &mut lean_types::monad::MacroM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::init::prelude::Exception> = "l_Lean_Macro_withFreshMacroScope"(_, x1, m..2 value);
     /// `_private.Init.Prelude.0.Lean.Syntax.getHeadInfo?.loop`
     pub fn get_head_info_q_r_loop(args0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, i1: lean_obj::Nat) -> lean_types::Option<lean_types::init::prelude::SourceInfo> = "l___private_Init_Prelude_0__Lean_Syntax_getHeadInfo_x3f_loop";
     /// `instHXorOfXorOp`

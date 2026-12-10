@@ -253,6 +253,7 @@ lean_obj::export! {
     port "Lean.Doc.instMonadLiftTermElabMDocM._private_1" = crate::elab::doc_string::inst_monad_lift_term_elab_m_doc_m_private_1 {
         fn l_Lean_Doc_instMonadLiftTermElabMDocM___private__1(x0: _ O, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::DocM<'_>;
         boxed l_Lean_Doc_instMonadLiftTermElabMDocM___private__1___boxed;
+        red_arg l_Lean_Doc_instMonadLiftTermElabMDocM___private__1___redArg(x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Doc_instMonadLiftTermElabMDocM___private__1___redArg___boxed;
     }
     port "Lean.Doc.addDeferredCheck" = crate::elab::doc_string::add_deferred_check {
         fn l_Lean_Doc_addDeferredCheck(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: &lean_types::init::prelude::Syntax, x3: slot scalar u8, x4: slot cell, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Nat via lean_types::monad::DocM<'_>;
@@ -475,10 +476,12 @@ lean_obj::export! {
     port "Lean.Doc.instFromDocArgOption._private_1" = crate::elab::doc_string::from_doc_arg_option {
         fn l_Lean_Doc_instFromDocArgOption___private__1(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: lean_types::lean::elab::doc_string::DocArg, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Doc_instFromDocArgOption___private__1___boxed;
+        red_arg l_Lean_Doc_instFromDocArgOption___private__1___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Doc_instFromDocArgOption___private__1___redArg___boxed;
     }
     port "Lean.Doc.instFromDocArgWithSyntax._private_1" = crate::elab::doc_string::from_doc_arg_with_syntax {
         fn l_Lean_Doc_instFromDocArgWithSyntax___private__1(x0: _ O, x1: lean_types::lean::elab::doc_string::FromDocArg<lean_obj::Obj>, x2: lean_types::lean::elab::doc_string::DocArg, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::elab::doc_string::WithSyntax<lean_obj::Obj> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___boxed;
+        red_arg l_Lean_Doc_instFromDocArgWithSyntax___private__1___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Doc_instFromDocArgWithSyntax___private__1___redArg___boxed;
     }
 }
 

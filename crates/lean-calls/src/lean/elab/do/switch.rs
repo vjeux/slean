@@ -18,6 +18,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.toDoElem`
     #[slot]
     pub fn to_do_elem(new_kind0: lean_types::init::prelude::Name, a1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_toDoElem";
+    /// `_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.toDoElem` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn to_do_elem_m(m: &mut lean_types::monad::MacroM<'_>, new_kind0: lean_types::init::prelude::Name, a1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_toDoElem"(new_kind0, a1, m..2 value);
     /// `_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.elabDo._regBuiltin.Lean.Elab.Term.elabDo_1`
     #[slot]
     pub fn elab_do_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_elabDo___regBuiltin_Lean_Elab_Term_elabDo__1";
@@ -36,6 +39,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandTermTry`
     #[slot]
     pub fn expand_term_try(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandTermTry";
+    /// `Lean.Elab.Term.expandTermTry` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_term_try_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandTermTry"(a0, m..2 value);
     /// `_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.expandTermTry._regBuiltin.Lean.Elab.Term.expandTermTry.declRange_3`
     #[slot]
     pub fn expand_term_try_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_expandTermTry___regBuiltin_Lean_Elab_Term_expandTermTry_declRange__3";
@@ -54,12 +60,21 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandTermUnless`
     #[slot]
     pub fn expand_term_unless(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandTermUnless";
+    /// `Lean.Elab.Term.expandTermUnless` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_term_unless_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandTermUnless"(a0, m..2 value);
     /// `Lean.Elab.Term.expandTermReturn`
     #[slot]
     pub fn expand_term_return(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandTermReturn";
+    /// `Lean.Elab.Term.expandTermReturn` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_term_return_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandTermReturn"(a0, m..2 value);
     /// `Lean.Elab.Term.expandTermFor`
     #[slot]
     pub fn expand_term_for(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandTermFor";
+    /// `Lean.Elab.Term.expandTermFor` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_term_for_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandTermFor"(a0, m..2 value);
     /// `_private.Lean.Elab.Do.Switch.0.Lean.Elab.Term.expandTermUnless._regBuiltin.Lean.Elab.Term.expandTermUnless.declRange_3`
     #[slot]
     pub fn expand_term_unless_decl_range_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Do_Switch_0__Lean_Elab_Term_expandTermUnless___regBuiltin_Lean_Elab_Term_expandTermUnless_declRange__3";

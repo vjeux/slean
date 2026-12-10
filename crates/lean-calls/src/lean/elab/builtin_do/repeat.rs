@@ -4,6 +4,9 @@ lean_obj::import! {
     /// `Lean.Elab.Do.expandDoRepeatUntil`
     #[slot]
     pub fn expand_do_repeat_until(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Do_expandDoRepeatUntil";
+    /// `Lean.Elab.Do.expandDoRepeatUntil` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_repeat_until_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Do_expandDoRepeatUntil"(a0, m..2 value);
     /// `_private.Lean.Elab.BuiltinDo.Repeat.0.Lean.Elab.Do.expandDoWhile._regBuiltin.Lean.Elab.Do.expandDoWhile_1`
     #[slot]
     pub fn expand_do_while_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinDo_Repeat_0__Lean_Elab_Do_expandDoWhile___regBuiltin_Lean_Elab_Do_expandDoWhile__1";
@@ -19,6 +22,9 @@ lean_obj::import! {
     /// `Lean.Elab.Do.expandDoWhile`
     #[slot]
     pub fn expand_do_while(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Do_expandDoWhile";
+    /// `Lean.Elab.Do.expandDoWhile` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_do_while_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Do_expandDoWhile"(a0, m..2 value);
     /// `_private.Lean.Elab.BuiltinDo.Repeat.0.Lean.Elab.Do.expandDoRepeatUntil._regBuiltin.Lean.Elab.Do.expandDoRepeatUntil_1`
     #[slot]
     pub fn expand_do_repeat_until_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_BuiltinDo_Repeat_0__Lean_Elab_Do_expandDoRepeatUntil___regBuiltin_Lean_Elab_Do_expandDoRepeatUntil__1";

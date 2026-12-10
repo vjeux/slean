@@ -112,6 +112,150 @@ fn transformers_and_abbreviations_get_handles() {
     );
 }
 
+/// spec 016 FR32: a `_redArg` whose full form no longer calls it (the simplifier inlined the
+/// call back) keeps the full form's used parameters, in order: `Grind.getRoot._redArg` takes
+/// `getRoot`'s expression, goal cell and Meta/Core slots (parameters 0, 1, 7–10).
+#[test]
+fn red_args_read_the_used_parameters_when_the_call_was_inlined() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let ir = lean_abi_gen::calls::module_ir(&search, "Lean.Meta.Tactic.Grind.Types")
+        .expect("its IR loads");
+    let reds = lean_abi_gen::calls::skeleton::red_args(&ir.decls);
+    let red = reds
+        .iter()
+        .find(|r| r.name.to_string() == "Lean.Meta.Grind.getRoot._redArg")
+        .expect("getRoot's reduced form is read");
+    assert_eq!(
+        red.kept,
+        [
+            Some((0, false)),
+            Some((1, true)),
+            Some((7, true)),
+            Some((8, true)),
+            Some((9, true)),
+            Some((10, true)),
+            None
+        ]
+    );
+}
+
+/// spec 016 FR36: a scalar constant ported in Rust is a `global` of its C type
+/// (`Lean.Compiler.LCNF.instInhabitedPurity`, a `UInt8`).
+#[test]
+fn scalar_constants_are_global_ports_of_their_c_type() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let ir =
+        lean_abi_gen::calls::module_ir(&search, "Lean.Compiler.LCNF.Basic").expect("its IR loads");
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let items = port_items(
+        &tdb,
+        &env,
+        &mut st,
+        "Lean.Compiler.LCNF.Basic",
+        &ir.decls,
+        &[Port {
+            lean: "Lean.Compiler.LCNF.instInhabitedPurity".into(),
+            rust: "lcnf::basic::inst_inhabited_purity".into(),
+            unchecked: false,
+            value_only: false,
+            via: None,
+            pending: false,
+        }],
+    )
+    .expect("the entry generates");
+    assert!(
+        items.code.contains(
+            "global l_Lean_Compiler_LCNF_instInhabitedPurity: u8 = crate::lcnf::basic::inst_inhabited_purity;"
+        ),
+        "{}",
+        items.code
+    );
+}
+
+/// spec 016 FR34: an `@[export]` declaration's boxed entry is its `._boxed` declaration's mangled
+/// C name (`Lean.mkBoolDataValueEx`, exported as `lean_mk_bool_data_value`, boxes as
+/// `l_Lean_mkBoolDataValueEx___boxed`), the symbol compiled callers use.
+#[test]
+fn export_names_box_under_the_mangled_name() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let ir = lean_abi_gen::calls::module_ir(&search, "Lean.Data.KVMap").expect("its IR loads");
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let items = port_items(
+        &tdb,
+        &env,
+        &mut st,
+        "Lean.Data.KVMap",
+        &ir.decls,
+        &[Port {
+            lean: "Lean.mkBoolDataValueEx".into(),
+            rust: "kv::mk_bool_data_value".into(),
+            unchecked: false,
+            value_only: false,
+            via: None,
+            pending: false,
+        }],
+    )
+    .expect("the entry generates");
+    assert!(
+        items.code.contains("fn lean_mk_bool_data_value(")
+            && items
+                .code
+                .contains("boxed l_Lean_mkBoolDataValueEx___boxed;"),
+        "{}",
+        items.code
+    );
+}
+
+/// spec 016 FR33: a `MacroM` declaration keeps its raw import (the context and the state as its
+/// last arguments) and gets `<name>_m` over a `MacroM` handle, threading the handle's state
+/// through it (`Lean.Elab.mkUnusedBaseName`).
+#[test]
+fn macro_m_imports_thread_the_state() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let inline = Default::default();
+    let ir = lean_abi_gen::calls::module_ir(&search, "Lean.Elab.Util").expect("its IR loads");
+    let code =
+        lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, &mut st, &ir.decls, &inline).code;
+    assert!(
+        code.contains("pub fn mk_unused_base_name(base_name0: lean_types::init::prelude::Name, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Name> = \"l_Lean_Elab_mkUnusedBaseName\";"),
+        "{code}"
+    );
+    assert!(
+        code.contains("pub fn mk_unused_base_name_m(m: &mut lean_types::monad::MacroM<'_>, base_name0: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::init::prelude::Exception> = \"l_Lean_Elab_mkUnusedBaseName\"(base_name0, m..2 value);"),
+        "{code}"
+    );
+}
+
 /// spec 016 FR30: a declaration in `StateT σ m` with `m` a monad with a handle takes `m`'s handle
 /// and the state as its last own argument, and returns `α × σ` (`GuessLex.measureHeader`, in
 /// `StateT (Nat × String) MetaM String`).

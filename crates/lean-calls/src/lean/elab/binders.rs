@@ -75,18 +75,27 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandFunBinders.loop`
     #[slot]
     pub fn expand_fun_binders_r_loop(binders0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, body1: lean_types::init::prelude::Syntax, i2: lean_obj::Nat, new_binders3: lean_obj::LArray<lean_types::init::prelude::Syntax>, a4: &lean_types::init::prelude::Context, a5: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>>>> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_expandFunBinders_loop";
+    /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandFunBinders.loop` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_fun_binders_r_loop_m(m: &mut lean_types::monad::MacroM<'_>, binders0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, body1: lean_types::init::prelude::Syntax, i2: lean_obj::Nat, new_binders3: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>>>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_expandFunBinders_loop"(binders0, body1, i2, new_binders3, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.ensureAtomicBinderName`
     #[slot]
     pub fn ensure_atomic_binder_name(m: &mut lean_types::monad::TermM<'_>, binder_view0: &lean_types::lean::elab::binders::BinderView) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_ensureAtomicBinderName"(binder_view0, m..6);
     /// `Lean.Elab.Term.expandFun`
     #[slot]
     pub fn expand_fun(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandFun";
+    /// `Lean.Elab.Term.expandFun` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_fun_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandFun"(a0, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabForall._regBuiltin.Lean.Elab.Term.elabForall_1`
     #[slot]
     pub fn elab_forall_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_elabForall___regBuiltin_Lean_Elab_Term_elabForall__1";
     /// `Lean.Elab.Term.expandFunBinders`
     #[slot]
     pub fn expand_fun_binders(binders0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, body1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>>>> = "l_Lean_Elab_Term_expandFunBinders";
+    /// `Lean.Elab.Term.expandFunBinders` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_fun_binders_m(m: &mut lean_types::monad::MacroM<'_>, binders0: &lean_obj::LArray<lean_types::init::prelude::Syntax>, body1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Syntax>, lean_types::Prod<lean_types::init::prelude::Syntax, lean_types::Boxed<bool>>>, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandFunBinders"(binders0, body1, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandForall._regBuiltin.Lean.Elab.Term.expandForall_1`
     #[slot]
     pub fn expand_forall_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_expandForall___regBuiltin_Lean_Elab_Term_expandForall__1";
@@ -96,6 +105,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandSimpleBinderWithType`
     #[slot]
     pub fn expand_simple_binder_with_type(r_type0: lean_types::init::prelude::TSyntax, binder1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandSimpleBinderWithType";
+    /// `Lean.Elab.Term.expandSimpleBinderWithType` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_simple_binder_with_type_m(m: &mut lean_types::monad::MacroM<'_>, r_type0: lean_types::init::prelude::TSyntax, binder1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandSimpleBinderWithType"(r_type0, binder1, m..2 value);
     /// `Lean.Elab.Term.declareTacticSyntax`
     #[slot]
     pub fn declare_tactic_syntax(m: &mut lean_types::monad::TermM<'_>, tactic0: lean_types::init::prelude::Syntax, name_q1: lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_declareTacticSyntax"(tactic0, name_q1, m..6);
@@ -117,6 +129,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandLetEqnsDecl`
     #[slot]
     pub fn expand_let_eqns_decl(let_decl0: &lean_types::init::prelude::Syntax, use_explicit1: bool, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandLetEqnsDecl";
+    /// `Lean.Elab.Term.expandLetEqnsDecl` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_let_eqns_decl_m(m: &mut lean_types::monad::MacroM<'_>, let_decl0: &lean_types::init::prelude::Syntax, use_explicit1: bool) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandLetEqnsDecl"(let_decl0, use_explicit1, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabDepArrow._regBuiltin.Lean.Elab.Term.elabDepArrow.declRange_5`
     #[slot]
     pub fn decl_range_5() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_elabDepArrow___regBuiltin_Lean_Elab_Term_elabDepArrow_declRange__5";
@@ -126,6 +141,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandWhereDeclsOpt`
     #[slot]
     pub fn expand_where_decls_opt(where_decls_opt0: &lean_types::init::prelude::Syntax, body1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandWhereDeclsOpt";
+    /// `Lean.Elab.Term.expandWhereDeclsOpt` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_where_decls_opt_m(m: &mut lean_types::monad::MacroM<'_>, where_decls_opt0: &lean_types::init::prelude::Syntax, body1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandWhereDeclsOpt"(where_decls_opt0, body1, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabDepArrow._regBuiltin.Lean.Elab.Term.elabDepArrow.docString_3`
     #[slot]
     pub fn doc_string_3() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_elabDepArrow___regBuiltin_Lean_Elab_Term_elabDepArrow_docString__3";
@@ -135,6 +153,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandMatchAltsIntoMatchTactic`
     #[slot]
     pub fn expand_match_alts_into_match_tactic(r_ref0: &lean_types::init::prelude::Syntax, match_alts1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandMatchAltsIntoMatchTactic";
+    /// `Lean.Elab.Term.expandMatchAltsIntoMatchTactic` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_match_alts_into_match_tactic_m(m: &mut lean_types::monad::MacroM<'_>, r_ref0: &lean_types::init::prelude::Syntax, match_alts1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandMatchAltsIntoMatchTactic"(r_ref0, match_alts1, m..2 value);
     /// `Lean.Elab.Term.LetConfig.setFrom`
     #[slot]
     pub fn set_from(config0: lean_types::lean::elab::binders::LetConfig, key1: lean_types::init::prelude::Syntax, val2: bool) -> lean_types::lean::elab::binders::LetConfig = "l_Lean_Elab_Term_LetConfig_setFrom";
@@ -171,6 +192,9 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandMatchAltsIntoMatch`
     #[slot]
     pub fn expand_match_alts_into_match(r_ref0: &lean_types::init::prelude::Syntax, match_alts1: lean_types::init::prelude::Syntax, use_explicit2: bool, a3: &lean_types::init::prelude::Context, a4: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandMatchAltsIntoMatch";
+    /// `Lean.Elab.Term.expandMatchAltsIntoMatch` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_match_alts_into_match_m(m: &mut lean_types::monad::MacroM<'_>, r_ref0: &lean_types::init::prelude::Syntax, match_alts1: lean_types::init::prelude::Syntax, use_explicit2: bool) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandMatchAltsIntoMatch"(r_ref0, match_alts1, use_explicit2, m..2 value);
     /// `Lean.Elab.Term.expandMatchAltsWhereDecls`
     #[slot]
     pub fn expand_match_alts_where_decls(m: &mut lean_types::monad::TermM<'_>, match_alts_where_decls0: &lean_types::init::prelude::Syntax, expected_type1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_expandMatchAltsWhereDecls"(match_alts_where_decls0, expected_type1, m..6);
@@ -252,6 +276,9 @@ lean_obj::import! {
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.getFunBinderIds?`
     #[slot]
     pub fn get_fun_binder_ids_q(stx0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Syntax>>> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_getFunBinderIds_x3f";
+    /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.getFunBinderIds?` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn get_fun_binder_ids_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Syntax>>, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_getFunBinderIds_x3f"(stx0, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.elabLetIDecl._regBuiltin.Lean.Elab.Term.elabLetIDecl_1`
     #[slot]
     pub fn elab_let_i_decl_1() -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_elabLetIDecl___regBuiltin_Lean_Elab_Term_elabLetIDecl__1";
@@ -276,15 +303,27 @@ lean_obj::import! {
     /// `Lean.Elab.Term.expandWhereDecls`
     #[slot]
     pub fn expand_where_decls(where_decls0: lean_types::init::prelude::Syntax, body1: lean_types::init::prelude::Syntax, a2: &lean_types::init::prelude::Context, a3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandWhereDecls";
+    /// `Lean.Elab.Term.expandWhereDecls` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_where_decls_m(m: &mut lean_types::monad::MacroM<'_>, where_decls0: lean_types::init::prelude::Syntax, body1: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandWhereDecls"(where_decls0, body1, m..2 value);
     /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandMatchAltsIntoMatchAux`
     #[slot]
     pub fn expand_match_alts_into_match_aux(match_alts0: lean_types::init::prelude::Syntax, is_tactic1: bool, use_explicit2: bool, a3: &lean_obj::Nat, a4: lean_obj::LArray<lean_types::init::prelude::Syntax>, a5: lean_obj::LArray<lean_types::init::prelude::TSyntax>, a6: &lean_types::init::prelude::Context, a7: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_expandMatchAltsIntoMatchAux";
+    /// `_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandMatchAltsIntoMatchAux` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_match_alts_into_match_aux_m(m: &mut lean_types::monad::MacroM<'_>, match_alts0: lean_types::init::prelude::Syntax, is_tactic1: bool, use_explicit2: bool, a3: &lean_obj::Nat, a4: lean_obj::LArray<lean_types::init::prelude::Syntax>, a5: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l___private_Lean_Elab_Binders_0__Lean_Elab_Term_expandMatchAltsIntoMatchAux"(match_alts0, is_tactic1, use_explicit2, a3, a4, a5, m..2 value);
     /// `Lean.Elab.Term.expandForall`
     #[slot]
     pub fn expand_forall(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandForall";
+    /// `Lean.Elab.Term.expandForall` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_forall_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandForall"(a0, m..2 value);
     /// `Lean.Elab.Term.expandExplicitFun`
     #[slot]
     pub fn expand_explicit_fun(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Term_expandExplicitFun";
+    /// `Lean.Elab.Term.expandExplicitFun` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_explicit_fun_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandExplicitFun"(a0, m..2 value);
     /// `Lean.Elab.Term.elabFun`
     #[slot]
     pub fn elab_fun(m: &mut lean_types::monad::TermM<'_>, a0: lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabFun"(a0, a1, m..6);

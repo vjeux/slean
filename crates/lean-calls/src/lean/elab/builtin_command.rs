@@ -130,6 +130,9 @@ lean_obj::import! {
     /// `Lean.Elab.Command.expandInCmd`
     #[slot]
     pub fn expand_in_cmd(a0: lean_types::init::prelude::Syntax, a1: &lean_types::init::prelude::Context, a2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::Syntax> = "l_Lean_Elab_Command_expandInCmd";
+    /// `Lean.Elab.Command.expandInCmd` over a `MacroM` handle: its context and state, the result's state kept as
+    /// the handle's (spec 016 FR33).
+    pub fn expand_in_cmd_m(m: &mut lean_types::monad::MacroM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::init::prelude::Exception> = "l_Lean_Elab_Command_expandInCmd"(a0, m..2 value);
     /// `_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.elabWhere.describeOpenDecls`
     #[slot]
     pub fn describe_open_decls(m: &mut lean_types::monad::CommandM<'_>, ds0: &lean_types::List<lean_types::lean::data::open_decl::OpenDecl>) -> core::result::Result<lean_types::Option<lean_types::lean::message::MessageData>, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabWhere_describeOpenDecls"(ds0, m..2);

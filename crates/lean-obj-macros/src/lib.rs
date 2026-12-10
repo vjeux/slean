@@ -20,12 +20,15 @@ enum CArg {
     Erased,
     /// A monad handle's trailing arguments: `m..N`, optionally `owned(i, ..)` for the slots the
     /// callee takes owned (the rest are borrowed, `@&`) and `scalar(i, ..)` for the slots it takes
-    /// as an unboxed `uint8_t` (a scalar reader's value: `ScalarReaderLayer`).
+    /// as an unboxed `uint8_t` (a scalar reader's value: `ScalarReaderLayer`). `value`: a
+    /// value-state handle (`MacroM`, spec 016 FR33): its context, then its state moved out for
+    /// the call, which returns an `EStateM.Result` whose state goes back into the handle.
     Slots {
         handle: Ident,
         count: usize,
         owned: Vec<usize>,
         scalar: Vec<usize>,
+        value: bool,
     },
 }
 
@@ -43,8 +46,13 @@ impl Parse for CArg {
         let count: LitInt = input.parse()?;
         let mut owned = Vec::new();
         let mut scalar = Vec::new();
+        let mut value = false;
         while input.peek(Ident) {
             let kw: Ident = input.parse()?;
+            if kw == "value" {
+                value = true;
+                continue;
+            }
             let list = if kw == "owned" {
                 &mut owned
             } else if kw == "scalar" {
@@ -52,7 +60,7 @@ impl Parse for CArg {
             } else {
                 return Err(syn::Error::new(
                     kw.span(),
-                    "expected `owned(...)` or `scalar(...)`",
+                    "expected `owned(...)`, `scalar(...)` or `value`",
                 ));
             };
             let inner;
@@ -66,6 +74,7 @@ impl Parse for CArg {
             count: count.base10_parse()?,
             owned,
             scalar,
+            value,
         })
     }
 }
@@ -263,6 +272,8 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
     let mut c_params = Vec::new();
     let mut c_args = Vec::new();
     let mut prelude = Vec::new();
+    // The value-state handle (`m..2 value`), whose result's state goes back into it.
+    let mut value_handle: Option<Ident> = None;
     for (i, a) in call.iter().enumerate() {
         match a {
             CArg::Own(name) => {
@@ -293,8 +304,37 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
                 count,
                 owned,
                 scalar,
+                value,
             } => {
                 ty_of(handle)?;
+                if *value {
+                    // spec 016 FR33: a value-state handle (`MacroM`): its context (a clone kept
+                    // alive across the call), then its state moved out; the result's state goes
+                    // back into the handle after the call.
+                    if *count != 2 {
+                        return Err(syn::Error::new(
+                            handle.span(),
+                            "a value-state handle has two slots: its context and its state",
+                        ));
+                    }
+                    let ctx = format_ident!("__vs_ctx_{}", handle);
+                    let st = format_ident!("__vs_st_{}", handle);
+                    prelude.push(quote! {
+                        let #ctx = ::lean_obj::monad::ValueStateHandle::ctx_obj(&*#handle).clone();
+                        let #st = ::lean_obj::monad::ValueStateHandle::take_state_obj(&mut *#handle);
+                    });
+                    let (p0, p1) = (format_ident!("a{}_0", i), format_ident!("a{}_1", i));
+                    c_params.push(quote!(#p0: #obj));
+                    c_params.push(quote!(#p1: #obj));
+                    if owned.contains(&0) {
+                        c_args.push(quote!(::lean_obj::ffi::into_raw(#ctx.clone())));
+                    } else {
+                        c_args.push(quote!(<&::lean_obj::Obj as ::lean_obj::ffi::Arg>::arg(&#ctx)));
+                    }
+                    c_args.push(quote!(::lean_obj::ffi::into_raw(#st)));
+                    value_handle = Some(handle.clone());
+                    continue;
+                }
                 let slots = format_ident!("__slots_{}", handle);
                 let n = *count;
                 let what = format!("{}: the handle's trailing arguments", sig.ident);
@@ -392,6 +432,31 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
     } else {
         quote!()
     };
+    if let Some(h) = &value_handle {
+        // spec 016 FR33: the `EStateM.Result`'s state goes back into the handle; its value or
+        // exception is the result.
+        return Ok(quote! {
+            #(#attrs)*
+            #vis #sig {
+                unsafe extern "C" {
+                    #[link_name = #symbol]
+                    fn #raw(#(#c_params),*) -> #obj;
+                }
+                #(#prelude)*
+                // SAFETY: the declaration is the compiled function's C signature, generated from
+                // its IR: owned arguments passed owned (the state moved out of the handle),
+                // borrowed ones borrowed for the call, erased ones as box(0); the result is an
+                // owned `EStateM.Result`.
+                let (__vs_r, __vs_s) = ::lean_obj::closure::decode_estate_result(unsafe {
+                    ::lean_obj::ffi::from_raw::<::lean_obj::Obj>(#raw(#(#c_args),*))
+                });
+                ::lean_obj::monad::ValueStateHandle::put_state_obj(&mut *#h, __vs_s);
+                __vs_r
+                    .map(::lean_obj::Value::from_obj)
+                    .map_err(::lean_obj::Value::from_obj)
+            }
+        });
+    }
     Ok(quote! {
         #(#attrs)*
         #vis #sig {
@@ -418,11 +483,13 @@ fn clone_carg(a: &CArg) -> CArg {
             count,
             owned,
             scalar,
+            value,
         } => CArg::Slots {
             handle: handle.clone(),
             count: *count,
             owned: owned.clone(),
             scalar: scalar.clone(),
+            value: *value,
         },
     }
 }

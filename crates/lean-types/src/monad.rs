@@ -18,6 +18,94 @@ pub type TermM<'a> =
 pub type TacticM<'a> =
     Layer<'a, elab::tactic::basic::Context, elab::term::term_elab_m::TacticState, TermM<'a>>;
 pub type CommandM<'a> = Layer<'a, elab::command::Context, elab::command::State, Io<'a>>;
+
+/// `MacroM := ReaderT Macro.Context (EStateM Macro.Exception Macro.State)` (Init/Prelude.lean):
+/// the context borrowed and the state a value threaded through each call (spec 016 FR33). A
+/// compiled `MacroM` function takes them as its last two arguments, the state owned, and returns
+/// an `EStateM.Result`: `ok [a, s]` (tag 0) or `error [e, s]` (tag 1), `s` the next state.
+pub struct MacroM<'a> {
+    ctx: &'a crate::init::prelude::Context,
+    st: Option<crate::init::prelude::State>,
+}
+
+impl<'a> MacroM<'a> {
+    /// A handle over `ctx` and the state `st`.
+    pub fn new(ctx: &'a crate::init::prelude::Context, st: crate::init::prelude::State) -> Self {
+        MacroM { ctx, st: Some(st) }
+    }
+
+    /// The context (`read`).
+    pub fn ctx(&self) -> &crate::init::prelude::Context {
+        self.ctx
+    }
+
+    /// The state (`get`).
+    pub fn state(&self) -> &crate::init::prelude::State {
+        self.st
+            .as_ref()
+            .expect("MacroM: the state is out for a call")
+    }
+
+    /// Replaces the state (`set`).
+    pub fn set_state(&mut self, s: crate::init::prelude::State) {
+        self.st = Some(s);
+    }
+
+    /// The state, moved out for a call into compiled Lean, which consumes it;
+    /// [`MacroM::finish`] puts the next one back.
+    pub fn take_state(&mut self) -> crate::init::prelude::State {
+        self.st.take().expect("MacroM: the state is out for a call")
+    }
+
+    /// Decodes a compiled call's `EStateM.Result`, keeping its state as the handle's.
+    pub fn finish<A: lean_obj::Value>(
+        &mut self,
+        r: lean_obj::Obj,
+    ) -> Result<A, crate::init::prelude::Exception> {
+        let c = r.ctor().expect("EStateM.Result: a constructor object");
+        assert!(
+            c.has_shape(2, 0) && c.tag() <= 1,
+            "EStateM.Result: ok or error with two fields"
+        );
+        let ok = c.tag() == 0;
+        let v = c.field(0).clone();
+        self.st = Some(crate::init::prelude::State::from_obj(c.field(1).clone()));
+        if ok {
+            Ok(A::from_obj(v))
+        } else {
+            Err(crate::init::prelude::Exception::from_obj(v))
+        }
+    }
+
+    /// The `EStateM.Result` a compiled caller gets for `r`, with this handle's state.
+    pub fn result<A: lean_obj::Value>(
+        mut self,
+        r: Result<A, crate::init::prelude::Exception>,
+    ) -> lean_obj::Obj {
+        let s = self.take_state().into_obj();
+        match r {
+            Ok(a) => lean_obj::Obj::new_ctor(0, [a.into_obj(), s], 0).finish(),
+            Err(e) => lean_obj::Obj::new_ctor(1, [e.into_obj(), s], 0).finish(),
+        }
+    }
+}
+
+/// `import!`'s `m..2 value` slots (spec 016 FR33).
+impl lean_obj::monad::ValueStateHandle for MacroM<'_> {
+    fn ctx_obj(&self) -> &lean_obj::Obj {
+        lean_obj::Value::as_obj(self.ctx)
+    }
+
+    fn take_state_obj(&mut self) -> lean_obj::Obj {
+        lean_obj::Value::into_obj(self.take_state())
+    }
+
+    fn put_state_obj(&mut self, s: lean_obj::Obj) {
+        self.set_state(<crate::init::prelude::State as lean_obj::Value>::from_obj(
+            s,
+        ));
+    }
+}
 /// `CompilerM := ReaderT CompilerM.Context (StateRefT CompilerM.State CoreM)` (LCNF).
 pub type CompilerM<'a> = Layer<
     'a,

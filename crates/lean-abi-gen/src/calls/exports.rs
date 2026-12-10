@@ -173,13 +173,15 @@ pub fn port_items(
         let native = matches!(d, Decl::Extern { .. });
         // A constant: its value defined in Rust, stored into the C-visible global at init.
         if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
-            if d.result_type().is_scalar() {
-                return Err(format!(
-                    "{}: a scalar constant (export!'s `global` holds objects)",
-                    p.lean
-                ));
-            }
             let sym = c_name(d.name());
+            if d.result_type().is_scalar() {
+                // spec 016 FR36: a scalar constant, stored as its C type.
+                let t = super::skeleton::c_type(d.result_type())
+                    .ok_or_else(|| format!("{}: a scalar constant of no C type", p.lean))?;
+                let _ = writeln!(code, "    global {sym}: {t} = {};", rust_path(&p.rust));
+                symbols.push(sym);
+                continue;
+            }
             let _ = writeln!(code, "    global {sym} = {};", rust_path(&p.rust));
             symbols.push(sym);
             continue;
@@ -205,9 +207,12 @@ pub fn port_items(
                 params.join(", ")
             );
             symbols.push(sym.clone());
-            if by_name.contains_key(&format!("{}._boxed", p.lean)) {
-                let _ = writeln!(code, "        boxed {sym}___boxed;");
-                symbols.push(format!("{sym}___boxed"));
+            if let Some(b) = by_name.get(&format!("{}._boxed", p.lean)) {
+                // spec 016 FR34: the boxed form is its own declaration, named by its C name
+                // (mangled for an `@[export]` declaration's, which has no export name).
+                let bsym = c_name(b.name());
+                let _ = writeln!(code, "        boxed {bsym};");
+                symbols.push(bsym);
             }
             let _ = writeln!(code, "    }}");
             continue;
@@ -229,9 +234,11 @@ pub fn port_items(
             .zip(d.params())
             .filter(|(sp, q)| sp.from_monad && q.ty != IrType::Void)
             .count();
-        let handle = IMPORT_HANDLES
-            .iter()
-            .find(|(m, _, n, _)| monad.as_deref() == Some(*m) && *n == slots);
+        // A value-state monad (`MacroM`, spec 016 FR33) has no export glue yet: its arguments stay
+        // raw, as before it had a handle.
+        let handle = IMPORT_HANDLES.iter().find(|(m, _, n, roles)| {
+            monad.as_deref() == Some(*m) && *n == slots && !roles.contains('v')
+        });
         // Each IR parameter, in compiled order; `k` counts the handle's slots.
         let mut params = Vec::new();
         let mut k = 0;
@@ -329,13 +336,22 @@ pub fn port_items(
             params.join(", ")
         );
         symbols.push(sym.clone());
-        if by_name.contains_key(&format!("{}._boxed", p.lean)) {
-            let _ = writeln!(code, "        boxed {sym}___boxed;");
-            symbols.push(format!("{sym}___boxed"));
+        if let Some(b) = by_name.get(&format!("{}._boxed", p.lean)) {
+            // spec 016 FR34: the boxed form is its own declaration, named by its C name (mangled
+            // for an `@[export]` declaration's, which has no export name).
+            let bsym = c_name(b.name());
+            let _ = writeln!(code, "        boxed {bsym};");
+            symbols.push(bsym);
         }
         let red_name = format!("{}._redArg", p.lean);
+        // A `_redArg` form the crate ports itself (a ports.txt line naming `X._redArg`) is that
+        // port's entry, not a `red_arg` of `X`'s. A derived instance's `_redArg` that keeps no
+        // argument (an empty structure's) stays forwarded until lean-derive's empty structures
+        // match Lean's: its derive now prints `"mk"` where Lean's prints `{}` (spec 016 FR32).
         if let Some(red) = reds.iter().find(|r| r.name.to_string() == red_name)
             && let Some(rd) = by_name.get(&red_name)
+            && !ports.iter().any(|q| q.lean == red_name)
+            && !(p.rust.starts_with("derived::") && red.kept.iter().all(Option::is_none))
         {
             let mut items = Vec::new();
             for (k, q) in red.kept.iter().zip(rd.params()) {
@@ -395,8 +411,10 @@ pub fn ir_only_signature(
         Some(m) => Some(
             IMPORT_HANDLES
                 .iter()
-                .find(|(name, ..)| *name == m)
-                .ok_or_else(|| format!("{lean}: (via {m}) names no monad handle"))?,
+                .find(|(name, .., roles)| *name == m && !roles.contains('v'))
+                .ok_or_else(|| {
+                    format!("{lean}: (via {m}) names no monad handle with export glue")
+                })?,
         ),
         None => None,
     };
