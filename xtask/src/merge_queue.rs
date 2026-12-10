@@ -192,6 +192,7 @@ pub fn round(
     auth: &[String],
     check: &dyn Fn(&Path, &[String]) -> Result<(), String>,
     retry: &dyn Fn(&Path, &str) -> Result<(), String>,
+    held: bool,
 ) -> Result<Round, String> {
     let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
     f.extend(["fetch", "-q", remote, "main"]);
@@ -259,11 +260,18 @@ pub fn round(
     };
     let mut landed = vec![];
     if !batch.applied.is_empty() {
-        let lock = acquire(dir, remote, auth, "merge-queue", 45 * 60)?;
+        // The merger holds the lock for its whole run (`held`); a single round takes it here.
+        let lock = if held {
+            None
+        } else {
+            Some(acquire(dir, remote, auth, "merge-queue", 45 * 60)?)
+        };
         let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         f.extend(["fetch", "-q", remote, "main"]);
         if git_out(dir, &f).is_err() {
-            release(dir, remote, auth, &lock);
+            if let Some(l) = &lock {
+                release(dir, remote, auth, l);
+            }
             return Ok(Round::Moved);
         }
         let now = git_out(dir, &["rev-parse", &format!("{remote}/main")])?
@@ -285,7 +293,9 @@ pub fn round(
                 && retry(dir, &format!("{base}..{now}")).is_ok();
             if !ok {
                 let _ = git(dir, &["checkout", "-q", "--detach", &now]);
-                release(dir, remote, auth, &lock);
+                if let Some(l) = &lock {
+                    release(dir, remote, auth, l);
+                }
                 return Ok(Round::Moved);
             }
             head = git_out(dir, &["rev-parse", "HEAD"])?.trim().to_string();
@@ -304,7 +314,9 @@ pub fn round(
             }
         }
         let pushed = push_refs(dir, remote, auth, &[format!("{head}:refs/heads/main")]);
-        release(dir, remote, auth, &lock);
+        if let Some(l) = &lock {
+            release(dir, remote, auth, l);
+        }
         if pushed.is_err() {
             return Ok(Round::Moved);
         }
@@ -437,6 +449,29 @@ fn pre_push_check(dir: &Path, sides: &[String]) -> Result<(), String> {
     }
 }
 
+/// The push lock's holder while a merger runs: a push still on the lock path waits and prints it.
+pub const MERGER_LOCK_HOLDER: &str =
+    "merge-queue (pull origin main: your push binary predates the merge queue)";
+
+/// Takes the push lock for the merger: over a lock a previous merger left (its holder is
+/// [`MERGER_LOCK_HOLDER`]), else by waiting for the current holder.
+fn take_lock(dir: &Path, remote: &str, auth: &[String]) -> Result<String, String> {
+    if let Some((holder, _, sha)) = crate::push::read_lock(dir, remote, auth)?
+        && holder == MERGER_LOCK_HOLDER
+    {
+        return crate::push::renew(
+            dir,
+            remote,
+            auth,
+            MERGER_LOCK_HOLDER,
+            &sha,
+            crate::push::LOCK_LEASE_SECS,
+            unix_now(),
+        );
+    }
+    acquire(dir, remote, auth, MERGER_LOCK_HOLDER, 45 * 60)
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let once = args.iter().any(|a| a == "--once");
@@ -448,21 +483,53 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_else(|| "origin".into());
     let dir = crate::util::repo_root();
     let auth = auth_options();
-    // The heartbeat renews every minute on its own thread: a round (a batch's check, a wait for
-    // the lock) takes longer than the 3 minutes after which pushers stop queueing.
+    // The merger holds the push lock for its whole run, renewed with the heartbeat: pushes left
+    // on the lock path (a binary from before the queue) wait and print its holder, which tells
+    // them to pull, and the merger's landings never wait. A lock a previous merger left is taken
+    // over.
+    let lock = take_lock(&dir, &remote, &auth)?;
+    let lock = std::sync::Arc::new(std::sync::Mutex::new(lock));
+    // The heartbeat renews every minute on its own thread: a round (a batch's check) takes longer
+    // than the 3 minutes after which pushers stop queueing.
     {
-        let (dir, remote, auth) = (dir.clone(), remote.clone(), auth.clone());
+        let (dir, remote, auth, lock) = (dir.clone(), remote.clone(), auth.clone(), lock.clone());
         std::thread::spawn(move || {
             loop {
                 beat(&dir, &remote, &auth);
+                let ours = lock.lock().map(|l| l.clone()).unwrap_or_default();
+                match crate::push::renew(
+                    &dir,
+                    &remote,
+                    &auth,
+                    MERGER_LOCK_HOLDER,
+                    &ours,
+                    crate::push::LOCK_LEASE_SECS,
+                    unix_now(),
+                ) {
+                    Ok(c) => {
+                        if let Ok(mut l) = lock.lock() {
+                            *l = c;
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "merge-queue: renewing the push lock failed ({e}); taking it again"
+                        );
+                        if let (Ok(c), Ok(mut l)) = (take_lock(&dir, &remote, &auth), lock.lock()) {
+                            *l = c;
+                        }
+                    }
+                }
                 std::thread::sleep(std::time::Duration::from_secs(60));
             }
         });
     }
     loop {
-        match round(&dir, &remote, &auth, &pre_push_check, &pre_push_retry) {
+        match round(&dir, &remote, &auth, &pre_push_check, &pre_push_retry, true) {
             Ok(Round::Idle) => {
                 if once {
+                    let ours = lock.lock().map(|l| l.clone()).unwrap_or_default();
+                    release(&dir, &remote, &auth, &ours);
                     return Ok(());
                 }
                 std::thread::sleep(std::time::Duration::from_secs(10));
@@ -620,7 +687,7 @@ mod tests {
                 Ok(())
             }
         };
-        let r = round(&m, "origin", &[], &check, &|_, _| Ok(())).unwrap();
+        let r = round(&m, "origin", &[], &check, &|_, _| Ok(()), false).unwrap();
         let Round::Done { landed, rejected } = r else {
             panic!("{r:?}");
         };
@@ -669,7 +736,7 @@ mod tests {
                 .contains("p4")
         );
         assert_eq!(
-            round(&m, "origin", &[], &check, &|_, _| Ok(())).unwrap(),
+            round(&m, "origin", &[], &check, &|_, _| Ok(()), false).unwrap(),
             Round::Idle
         );
         // A push through the lock lands during the batch's check: the batch is rebased onto it
@@ -692,7 +759,7 @@ mod tests {
             ranges.borrow_mut().push(range.to_string());
             Ok(())
         };
-        let r = round(&m, "origin", &[], &check_and_push, &retry).unwrap();
+        let r = round(&m, "origin", &[], &check_and_push, &retry, false).unwrap();
         assert!(
             matches!(&r, Round::Done { landed, .. } if landed.len() == 1),
             "{r:?}"
