@@ -733,7 +733,59 @@ pub fn instantiate_forall_with_param_infos(
     }
     Ok((res, e))
 }
+
+/// `mapForallTelescope' f forallTerm`: inside the telescope of `forallTerm`'s type,
+/// `f type (forallTerm xs)` abstracted back over `xs` (mkLambdaFVars). `with_type` false is
+/// `mapForallTelescope f` (`f` gets only the application).
+pub fn map_forall_telescope_core(
+    m: &mut MetaM<'_>,
+    f: lean_obj::Obj,
+    forall_term: Expr,
+    with_type: bool,
+) -> MetaResult<Expr> {
+    let ty = m.infer_type(forall_term.clone())?;
+    m.forall_telescope(ty, false, |m, xs, ty| {
+        let app = xs
+            .iter()
+            .fold(forall_term, |acc, x| Expr::app(acc, x.clone()));
+        let args = if with_type {
+            vec![ty.into_obj(), app.into_obj()]
+        } else {
+            vec![app.into_obj()]
+        };
+        let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
+            .call(m, args)
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        crate::imports::mk_lambda_fvars(
+            m,
+            &lean_obj::LArray::from_vec(xs.to_vec()),
+            <Expr as lean_obj::Value>::from_obj(r),
+            false,
+            true,
+            false,
+            true,
+            lean_types::lean::expr::BinderInfo::Implicit,
+        )
+    })
+}
 pub mod exports {
+
+    /// `mapForallTelescope' f forallTerm`.
+    pub fn map_forall_telescope_prime(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        forall_term: Expr,
+    ) -> MetaResult<Expr> {
+        super::map_forall_telescope_core(m, f, forall_term, true)
+    }
+    /// `mapForallTelescope f forallTerm`.
+    pub fn map_forall_telescope(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        forall_term: Expr,
+    ) -> MetaResult<Expr> {
+        super::map_forall_telescope_core(m, f, forall_term, false)
+    }
 
     /// `instantiateForallWithParamInfos e args cleanupAnnotations`.
     pub fn instantiate_forall_with_param_infos(
