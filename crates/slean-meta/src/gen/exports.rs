@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3648eb53822467a4
+//! ports.txt fingerprint: f41471a74ea9afa8
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5547,6 +5547,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_abstractmvars_pending;
+    global l_Lean_Meta_AbstractMVars_instMonadMCtxM = crate::inst_globals::abstract_mvars_inst_monad_mctx_m;
+}
+
+lean_obj::export! {
     pending lean_meta_basic_pending;
     port "_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux" = crate::meta_telescope::exports::forall_meta_telescope_reducing_aux {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: u8 as lean_types::lean::metavar_context::MetavarKind, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
@@ -6090,6 +6095,7 @@ lean_obj::export! {
         fn l_Lean_Meta_SynthInstance_getMaxHeartbeats(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
         boxed l_Lean_Meta_SynthInstance_getMaxHeartbeats___boxed;
     }
+    global l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM = crate::inst_globals::mk_table_key_inst_monad_mctx_m;
 }
 
 lean_obj::export! {

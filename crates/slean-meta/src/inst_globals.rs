@@ -464,3 +464,41 @@ pub fn inst_monad_backtrack_saved_state_meta_m()
     });
     MonadBacktrack::mk(save.into_obj(), restore.into_obj())
 }
+
+// -------------------------------------------------------------------------------------------------
+// The `StateM` MonadMCtx instances (Lean/Meta/AbstractMVars.lean, Lean/Meta/SynthInstance.lean).
+// A `StateM σ α` action is a pure closure from the state to `(a, s)`.
+
+/// `instance : MonadMCtx M` for `M := StateM σ`, over σ's `mctx` field.
+fn state_m_monad_mctx<S: Value + Clone + 'static>(
+    mctx_of: fn(&S) -> lean_types::lean::metavar_context::MetavarContext,
+    with_mctx: fn(S, lean_types::lean::metavar_context::MetavarContext) -> S,
+) -> lean_types::lean::metavar_context::MonadMCtx<Obj> {
+    use lean_types::lean::metavar_context::{MetavarContext, MonadMCtx, MonadMCtxApi as _};
+    // `getMCtx := return (← get).mctx`
+    let get = Closure::from_fn(1, move |mut args| {
+        let s = S::from_obj(args.remove(0));
+        let mctx = mctx_of(&s);
+        lean_types::Prod::new(mctx, s).into_obj()
+    });
+    // `modifyMCtx f := modify fun s => { s with mctx := f s.mctx }`
+    let modify = Closure::from_fn(2, move |mut args| {
+        let f = Closure::from_obj(args.remove(0));
+        let s = S::from_obj(args.remove(0));
+        let mctx = MetavarContext::from_obj(f.apply(vec![mctx_of(&s).into_obj()]));
+        lean_types::Prod::new(Obj::boxed(0), with_mctx(s, mctx)).into_obj()
+    });
+    MonadMCtx::mk(get.into_obj(), modify.into_obj())
+}
+
+/// `AbstractMVars.instMonadMCtxM`.
+pub fn abstract_mvars_inst_monad_mctx_m() -> lean_types::lean::metavar_context::MonadMCtx<Obj> {
+    use lean_types::lean::meta::abstract_m_vars::{State, StateApi as _};
+    state_m_monad_mctx::<State>(|s| s.mctx().clone(), |s, m| s.with_mctx(m))
+}
+
+/// `SynthInstance.MkTableKey.instMonadMCtxM`.
+pub fn mk_table_key_inst_monad_mctx_m() -> lean_types::lean::metavar_context::MonadMCtx<Obj> {
+    use lean_types::lean::meta::synth_instance::{MkTableKeyState, MkTableKeyStateApi as _};
+    state_m_monad_mctx::<MkTableKeyState>(|s| s.mctx().clone(), |s, m| s.with_mctx(m))
+}
