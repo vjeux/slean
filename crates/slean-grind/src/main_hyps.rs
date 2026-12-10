@@ -352,3 +352,43 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
 pub fn entry_resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     resolve_delayed_go(m, e)
 }
+
+slean_sym::name! {
+    CLS_DEBUG_PROOF = "grind.debug.proof",
+    N_GRIND_AUX = "grind",
+}
+
+/// `withProtectedMCtx.finalize config val` (private): the proof, abstracted into an auxiliary
+/// theorem (or definition, when not a proposition) when `config.abstractProof`.
+pub fn with_protected_mctx_finalize(
+    m: &mut MetaM<'_>,
+    config: &lean_types::init::grind::config::Config,
+    val: Expr,
+) -> Res<Expr> {
+    use lean_types::init::grind::config::ConfigApi;
+    {
+        let v = val.clone();
+        slean_core::rt::trace::trace(m, CLS_DEBUG_PROOF.get(), || slean_core::m!(v))?;
+    }
+    let ty = lean_calls::lean::meta::basic::infer_type(m, val.clone())?;
+    if !config.abstract_proof() {
+        return Ok(val);
+    }
+    if lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+        lean_calls::lean::meta::closure::mk_aux_theorem(
+            m,
+            ty,
+            val,
+            true,
+            lean_types::Option::none(),
+            true,
+        )
+    } else {
+        // `mkAuxDeclName `grind` (its compiled `MetaM` specialization).
+        let name = lean_calls::lean::meta::wrap_instance::mk_aux_decl_name_at_wrap_instance(
+            m,
+            N_GRIND_AUX.get().clone(),
+        )?;
+        lean_calls::lean::meta::closure::mk_aux_definition(m, name, ty, val, true, true, true)
+    }
+}
