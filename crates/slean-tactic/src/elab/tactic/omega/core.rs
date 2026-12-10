@@ -84,7 +84,7 @@ fn coeffs_hash(xs: &Coeffs) -> u64 {
 
 /// `Coeffs`' `BEq` (structural, `List Int`'s) and `Hashable` (`List`'s over `Int`'s) instances,
 /// as closures.
-fn coeffs_beq() -> BEq<Coeffs> {
+pub(crate) fn coeffs_beq() -> BEq<Coeffs> {
     BEq::from_obj(
         Closure::from_fn(2, |mut args| {
             let b = Coeffs::from_obj(args.pop().unwrap());
@@ -95,7 +95,7 @@ fn coeffs_beq() -> BEq<Coeffs> {
     )
 }
 
-fn coeffs_hashable() -> Hashable<Coeffs> {
+pub(crate) fn coeffs_hashable() -> Hashable<Coeffs> {
     Hashable::from_obj(
         Closure::from_fn(1, |mut args| {
             use lean_types::BoxedApi;
@@ -203,8 +203,7 @@ fn fresh_problem(
     eliminations: lean_types::List<Prod<Fact, Prod<Nat, Int>>>,
 ) -> Problem {
     use lean_types::lean::elab::tactic::omega::frontend::MetaProblemApi;
-    lean_calls::lean::elab::tactic::omega::frontend::TRIVIAL
-        .get()
+    super::frontend::meta_problem_trivial()
         .problem()
         .clone()
         .with_assumptions(assumptions)
@@ -612,14 +611,7 @@ pub fn fourier_motzkin(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<Problem> {
 }
 
 pub(crate) fn problem_msg(p: &Problem) -> lean_types::lean::message::MessageData {
-    let s = Closure::from_obj(
-        lean_types::init::data::to_string::basic::ToStringApi::to_string(
-            orig::PROBLEM_INST_TO_STRING.get(),
-        )
-        .clone(),
-    )
-    .apply1(p.clone().into_obj());
-    calls::string_to_message_data(lean_obj::LString::from_obj(s).as_str())
+    calls::string_to_message_data(&problem_to_string(p))
 }
 
 /// `Problem.runOmega p`.
@@ -665,9 +657,181 @@ pub fn elimination(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
     run_omega(m, p2)
 }
 
+// ---- The module's constants, built in Rust (spec 002 FR16) ----
+
+fn dotted_name(parts: &[&str]) -> Name {
+    parts.iter().fold(crate::names::anonymous(), |n, s| {
+        Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+fn const0(parts: &[&str]) -> lean_types::lean::expr::Expr {
+    lean_types::lean::expr::Expr::r#const(dotted_name(parts), List::nil())
+}
+
+/// `mkApp (mkConst c [levelZero]) (.const ``Int [])`: `List`/`Option` constructors at `Int`, as
+/// `ToExpr (List Int)` and `ToExpr (Option Int)` build them.
+fn ctor_at_int(parts: &[&str]) -> lean_types::lean::expr::Expr {
+    use lean_types::lean::level::Level;
+    let c = lean_types::lean::expr::Expr::r#const(
+        dotted_name(parts),
+        List::cons(Level::zero(), List::nil()),
+    );
+    lean_types::lean::expr::Expr::app(c, const0(&["Int"]))
+}
+
+static LINEAR_COMBO_MK: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| const0(&["Lean", "Omega", "LinearCombo", "mk"]));
+static LINEAR_COMBO: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| const0(&["Lean", "Omega", "LinearCombo"]));
+static CONSTRAINT_MK: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| const0(&["Lean", "Omega", "Constraint", "mk"]));
+static CONSTRAINT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| const0(&["Lean", "Omega", "Constraint"]));
+static LIST_NIL_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| ctor_at_int(&["List", "nil"]));
+static LIST_CONS_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| ctor_at_int(&["List", "cons"]));
+static OPTION_NONE_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| ctor_at_int(&["Option", "none"]));
+static OPTION_SOME_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
+    lean_obj::LeanLazy::new(|| ctor_at_int(&["Option", "some"]));
+
+/// `toExpr (i : Int)` (`instToExprInt`).
+fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get();
+    lean_types::lean::expr::Expr::from_obj(
+        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
+            .apply1(i.clone().into_obj()),
+    )
+}
+
+/// `toExpr (c : List Int)` (`List.toExprAux` with `ToExpr (List Int)`'s `nil` and `cons`).
+fn coeffs_to_expr(c: &Coeffs) -> lean_types::lean::expr::Expr {
+    use lean_types::lean::expr::Expr;
+    let items: Vec<Int> = c.iter().cloned().collect();
+    items
+        .iter()
+        .rev()
+        .fold(LIST_NIL_INT.get().clone(), |acc, a| {
+            Expr::app(Expr::app(LIST_CONS_INT.get().clone(), int_to_expr(a)), acc)
+        })
+}
+
+/// `toExpr (o : Option Int)`.
+fn option_int_to_expr(o: &lean_types::Option<Int>) -> lean_types::lean::expr::Expr {
+    use lean_types::lean::expr::Expr;
+    match o.get() {
+        None => OPTION_NONE_INT.get().clone(),
+        Some(a) => Expr::app(OPTION_SOME_INT.get().clone(), int_to_expr(a)),
+    }
+}
+
+/// `toExpr lc` (`instToExprLinearCombo`).
+pub fn linear_combo_to_expr(
+    lc: &lean_types::init::omega::linear_combo::LinearCombo,
+) -> lean_types::lean::expr::Expr {
+    use lean_types::init::omega::linear_combo::LinearComboApi;
+    use lean_types::lean::expr::Expr;
+    Expr::app(
+        Expr::app(LINEAR_COMBO_MK.get().clone(), int_to_expr(lc.r#const())),
+        coeffs_to_expr(lc.coeffs()),
+    )
+}
+
+/// `toExpr s` (`instToExprConstraint`).
+pub fn constraint_to_expr(s: &Constraint) -> lean_types::lean::expr::Expr {
+    use lean_types::lean::expr::Expr;
+    Expr::app(
+        Expr::app(
+            CONSTRAINT_MK.get().clone(),
+            option_int_to_expr(s.lower_bound()),
+        ),
+        option_int_to_expr(s.upper_bound()),
+    )
+}
+
+/// `instToExprLinearCombo`: its `toExpr` the ported lambda over `instToExprInt`.
+pub fn inst_to_expr_linear_combo()
+-> lean_types::lean::to_expr::ToExpr<lean_types::init::omega::linear_combo::LinearCombo> {
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    let f = to_expr_linear_combo_pap(lean_calls::lean::to_expr::INST_TO_EXPR_INT.get().clone());
+    ToExpr::mk(f.into_obj(), LINEAR_COMBO.get().clone())
+}
+
+/// `instToExprConstraint`: its `toExpr` the ported lambda.
+pub fn inst_to_expr_constraint() -> lean_types::lean::to_expr::ToExpr<Constraint> {
+    use lean_types::lean::to_expr::{ToExpr, ToExprApi};
+    ToExpr::mk(
+        to_expr_constraint_pap().into_obj(),
+        CONSTRAINT.get().clone(),
+    )
+}
+
+lean_obj::import! {
+    // `instToExprLinearCombo._lam_0` (ported below) over the `ToExpr Int` instance.
+    pub pap fn to_expr_linear_combo_pap(inst: lean_types::lean::to_expr::ToExpr<Int>) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_instToExprLinearCombo___lam__0" / 2;
+    // `instToExprConstraint._lam_0` (ported below).
+    pub pap fn to_expr_constraint_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_instToExprConstraint___lam__0___boxed" / 1;
+}
+
+/// `toString p` (`Problem.instToString`): the constraints, one per line, or `trivial` or
+/// `impossible`.
+pub fn problem_to_string(p: &Problem) -> String {
+    if !p.possible() {
+        return "impossible".to_string();
+    }
+    let entries = hm::to_list(&coeffs_beq(), &coeffs_hashable(), p.constraints().clone());
+    if entries.iter().next().is_none() {
+        return "trivial".to_string();
+    }
+    let lines: Vec<String> = entries
+        .iter()
+        .map(|e| {
+            let coeffs: Coeffs = e.fst().clone();
+            let fact: Fact = e.snd().clone();
+            format!(
+                "{} ∈ {}",
+                int_list_to_string(&coeffs),
+                constraint_to_string(fact.constraint())
+            )
+        })
+        .collect();
+    lines.join("\n")
+}
+
+/// `toString (l : List Int)`.
+fn int_list_to_string(l: &Coeffs) -> String {
+    let items: Vec<String> = l.iter().map(|i| i.to_string()).collect();
+    format!("[{}]", items.join(", "))
+}
+
+/// `toString (c : Constraint)` (`Constraint.instToString`).
+fn constraint_to_string(c: &Constraint) -> String {
+    let f = Closure::from_obj(
+        lean_types::init::data::to_string::basic::ToStringApi::to_string(cst::INST_TO_STRING.get())
+            .clone(),
+    );
+    lean_obj::LString::from_obj(f.apply1(c.clone().into_obj()))
+        .as_str()
+        .to_string()
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn to_expr_linear_combo_lam(inst: Obj, lc: Obj) -> Obj {
+        crate::init_ports();
+        let _ = inst;
+        let lc = lean_types::init::omega::linear_combo::LinearCombo::from_obj(lc);
+        super::linear_combo_to_expr(&lc).into_obj()
+    }
+
+    pub fn to_expr_constraint_lam(s: &Obj) -> Obj {
+        crate::init_ports();
+        super::constraint_to_expr(&Constraint::from_obj(s.clone())).into_obj()
+    }
 
     pub fn fact_tidy(f: Fact) -> Fact {
         crate::init_ports();

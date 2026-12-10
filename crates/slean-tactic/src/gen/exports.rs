@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cc07b8079606af54
+//! ports.txt fingerprint: e8b9aaaf709854ec
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -541,8 +541,9 @@ lean_obj::export! {
         l_Lean_Elab_Deriving_withoutExposeFromCtors___redArg___boxed(O, O, O, O, O) -> O; // Lean.Elab.Deriving.withoutExposeFromCtors._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Deriving_explicitBinderF, l_Lean_Elab_Deriving_implicitBinderF, l_Lean_Elab_Deriving_instBinderF];
+    globals [];
     scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Elab_Deriving_implicitBinderF "Lean.Elab.Deriving.implicitBinderF", constant l_Lean_Elab_Deriving_instBinderF "Lean.Elab.Deriving.instBinderF", constant l_Lean_Elab_Deriving_explicitBinderF "Lean.Elab.Deriving.explicitBinderF"];
     port "Lean.Elab.Deriving.mkInductArgNames" = crate::elab::deriving::util::exports::mk_induct_arg_names {
         fn l_Lean_Elab_Deriving_mkInductArgNames(x0: lean_types::lean::declaration::InductiveVal, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Deriving_mkInductArgNames___boxed;
@@ -593,6 +594,9 @@ lean_obj::export! {
         fn l_Lean_Elab_Deriving_mkDiscrs(x0: lean_types::lean::elab::deriving::util::Header, x1: lean_types::lean::declaration::InductiveVal, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::init::prelude::TSyntax> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Deriving_mkDiscrs___boxed;
     }
+    global l_Lean_Elab_Deriving_implicitBinderF = crate::elab::deriving::util::implicit_binder_f;
+    global l_Lean_Elab_Deriving_instBinderF = crate::elab::deriving::util::inst_binder_f;
+    global l_Lean_Elab_Deriving_explicitBinderF = crate::elab::deriving::util::explicit_binder_f;
 }
 
 lean_obj::export! {
@@ -2305,8 +2309,9 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Omega_Problem_proveFalse___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.Problem.proveFalse (boxed)
     ];
     aliases [l_Lean_Elab_Tactic_Omega_Fact_instToString, l_Lean_Elab_Tactic_Omega_Problem_instInhabitedFourierMotzkinData, l_Lean_Elab_Tactic_Omega_Problem_instInhabitedFourierMotzkinData_default, l_Lean_Elab_Tactic_Omega_Problem_instToString, l_Lean_Elab_Tactic_Omega_Problem_instToStringFourierMotzkinData];
-    globals [l_Lean_Elab_Tactic_Omega_instToExprConstraint, l_Lean_Elab_Tactic_Omega_instToExprLinearCombo, l_Lean_Elab_Tactic_Omega_Problem_proveFalse_x3f__spec___autoParam];
+    globals [l_Lean_Elab_Tactic_Omega_Problem_proveFalse_x3f__spec___autoParam];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_Tactic_Omega_Core_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Core_3193685152____hygCtx___hyg_2_, constant l_Lean_Elab_Tactic_Omega_instToExprLinearCombo "Lean.Elab.Tactic.Omega.instToExprLinearCombo", constant l_Lean_Elab_Tactic_Omega_instToExprConstraint "Lean.Elab.Tactic.Omega.instToExprConstraint"] meta [constant l_Lean_Elab_Tactic_Omega_Problem_proveFalse_x3f__spec___autoParam "Lean.Elab.Tactic.Omega.Problem.proveFalse?_spec._autoParam"];
     port "Lean.Elab.Tactic.Omega.Fact.tidy" = crate::elab::tactic::omega::core::exports::fact_tidy {
         fn l_Lean_Elab_Tactic_Omega_Fact_tidy(x0: lean_types::lean::elab::tactic::omega::core::Fact) -> lean_types::lean::elab::tactic::omega::core::Fact;
     }
@@ -2378,6 +2383,15 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Omega_Problem_elimination(x0: lean_types::lean::elab::tactic::omega::core::Problem, x1: slot restored, x2: slot cell, x3: slot, x4: slot scalar u8, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::elab::tactic::omega::core::Problem via lean_types::monad::OmegaM<'_>;
         boxed l_Lean_Elab_Tactic_Omega_Problem_elimination___boxed;
     }
+    port "Lean.Elab.Tactic.Omega.instToExprLinearCombo._lam_0" = crate::elab::tactic::omega::core::exports::to_expr_linear_combo_lam {
+        fn l_Lean_Elab_Tactic_Omega_instToExprLinearCombo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Tactic.Omega.instToExprConstraint._lam_0" = crate::elab::tactic::omega::core::exports::to_expr_constraint_lam {
+        fn l_Lean_Elab_Tactic_Omega_instToExprConstraint___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Tactic_Omega_instToExprConstraint___lam__0___boxed;
+    }
+    global l_Lean_Elab_Tactic_Omega_instToExprLinearCombo = crate::elab::tactic::omega::core::inst_to_expr_linear_combo;
+    global l_Lean_Elab_Tactic_Omega_instToExprConstraint = crate::elab::tactic::omega::core::inst_to_expr_constraint;
 }
 
 lean_obj::export! {
@@ -2409,8 +2423,9 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Omega_mkEvalRflProof___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Omega.mkEvalRflProof._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited, l_Lean_Elab_Tactic_Omega_MetaProblem_trivial, l_Lean_Elab_Tactic_Omega_bitvec__to__nat, l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig];
+    globals [l_Lean_Elab_Tactic_Omega_bitvec__to__nat, l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_instEvalExprOmegaConfig "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig", constant l_Lean_Elab_Tactic_Omega_MetaProblem_trivial "Lean.Elab.Tactic.Omega.MetaProblem.trivial", constant l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited "Lean.Elab.Tactic.Omega.MetaProblem.instInhabited", init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega__1, init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_evalOmega___regBuiltin_Lean_Elab_Tactic_Omega_evalOmega_declRange__3, init l___private_Lean_Elab_Tactic_Omega_Frontend_0__Lean_Elab_Tactic_Omega_initFn_00___x40_Lean_Elab_Tactic_Omega_Frontend_4145254065____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Omega_bitvec__to__nat] meta [];
     port "Lean.Elab.Tactic.Omega.succ?" = crate::elab::tactic::omega::frontend::exports::succ_q {
         fn l_Lean_Elab_Tactic_Omega_succ_x3f(x0: lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::expr::Expr>;
     }
@@ -2487,6 +2502,8 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Omega_evalOmega(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Omega_evalOmega___boxed;
     }
+    global l_Lean_Elab_Tactic_Omega_MetaProblem_trivial = crate::elab::tactic::omega::frontend::meta_problem_trivial;
+    global l_Lean_Elab_Tactic_Omega_MetaProblem_instInhabited = crate::elab::tactic::omega::frontend::meta_problem_inst_inhabited;
 }
 
 lean_obj::export! {
@@ -2627,7 +2644,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr(O, O) -> O; // Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr def (Object, @& TObject) : TObject
         l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr___boxed(O, O) -> O; // Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_RCases_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil__lean, l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4__lean, l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil__lean, l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean, l_Lean_Elab_Tactic_RCases_instReprRCasesPatt];
+    aliases [l_Lean_Elab_Tactic_RCases_instReprRCasesPatt];
     globals [l_Lean_Elab_Tactic_RCases_linter_unusedRCasesPattern];
     scalar_globals [];
     port "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases" = crate::elab::tactic::rcases::exports::eval_rcases {
@@ -2650,6 +2667,22 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_RCases_rintro(x0: lean_obj::Obj, x1: lean_types::Option<lean_types::init::prelude::TSyntax>, x2: lean_types::lean::expr::MVarId, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Tactic_RCases_rintro___boxed;
     }
+    port "Lean.Elab.Tactic.RCases.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil_lean._lam_0" = crate::elab::tactic::rcases::coe_exports::coe_ident {
+        fn l_Lean_Elab_Tactic_RCases_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4_lean._lam_0" = crate::elab::tactic::rcases::coe_exports::coe_med {
+        fn l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean._lam_0" = crate::elab::tactic::rcases::coe_exports::coe_lo {
+        fn l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Tactic.RCases.instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil_lean._lam_0" = crate::elab::tactic::rcases::coe_exports::coe_rintro {
+        fn l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Elab_Tactic_RCases_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil__lean = crate::elab::tactic::rcases::inst_coe_ident;
+    global l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4__lean = crate::elab::tactic::rcases::inst_coe_med;
+    global l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean = crate::elab::tactic::rcases::inst_coe_lo;
+    global l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil__lean = crate::elab::tactic::rcases::inst_coe_rintro;
 }
 
 lean_obj::export! {

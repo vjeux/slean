@@ -1180,3 +1180,85 @@ pub fn with_ref_term_pub<R>(
 ) -> R {
     with_ref_term(t, r, f)
 }
+
+fn node1(kind: &LeanStatic<Name>, args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    Syntax::node(
+        SourceInfo::none(),
+        kind.get().clone(),
+        LArray::from_vec(args),
+    )
+}
+
+fn null_node(args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    Syntax::node(
+        SourceInfo::none(),
+        crate::syntax::null_kind().clone(),
+        LArray::from_vec(args),
+    )
+}
+
+/// `Coe Ident (TSyntax `rcasesPat)`: `Unhygienic.run `(rcasesPat| $stx:ident)`.
+pub fn ident_to_rcases_pat(stx: &Syntax) -> Syntax {
+    node1(&KIND_PAT_ONE, vec![stx.clone()])
+}
+
+/// `Coe (TSyntax `rcasesPat) (TSyntax ``rcasesPatMed)`: `(rcasesPatMed| $stx:rcasesPat)`.
+pub fn rcases_pat_to_med(stx: &Syntax) -> Syntax {
+    node1(&KIND_PAT_MED, vec![null_node(vec![stx.clone()])])
+}
+
+/// `Coe (TSyntax ``rcasesPatMed) (TSyntax ``rcasesPatLo)`: `(rcasesPatLo| $stx:rcasesPatMed)`.
+pub fn rcases_pat_med_to_lo(stx: &Syntax) -> Syntax {
+    node1(&KIND_PAT_LO, vec![stx.clone(), null_node(vec![])])
+}
+
+lean_obj::import! {
+    // The `coe` lambdas of the four `Coe` instances (ported in `coe_exports`).
+    pub pap fn coe_ident_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr1Nil__lean___lam__0" / 1;
+    pub pap fn coe_med_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1NilMkStr4__lean___lam__0" / 1;
+    pub pap fn coe_lo_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil__lean___lam__0" / 1;
+    pub pap fn coe_rintro_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instCoeTSyntaxConsSyntaxNodeKindMkStr1Nil__lean___lam__0" / 1;
+}
+
+/// The four `Coe` instances (each its `coe` lambda; `Coe` has one field).
+pub fn inst_coe_ident() -> lean_obj::Obj {
+    use lean_obj::Value;
+    coe_ident_pap().into_obj()
+}
+pub fn inst_coe_med() -> lean_obj::Obj {
+    use lean_obj::Value;
+    coe_med_pap().into_obj()
+}
+pub fn inst_coe_lo() -> lean_obj::Obj {
+    use lean_obj::Value;
+    coe_lo_pap().into_obj()
+}
+pub fn inst_coe_rintro() -> lean_obj::Obj {
+    use lean_obj::Value;
+    coe_rintro_pap().into_obj()
+}
+
+/// The `coe` lambdas' entry points.
+pub mod coe_exports {
+    use super::*;
+
+    fn conv(stx: lean_obj::Obj, f: fn(&Syntax) -> Syntax) -> lean_obj::Obj {
+        crate::init_ports();
+        f(&Syntax::from_obj(stx)).into_obj()
+    }
+
+    pub fn coe_ident(stx: lean_obj::Obj) -> lean_obj::Obj {
+        conv(stx, ident_to_rcases_pat)
+    }
+    pub fn coe_med(stx: lean_obj::Obj) -> lean_obj::Obj {
+        conv(stx, rcases_pat_to_med)
+    }
+    pub fn coe_lo(stx: lean_obj::Obj) -> lean_obj::Obj {
+        conv(stx, rcases_pat_med_to_lo)
+    }
+    pub fn coe_rintro(stx: lean_obj::Obj) -> lean_obj::Obj {
+        conv(stx, rcases_pat_to_rintro_pat)
+    }
+}

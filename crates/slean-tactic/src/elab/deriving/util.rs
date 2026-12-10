@@ -475,6 +475,23 @@ pub fn mk_discrs(m: &MetaM<'_>, header: &Header, ind_val: &InductiveVal) -> Vec<
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
+/// `implicitBinderF`: `Parser.Term.implicitBinder` (its `requireType := false` default).
+pub fn implicit_binder_f() -> lean_types::lean::parser::types::Parser {
+    lean_calls::lean::parser::term::basic::implicit_binder(false)
+}
+
+/// `instBinderF`: `Parser.Term.instBinder`.
+pub fn inst_binder_f() -> lean_types::lean::parser::types::Parser {
+    lean_calls::lean::parser::term::basic::INST_BINDER
+        .get()
+        .clone()
+}
+
+/// `explicitBinderF`: `Parser.Term.explicitBinder` (its `requireType := false` default).
+pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
+    lean_calls::lean::parser::term::basic::explicit_binder(false)
+}
+
 pub mod exports {
     use super::*;
 

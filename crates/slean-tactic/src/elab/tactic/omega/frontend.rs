@@ -771,11 +771,7 @@ type Lc = lean_types::init::omega::linear_combo::LinearCombo;
 type LcResult = (Lc, Obj, Vec<Expr>);
 
 fn lc_to_expr(lc: &Lc) -> Expr {
-    let inst = lean_calls::lean::elab::tactic::omega::core::INST_TO_EXPR_LINEAR_COMBO.get();
-    Expr::from_obj(
-        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-            .apply1(lc.clone().into_obj()),
-    )
+    super::core::linear_combo_to_expr(lc)
 }
 
 /// `toExpr (c : Coeffs)`: the coefficients argument of `toExpr` of a linear combination.
@@ -1531,10 +1527,7 @@ pub fn omega(
 ) -> MetaResult<()> {
     let g2 = g.clone();
     m.with_mvar_context(g, move |m| {
-        let mp = lean_calls::lean::elab::tactic::omega::frontend::TRIVIAL
-            .get()
-            .clone()
-            .with_facts(facts);
+        let mp = meta_problem_trivial().with_facts(facts);
         let body = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
             omega_impl(m, mp.clone())
                 .map(|e| e.into_obj())
@@ -1872,6 +1865,54 @@ pub fn eval_omega(
     });
     lean_calls::lean::elab::tactic::basic::or_else::<Obj>(t, first.into_obj(), second.into_obj())?;
     Ok(())
+}
+
+lean_obj::import! {
+    // `Thunk.pure` (Init/Core.lean's boxed entry: the type argument is erased).
+    fn thunk_pure_boxed(alpha: Obj, a: Obj) -> Obj = "l_Thunk_pure___boxed";
+}
+
+/// `{}` for `Problem`: every field at its default (`∅` maps and sets at the default capacity, an
+/// empty explanation).
+fn problem_default() -> lean_types::lean::elab::tactic::omega::core::Problem {
+    use lean_types::lean::elab::tactic::omega::core::{Problem, ProblemApi};
+    let cap = Nat::small(8);
+    let (beq, hashable) = (super::core::coeffs_beq(), super::core::coeffs_hashable());
+    let explanation = thunk_pure_boxed(Obj::boxed(0), lean_obj::LString::new("").into_obj());
+    Problem::mk(
+        LArray::new(),
+        Nat::small(0),
+        lean_calls::lean_std::data::hash_map::basic::empty_with_capacity(&beq, &hashable, &cap),
+        lean_calls::lean_std::data::hash_set::basic::empty_with_capacity(&beq, &hashable, &cap),
+        List::nil(),
+        true,
+        lean_types::Option::none(),
+        lean_types::Thunk::from_obj(explanation),
+    )
+}
+
+static META_PROBLEM_TRIVIAL: lean_obj::LeanLazy<
+    lean_types::lean::elab::tactic::omega::frontend::MetaProblem,
+> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::elab::tactic::omega::frontend::{MetaProblem, MetaProblemApi};
+    let processed = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity(
+        lean_calls::lean::expr::EXPR_INST_B_EQ.get(),
+        lean_calls::lean::expr::EXPR_INST_HASHABLE.get(),
+        &Nat::small(8),
+    );
+    MetaProblem::mk(problem_default(), List::nil(), List::nil(), processed)
+});
+
+/// `MetaProblem.trivial`: `{ problem := {} }`, the other fields at their defaults.
+pub fn meta_problem_trivial() -> lean_types::lean::elab::tactic::omega::frontend::MetaProblem {
+    META_PROBLEM_TRIVIAL.get().clone()
+}
+
+/// `MetaProblem.instInhabited`: `⟨trivial⟩`.
+pub fn meta_problem_inst_inhabited() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::omega::frontend::MetaProblem,
+> {
+    lean_types::init::prelude::Inhabited::from_obj(META_PROBLEM_TRIVIAL.get().clone().into_obj())
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
