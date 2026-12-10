@@ -61,20 +61,38 @@ impl Ord for ModKey {
     }
 }
 
-fn mod_key(m: &Obj) -> ModKey {
-    ModKey(Name::cast_ref(field(m, 1)).clone())
+/// A module's name as an `OrdSet` key: shared, as the import sets are filled from Lake's job
+/// threads.
+struct SharedModKey(lean_obj::Shared<Name>);
+
+impl PartialEq for SharedModKey {
+    fn eq(&self, o: &Self) -> bool {
+        lean_containers::name::quick_cmp(self.0.get(), o.0.get()) == std::cmp::Ordering::Equal
+    }
+}
+impl Eq for SharedModKey {}
+impl PartialOrd for SharedModKey {
+    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for SharedModKey {
+    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+        lean_containers::name::quick_cmp(self.0.get(), o.0.get())
+    }
 }
 
 /// An `OrdModuleSet`: modules in first-insertion order without repeats.
 #[derive(Default)]
 struct OrdSet {
-    seen: std::collections::BTreeSet<ModKey>,
+    seen: std::collections::BTreeSet<SharedModKey>,
     mods: Vec<lean_obj::Shared<Obj>>,
 }
 
 impl OrdSet {
     fn insert(&mut self, m: &Obj) {
-        if self.seen.insert(mod_key(m)) {
+        let key = SharedModKey(lean_obj::Shared::new(Name::cast_ref(field(m, 1)).clone()));
+        if self.seen.insert(key) {
             self.mods.push(lean_obj::Shared::new(m.clone()));
         }
     }

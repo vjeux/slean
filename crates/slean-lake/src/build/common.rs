@@ -1955,7 +1955,9 @@ pub(crate) fn strings(a: &LArray<LString>) -> Vec<String> {
 }
 
 /// A `JobM` action (closure of the context, state and world) from a Rust body.
-pub(crate) fn job_action(body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + 'static) -> Obj {
+pub(crate) fn job_action(
+    body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + Send + Sync + 'static,
+) -> Obj {
     Closure::from_fn(7, move |args| {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
         let store = Store::cast_ref(&args[3]);
@@ -1970,7 +1972,7 @@ pub(crate) fn job_action(body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + '
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn map_file_job(
     job: Obj,
-    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
+    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + Send + Sync + 'static,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -1996,7 +1998,7 @@ pub(crate) fn map_file_job(
 pub(crate) fn map_job_kind(
     kind: Obj,
     job: Obj,
-    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
+    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + Send + Sync + 'static,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2012,7 +2014,7 @@ pub(crate) fn map_job_kind(
 pub(crate) fn map_job_kind_sync(
     kind: Obj,
     job: Obj,
-    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
+    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + Send + Sync + 'static,
     sync: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
@@ -2071,11 +2073,11 @@ pub fn build_o(
         add_pure_strings_trace(m, &tr, "traceArgs");
         let t = m.run(extra.get())?;
         m.add_trace(t);
-        let src = FilePath::from_obj(src);
-        let (o2, c2) = (o.get().clone(), compiler.get().clone());
+        let src = lean_obj::Shared::new(FilePath::from_obj(src));
+        let (o2, c2) = (o.clone(), compiler.clone());
         let mut args = weak.clone();
         args.extend(tr.iter().cloned());
-        let build = job_action(move |m| compile_o_in(m, &o2, &src, &args, &c2));
+        let build = job_action(move |m| compile_o_in(m, o2.get(), src.get(), &args, c2.get()));
         let art = build_artifact_in(
             m,
             o.get(),
@@ -2122,14 +2124,14 @@ pub fn internal_build_lean_o(
         }
         add_pure_strings_trace(m, &tr, "traceArgs");
         m.add_trace(platform_trace());
-        let src = FilePath::from_obj(src);
-        let o2 = o.get().clone();
+        let src = lean_obj::Shared::new(FilePath::from_obj(src));
+        let (o2, include2) = (o.clone(), include.clone());
         let (weak, tr) = (weak.clone(), tr.clone());
         let build = job_action(move |m| {
             let lean = lean_install(m);
             let l = lean.ctor().expect("a LeanInstall");
-            let include_dir = match &inc {
-                Some(pair) => FilePath::cast_ref(field(pair, 0)).clone(),
+            let include_dir = match include2.get().ctor() {
+                Some(c) => FilePath::cast_ref(field(c.field(0), 0)).clone(),
                 None => FilePath::cast_ref(l.field(4)).clone(),
             };
             let mut args = vec!["-I".to_string(), path_string(&include_dir)];
@@ -2137,7 +2139,7 @@ pub fn internal_build_lean_o(
             args.extend(weak.iter().cloned());
             args.extend(tr.iter().cloned());
             let cc = FilePath::cast_ref(l.field(14)).clone();
-            compile_o_in(m, &o2, &src, &args, &cc)
+            compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });
         let art = build_artifact_in(
             m,
@@ -2201,14 +2203,14 @@ pub fn build_static_lib(
     let objs = crate::build::job_monad::collect_array(o_file_jobs, LString::new("objs"));
     let lib = lean_obj::Shared::new(lib_file);
     let body = move |m: &mut JobM<'_>, o_files: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
-        let lib2 = lib.get().clone();
+        let lib2 = lib.clone();
         let o_files = lean_obj::Shared::new(o_files);
         let build = job_action(move |m| {
             let lean = lean_install(m);
             let ar = FilePath::cast_ref(lean.ctor().expect("a LeanInstall").field(13)).clone();
             let files = LArray::<FilePath>::cast_ref(o_files.get());
             let r = crate::build::actions::compile_static_lib(
-                lib2.clone(),
+                lib2.get().clone(),
                 files.clone(),
                 ar,
                 thin,
@@ -2587,7 +2589,10 @@ fn link_job(
     kind: Obj,
     link_objs: &LArray<Obj>,
     link_libs: &LArray<Obj>,
-    body: impl Fn(&mut JobM<'_>, LArray<FilePath>, LArray<Obj>) -> Result<Obj, Failed> + 'static,
+    body: impl Fn(&mut JobM<'_>, LArray<FilePath>, LArray<Obj>) -> Result<Obj, Failed>
+    + Send
+    + Sync
+    + 'static,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,

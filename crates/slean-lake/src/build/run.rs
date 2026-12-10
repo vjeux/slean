@@ -498,9 +498,9 @@ pub fn logger(ctx: Obj) -> Obj {
     let c = ctx_of(&ctx);
     // `MonadLog.stream out outLv useAnsi`: its `logEntry` (the instance itself), applied to an
     // entry and the world, writes the entry and returns `()`.
-    let (out, lv, ansi) = (c.out.clone(), c.out_lv, c.use_ansi);
+    let (out, lv, ansi) = (lean_obj::Shared::new(c.out.clone()), c.out_lv, c.use_ansi);
     Closure::from_fn(2, move |args| {
-        crate::util::log::log_to_stream(&args[0], out.clone(), lv, ansi);
+        crate::util::log::log_to_stream(&args[0], out.get().clone(), lv, ansi);
         Obj::boxed(0)
     })
     .into_obj()

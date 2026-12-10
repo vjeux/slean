@@ -372,7 +372,7 @@ fn zip_tasks(
     other_task: Obj,
     prio: u32,
     sync: bool,
-    f: impl Fn(Obj, Obj) -> Obj + 'static,
+    f: impl Fn(Obj, Obj) -> Obj + Send + Sync + 'static,
 ) -> Obj {
     let other = lean_obj::Shared::new(other_task);
     let f = std::sync::Arc::new(f);

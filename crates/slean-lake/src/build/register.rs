@@ -48,7 +48,7 @@ pub fn job_state_renew(s: Obj) -> Obj {
 }
 
 /// `{self with task := self.task.map f (sync := true)}` (the job's own kind).
-fn map_result_sync(job: Obj, f: impl Fn(Obj) -> Obj + 'static) -> Obj {
+fn map_result_sync(job: Obj, f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
     let f = Closure::from_fn(1, move |args| f(args[0].clone())).into_obj();
     let task = field(&job, 0).clone();
     let task = task_map_core_r(f, task, 0, 1, 0);
