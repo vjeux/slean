@@ -5,6 +5,7 @@ pub mod inlay_hints;
 pub mod semantic_highlighting;
 pub mod setup_file;
 pub mod utils;
+pub mod widget_requests;
 
 use crate::server::watchdog::{cmp_id, cmp_str};
 use lean_containers::tree_map::TreeMapExt;
