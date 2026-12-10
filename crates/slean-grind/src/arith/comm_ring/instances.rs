@@ -98,3 +98,122 @@ pub fn inst_monad_get_struct_of_nat_module_m() -> Obj {
         LeanLazy::new(|| get_struct_paps::of_nat_module_m_get_struct().into_obj());
     V.get().clone()
 }
+
+// ---------------------------------------------------------------------------------------------
+// `instance : MonadCanon M where canonExpr e := do shareCommon (← canon e); synthInstance? e :=
+// Grind.synthInstance? e` for the solver monads: the two lambdas ported, the dictionary over
+// their paps.
+// ---------------------------------------------------------------------------------------------
+
+use lean_types::monad::GoalM;
+
+/// `canonExpr e`: `shareCommon (← canon e)`.
+fn canon_expr(g: &mut GoalM<'_>, e: Obj) -> crate::handles::Res<Obj> {
+    let e = lean_calls::lean::meta::sym::canon::sym_canon(
+        crate::handles::sym(g),
+        lean_types::lean::expr::Expr::from_obj(e),
+    )?;
+    Ok(lean_calls::lean::meta::sym::sym_m::share_common(crate::handles::sym(g), e)?.into_obj())
+}
+
+/// `synthInstance? e`: `Sym.synthInstance? e`.
+fn synth_instance_q(g: &mut GoalM<'_>, e: Obj) -> crate::handles::Res<Obj> {
+    Ok(
+        lean_calls::lean::meta::sym::synth_instance::synth_instance_q(
+            crate::handles::sym(g),
+            lean_types::lean::expr::Expr::from_obj(e),
+        )?
+        .into_obj(),
+    )
+}
+
+macro_rules! canon_instances {
+    ($( $(#[$doc:meta])* $monad:ty => $lam0:ident, $lam1:ident, $inst:ident, $sym0:literal, $sym1:literal; )*) => {
+        $(
+            /// `canonExpr`'s lambda.
+            pub fn $lam0(m: &mut $monad, e: Obj) -> crate::handles::Res<Obj> {
+                canon_expr(m.inner_mut(), e)
+            }
+            /// `synthInstance?`'s lambda.
+            pub fn $lam1(m: &mut $monad, e: Obj) -> crate::handles::Res<Obj> {
+                synth_instance_q(m.inner_mut(), e)
+            }
+            $(#[$doc])*
+            pub fn $inst() -> Obj {
+                lean_obj::import! {
+                    pap fn canon_lam() -> lean_obj::closure::Closure = $sym0 / 13;
+                    pap fn synth_lam() -> lean_obj::closure::Closure = $sym1 / 13;
+                }
+                static V: LeanLazy<Obj> = LeanLazy::new(|| dict2(canon_lam(), synth_lam()));
+                V.get().clone()
+            }
+        )*
+    };
+}
+
+canon_instances! {
+    /// `instMonadCanonRingM`, built once.
+    lean_types::monad::RingM<'_> => entry_canon_ring_lam0, entry_canon_ring_lam1, inst_monad_canon_ring_m,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonRingM___lam__0___boxed",
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonRingM___lam__1___boxed";
+    /// `instMonadCanonSemiringM`, built once.
+    lean_types::monad::SemiringM<'_> => entry_canon_semiring_lam0, entry_canon_semiring_lam1, inst_monad_canon_semiring_m,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonSemiringM___lam__0___boxed",
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonSemiringM___lam__1___boxed";
+    /// `instMonadCanonNonCommRingM`, built once.
+    lean_types::monad::NonCommRingM<'_> => entry_canon_nc_ring_lam0, entry_canon_nc_ring_lam1, inst_monad_canon_non_comm_ring_m,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__0___boxed",
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__1___boxed";
+    /// `instMonadCanonNonCommSemiringM`, built once.
+    lean_types::monad::NonCommSemiringM<'_> => entry_canon_nc_semiring_lam0, entry_canon_nc_semiring_lam1, inst_monad_canon_non_comm_semiring_m,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommSemiringM___lam__0___boxed",
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommSemiringM___lam__1___boxed";
+    /// `Linear.instMonadCanonLinearM`, built once.
+    lean_types::monad::LinearM<'_> => entry_canon_linear_lam0, entry_canon_linear_lam1, inst_monad_canon_linear_m,
+        "l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM___lam__0___boxed",
+        "l_Lean_Meta_Grind_Arith_Linear_instMonadCanonLinearM___lam__1___boxed";
+}
+
+// ---------------------------------------------------------------------------------------------
+// `instance : MonadSetTermId M where setTermId e := setTermMId e` (a one-field class: the
+// closure over its lambda).
+// ---------------------------------------------------------------------------------------------
+
+macro_rules! set_term_id_instances {
+    ($( $(#[$doc:meta])* $monad:ty => $lam:ident, $inst:ident, $f:path, $sym:literal; )*) => {
+        $(
+            /// `setTermId`'s lambda.
+            pub fn $lam(m: &mut $monad, e: Obj) -> crate::handles::Res<Obj> {
+                $f(m, lean_types::lean::expr::Expr::from_obj(e))?;
+                Ok(Obj::boxed(0))
+            }
+            $(#[$doc])*
+            pub fn $inst() -> Obj {
+                lean_obj::import! {
+                    pap fn lam() -> lean_obj::closure::Closure = $sym / 13;
+                }
+                static V: LeanLazy<Obj> = LeanLazy::new(|| lam().into_obj());
+                V.get().clone()
+            }
+        )*
+    };
+}
+
+set_term_id_instances! {
+    /// `instMonadSetTermIdRingM`, built once.
+    lean_types::monad::RingM<'_> => entry_set_term_id_ring_lam, inst_monad_set_term_id_ring_m,
+        crate::arith::comm_ring::ring_m::set_term_ring_id,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdRingM___lam__0___boxed";
+    /// `instMonadSetTermIdSemiringM`, built once.
+    lean_types::monad::SemiringM<'_> => entry_set_term_id_semiring_lam, inst_monad_set_term_id_semiring_m,
+        crate::arith::comm_ring::semiring_m::set_term_semiring_id,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdSemiringM___lam__0___boxed";
+    /// `instMonadSetTermIdNonCommRingM`, built once.
+    lean_types::monad::NonCommRingM<'_> => entry_set_term_id_nc_ring_lam, inst_monad_set_term_id_non_comm_ring_m,
+        crate::arith::comm_ring::non_comm::set_term_non_comm_ring_id,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM___lam__0___boxed";
+    /// `instMonadSetTermIdNonCommSemiringM`, built once.
+    lean_types::monad::NonCommSemiringM<'_> => entry_set_term_id_nc_semiring_lam, inst_monad_set_term_id_non_comm_semiring_m,
+        crate::arith::comm_ring::non_comm::set_term_non_comm_semiring_id,
+        "l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommSemiringM___lam__0___boxed";
+}
