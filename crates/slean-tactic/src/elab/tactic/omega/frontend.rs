@@ -1976,6 +1976,31 @@ pub fn meta_problem_inst_inhabited() -> lean_types::init::prelude::Inhabited<
 pub mod exports {
     use super::*;
 
+    pub fn commit_when(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
+        crate::init_ports();
+        let t = lean_obj::closure::Closure::from_obj(t);
+        let state = m.inner().get_state();
+        let cache = m.get_state();
+        let r = t
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+        let r = lean_types::Prod::<Obj, lean_types::Boxed<bool>>::from_obj(r);
+        if !r.snd().get() {
+            m.inner_mut().state().set(state);
+            m.state().set(cache);
+        }
+        Ok(r.fst().clone())
+    }
+
+    pub fn without_modifying_state(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
+        crate::init_ports();
+        let t = lean_obj::closure::Closure::from_obj(t);
+        super::without_modifying_state(m, |m| {
+            t.call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     pub fn mk_eval_rfl_proof(m: &mut OmegaM<'_>, e: Expr, lc: &Lc) -> MetaResult<Expr> {
         crate::init_ports();
         super::mk_eval_rfl_proof(m, &e, lc)

@@ -1605,6 +1605,77 @@ static N_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
 pub mod exports {
     use super::*;
 
+    /// `withCaseRef arrow body x` through the `Monad m` and `MonadRef m` dictionaries:
+    /// `withRef (mkNullNode #[arrow, body]) x`, i.e. `bind getRef fun old => MonadRef.withRef
+    /// (replaceRef ref old) x`.
+    pub fn with_case_ref(
+        inst_monad: lean_types::init::prelude::Monad<Obj>,
+        inst_ref: lean_types::init::prelude::MonadRef<Obj>,
+        arrow: Syntax,
+        body: Syntax,
+        x: Obj,
+    ) -> Obj {
+        crate::init_ports();
+        let (inst_monad, inst_ref) = (inst_monad.into_obj(), inst_ref.into_obj());
+        let field = |o: &Obj, i: usize| o.ctor().expect("an instance structure").field(i).clone();
+        let r = crate::syntax::mk_null_node(vec![arrow, body]);
+        let get_ref = field(&inst_ref, 0);
+        let with_ref = field(&inst_ref, 1);
+        let f = Closure::from_fn(1, move |args| {
+            let old = Syntax::from_obj(args[0].clone());
+            let r = crate::syntax::replace_ref(&r, &old);
+            Closure::from_obj(with_ref.clone()).apply(vec![Obj::boxed(0), r.into_obj(), x.clone()])
+        });
+        Closure::from_obj(field(&inst_monad, 1)).apply(vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            get_ref,
+            f.into_obj(),
+        ])
+    }
+
+    /// `instInhabitedTacticM._redArg._lam_0`: `default : TermElabM α`, `throw default` (its
+    /// arguments, the tactic monad's contexts and state references, unused).
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_inhabited_tactic_m_lam(
+        _x0: &Obj,
+        _x1: &Obj,
+        _x2: &Obj,
+        _x3: &Obj,
+        _x4: &Obj,
+        _x5: &Obj,
+        _x6: &Obj,
+        _x7: &Obj,
+    ) -> Obj {
+        crate::init_ports();
+        use lean_types::lean::exception::ExceptionApi;
+        let ex = Exception::error(
+            Syntax::from_obj(Obj::boxed(0)),
+            lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                .get()
+                .clone(),
+        );
+        lean_obj::closure::est_out(Err(ex.into_obj()))
+    }
+
+    lean_obj::import! {
+        // The instances' functions: the lambda above and `Tactic.orElse` (Rust exports).
+        pub pap fn inst_inhabited_tactic_m_pap() -> Closure = "l_Lean_Elab_Tactic_instInhabitedTacticM___redArg___lam__0___boxed" / 9;
+        pub pap fn or_else_pap(alpha: Obj) -> Closure = "l_Lean_Elab_Tactic_orElse___boxed" / 12;
+    }
+
+    /// `instance : Inhabited (TacticM α)`.
+    pub fn inst_inhabited_tactic_m() -> lean_types::init::prelude::Inhabited<Obj> {
+        crate::init_ports();
+        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_tactic_m_pap().into_obj())
+    }
+
+    /// `instance : OrElse (TacticM α) := ⟨Tactic.orElse⟩`.
+    pub fn inst_or_else_tactic_m() -> lean_types::init::prelude::OrElse<Obj> {
+        crate::init_ports();
+        lean_types::init::prelude::OrElse::from_obj(or_else_pap(Obj::boxed(0)).into_obj())
+    }
+
     pub fn with_restore_or_save_full(
         t: &mut TacticM<'_>,
         reusable: lean_types::Option<

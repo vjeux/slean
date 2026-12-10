@@ -1338,6 +1338,33 @@ pub fn inst_to_string_fourier_motzkin_data() -> Obj {
 pub mod exports {
     use super::*;
 
+    lean_obj::import! {
+        // `Justification.toString` (exported above) awaiting the justification.
+        pub pap fn justification_to_string_pap(s: Obj, x: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Omega_Justification_toString" / 3;
+    }
+
+    pub fn justification_inst_to_string(
+        s: Constraint,
+        x: Coeffs,
+    ) -> lean_types::init::data::to_string::basic::ToString<Justification> {
+        crate::init_ports();
+        lean_types::init::data::to_string::basic::ToString::from_obj(
+            justification_to_string_pap(s.into_obj(), x.into_obj()).into_obj(),
+        )
+    }
+
+    pub fn justification_tidy_q(
+        s: Constraint,
+        c: Coeffs,
+        j: Justification,
+    ) -> lean_types::Option<Obj> {
+        crate::init_ports();
+        // `Σ s' c', Justification s' c'`: nested `Sigma.mk`s.
+        lean_types::Option::from_option(super::justification_tidy_q(&s, &c, &j).map(
+            |(s2, c2, j2)| lean_types::Prod::new(s2, lean_types::Prod::new(c2, j2)).into_obj(),
+        ))
+    }
+
     pub fn fact_to_string_lam(f: Obj) -> Obj {
         crate::init_ports();
         let f = Fact::from_obj(f);

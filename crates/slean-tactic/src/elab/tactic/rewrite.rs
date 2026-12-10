@@ -492,6 +492,27 @@ pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    pub fn rewrite_target(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        symm: bool,
+        config: RewriteConfig,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::rewrite_target(t, &stx, symm, &config)
+    }
+
+    pub fn rewrite_local_decl(
+        t: &mut TacticM<'_>,
+        stx: Syntax,
+        symm: bool,
+        fvar_id: lean_types::lean::expr::FVarId,
+        config: RewriteConfig,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        super::rewrite_local_decl(t, &stx, symm, &fvar_id, &config)
+    }
+
     pub fn fold_rw_rules_seq(
         t: &mut TacticM<'_>,
         token: Syntax,

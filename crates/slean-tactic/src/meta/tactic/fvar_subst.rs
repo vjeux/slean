@@ -155,6 +155,18 @@ pub fn local_decl_apply(s: &FVarSubst, d: &LocalDecl) -> LocalDecl {
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn any(p: lean_obj::Obj, s: FVarSubst) -> bool {
+        use lean_obj::Value;
+        crate::init_ports();
+        let p = lean_obj::closure::Closure::from_obj(p);
+        super::any(&s, |k, v| {
+            lean_types::Boxed::<bool>::from_obj(
+                p.apply(vec![k.clone().into_obj(), v.clone().into_obj()]),
+            )
+            .get()
+        })
+    }
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 

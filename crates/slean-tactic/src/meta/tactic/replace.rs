@@ -444,6 +444,18 @@ pub fn clear_value(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> Met
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn replace_local_decl(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        type_new: Expr,
+        eq_proof: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::assert::AssertAfterResult> {
+        crate::init_ports();
+        let r = super::replace_local_decl(m, &mvar_id, &fvar_id, type_new, eq_proof)?;
+        Ok(crate::meta::tactic::assert::assert_after_result_to_lean(r))
+    }
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 

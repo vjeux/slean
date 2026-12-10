@@ -66,6 +66,9 @@ pub fn init() {
     N_TACTIC_M.set(dotted(&["Lean", "Elab", "Tactic", "TacticM"]));
     N_UNIT.set(dotted(&["Unit"]));
     KIND_REPLACE.set(dotted(&["Lean", "Parser", "Tactic", "replace"]));
+    KIND_CLEAR_VALUE_ARG.set(dotted(&["Lean", "Parser", "Tactic", "clearValueArg"]));
+    KIND_CLEAR_VALUE_STAR.set(dotted(&["Lean", "Parser", "Tactic", "clearValueStar"]));
+    KIND_CLEAR_VALUE_HYP.set(dotted(&["Lean", "Parser", "Tactic", "clearValueHyp"]));
     KIND_TACTIC_HAVE.set(dotted(&["Lean", "Parser", "Tactic", "tacticHave__"]));
     KIND_LET_CONFIG.set(dotted(&["Lean", "Parser", "Term", "letConfig"]));
     N_GO_EVEN_DECL.set(
@@ -1596,6 +1599,9 @@ static N_FUNCTOR_DISCARD: LeanStatic<Name> = LeanStatic::new();
 static N_TACTIC_M: LeanStatic<Name> = LeanStatic::new();
 static N_UNIT: LeanStatic<Name> = LeanStatic::new();
 static KIND_REPLACE: LeanStatic<Name> = LeanStatic::new();
+static KIND_CLEAR_VALUE_ARG: LeanStatic<Name> = LeanStatic::new();
+static KIND_CLEAR_VALUE_STAR: LeanStatic<Name> = LeanStatic::new();
+static KIND_CLEAR_VALUE_HYP: LeanStatic<Name> = LeanStatic::new();
 static KIND_TACTIC_HAVE: LeanStatic<Name> = LeanStatic::new();
 static KIND_LET_CONFIG: LeanStatic<Name> = LeanStatic::new();
 
@@ -1898,8 +1904,245 @@ pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
+/// `evalClearValue`: `clear_value (h : x = v)* x* *`, the values of the named local definitions
+/// cleared, each `(h : x = v)` first recorded as a hypothesis `h : x = v`.
+pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean::expr::FVarId;
+    use lean_types::lean::local_context::LocalDeclView;
+    use lean_types::lean::message::MessageDataApi;
+    use lean_types::lean::metavar_context::MetavarContextApi;
+    use slean_meta::imports::MetaResult;
+    let args: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
+    crate::elab::tactic::basic::with_main_context(t, |t| {
+        // Elaboration phase
+        let mvar_counter_saved = meta(t).with_state(|s| s.mctx().mvar_counter().clone());
+        let mut fvar_ids: Vec<FVarId> = Vec::new();
+        let mut has_star = false;
+        let mut hyp_stxs: Vec<Syntax> = Vec::new();
+        let mut hyps: Vec<crate::meta::tactic::assert::Hypothesis> = Vec::new();
+        let push_fvar_id = |t: &mut TacticM<'_>,
+                            fvar_ids: &mut Vec<FVarId>,
+                            x: &Syntax,
+                            f: FVarId|
+         -> TacticResult<()> {
+            let d = meta(t).get_fvar_decl(&f)?;
+            if !matches!(d.view(), LocalDeclView::Ldecl { .. }) {
+                return calls::throw_error_at(
+                    meta(t),
+                    x,
+                    m!(
+                        "Hypothesis `",
+                        Expr::fvar(f.clone()),
+                        "` is not a local definition."
+                    ),
+                );
+            }
+            if fvar_ids.contains(&f) {
+                return calls::throw_error_at(
+                    meta(t),
+                    x,
+                    m!(
+                        "Hypothesis `",
+                        Expr::fvar(f.clone()),
+                        "` appears multiple times."
+                    ),
+                );
+            }
+            fvar_ids.push(f);
+            Ok(())
+        };
+        for arg in &args {
+            if !syntax::is_node_of(arg, KIND_CLEAR_VALUE_ARG.get(), 1) {
+                return throw_unsupported_syntax();
+            }
+            let inner = syntax::arg(arg, 0);
+            if syntax::is_node_of(&inner, KIND_CLEAR_VALUE_STAR.get(), 1) {
+                if has_star {
+                    return calls::throw_error_at(
+                        meta(t),
+                        arg,
+                        m!("Multiple `*` arguments provided."),
+                    );
+                }
+                has_star = true;
+            } else if syntax::is_node_of(&inner, KIND_CLEAR_VALUE_HYP.get(), 7) {
+                let (h, x, v) = (
+                    syntax::arg(&inner, 1),
+                    syntax::arg(&inner, 3),
+                    syntax::arg(&inner, 5),
+                );
+                let f = crate::elab::tactic::elab_term::get_fvar_id(t, &x)?;
+                push_fvar_id(t, &mut fvar_ids, &x, f.clone())?;
+                let d = meta(t).get_fvar_decl(&f)?;
+                let (e, ty) = match d.view() {
+                    LocalDeclView::Ldecl { value, r#type, .. } => (value.clone(), r#type.clone()),
+                    _ => unreachable!("checked a local definition"),
+                };
+                let e2 = crate::elab::tactic::elab_term::elab_term_ensuring_type(
+                    t,
+                    &v,
+                    Some(ty),
+                    false,
+                )?;
+                let ok = calls::with_assignable_synthetic_opaque(meta(t), |m| {
+                    m.is_def_eq(e.clone(), e2.clone())
+                })?;
+                if !ok {
+                    let pair = calls::with_assignable_synthetic_opaque(meta(t), |m| {
+                        lean_calls::lean::meta::check::add_pp_explicit_to_expose_diff(
+                            m,
+                            e.clone(),
+                            e2.clone(),
+                        )
+                    })?;
+                    let (e, e2) = (pair.fst().clone(), pair.snd().clone());
+                    return calls::throw_error_at(
+                        meta(t),
+                        &v,
+                        m!(
+                            "Provided term",
+                            slean_core::rt::message::indent_expr(&e2),
+                            "\nis not definitionally equal to",
+                            slean_core::rt::message::indent_d(m!(Expr::fvar(f.clone()), " := ", e))
+                        ),
+                    );
+                }
+                let mvars =
+                    lean_calls::lean::meta::collect_m_vars::get_m_vars(meta(t), e2.clone())?;
+                let gs: Vec<MVarId> = mvars.iter().cloned().collect();
+                let mvars = crate::elab::tactic::elab_term::filter_old_mvars(
+                    meta(t),
+                    &gs,
+                    &mvar_counter_saved,
+                );
+                lean_calls::lean::elab::tactic::elab_term::log_unassigned_and_abort(
+                    t,
+                    &LArray::from_vec(mvars),
+                )?;
+                let user_name = if syntax::is_node_of(&h, KIND_BINDER_IDENT.get(), 1)
+                    && matches!(
+                        syntax::arg(&h, 0).view(),
+                        lean_types::init::prelude::SyntaxView::Ident { .. }
+                    ) {
+                    syntax::get_id(&syntax::arg(&h, 0))
+                } else {
+                    crate::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                        meta(t),
+                        NAME_H.get().clone(),
+                    )?
+                };
+                let fx = Expr::fvar(f.clone());
+                let ty =
+                    lean_calls::lean::meta::app_builder::mk_eq(meta(t), fx.clone(), e2.clone())?;
+                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(meta(t), fx)?;
+                let value =
+                    lean_calls::lean::meta::app_builder::mk_expected_prop_hint(refl, ty.clone());
+                hyps.push(crate::meta::tactic::assert::Hypothesis {
+                    user_name,
+                    ty,
+                    value,
+                    binder_info: lean_types::lean::expr::BinderInfo::Default,
+                    kind: lean_types::lean::local_context::LocalDeclKind::Default,
+                });
+                hyp_stxs.push(h);
+            } else {
+                let f = crate::elab::tactic::elab_term::get_fvar_id(t, &inner)?;
+                push_fvar_id(t, &mut fvar_ids, &inner, f)?;
+            }
+        }
+        // Clearing phase
+        let g = crate::elab::tactic::basic::pop_main_goal(t)?;
+        let (hyp_fvar_ids, mut g) =
+            crate::meta::tactic::assert::assert_hypotheses(meta(t), &g, &hyps)?;
+        let g_ctx = g.clone();
+        t.with_mvar_context_tactic(&g_ctx, |t| -> TacticResult<()> {
+            for (hs, hf) in hyp_stxs.iter().zip(hyp_fvar_ids.iter()) {
+                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                    t.inner_mut(),
+                    hs.clone(),
+                    Expr::fvar(hf.clone()),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    Name::anonymous(),
+                    true,
+                    false,
+                )?;
+            }
+            Ok(())
+        })?;
+        let g0 = g.clone();
+        let to_clear: Vec<FVarId> =
+            meta(t).with_mvar_context(&g0, |m| -> MetaResult<Vec<FVarId>> {
+                if has_star {
+                    Ok(crate::elab::tactic::generalize::get_local_hyps(m))
+                } else {
+                    calls::sort_fvar_ids(m, &fvar_ids)
+                }
+            })?;
+        let mut succeeded = false;
+        for f in to_clear.iter().rev() {
+            let gc = g.clone();
+            let r: Option<MVarId> = t.try_catch_restore(
+                |t| crate::meta::tactic::replace::clear_value(meta(t), &gc, f).map(Some),
+                |t, _ex| {
+                    if fvar_ids.contains(f) {
+                        let g1 = g.clone();
+                        let f1 = f.clone();
+                        return meta(t).with_mvar_context(&g1, |m| {
+                            crate::meta::tactic::util::throw_error(
+                                m,
+                                m!(
+                                    "Tactic `clear_value` failed, the value of `",
+                                    Expr::fvar(f1.clone()),
+                                    "` cannot be cleared.\n",
+                                    lean_types::lean::message::MessageData::of_goal(g1.clone())
+                                ),
+                            )
+                        });
+                    }
+                    Ok(None)
+                },
+            )?;
+            if let Some(g2) = r {
+                g = g2;
+                succeeded = true;
+            }
+        }
+        if !succeeded {
+            let g1 = g.clone();
+            return meta(t).with_mvar_context(&g1, |m| {
+                crate::meta::tactic::util::throw_error(
+                    m,
+                    m!(
+                        "Tactic `clear_value` failed to clear any values.\n",
+                        lean_types::lean::message::MessageData::of_goal(g1.clone())
+                    ),
+                )
+            });
+        }
+        crate::elab::tactic::basic::push_goal(t, g);
+        Ok(())
+    })
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn for_each_var(
+        t: &mut TacticM<'_>,
+        hs: &LArray<Syntax>,
+        tac: lean_obj::Obj,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        use lean_obj::Value;
+        let tac = lean_obj::closure::Closure::from_obj(tac);
+        let hs: Vec<Syntax> = hs.iter().cloned().collect();
+        super::for_each_var(t, &hs, |m, g, f| {
+            tac.call(m, vec![g.into_obj(), f.into_obj()])
+                .map(MVarId::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
 
     pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
@@ -1996,7 +2239,8 @@ pub mod exports {
         eval_trace_state,
         eval_trace_message,
         eval_dbg_trace,
-        eval_sleep;
+        eval_sleep,
+        eval_clear_value;
         owned: eval_choice,
         eval_intros,
         eval_revert,

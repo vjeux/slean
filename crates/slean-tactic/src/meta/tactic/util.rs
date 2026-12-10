@@ -394,8 +394,28 @@ pub fn is_subsingleton(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<bool> {
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
+
 pub mod exports {
     use super::*;
+
+    pub fn saturate(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        x: lean_obj::Obj,
+    ) -> MetaResult<List<MVarId>> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let x = lean_obj::closure::Closure::from_obj(x);
+        super::saturate(m, mvar_id, &mut |m, g: &MVarId| {
+            x.call(m, vec![g.clone().into_obj()])
+                .map(|o| {
+                    lean_types::Option::<List<MVarId>>::from_obj(o)
+                        .get()
+                        .cloned()
+                })
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
     use lean_obj::LArray;
     #[allow(unused_imports)]
     use lean_types::prelude::*;

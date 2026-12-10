@@ -118,6 +118,25 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    pub fn delta_target(
+        t: &mut TacticM<'_>,
+        decl_names: lean_obj::LArray<Name>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::delta_target(t, &names)
+    }
+
+    pub fn delta_local_decl(
+        t: &mut TacticM<'_>,
+        decl_names: lean_obj::LArray<Name>,
+        fvar_id: lean_types::lean::expr::FVarId,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::delta_local_decl(t, &names, &fvar_id)
+    }
+
     pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_delta(t, stx)

@@ -441,6 +441,31 @@ pub mod exports {
         super::match_kind_is_eq(m, mk_of_lean(mk), &a, &b)
     }
 
+    pub fn match_kind_to_string_descr(
+        mk: &lean_types::lean::elab::tactic::guard::MatchKind,
+    ) -> lean_obj::LString {
+        crate::init_ports();
+        lean_obj::LString::new(super::match_kind_descr(mk_of_lean(mk)))
+    }
+
+    pub fn colon_to_match_kind(
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
+        crate::init_ports();
+        lean_types::Option::from_option(
+            super::to_match_kind(&Syntax::from_obj(stx.into_obj()), "colon").map(mk_to_lean),
+        )
+    }
+
+    pub fn colon_eq_to_match_kind(
+        stx: lean_types::init::prelude::TSyntax,
+    ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
+        crate::init_ports();
+        lean_types::Option::from_option(
+            super::to_match_kind(&Syntax::from_obj(stx.into_obj()), "colonEq").map(mk_to_lean),
+        )
+    }
+
     pub fn equal_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {

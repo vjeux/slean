@@ -386,17 +386,7 @@ pub fn get_custom_eliminator_q(
         };
         key.push(decl_name.clone());
     }
-    let ext = lean_calls::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
-        .get()
-        .clone();
-    // `ext.ext.toEnvExtension.asyncMode`
-    let field = |o: &lean_obj::Obj, i: usize| o.ctor().expect("a structure").field(i).clone();
-    let async_mode = field(&field(&field(&ext, 1), 0), 2);
-    let inst = lean_calls::lean::meta::tactic::elim_info::INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT
-        .get()
-        .clone()
-        .into_obj();
-    let state = scoped_env_ext_get_state(&inst, &ext, m.env().into_obj(), &async_mode, 0);
+    let state = custom_eliminators_state(m.env().into_obj());
     let k =
         lean_types::Prod::new(lean_types::Boxed::new(induction), LArray::from_vec(key)).into_obj();
     let r = custom_eliminators_find_q(&state, &k);
@@ -427,6 +417,14 @@ pub fn add_custom_eliminator_entry(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn get_custom_eliminators(
+        c: &mut lean_types::monad::CoreM<'_>,
+    ) -> slean_meta::imports::MetaResult<lean_types::lean::meta::tactic::elim_info::CustomEliminators>
+    {
+        crate::init_ports();
+        Ok(super::get_custom_eliminators(c))
+    }
 
     pub fn add_custom_eliminator(
         m: &mut MetaM<'_>,
@@ -501,4 +499,29 @@ pub mod exports {
         crate::init_ports();
         super::mk_custom_eliminator(m, &elim_name, induction)
     }
+}
+
+/// `customEliminatorExt.getState env`.
+fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
+    let ext = lean_calls::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
+        .get()
+        .clone();
+    // `ext.ext.toEnvExtension.asyncMode`
+    let field = |o: &lean_obj::Obj, i: usize| o.ctor().expect("a structure").field(i).clone();
+    let async_mode = field(&field(&field(&ext, 1), 0), 2);
+    let inst = lean_calls::lean::meta::tactic::elim_info::INST_INHABITED_CUSTOM_ELIMINATORS_DEFAULT
+        .get()
+        .clone()
+        .into_obj();
+    scoped_env_ext_get_state(&inst, &ext, env, &async_mode, 0)
+}
+
+/// `getCustomEliminators`: the registered custom eliminators.
+pub fn get_custom_eliminators(
+    c: &mut lean_types::monad::CoreM<'_>,
+) -> lean_types::lean::meta::tactic::elim_info::CustomEliminators {
+    use slean_core::rt::core_m::CoreOps;
+    lean_types::lean::meta::tactic::elim_info::CustomEliminators::from_obj(
+        custom_eliminators_state(c.env().into_obj()),
+    )
 }

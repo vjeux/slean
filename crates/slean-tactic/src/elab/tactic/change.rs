@@ -89,6 +89,16 @@ pub fn elab_change(
     p: &Syntax,
     err: DefeqError,
 ) -> TacticResult<Expr> {
+    elab_change_with(t, e, p, move |_, p, e| Ok(err.message(p, e)))
+}
+
+/// `elabChange e p mkDefeqError` with any `mkDefeqError`.
+pub fn elab_change_with(
+    t: &mut TacticM<'_>,
+    e: &Expr,
+    p: &Syntax,
+    err: impl Fn(&mut MetaM<'_>, &Expr, &Expr) -> MetaResult<MessageData> + 'static,
+) -> TacticResult<Expr> {
     let e2 = e.clone();
     let p_stx = p.clone();
     let p = run_term_elab(
@@ -125,7 +135,7 @@ pub fn elab_change(
                         p2.clone(),
                         e3.clone(),
                     )?;
-                    Ok(err.message(pair.fst(), pair.snd()))
+                    err(m, pair.fst(), pair.snd())
                 });
                 r.map(|msg: MessageData| msg.into_obj())
                     .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
@@ -200,6 +210,31 @@ pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn elab_change(
+        t: &mut TacticM<'_>,
+        e: Expr,
+        p: lean_types::init::prelude::TSyntax,
+        mk_defeq_error: lean_obj::Obj,
+    ) -> TacticResult<Expr> {
+        crate::init_ports();
+        let p = Syntax::from_obj(p.into_obj());
+        let k = Closure::from_obj(mk_defeq_error);
+        super::elab_change_with(t, &e, &p, move |m, a, b| {
+            k.call(m, vec![a.clone().into_obj(), b.clone().into_obj()])
+                .map(MessageData::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
+    pub fn elab_change_default_error(
+        _m: &mut lean_types::monad::MetaM<'_>,
+        p: Expr,
+        tgt: Expr,
+    ) -> slean_meta::imports::MetaResult<MessageData> {
+        crate::init_ports();
+        Ok(DefeqError::Change.message(&p, &tgt))
+    }
 
     pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();

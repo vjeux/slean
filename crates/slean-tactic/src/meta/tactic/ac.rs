@@ -587,6 +587,45 @@ pub fn eval_nf0(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    pub fn bin(op: Expr, l: Expr, r: Expr) -> Expr {
+        crate::init_ports();
+        Expr::app(Expr::app(op, l), r)
+    }
+
+    pub fn to_ac_expr(
+        m: &mut MetaM<'_>,
+        op: Expr,
+        l: Expr,
+        r: Expr,
+    ) -> MetaResult<lean_types::Prod<LArray<Expr>, AcExpr>> {
+        crate::init_ports();
+        let (vars, e) = super::to_ac_expr(m, &op, &l, &r)?;
+        Ok(lean_types::Prod::new(LArray::from_vec(vars), e))
+    }
+
+    pub fn abstract_atoms(
+        m: &mut MetaM<'_>,
+        pc: PreContext,
+        atoms: LArray<Expr>,
+        k: lean_obj::Obj,
+    ) -> MetaResult<Expr> {
+        use lean_obj::Value;
+        crate::init_ports();
+        let k = lean_obj::closure::Closure::from_obj(k);
+        let atoms: Vec<Expr> = atoms.iter().cloned().collect();
+        super::abstract_atoms(m, &pc, &atoms, &mut |m, pairs| {
+            let arr: Vec<lean_types::Prod<Expr, lean_types::Option<Expr>>> = pairs
+                .iter()
+                .map(|(a, b)| {
+                    lean_types::Prod::new(a.clone(), lean_types::Option::from_option(b.clone()))
+                })
+                .collect();
+            k.call(m, vec![LArray::from_vec(arr).into_obj()])
+                .map(Expr::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
     pub fn get_instance(
         m: &mut MetaM<'_>,
         cls: Name,
