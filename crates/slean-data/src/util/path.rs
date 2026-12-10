@@ -286,3 +286,97 @@ pub fn file_path_add_extension(p: &FilePath, ext: &str) -> FilePath {
 pub fn file_path_with_extension(p: &FilePath, ext: &str) -> FilePath {
     fp(&with_extension(p.to_string().as_str(), ext))
 }
+
+// ----- The library directory, the search path reference and `findOLean` -----
+
+/// `Internal.isStage0 ()`: `lean_internal_is_stage0`, lean.h's inline constant `LEAN_IS_STAGE0`
+/// (as in slean-rt-core), false outside a stage-0 build.
+fn is_stage0(_u: lean_obj::Obj) -> bool {
+    false
+}
+
+fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
+    lean_obj::monad::LeanRef::new(lean_calls::lean::util::path::SEARCH_PATH_REF.get().clone())
+        .expect("searchPathRef: an IO.Ref")
+}
+
+fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
+    lean_obj::monad::LeanRef::new(
+        lean_calls::lean::util::path::OLEAN_ROOT_CACHE_REF
+            .get()
+            .clone(),
+    )
+    .expect("oleanRootCacheRef: an IO.Ref")
+}
+
+/// `getLibDir leanSysroot`: `<sysroot>/lib/lean` (`<sysroot>/../stage1/lib/lean` for a stage0
+/// executable).
+pub fn get_lib_dir(sysroot: FilePath) -> Result<FilePath, IoError> {
+    let mut build_dir = sysroot.to_string().as_str().to_owned();
+    if is_stage0(lean_obj::Obj::boxed(0)) {
+        build_dir = join(&join(&build_dir, ".."), "stage1");
+    }
+    Ok(fp(&join(&join(&build_dir, "lib"), "lean")))
+}
+
+/// `getBuiltinSearchPath leanSysroot`: `[← getLibDir leanSysroot]`.
+pub fn get_builtin_search_path(sysroot: FilePath) -> Result<List<FilePath>, IoError> {
+    Ok(List::from_vec(vec![get_lib_dir(sysroot)?]))
+}
+
+/// `initSearchPath leanSysroot sp`: `sp`, then `LEAN_PATH`'s entries, then the builtin path.
+pub fn init_search_path(sysroot: FilePath, sp: List<FilePath>) -> Result<lean_obj::Obj, IoError> {
+    let rest = add_search_path_from_env(get_builtin_search_path(sysroot)?)?;
+    let mut all: Vec<FilePath> = sp.iter().cloned().collect();
+    all.extend(rest.iter().cloned());
+    search_path_ref().set(List::from_vec(all).into_obj());
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `initSearchPathInternal` (private, `lean_init_search_path`): from `getBuildDir`.
+pub fn init_search_path_internal() -> Result<lean_obj::Obj, IoError> {
+    init_search_path(get_build_dir()?, List::nil())
+}
+
+fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
+    let (mut a, mut b) = (a.iter(), b.iter());
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) if x.to_string().as_str() == y.to_string().as_str() => {}
+            _ => return false,
+        }
+    }
+}
+
+/// `findOLean mod`: through the root-package cache (`oleanRootCacheRef`), valid while the search
+/// path is the one it was resolved against; an unknown package is reported by the original.
+pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
+    use lean_types::{Prod, ProdApi};
+    type Cache = List<Prod<Name, FilePath>>;
+    let sp = List::<FilePath>::from_obj(search_path_ref().get());
+    let pkg = get_root(&m);
+    let cached = Prod::<List<FilePath>, Cache>::from_obj(olean_root_cache_ref().get());
+    let cache: Cache = if search_path_eq(cached.fst(), &sp) {
+        cached.snd().clone()
+    } else {
+        List::nil()
+    };
+    let ext = LString::new("olean");
+    if let Some(e) = cache
+        .iter()
+        .find(|e| lean_calls::init::prelude::name_beq(e.fst(), &pkg))
+    {
+        return Ok(mod_to_file_path(e.snd(), m, &ext));
+    }
+    match find_root(&sp, "olean", &m) {
+        Some(root) => {
+            let entry = Prod::new(pkg, root.clone());
+            let cache = List::cons(entry, cache);
+            olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
+            Ok(mod_to_file_path(&root, m, &ext))
+        }
+        None => crate::exports::lean_util_path::originals::find_olean(m)
+            .map_err(|e| IoError::from_obj(e.into_obj())),
+    }
+}

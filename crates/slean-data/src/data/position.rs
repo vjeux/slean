@@ -120,3 +120,30 @@ pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
         },
     }
 }
+
+/// `FileMap.ofPosition text pos`: the start of line `pos.line` (the last line start when past
+/// the end, 0 for an empty map), advanced by `pos.column` characters, stopping at the end (an
+/// invalid line start panics through the original's `String.pos!`).
+pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
+    let positions = text.positions();
+    let line = p.line().to_u64().map_or(usize::MAX, |n| n as usize);
+    let col_pos = if line.saturating_sub(1) < positions.len() {
+        byte(positions.get(line.saturating_sub(1)).expect("in range"))
+    } else if positions.len() == 0 {
+        0
+    } else {
+        byte(positions.get(positions.len() - 1).expect("nonempty"))
+    };
+    let src = text.source().as_str();
+    if !src.is_char_boundary(col_pos.min(src.len())) || col_pos > src.len() {
+        return crate::exports::lean_data_position::originals::of_position(text, p);
+    }
+    let mut i = col_pos;
+    let mut n = p.column().to_u64().unwrap_or(u64::MAX);
+    let bytes = src.as_bytes();
+    while n > 0 && i < bytes.len() {
+        i = next(bytes, i);
+        n -= 1;
+    }
+    pos(i)
+}

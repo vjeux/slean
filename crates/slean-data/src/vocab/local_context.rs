@@ -880,3 +880,24 @@ pub fn find_from_user_names_entry(
 ) -> lean_obj::LArray<LocalDecl> {
     find_from_user_names(&l, user_names, start)
 }
+
+/// `mkLetDeclExported l fvarId userName type value nondep` (private, `lean_local_ctx_mk_let_decl`):
+/// `mkLetDecl` with the default kind.
+pub fn mk_let_decl_exported(
+    l: LocalContext,
+    fvar_id: FVarId,
+    user_name: Name,
+    ty: Expr,
+    value: Expr,
+    nondep: bool,
+) -> LocalContext {
+    mk_let_decl(
+        l,
+        fvar_id,
+        user_name,
+        ty,
+        value,
+        nondep,
+        LocalDeclKind::Default,
+    )
+}

@@ -287,3 +287,9 @@ pub fn is_metaprogramming(n: Name) -> bool {
                 .any(|s| atom(c, s))
         })
 }
+
+/// `quickCmpImpl n₁ n₂` (private, `quickCmp`'s `@[implemented_by]`): pointer equality first,
+/// then the hashes, then `quickCmpAux`.
+pub fn quick_cmp_impl(n1: &Name, n2: &Name) -> LOrdering {
+    lean_ordering(name::quick_cmp(n1, n2))
+}

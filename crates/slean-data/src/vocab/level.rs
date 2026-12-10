@@ -607,3 +607,70 @@ pub fn mk_level_max_ex(u: Level, v: Level) -> Level {
 pub fn mk_level_imax_ex(u: Level, v: Level) -> Level {
     Level::imax(u, v)
 }
+
+// ----- The constructors with their computed `data` (`Level.data`, `_override`) -----
+//
+// Each builds the constructor object (`Lean.Level.<c>._impl`: the fields, then the `data` word
+// at scalar offset 0) with the `data` of Lean/Level.lean's computed field, as the compiled
+// `Lean.Level.<c>._override` does; they must not call `Level::<c>`, the override's symbol.
+
+/// `mixHash` (`lean_uint64_mix_hash`).
+fn mix_hash(mut h: u64, mut k: u64) -> u64 {
+    const M: u64 = 0xc6a4a7935bd1e995;
+    k = k.wrapping_mul(M);
+    k ^= k >> 47;
+    k ^= M;
+    h ^= k;
+    h.wrapping_mul(M)
+}
+
+fn ctor_level<const N: usize>(tag: u8, fields: [Obj; N], data: u64) -> Level {
+    Level::from_obj(Obj::new_ctor(tag, fields, 8).u64(0, data).finish())
+}
+
+/// `Level.succ u`.
+pub fn succ_override(u: Level) -> Level {
+    let d = u.data();
+    let h = mix_hash(2243, data_hash(d));
+    let depth = nat(data_depth(d) as u64 + 1);
+    let data = lean_calls::lean::level::mk_data(h, depth, data_has_mvar(d), data_has_param(d));
+    ctor_level(1, [u.into_obj()], data)
+}
+
+fn max_data(salt: u64, a: &Level, b: &Level) -> u64 {
+    let (da, db) = (a.data(), b.data());
+    let h = mix_hash(salt, mix_hash(data_hash(da), data_hash(db)));
+    let depth = nat(data_depth(da).max(data_depth(db)) as u64 + 1);
+    lean_calls::lean::level::mk_data(
+        h,
+        depth,
+        data_has_mvar(da) || data_has_mvar(db),
+        data_has_param(da) || data_has_param(db),
+    )
+}
+
+/// `Level.max u v`.
+pub fn max_override(a: Level, b: Level) -> Level {
+    let data = max_data(2251, &a, &b);
+    ctor_level(2, [a.into_obj(), b.into_obj()], data)
+}
+
+/// `Level.imax u v`.
+pub fn imax_override(a: Level, b: Level) -> Level {
+    let data = max_data(2267, &a, &b);
+    ctor_level(3, [a.into_obj(), b.into_obj()], data)
+}
+
+/// `Level.param name`.
+pub fn param_override(n: Name) -> Level {
+    let h = mix_hash(2239, n.hash());
+    let data = lean_calls::lean::level::mk_data(h, nat(0), false, true);
+    ctor_level(4, [n.into_obj()], data)
+}
+
+/// `Level.mvar mvarId`: `hash mvarId` is the derived `mixHash 0 (hash mvarId.name)`.
+pub fn mvar_override(id: LevelMVarId) -> Level {
+    let h = mix_hash(2237, mix_hash(0, id.name().hash()));
+    let data = lean_calls::lean::level::mk_data(h, nat(0), true, false);
+    ctor_level(5, [id.into_obj()], data)
+}

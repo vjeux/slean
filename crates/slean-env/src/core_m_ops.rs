@@ -284,3 +284,196 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
 /// `Core.State.messages`' and `MessageLog.loggedKinds`' field indices.
 const MESSAGES: usize = 7;
 const LOGGED_KINDS: usize = 2;
+
+// ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
+
+/// `Core.State.recordedDeps`'s field index.
+const RECORDED_DEPS: usize = 6;
+
+/// `Core.modifyRecordedDeps f`.
+fn modify_recorded_deps(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
+) {
+    m.state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let d = lean_types::lean::core_m::RecordedDeps::from_obj(sm.take(RECORDED_DEPS));
+            sm.set(RECORDED_DEPS, f(d).into_obj());
+        }
+        State::from_obj(o)
+    });
+}
+
+/// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
+pub fn check_max_heartbeats_core(
+    m: &mut CoreM<'_>,
+    module_name: lean_obj::LString,
+    option_name: Name,
+    max: &Nat,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::ColdApi;
+    if max.is_zero() {
+        return Ok(unit());
+    }
+    let num = lean_calls::init::system::io::get_num_heartbeats();
+    let init = m.ctx().to_cold().init_heartbeats().clone();
+    if Nat::sub(&num, &init) > *max {
+        let mn = Name::str(Name::anonymous(), module_name);
+        return lean_calls::lean::core_m::throw_max_heartbeat(m, mn, option_name, max);
+    }
+    Ok(unit())
+}
+
+/// `recordOptionAccess name value` (private): inside a recording computation, the first lookup of
+/// `name` that agrees with the recording's base options.
+pub fn record_option_access(
+    m: &mut CoreM<'_>,
+    name: Name,
+    value: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::RecordedDepsApi;
+    if !m.ctx().is_recording_deps() {
+        return Ok(unit());
+    }
+    let (seen, same) = m.with_state(|s| {
+        let d = s.recorded_deps();
+        let seen = d
+            .options()
+            .iter()
+            .any(|n| lean_calls::init::prelude::name_beq(n, &name));
+        let base = slean_data::data::options::find_q(d.base(), &name);
+        let same = match (base.get(), value.get()) {
+            (None, None) => true,
+            (Some(a), Some(b)) => lean_calls::lean::data::kv_map::beq(a, b),
+            _ => false,
+        };
+        (seen, same)
+    });
+    if !seen && same {
+        modify_recorded_deps(m, |d| {
+            let opts = d.options().clone().push(name);
+            d.with_options(opts)
+        });
+    }
+    Ok(unit())
+}
+
+/// `recordExtGenAccess ext`: inside a recording computation, the generation of the
+/// generation-tracked extension `ext` the first time it is read (an untracked one panics through
+/// the original).
+pub fn record_ext_gen_access(
+    m: &mut CoreM<'_>,
+    ext: lean_types::lean::environment::EnvExtension<Obj>,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::RecordedDepsApi;
+    use lean_types::lean::environment::EnvExtensionApi;
+    if !m.ctx().is_recording_deps() {
+        return Ok(unit());
+    }
+    let Some(i) = ext.gen_idx_q().get().cloned() else {
+        return crate::exports::lean_corem::originals::record_ext_gen_access(m, ext);
+    };
+    let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
+    if !known {
+        let env = m.with_state(|s| s.env().clone());
+        let generation = crate::environment::env_ext_get_gen_at(&env, &i);
+        modify_recorded_deps(m, |d| {
+            let gens = d.ext_gens().clone().push(Prod::new(i, generation));
+            d.with_ext_gens(gens)
+        });
+    }
+    Ok(unit())
+}
+
+/// `Compiler.getDeclNamesForCodeGen decl` (Lean/Compiler/Old.lean): the names a definition,
+/// opaque, axiom or mutual block compiles.
+fn decl_names_for_code_gen(decl: &lean_types::lean::declaration::Declaration) -> Vec<Name> {
+    use lean_types::lean::declaration::{
+        AxiomValApi, DeclarationView, DefinitionValApi, OpaqueValApi,
+    };
+    match decl.view() {
+        DeclarationView::DefnDecl { val } => vec![val.to_constant_val().name().clone()],
+        DeclarationView::OpaqueDecl { val } => vec![val.to_constant_val().name().clone()],
+        DeclarationView::AxiomDecl { val } => vec![val.to_constant_val().name().clone()],
+        DeclarationView::MutualDefnDecl { defns } => defns
+            .iter()
+            .map(|d| d.to_constant_val().name().clone())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `compileDecl decl logErrors`: `compileDecls` of the declaration's names for code generation.
+pub fn compile_decl(
+    m: &mut CoreM<'_>,
+    decl: lean_types::lean::declaration::Declaration,
+    log_errors: bool,
+) -> CoreResult<Obj> {
+    let names = decl_names_for_code_gen(&decl);
+    lean_calls::lean::core_m::compile_decls(m, LArray::from_vec(names), log_errors)
+}
+
+// ----- Cancellation, the system checks, diagnostics and macro scopes -----
+
+/// `Core.checkInterrupted`: the interrupt exception once the cancellation token is set.
+pub fn check_interrupted(m: &mut CoreM<'_>) -> CoreResult<Obj> {
+    if let Some(tk) = m.ctx().to_cold().cancel_tk_q().get() {
+        if lean_calls::init::system::cancel_token::is_set(tk) {
+            use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
+            use lean_types::lean::exception::ExceptionApi;
+            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                .get()
+                .clone();
+            return Err(Exception::internal(id, KVMap::mk(List::nil())));
+        }
+    }
+    Ok(unit())
+}
+
+/// `Core.checkMaxHeartbeats moduleName`: against the context's `maxHeartbeats`.
+pub fn check_max_heartbeats(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
+    let max = m.ctx().to_cold().max_heartbeats().clone();
+    let opt = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
+    check_max_heartbeats_core(m, module_name, opt, &max)
+}
+
+/// `Core.checkSystem moduleName`: cancellation, then heartbeats.
+pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
+    check_interrupted(m)?;
+    check_max_heartbeats(m, module_name)
+}
+
+/// `isDiagnosticsEnabled`: the `diag` bit of the context's option flags.
+pub fn is_diagnostics_enabled(m: &mut CoreM<'_>) -> CoreResult<bool> {
+    Ok(m.ctx().option_flags() & 0x200 != 0)
+}
+
+/// `Core.withFreshMacroScope x`: `x` under the next macro scope.
+pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
+    let mut fresh = None;
+    m.state().update(|s| {
+        let n = s.next_macro_scope().clone();
+        fresh = Some(n.clone());
+        s.with_next_macro_scope(Nat::add(&n, &Nat::small(1)))
+    });
+    let fresh = fresh.expect("set by update");
+    let ctx = m.ctx().clone();
+    let cold = ctx.to_cold().clone().with_curr_macro_scope(fresh);
+    let ctx = ctx.with_to_cold(cold);
+    m.with_ctx(&ctx, |m| {
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `instMonadOptionsCoreM.checkedOptions ctx`: the options (inside a recording computation the
+/// panic is the original's).
+pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
+    if ctx.is_recording_deps() {
+        return crate::exports::lean_corem::originals::checked_options(ctx);
+    }
+    ctx.to_cold().options().clone()
+}
