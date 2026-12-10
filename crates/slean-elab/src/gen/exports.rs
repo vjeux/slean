@@ -3031,6 +3031,9 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Match_0__Lean_Elab_Term_ToDepElimPattern_main_pack(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Match_0__Lean_Elab_Term_ToDepElimPattern_main_pack___boxed;
     }
+    port "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.mkPatternRefMap" = crate::match_elab::mk_pattern_ref_map {
+        fn l___private_Lean_Elab_Match_0__Lean_Elab_Term_ToDepElimPattern_mkPatternRefMap(x0: lean_types::lean::expr::Expr) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
