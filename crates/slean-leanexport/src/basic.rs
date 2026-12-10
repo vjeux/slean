@@ -336,7 +336,7 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
             }
             ExprView::Mdata { data_0, expr } => {
                 let (i, s) = dump_expr_aux_go(expr, ctx, s)?;
-                let d = lean_calls::lean_export::basic::kv_map_to_json(data_0.clone());
+                let d = kv_map_to_json(data_0.clone());
                 let inner = mk_obj(vec![("data", d), ("expr", nat_json(i))]);
                 Ok((mk_obj(vec![("mdata", inner)]), s))
             }
@@ -560,5 +560,67 @@ pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
 pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_const_dep("Char.ofNat", ctx, s)?;
     let s = dump_const_dep("String.ofList", ctx, s)?;
+    Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
+}
+
+/// `KVMap.toJson kvs`: each entry as `k.toString` ↦ `reprStr v`.
+pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
+    use lean_types::lean::data::kv_map::KVMapApi;
+    let zero = Nat::from_u64(0);
+    let width = Nat::from_u64(120);
+    let fields: Vec<(LString, Json)> = kvs
+        .entries()
+        .iter()
+        .map(|p| {
+            let k = lean_calls::init::data::to_string::name::to_string(p.fst().clone(), true);
+            let f =
+                lean_calls::lean::data::kv_map::inst_repr_data_value_repr(p.snd().clone(), &zero);
+            let v = lean_calls::init::data::format::basic::pretty(
+                f,
+                &width,
+                zero.clone(),
+                zero.clone(),
+            );
+            (k, Json::str(v))
+        })
+        .collect();
+    let list = fields
+        .into_iter()
+        .rev()
+        .fold(lean_types::List::nil(), |l, (k, v)| {
+            lean_types::List::cons(lean_types::Prod::new(k, v), l)
+        });
+    lean_calls::lean::data::json::basic::mk_obj(&list)
+}
+
+/// `exportMetadata`: the `meta` line (exporter `lean4export` 3.1.0, format 3.1.0, and Lean's
+/// version and githash).
+pub fn export_metadata() -> Json {
+    let s = |x: &str| Json::str(LString::new(x));
+    let lean_meta = mk_obj(vec![
+        (
+            "version",
+            Json::str(lean_calls::init::meta::defs::VERSION_STRING.get().clone()),
+        ),
+        (
+            "githash",
+            Json::str(lean_calls::init::meta::defs::GITHASH.get().clone()),
+        ),
+    ]);
+    let exporter_meta = mk_obj(vec![("name", s("lean4export")), ("version", s("3.1.0"))]);
+    let format_meta = mk_obj(vec![("version", s("3.1.0"))]);
+    mk_obj(vec![(
+        "meta",
+        mk_obj(vec![
+            ("exporter", exporter_meta),
+            ("lean", lean_meta),
+            ("format", format_meta),
+        ]),
+    )])
+}
+
+/// `dumpMetadata`.
+pub fn dump_metadata(_ctx: &Context, s: State) -> M<lean_obj::Obj> {
+    print_json(export_metadata())?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }

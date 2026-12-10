@@ -16,3 +16,9 @@
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpObj = constant::dump_obj_entry
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpNatDeps = basic::dump_nat_deps
 # pending: _private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpStrDeps = basic::dump_str_deps
+# pending: _private.LeanExport.Basic.0.Lean.KVMap.toJson = basic::kv_map_to_json
+# pending: _private.LeanExport.Basic.0.LeanExport.exportMetadata = basic::export_metadata
+# pending: LeanExport.dumpMetadata = basic::dump_metadata
+# pending: LeanExport.initState = env::init_state
+# pending: LeanExport.M.run = env::m_run
+# pending: LeanExport.dumpEnv = env::dump_env

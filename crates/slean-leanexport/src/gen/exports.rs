@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 516cbc64c2fb869b
+//! ports.txt fingerprint: 78e968a5ad29d500
 
 lean_obj::export! {
     pending leanexport_basic_pending;
@@ -75,6 +75,28 @@ lean_obj::export! {
     port "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpStrDeps" = crate::basic::dump_str_deps {
         fn l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpStrDeps(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
         boxed l___private_LeanExport_Basic_0__LeanExport_dumpExprAux_dumpStrDeps___boxed;
+    }
+    port "_private.LeanExport.Basic.0.Lean.KVMap.toJson" = crate::basic::kv_map_to_json {
+        fn l___private_LeanExport_Basic_0__Lean_KVMap_toJson(x0: lean_types::lean::data::kv_map::KVMap) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l___private_LeanExport_Basic_0__LeanExport_exportMetadata = crate::basic::export_metadata;
+    port "LeanExport.dumpMetadata" = crate::basic::dump_metadata {
+        fn l_LeanExport_dumpMetadata(x0: &lean_types::lean_export::basic::Context, x1: lean_types::lean_export::basic::State, x2: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l_LeanExport_dumpMetadata___boxed;
+        red_arg l_LeanExport_dumpMetadata___redArg(x1, void) boxed l_LeanExport_dumpMetadata___redArg___boxed;
+    }
+    port "LeanExport.initState" = crate::env::init_state {
+        fn l_LeanExport_initState(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::List<lean_obj::LString>, x2: &lean_types::lean_export::basic::Context, x3: lean_types::lean_export::basic::State, x4: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::basic::State>;
+        boxed l_LeanExport_initState___boxed;
+    }
+    port "LeanExport.M.run" = crate::env::m_run {
+        fn l_LeanExport_M_run(x0: _ O, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_obj::Obj, x3: void) -> eio lean_obj::Obj;
+        boxed l_LeanExport_M_run___boxed;
+        red_arg l_LeanExport_M_run___redArg(x1, x2, void) boxed l_LeanExport_M_run___redArg___boxed;
+    }
+    port "LeanExport.dumpEnv" = crate::env::dump_env {
+        fn l_LeanExport_dumpEnv(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::Option<lean_types::List<lean_types::init::prelude::Name>>, x2: lean_types::List<lean_obj::LString>, x3: void) -> eio ();
+        boxed l_LeanExport_dumpEnv___boxed;
     }
 }
 
