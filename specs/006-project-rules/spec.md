@@ -45,3 +45,7 @@ vjeux, Dec 8: "can you implement a spec folder like in agent cloud. I feel like 
 ### DEC-3 — No upstream posts without approval
 
 Posts to upstream projects speak for the project and its owner, and upstream projects have contribution policies of their own. An approval covers one specific item. Dec 7, 2026.
+
+### DEC-4 — Twenty agents, each on its own machine
+
+Up to 20 agents port and check slean, each on its own machine, sub-agents included in the count. vjeux, Dec 9: "Can you increase to 20 workers for the conversion?" The new agents take separable parts of the largest remaining shares, named in PLAN.md's owners list. Dec 9, 2026.

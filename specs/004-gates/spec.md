@@ -6,7 +6,7 @@
 
 ## Intent
 
-Ten agents push to one branch. These gates keep `main` building and compatible, and make the checks themselves trustworthy. Each requirement here comes from a failure that happened on Dec 8: a broken workspace build, a regression hidden by the check mode, results reused from a stale cache, false .olean differences from paths.
+Twenty agents push to one branch. These gates keep `main` building and compatible, and make the checks themselves trustworthy. Each requirement here comes from a failure that happened on Dec 8: a broken workspace build, a regression hidden by the check mode, results reused from a stale cache, false .olean differences from paths.
 
 ## Requirements
 
