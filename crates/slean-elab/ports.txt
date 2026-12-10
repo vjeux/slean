@@ -1413,3 +1413,10 @@ _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEva
 _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.assemble = config_eval::derive_eval_config_item::entries2::assemble
 _private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.mkCmd = config_eval::derive_eval_config_item::entries2::mk_cmd
 Lean.Elab.instEmptyCollectionAutoBoundImplicitContext = auto_bound::inst_empty_collection_auto_bound_implicit_context
+Lean.Elab.Term.instToStringLVal.levelsToString = term::term_elab_m::inst_to_string_lval_levels_to_string
+Lean.Elab.Term.instToStringLVal._lam_0 = term::term_elab_m::inst_to_string_lval_fn
+Lean.Elab.Term.instToStringMVarErrorKind._lam_0 = term::term_elab_m::inst_to_string_mvar_error_kind_fn
+Lean.Elab.Term.instToStringSyntheticMVarKind._lam_0 = term::term_elab_m::inst_to_string_synthetic_mvar_kind_fn
+Lean.Elab.Term.instToStringLVal = term::term_elab_m::inst_to_string_lval
+Lean.Elab.Term.instToStringMVarErrorKind = term::term_elab_m::inst_to_string_mvar_error_kind
+Lean.Elab.Term.instToStringSyntheticMVarKind = term::term_elab_m::inst_to_string_synthetic_mvar_kind

@@ -814,4 +814,6 @@ lean_obj::import! {
     pub fn mvar_arg_names_find_at_add_arg_name(names: &lean_obj::Obj, mvar_id: &lean_types::lean::expr::MVarId) -> lean_types::Option<lean_types::init::prelude::Name> = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00__private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_MVarErrorInfo_logError_addArgName_spec__0___redArg"(names, mvar_id);
     /// `Lean.throwError._at_.Lean.Elab.Term.throwErrorIfErrors.spec_0._redArg` (calls-aux.txt)
     pub fn throw_error_at_throw_error_if_errors(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_throwErrorIfErrors_spec__0___redArg"(msg, m..6);
+    /// `List.mapTR.loop._at_.Lean.Elab.Term.instToStringLVal.levelsToString.spec_0` (calls-aux.txt)
+    pub fn level_strings_at_levels_to_string(levels: lean_types::List<lean_types::lean::level::Level>, acc: lean_types::List<lean_obj::LString>) -> lean_types::List<lean_obj::LString> = "l_List_mapTR_loop___at___00Lean_Elab_Term_instToStringLVal_levelsToString_spec__0"(levels, acc);
 }

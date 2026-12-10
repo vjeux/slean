@@ -5067,3 +5067,86 @@ pub fn elab_to_syntax(
             .map_err(Exception::from_obj)
     })
 }
+
+/// `instToStringLVal.levelsToString levels`: `.{u,v}` (nothing for no levels).
+pub fn inst_to_string_lval_levels_to_string(
+    levels: lean_types::List<lean_types::lean::level::Level>,
+) -> LString {
+    if levels.iter().next().is_none() {
+        return LString::new("");
+    }
+    let strs = lean_calls::lean::elab::term::term_elab_m::level_strings_at_levels_to_string(
+        levels,
+        lean_types::List::nil(),
+    );
+    let strs: Vec<String> = strs.iter().map(|s| s.as_str().to_string()).collect();
+    LString::new(&format!(".{{{}}}", strs.join(",")))
+}
+
+/// The function of `instToStringLVal`: the field index or name with its explicit universe levels.
+pub fn inst_to_string_lval_fn(x: Obj) -> Obj {
+    use lean_types::lean::elab::term::term_elab_m::{LVal, LValView};
+    match LVal::from_obj(x).view() {
+        LValView::FieldIdx { i, levels, .. } => LString::new(&format!(
+            "{}{}",
+            i,
+            inst_to_string_lval_levels_to_string(levels.clone()).as_str()
+        ))
+        .into_obj(),
+        LValView::FieldName { name, levels, .. } => LString::new(&format!(
+            "{}{}",
+            name.as_str(),
+            inst_to_string_lval_levels_to_string(levels.clone()).as_str()
+        ))
+        .into_obj(),
+        _ => unreachable!("LVal has two constructors"),
+    }
+}
+
+/// The function of `instToStringMVarErrorKind`.
+pub fn inst_to_string_mvar_error_kind_fn(x: &Obj) -> Obj {
+    use lean_types::lean::elab::term::term_elab_m::{MVarErrorKind, MVarErrorKindView};
+    let s = match MVarErrorKind::cast_ref(x).view() {
+        MVarErrorKindView::ImplicitArg { .. } => "implicitArg",
+        MVarErrorKindView::Hole => "hole",
+        MVarErrorKindView::Custom { .. } => "custom",
+        _ => unreachable!("MVarErrorKind has three constructors"),
+    };
+    LString::new(s).into_obj()
+}
+
+/// The function of `instToStringSyntheticMVarKind`.
+pub fn inst_to_string_synthetic_mvar_kind_fn(x: &Obj) -> Obj {
+    use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindView};
+    let s = match SyntheticMVarKind::cast_ref(x).view() {
+        SyntheticMVarKindView::TypeClass { .. } => "typeclass",
+        SyntheticMVarKindView::Coe { .. } => "coe",
+        SyntheticMVarKindView::Tactic { .. } => "tactic",
+        SyntheticMVarKindView::Postponed { .. } => "postponed",
+        _ => unreachable!("SyntheticMVarKind has four constructors"),
+    };
+    LString::new(s).into_obj()
+}
+
+mod to_string_paps {
+    lean_obj::import! {
+        pub pap fn lval() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToStringLVal___lam__0" / 1;
+        pub pap fn mvar_error_kind() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToStringMVarErrorKind___lam__0___boxed" / 1;
+        pub pap fn synthetic_mvar_kind() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instToStringSyntheticMVarKind___lam__0___boxed" / 1;
+    }
+}
+
+/// `instToStringLVal : ToString LVal` (a one-method class: the instance is its function).
+pub fn inst_to_string_lval() -> Obj {
+    to_string_paps::lval().into_obj()
+}
+
+/// `instToStringMVarErrorKind : ToString MVarErrorKind`.
+pub fn inst_to_string_mvar_error_kind() -> Obj {
+    to_string_paps::mvar_error_kind().into_obj()
+}
+
+/// `instToStringSyntheticMVarKind : ToString SyntheticMVarKind`.
+pub fn inst_to_string_synthetic_mvar_kind() -> Obj {
+    to_string_paps::synthetic_mvar_kind().into_obj()
+}
