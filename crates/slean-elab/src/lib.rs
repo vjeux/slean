@@ -62,6 +62,7 @@ pub mod pre_definition {
     pub mod fixed_params;
     pub mod main;
     pub mod mutual;
+    pub mod partial_fixpoint;
     pub mod termination_hint;
     pub mod wf {
         pub mod float_rec_app;

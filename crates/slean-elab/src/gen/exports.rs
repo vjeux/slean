@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7ff116d720155417
+//! ports.txt fingerprint: e2ff4bdc52499126
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -7521,6 +7521,14 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabInitialize" = crate::declaration::elab_initialize {
         fn l_Lean_Elab_Command_elabInitialize(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabInitialize___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_predefinition_partialfixpoint_main_pending;
+    port "Lean.Elab.partialFixpoint" = crate::pre_definition::partial_fixpoint::partial_fixpoint {
+        fn l_Lean_Elab_partialFixpoint(x0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, x1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_partialFixpoint___boxed;
     }
 }
 

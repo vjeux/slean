@@ -688,3 +688,47 @@ pub fn mk_ind_pred_b_rec_on_f(
         },
     )
 }
+
+/// `lambdaTelescope e k` in `MetaM`.
+pub(crate) fn lambda_telescope_meta<T>(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<T>,
+) -> MetaResult<T> {
+    slean_meta::imports::lambda_telescope_imp(m, e, true, false, true, false, None, false, k)
+}
+
+/// `mkLambdaFVars xs e` (the default flags).
+pub(crate) fn mk_lambda_fvars_default(
+    m: &mut MetaM<'_>,
+    xs: &LArray<Expr>,
+    e: Expr,
+) -> MetaResult<Expr> {
+    lean_calls::lean::meta::basic::mk_lambda_f_vars(
+        m,
+        xs,
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit as u8,
+    )
+}
+
+/// `mkForallFVars xs e` (the default flags).
+pub(crate) fn mk_forall_fvars_default(
+    m: &mut MetaM<'_>,
+    xs: &LArray<Expr>,
+    e: Expr,
+) -> MetaResult<Expr> {
+    lean_calls::lean::meta::basic::mk_forall_f_vars(
+        m,
+        xs,
+        e,
+        false,
+        true,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit as u8,
+    )
+}

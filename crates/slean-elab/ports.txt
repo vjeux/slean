@@ -1366,6 +1366,7 @@ _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToString = builtin_e
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkRepr = builtin_eval_command::proj_entries::mk_repr
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToExpr = builtin_eval_command::proj_entries::mk_to_expr
 Lean.Elab.wfRecursion = pre_definition::wf::main::wf_recursion
+# pending (batch off until the landing gate): Lean.Elab.partialFixpoint = pre_definition::partial_fixpoint::partial_fixpoint
 Lean.Elab.TerminationHints.none = pre_definition::termination_hint::termination_hints_none
 Lean.Elab.Structural.instToMessageDataIndGroupInst = pre_definition::structural::ind_group_info::inst_to_message_data_ind_group_inst
 Lean.Elab.FixedParams.instToFormatInfo = pre_definition::fixed_params::inst_to_format_info

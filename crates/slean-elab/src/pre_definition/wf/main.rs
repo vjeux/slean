@@ -36,11 +36,11 @@ lean_obj::import! {
 }
 
 /// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> MessageData {
+pub(crate) fn text(s: &str) -> MessageData {
     lean_calls::lean::message::string_to_message_data(LString::new(s))
 }
 
-fn msg_cat(parts: Vec<MessageData>) -> MessageData {
+pub(crate) fn msg_cat(parts: Vec<MessageData>) -> MessageData {
     let mut it = parts.into_iter();
     let first = it.next().unwrap_or_else(|| text(""));
     it.fold(first, MessageData::compose)
@@ -52,14 +52,17 @@ fn trace_wf(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
 }
 
 /// `throwError msg` in `TermElabM` (message context and macro stack).
-fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
+pub(crate) fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
     lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
     unreachable!("throwError returned")
 }
 
 /// `withoutModifyingEnv x` in `TermElabM`: `x` runs on the environment with its asynchronous
 /// prefix unlocked, the environment restored afterwards whatever happens.
-fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
+pub(crate) fn without_modifying_env<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> R<T>,
+) -> R<T> {
     let saved = m.inner().inner().env().clone();
     let unlocked = lean_calls::lean::environment::unlock_async(saved.clone());
     crate::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
@@ -80,7 +83,10 @@ fn without_modifying_env_prime<T>(
 }
 
 /// `withoutExporting x` in `TermElabM`.
-fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
+pub(crate) fn without_exporting<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> R<T>,
+) -> R<T> {
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     let env = m.inner().inner().env().clone();
     let old = env.is_exporting();
