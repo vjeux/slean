@@ -655,6 +655,17 @@ mod tests {
         assert_eq!(base64(b"x-access-token:abc"), "eC1hY2Nlc3MtdG9rZW46YWJj");
     }
 
+    /// spec 004 FR13: the longer a push has waited for the lock, the faster it polls, so the
+    /// longest waiter takes a freed lock first.
+    #[test]
+    fn the_longest_waiter_polls_fastest() {
+        assert_eq!(poll_interval_ms(0), 10_000);
+        assert_eq!(poll_interval_ms(299), 10_000);
+        assert_eq!(poll_interval_ms(300), 3_000);
+        assert_eq!(poll_interval_ms(900), 1_000);
+        assert!(poll_interval_ms(3600) < poll_interval_ms(600));
+    }
+
     /// spec 004 FR13: two pushes in one process (tests run in parallel) each release their own
     /// lock. The held lock used to be one process-wide slot: a push that landed while another
     /// held its lock released only its own slot's content and the other's lock stayed behind
@@ -1030,9 +1041,24 @@ pub fn acquire(
                         "push: the push lock stayed held ({last_holder}) for {max_wait} s; nothing pushed"
                     ));
                 }
-                std::thread::sleep(std::time::Duration::from_secs(10));
+                // The longer a push has waited, the faster it polls (spec 004 FR13: everyone at
+                // 10 s let a fresh pusher win as often as one waiting for 30 minutes; meta-match
+                // lost 8 handoffs in a row on Dec 9), so the longest waiter takes a freed lock.
+                std::thread::sleep(std::time::Duration::from_millis(poll_interval_ms(
+                    now.saturating_sub(start),
+                )));
             }
         }
+    }
+}
+
+/// How long a push waiting for the lock sleeps between attempts after waiting `waited` seconds:
+/// 10 s, then 3 s after 5 minutes, then 1 s after 15.
+pub fn poll_interval_ms(waited: u64) -> u64 {
+    match waited {
+        0..300 => 10_000,
+        300..900 => 3_000,
+        _ => 1_000,
     }
 }
 
