@@ -1588,3 +1588,28 @@ pub mod entries8 {
         super::with_mdatas_options(m, |m| run_closure(m, &x))
     }
 }
+
+/// `Lean.PrettyPrinter.delabLevel l prec : MetaM Syntax.Level`
+/// (src/Lean/PrettyPrinter/Delaborator/Basic.lean): the level (its metavariables instantiated
+/// under `pp.instantiateMVars`) quoted at `prec`, its metavariables shown per `pp.mvars.levels`.
+pub fn pp_delab_level(
+    m: &mut lean_types::monad::MetaM<'_>,
+    l: lean_types::lean::level::Level,
+    prec: &Nat,
+) -> R<TSyntax> {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let opts = m.inner().ctx().to_cold().options().clone();
+    let l = if crate::delab_options::get_pp_instantiate_mvars(&opts) {
+        slean_meta::imports::instantiate_level_mvars(m, l)
+    } else {
+        l
+    };
+    let mvars = crate::delab_options::get_pp_mvars_levels(&opts);
+    let mctx = m.with_state(|s| s.mctx().clone());
+    Ok(lean_calls::lean::level::level_quote(
+        l,
+        prec,
+        mvars,
+        find_level_index_pap(mctx.into_obj()).into_obj(),
+    ))
+}
