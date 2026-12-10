@@ -23,7 +23,7 @@ use slean_core::rt::views::*;
 type R<T> = MetaResult<T>;
 
 slean_core::static_name! {
-    N_CHECK_GOAL_TYPE = "CheckGoalType";
+    N_CHECK_GOAL_TYPE = "Lean.Meta.CheckTactic.CheckGoalType";
 }
 
 /// `TransparencyMode.hash`.
