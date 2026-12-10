@@ -654,3 +654,177 @@ pub fn trace_block(
     }
     crate::exports::lean_corem::originals::trace_block(m, tag, t)
 }
+
+// ----- `Core.wrapAsync` (its returned closure a pap of its exported lambda) -----
+
+use lean_obj::Value as _;
+
+/// `wrapAsync`'s action (`_lam_0`, given the heartbeats and `act`): `IO.addHeartbeats heartbeats;
+/// act a`.
+pub fn wa_lam_0(m: &mut CoreM<'_>, heartbeats: &Obj, act: Obj, a: Obj) -> Result<Obj, Exception> {
+    let _ = lean_calls::init::system::io::add_heartbeats(lean_obj::Nat::cast_ref(heartbeats));
+    <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
+        .call(m, vec![a])
+        .map_err(Exception::from_obj)
+}
+
+lean_obj::import! {
+    pap fn wa_lam_0_pap(heartbeats: Obj, act: Obj, a: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Core_wrapAsync___redArg___lam__0___boxed" / 6;
+    pap fn wa_lam_1_pap(
+        heartbeats: Obj, act: Obj, st: Obj, opts: Obj, file_name: Obj, file_map: Obj, ns: Obj,
+        open_decls: Obj, init_heartbeats: Obj, max_heartbeats: Obj, quot_context: Obj,
+        macro_scope: Obj, cancel_tk: Obj, rec_depth: Obj, r#ref: Obj, suppress: Obj,
+        recording: Obj, t: Obj
+    ) -> lean_obj::closure::Closure = "l_Lean_Core_wrapAsync___redArg___lam__1___boxed" / 20;
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
+}
+
+/// `wrapAsync`'s closure (`_lam_1`, given the forked context's fields and state; an `EIO` action
+/// returning its `EST.Out` cell): `act a` run over that context (its option-derived fields
+/// recomputed, as `CoreM.run` does) and state, with the heartbeats since the start of elaboration
+/// added; the final state discarded.
+#[allow(clippy::too_many_arguments)]
+pub fn wa_lam_1(
+    heartbeats: Obj,
+    act: Obj,
+    st: Obj,
+    opts: Obj,
+    file_name: Obj,
+    file_map: Obj,
+    ns: Obj,
+    open_decls: Obj,
+    init_heartbeats: Obj,
+    max_heartbeats: Obj,
+    quot_context: Obj,
+    macro_scope: Obj,
+    cancel_tk: Obj,
+    rec_depth: Obj,
+    r#ref: Obj,
+    suppress: u8,
+    recording: u8,
+    _t: u8,
+    a: Obj,
+) -> Obj {
+    use lean_containers::PersistentHashMapExt;
+    use lean_types::lean::core_m::{Cache, CacheApi, Cold, ColdApi, ContextApi, State, StateApi};
+    use lean_types::lean::data::options::{OptionApi, Options};
+    let opts = Options::from_obj(opts);
+    let decl = lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get();
+    let max_rec = slean_data::data::options::get_nat(
+        &opts,
+        decl.name(),
+        decl.def_value().to_u64().unwrap_or(512),
+    );
+    let inherited = st_ref_get_c(lean_calls::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let flags = lean_calls::lean::core_m::of_options(&opts);
+    let cold = Cold::mk(
+        lean_obj::LString::from_obj(file_name),
+        lean_types::lean::data::position::FileMap::from_obj(file_map),
+        opts,
+        max_rec,
+        Name::from_obj(ns),
+        lean_types::List::from_obj(open_decls),
+        Nat::from_obj(init_heartbeats),
+        Nat::from_obj(max_heartbeats),
+        Name::from_obj(quot_context),
+        Nat::from_obj(macro_scope),
+        lean_types::Option::from_obj(cancel_tk),
+        lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
+    );
+    let ctx = Context::mk(
+        cold,
+        Nat::from_obj(rec_depth),
+        lean_types::init::prelude::Syntax::from_obj(r#ref),
+        flags,
+        suppress != 0,
+        recording != 0,
+    );
+    let action = wa_lam_0_pap(heartbeats, act, a).into_obj();
+    let (r, _st) = {
+        lean_obj::monad::Layer::run_io(&ctx, State::from_obj(st), |m| {
+            // `CoreM.run`: the kernel's diagnostics as the options ask
+            let diag = flags & 512 != 0;
+            let enabled =
+                m.with_state(|s| crate::environment::kernel_is_diagnostics_enabled(s.env()));
+            if enabled != diag {
+                m.state().update(|s| {
+                    let env = crate::environment::kernel_enable_diag(s.env().clone(), diag);
+                    s.with_env(env).with_cache(Cache::mk(
+                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                        lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
+                    ))
+                });
+            }
+            with_curr_heartbeats_imp(m, action)
+        })
+    };
+    lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
+}
+
+/// `Core.wrapAsync act cancelTk?`: the name generators split between this branch and the forked
+/// one, then a closure running `act` on the fork's state with the context's cancellation token
+/// `cancelTk?` (a fork while recording dependencies fails the original's assertion, through the
+/// original).
+pub fn wrap_async(
+    m: &mut CoreM<'_>,
+    act: Obj,
+    cancel_tk: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
+) -> Result<Obj, Exception> {
+    use lean_types::ProdApi;
+    use lean_types::init::meta_types::NameGeneratorApi;
+    use lean_types::init::prelude::NameApi;
+    use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
+    if m.ctx().is_recording_deps() {
+        // the forked action's final state, and with it its recorded dependencies, is discarded:
+        // the original fails its assertion (after splitting the generators)
+        return crate::exports::lean_corem::originals::wrap_async(m, act, cancel_tk);
+    }
+    // `(childNGen, parentNGen) := (← getNGen).mkChild`
+    let ngen = m.with_state(|s| s.ngen().clone());
+    let child_ngen = lean_types::init::meta_types::NameGenerator::mk(
+        Name::num(ngen.name_prefix().clone(), ngen.idx().clone()),
+        Nat::small(1),
+    );
+    let parent_ngen = ngen.clone().with_idx(Nat::add(ngen.idx(), &Nat::small(1)));
+    m.state().update(|s| s.with_ngen(parent_ngen.clone()));
+    // `(childDeclNGen, parentDeclNGen) := (← getDeclNGen).mkChild`
+    let dngen = m.with_state(|s| s.aux_decl_n_gen().clone());
+    let p = lean_calls::lean::core_m::mk_child(dngen);
+    let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
+    m.state()
+        .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
+    let st = m.with_state(|s| {
+        s.clone()
+            .with_aux_decl_n_gen(child_dngen.clone())
+            .with_ngen(child_ngen.clone())
+    });
+    let ctx = m.ctx().clone();
+    let cold = ctx.to_cold();
+    let heartbeats = Nat::sub(
+        &lean_calls::init::system::io::get_num_heartbeats(),
+        cold.init_heartbeats(),
+    );
+    let f = wa_lam_1_pap(
+        heartbeats.into_obj(),
+        act,
+        st.into_obj(),
+        cold.options().clone().into_obj(),
+        cold.file_name().clone().into_obj(),
+        cold.file_map().clone().into_obj(),
+        cold.curr_namespace().clone().into_obj(),
+        cold.open_decls().clone().into_obj(),
+        cold.init_heartbeats().clone().into_obj(),
+        cold.max_heartbeats().clone().into_obj(),
+        cold.quot_context().clone().into_obj(),
+        cold.curr_macro_scope().clone().into_obj(),
+        cancel_tk.into_obj(),
+        ctx.curr_rec_depth().clone().into_obj(),
+        ctx.r#ref().clone().into_obj(),
+        Obj::boxed(ctx.suppress_elab_errors() as usize),
+        Obj::boxed(0),
+        Obj::boxed(1),
+    );
+    Ok(f.into_obj())
+}

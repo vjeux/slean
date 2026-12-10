@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d1d4f16da61924c1
+//! ports.txt fingerprint: 7e884c8a5d12a266
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -525,14 +525,10 @@ lean_obj::export! {
         l_Lean_Core_withOptionsUnrestricted___boxed(O, O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted (boxed)
         l_Lean_Core_withOptionsUnrestricted___redArg(O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_withOptionsUnrestricted___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.withOptionsUnrestricted._redArg (boxed)
-        l_Lean_Core_wrapAsync(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsync def (Erased, Erased, Object, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Core_wrapAsyncAsSnapshot(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot def (Erased, Object, TObject, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_wrapAsyncAsSnapshot___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot (boxed)
         l_Lean_Core_wrapAsyncAsSnapshot___redArg(O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot._redArg def (Object, TObject, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_wrapAsyncAsSnapshot___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Core.wrapAsyncAsSnapshot._redArg (boxed)
-        l_Lean_Core_wrapAsync___boxed(O, O, O, O, O, O, O) -> O; // Lean.Core.wrapAsync (boxed)
-        l_Lean_Core_wrapAsync___redArg(O, O, O, O) -> O; // Lean.Core.wrapAsync._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_wrapAsync___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.wrapAsync._redArg (boxed)
         l_Lean_DeclNameGenerator_next(O) -> O; // Lean.DeclNameGenerator.next def (Object) : Object
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
         l_Lean_ImportM_runCoreM(O, O, O) -> O; // Lean.ImportM.runCoreM def (Erased, Object, @& Object, Void) : Object
@@ -705,6 +701,19 @@ lean_obj::export! {
         fn l_Lean_traceBlock(x0: _ O, x1: lean_obj::LString, x2: lean_types::Task<lean_obj::Obj>, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_traceBlock___boxed;
         red_arg l_Lean_traceBlock___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_traceBlock___redArg___boxed;
+    }
+    port "Lean.Core.wrapAsync._redArg._lam_0" = crate::core_m_ops::wa_lam_0 {
+        fn l_Lean_Core_wrapAsync___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot owned, x4: slot owned cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsync___redArg___lam__0___boxed;
+    }
+    port "Lean.Core.wrapAsync._redArg._lam_1" = crate::core_m_ops::wa_lam_1 {
+        fn l_Lean_Core_wrapAsync___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: u8, x16: u8, x17: u8, x18: lean_obj::Obj, x19: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_wrapAsync___redArg___lam__1___boxed;
+    }
+    port "Lean.Core.wrapAsync" = crate::core_m_ops::wrap_async {
+        fn l_Lean_Core_wrapAsync(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_wrapAsync___boxed;
+        red_arg l_Lean_Core_wrapAsync___redArg(x2, x3, x4 borrowed, x5 borrowed, void) boxed l_Lean_Core_wrapAsync___redArg___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;
