@@ -511,3 +511,6 @@ Lean.Meta.Simp.shouldCheckLoops = loop_protection::exports::should_check_loops
 # pending (batch off until the landing gate): reduceBEq = builtin_simprocs::method_specs::exports::reduce_beq
 # pending (batch off until the landing gate): reduceOrd = builtin_simprocs::method_specs::exports::reduce_ord
 # pending (batch off until the landing gate): Lean.Meta.Simp.Arith.parentIsTarget = arith::exports::parent_is_target
+# pending (batch off until the landing gate): Lean.Meta.getSimpTheorems = attr::exports::get_simp_theorems
+# pending (batch off until the landing gate): Lean.Meta.getSEvalTheorems = attr::exports::get_s_eval_theorems
+# pending (batch off until the landing gate): Lean.Meta.Simp.Context.mkDefault = attr::exports::context_mk_default

@@ -99,7 +99,69 @@ pub fn add_decl_to_unfold(
 }
 
 /// The compiled entries.
+/// `getSimpTheorems`.
+pub fn get_simp_theorems(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+) -> slean_core::rt::core_m::CoreResult<
+    lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+> {
+    lc::meta::tactic::simp::simp_theorems::get_theorems(
+        m,
+        lc::meta::tactic::simp::attr::SIMP_EXTENSION.get(),
+    )
+}
+
+/// `getSEvalTheorems`.
+pub fn get_s_eval_theorems(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+) -> slean_core::rt::core_m::CoreResult<
+    lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+> {
+    lc::meta::tactic::simp::simp_theorems::get_theorems(
+        m,
+        lc::meta::tactic::simp::attr::SEVAL_SIMP_EXTENSION.get(),
+    )
+}
+
+/// `Simp.Context.mkDefault`.
+pub fn context_mk_default(
+    m: &mut MetaM<'_>,
+) -> slean_meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    let thms = get_simp_theorems(m.core_mut())?;
+    let congr = lc::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.core_mut())?;
+    let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+        .get()
+        .clone();
+    lc::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::from_vec(vec![thms]),
+        congr,
+        lc::data::options::EMPTY.get().clone(),
+    )
+}
+
 pub mod exports {
+
+    pub fn get_simp_theorems(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> slean_core::rt::core_m::CoreResult<
+        lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    > {
+        super::get_simp_theorems(m)
+    }
+    pub fn get_s_eval_theorems(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+    ) -> slean_core::rt::core_m::CoreResult<
+        lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    > {
+        super::get_s_eval_theorems(m)
+    }
+    pub fn context_mk_default(
+        m: &mut MetaM<'_>,
+    ) -> slean_meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+        super::context_mk_default(m)
+    }
     use super::*;
 
     pub fn add_decl_to_unfold(
