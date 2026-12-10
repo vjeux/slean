@@ -170,6 +170,60 @@ mod tests {
         );
     }
 
+    /// spec 003 FR13: a closure's captured Lean values are its own fixed arguments, so marking the
+    /// closure multi-threaded marks them too (a `Closure::from_fn` capture inside the boxed Rust
+    /// function is out of `lean_mark_mt`'s reach).
+    #[test]
+    fn closure_captures_are_marked_with_the_closure() {
+        use crate::closure::Closure;
+        let cap = LString::new("captured").into_obj();
+        let probe = cap.clone();
+        let c = Closure::from_fn_with(vec![cap], 1, |caps, _args| caps[0].clone());
+        assert!(rc(&probe) > 0, "a fresh capture is single-threaded");
+        let s = Shared::new(c);
+        assert!(
+            rc(&probe) < 0,
+            "the capture is marked multi-threaded with the closure"
+        );
+        drop(s);
+    }
+
+    /// spec 003 FR13: a closure over a captured value, shared by eight threads that each apply it
+    /// and drop the result 100,000 times, leaves the capture with balanced counts.
+    #[test]
+    fn closure_captures_cross_threads_with_balanced_counts() {
+        use crate::closure::Closure;
+        let cap = LString::new("captured").into_obj();
+        let probe = cap.clone();
+        let c = Shared::new(Closure::from_fn_with(vec![cap], 1, |caps, args| {
+            drop(args);
+            caps[0].clone()
+        }));
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let c = c.clone();
+                std::thread::spawn(move || {
+                    for i in 0..100_000usize {
+                        let r = c.get().apply1(Obj::boxed(i));
+                        assert_eq!(LString::from_obj(r).as_str(), "captured");
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        drop(c);
+        // the closure is gone: only `probe` still holds the (multi-threaded) capture
+        assert_eq!(rc(&probe), -1);
+    }
+
+    /// The reference count of a live object (negative once multi-threaded).
+    fn rc(o: &Obj) -> i32 {
+        // SAFETY: reading the count of a valid object `o` keeps alive.
+        unsafe { slean_rt::lean::lean_internal_get_rc(o.as_raw()) }
+    }
+
     /// spec 003 FR8: updating a shared value copies it, so other threads never see the update.
     #[test]
     fn make_mut_on_a_shared_value_copies() {
