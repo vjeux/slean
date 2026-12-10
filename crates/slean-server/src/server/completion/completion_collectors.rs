@@ -3,15 +3,16 @@
 //! the collectors (`normPrivateName?`, `matchDecl?`, `matchAtomic`, `truncate`,
 //! `stripPrivatePrefix`, `cmpModPrivate`, `NameSetModPrivate.ofArray`,
 //! `getDotCompletionTypeNameSet`, `isDefEqToAppOf`, `isDotCompletionMethod`,
-//! `isDotIdCompletionMethod`). The collectors themselves run in the module's private
-//! `M := ReaderT Context (StateRefT State (CancellableT MetaM))` and stay compiled.
+//! `isDotIdCompletionMethod`) and the collectors outside the module's private monad
+//! (`endSectionCompletion`, `tacticCompletion`). The collectors in
+//! `M := ReaderT Context (StateRefT State (CancellableT MetaM))` stay compiled.
 
 #![forbid(unsafe_code)]
 
 use lean_calls::lean::data::name as name_calls;
 use lean_calls::lean::server::completion::completion_utils as utils_calls;
 use lean_containers::TreeSetExt as _;
-use lean_obj::{LArray, LString};
+use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -298,8 +299,211 @@ pub fn is_dot_id_completion_method(
     is_dot_id_completion_method_visit(m, type_name_set, ty)
 }
 
+// ---------------------------------------------------------------------------------------------
+// The collectors outside `M`
+
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
+use lean_types::lean::data::lsp::basic_aux::Position;
+use lean_types::lean::data::lsp::language_features::{
+    CompletionItemKind, ResolvableCompletionItem, ResolvableCompletionItemData,
+};
+use lean_types::lean::elab::info_tree::types::ContextInfo;
+
+/// `{ uri, pos, cPos? := completionInfoPos, id? := none : ResolvableCompletionItemData }`.
+fn item_data(
+    uri: &LString,
+    pos: &Position,
+    completion_info_pos: &lean_obj::Nat,
+) -> ResolvableCompletionItemData {
+    ResolvableCompletionItemData::mk(
+        uri.clone(),
+        pos.clone(),
+        lean_types::Option::some(completion_info_pos.clone()),
+        lean_types::Option::none(),
+    )
+}
+
+/// `findEndSectionCompletionCandidates.mkCandidate scopeNames idx`.
+fn mk_candidate(scope_names: &[String], idx: usize) -> String {
+    scope_names
+        .get(idx..)
+        .map(|s| s.join("."))
+        .unwrap_or_default()
+}
+
+/// `findEndSectionCompletionCandidates idComponents scopeNames`.
+pub fn find_end_section_completion_candidates(
+    id_components: &[String],
+    scope_names: &[String],
+) -> Vec<String> {
+    let mut r = Vec::new();
+    let n = id_components.len();
+    for i in 0..scope_names.len() {
+        let Some(partial_id) = id_components.get(n.saturating_sub(1)) else {
+            r.push(mk_candidate(scope_names, i));
+            continue;
+        };
+        let Some(partial_scope) = scope_names.get(i + n - 1) else {
+            continue;
+        };
+        if !utils_calls::characters_in(&LString::new(partial_id), &LString::new(partial_scope)) {
+            continue;
+        }
+        let mut is_prefix_match = true;
+        for j in 0..n - 1 {
+            let Some(scope_name) = scope_names.get(i + j) else {
+                is_prefix_match = false;
+                break;
+            };
+            if id_components[j] != *scope_name {
+                is_prefix_match = false;
+                break;
+            }
+        }
+        if is_prefix_match {
+            r.push(mk_candidate(scope_names, i + n - 1));
+        }
+    }
+    r
+}
+
+/// `endSectionCompletion uri pos completionInfoPos id? danglingDot scopeNames`.
+pub fn end_section_completion(
+    uri: &LString,
+    pos: &Position,
+    completion_info_pos: &lean_obj::Nat,
+    id: Option<&Name>,
+    dangling_dot: bool,
+    scope_names: &[String],
+) -> Vec<ResolvableCompletionItem> {
+    let mut id_components: Vec<String> = match id {
+        Some(id) => name_calls::components(id.clone())
+            .iter()
+            .map(|c| {
+                lean_calls::init::data::to_string::name::to_string(c.clone(), true)
+                    .as_str()
+                    .to_string()
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    if dangling_dot {
+        id_components.push(String::new());
+    }
+    let mut names: Vec<String> = scope_names.to_vec();
+    names.pop();
+    let mut names: Vec<String> = names.into_iter().take_while(|s| !s.is_empty()).collect();
+    names.reverse();
+    find_end_section_completion_candidates(&id_components, &names)
+        .into_iter()
+        .map(|candidate| {
+            ResolvableCompletionItem::mk(
+                LString::new(&candidate),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::some(lean_types::Boxed::new(CompletionItemKind::Module)),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::some(item_data(uri, pos, completion_info_pos)),
+                lean_types::Option::none(),
+            )
+        })
+        .collect()
+}
+
+/// `tacticCompletion uri pos completionInfoPos ctx`.
+pub fn tactic_completion(
+    uri: LString,
+    pos: Position,
+    completion_info_pos: lean_obj::Nat,
+    ctx: ContextInfo,
+) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::MetaFamily;
+    let act = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+        let docs = lean_calls::lean::elab::tactic::doc::all_tactic_docs(m, false)
+            .map_err(lean_obj::Value::into_obj)?;
+        let items: Vec<ResolvableCompletionItem> = docs
+            .iter()
+            .map(|d| {
+                let documentation = match d.doc_string().get() {
+                    Some(ds) => lean_types::Option::some(MarkupContent::mk(
+                        MarkupKind::Markdown,
+                        ds.clone(),
+                    )),
+                    None => lean_types::Option::none(),
+                };
+                ResolvableCompletionItem::mk(
+                    d.user_name().clone(),
+                    lean_types::Option::none(),
+                    documentation,
+                    lean_types::Option::some(lean_types::Boxed::new(CompletionItemKind::Keyword)),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::some(item_data(&uri, &pos, &completion_info_pos)),
+                    lean_types::Option::none(),
+                )
+            })
+            .collect();
+        Ok(LArray::from_vec(items).into_obj())
+    });
+    let lctx = lean_calls::lean::local_context::EMPTY.get().clone();
+    lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(ctx, lctx, act.into_obj())
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn find_end_section_completion_candidates(
+        id_components: &LArray<LString>,
+        scope_names: LArray<LString>,
+    ) -> LArray<LString> {
+        let ids: Vec<String> = id_components
+            .iter()
+            .map(|s| s.as_str().to_string())
+            .collect();
+        let names: Vec<String> = scope_names.iter().map(|s| s.as_str().to_string()).collect();
+        LArray::from_vec(
+            super::find_end_section_completion_candidates(&ids, &names)
+                .iter()
+                .map(|s| LString::new(s))
+                .collect(),
+        )
+    }
+    pub fn mk_candidate(scope_names: LArray<LString>, idx: lean_obj::Nat) -> LString {
+        let names: Vec<String> = scope_names.iter().map(|s| s.as_str().to_string()).collect();
+        LString::new(&super::mk_candidate(
+            &names,
+            idx.to_u64().unwrap_or(u64::MAX) as usize,
+        ))
+    }
+    pub fn end_section_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        id: lean_types::Option<Name>,
+        dangling_dot: bool,
+        scope_names: lean_types::List<LString>,
+    ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+        let names: Vec<String> = scope_names.iter().map(|s| s.as_str().to_string()).collect();
+        Ok(LArray::from_vec(super::end_section_completion(
+            &uri,
+            &pos,
+            &completion_info_pos,
+            id.get(),
+            dangling_dot,
+            &names,
+        )))
+    }
+    pub fn tactic_completion(
+        uri: LString,
+        pos: Position,
+        completion_info_pos: lean_obj::Nat,
+        ctx: ContextInfo,
+    ) -> Result<LArray<ResolvableCompletionItem>, IoError> {
+        super::tactic_completion(uri, pos, completion_info_pos, ctx)
+    }
     use super::*;
 
     pub fn norm_private_name_q(m: &mut MetaM<'_>, decl_name: Name) -> R<lean_types::Option<Name>> {
