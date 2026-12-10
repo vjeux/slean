@@ -294,3 +294,173 @@ pub fn dump_level(l: lean_types::lean::level::Level, _ctx: &Context, s: State) -
     let (i, s) = dump_level_go(&l, s)?;
     Ok(lean_types::Prod::new(i, s))
 }
+
+/// `dumpExprAux.dumpNatDeps` / `dumpStrDeps`: `c` dumped first when the environment has it
+/// and it is not exported yet.
+fn dump_const_dep(c: &str, ctx: &Context, s: State) -> Result<State, IoError> {
+    use lean_containers::HashSetExt;
+    use lean_types::lean_export::basic::ContextApi;
+    let n = dotted(c);
+    if s.visited_constants().contains(&n) {
+        return Ok(s);
+    }
+    if lean_calls::lean::environment::environment_find_q_(ctx.env().clone(), n.clone(), false)
+        .get()
+        .is_none()
+    {
+        return Ok(s);
+    }
+    let p = lean_calls::lean_export::basic::dump_constant(n, ctx, s)?;
+    Ok(p.snd().clone())
+}
+
+/// `dumpExprAux e`.
+fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat, State), IoError> {
+    get_idx(
+        e,
+        "ie",
+        |s| s.visited_exprs(),
+        |s, m| s.with_visited_exprs(m),
+        s,
+        |s| match e.view() {
+            ExprView::Fvar { .. } | ExprView::Mvar { .. } => {
+                lean_panic(
+                    "PANIC at LeanExport.dumpExprAux LeanExport.Basic:177:29: cannot export free variables or metavariables",
+                );
+                Ok((Json::null(), s))
+            }
+            ExprView::Mdata { data_0, expr } => {
+                let (i, s) = dump_expr_aux_go(expr, ctx, s)?;
+                let d = lean_calls::lean_export::basic::kv_map_to_json(data_0.clone());
+                let inner = mk_obj(vec![("data", d), ("expr", nat_json(i))]);
+                Ok((mk_obj(vec![("mdata", inner)]), s))
+            }
+            ExprView::Bvar { de_bruijn_index } => {
+                Ok((mk_obj(vec![("bvar", nat_json(de_bruijn_index.clone()))]), s))
+            }
+            ExprView::Lit { a0 } => {
+                use lean_types::lean::expr::LiteralView;
+                match a0.view() {
+                    LiteralView::NatVal { val } => {
+                        let s = dump_const_dep("Nat", ctx, s)?;
+                        Ok((
+                            mk_obj(vec![("natVal", Json::str(LString::new(&val.to_string())))]),
+                            s,
+                        ))
+                    }
+                    LiteralView::StrVal { val } => {
+                        let s = dump_const_dep("Char.ofNat", ctx, s)?;
+                        let s = dump_const_dep("String.ofList", ctx, s)?;
+                        Ok((mk_obj(vec![("strVal", Json::str(val.clone()))]), s))
+                    }
+                    LiteralView::_Phantom(..) => unreachable!(),
+                }
+            }
+            ExprView::Sort { u } => {
+                let (i, s) = dump_level_go(u, s)?;
+                Ok((mk_obj(vec![("sort", nat_json(i))]), s))
+            }
+            ExprView::Const { decl_name, us } => {
+                let (n, mut s) = dump_name_go(decl_name, s)?;
+                let mut ls = Vec::new();
+                for u in us.iter() {
+                    let (i, s2) = dump_level_go(u, s)?;
+                    s = s2;
+                    ls.push(nat_json(i));
+                }
+                let inner = mk_obj(vec![
+                    ("name", nat_json(n)),
+                    ("us", Json::arr(lean_obj::LArray::from_vec(ls))),
+                ]);
+                Ok((mk_obj(vec![("const", inner)]), s))
+            }
+            ExprView::App { r#fn, arg } => {
+                let (f, s) = dump_expr_aux_go(r#fn, ctx, s)?;
+                let (a, s) = dump_expr_aux_go(arg, ctx, s)?;
+                Ok((
+                    mk_obj(vec![(
+                        "app",
+                        mk_obj(vec![("fn", nat_json(f)), ("arg", nat_json(a))]),
+                    )]),
+                    s,
+                ))
+            }
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            }
+            | ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let key = if matches!(e.view(), ExprView::Lam { .. }) {
+                    "lam"
+                } else {
+                    "forallE"
+                };
+                let (n, s) = dump_name_go(binder_name, s)?;
+                let (d, s) = dump_expr_aux_go(binder_type, ctx, s)?;
+                let (b, s) = dump_expr_aux_go(body, ctx, s)?;
+                let inner = mk_obj(vec![
+                    ("name", nat_json(n)),
+                    ("type", nat_json(d)),
+                    ("body", nat_json(b)),
+                    ("binderInfo", binder_info_to_json(binder_info)),
+                ]);
+                Ok((mk_obj(vec![(key, inner)]), s))
+            }
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                value,
+                body,
+                nondep,
+            } => {
+                let (n, s) = dump_name_go(decl_name, s)?;
+                let (d, s) = dump_expr_aux_go(r#type, ctx, s)?;
+                let (v, s) = dump_expr_aux_go(value, ctx, s)?;
+                let (b, s) = dump_expr_aux_go(body, ctx, s)?;
+                let inner = mk_obj(vec![
+                    ("name", nat_json(n)),
+                    ("type", nat_json(d)),
+                    ("value", nat_json(v)),
+                    ("body", nat_json(b)),
+                    ("nondep", Json::bool(nondep)),
+                ]);
+                Ok((mk_obj(vec![("letE", inner)]), s))
+            }
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => {
+                let (n, s) = dump_name_go(type_name, s)?;
+                let (x, s) = dump_expr_aux_go(r#struct, ctx, s)?;
+                let inner = mk_obj(vec![
+                    ("typeName", nat_json(n)),
+                    ("idx", nat_json(idx.clone())),
+                    ("struct", nat_json(x)),
+                ]);
+                Ok((mk_obj(vec![("proj", inner)]), s))
+            }
+            ExprView::_Phantom(..) => unreachable!(),
+        },
+    )
+}
+
+/// `dumpExprAux e`.
+pub fn dump_expr_aux(e: Expr, ctx: &Context, s: State) -> M<Nat> {
+    let (i, s) = dump_expr_aux_go(&e, ctx, s)?;
+    Ok(lean_types::Prod::new(i, s))
+}
+
+/// The `Name` of a dotted string (`Nat`, `Char.ofNat`).
+fn dotted(s: &str) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::{Name, NameApi};
+    s.split('.')
+        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
+}
