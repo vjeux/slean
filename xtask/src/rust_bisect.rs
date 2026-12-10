@@ -85,6 +85,57 @@ pub fn search(
     Ok(culprits)
 }
 
+/// A culprit's confirmation in the full build (every port on but the other culprits): the items
+/// it breaks there (`confirmed`), and those passing there (`unconfirmed`: it breaks them only with
+/// the other ports off; in the full build another culprit is the cause).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Confirmation {
+    pub module: String,
+    pub confirmed: Vec<String>,
+    pub unconfirmed: Vec<String>,
+}
+
+/// spec 040 FR21: each culprit found alone is checked in the full build, every port on but the
+/// other culprits (tactics, Dec 10: Omega.Core broke Mathlib.Data.List.Lex alone, but with every
+/// port on but IndPredBelow and BuiltinNotation, Omega.Core on, the module passed).
+pub fn confirm(
+    modules: &[String],
+    culprits: &[Culprit],
+    run: &mut dyn FnMut(&[Config]) -> Result<Vec<BTreeSet<String>>, String>,
+) -> Result<Vec<Confirmation>, String> {
+    let configs: Vec<Config> = culprits
+        .iter()
+        .map(|c| Config {
+            on: modules
+                .iter()
+                .filter(|m| **m == c.module || !culprits.iter().any(|o| o.module == **m))
+                .cloned()
+                .collect(),
+            items: c.breaks.clone(),
+        })
+        .collect();
+    let failing = run(&configs)?;
+    Ok(culprits
+        .iter()
+        .zip(failing)
+        .map(|(c, f)| Confirmation {
+            module: c.module.clone(),
+            confirmed: c
+                .breaks
+                .iter()
+                .filter(|i| f.contains(*i))
+                .cloned()
+                .collect(),
+            unconfirmed: c
+                .breaks
+                .iter()
+                .filter(|i| !f.contains(*i))
+                .cloned()
+                .collect(),
+        })
+        .collect())
+}
+
 /// One oracle run per configuration, at most `parallel` at a time, each writing its report to
 /// `dir`: the items that did not pass under each, only among the configuration's items when
 /// `wanted` (they are then exact item ids; otherwise filters).
@@ -249,6 +300,33 @@ pub fn main(
             c.breaks.join(", ")
         );
     }
+    // Each culprit in the full build: every port on but the other culprits.
+    if !culprits.is_empty() {
+        println!(
+            "rust-bisect: confirming: {} run(s) of every port but the other culprits",
+            culprits.len()
+        );
+        for c in confirm(&modules, &culprits, &mut |configs| run(configs, true))? {
+            if c.unconfirmed.is_empty() {
+                println!(
+                    "rust-bisect: confirmed {}: with every port on but the other culprits, {} still fail",
+                    c.module,
+                    c.confirmed.join(", ")
+                );
+            } else {
+                println!(
+                    "rust-bisect: NOT confirmed {}: with every port on but the other culprits, {} pass (it breaks them only with the other ports off){}",
+                    c.module,
+                    c.unconfirmed.join(", "),
+                    if c.confirmed.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; still failing: {}", c.confirmed.join(", "))
+                    }
+                );
+            }
+        }
+    }
     // Every port but the culprits: what still fails needs ports together.
     let named: BTreeSet<&str> = culprits.iter().map(|c| c.module.as_str()).collect();
     let rest = Config {
@@ -280,6 +358,52 @@ mod tests {
     use super::*;
 
     /// spec 040 FR21: the search by groups names every port that breaks items alone, with the
+    /// spec 040 FR21: a culprit found alone that breaks nothing in the full build (every port on
+    /// but the other culprits) is reported unconfirmed (tactics, Dec 10: Omega.Core and
+    /// Mathlib.Data.List.Lex, whose cause was IndPredBelow).
+    #[test]
+    fn culprits_are_confirmed_in_the_full_build() {
+        let modules: Vec<String> = ["Omega", "IndPred", "Other"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let culprits = vec![
+            Culprit {
+                module: "IndPred".into(),
+                breaks: vec!["lex".into()],
+            },
+            Culprit {
+                module: "Omega".into(),
+                breaks: vec!["lex".into()],
+            },
+        ];
+        // lex fails when IndPred is on, or when Omega is on while Other is off.
+        let mut runs = vec![];
+        let out = confirm(&modules, &culprits, &mut |configs| {
+            runs.extend(configs.iter().map(|c| c.on.clone()));
+            Ok(configs
+                .iter()
+                .map(|c| {
+                    let on = |m: &str| c.on.iter().any(|x| x == m);
+                    let fails = on("IndPred") || (on("Omega") && !on("Other"));
+                    c.items.iter().filter(|_| fails).cloned().collect()
+                })
+                .collect())
+        })
+        .unwrap();
+        assert_eq!(
+            runs,
+            vec![
+                vec!["IndPred".to_string(), "Other".into()],
+                vec!["Omega".into(), "Other".into()]
+            ]
+        );
+        assert_eq!(out[0].confirmed, vec!["lex".to_string()]);
+        assert!(out[0].unconfirmed.is_empty());
+        assert!(out[1].confirmed.is_empty());
+        assert_eq!(out[1].unconfirmed, vec!["lex".to_string()]);
+    }
+
     /// items each breaks, in a few levels of concurrent runs.
     #[test]
     fn the_rust_bisect_names_the_ports_that_break_items() {
