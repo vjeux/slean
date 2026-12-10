@@ -68,6 +68,11 @@ pub fn command_parser_parenthesizer(m: &mut ParenthesizerM<'_>, rbp: Nat) -> Res
     .map(drop)
 }
 
+/// `Lean.Parser.withoutPosition.parenthesizer`
+pub fn without_position_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
+    adapt_cacheable_context_parenthesizer(m, Obj::boxed(0), p.clone())
+}
+
 /// `Lean.Parser.dbgTraceState.parenthesizer`
 pub fn dbg_trace_state_parenthesizer(
     m: &mut ParenthesizerM<'_>,
@@ -220,6 +225,29 @@ pub fn term_parser_formatter_entry(m: &mut FormatterM<'_>, prec: &Nat) -> Result
     term_parser_formatter(m, prec.clone())
 }
 
+/// `Lean.Parser.evalInsideQuot.parenthesizer`
+pub fn eval_inside_quot_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    decl_name: Name,
+    p1: Obj,
+) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::parenthesizer::with_fn_parenthesizer(
+        m,
+        &Obj::boxed(0),
+        p1.clone(),
+    )
+    .map(drop)
+}
+
+/// `Lean.Parser.evalInsideQuot.parenthesizer` with compiled Lean's borrowed parameters (its port entry).
+pub fn eval_inside_quot_parenthesizer_entry(
+    m: &mut ParenthesizerM<'_>,
+    decl_name: &Name,
+    p1: Obj,
+) -> Result<(), Exception> {
+    eval_inside_quot_parenthesizer(m, decl_name.clone(), p1)
+}
+
 /// `Lean.Parser.patternIgnore.formatter`
 pub fn pattern_ignore_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::node_formatter(
@@ -228,6 +256,12 @@ pub fn pattern_ignore_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), E
         p0.clone(),
     )
     .map(drop)
+}
+
+/// `Lean.Parser.withPosition.formatter`
+pub fn with_position_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, &Obj::boxed(0), p0.clone())
+        .map(drop)
 }
 
 /// `Lean.Parser.withOpenDecl.parenthesizer`
@@ -584,7 +618,23 @@ pub fn sep_by_indent_parenthesizer(
 
 /// `Lean.Parser.manyIndent.formatter`
 pub fn many_indent_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_position_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| many_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::check_col_ge_formatter(m).map(drop) }), p.clone()).map(drop) })) })).map(drop)
+    with_position_formatter(
+        m,
+        fclo({
+            let p = p.clone();
+            move |m: &mut FormatterM<'_>| {
+                many_formatter(
+                    m,
+                    fclo({
+                        let p = p.clone();
+                        move |m: &mut FormatterM<'_>| {
+                            lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::check_col_ge_formatter(m).map(drop) }), p.clone()).map(drop)
+                        }
+                    }),
+                )
+            }
+        }),
+    )
 }
 
 /// `Lean.Parser.symbol.parenthesizer`
@@ -607,7 +657,23 @@ pub fn symbol_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LString) -> Result<
 
 /// `Lean.Parser.many1Indent.formatter`
 pub fn many1_indent_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_position_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| many1_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::check_col_ge_formatter(m).map(drop) }), p.clone()).map(drop) })) })).map(drop)
+    with_position_formatter(
+        m,
+        fclo({
+            let p = p.clone();
+            move |m: &mut FormatterM<'_>| {
+                many1_formatter(
+                    m,
+                    fclo({
+                        let p = p.clone();
+                        move |m: &mut FormatterM<'_>| {
+                            lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo({ let p = p.clone(); move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::check_col_ge_formatter(m).map(drop) }), p.clone()).map(drop)
+                        }
+                    }),
+                )
+            }
+        }),
+    )
 }
 
 /// `Lean.Parser.withCache.parenthesizer`
@@ -964,9 +1030,31 @@ pub fn sep_by_parenthesizer(
     .map(drop)
 }
 
+/// `Lean.Parser.withoutForbidden.parenthesizer`
+pub fn without_forbidden_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    p: Obj,
+) -> Result<(), Exception> {
+    adapt_cacheable_context_parenthesizer(m, Obj::boxed(0), p.clone())
+}
+
+/// `Lean.Parser.withPositionAfterLinebreak.formatter`
+pub fn with_position_after_linebreak_formatter(
+    m: &mut FormatterM<'_>,
+    p0: Obj,
+) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, &Obj::boxed(0), p0.clone())
+        .map(drop)
+}
+
 /// `Lean.Parser.antiquotNestedExpr.parenthesizer`
 pub fn antiquot_nested_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, name(&["antiquotNestedExpr"]), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::symbol_no_antiquot_parenthesizer(m, LString::new("(")).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::dec_quot_depth_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| term_parser_parenthesizer(m, Nat::small(0)))).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::symbol_no_antiquot_parenthesizer(m, LString::new(")")).map(drop))).map(drop))).map(drop))).map(drop)
+}
+
+/// `Lean.Parser.suppressInsideQuot.formatter`
+pub fn suppress_inside_quot_formatter(m: &mut FormatterM<'_>, p0: Obj) -> Result<(), Exception> {
+    adapt_cacheable_context_formatter(m, Obj::boxed(0), p0.clone())
 }
 
 /// `Lean.Parser.ppHardLineUnlessUngrouped.parenthesizer`
@@ -984,6 +1072,25 @@ pub fn pattern_ignore_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -> Resu
         p0.clone(),
     )
     .map(drop)
+}
+
+/// `Lean.Parser.evalInsideQuot.formatter`
+pub fn eval_inside_quot_formatter(
+    m: &mut FormatterM<'_>,
+    decl_name: Name,
+    p1: Obj,
+) -> Result<(), Exception> {
+    lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, &Obj::boxed(0), p1.clone())
+        .map(drop)
+}
+
+/// `Lean.Parser.evalInsideQuot.formatter` with compiled Lean's borrowed parameters (its port entry).
+pub fn eval_inside_quot_formatter_entry(
+    m: &mut FormatterM<'_>,
+    decl_name: &Name,
+    p1: Obj,
+) -> Result<(), Exception> {
+    eval_inside_quot_formatter(m, decl_name.clone(), p1)
 }
 
 /// `Lean.Parser.termParser.parenthesizer`
@@ -1520,6 +1627,11 @@ pub fn mk_antiquot_parenthesizer(
     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, lean_calls::init::prelude::name_append(lean_calls::init::prelude::name_append(kind.clone(), if is_pseudo_kind.clone() { name(&["pseudo"]) } else { name(&[]) }), name(&["antiquot"])), lean_calls::lean::parser::types::MAX_PREC.get().clone(), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::set_expected_parenthesizer(m, &lean_types::List::from_vec(vec![]), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| symbol_parenthesizer(m, LString::new("$")) })).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::many_no_antiquot_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::check_no_ws_before_parenthesizer(m).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| symbol_parenthesizer(m, LString::new("$")) })).map(drop) })).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::check_no_ws_before_parenthesizer(m).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| antiquot_expr_parenthesizer(m) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| if anonymous.clone() { lean_calls::lean::pretty_printer::parenthesizer::orelse_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, name(&["antiquotName"]), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::check_no_ws_before_parenthesizer(m).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| symbol_parenthesizer(m, LString::new(":")) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| non_reserved_symbol_parenthesizer(m, name_.clone(), false) })).map(drop) })).map(drop) })).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::check_no_immediate_colon_parenthesizer(m).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::push_none_parenthesizer(m).map(drop) })).map(drop) })).map(drop) } else { lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, name(&["antiquotName"]), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::check_no_ws_before_parenthesizer(m).map(drop) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| symbol_parenthesizer(m, LString::new(":")) }), pclo({ let name_ = name_.clone(); let kind = kind.clone(); let anonymous = anonymous.clone(); let is_pseudo_kind = is_pseudo_kind.clone(); move |m: &mut ParenthesizerM<'_>| non_reserved_symbol_parenthesizer(m, name_.clone(), false) })).map(drop) })).map(drop) })).map(drop) } })).map(drop) })).map(drop) })).map(drop) })).map(drop) })).map(drop) })).map(drop)
 }
 
+/// `Lean.Parser.withoutForbidden.formatter`
+pub fn without_forbidden_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
+    adapt_cacheable_context_formatter(m, Obj::boxed(0), p.clone())
+}
+
 /// `Lean.Parser.sepBy.formatter`
 pub fn sep_by_formatter(
     m: &mut FormatterM<'_>,
@@ -1547,6 +1659,14 @@ pub fn sep_by_formatter(
         psep.clone(),
     )
     .map(drop)
+}
+
+/// `Lean.Parser.suppressInsideQuot.parenthesizer`
+pub fn suppress_inside_quot_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    p0: Obj,
+) -> Result<(), Exception> {
+    adapt_cacheable_context_parenthesizer(m, Obj::boxed(0), p0.clone())
 }
 
 /// `Lean.Parser.antiquotNestedExpr.formatter`
@@ -1721,6 +1841,11 @@ pub fn dbg_trace_state_formatter_entry(
     p1: Obj,
 ) -> Result<(), Exception> {
     dbg_trace_state_formatter(m, label.clone(), p1)
+}
+
+/// `Lean.Parser.withoutPosition.formatter`
+pub fn without_position_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
+    adapt_cacheable_context_formatter(m, Obj::boxed(0), p.clone())
 }
 
 /// `Lean.Parser.atomic.formatter`

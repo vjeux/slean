@@ -120,8 +120,12 @@ impl Ctx<'_> {
                     .insert(format!("{f} (applied to {} of {})", args.len(), l.arity));
             }
             let mut xs = vec!["m".to_string()];
-            for a in args {
-                xs.push(self.value(a, false, None));
+            for (i, a) in args.iter().enumerate() {
+                xs.push(if ignores_fn_arg(f, i, a) {
+                    "Obj::boxed(0)".to_string()
+                } else {
+                    self.value(a, false, None)
+                });
             }
             return format!("{}({})", l.rust, xs.join(", "));
         }
@@ -137,6 +141,18 @@ impl Ctx<'_> {
                 }
                 let mut xs = vec!["m".to_string()];
                 for (i, a) in args.iter().enumerate() {
+                    if ignores_fn_arg(f, i, a) {
+                        let br = c.borrowed.get(i + 1).copied().unwrap_or(false);
+                        xs.push(
+                            if br {
+                                "&Obj::boxed(0)"
+                            } else {
+                                "Obj::boxed(0)"
+                            }
+                            .to_string(),
+                        );
+                        continue;
+                    }
                     let ty = c.types.get(i + 1).cloned();
                     xs.push(self.value(a, c.borrowed.get(i + 1).copied().unwrap_or(false), ty));
                 }
@@ -349,6 +365,37 @@ impl Ctx<'_> {
     }
 }
 
+/// `Term::is_supported`, but a lambda passed where the formatter never runs it is fine.
+fn pp_supported(t: &Term) -> bool {
+    match t {
+        Term::Unsupported(_) => false,
+        Term::Call(f, args) => args
+            .iter()
+            .enumerate()
+            .all(|(i, a)| ignores_fn_arg(f, i, a) || pp_supported(a)),
+        Term::List(args) | Term::Array(args) => args.iter().all(pp_supported),
+        Term::If(c, t, e) => pp_supported(c) && pp_supported(t) && pp_supported(e),
+        Term::Not(c) => pp_supported(c),
+        _ => true,
+    }
+}
+
+/// Whether argument `i` of `f` is a function the formatter never runs, so that a lambda there
+/// (which the generator does not translate) can be any object: `withFn.formatter (_ : ParserFn →
+/// ParserFn) p := p`, and `adaptCacheableContext.formatter f p`, which passes `f` only to
+/// `withFn.formatter` (through `adaptCacheableContextFn f`).
+fn ignores_fn_arg(f: &str, i: usize, a: &Term) -> bool {
+    i == 0
+        && matches!(a, Term::Unsupported(_))
+        && matches!(
+            f,
+            "Lean.PrettyPrinter.Formatter.withFn.formatter"
+                | "Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer"
+                | "Lean.Parser.adaptCacheableContext.formatter"
+                | "Lean.Parser.adaptCacheableContext.parenthesizer"
+        )
+}
+
 fn other_shape(t: &Term) -> String {
     match t {
         Term::Unsupported(why) => why.clone(),
@@ -422,7 +469,7 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
         .collect();
     let mut local: BTreeMap<String, Local> = defs
         .iter()
-        .filter(|d| d.ptypes.is_some() && d.term.is_supported())
+        .filter(|d| d.ptypes.is_some() && pp_supported(&d.term))
         .map(|d| {
             (
                 d.g.name.clone(),
