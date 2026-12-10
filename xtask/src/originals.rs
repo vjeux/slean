@@ -157,6 +157,46 @@ fn list_len(buf: &str) -> usize {
     inner.split(',').filter(|e| !e.trim().is_empty()).count()
 }
 
+/// The (a) forwards of each export! block (a declaration unported, not an aux symbol of a ported
+/// one): (module, symbol).
+pub fn unported_forwards(
+    text: &str,
+    ported: &std::collections::BTreeSet<String>,
+) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut module = String::new();
+    let mut open = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(m) = t
+            .strip_prefix("module ")
+            .and_then(|r| r.split_once('"'))
+            .and_then(|(_, r)| r.split_once('"'))
+        {
+            module = m.0.to_string();
+            continue;
+        }
+        if t.starts_with("forward [") {
+            open = !t.ends_with("];");
+            continue;
+        }
+        if open {
+            if t.starts_with("];") || t == "]" {
+                open = false;
+                continue;
+            }
+            if t.contains('(') && t.contains("->") && !is_aux_of_ported(t, ported) {
+                let sym = t.split('(').next().unwrap_or_default().trim();
+                out.push((module.clone(), sym.to_string()));
+            }
+            if t.ends_with("];") {
+                open = false;
+            }
+        }
+    }
+    out
+}
+
 /// The globals each export! block copies or aliases from its original (`aliases`, `globals`,
 /// `scalar_globals` entries): (module, kind, symbol), for `originals --globals`.
 pub fn copied_globals(text: &str) -> Vec<(String, &'static str, String)> {
@@ -348,6 +388,48 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
+    // --reached FILE: which (a) forwards a discovery run (`link-check --discover`'s discovery.tsv:
+    // symbol, tests, owner) reached. A link's cross-references cannot tell: lean-calls' generated
+    // wrappers reference nearly every compiled symbol, and the binary exports every forward for
+    // the interpreter.
+    if let Some(file) = args
+        .iter()
+        .position(|a| a == "--reached")
+        .and_then(|i| args.get(i + 1))
+    {
+        let dir = file;
+        let referenced: std::collections::BTreeSet<String> = std::fs::read_to_string(file)
+            .map_err(|e| format!("{file}: {e}"))?
+            .lines()
+            .filter_map(|l| l.split('\t').next())
+            .map(|s| s.trim_end_matches("___boxed").to_string())
+            .collect();
+        let (ported, _) = crate::remaining::port_entries(&root);
+        let mut per: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
+                    for (m, s) in unported_forwards(&t, &ported) {
+                        let e = per
+                            .entry(crate::porting::owner(&m).to_string())
+                            .or_default();
+                        e.0 += 1;
+                        e.1 += usize::from(!referenced.contains(&s));
+                    }
+                }
+            }
+        }
+        let (all, dead) = per.values().fold((0, 0), |(a, d), (x, y)| (a + x, d + y));
+        println!(
+            "(a) forwards the discovery run ({dir}) did not reach: {dead} of {all}\n\n| owner | (a) forwards | not reached in the sampled tests |\n|---|--:|--:|"
+        );
+        let mut rows: Vec<_> = per.iter().collect();
+        rows.sort_by_key(|(_, (a, _))| std::cmp::Reverse(*a));
+        for (o, (a, d)) in rows {
+            println!("| {o} | {a} | {d} |");
+        }
+        return Ok(());
+    }
     // --globals: every global copied from an original, per owner (owner, module, kind, symbol).
     if args.iter().any(|a| a == "--globals") {
         let mut rows = vec![];
