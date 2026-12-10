@@ -444,6 +444,59 @@ pub fn clear_value(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> Met
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::Prod;
+
+    /// The continuation's result `(α × Array (Option FVarId) × MVarId)` read back.
+    fn reverted_of_lean(o: Obj) -> Reverted<Obj> {
+        let p = Prod::<Obj, Prod<LArray<lean_types::Option<FVarId>>, MVarId>>::from_obj(o);
+        let aliases: Vec<Option<FVarId>> = p.snd().fst().iter().map(|x| x.get().cloned()).collect();
+        (p.fst().clone(), aliases, p.snd().snd().clone())
+    }
+
+    fn call_k(
+        k: &lean_obj::closure::Closure,
+        m: &mut MetaM<'_>,
+        g: MVarId,
+        xs: Vec<FVarId>,
+    ) -> MetaResult<Reverted<Obj>> {
+        k.call(m, vec![g.into_obj(), LArray::from_vec(xs).into_obj()])
+            .map(reverted_of_lean)
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+
+    pub fn with_reverted(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_ids: LArray<FVarId>,
+        k: Obj,
+        clear_aux_decls_instead_of_revert: bool,
+    ) -> MetaResult<Prod<Obj, MVarId>> {
+        crate::init_ports();
+        let k = lean_obj::closure::Closure::from_obj(k);
+        let fvars: Vec<FVarId> = fvar_ids.iter().cloned().collect();
+        let (r, g) = super::with_reverted(
+            m,
+            &mvar_id,
+            &fvars,
+            |m, g, xs| call_k(&k, m, g, xs),
+            clear_aux_decls_instead_of_revert,
+        )?;
+        Ok(Prod::new(r, g))
+    }
+
+    pub fn with_reverted_from(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        k: Obj,
+    ) -> MetaResult<Prod<Obj, MVarId>> {
+        crate::init_ports();
+        let k = lean_obj::closure::Closure::from_obj(k);
+        let (r, g) =
+            super::with_reverted_from(m, &mvar_id, &fvar_id, |m, g, xs| call_k(&k, m, g, xs))?;
+        Ok(Prod::new(r, g))
+    }
 
     pub fn replace_local_decl(
         m: &mut MetaM<'_>,

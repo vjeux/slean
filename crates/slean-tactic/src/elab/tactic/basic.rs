@@ -1605,6 +1605,42 @@ static N_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
 pub mod exports {
     use super::*;
 
+    /// `instMonadBacktrackSavedStateTacticM._lam_0`: `restoreState b := b.restore`.
+    pub fn restore_state_lam(t: &mut TacticM<'_>, b: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        let b = lean_types::lean::elab::term::term_elab_m::TacticSavedState::from_obj(b);
+        super::saved_state_restore(t, &b, false)?;
+        Ok(Obj::boxed(0))
+    }
+
+    /// `instMonadExceptExceptionTacticM._lam_0`: `throw`.
+    pub fn throw_lam(_t: &mut TacticM<'_>, ex: Obj) -> TacticResult<Obj> {
+        crate::init_ports();
+        Err(Exception::from_obj(ex))
+    }
+
+    lean_obj::import! {
+        // The instances' fields: `saveState`, `tryCatchRestore` and the lambdas above.
+        pub pap fn save_state_pap() -> Closure = "l_Lean_Elab_Tactic_saveState___boxed" / 9;
+        pub pap fn restore_state_pap() -> Closure = "l_Lean_Elab_Tactic_instMonadBacktrackSavedStateTacticM___lam__0___boxed" / 10;
+        pub pap fn throw_pap() -> Closure = "l_Lean_Elab_Tactic_instMonadExceptExceptionTacticM___lam__0___boxed" / 11;
+        pub pap fn try_catch_restore_pap() -> Closure = "l_Lean_Elab_Tactic_tryCatchRestore___boxed" / 12;
+    }
+
+    /// `instance : MonadBacktrack SavedState TacticM`.
+    pub fn inst_monad_backtrack_saved_state_tactic_m() -> Obj {
+        use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi};
+        MonadBacktrack::<Obj>::mk(save_state_pap().into_obj(), restore_state_pap().into_obj())
+            .into_obj()
+    }
+
+    /// `instance : MonadExcept Exception TacticM` (`throw`, `Tactic.tryCatchRestore`).
+    pub fn inst_monad_except_exception_tactic_m() -> Obj {
+        use lean_types::init::prelude::{MonadExcept, MonadExceptApi};
+        MonadExcept::<Obj>::mk(throw_pap().into_obj(), try_catch_restore_pap().into_obj())
+            .into_obj()
+    }
+
     /// `withCaseRef arrow body x` through the `Monad m` and `MonadRef m` dictionaries:
     /// `withRef (mkNullNode #[arrow, body]) x`, i.e. `bind getRef fun old => MonadRef.withRef
     /// (replaceRef ref old) x`.

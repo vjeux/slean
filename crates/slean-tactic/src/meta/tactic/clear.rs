@@ -8,7 +8,7 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi, MetavarKind};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
+use slean_meta::basic::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_CLEAR: LeanStatic<Name> = LeanStatic::new();
@@ -34,37 +34,37 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
             return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
         }
         let tag = get_tag(m, mvar_id)?;
-        for decl in calls::lctx_decls(&lctx) {
-            if decl.fvar_id() != fvar_id && calls::local_decl_depends_on(m, &decl, fvar_id)? {
-                let msg = m!(
-                    "variable '",
-                    Expr::fvar(decl.fvar_id().clone()),
-                    "' depends on '",
-                    x,
-                    "'"
-                );
-                return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
-            }
-        }
+        // `lctx.forM fun localDecl => unless localDecl.fvarId == fvarId do if (← localDeclDependsOn
+        // localDecl fvarId) then throwTacticEx ...`: this module's specialization, whose dependency scan
+        // runs at `MetaM` directly.
+        lctx_for_m_check_deps(
+            m,
+            fvar_id.clone(),
+            mvar_id.clone(),
+            lctx.clone(),
+            &lean_obj::Nat::from_u64(0),
+        )?;
         let mvar_decl = m.get_mvar_decl(mvar_id)?;
-        if calls::expr_depends_on(m, mvar_decl.r#type(), fvar_id)? {
+        if expr_depends_on_at_meta(m, mvar_decl.r#type().clone(), fvar_id.clone())? {
             let msg = m!("target depends on '", x, "'");
             return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
         }
         let lctx = calls::lctx_erase(lctx, fvar_id);
-        let insts: Vec<LocalInstance> = m.local_instances().iter().cloned().collect();
-        let insts = match insts.iter().position(|i| is_fvar_of(i.fvar(), fvar_id)) {
-            None => insts,
+        // The context's array itself when no instance is the free variable (`findFinIdx?` is `none`).
+        let insts0 = m.local_instances().clone();
+        let pos = insts0.iter().position(|i| is_fvar_of(i.fvar(), fvar_id));
+        let insts = match pos {
+            None => insts0,
             Some(idx) => {
-                let mut v = insts;
+                let mut v: Vec<LocalInstance> = insts0.iter().cloned().collect();
                 v.remove(idx);
-                v
+                LArray::from_vec(v)
             }
         };
         let g = calls::mk_fresh_expr_mvar_at(
             m,
             lctx,
-            LArray::from_vec(insts),
+            insts,
             mvar_decl.r#type().clone(),
             MetavarKind::SyntheticOpaque,
             tag,
@@ -169,4 +169,12 @@ pub mod exports {
         let (g, rest) = super::try_clear_many_prime(m, &goal, &ids)?;
         Ok(Prod::new(g, LArray::from_vec(rest)))
     }
+}
+
+lean_obj::import! {
+    // `LocalContext.forM` specialized in `MVarId.clear` (this module's): the forward-dependency
+    // check over the local context from index `start`, throwing `clear`'s tactic error.
+    fn lctx_for_m_check_deps(m: &mut MetaM<'_>, fvar_id: FVarId, mvar_id: MVarId, lctx: lean_types::lean::local_context::LocalContext, start: &lean_obj::Nat) -> MetaResult<lean_obj::Obj> = "l_Lean_LocalContext_forM___at___00Lean_MVarId_clear_spec__1"(fvar_id, mvar_id, lctx, start, m..4);
+    // `exprDependsOn` specialized at `MetaM` in `MVarId.clear` (this module's).
+    fn expr_depends_on_at_meta(m: &mut MetaM<'_>, e: Expr, fvar_id: FVarId) -> MetaResult<bool> = "l_Lean_exprDependsOn___at___00Lean_MVarId_clear_spec__3"(e, fvar_id, m..4);
 }
