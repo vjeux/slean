@@ -287,11 +287,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     // Lake gets its views with slean-lake (build track).
-    let views = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    // LeanExport too: its ports (slean-leanexport) use lean-types and lean-calls only.
+    let views = tdb.emit_views(&|m: &str| !m.starts_with("Lake") && !m.starts_with("LeanExport"));
     let modules: Vec<String> = tdb
         .modules
         .iter()
-        .filter(|m| !m.starts_with("Lake"))
+        .filter(|m| !m.starts_with("Lake") && !m.starts_with("LeanExport"))
         .cloned()
         .collect();
     // Each Lean module's built-in registrations, translated to Rust, after its views.
