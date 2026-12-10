@@ -287,11 +287,12 @@ pub fn merge_by(f: Obj, o1: Options, o2: Options) -> Options {
 /// `instMonadOptionsOfMonadLift`: `getOptions` and `getOptionsUnrestricted` lifted from the inner
 /// monad.
 pub fn inst_monad_options_of_monad_lift(
-    lift: lean_obj::Obj,
+    lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
     opts: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
 ) -> lean_types::lean::data::options::MonadOptions<lean_obj::Obj> {
+    use lean_types::init::prelude::MonadLiftApi;
     use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi};
-    let l = lean_obj::closure::Closure::cast_ref(&lift);
+    let l = lean_obj::closure::Closure::cast_ref(lift.monad_lift());
     MonadOptions::mk(
         l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone()),
         l.apply2(

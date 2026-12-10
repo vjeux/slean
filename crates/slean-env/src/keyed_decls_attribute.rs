@@ -110,18 +110,19 @@ pub fn add_builtin(
     key: Name,
     decl_name: Name,
     value: Obj,
-) -> Result<Obj, lean_types::init::system::io_error::Error> {
+) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let r = lean_obj::monad::LeanRef::new(attr.table_ref().clone()).expect("tableRef: an IO.Ref");
     let table = Table::from_obj(r.get());
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
     r.set(table_insert(table, v).into_obj());
-    Ok(Obj::boxed(0))
+    Ok(())
 }
 
 /// `KeyedDeclsAttribute.mkStateOfTable table`: the table and the names of its declarations
 /// (folded as `SMap.fold` does: the stage-1 hash map, then the stage-2 persistent map).
-pub fn mk_state_of_table(table: Table) -> ExtensionState<Obj> {
+pub fn mk_state_of_table(table: Obj) -> ExtensionState<Obj> {
+    let table = Table::from_obj(table);
     use lean_containers::{HashMapExt, PersistentHashMapExt};
     use lean_types::lean::data::s_map::SMapApi;
     type Map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, List<Entry>>;

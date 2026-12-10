@@ -107,12 +107,16 @@ lean_obj::import! {
 /// `instAddErrorMessageContextOfAddMessageContextOfMonad`: `add ref msg` adds the message
 /// context, then pairs it with `ref`.
 pub fn inst_add_error_message_context(
-    add_message_context: lean_obj::Obj,
+    add_message_context: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-) -> lean_obj::Obj {
+) -> lean_types::lean::exception::AddErrorMessageContext<lean_obj::Obj> {
     use lean_obj::Value;
+    use lean_types::lean::message::AddMessageContextApi;
     use lean_types::prelude::*;
     let pure = monad.to_applicative().to_pure().pure().clone();
     let bind = monad.to_bind().bind().clone();
-    inst_add_error_message_context_lam_1_pap(pure, add_message_context, bind).into_obj()
+    let add = add_message_context.add_message_context().clone();
+    lean_types::lean::exception::AddErrorMessageContext::from_obj(
+        inst_add_error_message_context_lam_1_pap(pure, add, bind).into_obj(),
+    )
 }
