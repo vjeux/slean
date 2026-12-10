@@ -1407,7 +1407,7 @@ lean_obj::import! {
 /// `registerEnumAttributes attrDescrs validate applicationTime ref`: one extension of the
 /// declarations' values and one builtin attribute per `(name, descr, val)`.
 pub fn register_enum_attributes(
-    attr_descrs: lean_types::List<Obj>,
+    attr_descrs: lean_types::List<Prod<Name, Prod<lean_obj::LString, Obj>>>,
     validate: Obj,
     application_time: lean_types::lean::attributes::AttributeApplicationTime,
     r#ref: Name,
@@ -1444,9 +1444,8 @@ pub fn register_enum_attributes(
     )?;
     let mut attrs: Vec<AttributeImpl> = Vec::new();
     for e in attr_descrs.iter() {
-        let e = Prod::<Name, Obj>::cast_ref(e);
         let name = e.fst().clone();
-        let rest = Prod::<lean_obj::LString, Obj>::cast_ref(e.snd());
+        let rest = e.snd();
         let attr_core = AttributeImplCore::mk(
             r#ref.clone(),
             name.clone(),

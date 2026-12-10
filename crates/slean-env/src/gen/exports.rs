@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 42241d2a758aa177
+//! ports.txt fingerprint: 8370cf4ba2a9c0ad
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -137,10 +137,6 @@ lean_obj::export! {
         l_Lean_mkAttributeImplOfConstantUnsafe___boxed(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe (boxed)
         l_Lean_registerAttributeOfBuilder(O, O, O, O) -> O; // Lean.registerAttributeOfBuilder def (Object, TObject, TObject, TObject, Void) : Object
         l_Lean_registerAttributeOfBuilder___boxed(O, O, O, O, O) -> O; // Lean.registerAttributeOfBuilder (boxed)
-        l_Lean_registerEnumAttributes(O, O, O, u8, O) -> O; // Lean.registerEnumAttributes def (Erased, TObject, Object, UInt8, TObject, Void) : Object
-        l_Lean_registerEnumAttributes___boxed(O, O, O, O, O, O) -> O; // Lean.registerEnumAttributes (boxed)
-        l_Lean_registerEnumAttributes___redArg(O, O, u8, O) -> O; // Lean.registerEnumAttributes._redArg def (TObject, Object, UInt8, TObject, Void) : Object
-        l_Lean_registerEnumAttributes___redArg___boxed(O, O, O, O, O) -> O; // Lean.registerEnumAttributes._redArg (boxed)
         l_Lean_throwAttrDeclInImportedModule(O, O, O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule def (Erased, Object, Object, Erased, TObject, TObject) : TObject
         l_Lean_throwAttrDeclInImportedModule___redArg(O, O, O, O) -> O; // Lean.throwAttrDeclInImportedModule._redArg def (Object, Object, TObject, TObject) : TObject
         l_Lean_throwAttrDeclNotOfExpectedType(O, O, O, O, O, O, O, O) -> O; // Lean.throwAttrDeclNotOfExpectedType def (Erased, Object, Object, Erased, TObject, TObject, Object, Object) : TObject
@@ -329,6 +325,19 @@ lean_obj::export! {
     port "Lean.registerEnumAttributes._redArg._lam_6" = crate::attributes::rea_add_imported_lam {
         fn l_Lean_registerEnumAttributes___redArg___lam__6(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l_Lean_registerEnumAttributes___redArg___lam__6___boxed;
+    }
+    port "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_0" = crate::attributes::rea_erase_lam {
+        fn l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__0___boxed;
+    }
+    port "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_2" = crate::attributes::rea_add_lam {
+        fn l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: u8, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__2___boxed;
+    }
+    port "Lean.registerEnumAttributes" = crate::attributes::register_enum_attributes {
+        fn l_Lean_registerEnumAttributes(x0: _ O, x1: lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_obj::LString, lean_obj::Obj>>>, x2: lean_obj::Obj, x3: u8 as lean_types::lean::attributes::AttributeApplicationTime, x4: lean_types::init::prelude::Name, x5: void) -> eio lean_types::lean::attributes::EnumAttributes<lean_obj::Obj>;
+        boxed l_Lean_registerEnumAttributes___boxed;
+        red_arg l_Lean_registerEnumAttributes___redArg(x1, x2, x3, x4, void) boxed l_Lean_registerEnumAttributes___redArg___boxed;
     }
     port "Lean.Attribute.Builtin.ensureNoArgs" = crate::attributes::ensure_no_args {
         fn l_Lean_Attribute_Builtin_ensureNoArgs(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
