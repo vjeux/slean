@@ -1670,3 +1670,4 @@ _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2 = attr
 # pending: Lean.Meta.Grind.getExtension? = attr::get_extension_q
 # pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2 = attr::entry_lam_add (via Lean.Meta.MetaM)
 # pending: Lean.Meta.Grind.Solvers.mkInitialStates = types_solvers::solvers_mk_initial_states
+# pending: Lean.Meta.Grind.Extension.getEMatchTheoremsForNamespace = e_match_theorem::extension_get_e_match_theorems_for_namespace

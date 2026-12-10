@@ -618,3 +618,62 @@ pub fn log_pattern_when(
     lean_calls::lean::meta::tactic::grind::e_match_theorem::log_info_at_log_pattern_when(m, msg)
         .map(|_| ())
 }
+
+/// `ext.getEMatchTheoremsForNamespace namespaceName` (tactic-meta track): the E-matching theorems
+/// among the extension's scoped entries of the namespace, in entry order.
+pub fn extension_get_e_match_theorems_for_namespace(
+    m: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+    namespace_name: &Name,
+) -> crate::handles::Res<
+    lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>,
+> {
+    use lean_containers::SMapExt as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryView};
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEntries, ScopedEntriesApi as _, ScopedEnvExtensionApi as _, StateStack,
+        StateStackApi as _,
+    };
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::from_obj(ext.clone());
+    let pext = ext.ext().clone();
+    let async_mode = pext.to_env_extension().async_mode().clone();
+    // `instInhabitedStateStack`'s default: no states, no scoped entries, no new entries.
+    let default = StateStack::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
+        List::nil(),
+        ScopedEntries::mk(lean_types::lean::data::s_map::SMap::empty()),
+        List::nil(),
+    );
+    let inst = lean_types::init::prelude::Inhabited::from_obj(default.into_obj());
+    let stack: StateStack<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> =
+        lean_calls::lean::environment::get_state(
+            inst,
+            &pext,
+            slean_core::rt::core_m::CoreOps::env(m),
+            &async_mode,
+            Name::anonymous(),
+            false,
+        );
+    let Some(entries) = stack.scoped_entries().map().find(namespace_name).cloned() else {
+        return Ok(lean_obj::LArray::new());
+    };
+    let entries =
+        lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::from_obj(
+            entries,
+        );
+    let mut out = Vec::new();
+    for i in 0..lean_containers::PersistentArrayExt::size(&entries) {
+        let Some(e) = lean_containers::PersistentArrayExt::get(&entries, i) else {
+            break;
+        };
+        let e = Entry::from_obj(e.clone());
+        if let EntryView::Ematch { thm } = e.view() {
+            out.push(thm.clone());
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(out))
+}
