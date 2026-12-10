@@ -131,6 +131,7 @@ lean_obj::export! {
     port "_private.LeanExport.Parse.0.LeanExport.Parse.fail" = crate::parse::fail_entry {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_fail(x0: _ O, x1: lean_obj::LString, x2: &lean_types::lean_export::parse::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
         boxed l___private_LeanExport_Parse_0__LeanExport_Parse_fail___boxed;
+        red_arg l___private_LeanExport_Parse_0__LeanExport_Parse_fail___redArg(x1, void) boxed l___private_LeanExport_Parse_0__LeanExport_Parse_fail___redArg___boxed;
     }
     port "_private.LeanExport.Parse.0.LeanExport.Parse.getName" = crate::parse::get_name {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_getName(x0: lean_obj::Nat, x1: lean_types::lean_export::parse::State, x2: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean_export::parse::State>;
