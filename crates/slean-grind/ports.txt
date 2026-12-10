@@ -1578,3 +1578,5 @@ _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection? = intro:
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Linear.Proof.0.Lean.Meta.Grind.Arith.Linear.getRingContext = arith::linear::proof::entry_get_ring_context
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.getRingContext = arith::cutsat::proof::entry_get_ring_context
 # pending: _private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push = ac::pp::push
+# pending: Lean.Meta.Grind.Arith.CommRing.instMonadMkVarRingM._lam_0 = arith::comm_ring::instances::entry_mk_var_ring_lam (via Lean.Meta.Grind.Arith.CommRing.RingM)
+# pending: Lean.Meta.Grind.Arith.CommRing.instMonadMkVarRingM = arith::comm_ring::instances::inst_monad_mk_var_ring_m
