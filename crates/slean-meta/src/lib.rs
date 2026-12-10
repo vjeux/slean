@@ -81,6 +81,7 @@ pub mod order;
 pub mod pp_binder;
 pub mod pp_goal;
 pub mod prod_n;
+pub mod realize;
 pub mod recursor_info;
 pub mod reduce;
 pub mod reduce_eval;
