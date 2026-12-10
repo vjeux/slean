@@ -79,8 +79,9 @@ pub fn mk_config_item_views(c: &LArray<TSyntax>) -> LArray<ConfigItemView> {
 pub mod exports {
     use super::*;
 
-    pub fn mk_config_item_views(c: LArray<TSyntax>) -> LArray<ConfigItemView> {
-        super::mk_config_item_views(&c)
+    pub fn mk_config_item_views(c: lean_obj::Obj) -> LArray<ConfigItemView> {
+        use lean_obj::Value as _;
+        super::mk_config_item_views(&LArray::<TSyntax>::from_obj(c))
     }
 
     #[allow(dead_code)]
