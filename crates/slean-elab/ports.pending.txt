@@ -96,3 +96,5 @@ _private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.res
 Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx = config_eval::derive_eval_term::entries::with_simple_eval_stx
 Lean.Elab.ConfigEval.EvalTerm.checkExpectedNumberOfArguments = config_eval::derive_eval_term::entries::check_expected_number_of_arguments
 Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr = config_eval::derive_eval_expr::entries::with_simple_eval_expr
+Lean.Elab.ConfigEval.evalBoolItem = config_eval::derive_eval_config_item::entries::eval_bool_item
+Lean.Elab.ConfigEval.addConstInfo' = config_eval::derive_eval_config_item::entries::add_const_info_prime

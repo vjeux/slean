@@ -6,6 +6,7 @@
 
 pub mod basic;
 pub mod builtins;
+pub mod derive_eval_config_item;
 pub mod derive_eval_expr;
 pub mod derive_eval_term;
 pub mod extra;
