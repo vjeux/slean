@@ -856,6 +856,26 @@ pub fn curry(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr) -> R<Expr> {
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `argsPacker.numFuncs`: the number of packed functions.
+    pub fn num_funcs(ap: &lean_types::lean::meta::args_packer::basic::ArgsPacker) -> Nat {
+        use lean_types::lean::meta::args_packer::basic::ArgsPackerApi as _;
+        Nat::small(ap.var_namess().len())
+    }
+    /// `argsPacker.arities`: each packed function's arity.
+    pub fn arities(ap: lean_types::lean::meta::args_packer::basic::ArgsPacker) -> LArray<Nat> {
+        use lean_types::lean::meta::args_packer::basic::ArgsPackerApi as _;
+        ap.var_namess()
+            .iter()
+            .map(|ns| Nat::small(ns.len()))
+            .collect()
+    }
+    /// `argsPacker.onlyOneUnary`: one function of one argument.
+    pub fn only_one_unary(ap: &lean_types::lean::meta::args_packer::basic::ArgsPacker) -> bool {
+        use lean_types::lean::meta::args_packer::basic::ArgsPackerApi as _;
+        let v = ap.var_namess();
+        v.len() == 1 && v.get(0).is_some_and(|ns| ns.len() == 1)
+    }
     use super::*;
     use lean_types::Prod;
     use lean_types::lean::meta::args_packer::basic::ArgsPacker;
