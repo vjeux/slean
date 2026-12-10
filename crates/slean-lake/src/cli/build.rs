@@ -468,3 +468,25 @@ pub fn build_spec_build(
         Err(e) => e,
     }
 }
+
+/// `Lake.resolveCustomTarget pkg name facet config` (private): the target's build spec
+/// (`{info := pkg.target name, format := config.format}`), or `CliError.invalidFacet` for a facet.
+pub fn resolve_custom_target(
+    pkg: Obj,
+    name: lean_types::init::prelude::Name,
+    facet: lean_types::init::prelude::Name,
+    config: Obj,
+) -> Obj {
+    let (name, facet) = (name.into_obj(), facet.into_obj());
+    let anonymous = facet.unbox() == Some(0);
+    if !anonymous {
+        // `CliError.invalidFacet name facet` (constructor 20), in `Except.error`.
+        let err = Obj::new_ctor(20, [name, facet], 0).finish();
+        return Obj::new_ctor(0, [err], 0).finish();
+    }
+    let format = config.ctor().expect("a TargetConfig").field(1).clone();
+    // `BuildInfo.target pkg name` (constructor 0).
+    let info = Obj::new_ctor(0, [pkg, name], 0).finish();
+    let spec = Obj::new_ctor(0, [info, format], 1).u8(0, 1).finish();
+    Obj::new_ctor(1, [spec], 0).finish()
+}

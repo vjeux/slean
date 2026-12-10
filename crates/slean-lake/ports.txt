@@ -3384,3 +3384,4 @@ Lake.Script.run = config::script::script_run
 # pending (batch off until the landing gate): Lake.multiShortOption = util::cli::multi_short_option
 # pending (batch off until the landing gate): _private.Lake.Util.Cli.0.Lake.multiShortOption.loop = util::cli::multi_short_option_loop
 # pending (batch off until the landing gate): _private.Lake.Util.Cli.0.Lake.multiShortOption.loop._redArg._lam_0 = util::cli::multi_short_option_loop_lam_0
+# pending (batch off until the landing gate): _private.Lake.CLI.Build.0.Lake.resolveCustomTarget = cli::build::resolve_custom_target
