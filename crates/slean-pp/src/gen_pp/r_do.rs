@@ -4,7 +4,13 @@
 //! through lean-calls, a formatter argument a closure over its own code. Generated; do not edit.
 
 #![forbid(unsafe_code)]
-#![allow(unused_imports, dead_code, non_snake_case, clippy::redundant_closure)]
+#![allow(
+    unused_imports,
+    unused_variables,
+    dead_code,
+    non_snake_case,
+    clippy::redundant_closure
+)]
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
