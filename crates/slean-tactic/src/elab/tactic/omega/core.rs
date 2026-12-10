@@ -123,7 +123,7 @@ fn get_q(map: &HashMap<Coeffs, Fact>, c: &Coeffs) -> Option<Fact> {
         .cloned()
 }
 
-fn constraints_entries(map: &HashMap<Coeffs, Fact>) -> Vec<(Coeffs, Fact)> {
+pub(crate) fn constraints_entries(map: &HashMap<Coeffs, Fact>) -> Vec<(Coeffs, Fact)> {
     hm::to_array(&coeffs_beq(), &coeffs_hashable(), map.clone())
         .iter()
         .map(|p| (p.fst().clone(), p.snd().clone()))

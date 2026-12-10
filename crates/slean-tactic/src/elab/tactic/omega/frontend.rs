@@ -1350,6 +1350,194 @@ fn handle_fin_val(
     mk_atom_linear_combo(m, e)
 }
 
+// ---------------------------------------------------------------------------------------------
+// `formatErrorMessage` and `omega`
+
+/// `formatErrorMessage.varNameOf i`: `a`…`z`, then `a_1`….
+pub fn var_name_of(i: usize) -> String {
+    let c = char::from(b'a' + (i % 26) as u8);
+    if i < 26 {
+        c.to_string()
+    } else {
+        format!("{c}_{}", i / 26)
+    }
+}
+
+/// `formatErrorMessage.prettyConstraint e c`.
+pub fn pretty_constraint(e: &str, c: &lean_types::init::omega::constraint::Constraint) -> String {
+    use lean_types::init::omega::constraint::ConstraintApi;
+    match (c.lower_bound().get(), c.upper_bound().get()) {
+        (None, None) => format!("{e} is unconstrained"),
+        (None, Some(y)) => format!("{e} ≤ {y}"),
+        (Some(x), None) => format!("{e} ≥ {x}"),
+        (Some(x), Some(y)) => {
+            if y < x {
+                "∅".to_string()
+            } else {
+                format!("{x} ≤ {e} ≤ {y}")
+            }
+        }
+    }
+}
+
+/// `formatErrorMessage.prettyCoeffs names coeffs`: `2*a - b + c`, skipping zero coefficients.
+pub fn pretty_coeffs(names: &[String], coeffs: &List<Int>) -> String {
+    let zero = Int::from_i64(0);
+    let one = Nat::small(1);
+    let mut out = String::new();
+    for (j, (i, c)) in coeffs
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| *c != &zero)
+        .enumerate()
+    {
+        out.push_str(match (j > 0, c > &zero) {
+            (true, true) => " + ",
+            (true, false) => " - ",
+            (false, true) => "",
+            (false, false) => "- ",
+        });
+        let name = names.get(i).map(String::as_str).unwrap_or("");
+        if c.nat_abs() == one {
+            out.push_str(name);
+        } else {
+            out.push_str(&format!("{}*{}", c.nat_abs(), name));
+        }
+    }
+    out
+}
+
+/// `formatErrorMessage.prettyConstraints names constraints`: one line per constraint, in
+/// lexicographic order of the coefficients.
+pub fn pretty_constraints(
+    names: &[String],
+    constraints: &lean_types::lean_std::data::hash_map::basic::HashMap<
+        List<Int>,
+        lean_types::lean::elab::tactic::omega::core::Fact,
+    >,
+) -> String {
+    use lean_types::lean::elab::tactic::omega::core::FactApi;
+    let mut entries = super::core::constraints_entries(constraints);
+    let key = |c: &List<Int>| c.iter().cloned().collect::<Vec<Int>>();
+    entries.sort_by(|a, b| key(&a.0).cmp(&key(&b.0)));
+    entries
+        .iter()
+        .map(|(coeffs, f)| {
+            format!(
+                "  {}",
+                pretty_constraint(&pretty_coeffs(names, coeffs), f.constraint())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `formatErrorMessage.mentioned atoms constraints`: which atoms some constraint mentions.
+pub fn mentioned(
+    atoms: usize,
+    constraints: &lean_types::lean_std::data::hash_map::basic::HashMap<
+        List<Int>,
+        lean_types::lean::elab::tactic::omega::core::Fact,
+    >,
+) -> Vec<bool> {
+    let zero = Int::from_i64(0);
+    let mut mask = vec![false; atoms];
+    for (coeffs, _) in super::core::constraints_entries(constraints) {
+        for (i, c) in coeffs.iter().enumerate() {
+            if c != &zero {
+                if let Some(b) = mask.get_mut(i) {
+                    *b = true;
+                }
+            }
+        }
+    }
+    mask
+}
+
+/// `formatErrorMessage.prettyAtoms names atoms mask`: ` a := x` lines for the mentioned atoms.
+pub fn pretty_atoms(
+    names: &[String],
+    atoms: &[Expr],
+    mask: &[bool],
+) -> lean_types::lean::message::MessageData {
+    let lines: Vec<lean_types::lean::message::MessageData> = names
+        .iter()
+        .zip(atoms.iter())
+        .enumerate()
+        .filter(|(i, _)| mask.get(*i).copied().unwrap_or(false))
+        .map(|(_, (n, a))| slean_core::m!(" ", calls::string_to_message_data(n), " := ", a.clone()))
+        .collect();
+    lean_calls::lean::message::join_sep(List::from_vec(lines), calls::string_to_message_data("\n"))
+}
+
+/// `formatErrorMessage p`: why `omega` failed.
+pub fn format_error_message(
+    m: &mut OmegaM<'_>,
+    p: &lean_types::lean::elab::tactic::omega::core::Problem,
+) -> MetaResult<lean_types::lean::message::MessageData> {
+    use lean_types::lean::elab::tactic::omega::core::ProblemApi;
+    if !p.possible() {
+        return Ok(calls::string_to_message_data("it is trivially solvable"));
+    }
+    if super::core::is_empty(p) {
+        return Ok(calls::string_to_message_data(
+            "No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.",
+        ));
+    }
+    let atoms = lean_obj::LArray::from_vec(super::omega_m::atoms(m));
+    let constraints = p.constraints().clone();
+    let atoms2 = atoms.clone();
+    let lazy = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+        let atoms: Vec<Expr> = atoms2.iter().cloned().collect();
+        let mask = mentioned(atoms.len(), &constraints);
+        let mask_arr = lean_obj::LArray::from_vec(
+            mask.iter()
+                .map(|b| lean_types::Boxed::<bool>::new(*b))
+                .collect(),
+        );
+        let names = orig::var_names(m, &mask_arr).map_err(|e| e.into_obj())?;
+        let names: Vec<String> = names.iter().map(|s| s.as_str().to_string()).collect();
+        let msg = slean_core::m!(
+            calls::string_to_message_data(
+                "a possible counterexample may satisfy the constraints\n"
+            ),
+            calls::string_to_message_data(&pretty_constraints(&names, &constraints)),
+            "\nwhere\n",
+            pretty_atoms(&names, &atoms, &mask)
+        );
+        Ok(msg.into_obj())
+    });
+    Ok(lean_calls::lean::meta::basic::of_lazy_m(
+        lazy.into_obj(),
+        atoms,
+    ))
+}
+
+/// `omega facts g cfg`: closes `g` with the proof of `False` from `facts`.
+pub fn omega(
+    m: &mut MetaM<'_>,
+    facts: List<Expr>,
+    g: &lean_types::lean::expr::MVarId,
+    cfg: lean_types::init::meta::defs::OmegaConfig,
+) -> MetaResult<()> {
+    let g2 = g.clone();
+    m.with_mvar_context(g, move |m| {
+        let mp = lean_calls::lean::elab::tactic::omega::frontend::TRIVIAL
+            .get()
+            .clone()
+            .with_facts(facts);
+        let body = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
+            orig::omega_impl(m, mp.clone())
+                .map(|e| e.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        let prf: Expr =
+            lean_calls::lean::elab::tactic::omega::omega_m::run(m, body.into_obj(), cfg)?;
+        calls::assign(m, &g2, prf);
+        Ok(())
+    })
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
@@ -1426,5 +1614,45 @@ pub mod exports {
     ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
         crate::init_ports();
         Ok(lc_result(super::mk_atom_linear_combo(m, &e)?))
+    }
+
+    pub fn var_name_of(i: &Nat) -> lean_obj::LString {
+        crate::init_ports();
+        lean_obj::LString::new(&super::var_name_of(calls::nat_to_usize(i)))
+    }
+
+    pub fn pretty_constraint(
+        e: lean_obj::LString,
+        c: &lean_types::init::omega::constraint::Constraint,
+    ) -> lean_obj::LString {
+        crate::init_ports();
+        lean_obj::LString::new(&super::pretty_constraint(e.as_str(), c))
+    }
+
+    pub fn pretty_coeffs(
+        names: &lean_obj::LArray<lean_obj::LString>,
+        coeffs: List<Int>,
+    ) -> lean_obj::LString {
+        crate::init_ports();
+        let names: Vec<String> = names.iter().map(|s| s.as_str().to_string()).collect();
+        lean_obj::LString::new(&super::pretty_coeffs(&names, &coeffs))
+    }
+
+    pub fn format_error_message(
+        m: &mut OmegaM<'_>,
+        p: lean_types::lean::elab::tactic::omega::core::Problem,
+    ) -> MetaResult<lean_types::lean::message::MessageData> {
+        crate::init_ports();
+        super::format_error_message(m, &p)
+    }
+
+    pub fn omega(
+        m: &mut MetaM<'_>,
+        facts: List<Expr>,
+        g: lean_types::lean::expr::MVarId,
+        cfg: lean_types::init::meta::defs::OmegaConfig,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::omega(m, facts, &g, cfg)
     }
 }
