@@ -135,3 +135,4 @@ Lean.Linter.Coe.coercionsBannedInCore = constants::coercions_banned_in_core
 # pending (runtime, constants batch 4): Lean.Linter.List.indexLinter = constants::index_linter
 # pending (runtime, constants batch 4): Lean.Linter.List.listVariablesLinter = constants::list_variables_linter
 # pending (runtime, constants batch 4): Lean.Linter.InternalModule.internalModuleLinter = constants::internal_module_linter
+# pending (runtime, constants batch 4): Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter = constants::unused_decidable_in_type_linter

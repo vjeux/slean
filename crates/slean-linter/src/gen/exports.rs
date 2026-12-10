@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: acd35e84c4b9bb33
+//! ports.txt fingerprint: b6f68cbd7880bfad
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -957,6 +957,11 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_linter_defprop_pending;
     global l_Lean_Linter_DefProp_defPropLinter = crate::constants::def_prop_linter;
+}
+
+lean_obj::export! {
+    pending lean_linter_extra_unuseddecidableintype_pending;
+    global l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter = crate::constants::unused_decidable_in_type_linter;
 }
 
 lean_obj::export! {

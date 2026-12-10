@@ -179,3 +179,16 @@ pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
         "Lean.Linter.InternalModule.internalModuleLinter",
     )
 }
+
+lean_obj::import! {
+    pap fn unused_decidable_in_type_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0___boxed" / 4;
+}
+
+/// `Extra.UnusedDecidableInType.unusedDecidableInTypeLinter`.
+pub fn unused_decidable_in_type_linter() -> lean_types::lean::elab::command::Linter {
+    linter(
+        with_set_option_in(unused_decidable_in_type_lam()),
+        "Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter",
+    )
+}
