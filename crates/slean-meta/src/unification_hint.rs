@@ -226,8 +226,87 @@ pub fn unification_hints_add(
     lean_types::lean::meta::unification_hint::UnificationHints::mk(tree)
 }
 
+/// `addUnificationHint declName kind`: in a new metavariable depth, the definition's body after
+/// its lambda telescope (as metavariables) decoded into a hint (Lean's decoding errors thrown),
+/// its pattern's left side indexed under the module's configuration, the hint validated, and the
+/// entry added at the attribute kind.
+pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> MetaResult<()> {
+    m.with_new_mctx_depth(false, |m| {
+        let Some(info) = crate::imports::environment_find_q(&m.env(), decl_name) else {
+            return crate::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
+                .map(drop);
+        };
+        let Some(val) = lc::declaration::value_q(info, false).get().cloned() else {
+            return crate::imports::throw_error_meta(
+                m,
+                m!("invalid unification hint, it must be a definition"),
+            );
+        };
+        let (_, _, body) = crate::meta_telescope::lambda_meta_telescope(m, &val, None)?;
+        let decoded: lean_types::init::prelude::Except<
+            slean_core::rt::message::MessageData,
+            lean_types::lean::meta::unification_hint::UnificationHint,
+        > = lean_obj::Value::from_obj(lc::meta::unification_hint::decode_unification_hint(body));
+        let hint = match decoded.view() {
+            lean_types::init::prelude::ExceptView::Error { a0 } => {
+                return crate::imports::throw_error_meta(m, a0.clone());
+            }
+            lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
+            _ => unreachable!("Except: not an Except"),
+        };
+        use lean_types::lean::meta::unification_hint::UnificationConstraintApi as _;
+        use lean_types::lean::meta::unification_hint::{
+            UnificationHintApi as _, UnificationHintEntryApi as _,
+        };
+        let lhs = hint.pattern().lhs().clone();
+        let ctx = slean_core::rt::core_m::copy_of(m.context())
+            .with_keyed_config(lc::meta::unification_hint::CONFIG.get().clone());
+        let keys = m.with_meta_ctx(&ctx, |m| crate::discr_tree::main::mk_path(m, lhs, false))?;
+        lc::meta::unification_hint::validate_hint(m, hint)?;
+        let entry = lean_types::lean::meta::unification_hint::UnificationHintEntry::mk(
+            keys,
+            decl_name.clone(),
+        );
+        use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
+        let ext: ScopedEnvExtension<
+            lean_obj::Obj,
+            lean_types::lean::meta::unification_hint::UnificationHintEntry,
+            lean_obj::Obj,
+        > = lean_obj::Value::from_obj(
+            lc::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+                .get()
+                .clone(),
+        );
+        match kind {
+            0 => crate::imports::meta_modify_env(m, |env| {
+                lc::scoped_env_extension::add_entry(ext, env, entry)
+            }),
+            1 => crate::imports::meta_modify_env(m, |env| {
+                lc::scoped_env_extension::add_local_entry(ext, env, entry)
+            }),
+            _ => {
+                use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+                let ns = m.inner().ctx().to_cold().curr_namespace().clone();
+                crate::imports::meta_modify_env(m, |env| {
+                    lc::scoped_env_extension::add_scoped_entry(ext, env, ns, entry)
+                })
+            }
+        }
+        Ok(())
+    })
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    /// `addUnificationHint declName kind`.
+    pub fn add_unification_hint(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        kind: lean_types::lean::attributes::AttributeKind,
+    ) -> MetaResult<()> {
+        super::add_unification_hint(m, &decl_name, kind as u8)
+    }
 
     pub fn unification_hints_add(
         hints: lean_types::lean::meta::unification_hint::UnificationHints,
