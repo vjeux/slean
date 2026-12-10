@@ -817,6 +817,11 @@ slean_core::static_name! {
     N_INJ_EQ_SUFFIX = "injEq";
 }
 
+/// `mkHInjectiveTheoremNameFor ctorName`: `ctorName.str "hinj"` (`Name.str`, not `++`).
+pub fn mk_h_injective_theorem_name_for(ctor_name: Name) -> Name {
+    Name::str(ctor_name, lean_obj::LString::new("hinj"))
+}
+
 /// `mkInjectiveTheoremNameFor ctorName`: `ctorName ++ `inj`.
 pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
     lean_calls::init::prelude::name_append(ctor_name, N_INJ_SUFFIX.get().clone())
@@ -829,6 +834,10 @@ pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_h_injective_theorem_name_for(ctor_name: Name) -> Name {
+        super::mk_h_injective_theorem_name_for(ctor_name)
+    }
 
     pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
         super::mk_injective_theorem_name_for(ctor_name)

@@ -281,6 +281,11 @@ pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj)
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 
+    /// `mkNoindexAnnotation e`.
+    pub fn mk_noindex_annotation(e: Expr) -> Expr {
+        super::mk_noindex_annotation(e)
+    }
+
     /// `DiscrTree.empty` (its type argument erased).
     pub fn empty() -> DiscrTree<Obj> {
         super::empty()

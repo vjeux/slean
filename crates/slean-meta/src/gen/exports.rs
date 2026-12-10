@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f99c0b3e98ca9a1f
+//! ports.txt fingerprint: 1e6c001b2519a0ec
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6121,6 +6121,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_discrtree_basic_pending;
+    port "Lean.Meta.DiscrTree.mkNoindexAnnotation" = crate::discr_tree::basic::exports::mk_noindex_annotation {
+        fn l_Lean_Meta_DiscrTree_mkNoindexAnnotation(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_eqns_pending;
     global l_Lean_Meta_eqnThmSuffixBase = crate::closed_terms::eqn_thm_suffix_base;
     global l_Lean_Meta_eqnThmSuffixBasePrefix = crate::closed_terms::eqn_thm_suffix_base_prefix;
@@ -6136,6 +6143,13 @@ lean_obj::export! {
         fn l_Lean_Meta_canUnfold(x0: lean_types::lean::declaration::ConstantInfo, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_canUnfold___boxed;
         red_arg l_Lean_Meta_canUnfold___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_Meta_canUnfold___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_injective_pending;
+    port "Lean.Meta.mkHInjectiveTheoremNameFor" = crate::injective::exports::mk_h_injective_theorem_name_for {
+        fn l_Lean_Meta_mkHInjectiveTheoremNameFor(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
     }
 }
 
