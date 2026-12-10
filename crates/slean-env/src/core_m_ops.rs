@@ -414,3 +414,66 @@ pub fn compile_decl(
     let names = decl_names_for_code_gen(&decl);
     lean_calls::lean::core_m::compile_decls(m, LArray::from_vec(names), log_errors)
 }
+
+// ----- Cancellation, the system checks, diagnostics and macro scopes -----
+
+/// `Core.checkInterrupted`: the interrupt exception once the cancellation token is set.
+pub fn check_interrupted(m: &mut CoreM<'_>) -> CoreResult<Obj> {
+    if let Some(tk) = m.ctx().to_cold().cancel_tk_q().get() {
+        if lean_calls::init::system::cancel_token::is_set(tk) {
+            use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
+            use lean_types::lean::exception::ExceptionApi;
+            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
+                .get()
+                .clone();
+            return Err(Exception::internal(id, KVMap::mk(List::nil())));
+        }
+    }
+    Ok(unit())
+}
+
+/// `Core.checkMaxHeartbeats moduleName`: against the context's `maxHeartbeats`.
+pub fn check_max_heartbeats(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
+    let max = m.ctx().to_cold().max_heartbeats().clone();
+    let opt = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
+    check_max_heartbeats_core(m, module_name, opt, &max)
+}
+
+/// `Core.checkSystem moduleName`: cancellation, then heartbeats.
+pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
+    check_interrupted(m)?;
+    check_max_heartbeats(m, module_name)
+}
+
+/// `isDiagnosticsEnabled`: the `diag` bit of the context's option flags.
+pub fn is_diagnostics_enabled(m: &mut CoreM<'_>) -> CoreResult<bool> {
+    Ok(m.ctx().option_flags() & 0x200 != 0)
+}
+
+/// `Core.withFreshMacroScope x`: `x` under the next macro scope.
+pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
+    let mut fresh = None;
+    m.state().update(|s| {
+        let n = s.next_macro_scope().clone();
+        fresh = Some(n.clone());
+        s.with_next_macro_scope(Nat::add(&n, &Nat::small(1)))
+    });
+    let fresh = fresh.expect("set by update");
+    let ctx = m.ctx().clone();
+    let cold = ctx.to_cold().clone().with_curr_macro_scope(fresh);
+    let ctx = ctx.with_to_cold(cold);
+    m.with_ctx(&ctx, |m| {
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `instMonadOptionsCoreM.checkedOptions ctx`: the options (inside a recording computation the
+/// panic is the original's).
+pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
+    if ctx.is_recording_deps() {
+        return crate::exports::lean_corem::originals::checked_options(ctx);
+    }
+    ctx.to_cold().options().clone()
+}
