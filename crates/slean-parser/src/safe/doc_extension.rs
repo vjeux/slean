@@ -396,4 +396,181 @@ pub mod rest {
             ctx.prior_parts().clone(),
         ))
     }
+
+    /// The module docs' extension (`moduleDocExt`) as its type.
+    fn module_doc_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> {
+        lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+            c::MODULE_DOC_EXT.get(),
+        )
+        .clone()
+    }
+
+    /// The Verso module docs' extension (`versoModuleDocExt`) as its type.
+    fn verso_module_doc_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>
+    {
+        lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+            c::VERSO_MODULE_DOC_EXT.get(),
+        )
+        .clone()
+    }
+
+    fn async_mode_of(
+        ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+    ) -> lean_types::lean::environment::AsyncMode {
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+        ext.to_env_extension().async_mode().clone()
+    }
+
+    fn empty_pa() -> Obj {
+        <lean_types::lean::data::persistent_array::PersistentArray<Obj> as PersistentArrayExt<
+            Obj,
+        >>::empty()
+        .into_obj()
+    }
+
+    /// `addMainModuleDoc env doc`.
+    pub fn add_main_module_doc(
+        env: LeanEnvironment,
+        doc: lean_types::lean::doc_string::extension::ModuleDoc,
+    ) -> LeanEnvironment {
+        let ext = module_doc_ext();
+        let am = async_mode_of(&ext);
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            doc.into_obj(),
+            &am,
+            Name::anonymous(),
+            {
+                use lean_types::lean::environment::WriteLogApi;
+                lean_types::lean::environment::WriteLog::missing()
+            },
+        )
+    }
+
+    /// `getMainModuleDoc env`.
+    pub fn get_main_module_doc(
+        env: LeanEnvironment,
+    ) -> lean_types::lean::data::persistent_array::PersistentArray<
+        lean_types::lean::doc_string::extension::ModuleDoc,
+    > {
+        let ext = module_doc_ext();
+        let am = async_mode_of(&ext);
+        lean_calls::lean::env_extension::get_state(
+            lean_types::init::prelude::Inhabited::from_obj(empty_pa()),
+            ext.as_obj(),
+            env,
+            &am,
+            Name::anonymous(),
+        )
+    }
+
+    /// `getModuleDoc? env moduleName`.
+    pub fn get_module_doc_q(
+        env: &LeanEnvironment,
+        module_name: &Name,
+    ) -> LOption<LArray<lean_types::lean::doc_string::extension::ModuleDoc>> {
+        let Some(idx) = lean_calls::lean::environment::get_module_idx_q(env, module_name)
+            .get()
+            .cloned()
+        else {
+            return LOption::none();
+        };
+        let inh = Prod::<Obj, Obj>::new(
+            {
+                use lean_types::ListApi;
+                lean_types::List::<Obj>::nil()
+            }
+            .into_obj(),
+            empty_pa(),
+        )
+        .into_obj();
+        let entries: LArray<Obj> = lean_calls::lean::environment::get_module_entries(
+            lean_types::init::prelude::Inhabited::from_obj(inh),
+            &module_doc_ext(),
+            env,
+            &idx,
+            1,
+        );
+        LOption::some(LArray::from_vec(
+            entries.iter().map(|o| Value::from_obj(o.clone())).collect(),
+        ))
+    }
+
+    /// `getMainVersoModuleDocs env`.
+    pub fn get_main_verso_module_docs(env: LeanEnvironment) -> VersoModuleDocs {
+        let ext = verso_module_doc_ext();
+        let am = async_mode_of(&ext);
+        lean_calls::lean::env_extension::get_state(
+            c::INST_INHABITED_VERSO_MODULE_DOCS.get().clone(),
+            ext.as_obj(),
+            env,
+            &am,
+            Name::anonymous(),
+        )
+    }
+
+    /// `getVersoModuleDoc? env moduleName`.
+    pub fn get_verso_module_doc_q(
+        env: &LeanEnvironment,
+        module_name: &Name,
+    ) -> LOption<LArray<Snippet>> {
+        let Some(idx) = lean_calls::lean::environment::get_module_idx_q(env, module_name)
+            .get()
+            .cloned()
+        else {
+            return LOption::none();
+        };
+        let inh = Prod::<Obj, Obj>::new(
+            {
+                use lean_types::ListApi;
+                lean_types::List::<Obj>::nil()
+            }
+            .into_obj(),
+            c::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT
+                .get()
+                .clone()
+                .into_obj(),
+        )
+        .into_obj();
+        let entries: LArray<Obj> = lean_calls::lean::environment::get_module_entries(
+            lean_types::init::prelude::Inhabited::from_obj(inh),
+            &verso_module_doc_ext(),
+            env,
+            &idx,
+            1,
+        );
+        LOption::some(LArray::from_vec(
+            entries.iter().map(|o| Value::from_obj(o.clone())).collect(),
+        ))
+    }
+
+    /// `addVersoModuleDocSnippet env snippet`: the snippet added when it nests after the docs so
+    /// far.
+    pub fn add_verso_module_doc_snippet(
+        env: LeanEnvironment,
+        snippet: Snippet,
+    ) -> Except<LString, LeanEnvironment> {
+        let docs = get_main_verso_module_docs(env.clone());
+        if super::can_add(&docs, &snippet) {
+            let ext = verso_module_doc_ext();
+            let am = async_mode_of(&ext);
+            Except::ok(lean_calls::lean::environment::add_entry(
+                ext,
+                env,
+                snippet.into_obj(),
+                &am,
+                Name::anonymous(),
+                {
+                    use lean_types::lean::environment::WriteLogApi;
+                    lean_types::lean::environment::WriteLog::missing()
+                },
+            ))
+        } else {
+            let n = super::terminal_nesting(&docs)
+                .map(|n| format!("(expected at most {n})"))
+                .unwrap_or_default();
+            Except::error(LString::new(&format!("Can't add - incorrect nesting {n})")))
+        }
+    }
 }

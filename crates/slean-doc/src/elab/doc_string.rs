@@ -3690,3 +3690,93 @@ pub fn command_view(
         None => throw_error(m, msg::of_str("Expected a block-level command")),
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The builtin documentation extensions' registries (`IO.Ref`s written by builtin initializers).
+
+/// `r.modify (·.push (decl, val))` on a builtin `IO.Ref (Array (Name × α))`.
+fn builtin_push(r: &Obj, decl: Name, val: Obj) {
+    let rf = lean_obj::monad::LeanRef::<Obj>::new(r.clone()).expect("a builtin IO.Ref");
+    rf.modify(|a| {
+        let a = LArray::<Prod<Name, Obj>>::from_obj(a);
+        a.push(Prod::new(decl, val)).into_obj()
+    });
+}
+
+/// `r.modify (·.alter k fun x? => x?.getD #[] |>.push (wrapper, impl))` on a builtin
+/// `IO.Ref (NameMap (Array (Name × α)))`.
+fn builtin_alter_push(r: &Obj, k: Name, wrapper: Name, imp: Obj) {
+    let cmp =
+        |a: &Obj, b: &Obj| lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
+    let rf = lean_obj::monad::LeanRef::<Obj>::new(r.clone()).expect("a builtin IO.Ref");
+    rf.modify(|m| {
+        let old = lean_containers::tree_map::raw::get_entry(&cmp, &m, k.as_obj())
+            .map(|(_, v)| LArray::<Prod<Name, Obj>>::cast_ref(v).clone())
+            .unwrap_or_else(LArray::new);
+        let new = old.push(Prod::new(wrapper, imp));
+        lean_containers::tree_map::raw::insert(&cmp, m, k.into_obj(), new.into_obj())
+    });
+}
+
+/// `addBuiltinCodeSuggester decl val`.
+pub fn add_builtin_code_suggester(
+    decl: Name,
+    val: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    builtin_push(c::BUILTIN_CODE_SUGGESTIONS.get(), decl, val);
+    Ok(())
+}
+
+/// `addBuiltinCodeBlockSuggester decl val`.
+pub fn add_builtin_code_block_suggester(
+    decl: Name,
+    val: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    builtin_push(c::BUILTIN_CODE_BLOCK_SUGGESTIONS.get(), decl, val);
+    Ok(())
+}
+
+/// `addBuiltinRoleExpander roleName wrapperName impl`.
+pub fn add_builtin_role_expander(
+    role_name: Name,
+    wrapper_name: Name,
+    imp: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    builtin_alter_push(c::BUILTIN_DOC_ROLES.get(), role_name, wrapper_name, imp);
+    Ok(())
+}
+
+/// `addBuiltinCodeBlockExpander blockName wrapper impl`.
+pub fn add_builtin_code_block_expander(
+    block_name: Name,
+    wrapper: Name,
+    imp: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    builtin_alter_push(c::BUILTIN_DOC_CODE_BLOCKS.get(), block_name, wrapper, imp);
+    Ok(())
+}
+
+/// `addBuiltinDirectiveExpander directiveName wrapper impl`.
+pub fn add_builtin_directive_expander(
+    directive_name: Name,
+    wrapper: Name,
+    imp: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    builtin_alter_push(
+        c::BUILTIN_DOC_DIRECTIVES.get(),
+        directive_name,
+        wrapper,
+        imp,
+    );
+    Ok(())
+}
+
+/// `addBuiltinCommandExpander commandName wrapper impl`.
+pub fn add_builtin_command_expander(
+    command_name: Name,
+    wrapper: Name,
+    imp: Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    builtin_alter_push(c::BUILTIN_DOC_COMMANDS.get(), command_name, wrapper, imp);
+    Ok(())
+}
