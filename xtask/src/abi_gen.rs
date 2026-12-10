@@ -936,9 +936,24 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                         Step::Constant { .. } => false,
                     });
                 if computed {
+                    // spec 016 FR17: a closed term the port leaves to the original (only ported
+                    // code reads it) gets no step either.
+                    let defined = |sym: &str| {
+                        ported.contains(sym)
+                            || parts.globals.iter().any(|g| g == sym)
+                            || parts.aliases.iter().any(|a| a == sym)
+                            || parts.scalars.iter().any(|(s, _)| s == sym)
+                    };
                     let render = |meta: bool| -> Result<String, String> {
                         let mut steps = Vec::new();
-                        for s in schedule.iter().filter(|s| s.meta() == meta) {
+                        for s in schedule
+                            .iter()
+                            .filter(|s| s.meta() == meta)
+                            .filter(|s| match s {
+                                Step::Constant { name, .. } => defined(c(name).as_str()),
+                                Step::Init(_) => true,
+                            })
+                        {
                             steps.push(match s {
                                 Step::Init(e) => {
                                     // Lean's own modules are compiled as builtin: every entry

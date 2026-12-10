@@ -4227,7 +4227,7 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___boxed(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.External.runInterruptible (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1, l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1];
+    globals [];
     scalar_globals [];
     port "Lean.Meta.Tactic.BVDecide.External.throwSatTimeout" = crate::bv_decide::external::entry_throw_sat_timeout {
         fn l_Lean_Meta_Tactic_BVDecide_External_throwSatTimeout(x0: _ O, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;

@@ -392,3 +392,27 @@ fn rust_closures_are_recognized() {
     assert!(!is_rust_closure(&Obj::boxed(3)));
     assert!(!is_rust_closure(&LString::new("closure").into_obj()));
 }
+
+static mut FORCED_SLOT: *mut lean_obj::ffi::lean_object = std::ptr::null_mut();
+
+fn forced_slot() -> &'static *mut lean_obj::ffi::lean_object {
+    // SAFETY: the test's own 'static slot, written only by `force_slot`, before this read.
+    unsafe { &*core::ptr::addr_of!(FORCED_SLOT) }
+}
+
+fn force_slot() {
+    // SAFETY: the test's own slot; a boxed scalar (5) is a valid persistent object.
+    unsafe { FORCED_SLOT = lean_obj::ffi::into_raw(lean_obj::Nat::small(5)) }
+}
+
+/// spec 016 FR22: a global defined in Rust that Rust code reads before its module's initializer
+/// stored it (Parser.Basic's `epsilonInfo`, read by the ported `mkAtomicInfo` that a compiled
+/// closed term calls during the compiled initializer) is computed by its registered forcer
+/// instead of panicking.
+#[test]
+fn a_rust_global_read_before_its_store_is_forced() {
+    use lean_obj::ffi::{Global, register_global_forcer};
+    static G: Global<lean_obj::Nat> = Global::new(forced_slot);
+    register_global_forcer(core::ptr::addr_of!(FORCED_SLOT), force_slot);
+    assert_eq!(*G.get(), lean_obj::Nat::small(5));
+}

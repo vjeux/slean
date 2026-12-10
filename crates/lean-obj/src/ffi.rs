@@ -265,8 +265,16 @@ impl<T: Value> Global<T> {
         }
     }
 
-    /// The value; panics when the module's initializer has not run yet.
+    /// The value; panics when the module's initializer has not run yet. A global defined in Rust
+    /// (an `export!` `global` port) that Rust code reads before its module's initializer stored it
+    /// (a compiled initializer calling a port that reads it: spec 016 FR22) is computed then,
+    /// by the forcer its module registered.
     pub fn get(&'static self) -> &'static T {
+        if (self.read)().is_null()
+            && let Some(force) = forcer_of((self.read)())
+        {
+            force();
+        }
         let slot = (self.read)();
         assert!(
             !slot.is_null(),
@@ -276,6 +284,25 @@ impl<T: Value> Global<T> {
         // (set by its module's initializer, never replaced or freed), so the borrow lives forever.
         unsafe { borrow::<T>(slot) }
     }
+}
+
+/// The forcers of the globals defined in Rust, by their slot's address (spec 016 FR22).
+static FORCERS: std::sync::Mutex<Vec<(usize, fn())>> = std::sync::Mutex::new(Vec::new());
+
+/// Registers `force`, which computes and stores the Rust-defined global at `slot`, for a
+/// [`Global::get`] that finds the slot still null: `export!` registers each `global` port's
+/// before its module's initializer runs (spec 016 FR22).
+pub fn register_global_forcer(slot: *const *mut lean_object, force: fn()) {
+    let mut f = FORCERS.lock().unwrap_or_else(|e| e.into_inner());
+    if !f.iter().any(|(s, _)| *s == slot as usize) {
+        f.push((slot as usize, force));
+    }
+}
+
+fn forcer_of(slot: &'static *mut lean_object) -> Option<fn()> {
+    let addr = slot as *const *mut lean_object as usize;
+    let f = FORCERS.lock().unwrap_or_else(|e| e.into_inner());
+    f.iter().find(|(s, _)| *s == addr).map(|(_, force)| *force)
 }
 
 /// Globals that compiled Lean's initializers set (tier-2 glue; syntax by IR): each item is a

@@ -698,7 +698,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__1, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__10, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__11, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__12, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__13, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__14, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__15, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__16, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__17, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__2, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__3, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__4, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__5, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__6, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__7, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__8, l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__9];
+    globals [];
     scalar_globals [];
     port "Lean.Char.fromExpr?" = crate::builtin_simprocs::char::exports::from_expr_q {
         fn l_Lean_Char_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Boxed<u32>> via lean_types::monad::MetaSimpM<'_>;

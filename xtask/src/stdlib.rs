@@ -887,10 +887,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         // `l_...` object or scalar global, `_autoParam` syntax included): the port's initializers
         // replace the original's, so a global the port leaves to the original is never set, and
         // compiled code or the interpreter reading it by name finds null (a crash: spec 024 FR8's
-        // bug class). Warned about until every port sets its globals, then an error.
+        // bug class). Warned about until every port sets its globals, then an error. An extracted
+        // closed term (`___closed__N`, or a `___boxed__const__N`) the port leaves out is one only
+        // ported code reads: the generator lists every one compiled code reaches (spec 016 FR17).
         let unset: Vec<String> = crate::symbols::object_data_symbols(&u.o)?
             .into_iter()
             .filter(|(s, zeroed)| *zeroed && s.starts_with("l_") && !replaced.contains(s))
+            .filter(|(s, _)| !s.contains("___closed__") && !s.contains("___boxed__const__"))
             .map(|(s, _)| s)
             .collect();
         if !unset.is_empty() {

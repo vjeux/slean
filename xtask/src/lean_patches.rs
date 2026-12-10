@@ -469,6 +469,44 @@ pub(crate) struct SkeletonParts {
 }
 
 /// [`SkeletonParts`] of `module`.
+/// Whether `n` is a closed term the compiler extracted (`X._closed_N`).
+fn is_closed_term(n: &slean_ir::name::Name) -> bool {
+    n.last_str().is_some_and(|c| c.starts_with("_closed_"))
+}
+
+/// spec 016 FR17: the extracted closed terms (`X._closed_N`) that code the module still runs
+/// compiled reaches: an unported declaration's body, then the closed terms those read in turn.
+/// Only ported (Rust) code reads the others.
+fn reached_closed_terms(
+    decls: &[Decl],
+    ported: impl Fn(&slean_ir::name::Name) -> bool,
+) -> std::collections::HashSet<slean_ir::name::Name> {
+    let by_name: std::collections::HashMap<&slean_ir::name::Name, &Decl> =
+        decls.iter().map(|d| (d.name(), d)).collect();
+    let callees = |d: &Decl| {
+        let mut out = Vec::new();
+        if let Decl::Fdecl { body, .. } = d {
+            body.callees(&mut out);
+        }
+        out
+    };
+    let mut stack: Vec<slean_ir::name::Name> = decls
+        .iter()
+        .filter(|d| !is_closed_term(d.name()) && !ported(d.name()))
+        .flat_map(callees)
+        .collect();
+    let mut reached = std::collections::HashSet::new();
+    while let Some(n) = stack.pop() {
+        if is_closed_term(&n)
+            && reached.insert(n.clone())
+            && let Some(d) = by_name.get(&n)
+        {
+            stack.extend(callees(d));
+        }
+    }
+    reached
+}
+
 pub(crate) fn skeleton_parts(
     module: &str,
     ir: &slean_ir::load::ModuleIr,
@@ -593,8 +631,23 @@ pub(crate) fn skeleton_parts(
         .cloned()
         .chain(scalars.iter().map(|(s, _)| s.clone()))
         .collect();
+    // spec 016 FR17: an extracted closed term (or a boxed constant of one, or of a ported
+    // declaration) that no code the module still runs compiled reaches is read by ported code
+    // only, so the port neither copies nor aliases it.
+    let reached = reached_closed_terms(&ir.decls, |n| skip.contains(&n.mangle("l_")));
+    let unread = |s: &str| {
+        let (owner, boxed) = match s.split_once("___boxed__const__") {
+            Some((o, _)) => (o, true),
+            None => (s, false),
+        };
+        match decls.get(owner) {
+            Some(d) if is_closed_term(d.name()) => !reached.contains(d.name()),
+            Some(_) => boxed && skip.contains(owner),
+            None => false,
+        }
+    };
     for (s, &zeroed) in &data {
-        if !zeroed || !s.starts_with("l_") || skip.contains(s) || listed.contains(s) {
+        if !zeroed || !s.starts_with("l_") || skip.contains(s) || listed.contains(s) || unread(s) {
             continue;
         }
         let scalar = decls
@@ -1271,6 +1324,41 @@ pub(crate) fn defined_symbols(lib: &Path) -> BTreeSet<String> {
 mod tests {
     use super::ordered_imports;
     use std::collections::BTreeSet;
+
+    /// spec 016 FR17: the port keeps an extracted closed term only when code the module still runs
+    /// compiled reaches it. Here `f` (unported) reads `f._closed_0`, which reads `f._closed_1`;
+    /// `g` (ported) alone reads `g._closed_0`.
+    #[test]
+    fn only_closed_terms_compiled_code_reaches_are_kept() {
+        use slean_ir::name::Name;
+        use slean_ir::types::{Arg, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Terminal};
+        let n = |s: &str| s.split('.').fold(Name::from_comps(vec![]), |n, c| n.str(c));
+        let decl = |name: &str, reads: &[&str]| Decl::Fdecl {
+            name: n(name),
+            params: vec![],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: reads
+                    .iter()
+                    .enumerate()
+                    .map(|(i, r)| Instr::Vdecl(i as u32, IrType::Object, Expr::Fap(n(r), vec![])))
+                    .collect(),
+                term: Terminal::Ret(Arg::Var(0)),
+            },
+            info: DeclInfo::default(),
+        };
+        let decls = vec![
+            decl("M.f", &["M.f._closed_0"]),
+            decl("M.f._closed_0", &["M.f._closed_1"]),
+            decl("M.f._closed_1", &[]),
+            decl("M.g", &["M.g._closed_0"]),
+            decl("M.g._closed_0", &[]),
+        ];
+        let reached = super::reached_closed_terms(&decls, |d| *d == n("M.g"));
+        let mut got: Vec<String> = reached.iter().map(|d| d.to_string()).collect();
+        got.sort();
+        assert_eq!(got, ["M.f._closed_0", "M.f._closed_1"]);
+    }
 
     /// spec 004 FR14: `decl-sigs` names the symbol a call links against: an extern's C entry
     /// (`IO.FS.realPath` is `lean_io_realpath`; `l_IO_FS_realPath` does not exist), the mangled

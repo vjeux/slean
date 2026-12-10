@@ -1871,6 +1871,37 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     // (once, persistent, as Lean's initializer stores its constants).
     let gp_syms: Vec<&Ident> = m.global_ports.iter().map(|(s, _)| s).collect();
     let gp_paths: Vec<&Path> = m.global_ports.iter().map(|(_, p)| p).collect();
+    // spec 016 FR22: each `global` port's Rust value, computed once by its forcer and stored by it
+    // over whatever the original's initializer stored. The forcers are registered before the
+    // module's initializer runs, so Rust code the compiled initializer calls that reads such a
+    // global (lean-obj `Global::get`) computes it instead of finding it null.
+    let forcer = |s: &Ident| format_ident!("force_{}", s.to_string().to_lowercase());
+    let gp_saved: Vec<Ident> = m
+        .global_ports
+        .iter()
+        .map(|(s, _)| format_ident!("RUST_{}", s.to_string().to_uppercase()))
+        .collect();
+    let gp_forcers: Vec<Ident> = m.global_ports.iter().map(|(s, _)| forcer(s)).collect();
+    let forcers_def = quote! {
+        #(
+            static mut #gp_saved: O = ::std::ptr::null_mut();
+            fn #gp_forcers() {
+                // SAFETY: module initialization, single-threaded like the initializers' stores; the
+                // value is persistent and stored once.
+                unsafe {
+                    if #gp_saved.is_null() {
+                        let v = ::lean_obj::ffi::into_raw(#gp_paths());
+                        lean_mark_persistent(v);
+                        #gp_saved = v;
+                    }
+                    #gp_syms = #gp_saved;
+                }
+            }
+        )*
+    };
+    let register_forcers = quote! {
+        #( ::lean_obj::ffi::register_global_forcer(&raw const #gp_syms, #gp_forcers); )*
+    };
     // spec 016 FR36: the scalar constants defined in Rust.
     let sgp_syms: Vec<&Ident> = m.scalar_global_ports.iter().map(|(s, _, _)| s).collect();
     let sgp_names: Vec<String> = m
@@ -1891,11 +1922,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             }
         )*
         if !__GLOBAL_PORTS_SET.swap(true, ::core::sync::atomic::Ordering::Relaxed) {
-            #({
-                let v = ::lean_obj::ffi::into_raw(#gp_paths());
-                lean_mark_persistent(v);
-                #gp_syms = v;
-            })*
+            #( #gp_forcers(); )*
             #({
                 let v: #sgp_types = #sgp_paths();
                 #sgp_syms = v;
@@ -1911,6 +1938,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let original_body = |init: &str, what: &str| {
         let safety = format!("SAFETY: the original's {what} initializer, linked renamed.");
         quote! {
+            #register_forcers
             type Init = unsafe extern "C" fn(u8) -> O;
             #[doc = #safety]
             let res = ::slean_leanobj::port::original::<Init>(#init)(builtin);
@@ -2022,7 +2050,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 InitStep::Constant { sym, decl, .. } => {
                     let sym_s = sym.to_string();
                     let value = match m.global_ports.iter().find(|(g, _)| g == sym) {
-                        Some((_, path)) => quote!(::lean_obj::ffi::into_raw(#path())),
+                        Some((g, _)) => {
+                            let force = forcer(g);
+                            quote!({ #force(); #sym })
+                        }
                         None => quote!(::slean_leanobj::port::eval_constant(MODULE, #decl)),
                     };
                     quote! {
@@ -2061,7 +2092,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 .collect();
             let rest_syms: Vec<&Ident> = rest.iter().map(|(g, _)| *g).collect();
             let rest_names: Vec<String> = rest.iter().map(|(g, _)| g.to_string()).collect();
-            let rest_paths: Vec<&Path> = rest.iter().map(|(_, p)| *p).collect();
             // spec 016 FR36: the scalar constants defined in Rust that no step stores.
             let srest: Vec<&(Ident, CTy, Path)> = m
                 .scalar_global_ports
@@ -2086,8 +2116,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 .collect();
             let registered_names: Vec<String> = registered.iter().map(|g| g.to_string()).collect();
             let rt_steps = steps_body(rs)?;
+            let rest_forcers: Vec<Ident> = rest.iter().map(|(g, _)| forcer(g)).collect();
             (
                 quote! {
+                    #register_forcers
                     #(
                         ::slean_leanobj::port::register_init_constant(
                             MODULE,
@@ -2096,10 +2128,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         );
                     )*
                     #({
-                        let v = ::lean_obj::ffi::into_raw(#rest_paths());
-                        lean_mark_persistent(v);
-                        #rest_syms = v;
-                        ::slean_leanobj::port::set_original_global(#rest_names, v);
+                        #rest_forcers();
+                        ::slean_leanobj::port::set_original_global(#rest_names, #rest_syms);
                     })*
                     #({
                         let v: #srest_types = #srest_paths();
@@ -2139,6 +2169,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 #[unsafe(no_mangle)]
                 pub static mut #gp_syms: O = ::std::ptr::null_mut();
             )*
+            #forcers_def
             #(
                 #[unsafe(no_mangle)]
                 pub static mut #sgp_syms: #sgp_types = 0 as #sgp_types;

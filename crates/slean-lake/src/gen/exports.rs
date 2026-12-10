@@ -2520,7 +2520,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__1, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__2, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__3, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__4, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__5, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__6, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__7, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__8];
+    globals [];
     scalar_globals [l_Lake_noBuildCode: u32];
     port "_private.Lake.Build.Run.0.Lake.flush" = crate::build::run::lake_flush {
         fn l___private_Lake_Build_Run_0__Lake_flush(x0: lean_types::init::system::io::Stream, x1: void) -> ();
@@ -3202,7 +3202,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_Package_test___boxed__const__1];
+    globals [];
     scalar_globals [];
     port "Lake.Package.pack" = crate::cli::actions::pack {
         fn l_Lake_Package_pack(x0: lean_obj::Obj, x1: lean_types::init::system::file_path::FilePath, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
@@ -3321,7 +3321,7 @@ lean_obj::export! {
         l_Lake_BuiltinLint_Mode_report_elim___redArg___boxed(O) -> O; // Lake.BuiltinLint.Mode.report.elim._redArg (boxed)
     ];
     aliases [l_Lake_BuiltinLint_instBEqMode];
-    globals [l_Lake_BuiltinLint_instInhabitedExceptionRecord_default, l_Lake_BuiltinLint_run___boxed__const__1, l_Lake_BuiltinLint_run___boxed__const__2, l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_instInhabitedExceptionRecord];
+    globals [l_Lake_BuiltinLint_instInhabitedExceptionRecord_default, l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_instInhabitedExceptionRecord];
     scalar_globals [];
     port "Lake.BuiltinLint.instBEqMode.beq" = crate::cli::builtin_lint::inst_beq_mode_beq {
         fn l_Lake_BuiltinLint_instBEqMode_beq(x0: u8, x1: u8) -> bool;
@@ -3411,7 +3411,7 @@ lean_obj::export! {
         l_Lake_Check_instToJsonConfig_toJson(O) -> O; // Lake.Check.instToJsonConfig.toJson def (Object) : TObject
     ];
     aliases [];
-    globals [l_Lake_Check_runComparator___boxed__const__1, l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1, l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1];
+    globals [l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1];
     scalar_globals [];
     port "_private.Lake.CLI.Check.0.Lake.Check.getProjectDir" = crate::cli::check::get_project_dir {
         fn l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir(x0: &lean_obj::Obj, x1: void) -> eio lean_types::init::system::file_path::FilePath;
@@ -12842,7 +12842,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_MainM_failure___redArg___boxed__const__1, l_Lake_MainM_tryCatchError___redArg___boxed__const__1];
+    globals [];
     scalar_globals [];
     port "Lake.instMonadMainM._aux_1" = crate::util::main_m::inst_monad_aux_1 {
         fn l_Lake_instMonadMainM___aux__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> eio lean_obj::Obj;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ceee2bf6e7b400b4
+//! ports.txt fingerprint: 7bc84f1390878d48
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -676,7 +676,7 @@ lean_obj::export! {
         l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_updateAltImp___boxed(O, O, O, O) -> O; // _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltImp (boxed)
     ];
     aliases [l_Lean_Compiler_LCNF_instBEqCtorInfo, l_Lean_Compiler_LCNF_instBEqLitValue, l_Lean_Compiler_LCNF_instHashableCtorInfo, l_Lean_Compiler_LCNF_instHashableLitValue, l_Lean_Compiler_LCNF_instHashablePurity, l_Lean_Compiler_LCNF_instInhabitedCtorInfo, l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default, l_Lean_Compiler_LCNF_instInhabitedLitValue, l_Lean_Compiler_LCNF_instReprCtorInfo, l_Lean_Compiler_LCNF_instToStringPurity, l_Lean_Compiler_LCNF_tacticPurity__tac];
-    globals [l_Lean_Compiler_LCNF_Alt___auto__1, l_Lean_Compiler_LCNF_Alt___auto__11, l_Lean_Compiler_LCNF_Alt___auto__13, l_Lean_Compiler_LCNF_Alt___auto__15, l_Lean_Compiler_LCNF_Alt___auto__17, l_Lean_Compiler_LCNF_Alt___auto__19, l_Lean_Compiler_LCNF_Alt___auto__3, l_Lean_Compiler_LCNF_Alt___auto__5, l_Lean_Compiler_LCNF_Alt___auto__7, l_Lean_Compiler_LCNF_Alt___auto__9, l_Lean_Compiler_LCNF_Arg___auto__1, l_Lean_Compiler_LCNF_CodeDecl___auto__1, l_Lean_Compiler_LCNF_CodeDecl___auto__11, l_Lean_Compiler_LCNF_CodeDecl___auto__13, l_Lean_Compiler_LCNF_CodeDecl___auto__15, l_Lean_Compiler_LCNF_CodeDecl___auto__3, l_Lean_Compiler_LCNF_CodeDecl___auto__5, l_Lean_Compiler_LCNF_CodeDecl___auto__7, l_Lean_Compiler_LCNF_CodeDecl___auto__9, l_Lean_Compiler_LCNF_LetValue___auto__1, l_Lean_Compiler_LCNF_LetValue___auto__11, l_Lean_Compiler_LCNF_LetValue___auto__13, l_Lean_Compiler_LCNF_LetValue___auto__15, l_Lean_Compiler_LCNF_LetValue___auto__17, l_Lean_Compiler_LCNF_LetValue___auto__19, l_Lean_Compiler_LCNF_LetValue___auto__21, l_Lean_Compiler_LCNF_LetValue___auto__23, l_Lean_Compiler_LCNF_LetValue___auto__25, l_Lean_Compiler_LCNF_LetValue___auto__3, l_Lean_Compiler_LCNF_LetValue___auto__5, l_Lean_Compiler_LCNF_LetValue___auto__7, l_Lean_Compiler_LCNF_LetValue___auto__9];
+    globals [];
     scalar_globals [l_Lean_Compiler_LCNF_instInhabitedPurity: u8, l_Lean_Compiler_LCNF_instInhabitedPurity_default: u8];
     port "Lean.Compiler.LCNF.Code.size" = crate::lcnf::basic::code_size {
         fn l_Lean_Compiler_LCNF_Code_size(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: &lean_types::lean::compiler::lcnf::basic::Code) -> lean_obj::Nat;
@@ -699,6 +699,38 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Code_collectUsed(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>;
         boxed l_Lean_Compiler_LCNF_Code_collectUsed___boxed;
     }
+    global l_Lean_Compiler_LCNF_Arg___auto__1 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__1 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__3 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__5 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__7 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__9 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__11 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__13 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__15 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__17 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__19 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__21 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__23 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_LetValue___auto__25 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__1 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__3 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__5 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__7 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__9 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__11 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__13 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__15 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__17 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_Alt___auto__19 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__1 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__3 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__5 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__7 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__9 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__11 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__13 = crate::lcnf::basic::purity_tac_auto;
+    global l_Lean_Compiler_LCNF_CodeDecl___auto__15 = crate::lcnf::basic::purity_tac_auto;
     port "Lean.Compiler.LCNF.collectUsedAtExpr" = crate::lcnf::basic::collect_used_at_expr {
         fn l_Lean_Compiler_LCNF_collectUsedAtExpr(x0: lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>, x1: lean_types::lean::expr::Expr) -> lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::lean::expr::FVarId>;
     }
@@ -1863,7 +1895,7 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_findJoinPoints(O) -> O; // Lean.Compiler.LCNF.findJoinPoints def (TObject) : Object
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo, l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo_default, l_Lean_Compiler_LCNF_extendJoinPointContext___auto__1];
+    globals [l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo, l_Lean_Compiler_LCNF_JoinPointFinder_instInhabitedCandidateInfo_default];
     scalar_globals [];
     port "Lean.Compiler.LCNF.Decl.findJoinPoints" = crate::lcnf::join_points::decl_find_join_points {
         fn l_Lean_Compiler_LCNF_Decl_findJoinPoints(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
@@ -1878,6 +1910,7 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_Decl_commonJoinPointArgs___boxed;
     }
     global l_Lean_Compiler_LCNF_commonJoinPointArgs = crate::lcnf::join_points::common_join_point_args;
+    global l_Lean_Compiler_LCNF_extendJoinPointContext___auto__1 = crate::lcnf::join_points::simp_auto;
 }
 
 lean_obj::export! {
@@ -2266,7 +2299,7 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_setDeclTransparent___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.setDeclTransparent (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_baseExt, l_Lean_Compiler_LCNF_declOrderExt, l_Lean_Compiler_LCNF_impureExt, l_Lean_Compiler_LCNF_impureSigExt, l_Lean_Compiler_LCNF_monoExt, l_Lean_Compiler_LCNF_mkDeclExt___auto__1, l_Lean_Compiler_LCNF_mkSigDeclExt___auto__1, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt];
+    globals [l_Lean_Compiler_LCNF_baseExt, l_Lean_Compiler_LCNF_declOrderExt, l_Lean_Compiler_LCNF_impureExt, l_Lean_Compiler_LCNF_impureSigExt, l_Lean_Compiler_LCNF_monoExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt];
     scalar_globals [];
     port "Lean.Compiler.LCNF.getDeclCore?" = crate::lcnf::phase_ext::get_decl_core {
         fn l_Lean_Compiler_LCNF_getDeclCore_x3f(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::Obj, x3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::basic::Decl>;
@@ -2278,6 +2311,8 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_getSigCore_x3f___boxed;
         red_arg l_Lean_Compiler_LCNF_getSigCore_x3f___redArg(x1, x2 borrowed, x3) boxed l_Lean_Compiler_LCNF_getSigCore_x3f___redArg___boxed;
     }
+    global l_Lean_Compiler_LCNF_mkDeclExt___auto__1 = crate::lcnf::phase_ext::exact_decl_name_auto;
+    global l_Lean_Compiler_LCNF_mkSigDeclExt___auto__1 = crate::lcnf::phase_ext::exact_decl_name_auto;
     port "Lean.Compiler.LCNF.getBaseDecl?" = crate::lcnf::phase_ext::get_base_decl {
         fn l_Lean_Compiler_LCNF_getBaseDecl_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_LCNF_getBaseDecl_x3f___boxed;
