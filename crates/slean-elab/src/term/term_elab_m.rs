@@ -4671,3 +4671,51 @@ pub fn inst_monad_auto_implicits_get(m: &mut TermM<'_>) -> TermResult<Obj> {
         None => LArray::<Expr>::new().into_obj(),
     })
 }
+
+/// `MVarErrorInfo.logError.appendExtra extraMsg? msg` (private in Lean): `msg` with the extra
+/// message composed (preserving its kind), when there is one.
+pub fn mvar_error_info_log_error_append_extra(
+    extra_msg_q: LOption<MessageData>,
+    msg: MessageData,
+) -> MessageData {
+    match extra_msg_q.get().cloned() {
+        Some(extra) => lean_calls::lean::message::compose_preserving_kind(msg, extra),
+        None => msg,
+    }
+}
+
+/// `MVarErrorInfo.logError.addArgName mvarErrorInfo msg extra` (private in Lean): `msg` with
+/// `extra` and the metavariable's argument name appended, unless it has none or the name has
+/// macro scopes.
+pub fn mvar_error_info_log_error_add_arg_name(
+    m: &mut TermM<'_>,
+    info: &lean_types::lean::elab::term::term_elab_m::MVarErrorInfo,
+    msg: MessageData,
+    extra: LString,
+) -> TermResult<MessageData> {
+    use lean_types::lean::elab::term::term_elab_m::{MVarErrorInfoApi as _, TermStateApi as _};
+    let names = m.with_state(|s| s.mvar_arg_names().clone());
+    let found = lean_calls::lean::elab::term::term_elab_m::mvar_arg_names_find_at_add_arg_name(
+        &names,
+        info.mvar_id(),
+    );
+    let Some(arg_name) = found.get().cloned() else {
+        return Ok(msg);
+    };
+    if lean_calls::init::prelude::has_macro_scopes(&arg_name) {
+        return Ok(msg);
+    }
+    use lean_types::init::data::format::basic::FormatApi as _;
+    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let msg = MessageData::compose(
+        msg,
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            extra,
+        )),
+    );
+    let name = MessageData::compose(
+        MessageData::compose(text(" `"), lean_calls::lean::message::of_name(arg_name)),
+        text("`"),
+    );
+    Ok(MessageData::compose(msg, name))
+}
