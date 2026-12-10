@@ -399,3 +399,21 @@ pub fn entry_for_each_diseq(g: &mut GoalM<'_>, parents: &ParentSet, k: lean_obj:
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+/// `Solvers.mkInitialStates` (tactic-meta track): each registered solver's initial state, its
+/// `mkInitial : IO SolverExtensionState` run in order.
+pub fn solvers_mk_initial_states() -> Result<LArray<Obj>, lean_types::init::system::io_error::Error>
+{
+    let mut out = Vec::new();
+    for ext in extensions().iter() {
+        // An `IO` action is a closure over the world, returning an `EST.Out` cell.
+        let r = lean_obj::closure::decode_est_out(
+            Closure::cast_ref(ext.mk_initial()).apply1(Obj::boxed(0)),
+        );
+        match r {
+            Ok(s) => out.push(s),
+            Err(e) => return Err(lean_types::init::system::io_error::Error::from_obj(e)),
+        }
+    }
+    Ok(LArray::from_vec(out))
+}
