@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ff0a0de558127a08
+//! ports.txt fingerprint: ac37f674bb04dac4
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3886,6 +3886,19 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_handleQueryModule(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::RequestID, x2: lean_types::lean::data::lsp::internal::LeanQueryModuleParams, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio lean_types::Prod<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, lean_types::init::system::cancel_token::CancelToken>;
         boxed l_Lean_Server_Watchdog_handleQueryModule___boxed;
     }
+    global l_Lean_Server_Watchdog_workerCfg = crate::server::watchdog::worker_cfg;
+    global l_Lean_Server_Watchdog_instInhabitedLogMsg_default = crate::server::watchdog::inst_inhabited_log_msg_default;
+    global l_Lean_Server_Watchdog_instInhabitedLogMsg = crate::server::watchdog::inst_inhabited_log_msg;
+    global l_Lean_Server_Watchdog_RequestData_empty = crate::server::watchdog::request_data_empty;
+    global l_Lean_Server_Watchdog_instInhabitedRequestData_default = crate::server::watchdog::inst_inhabited_request_data_default;
+    global l_Lean_Server_Watchdog_instInhabitedRequestData = crate::server::watchdog::inst_inhabited_request_data;
+    global l_Lean_Server_Watchdog_RequestQueueMap_empty = crate::server::watchdog::request_queue_map_empty;
+    global l_Lean_Server_Watchdog_RequestQueueMap_instEmptyCollection = crate::server::watchdog::request_queue_map_inst_empty_collection;
+    global l_Lean_Server_Watchdog_instInhabitedRequestQueueMap_default = crate::server::watchdog::inst_inhabited_request_queue_map_default;
+    global l_Lean_Server_Watchdog_instInhabitedRequestQueueMap = crate::server::watchdog::inst_inhabited_request_queue_map;
+    global l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData = crate::server::watchdog::inst_to_json_call_hierarchy_item_data;
+    global l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData = crate::server::watchdog::inst_from_json_call_hierarchy_item_data;
+    global l_Lean_Server_Watchdog_mkLeanServerCapabilities = crate::server::watchdog::mk_lean_server_capabilities;
 }
 
 lean_obj::export! {
