@@ -13,4 +13,5 @@ pub mod register_sym_d_simp;
 pub mod register_sym_simp;
 pub mod show_state;
 pub mod simproc_dsl;
+pub mod sym;
 pub mod trace;
