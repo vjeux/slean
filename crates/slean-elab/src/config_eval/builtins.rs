@@ -425,3 +425,548 @@ pub mod binder_entries {
         m.finish(r)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Builtins.lean: mkElabConfigCmd and the declare_*_config_elab macros
+
+use crate::macro_m::{MResult, MacroM};
+use crate::quot::Quot;
+use lean_types::init::prelude::{Preresolved, PreresolvedApi};
+
+/// The namespaces open at `Lean/Elab/ConfigEval/Builtins.lean`'s quotations (their
+/// `hygieneInfo`).
+const OPENS: &[&[&str]] = &[
+    &["Lean", "Elab", "ConfigEval"],
+    &["Lean", "Meta", "Command"],
+    &["Lean", "Elab", "Command"],
+    &["Lean", "Elab", "Term"],
+    &["Lean", "Meta"],
+];
+
+fn tk_(k: &str) -> Name {
+    name(&["Lean", "Parser", "Term", k])
+}
+
+fn ck(k: &str) -> Name {
+    name(&["Lean", "Parser", "Command", k])
+}
+
+fn decl_ns(n: Name) -> Vec<Preresolved> {
+    vec![
+        Preresolved::decl(n.clone(), lean_types::List::nil()),
+        Preresolved::namespace(n),
+    ]
+}
+
+fn decl_only(n: Name) -> Vec<Preresolved> {
+    vec![Preresolved::decl(n, lean_types::List::nil())]
+}
+
+fn mk_ident(n: &[&str]) -> Syntax {
+    lean_calls::init::meta::defs::lean_mk_ident(name(n))
+        .raw()
+        .clone()
+}
+
+fn named_arg(q: &Quot, n: Syntax, v: Syntax) -> Syntax {
+    q.node(
+        tk_("namedArgument"),
+        vec![q.atom("("), n, q.atom(":="), v, q.atom(")")],
+    )
+}
+
+fn app(q: &Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {
+    q.node(tk_("app"), vec![f, q.null(xs)])
+}
+
+fn explicit_binder(q: &Quot, id: Syntax, ty: Syntax, default: Option<Syntax>) -> Syntax {
+    q.node(
+        tk_("explicitBinder"),
+        vec![
+            q.atom("("),
+            q.null(vec![id]),
+            q.null(vec![q.atom(":"), ty]),
+            q.null(
+                default
+                    .map(|d| q.node(tk_("binderDefault"), vec![q.atom(":="), d]))
+                    .into_iter()
+                    .collect(),
+            ),
+            q.atom(")"),
+        ],
+    )
+}
+
+fn do_let(q: &Quot, id: Syntax, ty: Option<Syntax>, val: Syntax) -> Syntax {
+    let let_id_decl = q.node(
+        tk_("letIdDecl"),
+        vec![
+            q.node(tk_("letId"), vec![id]),
+            q.null(vec![]),
+            q.null(
+                ty.map(|t| q.node(tk_("typeSpec"), vec![q.atom(":"), t]))
+                    .into_iter()
+                    .collect(),
+            ),
+            q.atom(":="),
+            val,
+        ],
+    );
+    let do_let = q.node(
+        tk_("doLet"),
+        vec![
+            q.atom("let"),
+            q.null(vec![]),
+            q.node(tk_("letConfig"), vec![q.null(vec![])]),
+            q.node(tk_("letDecl"), vec![let_id_decl]),
+        ],
+    );
+    q.node(tk_("doSeqItem"), vec![do_let, q.null(vec![])])
+}
+
+/// `mkElabConfigCmd monad mkMonadAdapt logExceptionsDefault mkLogExceptionsTerm doc? vis? tk
+/// elabName type binders entries?` (private): the private `def_eval_config_item` setter and the
+/// configuration elaborator `elabName` in `monad`.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_elab_config_cmd(
+    m: &mut MacroM,
+    monad: &Syntax,
+    mk_monad_adapt: &dyn Fn(&mut MacroM, Syntax) -> MResult<Syntax>,
+    log_exceptions_default: &Syntax,
+    mk_log_exceptions_term: &dyn Fn(&mut MacroM, Syntax) -> MResult<Syntax>,
+    doc: Option<Syntax>,
+    vis: Option<Syntax>,
+    tk: &Syntax,
+    elab_name: &Syntax,
+    ty: &Syntax,
+    binders: &[Syntax],
+    entries: Option<Syntax>,
+) -> MResult<Syntax> {
+    let fn_name = lean_calls::init::meta::defs::mk_ident_from(
+        elab_name,
+        lean_calls::init::prelude::name_append(
+            crate::quot::get_id(elab_name),
+            name(&["evalConfigItem"]),
+        ),
+        false,
+    )
+    .raw()
+    .clone();
+    let mut binder_args = Vec::new();
+    for b in binders {
+        binder_args.extend(get_bracketed_binder_args(m, b)?);
+    }
+    let cfg_ident = mk_ident(&["cfg"]);
+    let init_ident = mk_ident(&["init"]);
+    let log_ident = mk_ident(&["logExceptions"]);
+    let log_term = mk_log_exceptions_term(m, log_ident.clone())?;
+    let q = m.quot();
+    let set_config = q.ident_pre(
+        "EvalConfigItem.setConfig'",
+        name(&["EvalConfigItem", "setConfig'"]),
+        decl_only(name(&[
+            "Lean",
+            "Elab",
+            "ConfigEval",
+            "EvalConfigItem",
+            "setConfig'",
+        ])),
+    );
+    let on_err = q.ident("onErr");
+    let call = app(
+        &q,
+        set_config,
+        vec![
+            q.ident("eval"),
+            init_ident.clone(),
+            cfg_ident.clone(),
+            named_arg(&q, on_err.clone(), on_err),
+            named_arg(&q, q.ident("logExceptions"), log_term),
+        ],
+    );
+    let go = mk_monad_adapt(m, call)?;
+    let r = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
+        tk.clone(),
+        elab_name.clone(),
+        ty.clone(),
+    ]));
+    m.with_ref(&r, |m| {
+        let q = m.quot();
+        let cmd1 = q.node(
+            name(&["Lean", "Elab", "ConfigEval", "defEvalConfigItemCmd"]),
+            vec![
+                q.null(vec![]),
+                q.null(vec![q.node(ck("private"), vec![q.atom("private")])]),
+                q.node(
+                    tk_("attrKind"),
+                    vec![q.null(vec![q.node(tk_("local"), vec![q.atom("local")])])],
+                ),
+                q.atom("def_eval_config_item"),
+                fn_name.clone(),
+                q.null(binders.to_vec()),
+                q.atom("for"),
+                ty.clone(),
+                q.null(entries.into_iter().collect()),
+            ],
+        );
+        let modifiers = q.node(
+            ck("declModifiers"),
+            vec![
+                q.null(doc.into_iter().collect()),
+                q.null(vec![]),
+                q.null(vis.into_iter().collect()),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(vec![]),
+            ],
+        );
+        let none_null = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![]));
+        let decl_id = lean_calls::init::prelude::mk_node(
+            ck("declId"),
+            lean_obj::LArray::from_vec(vec![elab_name.clone(), none_null]),
+        )
+        .raw()
+        .clone();
+        let syntax_ty = q.ident_pre(
+            "Lean.Syntax",
+            name(&["Lean", "Syntax"]),
+            decl_ns(name(&["Lean", "Syntax"])),
+        );
+        let bool_ty = q.ident_pre(
+            "Bool",
+            name(&["Bool"]),
+            vec![
+                Preresolved::decl(name(&["Bool"]), lean_types::List::nil()),
+                Preresolved::namespace(name(&["Lean", "Bool"])),
+            ],
+        );
+        let empty_struct = q.node(
+            name(&["choice"]),
+            vec![
+                q.node(name(&["term{}"]), vec![q.atom("{"), q.atom("}")]),
+                q.node(
+                    tk_("structInst"),
+                    vec![
+                        q.atom("{"),
+                        q.null(vec![]),
+                        q.node(tk_("structInstFields"), vec![q.null(vec![])]),
+                        q.node(tk_("optEllipsis"), vec![q.null(vec![])]),
+                        q.null(vec![]),
+                        q.atom("}"),
+                    ],
+                ),
+            ],
+        );
+        let mut all_binders = binders.to_vec();
+        all_binders.push(explicit_binder(&q, cfg_ident.clone(), syntax_ty, None));
+        all_binders.push(explicit_binder(
+            &q,
+            init_ident.clone(),
+            ty.clone(),
+            Some(empty_struct),
+        ));
+        all_binders.push(explicit_binder(
+            &q,
+            log_ident.clone(),
+            bool_ty,
+            Some(log_exceptions_default.clone()),
+        ));
+        let sig = q.node(
+            ck("optDeclSig"),
+            vec![
+                q.null(all_binders),
+                q.null(vec![q.node(
+                    tk_("typeSpec"),
+                    vec![q.atom(":"), app(&q, monad.clone(), vec![ty.clone()])],
+                )]),
+            ],
+        );
+        let eci = name(&["Lean", "Elab", "ConfigEval", "EvalConfigItem"]);
+        let eval_ty = app(
+            &q,
+            q.ident_pre("EvalConfigItem", name(&["EvalConfigItem"]), decl_ns(eci)),
+            vec![ty.clone()],
+        );
+        let eval_val = app(
+            &q,
+            q.node(tk_("explicit"), vec![q.atom("@"), fn_name.clone()]),
+            binder_args.clone(),
+        );
+        let default_on_err = q.ident_pre(
+            "EvalConfigItem.defaultOnErr",
+            name(&["EvalConfigItem", "defaultOnErr"]),
+            decl_only(name(&[
+                "Lean",
+                "Elab",
+                "ConfigEval",
+                "EvalConfigItem",
+                "defaultOnErr",
+            ])),
+        );
+        let mk_const = q.ident_pre(
+            "mkConst",
+            name(&["mkConst"]),
+            decl_only(name(&["Lean", "mkConst"])),
+        );
+        let quoted_ty = q.node(
+            tk_("doubleQuotedName"),
+            vec![q.atom("`"), q.atom("`"), ty.clone()],
+        );
+        let on_err_val = app(
+            &q,
+            default_on_err,
+            vec![named_arg(
+                &q,
+                q.ident("cfgType?"),
+                app(&q, mk_const, vec![quoted_ty]),
+            )],
+        );
+        let body = q.node(
+            tk_("do"),
+            vec![
+                q.atom("do"),
+                q.node(
+                    tk_("doSeqIndent"),
+                    vec![q.null(vec![
+                        do_let(&q, q.ident("eval"), Some(eval_ty), eval_val),
+                        do_let(&q, q.ident("onErr"), None, on_err_val),
+                        q.node(
+                            tk_("doSeqItem"),
+                            vec![q.node(tk_("doExpr"), vec![go.clone()]), q.null(vec![])],
+                        ),
+                    ])],
+                ),
+            ],
+        );
+        let def = q.node(
+            ck("definition"),
+            vec![
+                q.atom("def"),
+                decl_id,
+                sig,
+                q.node(
+                    ck("declValSimple"),
+                    vec![
+                        q.atom(":="),
+                        body,
+                        q.node(
+                            name(&["Lean", "Parser", "Termination", "suffix"]),
+                            vec![q.null(vec![]), q.null(vec![])],
+                        ),
+                        q.null(vec![]),
+                    ],
+                ),
+                q.null(vec![]),
+            ],
+        );
+        let decl = q.node(ck("declaration"), vec![modifiers, def]);
+        Ok(q.null(vec![cmd1, decl]))
+    })
+}
+
+/// `$[$doc?:docComment]? $[$vis?:visibility]? <kw>%$tk $elabName:ident $type:ident
+/// $(binders)* $[$entries?:configEntries]?` of command kind `k`.
+fn match_declare(
+    stx: &Syntax,
+    k: &str,
+) -> Option<(
+    Option<Syntax>,
+    Option<Syntax>,
+    Syntax,
+    Syntax,
+    Syntax,
+    Vec<Syntax>,
+    Option<Syntax>,
+)> {
+    if !is_of_kind(stx, &ce(k)) {
+        return None;
+    }
+    let opt = |s: &Syntax, k: Option<&Name>| -> Option<Option<Syntax>> {
+        if is_none(s) {
+            Some(None)
+        } else if matches_null(s, 1) && k.is_none_or(|k| is_of_kind(&arg(s, 0), k)) {
+            Some(Some(arg(s, 0)))
+        } else {
+            None
+        }
+    };
+    let doc = opt(&arg(stx, 0), Some(&ck("docComment")))?;
+    let vis = opt(&arg(stx, 1), None)?;
+    let elab_name = arg(stx, 3);
+    let ty = arg(stx, 4);
+    if !is_of_kind(&elab_name, &name(&["ident"])) || !is_of_kind(&ty, &name(&["ident"])) {
+        return None;
+    }
+    let entries = opt(&arg(stx, 6), Some(&ce("configEntries")))?;
+    Some((
+        doc,
+        vis,
+        arg(stx, 2),
+        elab_name,
+        ty,
+        crate::quot::args(&arg(stx, 5)),
+        entries,
+    ))
+}
+
+/// `($l && (← read).<field>)`.
+fn and_read(m: &mut MacroM, l: Syntax, field: &str) -> MResult<Syntax> {
+    let q = m.quot();
+    let read = q.ident_pre(
+        "read",
+        name(&["read"]),
+        decl_only(name(&["MonadReader", "read"])),
+    );
+    let action = q.node(
+        tk_("nestedAction"),
+        vec![q.atom("←"), q.node(tk_("doExpr"), vec![read])],
+    );
+    let paren = q.paren(OPENS, action);
+    let proj = q.node(tk_("proj"), vec![paren, q.atom("."), q.ident(field)]);
+    Ok(q.node(name(&["term_&&_"]), vec![l, q.atom("&&"), proj]))
+}
+
+fn declare(
+    m: &mut MacroM,
+    stx: &Syntax,
+    k: &str,
+    monad: &[&str],
+    default_true: bool,
+    adapt: &dyn Fn(&mut MacroM, Syntax) -> MResult<Syntax>,
+    log: &dyn Fn(&mut MacroM, Syntax) -> MResult<Syntax>,
+) -> MResult<Syntax> {
+    let Some((doc, vis, tk, elab_name, ty, binders, entries)) = match_declare(stx, k) else {
+        return m.throw_unsupported();
+    };
+    let monad = lean_calls::init::meta::defs::mk_c_ident(name(monad))
+        .raw()
+        .clone();
+    let default = lean_calls::init::meta::defs::mk_c_ident(name(&[
+        "Bool",
+        if default_true { "true" } else { "false" },
+    ]))
+    .raw()
+    .clone();
+    mk_elab_config_cmd(
+        m, &monad, adapt, &default, log, doc, vis, &tk, &elab_name, &ty, &binders, entries,
+    )
+}
+
+fn pure_(_m: &mut MacroM, s: Syntax) -> MResult<Syntax> {
+    Ok(s)
+}
+
+/// `elabDeclareCoreConfigElab`.
+pub fn elab_declare_core_config_elab(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
+    declare(
+        m,
+        stx,
+        "declareCoreConfigElab",
+        &["Lean", "Core", "CoreM"],
+        false,
+        &pure_,
+        &pure_,
+    )
+}
+
+/// `elabDeclareTermConfigElab`.
+pub fn elab_declare_term_config_elab(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
+    declare(
+        m,
+        stx,
+        "declareTermConfigElab",
+        &["Lean", "Elab", "Term", "TermElabM"],
+        true,
+        &pure_,
+        &|m, l| and_read(m, l, "errToSorry"),
+    )
+}
+
+/// `elabDeclareTacticConfig`.
+pub fn elab_declare_tactic_config(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
+    declare(
+        m,
+        stx,
+        "declareTacticConfig",
+        &["Lean", "Elab", "Tactic", "TacticM"],
+        true,
+        &pure_,
+        &|m, l| and_read(m, l, "recover"),
+    )
+}
+
+/// `elabDeclareCommandConfig`.
+pub fn elab_declare_command_config(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
+    let adapt = |m: &mut MacroM, eval: Syntax| -> MResult<Syntax> {
+        let q = m.quot();
+        let n = name(&["Lean", "Elab", "Command", "liftTermElabM"]);
+        let f = q.ident_pre(
+            "Command.liftTermElabM",
+            name(&["Command", "liftTermElabM"]),
+            decl_ns(n),
+        );
+        Ok(app(&q, f, vec![eval]))
+    };
+    declare(
+        m,
+        stx,
+        "declareCommandConfig",
+        &["Lean", "Elab", "Command", "CommandElabM"],
+        true,
+        &adapt,
+        &pure_,
+    )
+}
+
+/// Port entries of the `declare_*_config_elab` macros.
+pub mod declare_entries {
+    use super::*;
+    use lean_types::init::prelude::{
+        Context, Exception as MacroException, Result as EResult, State,
+    };
+
+    fn run(
+        stx: Syntax,
+        ctx: &Context,
+        st: State,
+        f: fn(&mut MacroM, &Syntax) -> MResult<Syntax>,
+    ) -> EResult<MacroException, State, Syntax> {
+        let mut m = MacroM::new(ctx, st);
+        let r = f(&mut m, &stx);
+        m.finish(r)
+    }
+
+    /// `elabDeclareCoreConfigElab` (a `Macro`).
+    pub fn elab_declare_core_config_elab(
+        stx: Syntax,
+        ctx: &Context,
+        st: State,
+    ) -> EResult<MacroException, State, Syntax> {
+        run(stx, ctx, st, super::elab_declare_core_config_elab)
+    }
+    /// `elabDeclareTermConfigElab` (a `Macro`).
+    pub fn elab_declare_term_config_elab(
+        stx: Syntax,
+        ctx: &Context,
+        st: State,
+    ) -> EResult<MacroException, State, Syntax> {
+        run(stx, ctx, st, super::elab_declare_term_config_elab)
+    }
+    /// `elabDeclareTacticConfig` (a `Macro`).
+    pub fn elab_declare_tactic_config(
+        stx: Syntax,
+        ctx: &Context,
+        st: State,
+    ) -> EResult<MacroException, State, Syntax> {
+        run(stx, ctx, st, super::elab_declare_tactic_config)
+    }
+    /// `elabDeclareCommandConfig` (a `Macro`).
+    pub fn elab_declare_command_config(
+        stx: Syntax,
+        ctx: &Context,
+        st: State,
+    ) -> EResult<MacroException, State, Syntax> {
+        run(stx, ctx, st, super::elab_declare_command_config)
+    }
+}
