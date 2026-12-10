@@ -369,3 +369,189 @@ pub fn realize_global_name_with_infos_entry(
 pub(crate) fn append_info_trees<M: InfoTreeM>(m: &mut M, trees: Trees) {
     modify_info_trees(m, move |t| pa::append(t, &trees));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Formatting (`Info.format` and its parts)
+
+type Format = lean_types::init::data::format::basic::Format;
+use lean_obj::{LString, Nat};
+
+fn ftext(s: &str) -> Format {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    Format::text(LString::new(s))
+}
+
+fn fapp(a: Format, b: Format) -> Format {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    Format::append(a, b)
+}
+
+fn fname(n: Name) -> Format {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+}
+
+fn fnat(n: &Nat) -> Format {
+    ftext(&n.to_string())
+}
+
+/// `formatStxRange.fmtPos ctx pos info` (private in Lean): the position `⟨line, column⟩`, marked
+/// `†` for synthetic syntax (`†!` when canonical).
+pub fn format_stx_range_fmt_pos(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    pos: &lean_types::init::prelude::PosRaw,
+    info: &lean_types::init::prelude::SourceInfo,
+) -> Format {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::data::position::PositionApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CommandContextInfoApi as _, ContextInfoApi as _,
+    };
+    let fmap = ctx.to_command_context_info().file_map().clone();
+    let p = lean_calls::lean::data::position::to_position(fmap, pos);
+    let f = fapp(
+        fapp(
+            fapp(fapp(ftext("⟨"), fnat(p.line())), ftext(", ")),
+            fnat(p.column()),
+        ),
+        ftext("⟩"),
+    );
+    match info.view() {
+        SourceInfoView::Original { .. } => f,
+        SourceInfoView::Synthetic {
+            canonical: true, ..
+        } => fapp(f, ftext("†!")),
+        _ => fapp(f, ftext("†")),
+    }
+}
+
+/// `formatStxRange ctx stx` (private in Lean): `start-end` of `stx` (positions `fmtPos`).
+pub fn format_stx_range(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    stx: &Syntax,
+) -> Format {
+    let pos = lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+        .get()
+        .cloned();
+    let pos = pos.unwrap_or_else(|| {
+        <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(
+            Nat::from_u64(0),
+        )
+    });
+    let end = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+        .get()
+        .cloned()
+        .unwrap_or_else(|| pos.clone());
+    let head = lean_calls::init::prelude::get_head_info(stx);
+    let tail = lean_calls::init::meta::defs::get_tail_info(stx);
+    let a = format_stx_range_fmt_pos(ctx.clone(), &pos, &head);
+    fapp(
+        fapp(a, ftext("-")),
+        format_stx_range_fmt_pos(ctx, &end, &tail),
+    )
+}
+
+/// `formatElabInfo ctx info` (private in Lean): the syntax range, and ` @ elaborator` when there
+/// is one.
+pub fn format_elab_info(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: ElabInfo,
+) -> Format {
+    use lean_types::lean::elab::info_tree::types::ElabInfoApi as _;
+    let range = format_stx_range(ctx, info.stx());
+    let elab = info.elaborator().clone();
+    if matches!(elab.view(), lean_types::init::prelude::NameView::Anonymous) {
+        range
+    } else {
+        fapp(fapp(range, ftext(" @ ")), fname(elab))
+    }
+}
+
+/// `PartialTermInfo.format ctx info`.
+pub fn partial_term_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::PartialTermInfo,
+) -> Format {
+    use lean_types::lean::elab::info_tree::types::PartialTermInfoApi as _;
+    fapp(
+        ftext("[PartialTerm] @ "),
+        format_elab_info(ctx, info.to_elab_info().clone()),
+    )
+}
+
+/// `ChoiceInfo.format ctx info`.
+pub fn choice_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::ChoiceInfo,
+) -> Format {
+    fapp(
+        ftext("[Choice] @ "),
+        format_elab_info(ctx, ElabInfo::from_obj(info.into_obj())),
+    )
+}
+
+/// `FieldRedeclInfo.format ctx info` (a one-field structure: its syntax).
+pub fn field_redecl_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: &lean_types::lean::elab::info_tree::types::FieldRedeclInfo,
+) -> Format {
+    let stx = &Syntax::from_obj(info.clone().into_obj());
+    fapp(ftext("[FieldRedecl] @ "), format_stx_range(ctx, stx))
+}
+
+/// `DocInfo.format ctx info`.
+pub fn doc_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::DocInfo,
+) -> Format {
+    use lean_types::lean::elab::info_tree::types::{DocInfoApi as _, ElabInfoApi as _};
+    let elab = info.to_elab_info().clone();
+    let kind = lean_calls::init::prelude::get_kind(elab.stx().clone());
+    fapp(
+        fapp(fapp(ftext("[Doc] "), fname(kind)), ftext(" @ ")),
+        format_elab_info(ctx, elab),
+    )
+}
+
+/// `ChoiceResolutionInfo.format ctx info`.
+pub fn choice_resolution_info_format(
+    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
+    info: lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
+) -> Format {
+    use lean_types::lean::elab::info_tree::types::ChoiceResolutionInfoApi as _;
+    let stx = info.stx().clone();
+    let idx = info.chosen_alt_idx().clone();
+    let n = lean_calls::init::prelude::get_num_args(&stx);
+    let kind = lean_calls::init::prelude::get_kind(lean_calls::init::prelude::get_arg(&stx, &idx));
+    let f = fapp(
+        fapp(
+            fapp(ftext("[ChoiceResolution] alternative "), fnat(&idx)),
+            ftext(" of "),
+        ),
+        fnat(&n),
+    );
+    let f = fapp(fapp(fapp(f, ftext(" (")), fname(kind)), ftext(") @ "));
+    fapp(f, format_stx_range(ctx, &stx))
+}
+
+/// `FVarAliasInfo.format info`.
+pub fn fvar_alias_info_format(
+    info: lean_types::lean::elab::info_tree::types::FVarAliasInfo,
+) -> Format {
+    use lean_types::lean::elab::info_tree::types::FVarAliasInfoApi as _;
+    let user = lean_calls::init::prelude::erase_macro_scopes(info.user_name());
+    let id = Name::from_obj(info.id().clone().into_obj());
+    let base = Name::from_obj(info.base_id().clone().into_obj());
+    let f = fapp(
+        fapp(fapp(ftext("[FVarAlias] "), fname(user)), ftext(": ")),
+        fname(id),
+    );
+    fapp(fapp(f, ftext(" -> ")), fname(base))
+}
+
+/// `CustomInfo.format info`: `[CustomInfo(typeName)]`.
+pub fn custom_info_format(info: lean_types::lean::elab::info_tree::types::CustomInfo) -> Format {
+    use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
+    let ty = lean_calls::init::dynamic::dynamic_type_name_impl(info.value());
+    fapp(fapp(ftext("[CustomInfo("), fname(ty)), ftext(")]"))
+}
