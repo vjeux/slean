@@ -1465,3 +1465,87 @@ pub fn seq_to_code(
     }
     Ok(c)
 }
+
+/// `ToLCNF.pushElement`: `elem` appended to the sequence (in place: the state's reference is
+/// released first).
+pub fn push_element(
+    m: &mut ToLcnfM<'_>,
+    elem: lean_types::lean::compiler::lcnf::to_lcnf::Element,
+) -> Res<Obj> {
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    m.state().update(|s| {
+        let seq = s.seq().clone();
+        let s = s.with_seq(hole());
+        s.with_seq(seq.push(elem))
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `ToLCNF.mkUnreachable`: an auxiliary parameter of type `type` marking unreachable code.
+pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
+    let p =
+        lean_calls::lean::compiler::lcnf::compiler_m::mk_aux_param(m.inner_mut(), 0, ty, false)?;
+    let fvar_id = p.fvar_id().clone();
+    push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::unreach(p),
+    )?;
+    Ok(Arg::fvar(fvar_id))
+}
+
+/// `ToLCNF.mkAuxLetDecl`: a free variable for `e`: itself when `e` is one, else a fresh `let`
+/// appended to the sequence.
+pub fn mk_aux_let_decl(
+    m: &mut ToLcnfM<'_>,
+    e: LetValue,
+    prefix_name: Name,
+) -> Res<lean_types::lean::expr::FVarId> {
+    use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
+    use lean_types::lean::compiler::lcnf::basic::LetValueView;
+    if let LetValueView::Fvar { fvar_id, args } = e.view()
+        && args.is_empty()
+    {
+        return Ok(fvar_id.clone());
+    }
+    let binder_name = cm::mk_fresh_binder_name(m.inner_mut(), prefix_name)?;
+    let ty = it::let_value_infer_type(m.inner_mut(), 0, e.clone())?;
+    let decl = cm::mk_let_decl(m.inner_mut(), 0, binder_name, ty, e)?;
+    let fvar_id = decl.fvar_id().clone();
+    push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::r#let(decl),
+    )?;
+    Ok(fvar_id)
+}
+
+/// `ToLCNF.letValueToArg`
+pub fn let_value_to_arg(m: &mut ToLcnfM<'_>, e: LetValue, prefix_name: Name) -> Res<Arg> {
+    Ok(Arg::fvar(mk_aux_let_decl(m, e, prefix_name)?))
+}
+
+/// `ToLCNF.toCode`: the sequence's code returning `result` (an erased result through an erased
+/// `let`).
+pub fn to_code(
+    m: &mut ToLcnfM<'_>,
+    result: Arg,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_types::lean::compiler::lcnf::basic::Code;
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    let fvar_id = match result.view() {
+        ArgView::Fvar { fvar_id } => fvar_id.clone(),
+        _ => mk_aux_let_decl(m, LetValue::erased(), x())?,
+    };
+    let seq = m.with_state(|s| s.seq().clone());
+    seq_to_code(m.inner_mut(), seq, Code::r#return(fvar_id))
+}
+
+/// `ToLCNF.litToValue`
+pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::LitValue {
+    use lean_types::lean::compiler::lcnf::basic::LitValue;
+    use lean_types::lean::expr::LiteralView;
+    match lit.view() {
+        LiteralView::NatVal { val } => LitValue::nat(val.clone()),
+        LiteralView::StrVal { val } => LitValue::str(val.clone()),
+        _ => unreachable!("litToValue: a literal"),
+    }
+}
