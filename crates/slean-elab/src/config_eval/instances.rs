@@ -853,3 +853,49 @@ pub mod expr_entries {
         super::eval_data_value_expr(m, &e).map(DataValue::from_obj)
     }
 }
+
+lean_obj::import! {
+    pap fn eval_option_expr_pap(alpha: Obj, eval_expr: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_ConfigEval_EvalExpr_evalOptionExpr___boxed" / 8;
+    pap fn eval_list_expr_pap(alpha: Obj, eval_expr: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_ConfigEval_EvalExpr_evalListExpr___boxed" / 8;
+}
+
+/// `f <$> inst.expectedType?` for `f := Expr.app (Expr.const c [0])`.
+fn container_expected_type(
+    inst: &lean_types::lean::elab::config_eval::types::EvalExpr<Obj>,
+    c: &str,
+) -> lean_types::Option<Expr> {
+    use lean_types::lean::elab::config_eval::types::EvalExprApi as _;
+    match inst.expected_type_q().get() {
+        Some(t) => {
+            let k = lean_calls::lean::expr::mk_const(
+                Name::str(Name::anonymous(), LString::new(c)),
+                List::from_vec(vec![lean_calls::lean::level::LEVEL_ZERO.get().clone()]),
+            );
+            lean_types::Option::some(lean_calls::lean::expr::mk_app(k, t.clone()))
+        }
+        None => lean_types::Option::none(),
+    }
+}
+
+/// `instance [EvalExpr α] : EvalExpr (Option α)` (src/Lean/Elab/ConfigEval/Instances.lean):
+/// `evalOptionExpr evalExpr` (a native closure of the compiled evaluator) and `Option`'s
+/// expected type.
+pub fn inst_option(
+    inst: lean_types::lean::elab::config_eval::types::EvalExpr<Obj>,
+) -> lean_types::lean::elab::config_eval::types::EvalExpr<Obj> {
+    use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalExprApi as _};
+    let eval = eval_option_expr_pap(Obj::boxed(0), inst.eval_expr().clone());
+    EvalExpr::<Obj>::mk(eval.into_obj(), container_expected_type(&inst, "Option"))
+}
+
+/// `instance [EvalExpr α] : EvalExpr (List α)`: `evalListExpr evalExpr` and `List`'s expected
+/// type.
+pub fn inst_list(
+    inst: lean_types::lean::elab::config_eval::types::EvalExpr<Obj>,
+) -> lean_types::lean::elab::config_eval::types::EvalExpr<Obj> {
+    use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalExprApi as _};
+    let eval = eval_list_expr_pap(Obj::boxed(0), inst.eval_expr().clone());
+    EvalExpr::<Obj>::mk(eval.into_obj(), container_expected_type(&inst, "List"))
+}

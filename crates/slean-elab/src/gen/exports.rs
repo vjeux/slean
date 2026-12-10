@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6cc1e068334ad459
+//! ports.txt fingerprint: dbfc3c214672dd01
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -6971,6 +6971,18 @@ lean_obj::export! {
         fn l_Lean_Elab_ConfigEval_runConfigElab(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_ConfigEval_runConfigElab___boxed;
         red_arg l_Lean_Elab_ConfigEval_runConfigElab___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_ConfigEval_runConfigElab___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_configeval_instances_pending;
+    port "Lean.Elab.ConfigEval.EvalExpr.instOption" = crate::config_eval::instances::inst_option {
+        fn l_Lean_Elab_ConfigEval_EvalExpr_instOption(x0: _ O, x1: lean_types::lean::elab::config_eval::types::EvalExpr<lean_obj::Obj>) -> lean_types::lean::elab::config_eval::types::EvalExpr<lean_types::Option<lean_obj::Obj>>;
+        red_arg l_Lean_Elab_ConfigEval_EvalExpr_instOption___redArg(x1);
+    }
+    port "Lean.Elab.ConfigEval.EvalExpr.instList" = crate::config_eval::instances::inst_list {
+        fn l_Lean_Elab_ConfigEval_EvalExpr_instList(x0: _ O, x1: lean_types::lean::elab::config_eval::types::EvalExpr<lean_obj::Obj>) -> lean_types::lean::elab::config_eval::types::EvalExpr<lean_types::List<lean_obj::Obj>>;
+        red_arg l_Lean_Elab_ConfigEval_EvalExpr_instList___redArg(x1);
     }
 }
 
