@@ -83,6 +83,9 @@ struct ConfigItems {
     args: Vec<(Ident, Type)>,
     /// A structure's constructor name.
     struct_ctor: Option<String>,
+    /// `config_unsupported`: Lean's deriving handler rejects the type (no derived
+    /// `EvalTerm`/`EvalExpr`), so its descriptor type is `Unsupported`.
+    unsupported: bool,
 }
 
 /// The items of one `#[lean(..)]` attribute.
@@ -105,6 +108,8 @@ enum Item {
     Arg(Ident, Type),
     /// `struct_ctor = "S.mk"` (LeanConfig).
     StructCtor(String),
+    /// `config_unsupported` (LeanConfig).
+    ConfigUnsupported,
 }
 
 fn key(input: ParseStream, k: &str) -> syn::Result<()> {
@@ -267,6 +272,10 @@ impl Parse for Item {
                 key(input, "struct_ctor")?;
                 Ok(Item::StructCtor(input.parse::<LitStr>()?.value()))
             }
+            "config_unsupported" => {
+                let _: Ident = input.parse()?;
+                Ok(Item::ConfigUnsupported)
+            }
             _ => Err(syn::Error::new(
                 head.span(),
                 "unknown `lean` attribute item",
@@ -296,6 +305,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::Proj(of, proj) => config.projs.push((of, proj)),
             Item::Arg(g, t) => config.args.push((g, t)),
             Item::StructCtor(c) => config.struct_ctor = Some(c),
+            Item::ConfigUnsupported => config.unsupported = true,
             Item::EnumCtor(..) => {
                 return Err(syn::Error::new_spanned(
                     a,
@@ -858,6 +868,32 @@ fn config_setter(rust: &Path, f: &Field) -> Tokens {
 fn lean_config(info: &Info) -> Tokens {
     let rt = quote!(crate::derive_config);
     let rust = &info.rust;
+    if info.config.unsupported {
+        // No derived `EvalTerm`/`EvalExpr`: the type is `Unsupported`, and an enumeration still
+        // converts as a field value.
+        let conv = if matches!(info.shape, Shape::Enumeration { .. }) {
+            quote! {
+                impl #rt::FromConfigValue for #rust {
+                    fn from_config_value(v: lean_obj::Obj) -> Self {
+                        <#rust as lean_obj::Value>::from_obj(v)
+                    }
+                }
+                impl #rt::IntoConfigValue for #rust {
+                    fn into_config_value(self) -> lean_obj::Obj {
+                        lean_obj::Value::into_obj(self)
+                    }
+                }
+            }
+        } else {
+            quote!()
+        };
+        return quote! {
+            #conv
+            impl #rt::LeanConfigTy for #rust {
+                const TY: #rt::ConfigTy = #rt::ConfigTy::Unsupported;
+            }
+        };
+    }
     let name = lit(&info.name);
     let vs = hyg("vs");
     let it = hyg("it");
