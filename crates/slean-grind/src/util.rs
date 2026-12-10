@@ -262,9 +262,8 @@ pub fn get_bin_op(e: &Expr) -> LOption<Expr> {
 #[allow(dead_code)]
 fn _uses(_: Nat) {}
 
-/// Whether a subterm of `e` is an `mdata` node (`(e.find? (·.isMData)).isSome`), shared subterms
-/// visited once.
-fn has_mdata(e: &Expr) -> bool {
+/// `(e.find? p).isSome`: whether a subterm of `e` satisfies `p`, shared subterms visited once.
+pub(crate) fn find_any(e: &Expr, p: impl Fn(&Expr) -> bool) -> bool {
     use lean_types::lean::expr::ExprView;
     let mut visited = std::collections::HashSet::new();
     let mut stack = vec![e.clone()];
@@ -272,8 +271,11 @@ fn has_mdata(e: &Expr) -> bool {
         if !visited.insert(x.obj().addr()) {
             continue;
         }
+        if p(&x) {
+            return true;
+        }
         match x.view() {
-            ExprView::Mdata { .. } => return true,
+            ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
             ExprView::App { r#fn, arg } => {
                 stack.push(r#fn.clone());
                 stack.push(arg.clone());
@@ -309,7 +311,9 @@ fn has_mdata(e: &Expr) -> bool {
 pub fn erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     use lean_types::lean::expr::ExprView;
     use slean_meta::transform::{Step, core_transform};
-    if !has_mdata(&e) {
+    if !find_any(&e, |x| {
+        matches!(x.view(), lean_types::lean::expr::ExprView::Mdata { .. })
+    }) {
         return Ok(e);
     }
     let mut pre = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> Res<Step> {
@@ -327,4 +331,62 @@ pub fn erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> 
 /// `eraseIrrelevantMData`'s C entry signature.
 pub fn entry_erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     erase_irrelevant_mdata(m, e)
+}
+
+/// `reducePreMatchCond` (the dsimproc on `Grind.PreMatchCond _`): the term is left as is.
+pub fn reduce_pre_match_cond(
+    m: &mut lean_types::monad::MetaSimpM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::transform::TransformStep> {
+    use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
+    let meta = m.inner_mut().inner_mut();
+    let d = slean_meta::offset::instantiate_mvars_if_mvar_app(meta, &e);
+    if slean_meta::expr_match::safe::app_args(&d, PRE_MATCH_COND.get(), 1).is_none() {
+        return Ok(TransformStep::r#continue(lean_types::Option::none()));
+    }
+    Ok(TransformStep::done(e))
+}
+
+/// `replacePreMatchCond e`: every `Grind.PreMatchCond p` turned into `Grind.MatchCond p` (by
+/// `Core.transform`), with the hint that the result is equal.
+pub fn replace_pre_match_cond(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
+    use lean_types::lean::meta::tactic::simp::types::{Result as SResult, ResultApi};
+    use slean_meta::transform::{Step, core_transform};
+    if !find_any(&e, is_pre_match_cond) {
+        return Ok(SResult::mk(e, lean_types::Option::none(), true));
+    }
+    let mut pre = |_: &mut lean_types::monad::CoreM<'_>, x: &Expr| -> Res<Step> {
+        Ok(
+            match slean_meta::expr_match::safe::app_args(x, PRE_MATCH_COND.get(), 1) {
+                Some(a) => Step::Continue(Some(mark_as_match_cond(a[0].clone()))),
+                None => Step::Continue(Some(x.clone())),
+            },
+        )
+    };
+    let mut post =
+        |_: &mut lean_types::monad::CoreM<'_>, x: &Expr| -> Res<Step> { Ok(Step::Done(x.clone())) };
+    let e2 = core_transform(m.inner_mut(), &e, &mut pre, &mut post)?;
+    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, e2.clone())?;
+    let eq = lean_calls::lean::meta::app_builder::mk_eq(m, e, e2.clone())?;
+    let h = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(refl, eq);
+    Ok(SResult::mk(e2, lean_types::Option::some(h), true))
+}
+
+/// `reducePreMatchCond`'s C entry signature.
+pub fn entry_reduce_pre_match_cond(
+    m: &mut lean_types::monad::MetaSimpM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::transform::TransformStep> {
+    reduce_pre_match_cond(m, e)
+}
+
+/// `replacePreMatchCond`'s C entry signature.
+pub fn entry_replace_pre_match_cond(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
+    replace_pre_match_cond(m, e)
 }
