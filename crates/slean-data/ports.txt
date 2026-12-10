@@ -1277,6 +1277,8 @@ Lean.isInitializerExecutionEnabled = util::importing_flag::is_initializer_execut
 Lean.initializing = util::importing_flag::initializing
 Lean.withImporting = util::importing_flag::with_importing
 _private.Lean.ImportingFlag.0.Lean.setInitializing = util::importing_flag::set_initializing
+# The root module `Lean` (imports only): its initializer is the all-Rust startup's (spec 016 FR31).
+Lean = module
 
 _private.Lean.Data.Lsp.Utf16.0.Lean.String.csize16 = data::lsp_utf16::csize16_nat
 _private.Lean.Data.Lsp.Utf16.0.Lean.String.codepointPosToUtf16PosFromAux = data::lsp_utf16::codepoint_pos_to_utf16_pos_from_aux

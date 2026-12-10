@@ -3,7 +3,67 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4b5b6737324065e5
+//! ports.txt fingerprint: 01dff5c2f83959cc
+
+lean_obj::export! {
+    module lean = "Lean";
+    initializers runtime_initialize_Lean, meta_initialize_Lean, initialize_Lean;
+    imports [
+        Init: runtime_initialize_Init, initialize_Init;
+        Lean_Data: runtime_initialize_Lean_Data, initialize_Lean_Data;
+        Lean_Compiler: runtime_initialize_Lean_Compiler, initialize_Lean_Compiler;
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_Modifiers: runtime_initialize_Lean_Modifiers, initialize_Lean_Modifiers;
+        Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
+        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
+        Lean_ResolveName: runtime_initialize_Lean_ResolveName, initialize_Lean_ResolveName;
+        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
+        Lean_Parser: runtime_initialize_Lean_Parser, initialize_Lean_Parser;
+        Lean_ReducibilityAttrs: runtime_initialize_Lean_ReducibilityAttrs, initialize_Lean_ReducibilityAttrs;
+        Lean_Elab: runtime_initialize_Lean_Elab, initialize_Lean_Elab;
+        Lean_Class: runtime_initialize_Lean_Class, initialize_Lean_Class;
+        Lean_LocalContext: runtime_initialize_Lean_LocalContext, initialize_Lean_LocalContext;
+        Lean_MetavarContext: runtime_initialize_Lean_MetavarContext, initialize_Lean_MetavarContext;
+        Lean_AuxRecursor: runtime_initialize_Lean_AuxRecursor, initialize_Lean_AuxRecursor;
+        Lean_Meta: runtime_initialize_Lean_Meta, initialize_Lean_Meta;
+        Lean_Util: runtime_initialize_Lean_Util, initialize_Lean_Util;
+        Lean_Structure: runtime_initialize_Lean_Structure, initialize_Lean_Structure;
+        Lean_PrettyPrinter: runtime_initialize_Lean_PrettyPrinter, initialize_Lean_PrettyPrinter;
+        Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
+        Lean_ReservedNameAction: runtime_initialize_Lean_ReservedNameAction, initialize_Lean_ReservedNameAction;
+        Lean_InternalExceptionId: runtime_initialize_Lean_InternalExceptionId, initialize_Lean_InternalExceptionId;
+        Lean_Server: runtime_initialize_Lean_Server, initialize_Lean_Server;
+        Lean_ScopedEnvExtension: runtime_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
+        Lean_DocString: runtime_initialize_Lean_DocString, initialize_Lean_DocString;
+        Lean_DeclarationRange: runtime_initialize_Lean_DeclarationRange, initialize_Lean_DeclarationRange;
+        Lean_LoadDynlib: runtime_initialize_Lean_LoadDynlib, initialize_Lean_LoadDynlib;
+        Lean_Widget: runtime_initialize_Lean_Widget, initialize_Lean_Widget;
+        Lean_Log: runtime_initialize_Lean_Log, initialize_Lean_Log;
+        Lean_Linter: runtime_initialize_Lean_Linter, initialize_Lean_Linter;
+        Lean_SubExpr: runtime_initialize_Lean_SubExpr, initialize_Lean_SubExpr;
+        Lean_LabelAttribute: runtime_initialize_Lean_LabelAttribute, initialize_Lean_LabelAttribute;
+        Lean_AutoDecl: runtime_initialize_Lean_AutoDecl, initialize_Lean_AutoDecl;
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_Replay: runtime_initialize_Lean_Replay, initialize_Lean_Replay;
+        Lean_PrivateName: runtime_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
+        Lean_LibrarySuggestions: runtime_initialize_Lean_LibrarySuggestions, initialize_Lean_LibrarySuggestions;
+        Lean_Namespace: runtime_initialize_Lean_Namespace, initialize_Lean_Namespace;
+        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+        Lean_ErrorExplanation: runtime_initialize_Lean_ErrorExplanation, initialize_Lean_ErrorExplanation;
+        Lean_DefEqAttrib: runtime_initialize_Lean_DefEqAttrib, initialize_Lean_DefEqAttrib;
+        Lean_Shell: runtime_initialize_Lean_Shell, initialize_Lean_Shell;
+        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
+        Lean_OriginalConstKind: runtime_initialize_Lean_OriginalConstKind, initialize_Lean_OriginalConstKind;
+        Lean_PostprocessTraces: runtime_initialize_Lean_PostprocessTraces, initialize_Lean_PostprocessTraces;
+        Lean_Cadical: runtime_initialize_Lean_Cadical, initialize_Lean_Cadical;
+    ];
+    phases runtime [runtime_initialize_Init, runtime_initialize_Lean_Data, runtime_initialize_Lean_Compiler, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Modifiers, runtime_initialize_Lean_ProjFns, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Attributes, runtime_initialize_Lean_Parser, runtime_initialize_Lean_ReducibilityAttrs, runtime_initialize_Lean_Elab, runtime_initialize_Lean_Class, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_MetavarContext, runtime_initialize_Lean_AuxRecursor, runtime_initialize_Lean_Meta, runtime_initialize_Lean_Util, runtime_initialize_Lean_Structure, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Lean_CoreM, runtime_initialize_Lean_ReservedNameAction, runtime_initialize_Lean_InternalExceptionId, runtime_initialize_Lean_Server, runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_DocString, runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_Widget, runtime_initialize_Lean_Log, runtime_initialize_Lean_Linter, runtime_initialize_Lean_SubExpr, runtime_initialize_Lean_LabelAttribute, runtime_initialize_Lean_AutoDecl, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Replay, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LibrarySuggestions, runtime_initialize_Lean_Namespace, runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_ErrorExplanation, runtime_initialize_Lean_DefEqAttrib, runtime_initialize_Lean_Shell, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_OriginalConstKind, runtime_initialize_Lean_PostprocessTraces, runtime_initialize_Lean_Cadical] meta [runtime_initialize_Init];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+}
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10828,5 +10888,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_utf16, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_meta_constructions_sparsecaseson, lean_metavarcontext, lean_server_completion_completionutils, lean_server_test_runner, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders, lean_widget_userwidget];
+    entry_points [lean, lean_cadical_internal, lean_compiler_lcnf_simp_fundeclinfo, lean_data_array, lean_data_assoclist, lean_data_declarationrange, lean_data_editdistance, lean_data_format, lean_data_fuzzymatching, lean_data_html_basic, lean_data_html_charref, lean_data_html_elab, lean_data_html_printer, lean_data_html_spec, lean_data_html_syntax, lean_data_json_basic, lean_data_json_fromtojson_basic, lean_data_json_parser, lean_data_json_printer, lean_data_json_stream, lean_data_jsonrpc, lean_data_kvmap, lean_data_lbool, lean_data_loption, lean_data_lsp_basic, lean_data_lsp_basicaux, lean_data_lsp_capabilities, lean_data_lsp_client, lean_data_lsp_codeactions, lean_data_lsp_communication, lean_data_lsp_diagnostics, lean_data_lsp_extra, lean_data_lsp_initshutdown, lean_data_lsp_internal, lean_data_lsp_ipc, lean_data_lsp_languagefeatures, lean_data_lsp_utf16, lean_data_lsp_workspace, lean_data_name, lean_data_namemap_basic, lean_data_nametrie, lean_data_opendecl, lean_data_options, lean_data_persistentarray, lean_data_persistenthashmap, lean_data_persistenthashset, lean_data_position, lean_data_prefixtree, lean_data_rarray, lean_data_rbmap, lean_data_rbtree, lean_data_smap, lean_data_sset, lean_data_trie, lean_declaration, lean_docstring_deferredcheck, lean_docstring_types, lean_elab_infotree_types, lean_expr, lean_importingflag, lean_level, lean_linter_codequality_basic, lean_localcontext, lean_message, lean_meta_constructions_sparsecaseson, lean_metavarcontext, lean_server_completion_completionutils, lean_server_test_runner, lean_subexpr, lean_syntax, lean_toexpr, lean_util_collectfvars, lean_util_collectlevelmvars, lean_util_collectlevelparams, lean_util_collectloosebvars, lean_util_collectmvars, lean_util_diff, lean_util_fvarsubset, lean_util_findlevelmvar, lean_util_findmvar, lean_util_foldconsts, lean_util_hasconstcache, lean_util_heartbeats, lean_util_lakepath, lean_util_leanoptions, lean_util_numapps, lean_util_numobjs, lean_util_paramminimizer, lean_util_path, lean_util_profiler, lean_util_ptrset, lean_util_recognizers, lean_util_replacelevel, lean_util_scc, lean_util_sorry, lean_util_sortexprs, lean_util_trace, lean_util_unusedbinders, lean_widget_userwidget];
 }
