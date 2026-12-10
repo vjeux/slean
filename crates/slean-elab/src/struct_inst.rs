@@ -1209,3 +1209,78 @@ pub fn normalize_field(
         }
     }
 }
+
+static STRUCT_INST_LVAL: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstLVal"]));
+
+/// `FieldLHS.toSyntax first lhs`: a field left-hand side component back as syntax (`.x` when not
+/// first).
+pub fn field_lhs_to_syntax(
+    first: bool,
+    lhs: lean_types::lean::elab::struct_inst::FieldLHS,
+) -> Syntax {
+    use lean_calls::init::prelude::mk_atom_from;
+    use lean_types::lean::elab::struct_inst::FieldLHSView;
+    let dot_group = |r: &Syntax, s: Syntax| {
+        lean_calls::init::meta::defs::mk_group_node(lean_obj::LArray::from_vec(vec![
+            mk_atom_from(r, lean_obj::LString::new("."), false),
+            s,
+        ]))
+    };
+    match lhs.view() {
+        FieldLHSView::ModifyOp { r#ref, .. } => r#ref.clone(),
+        FieldLHSView::FieldName { ident } => {
+            if first {
+                ident.clone()
+            } else {
+                dot_group(ident, ident.clone())
+            }
+        }
+        FieldLHSView::ParentFieldName { r#ref, name, .. } => {
+            let id = lean_calls::init::meta::defs::mk_ident_from(r#ref, name.clone(), false)
+                .raw()
+                .clone();
+            if first { id } else { dot_group(r#ref, id) }
+        }
+        FieldLHSView::FieldIndex { r#ref, .. } => {
+            if first {
+                r#ref.clone()
+            } else {
+                dot_group(r#ref, r#ref.clone())
+            }
+        }
+        _ => unreachable!("FieldLHS has four constructors"),
+    }
+}
+
+/// `FieldView.toSyntax field`: a `structInstField` from the field's syntax with its value and
+/// left-hand side replaced.
+pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldView) -> Syntax {
+    use lean_calls::init::syntax::set_arg;
+    use lean_types::ListApi;
+    use lean_types::lean::elab::struct_inst::FieldViewApi;
+    let n = |i: u64| lean_obj::Nat::from_u64(i);
+    let stx = field.r#ref().clone();
+    let a1 = sarg(&stx, 1);
+    let a12 = sarg(&a1, 2);
+    let a12 = set_arg(a12, &n(2), field.val().raw().clone());
+    let a1 = set_arg(a1, &n(2), a12);
+    let stx = set_arg(stx, &n(1), a1);
+    let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
+        field.lhs().iter().cloned().collect();
+    let (first, rest) = lhs
+        .split_first()
+        .expect("FieldView.toSyntax: the left-hand side is nonempty");
+    let rest: Vec<Syntax> = rest
+        .iter()
+        .map(|l| field_lhs_to_syntax(false, l.clone()))
+        .collect();
+    let lval = lean_calls::init::prelude::mk_node(
+        STRUCT_INST_LVAL.get().clone(),
+        lean_obj::LArray::from_vec(vec![
+            field_lhs_to_syntax(true, first.clone()),
+            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(rest)),
+        ]),
+    );
+    set_arg(stx, &n(0), lval.raw().clone())
+}

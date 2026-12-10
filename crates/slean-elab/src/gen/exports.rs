@@ -3457,6 +3457,13 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeField(x0: lean_types::init::prelude::Name, x1: lean_types::lean::elab::struct_inst::FieldView, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::elab::struct_inst::FieldView via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_normalizeField___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldLHS.toSyntax" = crate::struct_inst::field_lhs_to_syntax {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_FieldLHS_toSyntax(x0: bool, x1: lean_types::lean::elab::struct_inst::FieldLHS) -> lean_types::init::prelude::Syntax;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_FieldLHS_toSyntax___boxed;
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax" = crate::struct_inst::field_view_to_syntax {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_FieldView_toSyntax(x0: lean_types::lean::elab::struct_inst::FieldView) -> lean_types::init::prelude::TSyntax;
+    }
 }
 
 lean_obj::export! {
