@@ -111,3 +111,8 @@ _private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.validateOpt
 _private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.elabRegisterSymDSimp = register_sym_d_simp::elab_register_sym_d_simp
 _private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm = norm::eval_grind_norm
 Lean.Elab.Tactic.elabInitGrindNorm = main_::elab_init_grind_norm
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptSimproc = sym::entry_elab_opt_simproc
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptDischarger = sym::entry_elab_opt_discharger
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.addExtraTheorems = sym::entry_add_extra_theorems
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkSimpDefaultMethods = sym::entry_mk_simp_default_methods
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabSimpVariant = sym::entry_elab_simp_variant
