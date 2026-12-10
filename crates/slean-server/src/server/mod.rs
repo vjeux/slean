@@ -1,6 +1,7 @@
 //! `Lean.Server.*` (`src/Lean/Server`).
 
 pub mod async_list;
+pub mod code_actions;
 pub mod file_source;
 pub mod file_worker;
 pub mod go_to;
