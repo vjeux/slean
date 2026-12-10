@@ -965,3 +965,4 @@ Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
 # pending (batch off until the landing gate): Lean.Meta.canUnfoldAtMatcher = get_unfoldable_const::exports::can_unfold_at_matcher
 # pending (batch off until the landing gate): Lean.Meta.mkCongrSimp? = congr_theorems::exports::mk_congr_simp_q
 # pending (batch off until the landing gate): Lean.Meta.addPPExplicitToExposeDiff = check::exports::add_pp_explicit_to_expose_diff
+# pending (batch off until the landing gate): Lean.Meta.mkUnfoldAxiomsNote = check::exports::mk_unfold_axioms_note

@@ -297,6 +297,93 @@ slean_core::static_name! {
     N_PP_SORRY_SOURCE = "pp.sorrySource";
     N_OF_NAT_OF_NAT_DIFF = "OfNat.ofNat";
     N_SORRY_AX_DIFF = "sorryAx";
+    N_DIAGNOSTICS_OPT = "diagnostics";
+}
+
+/// `mkUnfoldAxiomsNote givenType expectedType`: in a module, the definitions that a
+/// diagnostics-on `isDefEq givenType expectedType` (observed, its state kept) newly counted as
+/// unfolded axioms (their definitions not exposed), as a note; the diagnostics are put back.
+pub fn mk_unfold_axioms_note(
+    m: &mut MetaM<'_>,
+    given_type: &Expr,
+    expected_type: &Expr,
+) -> MetaResult<slean_core::rt::message::MessageData> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    use lean_types::lean::meta::basic::{DiagnosticsApi as _, StateApi as _};
+    let env = m.env();
+    if !lc::environment::header(&env).is_module() {
+        return Ok(lc::message::NIL.get().clone());
+    }
+    let orig_diag = m.with_state(|s: &lean_types::lean::meta::basic::State| s.diag().clone());
+    let r = (|| -> MetaResult<Option<slean_core::rt::message::MessageData>> {
+        let (g, e) = (given_type.clone(), expected_type.clone());
+        // `observing`: a non-runtime exception is kept as the (ignored) result.
+        lean_obj::except::try_catch(
+            m,
+            |m| {
+                crate::synth_instance::with_options_unrestricted_meta(
+                    m,
+                    |o| {
+                        slean_core::rt::imports::options_set_bool(
+                            o,
+                            N_DIAGNOSTICS_OPT.get().clone(),
+                            true,
+                        )
+                    },
+                    &|m| m.is_def_eq(g.clone(), e.clone()),
+                )
+                .map(drop)
+            },
+            |_, _| Ok(()),
+        )?;
+        let diag = m.with_state(|s: &lean_types::lean::meta::basic::State| s.diag().clone());
+        let orig_counter = orig_diag.unfold_axiom_counter().clone();
+        let entries: Vec<(Name, Nat)> = lean_containers::phash_map::raw::foldl(
+            diag.unfold_axiom_counter(),
+            Vec::new(),
+            |mut acc, k, v| {
+                acc.push((Name::from_obj(k.clone()), Nat::from_obj(v.clone())));
+                acc
+            },
+        );
+        // `toList` conses each entry in fold order: the list runs backwards.
+        let mut blocked: Vec<slean_core::rt::message::MessageData> = Vec::new();
+        for (n, count) in entries.into_iter().rev() {
+            use lean_containers::PersistentHashMapExt as _;
+            let orig: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Nat> =
+                lean_obj::Value::from_obj(orig_counter.clone());
+            let before = orig.find(&n).cloned().unwrap_or_else(|| Nat::small(0));
+            let count = count.sub(&before);
+            let is_defn = matches!(
+                lc::original_const_kind::get_original_const_kind_q(env.clone(), n.clone())
+                    .get()
+                    .map(|k| k.get()),
+                Some(lean_types::lean::environment::ConstantKind::Defn)
+            );
+            if count > Nat::small(0) && is_defn {
+                blocked.push(m!(
+                    lc::message::of_const_name(n, false),
+                    " ↦ ",
+                    count.to_string()
+                ));
+            }
+        }
+        if blocked.is_empty() {
+            return Ok(None);
+        }
+        let line = slean_data::vocab::message::message_of_format(
+            <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
+        );
+        let joined =
+            slean_data::vocab::message::message_join_sep(lean_types::List::from_vec(blocked), line);
+        Ok(Some(slean_data::vocab::message::message_note(m!(
+            "The following definitions were not unfolded because their definition is not exposed:",
+            slean_data::vocab::message::indent_d(joined)
+        ))))
+    })();
+    m.state()
+        .update(|s: lean_types::lean::meta::basic::State| s.with_diag(orig_diag));
+    Ok(r?.unwrap_or_else(|| lc::message::NIL.get().clone()))
 }
 
 /// `DeclarationLocation`'s derived `DecidableEq` (module, then the range's positions).
@@ -621,6 +708,14 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_unfold_axioms_note(
+        m: &mut MetaM<'_>,
+        given_type: Expr,
+        expected_type: Expr,
+    ) -> MetaResult<slean_core::rt::message::MessageData> {
+        super::mk_unfold_axioms_note(m, &given_type, &expected_type)
+    }
 
     pub fn add_pp_explicit_to_expose_diff(
         m: &mut MetaM<'_>,

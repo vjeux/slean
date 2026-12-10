@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2e4a184e07f0c94f
+//! ports.txt fingerprint: 1ed218759f1ecbc2
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6147,6 +6147,10 @@ lean_obj::export! {
     port "Lean.Meta.addPPExplicitToExposeDiff" = crate::check::exports::add_pp_explicit_to_expose_diff {
         fn l_Lean_Meta_addPPExplicitToExposeDiff(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_addPPExplicitToExposeDiff___boxed;
+    }
+    port "Lean.Meta.mkUnfoldAxiomsNote" = crate::check::exports::mk_unfold_axioms_note {
+        fn l_Lean_Meta_mkUnfoldAxiomsNote(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkUnfoldAxiomsNote___boxed;
     }
 }
 
