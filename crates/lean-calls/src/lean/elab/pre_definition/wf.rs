@@ -2,6 +2,7 @@
 pub mod eqns;
 pub mod float_rec_app;
 pub mod guess_lex;
+pub mod main;
 pub mod pack_mutual;
 pub mod preprocess;
 pub mod rel;

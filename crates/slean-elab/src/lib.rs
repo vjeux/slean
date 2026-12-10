@@ -63,6 +63,7 @@ pub mod pre_definition {
     pub mod termination_hint;
     pub mod wf {
         pub mod float_rec_app;
+        pub mod main;
     }
     pub mod structural {
         pub mod basic;

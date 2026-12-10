@@ -215,13 +215,6 @@ fn trace<'a, M: TraceM<'a>>(
     Ok(())
 }
 
-/// `throwError msg` (with the monad's message context).
-fn throw_error<'a, M: TraceM<'a>, T>(m: &mut M, msg: MessageData) -> MetaResult<T> {
-    let r = m.trace_core().ref_();
-    let msg = m.add_message_context(msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `throwErrorAt ref msg`.
 fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
     let r = lean_calls::init::prelude::replace_ref(r, &m.ref_());
@@ -358,7 +351,8 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
                 text("\nin the declaration body"),
                 lean_calls::lean::message::indent_expr(exposed),
             ]);
-            throw_error(m, msg)
+            // TermElabM's `throwError` (its macro stack too)
+            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg).map(|_| ())
         })();
         r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
     });
@@ -1128,7 +1122,9 @@ fn add_pre_definitions_core(
                             lean_calls::lean::message::indent_expr(p.r#type().clone()),
                         ]);
                         return crate::term::term_elab_m::with_ref(m, &p.r#ref().clone(), |m| {
-                            throw_error(m, msg)
+                            // TermElabM's `throwError` (its macro stack too)
+                            lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                            unreachable!("throwError returned")
                         });
                     }
                 }

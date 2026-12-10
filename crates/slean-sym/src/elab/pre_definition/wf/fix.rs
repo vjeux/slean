@@ -639,3 +639,277 @@ pub fn entry_get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
 pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> Res<bool> {
     Ok(lctx_id_is_valid(m, id))
 }
+
+// ------------------------------------------------------------------ mkFix
+
+crate::name! {
+    PSUM_CASES_ON = "PSum.casesOn",
+    PSUM_INL = "PSum.inl",
+    PSUM_INR = "PSum.inr",
+    PSIGMA_CASES_ON = "PSigma.casesOn",
+    PSIGMA_MK = "PSigma.mk",
+    WF_NAT_FIX = "WellFounded.Nat.fix",
+    WF_FIX = "WellFounded.fix",
+    WF_RELATION = "WellFoundedRelation",
+    OPAQUE_ID = "Lean.opaqueId",
+}
+
+lean_obj::import! {
+    /// `solveDecreasingGoals funNames argsPacker decrTactics value` (the decreasing tactics' driver,
+    /// still compiled).
+    fn solve_decreasing_goals(m: &mut MetaM<'_>, fun_names: LArray<Name>, args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker, decr_tactics: LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>, value: Expr) -> Res<Expr> = "l_Lean_Elab_WF_solveDecreasingGoals"(fun_names, args_packer, decr_tactics, value, m..4);
+}
+
+fn is_lambda(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Lam { .. })
+}
+
+/// `motive`'s refinement: `fun xs => (FType[x := xs[0]] → type)` and the universe of the arrow.
+fn refine_motive(
+    m: &mut MetaM<'_>,
+    motive: Expr,
+    f_type: &Expr,
+    x: &Expr,
+) -> Res<(Expr, lean_types::lean::level::Level)> {
+    crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(m, motive, |m, xs, ty| {
+        let d = lean_calls::lean::expr::replace_f_var(f_type, x.clone(), &get_bang(xs, 0));
+        let ty = lean_calls::lean::core_m::mk_arrow(m.inner_mut(), d, ty)?;
+        let lam = mk_lambda_fvars(m, xs, ty.clone())?;
+        let lvl = lean_calls::lean::meta::infer_type::get_level(m, ty)?;
+        Ok((lam, lvl))
+    })
+}
+
+/// `processSumCasesOn x F val k`: `F` refined over a `PSum.casesOn` on `x` (each branch with
+/// its own `F`), `k` at the leaves.
+pub fn process_sum_cases_on(
+    m: &mut MetaM<'_>,
+    x: Expr,
+    f: Expr,
+    val: Expr,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Expr, Expr, Expr) -> Res<Expr>,
+) -> Res<Expr> {
+    let (_, args) = get_app(&val);
+    let matches_cases_on = matches!(x.view(), ExprView::Fvar { .. })
+        && lean_calls::lean::expr::is_app_of_arity(&val, PSUM_CASES_ON.get(), Nat::small(6))
+        && eqv(&args[3], &x)
+        && is_lambda(&args[4])
+        && is_lambda(&args[5]);
+    if !matches_cases_on {
+        return k(m, x, f, val);
+    }
+
+    let alpha = get_bang(&args, 0);
+    let beta = get_bang(&args, 1);
+    let f_decl = crate::elab::pre_definition::util::get_fvar_local_decl(m, &f)?;
+    let f_type = lean_calls::lean::local_context::r_type(&f_decl);
+    let f_user_name = lean_calls::lean::local_context::user_name(&f_decl);
+    let (motive_new, u) = refine_motive(m, get_bang(&args, 2), &f_type, &x)?;
+    let mut mk_minor_new = |m: &mut MetaM<'_>, ctor_name: &Name, minor: Expr| -> Res<Expr> {
+        lambda_bounded_telescope(m, minor, 1, |m, xs, body| {
+            let x_new = get_bang(xs, 0);
+            let app = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                m,
+                ctor_name.clone(),
+                LArray::from_vec(vec![
+                    lean_types::Option::some(alpha.clone()),
+                    lean_types::Option::some(beta.clone()),
+                    lean_types::Option::some(x_new.clone()),
+                ]),
+            )?;
+            let f_type_new = lean_calls::lean::expr::replace_f_var(&f_type, x.clone(), &app);
+            m.with_local_decl(
+                f_user_name.clone(),
+                BinderInfo::Default,
+                f_type_new,
+                |m, f_new| {
+                    let inner =
+                        process_sum_cases_on(m, x_new.clone(), f_new.clone(), body, &mut *k)?;
+                    mk_lambda_fvars(m, &[x_new.clone(), f_new], inner)
+                },
+            )
+        })
+    };
+    let minor_left = mk_minor_new(m, PSUM_INL.get(), get_bang(&args, 4))?;
+    let minor_right = mk_minor_new(m, PSUM_INR.get(), get_bang(&args, 5))?;
+    let lu = lean_calls::lean::meta::infer_type::get_level(m, alpha.clone())?;
+    let lv = lean_calls::lean::meta::infer_type::get_level(m, beta.clone())?;
+    let c = Expr::r#const(
+        PSUM_CASES_ON.get().clone(),
+        lean_types::List::from_vec(vec![u, lu, lv]),
+    );
+    Ok(mk_app_n(
+        c,
+        &[alpha, beta, motive_new, x, minor_left, minor_right, f],
+    ))
+}
+
+/// `processPSigmaCasesOn x F val k`: `F` refined over a `PSigma.casesOn` on `x`, `k` at the
+/// leaves.
+pub fn process_psigma_cases_on(
+    m: &mut MetaM<'_>,
+    x: Expr,
+    f: Expr,
+    val: Expr,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Expr, Expr) -> Res<Expr>,
+) -> Res<Expr> {
+    let (fun, args) = get_app(&val);
+    let matches_cases_on = matches!(x.view(), ExprView::Fvar { .. })
+        && lean_calls::lean::expr::is_app_of_arity(&val, PSIGMA_CASES_ON.get(), Nat::small(5))
+        && eqv(&args[3], &x)
+        && is_lambda(&args[4])
+        && is_lambda(&lean_calls::lean::expr::binding_body_bang(&args[4]));
+    if !matches_cases_on {
+        return k(m, f, val);
+    }
+    use lean_types::ListApi;
+
+    let levels: Vec<lean_types::lean::level::Level> =
+        lean_calls::lean::expr::const_levels_bang(&fun)
+            .iter()
+            .cloned()
+            .collect();
+    let [_, u, v] = levels.as_slice() else {
+        crate::sym_m::lean_panic(
+            "PANIC at _private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.processPSigmaCasesOn Lean.Elab.PreDefinition.WF.Fix:186:49: unreachable code has been reached",
+        );
+        return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone());
+    };
+    let (u, v) = (u.clone(), v.clone());
+    let alpha = get_bang(&args, 0);
+    let beta = get_bang(&args, 1);
+    let f_decl = crate::elab::pre_definition::util::get_fvar_local_decl(m, &f)?;
+    let f_type = lean_calls::lean::local_context::r_type(&f_decl);
+    let f_user_name = lean_calls::lean::local_context::user_name(&f_decl);
+    let (motive_new, w) = refine_motive(m, get_bang(&args, 2), &f_type, &x)?;
+    let minor = crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+        m,
+        get_bang(&args, 4),
+        |m, xs, body| {
+            let a = get_bang(xs, 0);
+            let x_new = get_bang(xs, 1);
+            let rest: Vec<Expr> = xs.iter().skip(2).cloned().collect();
+            let val_new = mk_lambda_fvars(m, &rest, body)?;
+            let app = lean_calls::lean::meta::app_builder::mk_app_opt_m(
+                m,
+                PSIGMA_MK.get().clone(),
+                LArray::from_vec(vec![
+                    lean_types::Option::some(alpha.clone()),
+                    lean_types::Option::some(beta.clone()),
+                    lean_types::Option::some(a.clone()),
+                    lean_types::Option::some(x_new.clone()),
+                ]),
+            )?;
+            let f_type_new = lean_calls::lean::expr::replace_f_var(&f_type, x.clone(), &app);
+            m.with_local_decl(
+                f_user_name.clone(),
+                BinderInfo::Default,
+                f_type_new,
+                |m, f_new| {
+                    let inner =
+                        process_psigma_cases_on(m, x_new.clone(), f_new.clone(), val_new, &mut *k)?;
+                    mk_lambda_fvars(m, &[a.clone(), x_new.clone(), f_new], inner)
+                },
+            )
+        },
+    )?;
+    let c = Expr::r#const(
+        PSIGMA_CASES_ON.get().clone(),
+        lean_types::List::from_vec(vec![w, u, v]),
+    );
+    Ok(mk_app_n(c, &[alpha, beta, motive_new, x, minor, f]))
+}
+
+/// `mkFix preDef prefixArgs argsPacker wfRel funNames decrTactics`: the unary function's value as
+/// `WellFounded.fix` (or `WellFounded.Nat.fix`) over the relation, its recursive calls replaced
+/// by the functional with decreasing goals, which the decreasing tactics then solve.
+pub fn mk_fix(
+    m: &mut TermM<'_>,
+    pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    prefix_args: LArray<Expr>,
+    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
+    wf_rel: Expr,
+    fun_names: LArray<Name>,
+    decr_tactics: LArray<
+        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
+    >,
+) -> Res<Expr> {
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+
+    let m = m.inner_mut();
+    let ty = lean_calls::lean::meta::basic::instantiate_forall(
+        m,
+        pre_def.r#type().clone(),
+        &prefix_args,
+    )?;
+    let (wf_fix, var_name) = m.forall_telescope_reducing_aux(
+        ty,
+        Some(1),
+        false,
+        false,
+        |m, xs, ty| -> Res<(Expr, Name)> {
+            let x = get_bang(xs, 0);
+            // the variable's name, kept in the decreasing goals below
+            let var_name = lean_calls::lean::local_context::user_name(
+                &crate::elab::pre_definition::util::get_fvar_local_decl(m, &x)?,
+            );
+            let alpha = m.infer_type(x.clone())?;
+            let u = lean_calls::lean::meta::infer_type::get_level(m, alpha.clone())?;
+            let v = lean_calls::lean::meta::infer_type::get_level(m, ty.clone())?;
+            let motive = mk_lambda_fvars(m, &[x], ty)?;
+            let levels = lean_types::List::from_vec(vec![u, v]);
+            if let Some(measure) = is_nat_lt_wf(m, &wf_rel)? {
+                let c = Expr::r#const(WF_NAT_FIX.get().clone(), levels);
+                return Ok((mk_app_n(c, &[alpha, motive, measure]), var_name));
+            }
+            let rel = Expr::proj(WF_RELATION.get().clone(), Nat::small(0), wf_rel.clone());
+            let wf = Expr::proj(WF_RELATION.get().clone(), Nat::small(1), wf_rel.clone());
+            let wf = lean_calls::lean::meta::app_builder::mk_app_m(
+                m,
+                OPAQUE_ID.get().clone(),
+                LArray::from_vec(vec![wf]),
+            )?;
+            let c = Expr::r#const(WF_FIX.get().clone(), levels);
+            Ok((mk_app_n(c, &[alpha, motive, rel, wf]), var_name))
+        },
+    )?;
+    let fix_ty = m.infer_type(wf_fix.clone())?;
+    let fix_ty = m.whnf(fix_ty)?;
+    let domain = lean_calls::lean::expr::binding_domain_bang(&fix_ty);
+    m.forall_telescope_reducing_aux(domain, Some(2), false, false, |m, xs, _| -> Res<Expr> {
+        let x = get_bang(xs, 0);
+        // `x` renamed, so the decreasing goals keep the variable's name when the function has
+        // one varying argument (the `process*` functions rename it otherwise)
+        let lctx = lean_calls::lean::local_context::local_context_set_user_name(
+            m.lctx().clone(),
+            lean_calls::lean::expr::fvar_id_bang(&x),
+            var_name.clone(),
+        );
+        m.with_lctx(lctx, |m| {
+            let f = get_bang(xs, 1);
+            let mut args: Vec<Expr> = prefix_args.iter().cloned().collect();
+            args.push(x.clone());
+            let val = lean_calls::lean::expr::beta(pre_def.value().clone(), LArray::from_vec(args));
+            let rec_fn_name = pre_def.decl_name().clone();
+            let fixed_prefix_size = prefix_args.len();
+            let val = process_sum_cases_on(m, x.clone(), f.clone(), val, &mut |m, x, f, val| {
+                process_psigma_cases_on(m, x, f, val, &mut |m, f, val| {
+                    replace_rec_apps(m, &rec_fn_name, fixed_prefix_size, &f, &val)
+                })
+            })?;
+            let val = solve_decreasing_goals(
+                m,
+                fun_names.clone(),
+                args_packer.clone(),
+                decr_tactics.clone(),
+                val,
+            )?;
+            let inner = mk_lambda_fvars(m, &[x.clone(), f], val)?;
+            let prefix: Vec<Expr> = prefix_args.iter().cloned().collect();
+            mk_lambda_fvars(m, &prefix, Expr::app(wf_fix.clone(), inner))
+        })
+    })
+}

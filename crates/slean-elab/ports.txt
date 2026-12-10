@@ -1395,3 +1395,4 @@ Lean.Elab.Command.elabRunMeta = builtin_eval_command::entries::elab_run_meta
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToString = builtin_eval_command::proj_entries::mk_to_string
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkRepr = builtin_eval_command::proj_entries::mk_repr
 _private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToExpr = builtin_eval_command::proj_entries::mk_to_expr
+# pending (batch off until the landing gate): Lean.Elab.wfRecursion = pre_definition::wf::main::wf_recursion

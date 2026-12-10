@@ -1196,3 +1196,364 @@ pub fn entry_rec_call_cache_mk(
 ) -> lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache {
     rec_call_cache_mk(fun_names, decr_tactics, measuress, rcc)
 }
+
+// ------------------------------------------------------------------ names and relations
+
+/// `naryVarNames xs`: the user's names, those with macro scopes replaced by `x1`, `x2`, …
+/// (freshened against the earlier ones and the global names).
+pub fn nary_var_names(m: &mut MetaM<'_>, xs: &LArray<Name>) -> Res<LArray<Name>> {
+    let mut ns: Vec<Name> = Vec::with_capacity(xs.len());
+    for (i, n) in xs.iter().enumerate() {
+        let n = if lean_calls::init::prelude::has_macro_scopes(n) {
+            let simple =
+                lean_calls::init::prelude::mk_str1(lean_obj::LString::new(&format!("x{}", i + 1)));
+            nary_var_names_freshen(m, &LArray::from_vec(ns.clone()), simple)?
+        } else {
+            n.clone()
+        };
+        ns.push(n);
+    }
+    Ok(LArray::from_vec(ns))
+}
+
+/// `naryVarNames.freshen ns n`: `n` primed until it is neither in `ns` nor a global name (the
+/// global names are resolved first, as the `do`-lifted `resolveGlobalName` runs either way).
+pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> Res<Name> {
+    use lean_types::ListApi;
+    let mut n = n;
+    loop {
+        let resolved =
+            lean_calls::lean::elab::pre_definition::wf::guess_lex::resolve_global_name_at_freshen(
+                m,
+                n.clone(),
+                true,
+            )?;
+        let elem = ns
+            .iter()
+            .any(|x| lean_calls::init::prelude::name_beq(x, &n));
+        if !elem && resolved.iter().next().is_none() {
+            return Ok(n);
+        }
+        n = lean_calls::init::meta::defs::append_after(n, lean_obj::LString::new("'"));
+    }
+}
+
+fn guess_lex_rel_of_tag(r: u8) -> GuessLexRel {
+    match r {
+        0 => GuessLexRel::Lt,
+        1 => GuessLexRel::Eq,
+        2 => GuessLexRel::Le,
+        _ => GuessLexRel::NoIdea,
+    }
+}
+
+/// `instToStringGuessLexRel`'s function.
+pub fn inst_to_string_guess_lex_rel_lam_0(r: u8) -> lean_obj::Obj {
+    lean_obj::LString::new(rel_string(guess_lex_rel_of_tag(r))).into_obj()
+}
+
+/// `instToFormatGuessLexRel`'s function: `toString r` as text.
+pub fn inst_to_format_guess_lex_rel_lam_0(r: u8) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    Format::text(lean_obj::LString::new(rel_string(guess_lex_rel_of_tag(r)))).into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_string_guess_lex_rel_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_WF_GuessLex_instToStringGuessLexRel___lam__0___boxed" / 1;
+    pap fn inst_to_format_guess_lex_rel_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_WF_GuessLex_instToFormatGuessLexRel___lam__0___boxed" / 1;
+}
+
+static INST_TO_STRING_GUESS_LEX_REL: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| inst_to_string_guess_lex_rel_pap().into_obj());
+static INST_TO_FORMAT_GUESS_LEX_REL: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| inst_to_format_guess_lex_rel_pap().into_obj());
+
+/// `instToStringGuessLexRel`: its function as a closure.
+pub fn inst_to_string_guess_lex_rel() -> lean_obj::Obj {
+    INST_TO_STRING_GUESS_LEX_REL.get().clone()
+}
+
+/// `instToFormatGuessLexRel`: its function as a closure.
+pub fn inst_to_format_guess_lex_rel() -> lean_obj::Obj {
+    INST_TO_FORMAT_GUESS_LEX_REL.get().clone()
+}
+
+/// `SavedLocalContext.run slc k`: `k` in the saved local context and state, the current state
+/// restored afterwards (`withoutModifyingState`).
+pub fn saved_local_context_run(
+    m: &mut MetaM<'_>,
+    slc: lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext,
+    k: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    saved_local_context_run_with(m, &slc, |m| {
+        lean_obj::closure::Closure::from_obj(k)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
+
+/// `SavedLocalContext.run slc k` for a Rust `k`.
+fn saved_local_context_run_with<T>(
+    m: &mut MetaM<'_>,
+    slc: &lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext,
+    k: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContextApi;
+    let s = lean_calls::lean::meta::basic::save_state(m)?;
+    let r = m.with_local_context(
+        slc.saved_local_context().clone(),
+        slc.saved_local_instances().clone(),
+        |m| -> Res<T> {
+            lean_calls::lean::meta::basic::restore(m, slc.saved_state().clone())?;
+            k(m)
+        },
+    );
+    lean_calls::lean::meta::basic::restore(m, s)?;
+    r
+}
+
+/// `collectHeaders a`: `a` run from `(0, "")`, its result and the footer it built.
+pub fn collect_headers(
+    m: &mut MetaM<'_>,
+    a: lean_obj::Obj,
+) -> Res<lean_types::Prod<lean_obj::Obj, lean_obj::LString>> {
+    use lean_types::{Prod, ProdApi};
+    let init = Prod::new(Nat::small(0), lean_obj::LString::new(""));
+    let r = lean_obj::closure::Closure::from_obj(a)
+        .call(m, vec![init.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let r = Prod::<lean_obj::Obj, Prod<Nat, lean_obj::LString>>::from_obj(r);
+    Ok(Prod::new(r.fst().clone(), r.snd().snd().clone()))
+}
+
+crate::name! {
+    SHOW_INFERRED_TERMINATION_BY = "showInferredTerminationBy",
+    TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy",
+}
+
+/// `reportTerminationMeasures preDefs termMeasures`: the inferred measure shown (under
+/// `showInferredTerminationBy`) and suggested at a `termination_by?`. Each use delaborates the
+/// measure afresh, its arity from a `lambdaTelescope`, as the `do` block `stx` runs per use.
+pub fn report_termination_measures(
+    m: &mut MetaM<'_>,
+    pre_defs: &LArray<PreDefinition>,
+    term_measures: LArray<TerminationMeasure>,
+) -> Res<()> {
+    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
+    };
+    for (pre_def, tm) in pre_defs.iter().zip(term_measures.iter()) {
+        let stx = |m: &mut MetaM<'_>| -> Res<lean_types::init::prelude::TSyntax> {
+            let arity = lambda_telescope(m, pre_def.value().clone(), |_, xs, _| Ok(xs.len()))?;
+            lean_calls::lean::elab::pre_definition::termination_measure::delab(
+                m,
+                &Nat::from_u64(arity as u64),
+                pre_def.termination().extra_params().clone(),
+                tm.clone(),
+            )
+        };
+        let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+        if lean_calls::lean::data::options::options_get_bool(
+            &opts,
+            SHOW_INFERRED_TERMINATION_BY.get(),
+            false,
+        ) {
+            let s = stx(m)?;
+            let msg = MessageData::compose(
+                slean_core::rt::message::of_str("Inferred termination measure:\n"),
+                lean_calls::lean::message::of_syntax(lean_types::init::prelude::Syntax::from_obj(
+                    s.into_obj(),
+                )),
+            );
+            lean_calls::lean::elab::pre_definition::wf::guess_lex::log_info_at_at_report_termination_measures(
+                m,
+                pre_def.r#ref(),
+                msg,
+            )?;
+        }
+        if let Some(r) = pre_def.termination().termination_by_q_q().get().cloned() {
+            let s = stx(m)?;
+            let suggestion = Suggestion::mk(
+                SuggestionText::tsyntax(TERMINATION_BY_KIND.get().clone(), s),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+            );
+            lean_calls::lean::meta::tactic::try_this::add_suggestion(
+                m.inner_mut(),
+                r,
+                suggestion,
+                lean_types::Option::none(),
+                lean_obj::LString::new("Try this:"),
+                lean_types::Option::none(),
+                lean_types::lean::meta::hint::DiffGranularity::None as u8,
+                lean_calls::lean::message::NIL.get().clone(),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// `e.hasAnyFVar p`.
+fn has_any_fvar(e: &Expr, p: impl Fn(&lean_types::lean::expr::FVarId) -> bool + 'static) -> bool {
+    let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let id = lean_types::lean::expr::FVarId::cast_ref(&args[0]);
+        lean_types::Boxed::new(p(id)).into_obj()
+    });
+    lean_calls::lean::expr::has_any_f_var(e.clone(), p.into_obj())
+}
+
+/// `complexMeasures preDefs fixedParamPerms userVarNamess recCalls`: per function, the
+/// `e₂ - e₁` (or `e₂`) of each `e₁ < e₂`-like hypothesis in scope at its recursive calls, over
+/// its own parameters only, without simple measures and duplicates.
+pub fn complex_measures(
+    m: &mut MetaM<'_>,
+    pre_defs: LArray<PreDefinition>,
+    fixed_param_perms: &FixedParamPerms,
+    user_var_namess: &LArray<LArray<Name>>,
+    rec_calls: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>,
+) -> Res<LArray<LArray<BasicMeasure>>> {
+    use crate::elab::pre_definition::util::{exprs_msg, nat_msg};
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContextApi;
+    use slean_core::rt::message::of_str;
+    let names: Vec<LArray<Name>> = user_var_namess.iter().cloned().collect();
+    let mut result = Vec::with_capacity(pre_defs.len());
+    for fun_idx in 0..pre_defs.len() {
+        let mut measures: Vec<BasicMeasure> = Vec::new();
+        for rc in rec_calls.iter() {
+            // only the calls from the current function
+            if rc.caller().to_u64() != Some(fun_idx as u64) {
+                continue;
+            }
+            // only the calls where the parameters have not been refined
+            if !rc
+                .params()
+                .iter()
+                .all(|p| matches!(p.view(), ExprView::Fvar { .. }))
+            {
+                continue;
+            }
+            let varying_params = lean_calls::lean::elab::pre_definition::fixed_params::pick_varying(
+                &perm_bang(fixed_param_perms, fun_idx),
+                rc.params(),
+            );
+            let varying_fvars: Vec<lean_types::lean::expr::FVarId> = varying_params
+                .iter()
+                .map(lean_calls::lean::expr::fvar_id_bang)
+                .collect();
+            let params: Vec<lean_types::lean::expr::FVarId> = rc
+                .params()
+                .iter()
+                .map(lean_calls::lean::expr::fvar_id_bang)
+                .collect();
+            let varying: Vec<Expr> = varying_params.iter().cloned().collect();
+            let user_names = names_bang(&names, fun_idx);
+            let current = std::mem::take(&mut measures);
+            measures = saved_local_context_run_with(m, rc.ctxt(), |m| {
+                with_user_names(m, &varying, &user_names, |m| {
+                    slean_core::rt::trace::trace(m, WF_TRACE_CLS.get(), || {
+                        crate::elab::pre_definition::util::c(
+                            crate::elab::pre_definition::util::c(
+                                crate::elab::pre_definition::util::c(
+                                    crate::elab::pre_definition::util::c(
+                                        crate::elab::pre_definition::util::c(
+                                            crate::elab::pre_definition::util::c(
+                                                crate::elab::pre_definition::util::c(
+                                                    crate::elab::pre_definition::util::c(
+                                                        of_str("rc: "),
+                                                        nat_msg(rc.caller()),
+                                                    ),
+                                                    of_str(" ("),
+                                                ),
+                                                exprs_msg(
+                                                    &rc.params()
+                                                        .iter()
+                                                        .cloned()
+                                                        .collect::<Vec<_>>(),
+                                                ),
+                                            ),
+                                            of_str(") → "),
+                                        ),
+                                        nat_msg(rc.callee()),
+                                    ),
+                                    of_str(" ("),
+                                ),
+                                exprs_msg(&rc.args().iter().cloned().collect::<Vec<_>>()),
+                            ),
+                            of_str(")"),
+                        )
+                    })?;
+                    let mut measures = current;
+                    let decls = crate::elab::pre_definition::eqns::lctx_decls_pub(m.lctx());
+                    for ldecl in decls {
+                        let ty = lean_calls::lean::local_context::r_type(&ldecl);
+                        let Some((e1, e2)) = is_nat_cmp(m, &ty)? else {
+                            continue;
+                        };
+                        // only expressions over the function's immediate arguments
+                        let ps = params.clone();
+                        if has_any_fvar(&e1, move |f| !ps.iter().any(|p| fvar_eq(p, f))) {
+                            continue;
+                        }
+                        let ps = params.clone();
+                        if has_any_fvar(&e2, move |f| !ps.iter().any(|p| fvar_eq(p, f))) {
+                            continue;
+                        }
+                        // `e₁` over no varying parameter is ignored
+                        let vs = varying_fvars.clone();
+                        let e1_is_const =
+                            !has_any_fvar(&e1, move |f| vs.iter().any(|p| fvar_eq(p, f)));
+                        let body = if e1_is_const {
+                            e2
+                        } else {
+                            lean_calls::lean::expr::mk_nat_sub(e2, e1)
+                        };
+                        // no simple measures
+                        if matches!(body.view(), ExprView::Fvar { .. }) {
+                            continue;
+                        }
+                        let ps: Vec<Expr> = rc.params().iter().cloned().collect();
+                        let f = mk_lambda_fvars(m, &ps, body)?;
+                        // no duplicates
+                        let mut dup = false;
+                        for meas in &measures {
+                            use lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasureApi;
+                            let mf = meas.to_termination_measure().r#fn().clone();
+                            if m.is_def_eq(mf, f.clone())? {
+                                dup = true;
+                                break;
+                            }
+                        }
+                        if !dup {
+                            use lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasureApi;
+                            let tm = TerminationMeasure::mk(
+                                lean_types::init::prelude::Syntax::missing(),
+                                false,
+                                f.clone(),
+                            );
+                            measures.push(BasicMeasure::mk(tm, f));
+                        }
+                    }
+                    Ok(measures)
+                })
+            })?;
+        }
+        result.push(LArray::from_vec(measures));
+    }
+    Ok(LArray::from_vec(result))
+}
+
+fn fvar_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
+    use lean_types::lean::expr::FVarIdApi;
+    lean_calls::init::prelude::name_beq(a.name(), b.name())
+}
+
+crate::name! {
+    WF_TRACE_CLS = "Elab.definition.wf",
+}
