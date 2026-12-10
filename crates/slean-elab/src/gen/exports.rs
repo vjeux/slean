@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5dcd28ec18fb6a1
+//! ports.txt fingerprint: 49d5450874379a5f
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5124,6 +5124,11 @@ lean_obj::export! {
         fn l_Lean_Elab_Command_elabDumpAsyncEnvState(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabDumpAsyncEnvState___boxed;
         red_arg l_Lean_Elab_Command_elabDumpAsyncEnvState___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Command_elabDumpAsyncEnvState___redArg___boxed;
+    }
+    port "Lean.Elab.Command.elabShowDeprecatedModules" = crate::builtin_command::elab_show_deprecated_modules {
+        fn l_Lean_Elab_Command_elabShowDeprecatedModules(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabShowDeprecatedModules___boxed;
+        red_arg l_Lean_Elab_Command_elabShowDeprecatedModules___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Command_elabShowDeprecatedModules___redArg___boxed;
     }
 }
 

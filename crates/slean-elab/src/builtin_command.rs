@@ -1434,3 +1434,100 @@ pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> Command
         Err(e) => Err(io_error_exception(m, e)),
     }
 }
+
+/// `toString` of an array of names (`#[a, b]`, each `Name.toString` with escaping).
+fn names_to_string(names: &[Name]) -> String {
+    let parts: Vec<String> = names
+        .iter()
+        .map(|n| {
+            lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                .as_str()
+                .to_string()
+        })
+        .collect();
+    format!("#[{}]", parts.join(", "))
+}
+
+/// The line of `#show_deprecated_modules` for one deprecated module.
+fn deprecated_module_line(
+    mod_name: &Name,
+    message_q: &LOption<LString>,
+    imports: &lean_obj::LArray<lean_types::lean::setup::Import>,
+) -> String {
+    use lean_types::lean::setup::ImportApi as _;
+    let msg = match message_q.get() {
+        Some(s) => format!("message '{}'", s.as_str()),
+        None => "no message".to_string(),
+    };
+    let init = name_of(&["Init"]);
+    let replacements: Vec<Name> = imports
+        .iter()
+        .filter(|i| *i.module() != init)
+        .map(|i| i.module().clone())
+        .collect();
+    format!(
+        "'{}' deprecates to\n{}\nwith {}\n",
+        lean_calls::init::data::to_string::name::to_string(mod_name.clone(), true).as_str(),
+        names_to_string(&replacements),
+        msg
+    )
+}
+
+/// `elabShowDeprecatedModules`: `#show_deprecated_modules` lists the deprecated modules (the
+/// imported ones, then the current one) with their replacements and messages.
+pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    use lean_types::lean::deprecated_module::DeprecatedModuleEntryApi as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, EnvironmentHeaderApi as _, ModuleDataApi as _,
+        PersistentEnvExtensionApi as _,
+    };
+    let env = m.with_state(|s| s.env().clone());
+    let mut parts: Vec<String> = vec!["Deprecated modules\n".to_string()];
+    let header = lean_calls::lean::environment::header(&env);
+    let names = header.module_names().clone();
+    for (idx, mod_name) in names.iter().enumerate() {
+        let i = Nat::from_u64(idx as u64);
+        if let Some(entry) =
+            lean_calls::lean::deprecated_module::get_deprecated_module_by_idx_q(&env, &i).get()
+        {
+            let data = match header.module_data().iter().nth(idx) {
+                Some(d) => d.clone(),
+                None => lean_calls::init::prelude::panic_core(
+                    lean_calls::lean::environment::INST_INHABITED_MODULE_DATA.get(),
+                    LString::new("Error: index out of bounds"),
+                ),
+            };
+            parts.push(deprecated_module_line(
+                mod_name,
+                entry.message_q(),
+                data.imports(),
+            ));
+        }
+    }
+    let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
+        lean_calls::lean::deprecated_module::DEPRECATED_MODULE_EXT.get(),
+    )
+    .clone();
+    let am = ext.to_env_extension().async_mode().clone();
+    let st: LOption<lean_types::lean::deprecated_module::DeprecatedModuleEntry> =
+        LOption::from_obj(lean_calls::lean::environment::get_state(
+            lean_types::init::prelude::Inhabited::from_obj(LOption::<Obj>::none().into_obj()),
+            &ext,
+            env.clone(),
+            &am,
+            Name::anonymous(),
+            false,
+        ));
+    if let Some(entry) = st.get() {
+        let main = lean_calls::lean::environment::main_module(&env);
+        let imports = lean_calls::lean::environment::imports(&env);
+        parts.push(deprecated_module_line(&main, entry.message_q(), &imports));
+    }
+    let text = parts.join("\n");
+    use lean_types::init::data::format::basic::FormatApi as _;
+    let msg = lean_calls::lean::message::of_format(
+        lean_types::init::data::format::basic::Format::text(LString::new(&text)),
+    );
+    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, msg)?;
+    Ok(())
+}
