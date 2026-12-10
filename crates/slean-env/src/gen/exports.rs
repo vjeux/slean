@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7279db4d740c9f2a
+//! ports.txt fingerprint: e4de8109455c3a84
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -528,10 +528,6 @@ lean_obj::export! {
         l_Lean_Core_setMessageLog___boxed(O, O, O, O) -> O; // Lean.Core.setMessageLog (boxed)
         l_Lean_Core_setMessageLog___redArg(O, O) -> O; // Lean.Core.setMessageLog._redArg def (Object, @& TObject, Void) : Object
         l_Lean_Core_setMessageLog___redArg___boxed(O, O, O) -> O; // Lean.Core.setMessageLog._redArg (boxed)
-        l_Lean_Core_throwMaxHeartbeat(O, O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat def (TObject, TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Core_throwMaxHeartbeat___boxed(O, O, O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat (boxed)
-        l_Lean_Core_throwMaxHeartbeat___redArg(O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat._redArg def (TObject, TObject, @& TObject, @& Object, Void) : Object
-        l_Lean_Core_throwMaxHeartbeat___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.throwMaxHeartbeat._redArg (boxed)
         l_Lean_Core_tryCatch(O, O, O, O, O) -> O; // Lean.Core.tryCatch def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_tryCatchRuntimeEx(O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_tryCatchRuntimeEx___boxed(O, O, O, O, O, O) -> O; // Lean.Core.tryCatchRuntimeEx (boxed)
@@ -768,6 +764,11 @@ lean_obj::export! {
     port "Lean.compileDecls" = crate::core_m_ops::compile_decls {
         fn l_Lean_compileDecls(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_compileDecls___boxed;
+    }
+    port "Lean.Core.throwMaxHeartbeat" = crate::core_m_ops::throw_max_heartbeat {
+        fn l_Lean_Core_throwMaxHeartbeat(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: &lean_obj::Nat, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_throwMaxHeartbeat___boxed;
+        red_arg l_Lean_Core_throwMaxHeartbeat___redArg(x0, x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_throwMaxHeartbeat___redArg___boxed;
     }
     port "Lean.Core.mkSnapshot?" = crate::core_m_ops::mk_snapshot_q {
         fn l_Lean_Core_mkSnapshot_x3f(x0: lean_obj::LString, x1: lean_types::lean::core_m::Context, x2: lean_types::lean::core_m::State, x3: lean_obj::LString, x4: void) -> lean_types::Option<lean_types::lean::language::basic::SnapshotTree>;

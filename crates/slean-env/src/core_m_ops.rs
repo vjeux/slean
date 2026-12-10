@@ -1124,3 +1124,72 @@ pub(crate) fn io_error_to_exception(
     );
     Exception::error(m.ctx().r#ref().clone(), msg)
 }
+
+// ----- `Core.throwMaxHeartbeat` (Lean source: src/Lean/CoreM.lean) -----
+
+fn tmh_name(parts: &[&str]) -> Name {
+    use lean_types::init::prelude::NameApi;
+    parts.iter().fold(Name::anonymous(), |n, p| {
+        Name::str(n, lean_obj::LString::new(p))
+    })
+}
+static N_RUNTIME_MAX_HEARTBEATS: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| tmh_name(&["runtime", "maxHeartbeats"]));
+static N_DEBUG_MODULE_NAME_AT_TIMEOUT: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| tmh_name(&["debug", "moduleNameAtTimeout"]));
+
+/// `Core.throwMaxHeartbeat moduleName optionName max`: the `runtime.maxHeartbeats` error, its
+/// message built as the original's `m!` interpolation composes it.
+pub fn throw_max_heartbeat(
+    m: &mut CoreM<'_>,
+    module_name: Name,
+    option_name: Name,
+    max: &Nat,
+) -> Result<(), Exception> {
+    use lean_calls::lean::message::{note, of_format, of_name, string_to_message_data as s2m};
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use lean_types::lean::exception::ExceptionApi;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let s = |t: &str| s2m(lean_obj::LString::new(t));
+    // unrestricted: message rendering only
+    let include = slean_data::data::options::get_bool(
+        m.ctx().to_cold().options(),
+        N_DEBUG_MODULE_NAME_AT_TIMEOUT.get(),
+        true,
+    );
+    let at_module = if include {
+        format!(
+            " at `{}`",
+            lean_calls::init::data::to_string::name::to_string(module_name, true).as_str()
+        )
+    } else {
+        String::new()
+    };
+    let c = MessageData::compose;
+    let limit = of_format(Format::text(lean_obj::LString::new(
+        &max.div(&Nat::small(1000)).to_string(),
+    )));
+    let set_option = c(
+        c(s("Use `set_option "), of_name(option_name)),
+        s(" <num>` to set the limit."),
+    );
+    let msg = c(
+        c(
+            c(
+                c(
+                    c(
+                        c(s("(deterministic) timeout"), s(&at_module)),
+                        s(", maximum number of heartbeats ("),
+                    ),
+                    limit,
+                ),
+                s(") has been reached"),
+            ),
+            note(set_option),
+        ),
+        lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
+    );
+    let msg = MessageData::tagged(N_RUNTIME_MAX_HEARTBEATS.get().clone(), msg);
+    Err(Exception::error(m.ctx().r#ref().clone(), msg))
+}
