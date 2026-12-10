@@ -10,6 +10,7 @@
 pub mod basic;
 pub mod constant;
 pub mod env;
+pub mod parse;
 
 /// The swapped symbols, referenced from the `leanexport` binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
