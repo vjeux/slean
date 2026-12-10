@@ -247,12 +247,13 @@ fn eval_id_body(m: &mut MetaM<'_>, mk: &Name, e: &Expr) -> R<Name> {
 /// The compiled entries.
 pub mod exports {
     use super::*;
+    type Inst = lean_types::lean::meta::reduce_eval::ReduceEval<Obj>;
 
     pub fn throw_failed_to_eval(m: &mut MetaM<'_>, e: Expr) -> R<Obj> {
         super::throw_failed_to_eval(m, &e)
     }
-    pub fn reduce_eval(m: &mut MetaM<'_>, inst: Obj, e: Expr) -> R<Obj> {
-        super::reduce_eval_inst(m, &inst, &e)
+    pub fn reduce_eval(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<Obj> {
+        super::reduce_eval_inst(m, inst.as_obj(), &e)
     }
     pub fn nat_body(m: &mut MetaM<'_>, e: Expr) -> R<Nat> {
         super::eval_nat_body(m, &e)
@@ -260,43 +261,60 @@ pub mod exports {
     pub fn string_body(m: &mut MetaM<'_>, e: Expr) -> R<LString> {
         super::eval_string_body(m, &e)
     }
-    pub fn option_body(m: &mut MetaM<'_>, inst: Obj, e: Expr) -> R<lean_types::Option<Obj>> {
-        super::eval_option_body(m, &inst, &e)
+    pub fn option_body(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<lean_types::Option<Obj>> {
+        super::eval_option_body(m, inst.as_obj(), &e)
     }
     pub fn eval_name(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name(m, &e)
     }
-    pub fn eval_list(m: &mut MetaM<'_>, inst: Obj, e: Expr) -> R<List<Obj>> {
-        super::eval_list(m, &inst, &e)
+    pub fn eval_list(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<List<Obj>> {
+        super::eval_list(m, inst.as_obj(), &e)
     }
     pub fn name_body(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name(m, &e)
     }
-    pub fn list_body(m: &mut MetaM<'_>, inst: Obj, e: Expr) -> R<List<Obj>> {
-        super::eval_list(m, &inst, &e)
+    pub fn list_body(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<List<Obj>> {
+        super::eval_list(m, inst.as_obj(), &e)
     }
-    pub fn fin_body(m: &mut MetaM<'_>, n: Nat, e: Expr) -> R<Nat> {
-        super::eval_fin_body(m, &n, &e)
+    pub fn fin_body(m: &mut MetaM<'_>, n: &Nat, e: Expr) -> R<lean_types::init::prelude::Fin> {
+        Ok(lean_types::init::prelude::Fin::from_obj(
+            super::eval_fin_body(m, n, &e)?.into_obj(),
+        ))
     }
-    pub fn bitvec_body(m: &mut MetaM<'_>, n: Nat, e: Expr) -> R<Nat> {
-        super::eval_bitvec_body(m, &n, &e)
+    pub fn bitvec_body(
+        m: &mut MetaM<'_>,
+        n: &Nat,
+        e: Expr,
+    ) -> R<lean_types::init::prelude::BitVec> {
+        Ok(lean_types::init::prelude::BitVec::from_obj(
+            super::eval_bitvec_body(m, n, &e)?.into_obj(),
+        ))
     }
     pub fn bool_body(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::eval_bool_body(m, &e)
     }
-    pub fn binder_info_body(m: &mut MetaM<'_>, e: Expr) -> R<u8> {
-        Ok(super::eval_binder_info_body(m, &e)? as u8)
+    pub fn binder_info_body(m: &mut MetaM<'_>, e: Expr) -> R<BinderInfo> {
+        super::eval_binder_info_body(m, &e)
     }
     pub fn literal_body(m: &mut MetaM<'_>, e: Expr) -> R<Literal> {
         super::eval_literal_body(m, &e)
     }
-    pub fn mvar_id_body(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
-        super::eval_id_body(m, N_MVARID_MK.get(), &e)
+    pub fn mvar_id_body(m: &mut MetaM<'_>, e: Expr) -> R<MVarId> {
+        Ok(MVarId::from_obj(
+            super::eval_id_body(m, N_MVARID_MK.get(), &e)?.into_obj(),
+        ))
     }
-    pub fn level_mvar_id_body(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
-        super::eval_id_body(m, N_LMVARID_MK.get(), &e)
+    pub fn level_mvar_id_body(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::lean::level::LevelMVarId> {
+        Ok(lean_types::lean::level::LevelMVarId::from_obj(
+            super::eval_id_body(m, N_LMVARID_MK.get(), &e)?.into_obj(),
+        ))
     }
-    pub fn fvar_id_body(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
-        super::eval_id_body(m, N_FVARID_MK.get(), &e)
+    pub fn fvar_id_body(m: &mut MetaM<'_>, e: Expr) -> R<FVarId> {
+        Ok(FVarId::from_obj(
+            super::eval_id_body(m, N_FVARID_MK.get(), &e)?.into_obj(),
+        ))
     }
 }

@@ -151,14 +151,14 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
-    pub fn transparency_hash(t: u8) -> u64 {
-        super::transparency_hash(T::from_repr(t))
+    pub fn transparency_hash(t: T) -> u64 {
+        super::transparency_hash(t)
     }
-    pub fn transparency_to_string(t: u8) -> lean_obj::LString {
-        lean_obj::LString::new(super::transparency_to_string(T::from_repr(t)))
+    pub fn transparency_to_string(t: T) -> lean_obj::LString {
+        lean_obj::LString::new(super::transparency_to_string(t))
     }
-    pub fn transparency_lt(a: u8, b: u8) -> bool {
-        crate::imports::transparency_lt(T::from_repr(a), T::from_repr(b))
+    pub fn transparency_lt(a: T, b: T) -> bool {
+        crate::imports::transparency_lt(a, b)
     }
     pub fn compatible_ctors(m: &mut MetaM<'_>, c1: Name, c2: Name) -> R<bool> {
         super::compatible_ctors(m, &c1, &c2)
@@ -168,10 +168,10 @@ pub mod exports {
     }
     pub fn match_check_goal_type(
         m: &mut MetaM<'_>,
-        stx: Syntax,
+        stx: &Syntax,
         goal_type: Expr,
     ) -> R<Prod<Expr, Prod<Expr, Level>>> {
-        let (v, t, u) = super::match_check_goal_type(m, &stx, &goal_type)?;
+        let (v, t, u) = super::match_check_goal_type(m, stx, &goal_type)?;
         Ok(Prod::new(v, Prod::new(t, u)))
     }
 }

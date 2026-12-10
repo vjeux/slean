@@ -193,7 +193,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         value: Expr,
         check_type: Obj,
-        safety: u8,
+        safety: lean_types::lean::declaration::DefinitionSafety,
         check_meta: bool,
     ) -> R<Obj> {
         let c = Closure::from_obj(check_type);
@@ -205,7 +205,7 @@ pub mod exports {
                     .map_err(Exception::from_obj)?;
                 Ok(())
             },
-            safety,
+            safety as u8,
             check_meta,
         )
     }
@@ -213,18 +213,18 @@ pub mod exports {
         m: &mut MetaM<'_>,
         type_name: Name,
         value: Expr,
-        safety: u8,
+        safety: lean_types::lean::declaration::DefinitionSafety,
         check_meta: bool,
     ) -> R<Obj> {
-        super::eval_expr_prime(m, &type_name, &value, safety, check_meta)
+        super::eval_expr_prime(m, &type_name, &value, safety as u8, check_meta)
     }
     pub fn eval_expr(
         m: &mut MetaM<'_>,
         expected_type: Expr,
         value: Expr,
-        safety: u8,
+        safety: lean_types::lean::declaration::DefinitionSafety,
         check_meta: bool,
     ) -> R<Obj> {
-        super::eval_expr(m, &expected_type, &value, safety, check_meta)
+        super::eval_expr(m, &expected_type, &value, safety as u8, check_meta)
     }
 }
