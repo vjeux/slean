@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d8e6927c5031f1ea
+//! ports.txt fingerprint: f0980d4c88667024
 
 lean_obj::export! {
     module lean_cadical_internal = "Lean.Cadical.Internal";
@@ -10123,6 +10123,14 @@ lean_obj::export! {
     port "Lean.LocalContext.getUnusedName" = crate::vocab::local_context::odb_entries::get_unused_name {
         fn l_Lean_LocalContext_getUnusedName(x0: &lean_types::lean::local_context::LocalContext, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
         boxed l_Lean_LocalContext_getUnusedName___boxed;
+    }
+    port "Lean.LocalContext.mkLambda" = crate::vocab::local_context::binding_entries::mk_lambda {
+        fn l_Lean_LocalContext_mkLambda(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_types::lean::expr::Expr, x3: bool, x4: bool) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_LocalContext_mkLambda___boxed;
+    }
+    port "Lean.LocalContext.mkForall" = crate::vocab::local_context::binding_entries::mk_forall {
+        fn l_Lean_LocalContext_mkForall(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_types::lean::expr::Expr, x3: bool, x4: bool) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_LocalContext_mkForall___boxed;
     }
 }
 

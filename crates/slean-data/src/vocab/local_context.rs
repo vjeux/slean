@@ -746,3 +746,99 @@ pub mod odb_entries {
         super::get_unused_name(l, suggestion)
     }
 }
+
+/// `LocalContext.mkBinding isLambda lctx xs b usedLetOnly generalizeNondepLet`: `b` abstracted
+/// over `xs`, each variable a binder (a `let` for a let-variable that is used or always kept).
+pub fn mk_binding(
+    is_lambda: bool,
+    l: &LocalContext,
+    xs: &lean_obj::LArray<Expr>,
+    b: &Expr,
+    used_let_only: bool,
+    generalize_nondep_let: bool,
+) -> Expr {
+    use lean_calls::lean::expr as ex;
+    let n = xs.len();
+    let mut b = ex::abstract_range(b, &Nat::from_u64(n as u64), xs);
+    for i in (0..n).rev() {
+        let x = xs.get(i).expect("in range");
+        let i_nat = Nat::from_u64(i as u64);
+        let handle_cdecl = |name: &Name, ty: &Expr, bi: BinderInfo, b: Expr| -> Expr {
+            let ty = ex::abstract_range(ty, &i_nat, xs);
+            if is_lambda {
+                Expr::lam(name.clone(), ty, b, bi)
+            } else {
+                Expr::forall_e(name.clone(), ty, b, bi)
+            }
+        };
+        let decl = map(l)
+            .find(&lean_calls::lean::expr::fvar_id_bang(x))
+            .cloned();
+        b = match decl.as_ref().map(|d| d.view()) {
+            Some(LocalDeclView::Cdecl {
+                user_name,
+                r#type,
+                bi,
+                ..
+            }) => handle_cdecl(user_name, r#type, bi, b),
+            Some(LocalDeclView::Ldecl {
+                user_name,
+                r#type,
+                value,
+                nondep,
+                ..
+            }) => {
+                if nondep && generalize_nondep_let {
+                    handle_cdecl(user_name, r#type, BinderInfo::Default, b)
+                } else if !used_let_only || ex::has_loose_b_var(&b, &Nat::from_u64(0)) {
+                    let ty = ex::abstract_range(r#type, &i_nat, xs);
+                    let val = ex::abstract_range(value, &i_nat, xs);
+                    Expr::let_e(user_name.clone(), ty, val, b, nondep)
+                } else {
+                    ex::lower_loose_b_vars(&b, &Nat::from_u64(1), &Nat::from_u64(1))
+                }
+            }
+            _ => {
+                // `| none => panic! "unknown free variable"` (LocalContext.lean 585:14)
+                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    &lean_obj::LString::new("Lean.LocalContext"),
+                    &lean_obj::LString::new("Lean.LocalContext.mkBinding"),
+                    Nat::from_u64(585),
+                    Nat::from_u64(14),
+                    &lean_obj::LString::new("unknown free variable"),
+                );
+                lean_calls::init::prelude::panic_core(
+                    lean_calls::lean::expr::INST_INHABITED_EXPR.get(),
+                    msg,
+                )
+            }
+        };
+    }
+    b
+}
+
+/// Port entries of `mkLambda`/`mkForall`.
+pub mod binding_entries {
+    use super::*;
+
+    /// `Lean.LocalContext.mkLambda`.
+    pub fn mk_lambda(
+        l: LocalContext,
+        xs: &lean_obj::LArray<Expr>,
+        b: &Expr,
+        used_let_only: bool,
+        generalize: bool,
+    ) -> Expr {
+        super::mk_binding(true, &l, xs, b, used_let_only, generalize)
+    }
+    /// `Lean.LocalContext.mkForall`.
+    pub fn mk_forall(
+        l: LocalContext,
+        xs: &lean_obj::LArray<Expr>,
+        b: &Expr,
+        used_let_only: bool,
+        generalize: bool,
+    ) -> Expr {
+        super::mk_binding(false, &l, xs, b, used_let_only, generalize)
+    }
+}
