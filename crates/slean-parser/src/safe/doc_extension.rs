@@ -498,6 +498,52 @@ pub mod rest {
     }
 
     /// `getVersoModuleDocs` (`@getMainVersoModuleDocs`).
+    /// `Doc.Inline.custom val content` (`@[inline]`): `.other (.custom (.mk val)) content`, `val`'s
+    /// type named by its `TypeName` instance (a `Dynamic` is the name and the value).
+    pub fn inline_custom(
+        inst: lean_types::init::dynamic::TypeName<Obj>,
+        val: Obj,
+        content: LArray<lean_types::lean::doc_string::types::Inline<ElabInline>>,
+    ) -> lean_types::lean::doc_string::types::Inline<ElabInline> {
+        use lean_types::lean::doc_string::extension::ElabInlineApi as _;
+        use lean_types::lean::doc_string::types::{Inline, InlineApi as _};
+        // A single-field class: the instance is its `typeName`.
+        let type_name = Name::from_obj(inst.into_obj());
+        let dynamic = Prod::<Name, Obj>::new(type_name, val).into_obj();
+        Inline::other(ElabInline::custom(Value::from_obj(dynamic)), content)
+    }
+
+    /// `Doc.Inline.deferred index content` (`@[inline]`): `.other (.deferred index) content`.
+    pub fn inline_deferred(
+        index: Nat,
+        content: LArray<lean_types::lean::doc_string::types::Inline<ElabInline>>,
+    ) -> lean_types::lean::doc_string::types::Inline<ElabInline> {
+        use lean_types::lean::doc_string::extension::ElabInlineApi as _;
+        use lean_types::lean::doc_string::types::{Inline, InlineApi as _};
+        Inline::other(ElabInline::deferred(index), content)
+    }
+
+    /// `Doc.Block.custom val content` (`@[inline]`): `.other (.custom (.mk val)) content`.
+    pub fn block_custom(
+        inst: lean_types::init::dynamic::TypeName<Obj>,
+        val: Obj,
+        content: LArray<Blk>,
+    ) -> Blk {
+        use lean_types::lean::doc_string::extension::ElabBlockApi as _;
+        use lean_types::lean::doc_string::types::BlockApi as _;
+        // A single-field class: the instance is its `typeName`.
+        let type_name = Name::from_obj(inst.into_obj());
+        let dynamic = Prod::<Name, Obj>::new(type_name, val).into_obj();
+        Blk::other(ElabBlock::custom(Value::from_obj(dynamic)), content)
+    }
+
+    /// `Doc.Block.deferred index content` (`@[inline]`): `.other (.deferred index) content`.
+    pub fn block_deferred(index: Nat, content: LArray<Blk>) -> Blk {
+        use lean_types::lean::doc_string::extension::ElabBlockApi as _;
+        use lean_types::lean::doc_string::types::BlockApi as _;
+        Blk::other(ElabBlock::deferred(index), content)
+    }
+
     pub fn get_verso_module_docs(env: LeanEnvironment) -> VersoModuleDocs {
         get_main_verso_module_docs(env)
     }
