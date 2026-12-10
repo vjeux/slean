@@ -26,3 +26,24 @@ pub fn compile(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Result<LArray<Decl>, E
     infer_meta(m, &decls)?;
     Ok(decls)
 }
+
+slean_core::static_name! {
+    COMPILER_IR = "compiler.ir";
+    COMPILER_IR_INIT = "compiler.ir.init";
+    COMPILER_IR_RESULT = "compiler.ir.result";
+}
+
+/// `builtin_initialize registerTraceClass `compiler.ir; …`: its `initFn` (`ref := decl_name%`, the
+/// `initFn`'s own name).
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_calls::lean::util::trace::register_trace_class;
+    let r = crate::hygienic_private_name(
+        &["Lean", "Compiler", "IR"],
+        &["Lean", "IR", "initFn"],
+        640659120,
+        2,
+    );
+    register_trace_class(COMPILER_IR.get().clone(), false, r.clone())?;
+    register_trace_class(COMPILER_IR_INIT.get().clone(), true, r.clone())?;
+    register_trace_class(COMPILER_IR_RESULT.get().clone(), true, r)
+}

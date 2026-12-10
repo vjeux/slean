@@ -731,3 +731,23 @@ pub fn mk_boxed_version_entry(m: &mut CompilerM<'_>, sig: Signature) -> Res<Decl
 pub fn run_entry(m: &mut CompilerM<'_>, decls: &LArray<Decl>) -> Res<LArray<Decl>> {
     run(m, decls.clone())
 }
+
+slean_core::static_name! {
+    COMPILER_EXPLICIT_BOXING = "Compiler.explicitBoxing";
+}
+
+/// `builtin_initialize registerTraceClass `Compiler.explicitBoxing (inherited := true)`: its
+/// `initFn` (`ref := decl_name%`, the `initFn`'s own name).
+pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = crate::hygienic_private_name(
+        &["Lean", "Compiler", "LCNF", "ExplicitBoxing"],
+        &["Lean", "Compiler", "LCNF", "initFn"],
+        654907530,
+        2,
+    );
+    lean_calls::lean::util::trace::register_trace_class(
+        COMPILER_EXPLICIT_BOXING.get().clone(),
+        true,
+        r,
+    )
+}
