@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6e8f103b7e2c57d0
+//! ports.txt fingerprint: 42241d2a758aa177
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -19,8 +19,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sorry, runtime_initialize_Lean_Util_CollectAxioms, runtime_initialize_Lean_OriginalConstKind, runtime_initialize_Lean_AutoDecl, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Compiler_MetaAttr, runtime_initialize_Lean_Util_RecDepth] meta [];
     forward [
-        l_Lean_addDecl(O, u8, O, O) -> O; // Lean.addDecl def (TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_addDecl___boxed(O, O, O, O, O) -> O; // Lean.addDecl (boxed)
     ];
     aliases [];
     globals [l_Lean_warn_sorry];
@@ -51,6 +49,22 @@ lean_obj::export! {
     port "Lean.snapshotEnvLinterOptions" = crate::add_decl::snapshot_env_linter_options {
         fn l_Lean_snapshotEnvLinterOptions(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_snapshotEnvLinterOptions___boxed;
+    }
+    port "Lean.addDecl" = crate::add_decl::add_decl {
+        fn l_Lean_addDecl(x0: lean_types::lean::declaration::Declaration, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_addDecl___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.addDeclCore" = crate::add_decl::add_decl_core {
+        fn l___private_Lean_AddDecl_0__Lean_addDeclCore(x0: lean_types::lean::declaration::Declaration, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_AddDecl_0__Lean_addDeclCore___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.addDeclCore.doAdd" = crate::add_decl::add_decl_core_do_add {
+        fn l___private_Lean_AddDecl_0__Lean_addDeclCore_doAdd(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_AddDecl_0__Lean_addDeclCore_doAdd___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.addDeclCore.addAsAxiom" = crate::add_decl::add_decl_core_add_as_axiom {
+        fn l___private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_AddDecl_0__Lean_addDeclCore_addAsAxiom___boxed;
     }
     port "Lean.warnIfUsesSorry" = crate::add_decl::warn_if_uses_sorry {
         fn l_Lean_warnIfUsesSorry(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;

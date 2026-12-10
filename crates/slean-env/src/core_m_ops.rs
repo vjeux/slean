@@ -912,7 +912,10 @@ pub fn wrap_async_as_snapshot(
 // ----- `compileDecls` (its closures paps of its exported lambdas) -----
 
 /// `modifyEnv f` in `CoreM`: the environment updated, the cache reset.
-fn core_modify_env(m: &mut CoreM<'_>, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+pub(crate) fn core_modify_env(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
+) {
     use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
     m.state().update(|s| {
         let env = f(s.env().clone());
@@ -1057,10 +1060,7 @@ pub fn compile_decls(
     use lean_types::lean::environment::PromiseCheckedResultApi;
     use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
     let opts = checked_options(m.ctx());
-    use lean_types::lean::data::options::OptionApi;
-    let decl = lean_calls::lean::core_m::R_ASYNC.get();
-    let def = lean_obj::Value::as_obj(decl.def_value()).unbox() == Some(1);
-    let is_async = slean_data::data::options::get_bool(&opts, decl.name(), def);
+    let is_async = elab_async(&opts);
     let env = m.with_state(|s| s.env().clone());
     if !is_async {
         trace_block(
@@ -1102,4 +1102,25 @@ pub fn compile_decls(
         lean_types::Task::from_obj(t.into_obj()),
     );
     log_snapshot_task(m, task)
+}
+
+/// `Elab.async.get opts`.
+pub(crate) fn elab_async(opts: &lean_types::lean::data::options::Options) -> bool {
+    use lean_types::lean::data::options::OptionApi;
+    let decl = lean_calls::lean::core_m::R_ASYNC.get();
+    let def = lean_obj::Value::as_obj(decl.def_value()).unbox() == Some(1);
+    slean_data::data::options::get_bool(opts, decl.name(), def)
+}
+
+/// An `IO` error lifted into `CoreM` (`liftIOCore`): `Exception.error ref (toString err)`.
+pub(crate) fn io_error_to_exception(
+    m: &CoreM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> Exception {
+    use lean_types::lean::core_m::ContextApi;
+    use lean_types::lean::exception::ExceptionApi;
+    let msg = lean_calls::lean::message::string_to_message_data(
+        lean_calls::init::system::io_error::to_string(e),
+    );
+    Exception::error(m.ctx().r#ref().clone(), msg)
 }
