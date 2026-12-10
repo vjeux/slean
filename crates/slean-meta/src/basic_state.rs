@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::basic::MetaM;
+use crate::basic::{MetaM, MetaOps as _};
 use crate::imports::MetaResult;
 use lean_containers::PersistentHashMapExt as _;
 use lean_obj::closure::Closure;
@@ -168,6 +168,65 @@ pub fn mk_info_cache_key(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Saved states
+
+use lean_types::lean::meta::basic::SavedState;
+
+/// `saveState`: `{ core := ← Core.saveState, meta := ← get }`.
+pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
+    let core = lean_calls::lean::core_m::save_state(m.core_mut())?;
+    let meta = m.with_state(|s: &State| s.clone());
+    Ok(SavedState::mk(core, meta))
+}
+
+/// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
+/// postponed constraints. The cache stays, except type class resolution's: taken back from `b`
+/// when the restored environment is newer, rolled back when the environment's stamps went back.
+pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
+    use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
+    let env = m.env();
+    let restored =
+        lean_types::lean::core_m::StateApi::env(CoreSavedStateApi::to_state(b.core())).clone();
+    let stamps_rolled_back = lean_calls::lean::environment::tracked_gen(&env)
+        != lean_calls::lean::environment::tracked_gen(&restored)
+        || env.decl_change_log().size() != restored.decl_change_log().size()
+        || env.const_gen() != restored.const_gen();
+    lean_calls::lean::core_m::restore(m.core_mut(), b.core())?;
+    let recording = env.recording_const_gen().clone();
+    m.core_mut().state().update(|s| {
+        let e = lean_calls::lean::environment::raise_recording_const_gen(
+            lean_types::lean::core_m::StateApi::env(&s).clone(),
+            recording,
+        );
+        s.with_env(e)
+    });
+    let bm = b.meta().clone();
+    let newer = restored.const_gen() > env.const_gen();
+    m.state().update(|s: State| {
+        let cache = if newer {
+            s.cache()
+                .clone()
+                .with_synth_instance(bm.cache().synth_instance().clone())
+        } else if stamps_rolled_back {
+            let rolled = lean_calls::lean::meta::basic::roll_back(
+                s.cache().synth_instance().clone(),
+                restored.clone(),
+            );
+            s.cache().clone().with_synth_instance(rolled)
+        } else {
+            s.cache().clone()
+        };
+        s.with_mctx(bm.mctx().clone())
+            .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
+            .with_postponed(bm.postponed().clone())
+            .with_cache(cache)
+    });
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
 // Configuration keys
 
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
@@ -211,6 +270,13 @@ pub fn config_with_key_set_transparency(
 
 /// The compiled entries.
 pub mod exports {
+
+    pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
+        super::save_state(m)
+    }
+    pub fn saved_state_restore(m: &mut MetaM<'_>, b: SavedState) -> MetaResult<()> {
+        super::saved_state_restore(m, &b)
+    }
 
     pub fn transparency_mode_to_u64(t: TransparencyMode) -> u64 {
         t as u64

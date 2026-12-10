@@ -771,3 +771,5 @@ _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubst
 # pending (batch off until the landing gate): Lean.Meta.getConfigWithKey = basic_misc::exports::get_config_with_key
 # pending (batch off until the landing gate): Lean.Meta.isDefEq = basic_misc::exports::is_def_eq
 # pending (batch off until the landing gate): Lean.Meta.isDefEqGuarded = basic_misc::exports::is_def_eq_guarded
+# pending (batch off until the landing gate): Lean.Meta.saveState = basic_state::exports::save_state
+# pending (batch off until the landing gate): Lean.Meta.SavedState.restore = basic_state::exports::saved_state_restore
