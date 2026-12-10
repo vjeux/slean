@@ -71,8 +71,155 @@ pub fn with_new_fvar<R>(
     }
 }
 
+/// `withNewBinderInfosImp bs k`: the binder infos replaced in the local context (only).
+pub fn with_new_binder_infos_imp<R>(
+    m: &mut MetaM<'_>,
+    bs: &[(lean_types::lean::expr::FVarId, BinderInfo)],
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let lctx = bs.iter().fold(m.lctx().clone(), |lctx, (id, bi)| {
+        lean_calls::lean::local_context::local_context_set_binder_info(lctx, id.clone(), *bi as u8)
+    });
+    m.with_lctx(lctx, k)
+}
+
+/// `withInstImplicitAsImplicit xs k`.
+pub fn with_inst_implicit_as_implicit<R>(
+    m: &mut MetaM<'_>,
+    xs: &[Expr],
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::LocalDeclExt as _;
+    let mut bs = Vec::new();
+    for x in xs {
+        let id = lean_calls::lean::expr::fvar_id_bang(x);
+        let decl = crate::imports::fvar_id_get_decl(m, id.clone())?;
+        if decl.binder_info() == BinderInfo::InstImplicit {
+            bs.push((id, BinderInfo::Implicit));
+        }
+    }
+    with_new_binder_infos_imp(m, &bs, k)
+}
+
+/// `withPrimedNamesImp xs k`: the user names of `xs`' declarations get a `'`.
+pub fn with_primed_names_imp<R>(
+    m: &mut MetaM<'_>,
+    xs: LArray<Expr>,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    use crate::basic::LocalDeclExt as _;
+    use lean_types::lean::local_context::LocalDecl;
+    let xs = lean_obj::Shared::new(xs);
+    let f = Closure::from_fn(1, move |mut args| {
+        let decl = LocalDecl::from_obj(args.remove(0));
+        let fv = Expr::fvar(decl.fvar_id().clone());
+        if xs.get().iter().any(|x| *x == fv) {
+            let user_name = lean_calls::lean::local_context::user_name(&decl);
+            let n =
+                lean_calls::init::meta::defs::append_after(user_name, lean_obj::LString::new("'"));
+            lean_calls::lean::local_context::local_decl_set_user_name(decl, n).into_obj()
+        } else {
+            decl.into_obj()
+        }
+    });
+    let lctx = lean_calls::lean::local_context::modify_local_decls(m.lctx().clone(), f.into_obj());
+    m.with_lctx(lctx, k)
+}
+
+/// `withMCtxImp mctx x`: `x` under `mctx`, the metavariable context restored after (`finally`).
+pub fn with_mctx_imp<R>(
+    m: &mut MetaM<'_>,
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let saved = m.mctx().clone();
+    m.set_mctx(mctx);
+    let r = x(m);
+    m.set_mctx(saved);
+    r
+}
+
+/// `mapErrorImp x f`: an `Exception.error ref msg` from `x` becomes `.error ref (← addMessageContext
+/// (f msg))`; other exceptions pass through.
+pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
+    use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
+    let c = Closure::from_obj(x);
+    let fc = Closure::from_obj(f);
+    lean_obj::except::try_catch(
+        m,
+        |m| call(m, &c, vec![]),
+        |m, ex: Exception| match ex.view() {
+            ExceptionView::Error { r#ref, msg } => {
+                let msg2 = lean_types::lean::message::MessageData::from_obj(
+                    fc.apply(vec![msg.clone().into_obj()]),
+                );
+                let msg2 = slean_core::rt::trace::TraceM::add_message_context(m, msg2)?;
+                Err(Exception::error(r#ref.clone(), msg2))
+            }
+            _ => Err(ex.clone()),
+        },
+    )
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn with_new_binder_infos_imp(
+        m: &mut MetaM<'_>,
+        bs: &LArray<
+            lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::Boxed<BinderInfo>>,
+        >,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let bs: Vec<_> = bs
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().get()))
+            .collect();
+        super::with_new_binder_infos_imp(m, &bs, |m| call(m, &c, vec![]))
+    }
+    pub fn with_inst_implicit_as_implicit(
+        m: &mut MetaM<'_>,
+        xs: &LArray<Expr>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        super::with_inst_implicit_as_implicit(m, &xs, |m| call(m, &c, vec![]))
+    }
+    pub fn with_primed_names_imp(m: &mut MetaM<'_>, xs: LArray<Expr>, k: Obj) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        super::with_primed_names_imp(m, xs, |m| call(m, &c, vec![]))
+    }
+    pub fn with_mctx_imp(
+        m: &mut MetaM<'_>,
+        mctx: lean_types::lean::metavar_context::MetavarContext,
+        x: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(x);
+        super::with_mctx_imp(m, mctx, |m| call(m, &c, vec![]))
+    }
+    pub fn with_local_instances_imp(
+        m: &mut MetaM<'_>,
+        decls: &lean_types::List<lean_types::lean::local_context::LocalDecl>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let decls: Vec<_> = decls.iter().cloned().collect();
+        m.with_local_instances(&decls, |m| call(m, &c, vec![]))
+    }
+    pub fn with_existing_local_decls_imp(
+        m: &mut MetaM<'_>,
+        decls: lean_types::List<lean_types::lean::local_context::LocalDecl>,
+        k: Obj,
+    ) -> MetaResult<Obj> {
+        let c = Closure::from_obj(k);
+        let decls: Vec<_> = decls.iter().cloned().collect();
+        m.with_existing_local_decls(&decls, |m| call(m, &c, vec![]))
+    }
+    pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
+        super::map_error_imp(m, x, f)
+    }
     use super::*;
 
     pub fn with_mvar_context_imp(m: &mut MetaM<'_>, id: MVarId, x: Obj) -> MetaResult<Obj> {

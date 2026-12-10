@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 31fdcf85f980ab7c
+//! ports.txt fingerprint: 44d671166628ba46
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5655,6 +5655,41 @@ lean_obj::export! {
     port "Lean.Meta.elimMVarDeps" = crate::binding::exports::elim_mvar_deps {
         fn l_Lean_Meta_elimMVarDeps(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_elimMVarDeps___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withNewBinderInfosImp" = crate::scoped::exports::with_new_binder_infos_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp(x0: _ O, x1: &lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp___redArg___boxed;
+    }
+    port "Lean.Meta.withInstImplicitAsImplicit" = crate::scoped::exports::with_inst_implicit_as_implicit {
+        fn l_Lean_Meta_withInstImplicitAsImplicit(x0: _ O, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withInstImplicitAsImplicit___boxed;
+        red_arg l_Lean_Meta_withInstImplicitAsImplicit___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withInstImplicitAsImplicit___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withPrimedNamesImp" = crate::scoped::exports::with_primed_names_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withMCtxImp" = crate::scoped::exports::with_mctx_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp(x0: _ O, x1: lean_types::lean::metavar_context::MetavarContext, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp___redArg___boxed;
+    }
+    port "Lean.Meta.withLocalInstancesImp" = crate::scoped::exports::with_local_instances_imp {
+        fn l_Lean_Meta_withLocalInstancesImp(x0: _ O, x1: &lean_types::List<lean_types::lean::local_context::LocalDecl>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withLocalInstancesImp___boxed;
+        red_arg l_Lean_Meta_withLocalInstancesImp___redArg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_withLocalInstancesImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withExistingLocalDeclsImp" = crate::scoped::exports::with_existing_local_decls_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp(x0: _ O, x1: lean_types::List<lean_types::lean::local_context::LocalDecl>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp___redArg___boxed;
+    }
+    port "Lean.Meta.mapErrorImp" = crate::scoped::exports::map_error_imp {
+        fn l_Lean_Meta_mapErrorImp(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mapErrorImp___boxed;
+        red_arg l_Lean_Meta_mapErrorImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_mapErrorImp___redArg___boxed;
     }
 }
 
