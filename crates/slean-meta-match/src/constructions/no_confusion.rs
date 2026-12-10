@@ -403,7 +403,9 @@ fn with_needed_eq_telescope<T>(
     ) -> R<T> {
         match (xs.split_first(), ys.split_first()) {
             (Some((x, xs2)), Some((y, ys2))) => {
-                if !xs2.is_empty() && is_def_eq(m, x, y)? {
+                // `if !xs'.isEmpty && (← isDefEq x y)`: the `isDefEq` runs first, always.
+                let defeq = is_def_eq(m, x, y)?;
+                if !xs2.is_empty() && defeq {
                     let eq = mk_eq_refl(m, x.clone())?;
                     let mut eqs = eqs;
                     eqs.push(eq);

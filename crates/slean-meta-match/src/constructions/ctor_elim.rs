@@ -1,7 +1,6 @@
 //! `Lean.Meta.Constructions.CtorElim` (`Lean/Meta/Constructions/CtorElim.lean`): the
-//! constructor-index eliminator `T.ctorElim` and its motive `T.ctorElimType`. The
-//! per-constructor `T.ctor.elim` (`mkConstructorElim`, which sets the `elab_as_elim` tag) stays
-//! compiled.
+//! constructor-index eliminator `T.ctorElim`, its motive `T.ctorElimType`, and the
+//! per-constructor eliminators `T.ctor.elim`.
 
 use super::*;
 use lean_obj::LString;
@@ -318,9 +317,103 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     super::ctor_idx::with_exporting(m, exporting, |m| {
         mk_ctor_elim_type(m, ind_name)?;
         mk_ind_ctor_elim(m, ind_name)?;
-        lean_calls::lean::meta::constructions::ctor_elim::mk_constructor_elim(m, ind_name.clone())
-            .map(drop)
+        mk_constructor_elim(m, ind_name)
     })
+}
+
+/// `mkConstructorElim indName`: the per-constructor eliminators `T.ctor.elim`.
+fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+    use super::ConstantInfoOwnedExt;
+    let c = get_const_info(m, ind_name)?;
+    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+        unreachable!()
+    };
+    let cases_on_name = lean_calls::lean::aux_recursor::mk_cases_on_name(ind_name.clone());
+    let cases_on_info = get_const_val(m, &cases_on_name)?;
+    let lv: Vec<Level> = vec_of(cases_on_info.level_params())
+        .into_iter()
+        .map(Level::param)
+        .collect();
+    let Some((v, us)) = lv.split_first() else {
+        panic!("unexpected universe levels on `casesOn`")
+    };
+    let (v, us) = (v.clone(), us.to_vec());
+    let vus = || {
+        let mut l = vec![v.clone()];
+        l.extend(us.iter().cloned());
+        list(l)
+    };
+    let ctor_elim_name_ = ctor_elim_name(ind_name);
+    let ctor_elim_type_name = mk_ctor_elim_type_name(ind_name);
+    let cases_on_info = get_const_val(m, &cases_on_name)?;
+    let np = small(info.num_params());
+    let ni = small(info.num_indices());
+    let ctors = vec_of(info.ctors());
+    for i in 0..ctors.len() {
+        let decl_name = constructor_elim_name(ind_name, &ctors[i]);
+        let e = m.forall_telescope(cases_on_info.r#type().clone(), false, |m, xs, _| {
+            let params = xs[..np.min(xs.len())].to_vec();
+            let motive = xs.get(np).cloned().unwrap_or_else(default_expr);
+            let indices = xs[(np + 1).min(xs.len())..(np + 1 + ni).min(xs.len())].to_vec();
+            let major_arg = xs.get(np + 1 + ni).cloned().unwrap_or_else(default_expr);
+            let mut ism = indices.clone();
+            ism.push(major_arg);
+            let alts = xs[(np + 1 + ni + 1).min(xs.len())..].to_vec();
+            let alt = alts.get(i).cloned().unwrap_or_else(default_expr);
+            let mut pi = params.clone();
+            pi.extend(ism.iter().cloned());
+            let ctor_app = mk_app_n(mk_const(ctor_idx_name(ind_name), list(us.clone())), &pi);
+            let h_type = mk_eq(m, ctor_app, raw_nat(i))?;
+            with_local_decl_d(m, H.get().clone(), h_type, |m, h| {
+                let mut e = mk_const(ctor_elim_name_.clone(), vus());
+                e = mk_app_n(e, &params);
+                e = Expr::app(e, motive.clone());
+                e = Expr::app(e, raw_nat(i));
+                e = mk_app_n(e, &ism);
+                e = Expr::app(e, mk_eq_symm(m, h.clone())?);
+                let mut pm = params.clone();
+                pm.push(motive.clone());
+                pm.push(raw_nat(i));
+                let ctor_elim_type_app =
+                    mk_app_n(mk_const(ctor_elim_type_name.clone(), vus()), &pm);
+                let up = with_mk_pulift_up(m, &ctor_elim_type_app, |_, _| Ok(alt.clone()))?;
+                e = Expr::app(e, up);
+                let mut fv = params.clone();
+                fv.push(motive.clone());
+                fv.extend(ism.iter().cloned());
+                fv.push(h);
+                fv.push(alt.clone());
+                mk_lambda_fvars(m, &fv, e)
+            })
+        })?;
+        let decl_type = infer_type(m, &e)?;
+        let dv = mk_definition_val_inferring_unsafe(
+            m,
+            decl_name.clone(),
+            cases_on_info.level_params().clone(),
+            decl_type,
+            e,
+            ReducibilityHints::abbrev(),
+        );
+        add_and_compile(m, Declaration::defn_decl(dv))?;
+        mark_aux_recursor(m, &decl_name);
+        let n = decl_name.clone();
+        modify_env(m, |env| {
+            lean_calls::lean::aux_recursor::mark_sparse_cases_on(env, n)
+        });
+        let n = decl_name.clone();
+        modify_env(m, |env| {
+            lean_calls::lean::meta::completion_name::add_to_completion_black_list(env, n)
+        });
+        add_protected(m, &decl_name);
+        super::cases_on_same_ctor::set_tag(
+            m,
+            lean_calls::lean::elab::app::ELAB_AS_ELIM.get(),
+            &decl_name,
+        )?;
+        set_reducible_attribute(m, &decl_name);
+    }
+    Ok(())
 }
 
 /// The compiled entries.

@@ -1,6 +1,5 @@
-//! `Lean.Meta.Match.MatchEqs` (`Lean/Meta/Match/MatchEqs.lean`): the equation theorems and
-//! splitters of matchers. `getEquationsForImpl` and `genMatchCongrEqnsImpl` (their
-//! `realizeConst` wrappers) stay compiled; their `go` bodies are ported.
+//! `Lean.Meta.Match.MatchEqs` (`Lean/Meta/Match/MatchEqs.lean`): the equation theorems,
+//! splitters and congruence equations of matchers, realized on demand.
 
 use crate::match_::alt_telescopes::{forall_alt_telescope, forall_alt_vars_telescope};
 use crate::match_::matcher_info::{
@@ -783,6 +782,90 @@ fn with_local_decls_dnd<T>(
     go(m, decls, 0, Vec::new(), k)
 }
 
+/// `getEquationsForImpl matchDeclName` (`@[export lean_get_match_equations_for]`): realizes the
+/// equations and splitter of `matchDeclName` and reads them back from `matchEqnsExt`.
+pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<MatchEqns> {
+    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi};
+    use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqnsExtState, MatchEqnsExtStateApi};
+    let base_name = lean_calls::lean::modifiers::mk_private_name(&m.env(), match_decl_name.clone());
+    let splitter_name = Name::str(base_name.clone(), lean_obj::LString::new("splitter"));
+    let (a, b, c) = (
+        lean_obj::Shared::new(match_decl_name.clone()),
+        lean_obj::Shared::new(base_name),
+        lean_obj::Shared::new(splitter_name.clone()),
+    );
+    let realize = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+        get_equations_for_impl_go(m, a.get(), b.get(), c.get())
+            .map(|()| Obj::boxed(0))
+            .map_err(Value::into_obj)
+    });
+    lean_calls::lean::meta::basic::realize_const(
+        m,
+        match_decl_name.clone(),
+        splitter_name.clone(),
+        realize.into_obj(),
+    )?;
+    let ext = lean_calls::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT.get();
+    let inst =
+        lean_calls::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
+    let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
+    let s: MatchEqnsExtState = lean_calls::lean::environment::get_state_unsafe(
+        inst,
+        ext,
+        m.env().clone(),
+        &mode,
+        splitter_name,
+        false,
+    );
+    let map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, MatchEqns> =
+        Value::from_obj(s.map().clone());
+    let found = lean_calls::lean::data::persistent_hash_map::find_q(
+        lean_calls::init::prelude::INST_B_EQ.get().clone(),
+        lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+        &map,
+        match_decl_name.clone(),
+    );
+    match found.get() {
+        Some(eqns) => Ok(eqns.clone()),
+        None => throw_error(
+            m,
+            m!(
+                "failed to retrieve match equations for `",
+                match_decl_name,
+                "` after realization"
+            ),
+        ),
+    }
+}
+
+/// `genMatchCongrEqnsImpl matchDeclName` (`@[export lean_get_congr_match_equations_for]`):
+/// realizes the congruence equations of `matchDeclName` and returns their names.
+pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Vec<Name>> {
+    let first_eqn_name = Name::str(
+        match_decl_name.clone(),
+        lean_obj::LString::new("congr_eq_1"),
+    );
+    let a = lean_obj::Shared::new(match_decl_name.clone());
+    let realize = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+        gen_match_congr_eqns_impl_go(m, a.get())
+            .map(|()| Obj::boxed(0))
+            .map_err(Value::into_obj)
+    });
+    lean_calls::lean::meta::basic::realize_const(
+        m,
+        match_decl_name.clone(),
+        first_eqn_name,
+        realize.into_obj(),
+    )?;
+    let Some(match_info) = get_matcher_info_core_q(&m.env(), match_decl_name) else {
+        return throw_error(m, m!("`", match_decl_name, "` is not a matcher function"));
+    };
+    let base = Name::str(match_decl_name.clone(), lean_obj::LString::new("congr_eq"));
+    Ok((0..crate::match_::matcher_info::num_alts(&match_info))
+        .map(|i| append_index_after(&base, i + 1))
+        .collect())
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -817,5 +900,16 @@ pub mod exports {
 
     pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: Name) -> R<()> {
         super::gen_match_congr_eqns_impl_go(m, &match_decl_name)
+    }
+
+    pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<MatchEqns> {
+        super::get_equations_for_impl(m, &match_decl_name)
+    }
+
+    pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<LArray<Name>> {
+        Ok(LArray::from_vec(super::gen_match_congr_eqns_impl(
+            m,
+            &match_decl_name,
+        )?))
     }
 }

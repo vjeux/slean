@@ -1,0 +1,195 @@
+//! `Lean.Meta.Constructions.SparseCasesOnEq` (`Lean/Meta/Constructions/SparseCasesOnEq.lean`):
+//! the `else_eq` theorem of a sparse `casesOn`. `getSparseCasesOnEq` (the `realizeConst` wrapper)
+//! stays compiled; its `realize` body is ported.
+
+use super::*;
+use lean_types::lean::declaration::{ConstantValApi, TheoremVal, TheoremValApi};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfoApi;
+use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
+use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
+use slean_meta::expr_match::safe::app_args;
+
+crate::name! {
+    NAT = "Nat",
+    NAT_HAS_NOT_BIT = "Nat.hasNotBit",
+    IDX = "idx",
+    HIDX = "hidx",
+    H = "h",
+}
+
+/// `getSparseCasesOnEq.realize sparseCasesOnName thmName`: proves and declares the theorem.
+pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) -> R<()> {
+    let info_q = lean_calls::lean::meta::constructions::sparse_cases_on::get_sparse_cases_on_info(
+        m.inner_mut(),
+        sparse_cases_on_name.clone(),
+    )?;
+    let Some(cases_on_info) = info_q.get().cloned() else {
+        return throw_error(
+            m,
+            m!(
+                "mkSparseCasesOnEq: ",
+                sparse_cases_on_name,
+                " is not a sparse casesOn combinator"
+            ),
+        );
+    };
+    let info = get_const_val(m, sparse_cases_on_name)?;
+    let us = list(
+        vec_of(info.level_params())
+            .into_iter()
+            .map(Level::param)
+            .collect(),
+    );
+    m.forall_telescope(info.r#type().clone(), false, |m, xs, _| {
+        let xs = xs.to_vec();
+        let other_alt = xs.last().cloned().unwrap_or_else(default_expr);
+        let oat = infer_type(m, &other_alt)?;
+        m.forall_telescope(oat, false, |m, hyps, _| {
+            let hyp = hyps.first().cloned().unwrap_or_else(default_expr);
+            let lhs = mk_app_n(mk_const(sparse_cases_on_name.clone(), us.clone()), &xs);
+            let rhs = mk_app_n(other_alt.clone(), hyps);
+            let eq = mk_eq(m, lhs, rhs)?;
+            let val =
+                mk_fresh_expr_synthetic_opaque_mvar(m, eq.clone(), crate::names::anonymous())?;
+            let mvar_id = mvar_id_of(&val);
+            let hyp_type = infer_type(m, &hyp)?;
+            let Some(a) = app_args(&hyp_type, NAT_HAS_NOT_BIT.get(), 2) else {
+                let t = infer_type(m, &hyp)?;
+                return throw_error(m, m!("mkSparseCasesOnEq: unexpected hyp type ", t));
+            };
+            let (mask, ctor_idx_app) = (a[0].clone(), a[1].clone());
+            let mvar_id = lean_calls::lean::meta::tactic::assert::assert_ext(
+                m,
+                mvar_id,
+                IDX.get().clone(),
+                mk_const0(NAT.get()),
+                ctor_idx_app,
+                HIDX.get().clone(),
+            )?;
+            let r = lean_calls::lean::meta::tactic::intro::intro1_p(m, mvar_id)?;
+            let (ctor_idx_app, mvar_id) = (r.fst().clone(), r.snd().clone());
+            let r = lean_calls::lean::meta::tactic::intro::intro1_p(m, mvar_id)?;
+            let (ctor_idx_app_eq, mvar_id) = (r.fst().clone(), r.snd().clone());
+            m.with_mvar_context(&mvar_id, |m| {
+                let hyp2_type = mk_app_n(
+                    mk_const0(NAT_HAS_NOT_BIT.get()),
+                    &[mask.clone(), mk_fvar(&ctor_idx_app)],
+                );
+                let hyp2_val = {
+                    let v = mk_fresh_expr_synthetic_opaque_mvar(
+                        m,
+                        hyp2_type.clone(),
+                        crate::names::anonymous(),
+                    )?;
+                    let r = lean_calls::lean::meta::tactic::subst::subst_eq(
+                        m,
+                        mvar_id_of(&v),
+                        ctor_idx_app_eq.clone(),
+                        subst_empty(),
+                    )?;
+                    let (subst, hyp_mvar_id) = (r.fst().clone(), r.snd().clone());
+                    assign(m, &hyp_mvar_id, expr_apply_fvar_subst(&subst, &hyp));
+                    v
+                };
+                let r = lean_calls::lean::meta::tactic::assert::note(
+                    m,
+                    mvar_id.clone(),
+                    H.get().clone(),
+                    hyp2_val,
+                    lean_types::Option::some(hyp2_type),
+                )?;
+                let (hyp2, mvar_id) = (r.fst().clone(), r.snd().clone());
+                let major = xs
+                    .get(small(cases_on_info.major_pos()))
+                    .cloned()
+                    .unwrap_or_else(default_expr);
+                let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+                    m,
+                    mvar_id,
+                    fvar_id_of(&major),
+                    lean_obj::LArray::new(),
+                    false,
+                    lean_types::Option::none(),
+                )?;
+                for s in subgoals.iter() {
+                    let s_mvar = s.to_induction_subgoal().mvar_id().clone();
+                    m.with_mvar_context(&s_mvar, |m| {
+                        let ctor_name = s
+                            .ctor_name()
+                            .get()
+                            .cloned()
+                            .unwrap_or_else(crate::names::anonymous);
+                        if cases_on_info
+                            .insteresting_ctors()
+                            .iter()
+                            .any(|c| *c == ctor_name)
+                        {
+                            let subst0 = s.to_induction_subgoal().subst().clone();
+                            let hyp = subst_get(&subst0, &hyp2);
+                            let eqv = subst_get(&subst0, &ctor_idx_app_eq);
+                            let r = lean_calls::lean::meta::tactic::subst::subst_eq(
+                                m,
+                                s_mvar.clone(),
+                                fvar_id_of(&eqv),
+                                subst_empty(),
+                            )?;
+                            let (subst, mvar_id) = (r.fst().clone(), r.snd().clone());
+                            let hyp = expr_apply_fvar_subst(&subst, &hyp);
+                            m.with_mvar_context(&mvar_id, |m| {
+                                let ht = infer_type(m, &hyp)?;
+                                let Some(prf) =
+                                    lean_calls::lean::meta::has_not_bit::refutable_has_not_bit_q(
+                                        m, ht,
+                                    )?
+                                    .get()
+                                    .cloned()
+                                else {
+                                    let ht = infer_type(m, &hyp)?;
+                                    return throw_error(
+                                        m,
+                                        m!("mkSparseCasesOnEq: not refutable ", ht),
+                                    );
+                                };
+                                let target = get_mvar_type(m, &mvar_id)?;
+                                let v = lean_calls::lean::meta::app_builder::mk_absurd(
+                                    m,
+                                    target,
+                                    prf,
+                                    hyp.clone(),
+                                )?;
+                                assign(m, &mvar_id, v);
+                                Ok(())
+                            })
+                        } else {
+                            lean_calls::lean::meta::tactic::refl::refl(m, s_mvar.clone(), true)
+                                .map(drop)
+                        }
+                    })?;
+                }
+                let val = instantiate_mvars(m, val.clone());
+                let mut fv = xs.clone();
+                fv.extend(hyps.iter().cloned());
+                let ty = mk_forall_fvars(m, &fv, eq.clone())?;
+                let val = mk_lambda_fvars(m, &fv, val)?;
+                add_decl(
+                    m,
+                    Declaration::thm_decl(TheoremVal::mk(
+                        ConstantVal::mk(thm_name.clone(), info.level_params().clone(), ty),
+                        val,
+                        List::cons(thm_name.clone(), List::nil()),
+                    )),
+                )
+            })
+        })
+    })
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: Name, thm_name: Name) -> R<()> {
+        super::realize(m, &sparse_cases_on_name, &thm_name)
+    }
+}

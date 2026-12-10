@@ -762,3 +762,31 @@ pub fn format_nil() -> MessageData {
 pub fn pair<A: Value, B: Value>(a: A, b: B) -> Prod<A, B> {
     Prod::new(a, b)
 }
+
+/// `panic! msg` at `modName`'s `declName`, line `line` column `col` (`panicWithPosWithDecl`):
+/// Lean's panic message, then `default`.
+pub fn lean_panic<T: Value>(
+    default: T,
+    mod_name: &str,
+    decl_name: &str,
+    line: usize,
+    col: usize,
+    msg: &str,
+) -> T {
+    let inst: lean_types::init::prelude::Inhabited<T> = Value::from_obj(default.into_obj());
+    lean_calls::init::util::panic_with_pos_with_decl(
+        &inst,
+        &lean_obj::LString::new(mod_name),
+        &lean_obj::LString::new(decl_name),
+        nat(line),
+        nat(col),
+        &lean_obj::LString::new(msg),
+    )
+}
+
+/// `toString n` for a `Name` (`Name.toString n (escape := true)`).
+pub fn name_to_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}

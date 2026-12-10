@@ -1978,6 +1978,179 @@ pub fn with_clean_lctx_for<T>(
     m.with_local_context(lctx, LArray::from_vec(local_insts), k)
 }
 
+type MatcherCache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+    lean_types::lean::meta::r#match::r#match::MatcherKey,
+    Name,
+>;
+
+fn matcher_cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> MatcherCache {
+    use lean_calls::lean::meta::r#match::r#match as mm;
+    use lean_types::lean::environment::EnvExtensionApi;
+    let ext = mm::MATCHER_EXT.get();
+    let empty: MatcherCache = lean_calls::lean::data::persistent_hash_map::empty(
+        mm::INST_B_EQ_MATCHER_KEY.get(),
+        mm::INST_HASHABLE_MATCHER_KEY.get(),
+    );
+    let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
+        Value::from_obj(empty.into_obj());
+    let s: lean_obj::Obj = lean_calls::lean::environment::get_state_unsafe(
+        &inst,
+        ext,
+        env.clone(),
+        ext.async_mode(),
+        crate::names::anonymous(),
+        false,
+    );
+    MatcherCache::from_obj(s)
+}
+
+fn matcher_cache_find(
+    s: &MatcherCache,
+    key: &lean_types::lean::meta::r#match::r#match::MatcherKey,
+) -> Option<Name> {
+    use lean_calls::lean::meta::r#match::r#match as mm;
+    lean_calls::lean::data::persistent_hash_map::find_q(
+        mm::INST_B_EQ_MATCHER_KEY.get().clone(),
+        mm::INST_HASHABLE_MATCHER_KEY.get().clone(),
+        s,
+        key.clone(),
+    )
+    .get()
+    .cloned()
+}
+
+/// `mkMatcherAuxDefinition name type value isSplitter`: the matcher constant (reusing a cached
+/// equal one unless `isSplitter`), and the action that adds it, given its `MatcherInfo`.
+pub fn mk_matcher_aux_definition(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    ty: &Expr,
+    value: &Expr,
+    is_splitter: bool,
+) -> R<(Expr, Option<lean_obj::Obj>)> {
+    use lean_types::lean::meta::closure::MkValueTypeClosureResultApi;
+    use lean_types::lean::meta::r#match::r#match::{MatcherKey, MatcherKeyApi};
+    trace(m, MATCH_DEBUG.get(), || m!(name, " : ", ty, " := ", value))?;
+    let compile = opt_bool(
+        lean_calls::lean::meta::r#match::r#match::GEN_MATCHER_CODE.get(),
+        m,
+    );
+    let result = lean_calls::lean::meta::closure::mk_value_type_closure(
+        m,
+        ty.clone(),
+        value.clone(),
+        false,
+    )?;
+    let env = m.env().clone();
+    let level_args = list(vec_of_array(result.level_args()));
+    let expr_args = vec_of_array(result.expr_args());
+    let mk_matcher_const = |n: Name| mk_app_n(mk_const(n, level_args.clone()), &expr_args);
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let is_private =
+        lean_calls::lean::environment::header(&env).is_module() && is_private_name(name);
+    let key = MatcherKey::mk(result.value().clone(), compile, is_private);
+    let mut name_new = None;
+    if !is_splitter {
+        name_new = matcher_cache_find(&matcher_cache_state(&env), &key);
+        if name_new.is_none() && is_private {
+            name_new = matcher_cache_find(
+                &matcher_cache_state(&env),
+                &MatcherKey::mk(result.value().clone(), compile, false),
+            );
+        }
+    }
+    if let Some(n) = name_new {
+        return Ok((mk_matcher_const(n), None));
+    }
+    let lps = list(vec_of_array(result.level_params()));
+    let dv = crate::constructions::mk_definition_val_inferring_unsafe(
+        m,
+        name.clone(),
+        lps,
+        result.r#type().clone(),
+        result.value().clone(),
+        lean_types::lean::declaration::ReducibilityHints::abbrev(),
+    );
+    let decl = lean_types::lean::declaration::Declaration::defn_decl(dv);
+    trace(m, MATCH_DEBUG.get(), || {
+        m!(name, " : ", result.r#type(), " := ", result.value())
+    })?;
+    let (s_decl, s_name, s_key) = (
+        lean_obj::Shared::new(decl),
+        lean_obj::Shared::new(name.clone()),
+        lean_obj::Shared::new(key),
+    );
+    let add_matcher = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        1,
+        move |m, mut args| {
+            let (decl, name, key) = (
+                s_decl.get().clone(),
+                s_name.get().clone(),
+                s_key.get().clone(),
+            );
+            let mi = lean_types::lean::meta::r#match::matcher_info::MatcherInfo::from_obj(
+                args.pop().expect("one argument"),
+            );
+            let r = (|| -> R<()> {
+                crate::constructions::ctor_idx::with_exporting(m, true, |m| {
+                    crate::constructions::add_decl(m, decl.clone())
+                })?;
+                if !is_private_name(&name) {
+                    crate::constructions::set_reducibility_status(m, &name, 4);
+                }
+                if !is_splitter {
+                    use lean_calls::lean::meta::r#match::r#match as mm;
+                    use lean_types::lean::environment::{EnvExtensionApi, WriteLog, WriteLogApi};
+                    let (k, n) = (key.clone(), name.clone());
+                    let f = lean_obj::closure::Closure::from_fn(
+                        1,
+                        move |mut args: Vec<lean_obj::Obj>| {
+                            let s = MatcherCache::from_obj(args.pop().expect("one argument"));
+                            lean_calls::lean::data::persistent_hash_map::insert(
+                                mm::INST_B_EQ_MATCHER_KEY.get().clone(),
+                                mm::INST_HASHABLE_MATCHER_KEY.get().clone(),
+                                s,
+                                k.clone(),
+                                n.clone(),
+                            )
+                            .into_obj()
+                        },
+                    );
+                    let ext = mm::MATCHER_EXT.get().clone();
+                    crate::constructions::modify_env(m, |env| {
+                        let mode = ext.async_mode().clone();
+                        lean_calls::lean::environment::env_extension_modify_state(
+                            ext,
+                            env,
+                            f.into_obj(),
+                            &mode,
+                            crate::names::anonymous(),
+                            true,
+                            WriteLog::missing(),
+                        )
+                    });
+                    let (n, mi) = (name.clone(), mi.clone());
+                    crate::constructions::modify_env(m, |env| {
+                        lean_calls::lean::meta::r#match::matcher_info::extension_add_matcher_info(
+                            env, n, mi,
+                        )
+                    });
+                }
+                if compile {
+                    crate::constructions::ctor_idx::set_inline_attribute(m, &name, 0)?;
+                }
+                crate::constructions::enable_realizations_for_const(m, &name)?;
+                if compile {
+                    crate::constructions::ctor_idx::compile_decl(m, decl.clone())?;
+                }
+                Ok(())
+            })();
+            r.map(|()| lean_obj::Obj::boxed(0)).map_err(Value::into_obj)
+        },
+    );
+    Ok((mk_matcher_const(name.clone()), Some(add_matcher.into_obj())))
+}
+
 fn pure_unit_meta() -> lean_obj::Obj {
     use lean_obj::closure::Closure;
     Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, |_, _| Ok(lean_obj::Obj::boxed(0)))
@@ -2000,14 +2173,13 @@ fn mk_matcher_result(
     trace(m, MATCH_DEBUG.get(), || {
         m!("matcher value: ", val, "\ntype: ", ty)
     })?;
-    let r = lean_calls::lean::meta::r#match::r#match::mk_matcher_aux_definition(
+    let (matcher, add_matcher) = mk_matcher_aux_definition(
         m,
-        input.matcher_name().clone(),
-        ty,
-        val,
+        input.matcher_name(),
+        &ty,
+        &val,
         input.is_splitter().get().is_some(),
     )?;
-    let (matcher, add_matcher) = (r.fst().clone(), r.snd().get().cloned());
     let levels = const_levels(get_app_fn(&matcher));
     trace(m, MATCH_DEBUG.get(), || {
         m!(
@@ -2431,5 +2603,41 @@ pub mod exports {
         unfold_named: bool,
     ) -> R<MkMatcherInput> {
         super::get_mk_matcher_input_in_context(m, &ma, unfold_named)
+    }
+
+    pub fn mk_matcher_aux_definition(
+        m: &mut MetaM<'_>,
+        name: Name,
+        ty: Expr,
+        value: Expr,
+        is_splitter: bool,
+    ) -> R<Prod<Expr, lean_types::Option<lean_obj::Obj>>> {
+        let (e, a) = super::mk_matcher_aux_definition(m, &name, &ty, &value, is_splitter)?;
+        Ok(pair(e, lean_types::Option::from_option(a)))
+    }
+
+    pub fn with_clean_lctx_for(
+        m: &mut MetaM<'_>,
+        input: MkMatcherInput,
+        k: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        let k = lean_obj::closure::Closure::from_obj(k);
+        super::with_clean_lctx_for(m, &input, |m| {
+            k.call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
+    pub fn with_mk_matcher_input(
+        m: &mut MetaM<'_>,
+        matcher_name: Name,
+        unfold_named: bool,
+        k: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        let k = lean_obj::closure::Closure::from_obj(k);
+        super::with_mk_matcher_input(m, &matcher_name, unfold_named, |m, input| {
+            k.call(m, vec![input.into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
     }
 }

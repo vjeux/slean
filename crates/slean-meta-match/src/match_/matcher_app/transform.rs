@@ -5,6 +5,7 @@
 
 use crate::util::*;
 use lean_obj::{LArray, Nat};
+use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::ContextApi;
@@ -329,9 +330,80 @@ pub fn refine_through_q(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<Optio
     lean_obj::except::try_catch(m, |m| refine_through(m, ma, e).map(Some), |_, _| Ok(None))
 }
 
+/// `withUserNamesImpl fvars names k`: runs `k` with the user names of `fvars` set to `names` (the
+/// shorter array wins).
+fn with_user_names_impl<T>(
+    m: &mut MetaM<'_>,
+    fvars: &[Expr],
+    names: &[Name],
+    k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::local_context::LocalContext;
+    let ctx = m.ctx().clone();
+    let mut lctx: LocalContext = ctx.lctx().clone();
+    for (fvar, name) in fvars.iter().zip(names.iter()) {
+        lctx = lean_calls::lean::local_context::local_context_set_user_name(
+            lctx,
+            fvar_id_of(fvar),
+            name.clone(),
+        );
+    }
+    // `withLCtx' lctx k`: only the local context changes.
+    let ctx = ctx.with_lctx(lctx);
+    m.with_meta_ctx(&ctx, k)
+}
+
+/// `TransformAltFVars.altParams fvars`: the `altParams` used for `instantiateLambda alt
+/// altParams` inside `transform`.
+fn transform_alt_fvars_alt_params(
+    fvars: &lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+) -> Vec<Expr> {
+    use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVarsApi;
+    let mut r = vec_of_array(fvars.args());
+    r.extend(vec_of_array(fvars.discr_eqs()));
+    r
+}
+
+/// `TransformAltFVars.all fvars`: all proper fvars in binding order.
+fn transform_alt_fvars_all(
+    fvars: &lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+) -> Vec<Expr> {
+    use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVarsApi;
+    let mut r = vec_of_array(fvars.fields());
+    r.extend(vec_of_array(fvars.overlaps()));
+    r.extend(vec_of_array(fvars.discr_eqs()));
+    r.extend(vec_of_array(fvars.extra_eqs()));
+    r
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
+
+    pub fn with_user_names_impl(
+        m: &mut MetaM<'_>,
+        fvars: LArray<Expr>,
+        names: LArray<Name>,
+        k: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        let k: lean_obj::closure::Closure = lean_obj::Value::from_obj(k);
+        super::with_user_names_impl(m, &vec_of_array(&fvars), &vec_of_array(&names), |m| {
+            k.call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+
+    pub fn alt_params(
+        fvars: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+    ) -> LArray<Expr> {
+        LArray::from_vec(super::transform_alt_fvars_alt_params(&fvars))
+    }
+
+    pub fn all(
+        fvars: lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars,
+    ) -> LArray<Expr> {
+        LArray::from_vec(super::transform_alt_fvars_all(&fvars))
+    }
 
     pub fn add_arg(m: &mut MetaM<'_>, ma: MatcherApp, e: Expr) -> R<MatcherApp> {
         super::add_arg(m, &ma, &e)
