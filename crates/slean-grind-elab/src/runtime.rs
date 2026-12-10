@@ -418,3 +418,38 @@ pub fn command_with_exporting<R>(
     set(c, old);
     r
 }
+
+/// `withDeclNameForAuxNaming name x` at `TermElabM` (`CoreM.lean`): `x` with auxiliary
+/// declarations named under `name` (the generator restored after, also on error), `x` alone when
+/// the generator already has that prefix.
+pub fn term_with_decl_name_for_aux_naming<R>(
+    m: &mut lean_types::monad::TermM<'_>,
+    name: &lean_types::init::prelude::Name,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi, StateApi};
+    let ngen = m
+        .inner_mut()
+        .inner_mut()
+        .with_state(|s| s.aux_decl_n_gen().clone());
+    if ngen.name_prefix() == name {
+        return x(m);
+    }
+    let set = |m: &mut lean_types::monad::TermM<'_>, g: DeclNameGenerator| {
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .update(|s| s.with_aux_decl_n_gen(g));
+    };
+    set(
+        m,
+        DeclNameGenerator::mk(
+            name.clone(),
+            lean_obj::Nat::small(1),
+            lean_types::List::nil(),
+        ),
+    );
+    let r = x(m);
+    set(m, ngen);
+    r
+}

@@ -1849,24 +1849,14 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
                 }
                 let (pre_names, post_names) =
                     (LArray::from_vec(pre_names), LArray::from_vec(post_names));
-                let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-                    0,
-                    move |m, _| {
-                        lean_calls::lean::meta::tactic::grind::simp_util::register_norm_theorems(
-                            m.inner_mut(),
-                            &pre_names,
-                            &post_names,
-                        )
-                        .map(|_| Obj::boxed(0))
-                        .map_err(|e| e.into_obj())
-                    },
-                );
-                lean_calls::lean::elab::tactic::grind::main::term_with_decl_name_for_aux_naming(
-                    m,
-                    LEAN_GRIND.get().clone(),
-                    k.into_obj(),
-                )
-                .map(drop)
+                crate::runtime::term_with_decl_name_for_aux_naming(m, LEAN_GRIND.get(), |m| {
+                    lean_calls::lean::meta::tactic::grind::simp_util::register_norm_theorems(
+                        m.inner_mut(),
+                        &pre_names,
+                        &post_names,
+                    )
+                    .map(drop)
+                })
             })();
             r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
         },
