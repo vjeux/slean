@@ -1807,7 +1807,7 @@ mod sa_imports {
     lean_obj::import! {
         /// `fun _ => Term.toParserDescr val Name.anonymous` (`elabSyntaxAbbrev._lam_0`), as a
         /// closure.
-        pub pap fn to_parser_descr_lam(val: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabSyntaxAbbrev___lam__0___boxed" / 9;
+        pub pap fn to_parser_descr_lam(ps: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabSyntaxAbbrev___lam__0___boxed" / 9;
         /// `toString (n : Name)` (`Name.toString n (escape := true)`), as compiled code specializes it.
         pub fn name_to_string(n: lean_types::init::prelude::Name, escape: bool) -> lean_obj::LString =
             "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
@@ -1843,8 +1843,7 @@ pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exce
         Some(v) => is_of_kind(v, &cmd_k("public")),
     };
     crate::macro_rules::cmd_with_exporting(m, exporting, |m| {
-        let val_stx =
-            lean_calls::init::prelude::mk_null_node(lean_obj::LArray::from_vec(ps.clone()));
+        let val_stx = lean_obj::LArray::from_vec(ps.clone());
         let r =
             es_imports::run_term_elab_m(m, sa_imports::to_parser_descr_lam(val_stx).into_obj())?;
         let pr: lean_types::Prod<Syntax, lean_types::Option<Nat>> = lean_types::Prod::from_obj(r);
