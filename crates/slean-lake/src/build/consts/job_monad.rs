@@ -175,3 +175,121 @@ lean_obj::import! {
     pap fn state_of_log_modify_get_lam_2_pap() -> Closure = "l_Lake_instMonadStateOfLogJobM___lam__2___boxed" / 9;
     pap fn error_lam_0_pap() -> Closure = "l_Lake_instMonadErrorJobM___lam__0___boxed" / 9;
 }
+
+// ----- `Alternative JobM` (`ELog.alternative`) and `MonadStateOf JobState JobM`, built from the
+// transformers' instance functions over JobM's stack: `EquipT (ReaderT CurrPackage (ReaderT
+// CallStack (StateRefT' BuildStore (ReaderT BuildContext (EStateT Log.Pos JobState BaseIO)))))`.
+
+lean_obj::global! {
+    /// `instMonadBaseIO`.
+    pub static INST_MONAD_BASE_IO: Obj = "l_instMonadBaseIO";
+}
+
+lean_obj::import! {
+    fn estate_t_inst_monad(m: Obj) -> Obj = "l_Lake_EStateT_instMonad___redArg";
+    fn reader_t_inst_monad(m: Obj) -> Obj = "l_ReaderT_instMonad___redArg";
+    fn state_ref_t_inst_monad(m: Obj) -> Obj = "l_StateRefT_x27_instMonad___redArg";
+    fn equip_t_inst_monad(m: Obj) -> Obj = "l_Lake_EquipT_instMonad___redArg";
+    fn estate_t_monad_state_of_pure(pure: Obj) -> Obj = "l_Lake_EStateT_instMonadStateOfOfPure___redArg";
+    fn monad_state_of_lift(lift: Obj, inst: Obj) -> Obj = "l_instMonadStateOfOfMonadLift___redArg";
+    /// `BaseIO`'s `pure`.
+    pap fn base_io_pure_pap() -> Closure = "l_instMonadBaseIO___aux__5___boxed" / 3;
+    /// `ReaderT`'s `MonadLift`.
+    pap fn reader_t_lift_pap() -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    /// `StateRefT'.lift` (over the erased types).
+    pap fn state_ref_t_lift_pap(a: Obj, b: Obj, c: Obj) -> Closure = "l_StateRefT_x27_lift___boxed" / 6;
+    /// `EquipT.lift` (over the erased types).
+    pap fn equip_t_lift_pap(a: Obj, b: Obj) -> Closure = "l_Lake_EquipT_lift___boxed" / 5;
+    pap fn alternative_failure_lam_0_pap() -> Closure = "l_Lake_instAlternativeJobM___lam__0___boxed" / 8;
+    pap fn alternative_or_else_lam_1_pap() -> Closure = "l_Lake_instAlternativeJobM___lam__1___boxed" / 10;
+}
+
+/// `Lake.instAlternativeJobM._lam_0` (`ELog.failure`): fail at the end of the job's log.
+#[allow(clippy::too_many_arguments)]
+pub fn alternative_failure_lam_0(
+    _fetch: &Obj,
+    _pkg: &Obj,
+    _stack: &Obj,
+    _store: &Obj,
+    _ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let pos =
+        lean_obj::Nat::from_u64(LArray::<Obj>::cast_ref(&log_of(&state)).len() as u64).into_obj();
+    eresult(1, pos, state)
+}
+
+/// `Lake.instAlternativeJobM._lam_1` (`ELog.orElse x y`): `x`, or on failure its log dropped from
+/// the failure's position and `y ()`.
+#[allow(clippy::too_many_arguments)]
+pub fn alternative_or_else_lam_1(
+    x: Obj,
+    y: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let readers = || {
+        vec![
+            fetch.clone(),
+            pkg.clone(),
+            stack.clone(),
+            store.clone(),
+            ctx.clone(),
+        ]
+    };
+    let mut args = readers();
+    args.extend([state, Obj::boxed(0)]);
+    let r = Closure::cast_ref(&x).apply(args);
+    let c = r.ctor().expect("an EResult");
+    if c.tag() == 0 {
+        return r;
+    }
+    let (pos, s) = (c.field(0).clone(), c.field(1).clone());
+    let n = lean_obj::Nat::cast_ref(&pos).to_u64().unwrap_or(u64::MAX) as usize;
+    let log: Vec<Obj> = LArray::<Obj>::cast_ref(&log_of(&s))
+        .iter()
+        .take(n)
+        .cloned()
+        .collect();
+    let s = with_log(&s, LArray::from_vec(log).into_obj());
+    let mut args = vec![Obj::boxed(0)];
+    args.extend(readers());
+    args.extend([s, Obj::boxed(0)]);
+    Closure::cast_ref(&y).apply(args)
+}
+
+/// JobM's `Monad`: `EStateT`'s over `BaseIO`, then `ReaderT`, `StateRefT'`, `ReaderT`, `ReaderT`
+/// and `EquipT`.
+fn job_m_monad() -> Obj {
+    let m = estate_t_inst_monad(INST_MONAD_BASE_IO.get().clone());
+    equip_t_inst_monad(reader_t_inst_monad(reader_t_inst_monad(
+        state_ref_t_inst_monad(reader_t_inst_monad(m)),
+    )))
+}
+
+/// `Lake.instAlternativeJobM` (`ELog.alternative`): JobM's applicative, `ELog.failure` and
+/// `ELog.orElse`.
+pub fn inst_alternative_job_m() -> Obj {
+    let app = job_m_monad().ctor().expect("a Monad").field(0).clone();
+    let (failure, or_else) = (
+        alternative_failure_lam_0_pap().into_obj(),
+        alternative_or_else_lam_1_pap().into_obj(),
+    );
+    Obj::new_ctor(0, [app, failure, or_else], 0).finish()
+}
+
+/// `Lake.instMonadStateOfJobStateJobM`: `EStateT`'s state lifted through each layer.
+pub fn inst_monad_state_of_job_state_job_m() -> Obj {
+    let b = || Obj::boxed(0);
+    let reader = || reader_t_lift_pap().into_obj();
+    let s = estate_t_monad_state_of_pure(base_io_pure_pap().into_obj());
+    let s = monad_state_of_lift(reader(), s);
+    let s = monad_state_of_lift(state_ref_t_lift_pap(b(), b(), b()).into_obj(), s);
+    let s = monad_state_of_lift(reader(), s);
+    let s = monad_state_of_lift(reader(), s);
+    monad_state_of_lift(equip_t_lift_pap(b(), b()).into_obj(), s)
+}

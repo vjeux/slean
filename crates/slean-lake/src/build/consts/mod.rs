@@ -2,6 +2,7 @@
 //! FR16) instead of copied from the compiled modules: one file per Lean module.
 
 pub mod cli_load;
+pub mod dsl;
 pub mod facet_lambdas;
 pub mod facets_lib_pkg;
 pub mod facets_module;
