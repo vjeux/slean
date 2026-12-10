@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 45dde1b11753f323
+//! ports.txt fingerprint: adc32b7cf6802d06
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5980,6 +5980,22 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_CongrInfo_toMessageData(x0: lean_types::lean::meta::sym::sym_m::CongrInfo) -> lean_types::lean::message::MessageData;
     }
     global l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_instToMessageDataCongrInfo = crate::simp::congr_info::inst_to_message_data_congr_info;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_simp_debug_pending;
+    port "Lean.Meta.Sym.mkSimprocFor" = crate::simp::debug::entry_mk_simproc_for {
+        fn l_Lean_Meta_Sym_mkSimprocFor(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_mkSimprocFor___boxed;
+    }
+    port "Lean.Meta.Sym.mkMethods" = crate::simp::debug::entry_mk_methods {
+        fn l_Lean_Meta_Sym_mkMethods(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Methods via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_mkMethods___boxed;
+    }
+    port "Lean.Meta.Sym.mkMethods._lam_0" = crate::simp::debug::entry_mk_methods_lam_0 {
+        fn l_Lean_Meta_Sym_mkMethods___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_mkMethods___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {

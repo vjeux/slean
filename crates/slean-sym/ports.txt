@@ -835,3 +835,7 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.Simp.addSymSimpTheorem = simp::attr::entry_add_sym_simp_theorem
 # pending: Lean.Meta.Sym.Simp.addSymSimpDecl = simp::attr::entry_add_sym_simp_decl
 # pending: Lean.Meta.Sym.Simp.getSymSimpTheorems = simp::attr::get_sym_simp_theorems
+# Batch T (kernel-perf): Sym.Simp.Debug's simproc and method builders (simpGoalUsing waits for a Rust SymM.run).
+# pending: Lean.Meta.Sym.mkSimprocFor = simp::debug::entry_mk_simproc_for
+# pending: Lean.Meta.Sym.mkMethods = simp::debug::entry_mk_methods
+# pending: Lean.Meta.Sym.mkMethods._lam_0 = simp::debug::entry_mk_methods_lam_0
