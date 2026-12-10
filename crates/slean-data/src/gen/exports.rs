@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 94474efb4ecb3778
+//! ports.txt fingerprint: 802e7ddf5b0346b1
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -4296,8 +4296,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Json_FromToJson_Basic, runtime_initialize_Lean_ToExpr] meta [];
     forward [
-        l_Lean_FileMap_ofPosition(O, O) -> O; // Lean.FileMap.ofPosition def (@& Object, Object) : TObject
-        l_Lean_FileMap_ofPosition___boxed(O, O) -> O; // Lean.FileMap.ofPosition (boxed)
         l_Lean_instDecidableEqPosition(O, O) -> u8; // Lean.instDecidableEqPosition def (@& Object, @& Object) : UInt8
         l_Lean_instDecidableEqPosition___boxed(O, O) -> O; // Lean.instDecidableEqPosition (boxed)
         l_Lean_instDecidableEqPosition_decEq(O, O) -> u8; // Lean.instDecidableEqPosition.decEq def (@& Object, @& Object) : UInt8
@@ -4334,6 +4332,10 @@ lean_obj::export! {
     }
     port "Lean.String.toFileMap" = crate::data::position::string_to_file_map {
         fn l_Lean_String_toFileMap(x0: lean_obj::LString) -> lean_types::lean::data::position::FileMap;
+    }
+    port "Lean.FileMap.ofPosition" = crate::data::position::of_position {
+        fn l_Lean_FileMap_ofPosition(x0: &lean_types::lean::data::position::FileMap, x1: lean_types::lean::data::position::Position) -> lean_types::init::prelude::PosRaw;
+        boxed l_Lean_FileMap_ofPosition___boxed;
     }
     port "Lean.instFromJsonPosition.fromJson" = crate::derived::lean_inst_from_json_position_from_json {
         fn l_Lean_instFromJsonPosition_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::position::Position>;

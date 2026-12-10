@@ -289,9 +289,10 @@ pub fn file_path_with_extension(p: &FilePath, ext: &str) -> FilePath {
 
 // ----- The library directory, the search path reference and `findOLean` -----
 
-lean_obj::import! {
-    /// `Internal.isStage0 ()` (`lean_internal_is_stage0`).
-    fn is_stage0(u: lean_obj::Obj) -> bool = "lean_internal_is_stage0"(u);
+/// `Internal.isStage0 ()`: `lean_internal_is_stage0`, lean.h's inline constant `LEAN_IS_STAGE0`
+/// (as in slean-rt-core), false outside a stage-0 build.
+fn is_stage0(_u: lean_obj::Obj) -> bool {
+    false
 }
 
 fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
