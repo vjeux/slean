@@ -1453,3 +1453,7 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: Lean.Meta.Grind.AC.instInhabitedEqCnstr = inhabited::ac_eq_cnstr
 # pending: Lean.Meta.Grind.instInhabitedENodeMap = inhabited::enode_map
 # pending: Lean.Meta.Grind.instInhabitedENodeMap._private_1 = inhabited::enode_map
+# pending: Lean.Meta.Grind.Arith.Linear.IneqCnstr.throwUnexpected = arith::linear::search::entry_ineq_throw_unexpected
+# pending: Lean.Meta.Grind.Arith.Linear.DiseqCnstr.throwUnexpected = arith::linear::search::entry_diseq_throw_unexpected
+# pending: Lean.Meta.Grind.Arith.Linear.EqCnstr.throwUnexpected = arith::linear::search::entry_eq_throw_unexpected
+# pending: Lean.Meta.Grind.throwNonInternalizedExpr = goal_types::entry_throw_non_internalized_expr

@@ -827,3 +827,24 @@ pub fn entry_fold_eqc(
         curr = n.next().clone();
     }
 }
+
+/// `throwNonInternalizedExpr e` (`Types.lean`): the internal error for a term without an `ENode`.
+pub fn throw_non_internalized_expr<T>(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<T> {
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let r = m.inner_mut().ref_();
+    let msg = slean_core::m!(
+        "internal `grind` error, term has not been internalized",
+        slean_core::rt::message::indent_expr(e)
+    );
+    let msg = m.add_message_context(msg)?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// `throwNonInternalizedExpr`'s C entry signature.
+pub fn entry_throw_non_internalized_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> Res<lean_obj::Obj> {
+    throw_non_internalized_expr(m, &e)
+}

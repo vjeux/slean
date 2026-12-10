@@ -913,3 +913,18 @@ pub fn check(g: &mut lean_types::monad::GoalM<'_>) -> Res<bool> {
     })
     .map(|b| b.get())
 }
+
+/// `IneqCnstr.throwUnexpected`'s C entry signature.
+pub fn entry_ineq_throw_unexpected(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<lean_obj::Obj> {
+    throw_unexpected_ineq(m, c)
+}
+
+/// `DiseqCnstr.throwUnexpected`'s C entry signature.
+pub fn entry_diseq_throw_unexpected(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<lean_obj::Obj> {
+    throw_unexpected_diseq(m, c)
+}
+
+/// `EqCnstr.throwUnexpected`'s C entry signature.
+pub fn entry_eq_throw_unexpected(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<lean_obj::Obj> {
+    throw_unexpected_eq(m, c)
+}

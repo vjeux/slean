@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1f70b1843b22f0ed
+//! ports.txt fingerprint: b99359160957beeb
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9100,6 +9100,25 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_search_pending;
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstr.throwUnexpected" = crate::arith::linear::search::entry_ineq_throw_unexpected {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_throwUnexpected(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_throwUnexpected___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_throwUnexpected___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_throwUnexpected___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstr.throwUnexpected" = crate::arith::linear::search::entry_diseq_throw_unexpected {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_throwUnexpected(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_throwUnexpected___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_throwUnexpected___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_Grind_Arith_Linear_DiseqCnstr_throwUnexpected___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstr.throwUnexpected" = crate::arith::linear::search::entry_eq_throw_unexpected {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstr_throwUnexpected(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_EqCnstr_throwUnexpected___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstr_throwUnexpected___redArg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l_Lean_Meta_Grind_Arith_Linear_EqCnstr_throwUnexpected___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_arith_propagate_pending;
     global l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_supportedSemiring = crate::arith::propagate::supported_semiring;
 }
@@ -9176,6 +9195,11 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof = crate::types_misc::eq_congr_symm_placeholder_proof;
     global l_Lean_Meta_Grind_instInhabitedENodeMap = crate::inhabited::enode_map;
     global l_Lean_Meta_Grind_instInhabitedENodeMap___private__1 = crate::inhabited::enode_map;
+    port "Lean.Meta.Grind.throwNonInternalizedExpr" = crate::goal_types::entry_throw_non_internalized_expr {
+        fn l_Lean_Meta_Grind_throwNonInternalizedExpr(x0: _ O, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_throwNonInternalizedExpr___boxed;
+        red_arg l_Lean_Meta_Grind_throwNonInternalizedExpr___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_Grind_throwNonInternalizedExpr___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
