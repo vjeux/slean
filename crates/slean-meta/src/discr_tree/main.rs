@@ -47,16 +47,16 @@ fn is_star(k: &Key) -> bool {
 }
 
 /// The `_discr_tree_tmp` metavariable, `tmpStar`: the mark of ignored arguments.
-fn tmp_mvar_id() -> MVarId {
+pub(crate) fn tmp_mvar_id() -> MVarId {
     MVarId::mk(N_DISCR_TREE_TMP.get().clone())
 }
 
-fn tmp_star() -> Expr {
+pub(crate) fn tmp_star() -> Expr {
     Expr::mvar(tmp_mvar_id())
 }
 
 /// `ignoreArg a i infos`.
-fn ignore_arg(
+pub(crate) fn ignore_arg(
     m: &mut MetaM<'_>,
     a: &Expr,
     i: usize,
@@ -77,7 +77,7 @@ fn ignore_arg(
 }
 
 /// `pushArgsAux infos i e todo` (`i` counts down as a `Nat`: `0 - 1 = 0`).
-fn push_args_aux(
+pub(crate) fn push_args_aux(
     m: &mut MetaM<'_>,
     infos: &LArray<ParamInfo>,
     mut i: usize,
@@ -98,7 +98,7 @@ fn push_args_aux(
 }
 
 /// `isNumeral e`.
-fn is_numeral(e: &Expr) -> bool {
+pub(crate) fn is_numeral(e: &Expr) -> bool {
     if matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. })) {
         return true;
     }
@@ -130,7 +130,7 @@ fn get_arg(e: &Expr, i: usize) -> Expr {
 }
 
 /// `toNatLit? e`: the natural number literal a numeral denotes.
-fn to_nat_lit(e: &Expr) -> Option<Literal> {
+pub(crate) fn to_nat_lit(e: &Expr) -> Option<Literal> {
     if !is_numeral(e) {
         return None;
     }
@@ -160,13 +160,13 @@ fn to_nat_lit(e: &Expr) -> Option<Literal> {
 }
 
 /// `isNatType e`.
-fn is_nat_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
+pub(crate) fn is_nat_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
     let t = m.whnf(e)?;
     Ok(t.const_name() == Some(N_NAT.get()) && t.is_const())
 }
 
 /// `isOffset fName e` (`e` an application of `fName`).
-fn is_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> MetaResult<bool> {
+pub(crate) fn is_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> MetaResult<bool> {
     let n = e.get_app_num_args();
     if f_name == N_NAT_ADD.get() && n == 2 {
         Ok(is_numeral(app_arg(e)))
@@ -475,7 +475,7 @@ fn get_key_args(
 const REDUCIBILITY_REDUCIBLE: u8 = 0;
 
 /// `e.getAppRevArgs`.
-fn app_rev_args(e: &Expr) -> Vec<Expr> {
+pub(crate) fn app_rev_args(e: &Expr) -> Vec<Expr> {
     let mut args = e.get_app_args();
     args.reverse();
     args

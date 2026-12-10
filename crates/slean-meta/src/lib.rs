@@ -57,6 +57,7 @@ pub mod instances;
 pub mod iterator;
 pub mod k_expr_map;
 pub mod kabstract;
+pub mod lazy_discr_tree;
 pub mod let_to_have;
 pub mod level_def_eq;
 pub mod level_params;
