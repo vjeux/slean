@@ -1473,3 +1473,180 @@ pub fn expand_where_decls_opt(
     }
     expand_where_decls(crate::quot::arg(where_decls_opt, 0), body, ctx, st)
 }
+
+fn mt_term_kind(k: &str) -> Name {
+    crate::quot::name(&["Lean", "Parser", "Term", k])
+}
+
+fn mt_tactic_kind(k: &str) -> Name {
+    crate::quot::name(&["Lean", "Parser", "Tactic", k])
+}
+
+/// `xs` with the atom `sep` (no source information) between consecutive elements
+/// (`mkSepArray xs (mkAtom sep)`).
+fn sep_array(xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _};
+    let mut out = Vec::with_capacity(xs.len() * 2);
+    for (i, x) in xs.into_iter().enumerate() {
+        if i > 0 {
+            out.push(Syntax::atom(SourceInfo::none(), LString::new(sep)));
+        }
+        out.push(x);
+    }
+    out
+}
+
+/// `expandMatchAltsIntoMatchAux matchAlts isTactic useExplicit n discrs xs` on the Rust side:
+/// `n` more `fun x =>` (or `intro x;`) binders, then `match @x₁, … with matchAlts`.
+fn match_alts_into_match_aux(
+    m: &mut crate::macro_m::MacroM,
+    match_alts: &Syntax,
+    is_tactic: bool,
+    use_explicit: bool,
+    n: u64,
+    discrs: Vec<Syntax>,
+    xs: Vec<Syntax>,
+) -> crate::macro_m::MResult<Syntax> {
+    if n == 0 {
+        let q = m.quot();
+        let discrs: Vec<Syntax> = discrs
+            .into_iter()
+            .map(|d| q.node(mt_term_kind("matchDiscr"), vec![q.null(vec![]), d]))
+            .collect();
+        let kind = if is_tactic {
+            mt_tactic_kind("match")
+        } else {
+            mt_term_kind("match")
+        };
+        let stx = q.node(
+            kind,
+            vec![
+                q.atom("match"),
+                q.null(vec![]),
+                q.null(vec![]),
+                q.null(sep_array(discrs, ",")),
+                q.atom("with"),
+                match_alts.clone(),
+            ],
+        );
+        if is_tactic {
+            return Ok(stx);
+        }
+        let xs = LArray::from_vec(
+            xs.into_iter()
+                .map(|x| TSyntax::from_obj(x.into_obj()))
+                .collect(),
+        );
+        return m.call(|c, s| lean_calls::lean::elab::binders_util::clear_in_match(stx, &xs, c, s));
+    }
+    m.with_fresh_macro_scope(|m| {
+        let q = m.quot();
+        // Not an implementation detail: `contradiction` (used by `match`) must find it.
+        let x = q.ident("x");
+        let d = q.node(mt_term_kind("explicit"), vec![q.atom("@"), x.clone()]);
+        let (mut discrs, mut xs) = (discrs, xs);
+        discrs.push(d);
+        xs.push(x.clone());
+        let body =
+            match_alts_into_match_aux(m, match_alts, is_tactic, use_explicit, n - 1, discrs, xs)?;
+        let q = m.quot();
+        if is_tactic {
+            let intro = q.node(
+                mt_tactic_kind("intro"),
+                vec![q.atom("intro"), q.null(vec![x])],
+            );
+            return Ok(q.node(
+                mt_tactic_kind("seq1"),
+                vec![q.null(vec![intro, q.atom(";"), body])],
+            ));
+        }
+        let basic = q.node(
+            mt_term_kind("basicFun"),
+            vec![q.null(vec![x]), q.null(vec![]), q.atom("=>"), body],
+        );
+        let fun = q.node(mt_term_kind("fun"), vec![q.atom("fun"), basic]);
+        if use_explicit {
+            Ok(q.node(mt_term_kind("explicit"), vec![q.atom("@"), fun]))
+        } else {
+            Ok(fun)
+        }
+    })
+}
+
+/// `expandMatchAltsIntoMatchAux matchAlts isTactic useExplicit n discrs xs` (private in Lean).
+pub fn expand_match_alts_into_match_aux(
+    match_alts: Syntax,
+    is_tactic: bool,
+    use_explicit: bool,
+    n: &Nat,
+    discrs: LArray<Syntax>,
+    xs: LArray<TSyntax>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let n = n.to_u64().unwrap_or(u64::MAX);
+    let discrs = discrs.iter().cloned().collect();
+    let xs = xs
+        .iter()
+        .map(|x| Syntax::from_obj(x.clone().into_obj()))
+        .collect();
+    let r = match_alts_into_match_aux(&mut m, &match_alts, is_tactic, use_explicit, n, discrs, xs);
+    m.finish(r)
+}
+
+/// `expandMatchAltsIntoMatch ref matchAlts useExplicit`: `fun x₁ … xₙ => match @x₁, … with
+/// matchAlts` at `ref`.
+pub fn expand_match_alts_into_match(
+    r#ref: &Syntax,
+    match_alts: Syntax,
+    use_explicit: bool,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let n = lean_calls::lean::elab::binders_util::get_match_alts_num_patterns(&match_alts)
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    let r = m.with_ref(r#ref, |m| {
+        match_alts_into_match_aux(
+            m,
+            &match_alts,
+            false,
+            use_explicit,
+            n,
+            Vec::new(),
+            Vec::new(),
+        )
+    });
+    m.finish(r)
+}
+
+/// `expandMatchAltsIntoMatchTactic ref matchAlts`: `intro x₁; … match @x₁, … with matchAlts`.
+pub fn expand_match_alts_into_match_tactic(
+    r#ref: &Syntax,
+    match_alts: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let n = lean_calls::lean::elab::binders_util::get_match_alts_num_patterns(&match_alts)
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    let r = m.with_ref(r#ref, |m| {
+        match_alts_into_match_aux(m, &match_alts, true, false, n, Vec::new(), Vec::new())
+    });
+    m.finish(r)
+}
