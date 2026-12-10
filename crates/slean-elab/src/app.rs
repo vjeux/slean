@@ -4725,3 +4725,28 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
     )?;
     Ok(Expr::from_obj(r))
 }
+
+/// `resolveDottedIdentFn.withForallBody type k` (private in Lean): `k` applied to the body of
+/// `type` under its binders, reducing with `whnfCore` (annotations unfolded) only.
+pub fn resolve_dotted_ident_fn_with_forall_body(
+    m: &mut TermM<'_>,
+    ty: Expr,
+    k: Obj,
+) -> Result<Obj> {
+    let ty = lean_calls::lean::meta::whnf::whnf_core_unfolding_annotations(m.inner_mut(), ty)?;
+    if !matches!(ty.view(), lean_types::lean::expr::ExprView::ForallE { .. }) {
+        return Closure::cast_ref(&k)
+            .call(m, vec![ty.into_obj()])
+            .map_err(Exception::from_obj);
+    }
+    let body_k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+        resolve_dotted_ident_fn_with_forall_body(m, Expr::from_obj(a[1].clone()), k.clone())
+            .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::app::forall_telescope_at_with_forall_body(
+        m,
+        ty,
+        body_k.into_obj(),
+        false,
+    )
+}

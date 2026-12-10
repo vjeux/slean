@@ -1197,3 +1197,4 @@ Lean.Elab.Term.precheckArrow = binders::precheck_arrow
 Lean.Elab.Term.precheckFun = binders::precheck_fun
 Lean.Elab.Term.quoteAutoTactic = binders::quote_auto_tactic
 Lean.Elab.Term.declareTacticSyntax = binders::declare_tactic_syntax
+_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.withForallBody = app::resolve_dotted_ident_fn_with_forall_body
