@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 853ede1772ac301d
+//! ports.txt fingerprint: 09120ec8be24a778
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -3554,7 +3554,6 @@ lean_obj::export! {
         l_Lean_Options_get_x3f___redArg___boxed(O, O, O) -> O; // Lean.Options.get?._redArg (boxed)
         l_Lean_Options_instForInProdNameDataValueOfMonad(O, O) -> O; // Lean.Options.instForInProdNameDataValueOfMonad def (Erased, Object) : TObject
         l_Lean_Options_instForInProdNameDataValueOfMonad___redArg(O) -> O; // Lean.Options.instForInProdNameDataValueOfMonad._redArg def (Object) : TObject
-        l_Lean_Options_mergeBy(O, O, O) -> O; // Lean.Options.mergeBy def (Object, Object, Object) : Object
         l_Lean_getBoolOption(O, O, O, O, u8) -> O; // Lean.getBoolOption def (Erased, Object, Object, TObject, UInt8) : TObject
         l_Lean_getBoolOption___boxed(O, O, O, O, O) -> O; // Lean.getBoolOption (boxed)
         l_Lean_getBoolOption___redArg(O, O, O, u8) -> O; // Lean.getBoolOption._redArg def (Object, Object, TObject, UInt8) : TObject
@@ -3572,7 +3571,6 @@ lean_obj::export! {
         l_Lean_registerOption___boxed(O, O, O) -> O; // Lean.registerOption (boxed)
         l_Lean_withInPattern(O, O, O, O) -> O; // Lean.withInPattern def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_withInPattern___redArg(O, O) -> O; // Lean.withInPattern._redArg def (TObject, TObject) : TObject
-        lean_options_get_empty(O) -> O; // _private.Lean.Data.Options.0.Lean.Options.getEmpty def (Tagged) : Object
     ];
     aliases [l_Lean_Option_registerBuiltinOption, l_Lean_Option_registerOption, l_Lean_Options_empty, l_Lean_Options_instBEq, l_Lean_Options_instEmptyCollection, l_Lean_Options_instInhabited, l_Lean_Options_instToString, l_Lean_instInhabitedOptionDeprecation, l_Lean_instInhabitedOptionDeprecation_default];
     globals [l_Lean_instInhabitedOptionDecl, l_Lean_instInhabitedOptionDecl_default, l_Lean_instInhabitedOptionDecls, l_Lean_OptionDecl_declName___autoParam, l_Lean_Option_register___auto__1, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
@@ -3669,6 +3667,12 @@ lean_obj::export! {
     port "_private.Lean.Data.Options.0.Lean.Option.updateBool" = crate::data::options::option_update_bool {
         fn lean_options_update_bool(x0: lean_types::lean::data::options::Options, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::lean::data::options::Options;
         boxed lean_options_update_bool___boxed;
+    }
+    port "_private.Lean.Data.Options.0.Lean.Options.getEmpty" = crate::data::options::get_empty {
+        fn lean_options_get_empty(x0: lean_obj::Obj) -> lean_types::lean::data::options::Options;
+    }
+    port "Lean.Options.mergeBy" = crate::data::options::merge_by {
+        fn l_Lean_Options_mergeBy(x0: lean_obj::Obj, x1: lean_types::lean::data::options::Options, x2: lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options;
     }
 }
 
@@ -7026,7 +7030,6 @@ lean_obj::export! {
         l_Lean_MessageData_withExprHover___boxed(O, O, O, O, O, O, O) -> O; // Lean.MessageData.withExprHover (boxed)
         l_Lean_MessageData_withNamingContext_elim(O, O, O, O) -> O; // Lean.MessageData.withNamingContext.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_MessageData_withNamingContext_elim___redArg(O, O) -> O; // Lean.MessageData.withNamingContext.elim._redArg def (Object, TObject) : TObject
-        l_Lean_MessageLog_append(O, O) -> O; // Lean.MessageLog.append def (Object, Object) : Object
         l_Lean_MessageLog_forM(O, O, O, O) -> O; // Lean.MessageLog.forM def (Erased, Object, Object, TObject) : TObject
         l_Lean_MessageLog_forM___redArg(O, O, O) -> O; // Lean.MessageLog.forM._redArg def (Object, Object, TObject) : TObject
         l_Lean_MessageLog_msgs(O) -> O; // Lean.MessageLog.msgs def (@& Object) : Object
@@ -7322,6 +7325,9 @@ lean_obj::export! {
     }
     port "_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx" = crate::vocab::message_format::kernel_exception_mk_ctx {
         fn l___private_Lean_Message_0__Lean_Kernel_Exception_mkCtx(x0: lean_types::lean::environment::KernelEnvironment, x1: lean_types::lean::local_context::LocalContext, x2: lean_types::lean::data::options::Options, x3: lean_types::lean::message::MessageData) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.MessageLog.append" = crate::vocab::message::message_log_append {
+        fn l_Lean_MessageLog_append(x0: lean_types::lean::message::MessageLog, x1: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog;
     }
     port "Lean.instFromJsonMessageSeverity.fromJson" = crate::derived::lean_inst_from_json_message_severity_from_json {
         fn l_Lean_instFromJsonMessageSeverity_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>>;

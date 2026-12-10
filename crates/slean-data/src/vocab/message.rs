@@ -490,3 +490,15 @@ fn has_synthetic_sorry_u(
 pub fn message_has_synthetic_sorry(m: MessageData) -> bool {
     has_synthetic_sorry_u(None, &m)
 }
+
+/// `MessageLog.append l₁ l₂`: the reported and unreported messages concatenated, the logged kinds
+/// merged.
+pub fn message_log_append(l1: MessageLog, l2: MessageLog) -> MessageLog {
+    let reported = pa::append(parr(l1.reported()), &parr(l2.reported()));
+    let unreported = pa::append(parr(l1.unreported()), &parr(l2.unreported()));
+    let kinds = crate::data::name_map::basic::name_set_append(
+        l1.logged_kinds().clone(),
+        l2.logged_kinds().clone(),
+    );
+    MessageLog::mk(typed(reported), typed(unreported), kinds)
+}
