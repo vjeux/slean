@@ -16,6 +16,7 @@ use slean_core::rt::views::*;
 
 slean_core::static_name! {
     N_ID = "id";
+    N_MK_PROJECTION_OP = "mkProjection";
     N_NO_CONFUSION_OP = "noConfusion";
     N_NO_CONFUSION_OF_NAT = "noConfusion_of_Nat";
     N_P = "P";
@@ -1176,6 +1177,65 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
     )
 }
 
+/// `mkProjection s fieldName`: the projection function for the field, or a path through the
+/// subobject fields (each attempt backtracked with `<|>`).
+pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: &Name) -> MetaResult<Expr> {
+    let ty = m.infer_type(s.clone())?;
+    let ty = m.whnf(ty)?;
+    let fail = |m: &mut MetaM<'_>, msg: MessageData| {
+        throw_app_builder_exception(m, N_MK_PROJECTION_OP.get(), msg)
+    };
+    let ExprView::Const { decl_name, us } = ty.get_app_fn().view() else {
+        return fail(m, m!("structure expected", has_type_msg(&s, &ty)));
+    };
+    let (struct_name, us) = (decl_name.clone(), us.clone());
+    let env = m.env();
+    if !lc::structure::is_structure(env.clone(), struct_name.clone()) {
+        return fail(m, m!("structure expected", has_type_msg(&s, &ty)));
+    }
+    if let Some(proj_fn) =
+        lc::structure::get_proj_fn_for_field_q(env.clone(), struct_name.clone(), field_name.clone())
+            .get()
+            .cloned()
+    {
+        let params = ty.get_app_args();
+        return Ok(Expr::app(mk_app_n(Expr::r#const(proj_fn, us), &params), s));
+    }
+    let fields = lc::structure::get_structure_fields(env.clone(), struct_name.clone());
+    for field in fields.iter() {
+        if lc::structure::is_subobject_field_q(env.clone(), struct_name.clone(), field.clone())
+            .get()
+            .is_none()
+        {
+            continue;
+        }
+        let parent = mk_projection(m, s.clone(), field)?;
+        // `(do let r ← mkProjection parent fieldName; return some r) <|> pure none`.
+        let saved = crate::basic_state::save_state(m)?;
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| mk_projection(m, parent.clone(), field_name).map(Some),
+            |m, _| {
+                crate::basic_state::saved_state_restore(m, &saved)?;
+                Ok(None)
+            },
+        )?;
+        if let Some(r) = r {
+            return Ok(r);
+        }
+    }
+    let name_str = lean_calls::init::data::to_string::name::to_string(field_name.clone(), true);
+    fail(
+        m,
+        m!(
+            "invalid field name '",
+            name_str.as_str(),
+            "' for",
+            has_type_msg(&s, &ty)
+        ),
+    )
+}
+
 /// `whnfForall e`.
 fn whnf_forall(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     let e2 = m.whnf(e.clone())?;
@@ -1529,6 +1589,10 @@ fn mk_and_intro_n_go(m: &mut MetaM<'_>, hs: &[Expr]) -> MetaResult<(Expr, Expr)>
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: Name) -> MetaResult<Expr> {
+        super::mk_projection(m, s, &field_name)
+    }
 
     pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<Expr> {
         super::mk_no_confusion(m, target, h)
