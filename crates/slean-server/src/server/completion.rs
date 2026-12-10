@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod synthetic_completion;
+
 use lean_calls::lean::server::completion::completion_collectors as collectors;
 use lean_calls::lean::server::completion::completion_info_selection as selection;
 use lean_obj::{LArray, LString, Nat};
