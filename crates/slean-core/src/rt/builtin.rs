@@ -71,7 +71,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            let value = slean_leanobj::port::decl_closure(boxed, *arity);
+            let value = lean_obj::builtin::decl_closure(boxed, *arity);
             add_builtin(table(*t), name(key), decl, value.into_obj())
         }
         BuiltinData::DocString { doc } => {
