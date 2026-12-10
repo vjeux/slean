@@ -58,10 +58,16 @@ pub fn run_lake_setup_file(
     );
     let lake_proc = io_calls::spawn(spawn_args.clone())?;
     let pr = io_calls::take_stdin(&cfg, lake_proc)?;
-    let (stdin, lake_proc) = pr.view();
-    let (stdin, lake_proc) = (stdin.clone(), lake_proc.clone());
+    let (stdin, lake_proc) = {
+        let (stdin, lake_proc) = pr.view();
+        (stdin.clone(), lake_proc.clone())
+    };
+    drop(pr);
     let j = setup_calls::inst_to_json_module_header_to_json(header);
     io_calls::handle_put_str_ln(&stdin, printer_calls::compress(j))?;
+    // The last reference to the pipe: dropping it closes it, so that `lake` sees the end of its
+    // input (Lean frees it here too).
+    drop(stdin);
     let (lp, hs, a, child) = (
         Shared::new(lake_path.clone()),
         Shared::new(handle_stderr.clone()),
