@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 981f5f4829b6fe44
+//! ports.txt fingerprint: f5f10fdcbd18acae
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -1446,7 +1446,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Int, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
     forward [
     ];
-    aliases [l_Lean_commandDeclare__sint__simprocs__];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Int8.reduceAdd" = crate::builtin_simprocs::sint::exports::int8_reduce_add {
@@ -1859,6 +1859,7 @@ lean_obj::export! {
         boxed l_ISize_reduceToInt___boxed;
         red_arg l_ISize_reduceToInt___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_ISize_reduceToInt___redArg___boxed;
     }
+    global l_Lean_commandDeclare__sint__simprocs__ = crate::builtin_simprocs::sint::command_declare_sint_simprocs;
 }
 
 lean_obj::export! {
@@ -1955,7 +1956,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
     forward [
     ];
-    aliases [l_Lean_commandDeclare__uint__simprocs__];
+    aliases [];
     globals [];
     scalar_globals [];
     port "UInt8.reduceAdd" = crate::builtin_simprocs::uint::exports::uint8_reduce_add {
@@ -2323,6 +2324,7 @@ lean_obj::export! {
         boxed l_USize_reduceToNat___boxed;
         red_arg l_USize_reduceToNat___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_USize_reduceToNat___redArg___boxed;
     }
+    global l_Lean_commandDeclare__uint__simprocs__ = crate::builtin_simprocs::uint::command_declare_uint_simprocs;
 }
 
 lean_obj::export! {
@@ -3129,7 +3131,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Meta_Tactic_Simp_Types] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_Simp_instBEqSimprocEntry, l_Lean_Meta_Simp_instInhabitedSimprocDecl, l_Lean_Meta_Simp_instInhabitedSimprocDecl_default];
+    aliases [l_Lean_Meta_Simp_instInhabitedSimprocDecl, l_Lean_Meta_Simp_instInhabitedSimprocDecl_default];
     globals [l_Lean_Meta_Simp_builtinSEvalprocsRef, l_Lean_Meta_Simp_builtinSimprocDeclsRef, l_Lean_Meta_Simp_builtinSimprocsRef, l_Lean_Meta_Simp_instInhabitedBuiltinSimprocs, l_Lean_Meta_Simp_instInhabitedBuiltinSimprocs_default, l_Lean_Meta_Simp_instInhabitedSimprocDeclExtState, l_Lean_Meta_Simp_instInhabitedSimprocDeclExtState_default, l_Lean_Meta_Simp_simprocDeclExt, l_Lean_Meta_Simp_simprocExtension, l_Lean_Meta_Simp_simprocExtensionMapRef, l_Lean_Meta_Simp_simprocSEvalExtension, l_Lean_Meta_Simp_simprocs, l_Lean_Meta_Simp_mkSimprocExt___auto__1, l_Lean_Meta_Simp_registerSimprocAttr___auto__1];
     scalar_globals [];
     port "Lean.Meta.Simp.Simprocs.addCore" = crate::simproc::simprocs_add_core {
@@ -3326,6 +3328,11 @@ lean_obj::export! {
     port "Lean.Meta.Simp.instToFormatSimprocEntry._lam_0" = crate::inst_globals::lams::to_format_simproc_entry {
         fn l_Lean_Meta_Simp_instToFormatSimprocEntry___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.Meta.Simp.instBEqSimprocEntry._lam_0" = crate::inst_globals::lams::beq_simproc_entry {
+        fn l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0___boxed;
+    }
+    global l_Lean_Meta_Simp_instBEqSimprocEntry = crate::inst_globals::inst_beq_simproc_entry;
 }
 
 lean_obj::export! {
@@ -3690,16 +3697,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_sint_pending;
-    global l_Lean_commandDeclare__sint__simprocs__ = crate::builtin_simprocs::sint::command_declare_sint_simprocs;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_uint_pending;
-    global l_Lean_commandDeclare__uint__simprocs__ = crate::builtin_simprocs::uint::command_declare_uint_simprocs;
-}
-
-lean_obj::export! {
     pending lean_meta_tactic_simp_main_pending;
     port "Lean.Meta.Simp.withCatchingRuntimeEx" = crate::main::exports::with_catching_runtime_ex {
         fn l_Lean_Meta_Simp_withCatchingRuntimeEx(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
@@ -3858,15 +3855,6 @@ lean_obj::export! {
         fn l_Lean_Meta_getSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSimpExtension_x3f___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_simproc_pending;
-    port "Lean.Meta.Simp.instBEqSimprocEntry._lam_0" = crate::inst_globals::lams::beq_simproc_entry {
-        fn l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Lean_Meta_Simp_instBEqSimprocEntry___lam__0___boxed;
-    }
-    global l_Lean_Meta_Simp_instBEqSimprocEntry = crate::inst_globals::inst_beq_simproc_entry;
 }
 
 lean_obj::export! {

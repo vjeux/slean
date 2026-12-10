@@ -93,12 +93,14 @@ pub mod lams {
     }
 
     /// `Simp.instBEqSimprocEntry._lam_0`: `e₁.declName == e₂.declName`.
-    pub fn beq_simproc_entry(e1: &Obj, e2: &Obj) -> bool {
+    pub fn beq_simproc_entry(e1: &Obj, e2: &Obj) -> u8 {
         use lean_types::lean::meta::tactic::simp::types::{
             SimprocEntry, SimprocEntryApi as _, SimprocOLeanEntryApi as _,
         };
         let (e1, e2) = (SimprocEntry::cast_ref(e1), SimprocEntry::cast_ref(e2));
-        e1.to_simproc_o_lean_entry().decl_name() == e2.to_simproc_o_lean_entry().decl_name()
+        u8::from(
+            e1.to_simproc_o_lean_entry().decl_name() == e2.to_simproc_o_lean_entry().decl_name(),
+        )
     }
 
     /// `Simp.instAndThenSimproc._lam_0`: `andThen s₁ (s₂ ()) e`.
