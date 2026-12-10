@@ -1381,3 +1381,195 @@ pub mod alias_entries {
         super::register_parser_attribute_hook(hook.into_obj())
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The builtin parser tables (Extension.lean: addBuiltinParserCategory, ParserExtension.mkInitial,
+// updateBuiltinTokens, addBuiltinParser, addBuiltinLeadingParser, addBuiltinTrailingParser,
+// runParserAttributeHooks)
+
+/// `IO.ofExcept` at `Except String`: the error as `IO.userError`.
+fn io_of_except<T: Value>(e: Except<LString, T>) -> IoResult<T> {
+    use lean_types::init::prelude::ExceptView;
+    match e.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(user_error(a0.as_str().to_string())),
+    }
+}
+
+/// `addBuiltinParserCategory catName declName behavior` (private).
+pub fn add_builtin_parser_category(
+    cat_name: Name,
+    decl_name: Name,
+    behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
+) -> IoResult<()> {
+    let r: lean_obj::monad::LeanRef<ParserCategories> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    let categories = r.get();
+    let cat = ParserCategory::mk(
+        decl_name,
+        PersistentHashMapExt::empty(),
+        empty_tables(),
+        behavior,
+    );
+    let categories = io_of_except(add_parser_category_core(categories, cat_name, cat))?;
+    r.set(categories);
+    Ok(())
+}
+
+/// `ParserExtension.mkInitial` (private): the builtin tokens, kinds and categories.
+pub fn parser_extension_mk_initial() -> IoResult<State> {
+    use lean_types::lean::parser::extension::StateApi;
+    let tokens: lean_obj::monad::LeanRef<Trie<LString>> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
+    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    let categories: lean_obj::monad::LeanRef<ParserCategories> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    Ok(State::mk(tokens.get(), kinds.get(), categories.get()))
+}
+
+/// `updateBuiltinTokens info declName` (private): the parser's tokens added to the builtin token
+/// table (left empty when one is invalid, as `swap {}` leaves it).
+pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()> {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::trie::TrieApi;
+    let r: lean_obj::monad::LeanRef<Trie<LString>> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_TOKEN_TABLE.get())?;
+    // `builtinTokenTable.swap {}`
+    let mut taken = None;
+    r.modify(|t| {
+        taken = Some(t);
+        Trie::leaf(LOption::none())
+    });
+    let table = taken.unwrap_or_else(|| Trie::leaf(LOption::none()));
+    match add_parser_tokens(table, info).view() {
+        ExceptView::Ok { a0 } => {
+            r.set(a0.clone());
+            Ok(())
+        }
+        ExceptView::Error { a0 } => Err(user_error(format!(
+            "invalid builtin parser `{}`, {}",
+            name_to_string(&lean_calls::lean::private_name::private_to_user_name(
+                decl_name.clone()
+            )),
+            a0.as_str()
+        ))),
+    }
+}
+
+/// `addBuiltinParser catName declName leading p prio`.
+pub fn add_builtin_parser(
+    cat_name: Name,
+    decl_name: Name,
+    leading: bool,
+    p: Parser,
+    prio: Nat,
+) -> IoResult<()> {
+    use lean_types::lean::parser::types::{ParserApi, ParserInfoApi};
+    let p = lean_calls::lean::parser::extension::eval_inside_quot(decl_name.clone(), p);
+    let r: lean_obj::monad::LeanRef<ParserCategories> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_PARSER_CATEGORIES_REF.get())?;
+    let categories = r.get();
+    let categories = io_of_except(add_parser(
+        categories, &cat_name, &decl_name, leading, &p, &prio,
+    ))?;
+    r.set(categories);
+    let kinds: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    let collect = lean_obj::closure::Closure::from_obj(p.info().collect_kinds().clone());
+    kinds.modify(|s| SyntaxNodeKindSet::from_obj(collect.apply1(s.into_obj())));
+    update_builtin_tokens(p.info(), &decl_name)
+}
+
+/// `runParserAttributeHooks catName declName builtin`: each registered hook's `postAdd`.
+pub fn run_parser_attribute_hooks(
+    m: &mut lean_types::monad::CoreM<'_>,
+    cat_name: Name,
+    decl_name: Name,
+    builtin: bool,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::parser::extension::{ParserAttributeHook, ParserAttributeHookApi};
+    let hooks: List<Obj> = match lean_obj::monad::LeanRef::<List<Obj>>::new(
+        lean_calls::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS
+            .get()
+            .clone(),
+    ) {
+        Some(r) => r.get(),
+        None => List::nil(),
+    };
+    for hook in hooks.iter() {
+        let post_add = ParserAttributeHook::from_obj(hook.clone())
+            .post_add()
+            .clone();
+        lean_obj::closure::Closure::from_obj(post_add)
+            .call(
+                m,
+                vec![
+                    cat_name.clone().into_obj(),
+                    decl_name.clone().into_obj(),
+                    Obj::boxed(builtin as usize),
+                ],
+            )
+            .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    }
+    Ok(())
+}
+
+/// Port entries of the builtin parser tables.
+pub mod builtin_entries {
+    use super::*;
+
+    /// `addBuiltinParserCategory` (private).
+    pub fn add_builtin_parser_category(
+        cat_name: Name,
+        decl_name: Name,
+        behavior: lean_types::lean::parser::basic::LeadingIdentBehavior,
+    ) -> IoResult<()> {
+        super::add_builtin_parser_category(cat_name, decl_name, behavior)
+    }
+    /// `ParserExtension.mkInitial` (private).
+    pub fn parser_extension_mk_initial() -> IoResult<State> {
+        super::parser_extension_mk_initial()
+    }
+    /// `updateBuiltinTokens` (private).
+    pub fn update_builtin_tokens(info: ParserInfo, decl_name: Name) -> IoResult<()> {
+        super::update_builtin_tokens(&info, &decl_name)
+    }
+    /// `addBuiltinParser`.
+    pub fn add_builtin_parser(
+        cat_name: Name,
+        decl_name: Name,
+        leading: bool,
+        p: Parser,
+        prio: Nat,
+    ) -> IoResult<()> {
+        super::add_builtin_parser(cat_name, decl_name, leading, p, prio)
+    }
+    /// `addBuiltinLeadingParser`.
+    pub fn add_builtin_leading_parser(
+        cat_name: Name,
+        decl_name: Name,
+        p: Parser,
+        prio: Nat,
+    ) -> IoResult<()> {
+        super::add_builtin_parser(cat_name, decl_name, true, p, prio)
+    }
+    /// `addBuiltinTrailingParser`.
+    pub fn add_builtin_trailing_parser(
+        cat_name: Name,
+        decl_name: Name,
+        p: Parser,
+        prio: Nat,
+    ) -> IoResult<()> {
+        super::add_builtin_parser(cat_name, decl_name, false, p, prio)
+    }
+    /// `runParserAttributeHooks`.
+    pub fn run_parser_attribute_hooks(
+        m: &mut lean_types::monad::CoreM<'_>,
+        cat_name: Name,
+        decl_name: Name,
+        builtin: bool,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::run_parser_attribute_hooks(m, cat_name, decl_name, builtin)
+    }
+}
