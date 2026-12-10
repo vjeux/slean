@@ -394,7 +394,7 @@ pub fn mk_model(
 /// `mkModel`'s C entry signature.
 pub fn entry_mk_model(
     m: &mut MetaM<'_>,
-    goal: Goal,
+    goal: &Goal,
 ) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
-    mk_model(m, &goal)
+    mk_model(m, goal)
 }

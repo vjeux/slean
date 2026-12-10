@@ -402,8 +402,8 @@ pub fn mk_model(
 /// `mkModel`'s C entry signature.
 pub fn entry_mk_model(
     m: &mut MetaM<'_>,
-    goal: Goal,
-    struct_id: Nat,
+    goal: &Goal,
+    struct_id: &Nat,
 ) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
-    mk_model(m, &goal, &struct_id)
+    mk_model(m, goal, struct_id)
 }

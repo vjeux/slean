@@ -140,10 +140,10 @@ pub fn entry_get_split_candidate_anchors(
 /// `mkSplitAnchorRefInfo`'s C entry signature.
 pub fn entry_mk_split_anchor_ref_info(
     g: &mut GoalM<'_>,
-    c: SplitInfo,
+    c: &SplitInfo,
     candidates: LOption<List<SplitInfo>>,
 ) -> Res<SplitAnchorRefInfo> {
-    mk_split_anchor_ref_info(g, &c, candidates.get().cloned())
+    mk_split_anchor_ref_info(g, c, candidates.get().cloned())
 }
 
 // The syntax quotations, built as Lean elaborates them (kinds and atoms from the compiled
@@ -238,9 +238,11 @@ pub fn entry_mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) 
 /// `SplitAnchorRefInfo.toSyntax`'s C entry signature.
 pub fn entry_split_anchor_ref_info_to_syntax(
     m: &mut CoreM<'_>,
-    r: SplitAnchorRefInfo,
-) -> Res<Syntax> {
-    Ok(split_anchor_ref_info_to_syntax(m, &r))
+    r: &SplitAnchorRefInfo,
+) -> Res<lean_types::init::prelude::TSyntax> {
+    Ok(lean_types::init::prelude::TSyntax::from_obj(
+        split_anchor_ref_info_to_syntax(m, r).into_obj(),
+    ))
 }
 
 slean_sym::name! {
@@ -361,15 +363,15 @@ pub fn get_num_digits_for_local_theorem_anchors(
 /// `getLocalTheoremAnchors`'s C entry signature.
 pub fn entry_get_local_theorem_anchors(
     m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> Res<LArray<lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchor>> {
-    Ok(LArray::from_vec(get_local_theorem_anchors(m, &goal)?))
+    Ok(LArray::from_vec(get_local_theorem_anchors(m, goal)?))
 }
 
 /// `getNumDigitsForLocalTheoremAnchors`'s C entry signature.
 pub fn entry_get_num_digits_for_local_theorem_anchors(
     m: &mut lean_types::monad::GrindM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> Res<Nat> {
-    get_num_digits_for_local_theorem_anchors(m, &goal)
+    get_num_digits_for_local_theorem_anchors(m, goal)
 }
