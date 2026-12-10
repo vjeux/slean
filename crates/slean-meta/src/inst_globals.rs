@@ -64,6 +64,78 @@ pub fn transparency_mode_inst_to_string() -> Closure {
     })
 }
 
+/// `toString` of a `RecursorUnivLevelPos`.
+fn univ_level_pos_string(
+    p: &lean_types::lean::meta::recursor_info::RecursorUnivLevelPos,
+) -> String {
+    use lean_types::lean::meta::recursor_info::RecursorUnivLevelPosView;
+    match p.view() {
+        RecursorUnivLevelPosView::Motive => "<motive-univ>".to_string(),
+        RecursorUnivLevelPosView::MajorType { idx } => nat_string(idx),
+        _ => unreachable!(),
+    }
+}
+
+/// `toString n` for a natural number.
+fn nat_string(n: &Nat) -> String {
+    lean_calls::init::data::repr::repr_fast(n.clone())
+        .as_str()
+        .to_string()
+}
+
+/// `List.toString`: `[a, b, c]`.
+fn list_string<T>(xs: impl Iterator<Item = T>, f: impl Fn(T) -> String) -> String {
+    let items: Vec<String> = xs.map(f).collect();
+    format!("[{}]", items.join(", "))
+}
+
+/// `instance : ToString RecursorInfo`: the record's fields one per line, with the derived counts
+/// (`numParams`, `numIndices`, `numMinors`, `motivePos`) computed as RecursorInfo.lean does.
+pub fn recursor_info_inst_to_string() -> Closure {
+    use lean_types::lean::meta::recursor_info::RecursorInfo;
+    method1(|x| {
+        let info = RecursorInfo::from_obj(x);
+        let v = info.view();
+        let name = |n: &Name| {
+            lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                .as_str()
+                .to_string()
+        };
+        let num_params = v.params_pos.iter().count();
+        let num_indices = v.indices_pos.iter().count();
+        let num_args = v.num_args.to_u64().unwrap_or(u64::MAX) as usize;
+        let major_pos = v.major_pos.to_u64().unwrap_or(u64::MAX) as usize;
+        let motive_pos = num_params;
+        let first_index_pos = major_pos.saturating_sub(num_indices);
+        let num_minors = num_args
+            .saturating_sub(motive_pos)
+            .saturating_sub(1)
+            .saturating_sub((major_pos + 1).saturating_sub(first_index_pos));
+        let bool_s = |b: bool| if b { "true" } else { "false" }.to_string();
+        let s = format!(
+            "{{\n  name           := {}\n  type           := {}\n  univs          := {}\n  depElim        := {}\n  recursive      := {}\n  numArgs        := {}\n  numParams      := {}\n  numIndices     := {}\n  numMinors      := {}\n  major          := {}\n  motive         := {}\n  paramsAtMajor  := {}\n  indicesAtMajor := {}\n  produceMotive  := {}\n}}",
+            name(v.recursor_name),
+            name(v.type_name),
+            list_string(v.univ_level_pos.iter(), univ_level_pos_string),
+            bool_s(v.dep_elim),
+            bool_s(v.recursive),
+            nat_string(v.num_args),
+            num_params,
+            num_indices,
+            num_minors,
+            nat_string(v.major_pos),
+            motive_pos,
+            list_string(v.params_pos.iter(), |o| match o.get() {
+                Some(n) => format!("(some {})", nat_string(n)),
+                None => "none".to_string(),
+            }),
+            list_string(v.indices_pos.iter(), nat_string),
+            list_string(v.produce_motive.iter(), |b| bool_s(b.get())),
+        );
+        LString::new(&s).into_obj()
+    })
+}
+
 // -------------------------------------------------------------------------------------------------
 // DiscrTree.Key
 

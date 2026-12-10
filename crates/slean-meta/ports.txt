@@ -868,3 +868,4 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): Lean.Meta.Hint.instToMessageDataSuggestion = inst_globals::hint_inst_to_message_data_suggestion
 # pending (batch off until the landing gate): Lean.Meta.instToExprCoeFnType = inst_globals::inst_to_expr_coe_fn_type
 # pending (batch off until the landing gate): Lean.Meta.instToExprCoeFnInfo = inst_globals::inst_to_expr_coe_fn_info
+# pending (batch off until the landing gate): Lean.Meta.RecursorInfo.instToString = inst_globals::recursor_info_inst_to_string
