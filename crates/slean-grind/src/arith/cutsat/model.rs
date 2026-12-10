@@ -337,7 +337,7 @@ pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
 ) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
-    use lean_calls::lean::meta::tactic::grind::arith::model_util::trace_model;
+    use crate::arith::model_util::trace_model;
     use lean_containers::{HashMapExt, PersistentArrayExt};
     use lean_obj::Value;
     use lean_types::lean::meta::tactic::grind::types::{ENodeApi, GoalApi, GoalStateApi};
@@ -376,7 +376,7 @@ pub fn mk_model(
     }
     let mut is_target = |m: &mut MetaM<'_>, n: &ENode| is_int_nat_enode(m, n.clone());
     let r = crate::arith::model_util::finalize_model(m, goal, &mut is_target, model)?;
-    trace_model(m, CLS_LIA_MODEL.get().clone(), &r)?;
+    trace_model(m, CLS_LIA_MODEL.get(), &r)?;
     Ok(r)
 }
 

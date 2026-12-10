@@ -293,3 +293,40 @@ pub fn is_interpreted_term(e: &Expr) -> bool {
 pub fn entry_is_interpreted_term(e: &Expr) -> bool {
     is_interpreted_term(e)
 }
+
+/// `traceModel traceClass model`: one `x := v` trace per assignment (`quoteIfArithTerm x`; the
+/// rational as `num` or `num/den`, as the compiled `toString` prints it).
+pub fn trace_model(
+    m: &mut lean_types::monad::MetaM<'_>,
+    trace_class: &lean_types::init::prelude::Name,
+    model: &LArray<Prod<Expr, Rat>>,
+) -> Res<()> {
+    use lean_types::ProdApi;
+    if !slean_core::rt::trace::is_tracing_enabled_for(m.inner_mut(), trace_class) {
+        return Ok(());
+    }
+    for p in model.iter() {
+        let (x, v) = (p.fst().clone(), p.snd().clone());
+        let s = if *v.den() == lean_obj::Nat::small(1) {
+            v.num().to_string()
+        } else {
+            format!("{}/{}", v.num(), v.den())
+        };
+        let msg = slean_core::m!(
+            lean_calls::lean::meta::tactic::grind::arith::util::quote_if_arith_term(x),
+            " := ",
+            s
+        );
+        slean_core::rt::trace::add_trace(m, trace_class, msg)?;
+    }
+    Ok(())
+}
+
+/// `traceModel`'s C entry signature.
+pub fn entry_trace_model(
+    m: &mut lean_types::monad::MetaM<'_>,
+    trace_class: &lean_types::init::prelude::Name,
+    model: &LArray<Prod<Expr, Rat>>,
+) -> Res<()> {
+    trace_model(m, trace_class, model)
+}

@@ -391,11 +391,7 @@ pub fn mk_model(
             has_type(m, ty.clone(), n.clone())
         };
     let r = crate::arith::model_util::finalize_model(m, goal, &mut is_target, model)?;
-    lean_calls::lean::meta::tactic::grind::arith::model_util::trace_model(
-        m,
-        CLS_LINARITH_MODEL.get().clone(),
-        &r,
-    )?;
+    crate::arith::model_util::trace_model(m, CLS_LINARITH_MODEL.get(), &r)?;
     Ok(r)
 }
 
