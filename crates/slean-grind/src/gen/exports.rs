@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 69baa6db7aaf152b
+//! ports.txt fingerprint: 838707e7fffef9ec
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9336,6 +9336,13 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.propagateEqs" = crate::ac::eq::propagate_eqs {
         fn l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::ACM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_pp_pending;
+    port "_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push" = crate::ac::pp::push {
+        fn l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_push(x0: lean_obj::LArray<lean_types::lean::message::MessageData>, x1: lean_types::Option<lean_types::lean::message::MessageData>) -> lean_obj::LArray<lean_types::lean::message::MessageData>;
     }
 }
 

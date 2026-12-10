@@ -156,3 +156,14 @@ pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
 pub fn entry_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageData>> {
     Ok(lean_types::Option::from_option(pp_q(m, goal)?))
 }
+
+/// `push msgs msg?` (private, `AC/PP.lean`): `msgs` with `msg?`'s message, if any.
+pub fn push(
+    msgs: lean_obj::LArray<lean_types::lean::message::MessageData>,
+    msg_q: lean_types::Option<lean_types::lean::message::MessageData>,
+) -> lean_obj::LArray<lean_types::lean::message::MessageData> {
+    match msg_q.get() {
+        Some(msg) => msgs.push(msg.clone()),
+        None => msgs,
+    }
+}
