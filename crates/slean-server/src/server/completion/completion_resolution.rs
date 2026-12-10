@@ -158,7 +158,7 @@ pub fn resolve_completion_item_q(
     info_tree: InfoTree,
     item: CompletionItem,
     id: CompletionIdentifier,
-    completion_info_pos: Nat,
+    completion_info_pos: &Nat,
 ) -> Result<CompletionItem, IoError> {
     let r = selection_calls::find_completion_infos_at(file_map, hover_pos, cmd_stx, info_tree);
     let (completion_infos, _) = r.view();

@@ -77,7 +77,7 @@ fn is_projection_fn(env: LeanEnvironment, decl_name: &Name) -> bool {
 /// `Lean.Server.Completion.getCompletionKindForDecl constInfo` (MetaM).
 pub fn get_completion_kind_for_decl(
     m: &mut MetaM<'_>,
-    const_info: ConstantInfo,
+    const_info: &ConstantInfo,
 ) -> Result<CompletionItemKind, Exception> {
     let env = m.env();
     let name = decl_calls::name(&const_info);
@@ -158,7 +158,7 @@ pub fn get_eligible_header_decls(
             });
         for (decl_name, c) in entries {
             if completion_name_calls::allow_completion(env.clone(), decl_name.clone()) {
-                let kind = get_completion_kind_for_decl(m, c.clone())?;
+                let kind = get_completion_kind_for_decl(m, &c)?;
                 let tags = get_completion_tags_for_decl(m, decl_name.clone())?;
                 eligible = eligible.insert(
                     decl_name,
