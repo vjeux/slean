@@ -909,7 +909,7 @@ fn constructor_bang_stx(info: SourceInfo) -> Syntax {
 }
 
 /// `Term.Context {}` (the default `TermElabM.run` uses).
-fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
+pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_containers::TreeMapExt as _;
     use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
     use lean_types::lean_std::data::tree_map::basic::TreeMap;

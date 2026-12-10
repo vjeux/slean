@@ -1,6 +1,7 @@
 //! `Lean.Elab.Tactic.*` modules of the tactic-meta track: `try?` and auto-`try?`.
 pub mod auto_try;
 pub mod calc;
+pub mod cbv_simproc;
 pub mod conv;
 pub mod simp_trace;
 pub mod simpa;
