@@ -1,6 +1,2 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
-Lean.Meta.Grind.Arith.CommRing.pp? = arith::comm_ring::pp::pp_q
-Lean.Meta.Grind.Arith.CommRing.addThresholdMessage = arith::comm_ring::pp::add_threshold_message
-_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push = arith::comm_ring::pp::entry_push
-Lean.Meta.Grind.Action.ring = arith::comm_ring::action::ring

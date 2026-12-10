@@ -888,6 +888,10 @@ _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommR
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkDiseqs = arith::comm_ring::inv::check_diseqs
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkRingInvs = arith::comm_ring::inv::check_ring_invs
 Lean.Meta.Grind.Arith.CommRing.checkInvariants = arith::comm_ring::inv::check_invariants
+Lean.Meta.Grind.Arith.CommRing.pp? = arith::comm_ring::pp::pp_q
+Lean.Meta.Grind.Arith.CommRing.addThresholdMessage = arith::comm_ring::pp::add_threshold_message
+_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push = arith::comm_ring::pp::entry_push
+Lean.Meta.Grind.Action.ring = arith::comm_ring::action::ring
 Lean.Meta.Grind.updateIndicesFound = internalize::update_indices_found
 _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.updateAppMap = internalize::update_app_map
 _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.addDefaultSplitCandidate = internalize::add_default_split_candidate
