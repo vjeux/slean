@@ -13,7 +13,6 @@ lean-calls = { path = "../lean-calls" }
 # Lean's containers (Std.HashMap, TreeMap & co.) with Lean's algorithms, for results that escape.
 lean-containers = { path = "../lean-containers" }
 # Pass-internal maps (spec 019 FR3).
-rustc-hash = "2"
 # The ported environment extensions and attribute lookups (TagAttribute.hasTag, getParam?).
 slean-env = { path = "../slean-env" }
 # TraceM (`trace[cls] msg`) and the message helpers over CoreM.

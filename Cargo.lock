@@ -1004,7 +1004,6 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
- "rustc-hash",
  "slean-core",
  "slean-env",
  "slean-leanobj",
