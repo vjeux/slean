@@ -1987,3 +1987,44 @@ pub fn decode_import_port(
 ) -> lean_types::lean::setup::Import {
     lean_types::lean::setup::Import::from_obj(decode_import(stx.as_obj()).to_obj())
 }
+
+// ----- The module's closed terms, built in Rust (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn compare_on_pap(beta: Obj, alpha: Obj, ord: Obj, f: Obj) -> lean_obj::closure::Closure = "l_compareOn___boxed" / 6;
+    pap fn ord_bool_pap() -> lean_obj::closure::Closure = "l_instOrdBool___lam__0___boxed" / 2;
+    pap fn string_compare_pap() -> lean_obj::closure::Closure = "l_String_compare___boxed" / 2;
+    pap fn import_key_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instOrdImport__lake___lam__0" / 1;
+    /// `lexOrd` (the order of pairs, its components' orders)
+    fn lex_ord(a: Obj, b: Obj) -> Obj = "l_lexOrd___redArg";
+}
+
+/// `Lake.Shake.instInhabitedNeedsKind.default`: the derived `⟨false, false⟩`.
+pub fn inst_inhabited_needs_kind() -> Obj {
+    Obj::new_ctor(0, [], 2).u8(0, 0).u8(1, 0).finish()
+}
+
+/// `Lake.Shake.instInhabitedNeeds.default`: the derived `⟨0, 0, 0, 0⟩` (empty bitsets).
+pub fn inst_inhabited_needs() -> Obj {
+    let z = || Nat::from_u64(0).into_obj();
+    Obj::new_ctor(0, [z(), z(), z(), z()], 0).finish()
+}
+
+/// `Lake.Shake.instInhabitedBitset.default`, `Lake.Shake.instInhabitedBitset` and
+/// `Lake.Shake.Bitset.instEmptyCollectionBitset` (private): the empty bitset (`0`).
+pub fn bitset_empty() -> Obj {
+    Nat::from_u64(0).into_obj()
+}
+
+/// `Lake.Shake.instOrdImport_lake` (private, local): `compareOn fun imp => (!imp.isExported,
+/// imp.module.toString)`.
+pub fn inst_ord_import() -> Obj {
+    let ord = lex_ord(ord_bool_pap().into_obj(), string_compare_pap().into_obj());
+    compare_on_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        ord,
+        import_key_pap().into_obj(),
+    )
+    .into_obj()
+}
