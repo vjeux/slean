@@ -74,6 +74,7 @@ Every export needs one unsafe frame, where C hands Rust raw pointers. That frame
 - **Statics:** `LeanStatic<T>` is itself the `#[no_mangle]` global that compiled C reads (`repr(transparent)` over the pointer). It is set once in initialization order and read as `&T`.
 - **Typed values:** `LArray<T>` (iterators yielding `&T`), `LString` (reads as `&str`), `Nat`, `IORef<T>`, `IO<T> = Result<T, IOError>`.
 - **Closures:** `Closure::from_fn` takes a `Fn` that is `'static` and captures no handle, because Lean may call it re-entrantly. Typed `call(&mut handle, args)`.
+  - A closure's captured Lean values are the Lean closure's own fixed arguments (`Closure::from_fn_with(captures, …)`), so `lean_mark_mt` and `lean_mark_persistent` reach them when the closure goes to another thread (a task, a promise, an asynchronous extension's update) or into an .olean. A Lean value captured inside the boxed Rust function is out of their reach: its count stays non-atomic while two threads retain and release it (the computedFields use-after-free). The Rust function is therefore `Send + Sync`, which an `Obj` is not.
 - **Identity:** safe `ptr_eq` and `addr`, plus maps that keep their keys alive, for pointer-identity caches. A shape-checked `downcast` replaces `unsafeCast`.
 - **Hashing:** `Hash` and `Eq` for handles are generated from Lean's own `Hashable` and `BEq` instances, never picked by hand. The type class port's one real bug was a hand-picked hash.
 - **Heartbeats:** a safe `charge(n)`.

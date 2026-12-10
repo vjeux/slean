@@ -136,7 +136,16 @@ pub fn is_rust_closure(o: &Obj) -> bool {
 
 impl Closure {
     fn from_boxed(arity: usize, f: BoxedFn) -> Closure {
-        let fun: *const c_void = match arity {
+        Closure::from_boxed_with(Vec::new(), arity, f)
+    }
+
+    /// The Lean closure over the boxed function and `captures`: its fixed arguments are the
+    /// external object owning `f`, then the captures (each taking over one owned reference), so
+    /// `lean_mark_mt` and `lean_mark_persistent` reach the captures as they do a pap's (spec 003
+    /// FR13). The trampoline gets the captures and then the `arity` arguments; `f` gets them all.
+    fn from_boxed_with(captures: Vec<Obj>, arity: usize, f: BoxedFn) -> Closure {
+        let fixed = captures.len();
+        let fun: *const c_void = match fixed + arity {
             1 => tramp1 as *const _,
             2 => tramp2 as *const _,
             3 => tramp3 as *const _,
@@ -152,16 +161,102 @@ impl Closure {
             13 => tramp13 as *const _,
             14 => tramp14 as *const _,
             15 => tramp15 as *const _,
-            _ => panic!("Closure: arity {arity} (1 to 15 supported)"),
+            n => panic!("Closure: {n} captures and arguments (1 to 15 supported)"),
         };
-        // SAFETY: a closure of `arity + 1` parameters whose first, fixed, is the external object
-        // owning `f`; the trampoline takes exactly `arity + 1` arguments.
+        // SAFETY: a closure of `fixed + arity + 1` parameters whose first `fixed + 1`, fixed, are
+        // the external object owning `f` and the captures (each moving its owned reference into
+        // the closure); the trampoline takes exactly `fixed + arity + 1` arguments.
         unsafe {
             let ext = lean_alloc_external(class(), Box::into_raw(Box::new(f)) as *mut c_void);
-            let c = lean_alloc_closure(fun as *mut c_void, (arity + 1) as u32, 1);
+            let c = lean_alloc_closure(
+                fun as *mut c_void,
+                (fixed + arity + 1) as u32,
+                (fixed + 1) as u32,
+            );
             lean_closure_set(c, 0, ext);
+            for (i, o) in captures.into_iter().enumerate() {
+                lean_closure_set(c, (i + 1) as u32, o.into_raw());
+            }
             Closure(Obj::from_raw(c))
         }
+    }
+
+    /// A function of `arity` arguments over captured Lean values (spec 003 FR13): `captures` are
+    /// the Lean closure's own fixed arguments, so marking the closure multi-threaded (a task, a
+    /// promise, `Shared`) or persistent marks them too, as for a pap's; `f` gets them borrowed and
+    /// the arguments owned. `f` is `Send + Sync`, so it cannot hold a Lean value of its own (an
+    /// `Obj` is not `Send`): every Lean value it uses comes through `captures`.
+    ///
+    /// ```compile_fail
+    /// use lean_obj::closure::Closure;
+    /// let o = lean_obj::LString::new("captured");
+    /// let _ = Closure::from_fn_with(vec![], 1, move |_caps, args| {
+    ///     let _ = &o; // an `Obj` captured outside `captures`
+    ///     args[0].clone()
+    /// });
+    /// ```
+    pub fn from_fn_with(
+        captures: Vec<Obj>,
+        arity: usize,
+        f: impl Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
+    ) -> Closure {
+        let fixed = captures.len();
+        Closure::from_boxed_with(
+            captures,
+            arity,
+            Box::new(move |mut args: Vec<Obj>| {
+                let own = args.split_off(fixed);
+                f(&args, own)
+            }),
+        )
+    }
+
+    /// [`Closure::from_monadic_fn`] over captured Lean values, as [`Closure::from_fn_with`]: the
+    /// captures are the Lean closure's own fixed arguments and `f` gets them borrowed.
+    pub fn from_monadic_fn_with<M: MonadFamily>(
+        captures: Vec<Obj>,
+        arity: usize,
+        f: impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
+    ) -> Closure {
+        Closure::monadic_with::<M>(captures, arity, f)
+    }
+
+    /// The monadic closure over `captures` (the Lean closure's own fixed arguments after the
+    /// boxed function's external object): `f` gets the handle Lean's context arguments build, the
+    /// captures borrowed and the own arguments owned.
+    fn monadic_with<M: MonadFamily>(
+        captures: Vec<Obj>,
+        arity: usize,
+        f: impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj> + 'static,
+    ) -> Closure {
+        let n = <M::Handle<'static> as MonadHandle>::ARGS;
+        let fixed = captures.len();
+        Closure::from_boxed_with(
+            captures,
+            arity + n + 1,
+            Box::new(move |mut args: Vec<Obj>| {
+                let mut own = args.split_off(fixed);
+                // The world token, then the context arguments, follow the own arguments.
+                let ctx: Vec<Obj> = own.split_off(arity);
+                let scalars = <M::Handle<'static> as MonadHandle>::SCALARS;
+                // A scalar context argument arrives boxed; the handle takes its unboxed word.
+                let slots: Vec<*mut lean_object> = ctx[..n]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| match (scalars >> i & 1 == 1, o.unbox()) {
+                        (true, Some(w)) => w as *mut lean_object,
+                        _ => o.as_raw(),
+                    })
+                    .collect();
+                // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order;
+                // `ctx` keeps them alive while the handle is used.
+                let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
+                let r = f(&mut m, &args, own);
+                drop(m);
+                drop(ctx);
+                est_out(r)
+            }),
+        )
     }
 
     /// A function of `arity` arguments; `f` gets them owned.
@@ -219,31 +314,7 @@ impl Closure {
         arity: usize,
         f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + 'static,
     ) -> Closure {
-        let n = <M::Handle<'static> as MonadHandle>::ARGS;
-        Closure::from_boxed(
-            arity + n + 1,
-            Box::new(move |mut args: Vec<Obj>| {
-                // The world token, then the context arguments, follow the own arguments.
-                let ctx: Vec<Obj> = args.split_off(arity);
-                let scalars = <M::Handle<'static> as MonadHandle>::SCALARS;
-                // A scalar context argument arrives boxed; the handle takes its unboxed word.
-                let slots: Vec<*mut lean_object> = ctx[..n]
-                    .iter()
-                    .enumerate()
-                    .map(|(i, o)| match (scalars >> i & 1 == 1, o.unbox()) {
-                        (true, Some(w)) => w as *mut lean_object,
-                        _ => o.as_raw(),
-                    })
-                    .collect();
-                // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order;
-                // `ctx` keeps them alive while the handle is used.
-                let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
-                let r = f(&mut m, args);
-                drop(m);
-                drop(ctx);
-                est_out(r)
-            }),
-        )
+        Closure::monadic_with::<M>(Vec::new(), arity, move |m, _, args| f(m, args))
     }
 
     /// `f args` in a monad: the closure applied to the owned `args`, the handle's context
