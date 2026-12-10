@@ -762,3 +762,5 @@ Lean.Doc.Parser.LinkTarget.ref._lam_0 = safe::doc_constants::lam_entries::link_t
 # pending (init! would interpret): Lean.Doc.Parser.linkTarget = safe::doc_constants::link_target
 Lean.Doc.Parser.linkTarget._lam_0 = safe::doc_constants::lam_entries::link_target_lam_0
 # pending (runtime, reached batch 2): Lean.Parser.Tactic.Doc.alternativeOfTactic = safe::tactic_doc::alternative_of_tactic
+# pending (runtime, reached batch 2): Lean.Parser.Tactic.Doc.getTacticExtensions = safe::tactic_doc::get_tactic_extensions_rs
+# pending (runtime, reached batch 2): Lean.Parser.Term.Doc.getRecommendedSpellingsForName = safe::term_doc::get_recommended_spellings_for_name

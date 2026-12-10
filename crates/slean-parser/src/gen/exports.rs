@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d6e8d609e1ab95ae
+//! ports.txt fingerprint: 752bfc7557737ff4
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3150,6 +3150,16 @@ lean_obj::export! {
     pending lean_parser_tactic_doc_pending;
     port "Lean.Parser.Tactic.Doc.alternativeOfTactic" = crate::safe::tactic_doc::alternative_of_tactic {
         fn l_Lean_Parser_Tactic_Doc_alternativeOfTactic(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Parser.Tactic.Doc.getTacticExtensions" = crate::safe::tactic_doc::get_tactic_extensions_rs {
+        fn l_Lean_Parser_Tactic_Doc_getTacticExtensions(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_obj::LString>;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_term_doc_pending;
+    port "Lean.Parser.Term.Doc.getRecommendedSpellingsForName" = crate::safe::term_doc::get_recommended_spellings_for_name {
+        fn l_Lean_Parser_Term_Doc_getRecommendedSpellingsForName(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>;
     }
 }
 

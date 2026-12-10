@@ -83,3 +83,21 @@ pub mod entries {
         LString::new(&super::indent_line(s.as_str()))
     }
 }
+
+lean_obj::global! {
+    /// `recommendedSpellingByNameExt : PersistentEnvExtension (Name × Array RecommendedSpelling)
+    /// (RecommendedSpelling × Array Name) (NameMap (Array RecommendedSpelling))` (registered at
+    /// startup).
+    pub static RECOMMENDED_SPELLING_BY_NAME_EXT: lean_obj::Obj =
+        "l_Lean_Parser_Term_Doc_recommendedSpellingByNameExt";
+}
+
+/// `getRecommendedSpellingsForName env declName` (src/Lean/Parser/Term/Doc.lean): the recommended
+/// spellings of `declName` from every module (each sorted by `Name.quickLt`), then the current
+/// module's.
+pub fn get_recommended_spellings_for_name(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: lean_types::init::prelude::Name,
+) -> lean_obj::LArray<lean_obj::Obj> {
+    super::tactic_doc::name_map_ext_lookup(RECOMMENDED_SPELLING_BY_NAME_EXT.get(), env, &decl_name)
+}

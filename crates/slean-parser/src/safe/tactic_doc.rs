@@ -156,3 +156,85 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
         }
     }
 }
+
+/// `ext.toEnvExtension.getState env` for a persistent extension whose state is a `NameMap`
+/// (`asyncMode := ext.asyncMode`, `asyncDecl := .anonymous`, `genRecorded := false`): the imported
+/// entries per module and the current state (`ext.getState env` is its `state`).
+pub(crate) fn name_map_ext_state(
+    ext: &lean_obj::Obj,
+    env: LeanEnvironment,
+) -> (
+    LArray<LArray<lean_obj::Obj>>,
+    lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>,
+) {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+        PersistentEnvExtensionState, PersistentEnvExtensionStateApi as _,
+    };
+    type Map = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>;
+    type St = PersistentEnvExtensionState<lean_obj::Obj, Map>;
+    let ext = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, Map>::cast_ref(ext)
+        .to_env_extension();
+    // `Inhabited (PersistentEnvExtensionState α (NameMap _))`: `{ importedEntries := #[], state := {} }`
+    let inst = Inhabited::mk(St::mk(LArray::new(), Map::empty()));
+    let mode = ext.async_mode().clone();
+    let st: St = lean_calls::lean::environment::get_state_unsafe(
+        &inst,
+        ext,
+        env,
+        &mode,
+        Name::anonymous(),
+        false,
+    );
+    (st.imported_entries().clone(), st.state().clone())
+}
+
+/// The second halves of the entries `(n, xs)` with `n == key` in the sorted module arrays
+/// (`binSearch (key, #[]) (Name.quickLt ·.1 ·.1)`), then the state's, appended in that order.
+pub(crate) fn name_map_ext_lookup(
+    ext: &lean_obj::Obj,
+    env: LeanEnvironment,
+    key: &Name,
+) -> LArray<lean_obj::Obj> {
+    use lean_containers::name::quick_cmp;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::{Prod, ProdApi as _};
+    let (imported, state) = name_map_ext_state(ext, env);
+    let mut out: Vec<lean_obj::Obj> = Vec::new();
+    for arr in imported.iter() {
+        let (mut lo, mut hi) = (0usize, arr.len());
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let e = Prod::<Name, LArray<lean_obj::Obj>>::cast_ref(arr.get(mid).expect("in bounds"));
+            match quick_cmp(e.fst(), key) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => {
+                    out.extend(e.snd().iter().cloned());
+                    break;
+                }
+            }
+        }
+    }
+    if let Some(xs) = state.get(quick_cmp, key) {
+        out.extend(LArray::<lean_obj::Obj>::cast_ref(xs).iter().cloned());
+    }
+    LArray::from_vec(out)
+}
+
+lean_obj::global! {
+    /// `tacticDocExtExt : PersistentEnvExtension (Name × Array String) (Name × String)
+    /// (NameMap (Array String))` (registered at startup).
+    pub static TACTIC_DOC_EXT_EXT: lean_obj::Obj = "l_Lean_Parser_Tactic_Doc_tacticDocExtExt";
+}
+
+/// `getTacticExtensions env tactic` (src/Lean/Parser/Tactic/Doc.lean): the extension docs of
+/// `tactic` from every module (each sorted by `Name.quickLt`), then the current module's.
+pub fn get_tactic_extensions_rs(env: LeanEnvironment, tactic: Name) -> LArray<LString> {
+    use lean_obj::Value as _;
+    LArray::from_obj(name_map_ext_lookup(TACTIC_DOC_EXT_EXT.get(), env, &tactic).into_obj())
+}
