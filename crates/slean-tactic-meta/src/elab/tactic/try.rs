@@ -13,6 +13,7 @@ use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::init::r#try::{Config, ConfigApi};
+use lean_types::lean::elab::tactic::r#try::Ctx as TryCtx;
 use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::keyed_decls_attribute::AttributeEntry;
@@ -31,6 +32,17 @@ use lean_calls::lean::elab::tactic::r#try as orig;
 
 slean_sym::name! {
     TRY_RESULT = "Lean.Parser.Tactic.tryResult",
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed",
+    CDOT = "Lean.cdot",
+    CDOT_TK = "Lean.cdotTk",
+    PAREN = "Lean.Parser.Tactic.paren",
+    GRIND_TRACE = "Lean.Parser.Tactic.grindTrace",
+    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
+    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
+    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
     TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
     TACTIC_DONE = "Lean.Parser.Tactic.done",
     TACTIC_SKIP = "Lean.Parser.Tactic.skip",
@@ -146,6 +158,315 @@ fn filter_skip_done(tacs: &[TSyntax]) -> Vec<TSyntax> {
         })
         .cloned()
         .collect()
+}
+
+/// The current ref's `SourceInfo` (`SourceInfo.fromRef ref`), as a quotation takes it.
+fn ref_info(c: &CoreM<'_>) -> lean_types::init::prelude::SourceInfo {
+    crate::quote::info(&c.ref_())
+}
+
+/// `$tacs;*`: the tactics separated by `mkAtom ";"`.
+fn semi_sep(tacs: &[TSyntax]) -> Vec<Syntax> {
+    let sep = lean_calls::init::meta::defs::mk_sep_array(
+        &LArray::from_vec(tacs.iter().map(|t| raw(t).clone()).collect()),
+        Syntax::atom(
+            lean_types::init::prelude::SourceInfo::none(),
+            lean_obj::LString::new(";"),
+        ),
+    );
+    sep.iter().cloned().collect()
+}
+
+/// `tacticSeq[tacticSeq1Indented[$tacs;*]]`.
+fn tactic_seq_1_indented(i: &lean_types::init::prelude::SourceInfo, tacs: &[TSyntax]) -> Syntax {
+    use crate::quote::{node, null_node};
+    node(
+        i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(i, semi_sep(tacs))],
+        )],
+    )
+}
+
+/// `mkTrySuggestions tacs`: `try_suggestions tacs*` (the tactic itself when there is one).
+fn mk_try_suggestions(t: &mut TacticM<'_>, tacs: &[TSyntax]) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    if tacs.is_empty() {
+        return slean_tactic::meta::tactic::util::throw_error(
+            meta(t),
+            slean_core::rt::message::of_str("`mkTrySuggestions` failed"),
+        );
+    }
+    if tacs.len() == 1 {
+        return Ok(tacs[0].clone());
+    }
+    let i = ref_info(meta(t).inner());
+    Ok(tsyntax(node(
+        &i,
+        TRY_RESULT.get(),
+        vec![
+            atom(&i, "try_suggestions"),
+            null_node(&i, tacs.iter().map(|t| raw(t).clone()).collect()),
+        ],
+    )))
+}
+
+/// `getTacSeqElems? tseq`: the tactics of `{ t;* }` or `t;*`.
+fn get_tac_seq_elems_q(tseq: &Syntax) -> Option<Vec<TSyntax>> {
+    if !syntax::is_of_kind(tseq, TACTIC_SEQ.get()) {
+        return None;
+    }
+    let s = syntax::arg(tseq, 0);
+    let sep = if syntax::is_of_kind(&s, TACTIC_SEQ_BRACKETED.get()) {
+        syntax::args(&syntax::arg(&s, 1))
+    } else if syntax::is_of_kind(&s, TACTIC_SEQ1_INDENTED.get()) {
+        syntax::args(&syntax::arg(&s, 0))
+    } else {
+        return None;
+    };
+    Some(sep.iter().step_by(2).map(|x| tsyntax(x.clone())).collect())
+}
+
+/// `· tacticSeq`: the sequence, when `tac` has that shape.
+fn cdot_seq(tac: &Syntax) -> Option<Syntax> {
+    if syntax::is_of_kind(tac, CDOT.get())
+        && syntax::is_of_kind(&syntax::arg(tac, 0), CDOT_TK.get())
+        && syntax::is_of_kind(&syntax::arg(tac, 1), TACTIC_SEQ.get())
+    {
+        Some(syntax::arg(tac, 1))
+    } else {
+        None
+    }
+}
+
+/// `isCDotTac tac`.
+fn is_cdot_tac(tac: &TSyntax) -> bool {
+    cdot_seq(raw(tac)).is_some()
+}
+
+/// `appendSeq tacs tac`: `tacs` with `tac`, or with the tactics of a `(tacs)` or `· tacs` without
+/// nested `·`.
+fn append_seq(tacs: &[TSyntax], tac: &TSyntax) -> Vec<TSyntax> {
+    let stx = raw(tac);
+    if syntax::is_of_kind(stx, PAREN.get())
+        && syntax::is_of_kind(&syntax::arg(stx, 1), TACTIC_SEQ.get())
+    {
+        if let Some(tacs2) = get_tac_seq_elems_q(&syntax::arg(stx, 1)) {
+            return tacs.iter().cloned().chain(tacs2).collect();
+        }
+    } else if let Some(tseq) = cdot_seq(stx) {
+        if let Some(tacs2) = get_tac_seq_elems_q(&tseq) {
+            if !tacs2.iter().any(is_cdot_tac) {
+                return tacs.iter().cloned().chain(tacs2).collect();
+            }
+        }
+    }
+    let mut r = tacs.to_vec();
+    r.push(tac.clone());
+    r
+}
+
+/// `mkSeq tacs terminal`: the tactics without `skip`/`done` as one tactic: `done`/`skip` when
+/// none is left, `· tacs` (terminal) or `(tacs)`.
+fn mk_seq(c: &mut CoreM<'_>, tacs: &[TSyntax], terminal: bool) -> CoreResult<TSyntax> {
+    use crate::quote::{atom, node};
+    let tacs = filter_skip_done(tacs);
+    let i = ref_info(c);
+    if tacs.is_empty() {
+        return Ok(tsyntax(if terminal {
+            node(&i, TACTIC_DONE.get(), vec![atom(&i, "done")])
+        } else {
+            node(&i, TACTIC_SKIP.get(), vec![atom(&i, "skip")])
+        }));
+    }
+    if tacs.len() == 1 {
+        return Ok(tacs[0].clone());
+    }
+    Ok(tsyntax(if terminal {
+        node(
+            &i,
+            CDOT.get(),
+            vec![
+                node(&i, CDOT_TK.get(), vec![atom(&i, "·")]),
+                tactic_seq_1_indented(&i, &tacs),
+            ],
+        )
+    } else {
+        node(
+            &i,
+            PAREN.get(),
+            vec![
+                atom(&i, "("),
+                tactic_seq_1_indented(&i, &tacs),
+                atom(&i, ")"),
+            ],
+        )
+    }))
+}
+
+/// `evalSuggestAtomic tac`: runs `tac`; `skip` when it left the goals unchanged.
+fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node};
+    let goals = t.get_goals();
+    slean_tactic::elab::tactic::basic::eval_tactic(t, raw(tac).clone())?;
+    let goals2 = t.get_goals();
+    if goals.iter().eq(goals2.iter()) {
+        let i = ref_info(meta(t).inner());
+        Ok(tsyntax(node(&i, TACTIC_SKIP.get(), vec![atom(&i, "skip")])))
+    } else {
+        Ok(tac.clone())
+    }
+}
+
+/// An optional piece of a quotation pattern: `none` for an empty node, the node's argument
+/// otherwise (`None` outside when the node has another shape, the pattern failing).
+fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
+    if syntax::is_none(stx) {
+        Some(None)
+    } else if lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(1)) {
+        Some(Some(syntax::arg(stx, 0)))
+    } else {
+        None
+    }
+}
+
+/// `$[[$args,*]]?` inline (`[`, args, `]` in a null node): the arguments with their separators.
+fn inline_args(stx: &Syntax) -> Option<Option<Syntax>> {
+    if syntax::is_none(stx) {
+        Some(None)
+    } else if lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(3)) {
+        Some(Some(syntax::arg(stx, 1)))
+    } else {
+        None
+    }
+}
+
+/// The empty null node an omitted optional piece of a quotation pattern must be.
+fn absent(stx: &Syntax) -> bool {
+    lean_calls::init::prelude::matches_null(stx.clone(), &lean_obj::Nat::small(0))
+}
+
+/// `$[only%$only]?`: the `only` atom at the user's token.
+fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -> Syntax {
+    use crate::quote::{atom, info, null_node};
+    null_node(i, only.iter().map(|tok| atom(&info(tok), "only")).collect())
+}
+
+/// `$[[$args,*]]?` built inline: `[`, the arguments with their separators, `]`.
+fn args_inline_node(i: &lean_types::init::prelude::SourceInfo, args: &Option<Syntax>) -> Syntax {
+    use crate::quote::{atom, null_node};
+    match args {
+        Some(a) => null_node(
+            i,
+            vec![
+                atom(i, "["),
+                null_node(i, syntax::args(a).iter().cloned().collect()),
+                atom(i, "]"),
+            ],
+        ),
+        None => null_node(i, vec![]),
+    }
+}
+
+/// `grindTraceToGrind tac`: `grind? cfg only? [params]?` as `grind cfg only? [params]?`.
+fn grind_trace_to_grind(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let stx = raw(tac);
+    let matched = (|| {
+        if !syntax::is_of_kind(stx, GRIND_TRACE.get()) {
+            return None;
+        }
+        let config = syntax::arg(stx, 1);
+        if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+            return None;
+        }
+        let only = opt1(&syntax::arg(stx, 2))?;
+        let params = inline_args(&syntax::arg(stx, 3))?;
+        Some((config, only, params))
+    })();
+    let Some((config, only, params)) = matched else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let i = ref_info(meta(t).inner());
+    Ok(tsyntax(node(
+        &i,
+        GRIND.get(),
+        vec![
+            atom(&i, "grind"),
+            config,
+            only_node(&i, &only),
+            args_inline_node(&i, &params),
+            null_node(&i, vec![]),
+        ],
+    )))
+}
+
+/// `simpTraceToSimp tac`: `simp? cfg only? [args]? loc?` as `simp cfg only? [args]? loc?`.
+fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let stx = raw(tac);
+    let matched = (|| {
+        if !syntax::is_of_kind(stx, SIMP_TRACE.get()) || !absent(&syntax::arg(stx, 1)) {
+            return None;
+        }
+        let rest = syntax::arg(stx, 2);
+        if !syntax::is_of_kind(&rest, SIMP_TRACE_ARGS_REST.get()) {
+            return None;
+        }
+        let config = syntax::arg(&rest, 0);
+        if !syntax::is_of_kind(&config, OPT_CONFIG.get()) || !absent(&syntax::arg(&rest, 1)) {
+            return None;
+        }
+        let only = opt1(&syntax::arg(&rest, 2))?;
+        let args_stx = syntax::arg(&rest, 3);
+        let args = if syntax::is_none(&args_stx) {
+            None
+        } else if lean_calls::init::prelude::matches_null(
+            args_stx.clone(),
+            &lean_obj::Nat::small(1),
+        ) {
+            let a = syntax::arg(&args_stx, 0);
+            if !syntax::is_of_kind(&a, SIMP_ARGS.get()) {
+                return None;
+            }
+            Some(syntax::arg(&a, 1))
+        } else {
+            return None;
+        };
+        let loc = opt1(&syntax::arg(&rest, 4))?;
+        Some((config, only, args, loc))
+    })();
+    let Some((config, only, args, loc)) = matched else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let i = ref_info(meta(t).inner());
+    Ok(tsyntax(node(
+        &i,
+        SIMP.get(),
+        vec![
+            atom(&i, "simp"),
+            config,
+            null_node(&i, vec![]),
+            only_node(&i, &only),
+            args_inline_node(&i, &args),
+            null_node(&i, loc.into_iter().collect()),
+        ],
+    )))
+}
+
+/// `checkTerminalGoals`: in a terminal `try?` context, every goal must be solved.
+fn check_terminal_goals(t: &mut TacticM<'_>, ctx: &TryCtx) -> TacticResult<()> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    if ctx.terminal() && t.get_goals().iter().next().is_some() {
+        return slean_tactic::meta::tactic::util::throw_error(
+            meta(t),
+            slean_core::rt::message::of_str("unsolved goals"),
+        );
+    }
+    Ok(())
 }
 
 /// `isSorry tac`.
@@ -567,6 +888,53 @@ pub fn collect_try_core_suggestions(
 pub mod exports {
     use super::*;
     use lean_obj::Obj;
+
+    pub fn mk_try_suggestions(t: &mut TacticM<'_>, tacs: LArray<TSyntax>) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::mk_try_suggestions(t, &vec(&tacs))
+    }
+
+    pub fn get_tac_seq_elems_q(tseq: TSyntax) -> lean_types::Option<LArray<TSyntax>> {
+        crate::init_ports();
+        lean_types::Option::from_option(
+            super::get_tac_seq_elems_q(raw(&tseq)).map(LArray::from_vec),
+        )
+    }
+
+    pub fn is_cdot_tac(tac: TSyntax) -> bool {
+        crate::init_ports();
+        super::is_cdot_tac(&tac)
+    }
+
+    pub fn append_seq(tacs: LArray<TSyntax>, tac: TSyntax) -> LArray<TSyntax> {
+        crate::init_ports();
+        LArray::from_vec(super::append_seq(&vec(&tacs), &tac))
+    }
+
+    pub fn mk_seq(c: &mut CoreM<'_>, tacs: LArray<TSyntax>, terminal: bool) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_seq(c, &vec(&tacs), terminal)
+    }
+
+    pub fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::eval_suggest_atomic(t, &tac)
+    }
+
+    pub fn grind_trace_to_grind(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::grind_trace_to_grind(t, &tac)
+    }
+
+    pub fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::simp_trace_to_simp(t, &tac)
+    }
+
+    pub fn check_terminal_goals(t: &mut TacticM<'_>, ctx: TryCtx) -> TacticResult<Obj> {
+        crate::init_ports();
+        super::check_terminal_goals(t, &ctx).map(|()| Obj::boxed(0))
+    }
 
     fn vec(a: &LArray<TSyntax>) -> Vec<TSyntax> {
         a.iter().cloned().collect()
