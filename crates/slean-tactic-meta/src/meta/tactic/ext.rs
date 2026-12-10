@@ -1,0 +1,115 @@
+//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Ext` (Lean/Meta/Tactic/Ext.lean): the `@[ext]`
+//! theorem store.
+//!
+//! The extension's `addEntry` (a lambda of its initializer), the derived instances and the
+//! monad-generic `ExtTheorems.erase` stay compiled.
+
+use lean_containers::phash_set::PersistentHashSetExt as _;
+use lean_obj::{LArray, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::ext::{
+    ExtTheorem, ExtTheoremApi as _, ExtTheorems, ExtTheoremsApi as _,
+};
+use lean_types::monad::{CoreM, MetaM};
+
+use lean_calls::lean::meta::tactic::ext as orig;
+
+type Res<T> = Result<T, Exception>;
+
+/// `extExtension.getState env`.
+fn ext_state(env: lean_types::lean::environment::LeanEnvironment) -> ExtTheorems {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        ExtTheorem,
+        ExtTheorem,
+        ExtTheorems,
+    >::from_obj(orig::EXT_EXTENSION.get().clone());
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    lean_calls::lean::scoped_env_extension::get_state(
+        orig::INST_INHABITED_EXT_THEOREMS.get(),
+        &ext,
+        env,
+        &async_mode,
+        false,
+    )
+}
+
+fn erased(d: &ExtTheorems) -> &PersistentHashSet<Name> {
+    PersistentHashSet::<Name>::cast_ref(d.erased())
+}
+
+/// `getExtTheorems ty`: the `@[ext]` theorems whose key matches `ty`, not erased, from high
+/// priority to low (a stable sort, then reversed).
+pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> {
+    use slean_core::rt::core_m::CoreOps as _;
+    let ext_theorems = ext_state(m.inner().env());
+    let arr = slean_meta::discr_tree::main::get_match(m, ext_theorems.tree(), ty)?;
+    let mut v: Vec<ExtTheorem> = arr
+        .iter()
+        .filter(|thm| !erased(&ext_theorems).contains(thm.decl_name()))
+        .cloned()
+        .collect();
+    // `Array.insertionSort (·.priority < ·.priority)`
+    for i in 1..v.len() {
+        let mut j = i;
+        while j > 0 && v[j].priority() < v[j - 1].priority() {
+            v.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+    v.reverse();
+    Ok(LArray::from_vec(v))
+}
+
+/// `d.eraseCore declName`: `declName` added to the erased set.
+pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
+    let erased = erased(&d).clone().insert(decl_name);
+    d.with_erased(erased.into_obj())
+}
+
+/// `d.contains declName`: some `@[ext]` theorem of the tree is `declName`, and it is not erased.
+pub fn ext_theorems_contains(d: &ExtTheorems, decl_name: &Name) -> bool {
+    let found = slean_meta::discr_tree_util::fold_values(
+        &|r, a| {
+            let r = r.unbox() == Some(1);
+            let b = r || ExtTheorem::cast_ref(a).decl_name() == decl_name;
+            Obj::boxed(b as usize)
+        },
+        Obj::boxed(0),
+        lean_types::lean::meta::discr_tree::types::DiscrTree::<Obj>::cast_ref(d.tree().as_obj()),
+    )
+    .unbox()
+        == Some(1);
+    found && !erased(d).contains(decl_name)
+}
+
+/// `isExtTheorem declName`.
+pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
+    use slean_core::rt::core_m::CoreOps as _;
+    Ok(ext_theorems_contains(&ext_state(c.env()), decl_name))
+}
+
+/// Exported entry points (Lean's ABI shapes; generated exports call these).
+pub mod exports {
+    use super::*;
+
+    pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> {
+        super::get_ext_theorems(m, ty)
+    }
+
+    pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
+        super::ext_theorems_erase_core(d, decl_name)
+    }
+
+    pub fn ext_theorems_contains(d: &ExtTheorems, decl_name: Name) -> bool {
+        super::ext_theorems_contains(d, &decl_name)
+    }
+
+    pub fn is_ext_theorem(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
+        super::is_ext_theorem(c, &decl_name)
+    }
+}

@@ -310,3 +310,7 @@ _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkTryEvalSuggestStxUnsafe =
 # pending (batch off until the landing gate): Lean.Elab.Command.elabCbvSimprocPattern = elab::tactic::cbv_simproc::exports::command_elab_cbv_simproc_pattern
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.expandUserTactic = elab::tactic::r#try::exports::expand_user_tactic
 # pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.addHaveSuggestion = meta::tactic::try_this::exports::add_have_suggestion
+# pending (batch off until the landing gate): Lean.Meta.Ext.getExtTheorems = meta::tactic::ext::exports::get_ext_theorems
+# pending (batch off until the landing gate): Lean.Meta.Ext.ExtTheorems.eraseCore = meta::tactic::ext::exports::ext_theorems_erase_core
+# pending (batch off until the landing gate): Lean.Meta.Ext.ExtTheorems.contains = meta::tactic::ext::exports::ext_theorems_contains
+# pending (batch off until the landing gate): Lean.Meta.Ext.isExtTheorem = meta::tactic::ext::exports::is_ext_theorem
