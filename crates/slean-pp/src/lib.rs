@@ -14,6 +14,7 @@ pub mod entries;
 pub mod exports;
 pub mod for_kind;
 pub mod formatter;
+pub mod interp_descr;
 pub mod paren_entries;
 pub mod parenthesizer;
 pub mod parser_compiler;

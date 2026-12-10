@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a4d3b5e265a7184c
+//! ports.txt fingerprint: 25e38d19a14f505c
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2103,6 +2103,18 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe" = crate::for_kind::entries::parenthesizer_for_kind_unsafe {
         fn l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_pending;
+    port "Lean.PrettyPrinter.Formatter.interpretParserDescr" = crate::interp_descr::entries::formatter_interpret_parser_descr {
+        fn lean_pretty_printer_formatter_interpret_parser_descr(x0: lean_types::init::prelude::ParserDescr, x1: slot owned, x2: slot owned cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed lean_pretty_printer_formatter_interpret_parser_descr___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.interpretParserDescr" = crate::interp_descr::entries::parenthesizer_interpret_parser_descr {
+        fn lean_pretty_printer_parenthesizer_interpret_parser_descr(x0: lean_types::init::prelude::ParserDescr, x1: slot owned, x2: slot owned cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed lean_pretty_printer_parenthesizer_interpret_parser_descr___boxed;
     }
 }
 

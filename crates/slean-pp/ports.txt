@@ -409,3 +409,5 @@ Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe = for_kind::entries:
 # pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Formatter.parseToken = pp_hand::parse_token
 Lean.PrettyPrinter.Formatter.mkAntiquot.formatter = pp_hand::mk_antiquot_formatter
 Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer = pp_hand::mk_antiquot_parenthesizer
+# pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Formatter.interpretParserDescr = interp_descr::entries::formatter_interpret_parser_descr
+# pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Parenthesizer.interpretParserDescr = interp_descr::entries::parenthesizer_interpret_parser_descr
