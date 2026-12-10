@@ -27,6 +27,7 @@ pub mod repeat;
 pub mod rewrite;
 pub mod rwa;
 pub mod simp;
+pub mod simp_arith;
 pub mod simp_trace;
 pub mod simpa;
 pub mod simproc;
