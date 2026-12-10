@@ -811,6 +811,22 @@ pub fn handle_mutual(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     Ok(())
 }
 
+/// `handleIn _ stx`: the linter run on the command after `in`, under the options a `set_option …
+/// in` sets (unlike `withSetOptionIn`, it descends into any `in`).
+pub fn handle_in(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    let head = arg(stx, 0);
+    let inner = arg(stx, 2);
+    if kind(&head) == name(&["Lean", "Parser", "Command", "set_option"]) {
+        crate::basic::with_set_option_scope(m, &head, |m| {
+            run(m, &inner)?;
+            Ok(Obj::boxed(0))
+        })?;
+        Ok(())
+    } else {
+        run(m, &inner)
+    }
+}
+
 /// Port entries of the linter's `run` and the `mutual` handler.
 pub mod run_entries {
     use super::*;
@@ -823,5 +839,9 @@ pub mod run_entries {
     /// `MissingDocs.handleMutual`.
     pub fn handle_mutual(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
         super::handle_mutual(m, stx)
+    }
+    /// `MissingDocs.handleIn`.
+    pub fn handle_in(m: &mut CommandM<'_>, _enabled: bool, stx: &Syntax) -> R<()> {
+        super::handle_in(m, stx)
     }
 }
