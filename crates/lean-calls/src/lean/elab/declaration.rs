@@ -4,4 +4,12 @@
 lean_obj::import! {
     /// `panic._at_._private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclIdName.spec_0` (calls-aux.txt)
     pub fn panic_at_set_decl_id_name(msg: lean_obj::LString) -> lean_types::init::prelude::Syntax = "l_panic___at___00__private_Lean_Elab_Declaration_0__Lean_Elab_Command_setDeclIdName_spec__0"(msg);
+    /// `Lean.Elab.addDeclarationRangesForBuiltin._at_.Lean.Elab.Command.elabAxiom.spec_0` (calls-aux.txt)
+    pub fn add_declaration_ranges_for_builtin_at_elab_axiom(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, decl_stx: lean_types::init::prelude::Syntax, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addDeclarationRangesForBuiltin___at___00Lean_Elab_Command_elabAxiom_spec__0"(decl_name, decl_stx, stx, m..6);
+    /// `Lean.throwErrorAt._at_.Lean.Elab.Command.elabAxiom.spec_4._redArg` (calls-aux.txt)
+    pub fn throw_error_at_elab_axiom(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Elab_Command_elabAxiom_spec__4___redArg"(r, msg, m..6);
+    /// `Lean.mkConstWithLevelParams._at_.Lean.Elab.Command.elabAxiom.spec_1` (calls-aux.txt)
+    pub fn mk_const_with_level_params_at_elab_axiom(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkConstWithLevelParams___at___00Lean_Elab_Command_elabAxiom_spec__1"(n, m..6);
+    /// `Lean.Elab.withSaveInfoContext._at_.Lean.Elab.Command.elabAxiom.spec_2._redArg` (calls-aux.txt)
+    pub fn with_save_info_context_at_elab_axiom(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_Command_elabAxiom_spec__2___redArg"(x, m..6);
 }

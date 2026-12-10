@@ -2315,8 +2315,6 @@ lean_obj::export! {
     forward [
         l_Lean_Elab_Command_elabAttr(O, O, O) -> O; // Lean.Elab.Command.elabAttr def (@& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabAttr___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabAttr (boxed)
-        l_Lean_Elab_Command_elabAxiom(O, O, O, O) -> O; // Lean.Elab.Command.elabAxiom def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_elabAxiom___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.elabAxiom (boxed)
         l_Lean_Elab_Command_elabDeclaration(O, O, O) -> O; // Lean.Elab.Command.elabDeclaration def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Command_elabDeclaration___boxed(O, O, O, O) -> O; // Lean.Elab.Command.elabDeclaration (boxed)
         l_Lean_Elab_Command_elabInitialize(O, O, O) -> O; // Lean.Elab.Command.elabInitialize def (TObject, @& Object, @& TObject, Void) : Object
@@ -2375,6 +2373,10 @@ lean_obj::export! {
     }
     port "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.setDeclName" = crate::declaration::set_decl_name {
         fn l___private_Lean_Elab_Declaration_0__Lean_Elab_Command_setDeclName(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Syntax;
+    }
+    port "Lean.Elab.Command.elabAxiom" = crate::declaration::elab_axiom {
+        fn l_Lean_Elab_Command_elabAxiom(x0: lean_types::lean::elab::decl_modifiers::Modifiers, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabAxiom___boxed;
     }
 }
 

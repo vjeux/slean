@@ -253,3 +253,290 @@ pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
         stx
     }
 }
+
+/// `elabAxiom modifiers stx`: `axiom c : type`: the axiom added (with its attributes, doc string
+/// and info).
+pub fn elab_axiom(
+    m: &mut lean_types::monad::CommandM<'_>,
+    modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
+    stx: Syntax,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::ProdApi;
+    let decl_id = get_arg(&stx, &Nat::from_u64(1));
+    let sig = crate::decl_util::expand_decl_sig(&get_arg(&stx, &Nat::from_u64(2)));
+    let (binders, type_stx) = (sig.fst().clone(), sig.snd().clone());
+    let elab_fn = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, args| {
+            let vars = LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
+            let ax = AxiomElab {
+                modifiers: modifiers.clone(),
+                stx: stx.clone(),
+                decl_id: decl_id.clone(),
+                binders: binders.clone(),
+                type_stx: type_stx.clone(),
+                vars,
+            };
+            elab_axiom_body(m, std::rc::Rc::new(ax))
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::run_term_elab_m::<lean_obj::Obj>(m, elab_fn.into_obj())?;
+    Ok(())
+}
+
+/// What `elabAxiom`'s nested continuations share.
+struct AxiomElab {
+    modifiers: lean_types::lean::elab::decl_modifiers::Modifiers,
+    stx: Syntax,
+    decl_id: Syntax,
+    binders: Syntax,
+    type_stx: Syntax,
+    vars: LArray<lean_types::lean::expr::Expr>,
+}
+
+/// The `runTermElabM` body of `elabAxiom`.
+fn elab_axiom_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    ax: std::rc::Rc<AxiomElab>,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_obj::closure::Closure;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi as _};
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::monad::TermFamily;
+    let scope_level_names = crate::term::term_elab_m::get_level_names(m)?;
+    let curr_ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
+    let r = lean_calls::lean::elab::decl_modifiers::expand_decl_id(
+        m,
+        curr_ns,
+        scope_level_names.clone(),
+        &ax.decl_id,
+        &ax.modifiers,
+    )?;
+    let short_name = r.short_name().clone();
+    let decl_name = r.decl_name().clone();
+    let all_user_level_names = r.level_names().clone();
+    let doc_q = r.doc_string_q().clone();
+    lean_calls::lean::elab::declaration::add_declaration_ranges_for_builtin_at_elab_axiom(
+        m,
+        decl_name.clone(),
+        Syntax::from_obj(ax.modifiers.stx().clone().into_obj()),
+        ax.stx.clone(),
+    )?;
+    let deprecated = ax.modifiers.attrs().iter().any(|a| {
+        lean_containers::name::quick_cmp(a.name(), &name_of(&["deprecated"]))
+            == std::cmp::Ordering::Equal
+    });
+    // `elabBinders binders.getArgs fun xs => ...`
+    let (ax2, dn, sl, ul, dq) = (
+        ax.clone(),
+        decl_name.clone(),
+        scope_level_names.clone(),
+        all_user_level_names.clone(),
+        doc_q.clone(),
+    );
+    let main = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(args[0].clone());
+        elab_axiom_main(m, &ax2, &sl, &ul, &dn, &dq, xs)
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    });
+    let binder_args = lean_calls::init::prelude::get_args(&ax.binders);
+    let with_binders = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::binders::elab_binders::<lean_obj::Obj>(
+            m,
+            binder_args.clone(),
+            main.clone().into_obj(),
+        )
+        .map_err(|e| e.into_obj())
+    });
+    let ul2 = all_user_level_names.clone();
+    let with_levels = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::term::term_elab_m::with_level_names::<lean_obj::Obj>(
+            m,
+            ul2.clone(),
+            with_binders.clone().into_obj(),
+        )
+        .map_err(|e| e.into_obj())
+    });
+    // `withDeprecationContextFromAttrs modifiers.attrs <| withDeclName declName <| ...`
+    let dn2 = decl_name.clone();
+    let with_decl = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        if deprecated {
+            let ctx = m.ctx().clone().with_check_deprecated(false);
+            m.with_ctx(&ctx, |m| {
+                crate::term::term_elab_m::with_decl_name(
+                    m,
+                    dn2.clone(),
+                    with_levels.clone().into_obj(),
+                )
+            })
+        } else {
+            crate::term::term_elab_m::with_decl_name(m, dn2.clone(), with_levels.clone().into_obj())
+        }
+        .map_err(|e| e.into_obj())
+    });
+    let pred = Closure::from_fn(1, move |args| {
+        let n = Name::from_obj(args[0].clone());
+        lean_obj::Obj::boxed(
+            (lean_containers::name::quick_cmp(&short_name, &n) == std::cmp::Ordering::Equal)
+                as usize,
+        )
+    });
+    let forbidden = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<
+            lean_obj::Obj,
+        >(m, pred.clone().into_obj(), with_decl.clone().into_obj())
+        .map_err(|e| e.into_obj())
+    });
+    crate::term::term_elab_m::with_auto_bound_implicit(m, forbidden.into_obj())?;
+    Ok(())
+}
+
+/// The body of `elabAxiom` under the binders `xs`.
+fn elab_axiom_main(
+    m: &mut lean_types::monad::TermM<'_>,
+    ax: &AxiomElab,
+    scope_level_names: &List<Name>,
+    all_user_level_names: &List<Name>,
+    decl_name: &Name,
+    doc_q: &LOption<lean_types::init::prelude::TSyntax>,
+    xs: LArray<lean_types::lean::expr::Expr>,
+) -> core::result::Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::declaration::{
+        AxiomVal, AxiomValApi, ConstantVal, ConstantValApi, Declaration, DeclarationApi,
+    };
+    use lean_types::lean::elab::decl_modifiers::ModifiersApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    use lean_types::lean::util::collect_level_params::StateApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let attrs = ax.modifiers.attrs().clone();
+    // `AttributeApplicationTime`: afterTypeChecking = 0, afterCompilation = 1, beforeElaboration = 2.
+    lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+        m,
+        decl_name.clone(),
+        attrs.clone(),
+        2,
+    )?;
+    let ty = crate::term::term_elab_m::elab_type(m, ax.type_stx.clone())?;
+    crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
+    let tail = lean_calls::init::prelude::syntax_get_tail_pos_q(&ax.decl_id, true);
+    let xs = crate::term::term_elab_m::add_auto_bound_implicits(m, &xs, tail)?;
+    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        m.inner_mut(),
+        &xs,
+        ty,
+        false,
+        true,
+        true,
+        1,
+    )?;
+    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        m.inner_mut(),
+        &ax.vars,
+        ty,
+        true,
+        true,
+        true,
+        1,
+    )?;
+    let never = lean_obj::closure::Closure::from_fn(1, |_args| lean_obj::Obj::boxed(0));
+    let ty =
+        lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(m, ty, never.into_obj())?;
+    let empty = {
+        use lean_types::init::prelude::InhabitedApi as _;
+        lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+            .get()
+            .default()
+            .clone()
+    };
+    let used_params =
+        lean_calls::lean::util::collect_level_params::collect_level_params(empty, ty.clone())
+            .params()
+            .clone();
+    let level_params = match crate::decl_util::sort_decl_level_params(
+        scope_level_names,
+        all_user_level_names.clone(),
+        &used_params,
+    )
+    .view()
+    {
+        lean_types::init::prelude::ExceptView::Error { a0 } => {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
+            lean_calls::lean::elab::declaration::throw_error_at_elab_axiom(m, &ax.stx, msg)?;
+            return Ok(());
+        }
+        lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
+    };
+    let ty = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, ty)?;
+    let decl = Declaration::axiom_decl(AxiomVal::mk(
+        ConstantVal::mk(decl_name.clone(), level_params, ty.clone()),
+        ax.modifiers.is_unsafe(),
+    ));
+    let (dn, ty2) = (decl_name.clone(), ty.clone());
+    slean_core::rt::trace::trace(m, &name_of(&["Elab", "axiom"]), move || {
+        MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::of_name(dn),
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(" : ")),
+            ),
+            lean_calls::lean::message::of_expr(ty2),
+        )
+    })?;
+    lean_calls::lean::elab::term::term_elab_m::ensure_no_unassigned_m_vars(m, decl.clone())?;
+    lean_calls::lean::add_decl::lean_add_decl(m.inner_mut().inner_mut(), decl.clone(), false)?;
+    lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+        m,
+        decl_name.clone(),
+        attrs.clone(),
+        0,
+    )?;
+    let env = m.inner().inner().env();
+    if lean_calls::lean::compiler::extern_attr::is_extern(env, decl_name.clone()) {
+        lean_calls::lean::core_m::compile_decl(m.inner_mut().inner_mut(), decl.clone(), true)?;
+    }
+    if let Some(doc) = doc_q.get().cloned() {
+        lean_calls::lean::doc_string::add::add_doc_string(
+            m,
+            decl_name.clone(),
+            ax.binders.clone(),
+            doc,
+        )?;
+    }
+    lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(m, decl_name.clone(), attrs, 1)?;
+    let (decl_id, dn) = (ax.decl_id.clone(), decl_name.clone());
+    let info = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+                let c =
+                    lean_calls::lean::elab::declaration::mk_const_with_level_params_at_elab_axiom(
+                        m,
+                        dn.clone(),
+                    )?;
+                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                    m,
+                    decl_id.clone(),
+                    c,
+                    LOption::none(),
+                    LOption::none(),
+                    <Name as lean_types::init::prelude::NameApi>::anonymous(),
+                    true,
+                    false,
+                )
+            })()
+            .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, info.into_obj())?;
+    lean_calls::lean::core_m::enable_realizations_for_const(
+        m.inner_mut().inner_mut(),
+        decl_name.clone(),
+    )?;
+    Ok(())
+}

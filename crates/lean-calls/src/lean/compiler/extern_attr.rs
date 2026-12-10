@@ -104,3 +104,8 @@ lean_obj::global! {
     /// `Lean.instHashableExternEntry`
     pub static INST_HASHABLE_EXTERN_ENTRY: lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> = "l_Lean_instHashableExternEntry";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.isExtern` (calls-aux.txt)
+    pub fn is_extern(env: lean_types::lean::environment::LeanEnvironment, n: lean_types::init::prelude::Name) -> bool = "l_Lean_isExtern"(env, n);
+}
