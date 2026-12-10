@@ -309,3 +309,4 @@ _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkTryEvalSuggestStxUnsafe =
 # pending (batch off until the landing gate): Lean.Elab.checkCbvSimprocType = elab::tactic::cbv_simproc::exports::check_cbv_simproc_type
 # pending (batch off until the landing gate): Lean.Elab.Command.elabCbvSimprocPattern = elab::tactic::cbv_simproc::exports::command_elab_cbv_simproc_pattern
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.expandUserTactic = elab::tactic::r#try::exports::expand_user_tactic
+# pending (batch off until the landing gate): Lean.Meta.Tactic.TryThis.addHaveSuggestion = meta::tactic::try_this::exports::add_have_suggestion

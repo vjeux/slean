@@ -434,6 +434,217 @@ fn add_exact_suggestion_core(
     })
 }
 
+slean_sym::name! {
+    K_TACTIC_LET = "Lean.Parser.Tactic.tacticLet__",
+    K_TACTIC_HAVE = "Lean.Parser.Tactic.tacticHave__",
+    K_LET_CONFIG = "Lean.Parser.Term.letConfig",
+    K_LET_DECL = "Lean.Parser.Term.letDecl",
+    K_LET_ID_DECL = "Lean.Parser.Term.letIdDecl",
+    K_LET_ID = "Lean.Parser.Term.letId",
+    K_TYPE_SPEC = "Lean.Parser.Term.typeSpec",
+    K_HYGIENE_INFO = "hygieneInfo",
+    N_UNDERSCORE = "_",
+    NS_LEAN = "Lean",
+    NS_LEAN_META = "Lean.Meta",
+    NS_LEAN_META_TACTIC = "Lean.Meta.Tactic",
+    NS_LEAN_META_TACTIC_TRY_THIS = "Lean.Meta.Tactic.TryThis",
+    NS_LEAN_PRETTY_PRINTER = "Lean.PrettyPrinter",
+    NS_LEAN_ELAB = "Lean.Elab",
+    NS_LEAN_ELAB_TACTIC = "Lean.Elab.Tactic",
+    NS_LEAN_SERVER = "Lean.Server",
+    NS_LEAN_SERVER_REQUEST_M = "Lean.Server.RequestM",
+}
+
+/// The namespaces open where `addHaveSuggestion`'s quotations are written, as their
+/// `hygieneInfo` identifiers carry them (the compiled closed term's list).
+fn have_hygiene_namespaces() -> Vec<lean_types::init::prelude::Name> {
+    let (lean, meta, meta_tactic, try_this) = (
+        NS_LEAN.get(),
+        NS_LEAN_META.get(),
+        NS_LEAN_META_TACTIC.get(),
+        NS_LEAN_META_TACTIC_TRY_THIS.get(),
+    );
+    let (pp, elab, elab_tactic, server, request_m) = (
+        NS_LEAN_PRETTY_PRINTER.get(),
+        NS_LEAN_ELAB.get(),
+        NS_LEAN_ELAB_TACTIC.get(),
+        NS_LEAN_SERVER.get(),
+        NS_LEAN_SERVER_REQUEST_M.get(),
+    );
+    [
+        try_this,
+        meta,
+        meta,
+        meta,
+        pp,
+        pp,
+        pp,
+        elab_tactic,
+        elab_tactic,
+        elab_tactic,
+        elab,
+        elab,
+        elab,
+        lean,
+        request_m,
+        request_m,
+        server,
+        server,
+        meta,
+        meta,
+        pp,
+        pp,
+        elab_tactic,
+        elab_tactic,
+        meta_tactic,
+        elab,
+        elab,
+        lean,
+    ]
+    .iter()
+    .map(|n| (*n).clone())
+    .collect()
+}
+
+/// `addHaveSuggestion ref h? t? e origSpan? checkState?`: a `have h : t := e` suggestion (`let`
+/// when `e` is not a proof; `h` and `: t` optional).
+#[allow(clippy::too_many_arguments)]
+pub fn add_have_suggestion(
+    t: &mut TacticM<'_>,
+    r#ref: &Syntax,
+    h_q: Option<&lean_types::init::prelude::Name>,
+    t_q: Option<&Expr>,
+    e: &Expr,
+    orig_span_q: lean_types::Option<Syntax>,
+    check_state_q: Option<&TacticSavedState>,
+) -> TacticResult<()> {
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_core::rt::message::{of_expr, of_name};
+    let ty = slean_meta::basic::MetaOps::infer_type(meta(t), e.clone())?;
+    let prop = slean_tactic::calls::is_prop(meta(t), ty)?;
+    let (tac, msg) = with_exposed_names(meta(t), |m| -> MetaResult<(TSyntax, MessageData)> {
+        let estx = delab_to_refinable_syntax(m, e)?;
+        let q = slean_tactic::quote::Q::new(m.inner().context());
+        // `let`/`have` `[letConfig] letDecl[letIdDecl[letId, binders, type?, ":=", value]]`
+        let mk = |kind: &'static lean_obj::LeanLazy<lean_types::init::prelude::Name>,
+                  kw: &str,
+                  id: Syntax,
+                  ty: Option<Syntax>| {
+            let ty = match ty {
+                Some(ty) => q.null(vec![q.node_of(K_TYPE_SPEC.get(), vec![q.atom(":"), ty])]),
+                None => q.null(vec![]),
+            };
+            q.node_of(
+                kind.get(),
+                vec![
+                    q.atom(kw),
+                    q.node_of(K_LET_CONFIG.get(), vec![q.null(vec![])]),
+                    q.node_of(
+                        K_LET_DECL.get(),
+                        vec![q.node_of(
+                            K_LET_ID_DECL.get(),
+                            vec![
+                                q.node_of(K_LET_ID.get(), vec![id]),
+                                q.null(vec![]),
+                                ty,
+                                q.atom(":="),
+                                estx.raw().clone(),
+                            ],
+                        )],
+                    ),
+                ],
+            )
+        };
+        let ident = |h: &lean_types::init::prelude::Name| slean_tactic::quote::mk_ident(h);
+        let this = || {
+            let pre = have_hygiene_namespaces()
+                .into_iter()
+                .map(lean_types::init::prelude::Preresolved::namespace)
+                .collect();
+            q.node_of(
+                K_HYGIENE_INFO.get(),
+                vec![q.ident("", &lean_types::init::prelude::Name::anonymous(), pre)],
+            )
+        };
+        let (stx, msg) = if let Some(tt) = t_q {
+            let tstx = delab_to_refinable_syntax(m, tt)?.raw().clone();
+            if prop {
+                match h_q {
+                    Some(h) => (
+                        mk(&K_TACTIC_HAVE, "have", ident(h), Some(tstx)),
+                        m!(
+                            "have ",
+                            of_name(h),
+                            " : ",
+                            of_expr(tt),
+                            " := ",
+                            of_expr(e),
+                            ""
+                        ),
+                    ),
+                    None => (
+                        mk(&K_TACTIC_HAVE, "have", this(), Some(tstx)),
+                        m!("have : ", of_expr(tt), " := ", of_expr(e), ""),
+                    ),
+                }
+            } else {
+                let h = h_q.cloned().unwrap_or_else(|| N_UNDERSCORE.get().clone());
+                (
+                    mk(&K_TACTIC_LET, "let", ident(&h), Some(tstx)),
+                    m!(
+                        "let ",
+                        of_name(&h),
+                        " : ",
+                        of_expr(tt),
+                        " := ",
+                        of_expr(e),
+                        ""
+                    ),
+                )
+            }
+        } else if prop {
+            match h_q {
+                Some(h) => (
+                    mk(&K_TACTIC_HAVE, "have", ident(h), None),
+                    m!("have ", of_name(h), " := ", of_expr(e), ""),
+                ),
+                None => (
+                    mk(&K_TACTIC_HAVE, "have", this(), None),
+                    m!("have := ", of_expr(e), ""),
+                ),
+            }
+        } else {
+            let h = h_q.cloned().unwrap_or_else(|| N_UNDERSCORE.get().clone());
+            (
+                mk(&K_TACTIC_LET, "let", ident(&h), None),
+                m!("let ", of_name(&h), " := ", of_expr(e), ""),
+            )
+        };
+        let msg = slean_core::rt::trace::TraceM::add_message_context(m, msg)?;
+        Ok((TSyntax::from_obj(stx.into_obj()), msg))
+    })?;
+    let (mut tac, mut msg) = (tac, msg);
+    if let Some(check_state) = check_state_q {
+        let Some((tac2, msg2)) = mk_validated_tactic(t, &tac, &msg, check_state, None)? else {
+            let m = mk_failed_to_make_tactic_msg(m!("a proof"), msg);
+            return orig::log_info_at_add_exact_suggestion(t, m).map(drop);
+        };
+        tac = tac2;
+        msg = msg2;
+    }
+    let s = tactic_suggestion(&tac, lean_types::Option::none(), Some(msg));
+    add_suggestion(
+        meta(t).inner_mut(),
+        r#ref,
+        s,
+        orig_span_q,
+        &LString::new("Try this:"),
+        lean_types::Option::none(),
+        lean_types::lean::meta::hint::DiffGranularity::None,
+        lean_calls::lean::message::NIL.get().clone(),
+    )
+}
+
 /// `addRewriteSuggestion ref rules type? loc? origSpan? checkState?`: a `rw [rules] at loc?`
 /// suggestion, with the goal after it (`type?`) as a comment, validated in `checkState?`
 /// (inserting `expose_names` when needed).
@@ -734,6 +945,27 @@ pub fn add_term_suggestions(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_have_suggestion(
+        t: &mut TacticM<'_>,
+        r#ref: Syntax,
+        h_q: lean_types::Option<lean_types::init::prelude::Name>,
+        t_q: lean_types::Option<Expr>,
+        e: Expr,
+        orig_span_q: lean_types::Option<Syntax>,
+        check_state_q: lean_types::Option<TacticSavedState>,
+    ) -> TacticResult<()> {
+        super::add_have_suggestion(
+            t,
+            &r#ref,
+            h_q.get(),
+            t_q.get(),
+            &e,
+            orig_span_q,
+            check_state_q.get(),
+        )
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn add_rewrite_suggestion(
