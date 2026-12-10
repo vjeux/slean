@@ -553,8 +553,35 @@ pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec
     ranges
 }
 
+/// `mkImportText ctx mod`: `import mod`, made `meta` (and then `public` outside private
+/// declarations) inside a `meta` declaration, or `public` from a public scope.
+pub fn mk_import_text(ctx: &ContextInfo, module: &Name) -> String {
+    use lean_types::lean::elab::info_tree::types::CommandContextInfoApi as _;
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let mut text = format!(
+        "import {}\n",
+        lean_calls::init::data::to_string::name::to_string(module.clone(), true).as_str()
+    );
+    if let Some(parent_decl) = ctx.parent_decl_q().get() {
+        let env = ctx.to_command_context_info().env().clone();
+        if lean_calls::lean::compiler::meta_attr::is_marked_meta(env, parent_decl.clone()) {
+            text = format!("meta {text}");
+            if !lean_calls::lean::private_name::is_private_name(parent_decl) {
+                text = format!("public {text}");
+            }
+        } else if ctx.to_command_context_info().env().is_exporting() {
+            text = format!("public {text}");
+        }
+    }
+    text
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_import_text(ctx: ContextInfo, module: Name) -> lean_obj::LString {
+        lean_obj::LString::new(&super::mk_import_text(&ctx, &module))
+    }
 
     pub fn wait_unknown_identifier_ranges(
         doc: EditableDocument,
