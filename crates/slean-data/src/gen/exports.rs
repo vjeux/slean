@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 16597a6329bf22d3
+//! ports.txt fingerprint: e009ce49165005d3
 
 lean_obj::export! {
     module lean = "Lean";
@@ -768,12 +768,10 @@ lean_obj::export! {
         l_Lean_Html_Syntax_contentItem_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.contentItem.formatter (boxed)
         l_Lean_Html_Syntax_contentItem_parenthesizer(O, O, O, O) -> O; // Lean.Html.Syntax.contentItem.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_contentItem_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.contentItem.parenthesizer (boxed)
-        l_Lean_Html_Syntax_contentWith(O) -> O; // Lean.Html.Syntax.contentWith def (Object) : Object
         l_Lean_Html_Syntax_content_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.content.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_content_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.content.formatter (boxed)
         l_Lean_Html_Syntax_content_parenthesizer(O, O, O, O) -> O; // Lean.Html.Syntax.content.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_content_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.content.parenthesizer (boxed)
-        l_Lean_Html_Syntax_elementWith(O) -> O; // Lean.Html.Syntax.elementWith def (Object) : Object
         l_Lean_Html_Syntax_elementWith_formatter(O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_elementWith_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.formatter (boxed)
         l_Lean_Html_Syntax_elementWith_parenthesizer(O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -837,34 +835,26 @@ lean_obj::export! {
         l_Lean_Html_Syntax_instReprValAttrView_repr(O, O) -> O; // Lean.Html.Syntax.instReprValAttrView.repr def (Object, @& TObject) : TObject
         l_Lean_Html_Syntax_instReprValAttrView_repr___boxed(O, O) -> O; // Lean.Html.Syntax.instReprValAttrView.repr (boxed)
         l_Lean_Html_Syntax_instReprValAttrView_repr___redArg(O) -> O; // Lean.Html.Syntax.instReprValAttrView.repr._redArg def (Object) : TObject
-        l_Lean_Html_Syntax_interp(u8) -> O; // Lean.Html.Syntax.interp def (UInt8) : Object
         l_Lean_Html_Syntax_interpKind(u8) -> O; // Lean.Html.Syntax.interpKind def (UInt8) : TObject
         l_Lean_Html_Syntax_interpKind___boxed(O) -> O; // Lean.Html.Syntax.interpKind (boxed)
-        l_Lean_Html_Syntax_interpMany(u8) -> O; // Lean.Html.Syntax.interpMany def (UInt8) : Object
-        l_Lean_Html_Syntax_interpMany___boxed(O) -> O; // Lean.Html.Syntax.interpMany (boxed)
         l_Lean_Html_Syntax_interpMany_formatter(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.formatter def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interpMany_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.formatter (boxed)
         l_Lean_Html_Syntax_interpMany_parenthesizer(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interpMany_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer (boxed)
         l_Lean_Html_Syntax_interpMany_parenthesizer___redArg(O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer._redArg def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interpMany_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.interpMany.parenthesizer._redArg (boxed)
-        l_Lean_Html_Syntax_interpWith(O, O, u8) -> O; // Lean.Html.Syntax.interpWith def (TObject, Object, UInt8) : Object
-        l_Lean_Html_Syntax_interpWith___boxed(O, O, O) -> O; // Lean.Html.Syntax.interpWith (boxed)
         l_Lean_Html_Syntax_interpWith_formatter(O, O, u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.formatter def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interpWith_formatter___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.formatter (boxed)
         l_Lean_Html_Syntax_interpWith_parenthesizer(O, O, u8, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interpWith_parenthesizer___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer (boxed)
         l_Lean_Html_Syntax_interpWith_parenthesizer___redArg(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer._redArg def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interpWith_parenthesizer___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interpWith.parenthesizer._redArg (boxed)
-        l_Lean_Html_Syntax_interp___boxed(O) -> O; // Lean.Html.Syntax.interp (boxed)
         l_Lean_Html_Syntax_interp_formatter(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interp.formatter def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interp_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.formatter (boxed)
         l_Lean_Html_Syntax_interp_parenthesizer(u8, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer def (UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interp_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer (boxed)
         l_Lean_Html_Syntax_interp_parenthesizer___redArg(O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer._redArg def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interp_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer._redArg (boxed)
-        l_Lean_Html_Syntax_rawSymbol(O, u8, O) -> O; // Lean.Html.Syntax.rawSymbol def (Object, UInt8, TObject) : Object
-        l_Lean_Html_Syntax_rawSymbol___boxed(O, O, O) -> O; // Lean.Html.Syntax.rawSymbol (boxed)
         l_Lean_Html_Syntax_rawSymbol_formatter(O, u8, O, O, O, O, O) -> O; // Lean.Html.Syntax.rawSymbol.formatter def (Object, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_rawSymbol_formatter___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Html.Syntax.rawSymbol.formatter (boxed)
         l_Lean_Html_Syntax_rawSymbol_formatter___redArg(O, O, O, O, O) -> O; // Lean.Html.Syntax.rawSymbol.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -893,6 +883,9 @@ lean_obj::export! {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn(x0: lean_obj::Obj, x1: lean_types::List<lean_obj::LString>, x2: &lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn___boxed;
     }
+    port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany" = crate::data::html_syntax::parse_first_many {
+        fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
+    }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.subsyntaxNodeAtom" = crate::data::html_syntax::subsyntax_node_atom {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_subsyntaxNodeAtom(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::Syntax;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_subsyntaxNodeAtom___boxed;
@@ -912,6 +905,22 @@ lean_obj::export! {
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.decodeCharacterReferences.go" = crate::data::html_syntax::decode_character_references_go {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_decodeCharacterReferences_go(x0: lean_types::init::prelude::TSyntax, x1: &lean_obj::LString, x2: lean_types::init::prelude::PosRaw, x3: lean_obj::LString, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LString via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_decodeCharacterReferences_go___boxed;
+    }
+    port "Lean.Html.Syntax.rawSymbol" = crate::data::html_syntax::raw_symbol {
+        fn l_Lean_Html_Syntax_rawSymbol(x0: lean_obj::LString, x1: bool, x2: lean_types::List<lean_obj::LString>) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Html_Syntax_rawSymbol___boxed;
+    }
+    port "Lean.Html.Syntax.interpWith" = crate::data::html_syntax::interp_with {
+        fn l_Lean_Html_Syntax_interpWith(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Html_Syntax_interpWith___boxed;
+    }
+    port "Lean.Html.Syntax.interp" = crate::data::html_syntax::interp {
+        fn l_Lean_Html_Syntax_interp(x0: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Html_Syntax_interp___boxed;
+    }
+    port "Lean.Html.Syntax.interpMany" = crate::data::html_syntax::interp_many {
+        fn l_Lean_Html_Syntax_interpMany(x0: bool) -> lean_types::lean::parser::types::Parser;
+        boxed l_Lean_Html_Syntax_interpMany___boxed;
     }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar" = crate::data::html_syntax::is_text_char {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar(x0: char) -> bool;
@@ -950,6 +959,12 @@ lean_obj::export! {
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar" = crate::data::html_syntax::is_attr_name_char {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar(x0: char) -> bool;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___boxed;
+    }
+    port "Lean.Html.Syntax.elementWith" = crate::data::html_syntax::element_with {
+        fn l_Lean_Html_Syntax_elementWith(x0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
+    }
+    port "Lean.Html.Syntax.contentWith" = crate::data::html_syntax::content_with {
+        fn l_Lean_Html_Syntax_contentWith(x0: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
     }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.contentItemFn" = crate::data::html_syntax::content_item_fn {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_contentItemFn(x0: lean_types::lean::parser::types::ParserContext, x1: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
@@ -1034,6 +1049,24 @@ lean_obj::export! {
     }
     port "Lean.Html.Syntax.ElementView.of._redArg" = crate::data::html_syntax::element_view_of_red_arg {
         fn l_Lean_Html_Syntax_ElementView_of___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Html.Syntax.rawSymbol._lam_0" = crate::data::html_syntax::lambdas::raw_symbol_lam_0 {
+        fn l_Lean_Html_Syntax_rawSymbol___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_rawSymbol___lam__0___boxed;
+    }
+    port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._lam_0" = crate::data::html_syntax::lambdas::parse_first_many_lam_0 {
+        fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._lam_1" = crate::data::html_syntax::lambdas::info_lam_1 {
+        fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed;
+    }
+    port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._lam_2" = crate::data::html_syntax::lambdas::info_lam_2 {
+        fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed;
+    }
+    port "Lean.Html.Syntax.contentWith._lam_0" = crate::data::html_syntax::lambdas::content_with_lam_0 {
+        fn l_Lean_Html_Syntax_contentWith___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -8693,8 +8726,6 @@ lean_obj::export! {
         l_Lean_addMessageContextFull___redArg(O, O, O, O, O, O) -> O; // Lean.addMessageContextFull._redArg def (Object, Object, Object, TObject, Object, Object) : TObject
         l_Lean_addMessageContextPartial(O, O, O, O, O) -> O; // Lean.addMessageContextPartial def (Erased, Object, Object, Object, Object) : TObject
         l_Lean_addMessageContextPartial___redArg(O, O, O, O) -> O; // Lean.addMessageContextPartial._redArg def (Object, Object, Object, Object) : TObject
-        l_Lean_inlineExpr(O, O) -> O; // Lean.inlineExpr def (Object, TObject) : Object
-        l_Lean_inlineExprTrailing(O, O) -> O; // Lean.inlineExprTrailing def (Object, TObject) : Object
         l_Lean_instAddMessageContextOfMonadLift(O, O, O, O) -> O; // Lean.instAddMessageContextOfMonadLift def (Erased, Erased, TObject, TObject) : TObject
         l_Lean_instAddMessageContextOfMonadLift___redArg(O, O) -> O; // Lean.instAddMessageContextOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0(O, O, O) -> O; // Lean.instAddMessageContextOfMonadLift._redArg._lam_0 def (TObject, TObject, Object) : TObject
@@ -8940,6 +8971,32 @@ lean_obj::export! {
     }
     port "Lean.MessageLog.append" = crate::vocab::message::message_log_append {
         fn l_Lean_MessageLog_append(x0: lean_types::lean::message::MessageLog, x1: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog;
+    }
+    port "Lean.inlineExpr" = crate::vocab::message_inline::inline_expr {
+        fn l_Lean_inlineExpr(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.inlineExpr._lam_0" = crate::vocab::message_inline::lambdas::inline_lam_0 {
+        fn l_Lean_inlineExpr___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_inlineExpr___lam__0___boxed;
+    }
+    port "Lean.inlineExpr._lam_2" = crate::vocab::message_inline::lambdas::inline_lam_2 {
+        fn l_Lean_inlineExpr___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_inlineExpr___lam__2___boxed;
+    }
+    port "Lean.inlineExprTrailing" = crate::vocab::message_inline::inline_expr_trailing {
+        fn l_Lean_inlineExprTrailing(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.inlineExprTrailing._lam_0" = crate::vocab::message_inline::lambdas::trailing_lam_0 {
+        fn l_Lean_inlineExprTrailing___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_inlineExprTrailing___lam__0___boxed;
+    }
+    port "Lean.inlineExprTrailing._lam_2" = crate::vocab::message_inline::lambdas::trailing_lam_2 {
+        fn l_Lean_inlineExprTrailing___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_inlineExprTrailing___lam__2___boxed;
+    }
+    port "Lean.MessageData.ofExpr._lam_0" = crate::vocab::message_inline::lambdas::of_expr_lam_0 {
+        fn l_Lean_MessageData_ofExpr___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l_Lean_MessageData_ofExpr___lam__0___boxed;
     }
     port "Lean.instBEqMessageSeverity.beq" = crate::derived::lean_inst_beq_message_severity_beq {
         fn l_Lean_instBEqMessageSeverity_beq(x0: u8 as lean_types::lean::message::MessageSeverity, x1: u8 as lean_types::lean::message::MessageSeverity) -> bool;
@@ -9752,26 +9809,11 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ToLevel, runtime_initialize_Init_Data_Rat_Basic] meta [];
     forward [
-        l_Lean_instToExprArrayOfToLevel(O, O, O) -> O; // Lean.instToExprArrayOfToLevel def (Erased, TObject, Object) : Object
-        l_Lean_instToExprArrayOfToLevel___redArg(O, O) -> O; // Lean.instToExprArrayOfToLevel._redArg def (TObject, Object) : Object
-        l_Lean_instToExprBitVec(O) -> O; // Lean.instToExprBitVec def (TObject) : Object
-        l_Lean_instToExprFin(O) -> O; // Lean.instToExprFin def (TObject) : Object
         l_Lean_instToExprISize_mkNat(O) -> O; // Lean.instToExprISize.mkNat def (TObject) : Object
-        l_Lean_instToExprInt16_mkNat(O) -> O; // Lean.instToExprInt16.mkNat def (TObject) : Object
-        l_Lean_instToExprInt32_mkNat(O) -> O; // Lean.instToExprInt32.mkNat def (TObject) : Object
-        l_Lean_instToExprInt64_mkNat(O) -> O; // Lean.instToExprInt64.mkNat def (TObject) : Object
-        l_Lean_instToExprInt8_mkNat(O) -> O; // Lean.instToExprInt8.mkNat def (TObject) : Object
         l_Lean_instToExprListOfToLevel(O, O, O) -> O; // Lean.instToExprListOfToLevel def (Erased, TObject, Object) : Object
         l_Lean_instToExprListOfToLevel___redArg(O, O) -> O; // Lean.instToExprListOfToLevel._redArg def (TObject, Object) : Object
         l_Lean_instToExprOptionOfToLevel(O, O, O) -> O; // Lean.instToExprOptionOfToLevel def (Erased, TObject, Object) : Object
         l_Lean_instToExprOptionOfToLevel___redArg(O, O) -> O; // Lean.instToExprOptionOfToLevel._redArg def (TObject, Object) : Object
-        l_Lean_instToExprProdOfToLevel(O, O, O, O, O, O) -> O; // Lean.instToExprProdOfToLevel def (Erased, Erased, TObject, TObject, Object, Object) : Object
-        l_Lean_instToExprProdOfToLevel___redArg(O, O, O, O) -> O; // Lean.instToExprProdOfToLevel._redArg def (TObject, TObject, Object, Object) : Object
-        l_Lean_instToExprRat_mkInt(O) -> O; // Lean.instToExprRat.mkInt def (@& TObject) : Object
-        l_Lean_instToExprRat_mkInt___boxed(O) -> O; // Lean.instToExprRat.mkInt (boxed)
-        l_Lean_instToExprRat_mkNat(O) -> O; // Lean.instToExprRat.mkNat def (TObject) : Object
-        l___private_Lean_ToExpr_0__Lean_List_toExprAux(O, O, O, O, O) -> O; // _private.Lean.ToExpr.0.Lean.List.toExprAux def (Erased, Object, @& Object, Object, TObject) : Object
-        l___private_Lean_ToExpr_0__Lean_List_toExprAux___boxed(O, O, O, O, O) -> O; // _private.Lean.ToExpr.0.Lean.List.toExprAux (boxed)
     ];
     aliases [];
     globals [l_Lean_instToExprBool, l_Lean_instToExprChar, l_Lean_instToExprFVarId, l_Lean_instToExprFilePath, l_Lean_instToExprISize, l_Lean_instToExprInt, l_Lean_instToExprInt16, l_Lean_instToExprInt32, l_Lean_instToExprInt64, l_Lean_instToExprInt8, l_Lean_instToExprLiteral, l_Lean_instToExprName, l_Lean_instToExprNat, l_Lean_instToExprPreresolved, l_Lean_instToExprRat, l_Lean_instToExprString, l_Lean_instToExprUInt16, l_Lean_instToExprUInt32, l_Lean_instToExprUInt64, l_Lean_instToExprUInt8, l_Lean_instToExprUSize, l_Lean_instToExprUnit];
@@ -9781,6 +9823,56 @@ lean_obj::export! {
     }
     port "Lean.instToExprInt.mkNat" = crate::vocab::to_expr::inst_to_expr_int_mk_nat {
         fn l_Lean_instToExprInt_mkNat(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.ToExpr.0.Lean.List.toExprAux" = crate::vocab::to_expr::to_expr_entries::list_to_expr_aux {
+        fn l___private_Lean_ToExpr_0__Lean_List_toExprAux(x0: _ O, x1: lean_types::lean::to_expr::ToExpr<lean_obj::Obj>, x2: &lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_types::List<lean_obj::Obj>) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_ToExpr_0__Lean_List_toExprAux___boxed;
+        red_arg l___private_Lean_ToExpr_0__Lean_List_toExprAux___redArg(x1, x2 borrowed, x3, x4) boxed l___private_Lean_ToExpr_0__Lean_List_toExprAux___redArg___boxed;
+    }
+    port "Lean.instToExprArrayOfToLevel" = crate::vocab::to_expr::instances::inst_to_expr_array_of_to_level {
+        fn l_Lean_instToExprArrayOfToLevel(x0: _ O, x1: lean_types::lean::to_level::ToLevel, x2: lean_types::lean::to_expr::ToExpr<lean_obj::Obj>) -> lean_types::lean::to_expr::ToExpr<lean_obj::LArray<lean_obj::Obj>>;
+        red_arg l_Lean_instToExprArrayOfToLevel___redArg(x1, x2);
+    }
+    port "Lean.instToExprArrayOfToLevel._redArg._lam_0" = crate::vocab::to_expr::instances::lambdas::array_lam_0 {
+        fn l_Lean_instToExprArrayOfToLevel___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToExprProdOfToLevel" = crate::vocab::to_expr::instances::inst_to_expr_prod_of_to_level {
+        fn l_Lean_instToExprProdOfToLevel(x0: _ O, x1: _ O, x2: lean_types::lean::to_level::ToLevel, x3: lean_types::lean::to_level::ToLevel, x4: lean_types::lean::to_expr::ToExpr<lean_obj::Obj>, x5: lean_types::lean::to_expr::ToExpr<lean_obj::Obj>) -> lean_types::lean::to_expr::ToExpr<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_instToExprProdOfToLevel___redArg(x2, x3, x4, x5);
+    }
+    port "Lean.instToExprProdOfToLevel._redArg._lam_0" = crate::vocab::to_expr::instances::lambdas::prod_lam_0 {
+        fn l_Lean_instToExprProdOfToLevel___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToExprFin" = crate::vocab::to_expr::instances::inst_to_expr_fin {
+        fn l_Lean_instToExprFin(x0: lean_obj::Nat) -> lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::Fin>;
+    }
+    port "Lean.instToExprFin._lam_0" = crate::vocab::to_expr::instances::lambdas::fin_lam_0 {
+        fn l_Lean_instToExprFin___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToExprBitVec" = crate::vocab::to_expr::instances::inst_to_expr_bit_vec {
+        fn l_Lean_instToExprBitVec(x0: lean_obj::Nat) -> lean_types::lean::to_expr::ToExpr<lean_types::init::prelude::BitVec>;
+    }
+    port "Lean.instToExprBitVec._lam_0" = crate::vocab::to_expr::instances::lambdas::bit_vec_lam_0 {
+        fn l_Lean_instToExprBitVec___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToExprRat.mkNat" = crate::vocab::to_expr::instances::rat_mk_nat {
+        fn l_Lean_instToExprRat_mkNat(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.instToExprRat.mkInt" = crate::vocab::to_expr::to_expr_entries::rat_mk_int {
+        fn l_Lean_instToExprRat_mkInt(x0: &lean_obj::Int) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_instToExprRat_mkInt___boxed;
+    }
+    port "Lean.instToExprInt8.mkNat" = crate::vocab::to_expr::instances::int8_mk_nat {
+        fn l_Lean_instToExprInt8_mkNat(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.instToExprInt16.mkNat" = crate::vocab::to_expr::instances::int16_mk_nat {
+        fn l_Lean_instToExprInt16_mkNat(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.instToExprInt32.mkNat" = crate::vocab::to_expr::instances::int32_mk_nat {
+        fn l_Lean_instToExprInt32_mkNat(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.instToExprInt64.mkNat" = crate::vocab::to_expr::instances::int64_mk_nat {
+        fn l_Lean_instToExprInt64_mkNat(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
     }
 }
 
@@ -11468,35 +11560,6 @@ lean_obj::export! {
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_data_html_syntax_pending;
-    port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany" = crate::data::html_syntax::parse_first_many {
-        fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
-    }
-    port "Lean.Html.Syntax.rawSymbol" = crate::data::html_syntax::raw_symbol {
-        fn l_Lean_Html_Syntax_rawSymbol(x0: lean_obj::LString, x1: bool, x2: lean_types::List<lean_obj::LString>) -> lean_types::lean::parser::types::Parser;
-        boxed l_Lean_Html_Syntax_rawSymbol___boxed;
-    }
-    port "Lean.Html.Syntax.interpWith" = crate::data::html_syntax::interp_with {
-        fn l_Lean_Html_Syntax_interpWith(x0: lean_types::init::prelude::Name, x1: lean_obj::LString, x2: bool) -> lean_types::lean::parser::types::Parser;
-        boxed l_Lean_Html_Syntax_interpWith___boxed;
-    }
-    port "Lean.Html.Syntax.interp" = crate::data::html_syntax::interp {
-        fn l_Lean_Html_Syntax_interp(x0: bool) -> lean_types::lean::parser::types::Parser;
-        boxed l_Lean_Html_Syntax_interp___boxed;
-    }
-    port "Lean.Html.Syntax.interpMany" = crate::data::html_syntax::interp_many {
-        fn l_Lean_Html_Syntax_interpMany(x0: bool) -> lean_types::lean::parser::types::Parser;
-        boxed l_Lean_Html_Syntax_interpMany___boxed;
-    }
-    port "Lean.Html.Syntax.elementWith" = crate::data::html_syntax::element_with {
-        fn l_Lean_Html_Syntax_elementWith(x0: lean_types::lean::parser::types::Parser) -> lean_types::lean::parser::types::Parser;
-    }
-    port "Lean.Html.Syntax.contentWith" = crate::data::html_syntax::content_with {
-        fn l_Lean_Html_Syntax_contentWith(x0: lean_obj::Obj) -> lean_types::lean::parser::types::Parser;
     }
 }
 
