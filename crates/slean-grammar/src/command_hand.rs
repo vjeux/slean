@@ -73,3 +73,8 @@ pub fn inst_coe_tsyntax_lean_2() -> lean_obj::Obj {
 pub fn coe_tsyntax_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
     stx.clone()
 }
+/// The `bracketedBinderF` coercion's lambda: the syntax itself (its own entry: one exported
+/// function per declaration).
+pub fn coe_tsyntax_1_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
+    stx.clone()
+}

@@ -115,11 +115,11 @@ _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecid
 _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.unusedInstancesMsg = unused_decidable_in_type::entries::unused_instances_msg
 Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0 = unused_decidable_in_type::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
 # runtime: closed-term constants built from their definitions (spec 002 FR16), instead of the originals' globals:
-# pending (runtime, constants batch 3): Lean.Linter.Coe.coeLinter = constants::coe_linter
-# pending (runtime, constants batch 3): Lean.Linter.MissingDocs.missingDocs = constants::missing_docs
-# pending (runtime, constants batch 3): Lean.Linter.unusedSimpArgs = constants::unused_simp_args
-# pending (runtime, constants batch 3): Lean.Linter.constructorNameAsVariable = constants::constructor_name_as_variable
-# pending (runtime, constants batch 3): Lean.Linter.suspiciousUnexpanderPatterns = constants::suspicious_unexpander_patterns
+Lean.Linter.Coe.coeLinter = constants::coe_linter
+Lean.Linter.MissingDocs.missingDocs = constants::missing_docs
+Lean.Linter.unusedSimpArgs = constants::unused_simp_args
+Lean.Linter.constructorNameAsVariable = constants::constructor_name_as_variable
+Lean.Linter.suspiciousUnexpanderPatterns = constants::suspicious_unexpander_patterns
 Lean.Linter.List.allowedIndices = constants::allowed_indices
 Lean.Linter.List.allowedWidths = constants::allowed_widths
 Lean.Linter.List.allowedBitVecWidths = constants::allowed_bit_vec_widths

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0afdf3e0fed48be2
+//! ports.txt fingerprint: 098dbfac6cae1a37
 
 lean_obj::export! {
     module lean_linter_basic = "Lean.Linter.Basic";
@@ -35,7 +35,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Elab_Command] meta [];
     forward [
     ];
-    aliases [l_Lean_Linter_suspiciousUnexpanderPatterns];
+    aliases [];
     globals [l_Lean_Linter_linter_suspiciousUnexpanderPatterns];
     scalar_globals [];
     port "Lean.Linter.getLinterSuspiciousUnexpanderPatterns" = crate::builtin::entries::get_linter_suspicious_unexpander_patterns {
@@ -46,6 +46,7 @@ lean_obj::export! {
         fn l_Lean_Linter_suspiciousUnexpanderPatterns___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_suspiciousUnexpanderPatterns___lam__0___boxed;
     }
+    global l_Lean_Linter_suspiciousUnexpanderPatterns = crate::constants::suspicious_unexpander_patterns;
 }
 
 lean_obj::export! {
@@ -83,13 +84,14 @@ lean_obj::export! {
         l_Lean_Linter_Coe_shouldWarnOnDeprecatedCoercions(O, O, O) -> O; // Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions def (Erased, Object, Object) : TObject
         l_Lean_Linter_Coe_shouldWarnOnDeprecatedCoercions___redArg(O, O) -> O; // Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions._redArg def (Object, Object) : TObject
     ];
-    aliases [l_Lean_Linter_Coe_coeLinter];
+    aliases [];
     globals [l_Lean_Linter_Coe_linter_deprecatedCoercions];
     scalar_globals [];
     port "Lean.Linter.Coe.coeLinter._lam_0" = crate::coe::entries::lam_0 {
         fn l_Lean_Linter_Coe_coeLinter___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_Coe_coeLinter___lam__0___boxed;
     }
+    global l_Lean_Linter_Coe_coeLinter = crate::constants::coe_linter;
     global l_Lean_Linter_Coe_coercionsBannedInCore = crate::constants::coercions_banned_in_core;
 }
 
@@ -103,13 +105,14 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
     ];
-    aliases [l_Lean_Linter_constructorNameAsVariable];
+    aliases [];
     globals [l_Lean_Linter_linter_constructorNameAsVariable];
     scalar_globals [];
     port "Lean.Linter.constructorNameAsVariable._lam_0" = crate::constructor_as_variable::entries::lam_0 {
         fn l_Lean_Linter_constructorNameAsVariable___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_constructorNameAsVariable___lam__0___boxed;
     }
+    global l_Lean_Linter_constructorNameAsVariable = crate::constants::constructor_name_as_variable;
 }
 
 lean_obj::export! {
@@ -618,7 +621,7 @@ lean_obj::export! {
         l_Lean_Linter_MissingDocs_mkHandlerUnsafe(O, O) -> O; // Lean.Linter.MissingDocs.mkHandlerUnsafe def (TObject, @& Object, Void) : Object
         l_Lean_Linter_MissingDocs_mkHandlerUnsafe___boxed(O, O, O) -> O; // Lean.Linter.MissingDocs.mkHandlerUnsafe (boxed)
     ];
-    aliases [l_Lean_Linter_MissingDocs_missingDocs];
+    aliases [];
     globals [l_Lean_Linter_MissingDocs_builtinHandlersRef, l_Lean_Linter_MissingDocs_missingDocsExt, l_Lean_Linter_linter_missingDocs];
     scalar_globals [];
     port "Lean.Linter.getLinterMissingDocs" = crate::missing_docs::entries::get_linter_missing_docs {
@@ -754,6 +757,7 @@ lean_obj::export! {
         boxed l_Lean_Linter_MissingDocs_handleMutual___boxed;
         red_arg l_Lean_Linter_MissingDocs_handleMutual___redArg(x1 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Linter_MissingDocs_handleMutual___redArg___boxed;
     }
+    global l_Lean_Linter_MissingDocs_missingDocs = crate::constants::missing_docs;
 }
 
 lean_obj::export! {
@@ -823,13 +827,14 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Simp, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
     ];
-    aliases [l_Lean_Linter_unusedSimpArgs];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Linter.unusedSimpArgs._lam_0" = crate::unused_simp_args::entries::lam_0 {
         fn l_Lean_Linter_unusedSimpArgs___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_unusedSimpArgs___lam__0___boxed;
     }
+    global l_Lean_Linter_unusedSimpArgs = crate::constants::unused_simp_args;
 }
 
 lean_obj::export! {
@@ -935,23 +940,8 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_linter_builtin_pending;
-    global l_Lean_Linter_suspiciousUnexpanderPatterns = crate::constants::suspicious_unexpander_patterns;
-}
-
-lean_obj::export! {
     pending lean_linter_checkunivs_pending;
     global l_Lean_Linter_CheckUnivs_checkUnivsLinter = crate::constants::check_univs_linter;
-}
-
-lean_obj::export! {
-    pending lean_linter_coe_pending;
-    global l_Lean_Linter_Coe_coeLinter = crate::constants::coe_linter;
-}
-
-lean_obj::export! {
-    pending lean_linter_constructorasvariable_pending;
-    global l_Lean_Linter_constructorNameAsVariable = crate::constants::constructor_name_as_variable;
 }
 
 lean_obj::export! {
@@ -977,17 +967,11 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_linter_missingdocs_pending;
-    global l_Lean_Linter_MissingDocs_missingDocs = crate::constants::missing_docs;
     port "Lean.Linter.MissingDocs.handleIn" = crate::missing_docs::run_entries::handle_in {
         fn l_Lean_Linter_MissingDocs_handleIn(x0: bool, x1: &lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Linter_MissingDocs_handleIn___boxed;
         red_arg l_Lean_Linter_MissingDocs_handleIn___redArg(x1 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Linter_MissingDocs_handleIn___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_linter_unusedsimpargs_pending;
-    global l_Lean_Linter_unusedSimpArgs = crate::constants::unused_simp_args;
 }
 
 lean_obj::export! {
