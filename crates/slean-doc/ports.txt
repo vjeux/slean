@@ -221,3 +221,4 @@ _private.Lean.Elab.DocString.Builtin.0.Lean.Doc.lean.runCommand = elab::doc_stri
 # pending (constants): Lean.Doc.instFromDocArgDataValue = elab::doc_string::constants::inst_from_doc_arg_data_value
 # pending (constants): Lean.Doc.instFromDocArgBool = elab::doc_string::constants::inst_from_doc_arg_bool
 # pending (constants): Lean.Doc.instFromDocArgMessageSeverity = elab::doc_string::constants::inst_from_doc_arg_message_severity
+# pending (constants): Lean.Doc.instMonadLiftTermElabMDocM = elab::doc_string::constants::inst_monad_lift_term_elab_m_doc_m

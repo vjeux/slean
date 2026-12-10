@@ -4359,4 +4359,16 @@ pub mod constants {
     > {
         from_doc_arg_inst(from_doc_arg_paps::message_severity())
     }
+
+    mod monad_lift_paps {
+        lean_obj::import! {
+            pub pap fn monad_lift() -> lean_obj::closure::Closure = "l_Lean_Doc_instMonadLiftTermElabMDocM___private__1___boxed" / 12;
+        }
+    }
+
+    /// `instMonadLiftTermElabMDocM`: its `monadLift` (the ported method) as a closure.
+    pub fn inst_monad_lift_term_elab_m_doc_m() -> lean_obj::Obj {
+        use lean_obj::Value as _;
+        monad_lift_paps::monad_lift().into_obj()
+    }
 }
