@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-pub const USAGE: &str = "  remaining [--lean-src DIR] [--root DIR] [--module M] [--by-kind] [--wip]
+pub const USAGE: &str = "  remaining [--lean-src DIR] [--root DIR] [--module M] [--by-kind] [--wip] [--modules OWNERS] [--work-left [--reached FILE]]
       The Lean code left to port, per owner, in code lines of declarations with compiled code
       (theorems, structures, inductives, classes and axioms need no port; derived instances have
       no source; Init, Std and the modules kept in Lean are left out), beside what is ported:
@@ -480,6 +480,73 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 format!("{:?}", status(&c.name, module, &on, &pending, &fns))
             };
             println!("{s:10} {n:5}  {} {}", c.kind, c.name);
+        }
+        return Ok(());
+    }
+    // --work-left [--reached FILE]: per owner, the lines left with a rough hours-left (600 lines an
+    // hour), beside the reached (a) forwards (a discovery run's discovery.tsv), the copied
+    // constants and the startup initializer modules (the coordinator's load balancing, Dec 10).
+    if args.iter().any(|a| a == "--work-left") {
+        let left = remaining(&src, &on, &pending, &fns)?;
+        let reached_file = args
+            .iter()
+            .position(|a| a == "--reached")
+            .and_then(|i| args.get(i + 1));
+        let mut tests: BTreeSet<String> = BTreeSet::new();
+        let mut inits: BTreeMap<String, usize> = BTreeMap::new();
+        if let Some(f) = reached_file {
+            for l in std::fs::read_to_string(f)
+                .map_err(|e| format!("{f}: {e}"))?
+                .lines()
+            {
+                let cols: Vec<&str> = l.split('\t').collect();
+                if cols.len() < 3 {
+                    continue;
+                }
+                tests.insert(cols[0].trim_end_matches("___boxed").to_string());
+                if cols[0].starts_with("meta_initialize_") {
+                    *inits.entry(cols[2].to_string()).or_default() += 1;
+                }
+            }
+        }
+        let (ported, _) = port_entries(&root);
+        let mut fwd: BTreeMap<String, usize> = BTreeMap::new();
+        let mut consts: BTreeMap<String, usize> = BTreeMap::new();
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
+                    for (m, s) in crate::originals::unported_forwards(&t, &ported) {
+                        if tests.contains(&s) {
+                            *fwd.entry(crate::porting::owner(&m).to_string())
+                                .or_default() += 1;
+                        }
+                    }
+                    for (m, _, _) in crate::originals::copied_globals(&t) {
+                        *consts
+                            .entry(crate::porting::owner(&m).to_string())
+                            .or_default() += 1;
+                    }
+                }
+            }
+        }
+        let mut rows: Vec<(&String, usize)> = left
+            .iter()
+            .map(|(o, l)| (o, l.module_lines + l.decl_lines))
+            .collect();
+        rows.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        println!(
+            "Work left per owner at {head} (hours: lines left at 600 an hour; flagged under 2 hours{}):\n\n| owner | lines left | ~hours | reached (a) forwards | copied constants | startup init modules |\n|---|--:|--:|--:|--:|--:|",
+            reached_file.map_or(String::new(), |f| format!("; reached and startup from {f}"))
+        );
+        for (o, n) in rows {
+            let h = n as f64 / 600.0;
+            println!(
+                "| {o}{} | {n} | {h:.1} | {} | {} | {} |",
+                if h < 2.0 { " ⚑" } else { "" },
+                fwd.get(o).copied().unwrap_or(0),
+                consts.get(o).copied().unwrap_or(0),
+                inits.get(o).copied().unwrap_or(0)
+            );
         }
         return Ok(());
     }
