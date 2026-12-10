@@ -3,7 +3,18 @@
 
 /// `Lean.BinderInfo` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::expr::BinderInfo::Default)]
 #[lean(name = "Lean.BinderInfo", rust = crate::lean::expr::BinderInfo, enumeration)]
 pub enum BinderInfo {
     /// `Lean.BinderInfo.default`
@@ -546,7 +557,8 @@ pub mod kinds {
     pub struct Expr;
     pub struct ExprStructEq;
     pub struct FVarId;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::expr::Literal as crate::lean::expr::LiteralApi>::nat_val(lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Literal", rust = crate::lean::expr::Literal, inductive)]
     #[lean(ctor = "natVal", variant = NatVal, mk = <crate::lean::expr::Literal as crate::lean::expr::LiteralApi>::nat_val(val), fields(val: lean_obj::Nat = "val"))]
     #[lean(reprctor = "Lean.Literal.natVal", variant = NatVal, args(val))]

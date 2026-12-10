@@ -3,15 +3,188 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Meta.Grind.AC.instInhabitedState.default`.
+pub fn lean_meta_grind_ac_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::ac::types::State {
+    <lean_types::lean::meta::tactic::grind::ac::types::State as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.AC.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ac_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::types::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::ac::types::State>>::mk(<lean_types::lean::meta::tactic::grind::ac::types::State as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.AC.instInhabitedStruct.default`.
+pub fn lean_meta_grind_ac_inst_inhabited_struct_default()
+-> lean_types::lean::meta::tactic::grind::ac::types::Struct {
+    <lean_types::lean::meta::tactic::grind::ac::types::Struct as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.AC.instInhabitedStruct`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ac_inst_inhabited_struct()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::types::Struct> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::ac::types::Struct> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::ac::types::Struct>>::mk(<lean_types::lean::meta::tactic::grind::ac::types::Struct as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedActionResult.default`.
+pub fn lean_meta_grind_inst_inhabited_action_result_default()
+-> lean_types::lean::meta::tactic::grind::types::ActionResult {
+    <lean_types::lean::meta::tactic::grind::types::ActionResult as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedActionResult`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_action_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ActionResult>>::mk(<lean_types::lean::meta::tactic::grind::types::ActionResult as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedCommRingState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_comm_ring_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedRingState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_ring_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedSemiringState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedSemiringState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::SemiringState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedState.default`.
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State {
+    <lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.CommRing.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_comm_ring_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State>>::mk(<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase.default`.
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_default()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case {
+    <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case>>::mk(<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default`.
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_kind_default()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind {
+    <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_kind()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind>>::mk(<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult.default`.
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result_default()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult {
+    <lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult>>::mk(<lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind.beq`.
 pub fn lean_meta_grind_arith_cutsat_search_inst_beq_kind_beq(
     a: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind,
     b: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind.beq`.
+    pap fn lean_meta_grind_arith_cutsat_search_inst_beq_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind`: the closure over its one method.
+pub fn lean_meta_grind_arith_cutsat_search_inst_beq_kind() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_arith_cutsat_search_inst_beq_kind_closure(),
+    ))
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedVarInfo.default`.
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_var_info_default()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo {
+    <lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedVarInfo`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_cutsat_inst_inhabited_var_info()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo>>::mk(<lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Arith.Linear.instInhabitedCase.default`.
+pub fn lean_meta_grind_arith_linear_inst_inhabited_case_default()
+-> lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case {
+    <lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.Linear.instInhabitedCase`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_linear_inst_inhabited_case() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case>>::mk(<lean_types::lean::meta::tactic::grind::arith::linear::search_m::Case as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedCaseTrace.default`.
+pub fn lean_meta_grind_inst_inhabited_case_trace_default()
+-> lean_types::lean::meta::tactic::grind::types::CaseTrace {
+    <lean_types::lean::meta::tactic::grind::types::CaseTrace as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedCaseTrace`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_case_trace()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CaseTrace>>::mk(<lean_types::lean::meta::tactic::grind::types::CaseTrace as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedCasesEntry.default`.
+pub fn lean_meta_grind_inst_inhabited_cases_entry_default()
+-> lean_types::lean::meta::tactic::grind::cases::CasesEntry {
+    <lean_types::lean::meta::tactic::grind::cases::CasesEntry as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedCasesEntry`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_cases_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::cases::CasesEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::cases::CasesEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::cases::CasesEntry>>::mk(<lean_types::lean::meta::tactic::grind::cases::CasesEntry as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instBEqCheckResult.beq`.
 pub fn lean_meta_grind_inst_beq_check_result_beq(
@@ -20,12 +193,214 @@ pub fn lean_meta_grind_inst_beq_check_result_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqCheckResult.beq`.
+    pap fn lean_meta_grind_inst_beq_check_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCheckResult_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqCheckResult`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_check_result() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_beq_check_result_closure(),
+    ))
+}
 /// `Lean.Meta.Grind.instReprCheckResult.repr`.
 pub fn lean_meta_grind_inst_repr_check_result_repr(
     x: lean_types::lean::meta::tactic::grind::check_result::CheckResult,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprCheckResult.repr`.
+    pap fn lean_meta_grind_inst_repr_check_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprCheckResult_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprCheckResult`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_check_result() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_repr_check_result_closure(),
+    ))
+}
+/// `Lean.Meta.Grind.Clean.instInhabitedState.default`.
+pub fn lean_meta_grind_clean_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::types::CleanState {
+    <lean_types::lean::meta::tactic::grind::types::CleanState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Clean.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_clean_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CleanState>>::mk(<lean_types::lean::meta::tactic::grind::types::CleanState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedCnstrRHS.default`.
+pub fn lean_meta_grind_inst_inhabited_cnstr_rhs_default()
+-> lean_types::lean::meta::tactic::grind::extension::CnstrRHS {
+    <lean_types::lean::meta::tactic::grind::extension::CnstrRHS as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedCnstrRHS`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_cnstr_rhs()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>>::mk(<lean_types::lean::meta::tactic::grind::extension::CnstrRHS as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedCounters.default`.
+pub fn lean_meta_grind_inst_inhabited_counters_default()
+-> lean_types::lean::meta::tactic::grind::types::Counters {
+    <lean_types::lean::meta::tactic::grind::types::Counters as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedCounters`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_counters()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::Counters>>::mk(<lean_types::lean::meta::tactic::grind::types::Counters as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default`.
+pub fn lean_meta_grind_inst_inhabited_delayed_theorem_instance_default()
+-> lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance {
+    <lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_delayed_theorem_instance()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance>>::mk(<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedChoice.default`.
+pub fn lean_meta_grind_ematch_inst_inhabited_choice_default()
+-> lean_types::lean::meta::tactic::grind::e_match::Choice {
+    <lean_types::lean::meta::tactic::grind::e_match::Choice as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedChoice`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ematch_inst_inhabited_choice()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Choice> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Choice> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Choice>>::mk(<lean_types::lean::meta::tactic::grind::e_match::Choice as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedCnstr.default`.
+pub fn lean_meta_grind_ematch_inst_inhabited_cnstr_default()
+-> lean_types::lean::meta::tactic::grind::e_match::Cnstr {
+    <lean_types::lean::meta::tactic::grind::e_match::Cnstr as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedCnstr`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ematch_inst_inhabited_cnstr()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Cnstr> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Cnstr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Cnstr>>::mk(<lean_types::lean::meta::tactic::grind::e_match::Cnstr as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedContext.default`.
+pub fn lean_meta_grind_ematch_inst_inhabited_context_default()
+-> lean_types::lean::meta::tactic::grind::e_match::Context {
+    <lean_types::lean::meta::tactic::grind::e_match::Context as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedContext`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ematch_inst_inhabited_context()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Context> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match::Context>>::mk(<lean_types::lean::meta::tactic::grind::e_match::Context as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedSearchState.default`.
+pub fn lean_meta_grind_ematch_inst_inhabited_search_state_default()
+-> lean_types::lean::meta::tactic::grind::e_match::SearchState {
+    <lean_types::lean::meta::tactic::grind::e_match::SearchState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedSearchState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ematch_inst_inhabited_search_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match::SearchState>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::e_match::SearchState,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::e_match::SearchState,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::e_match::SearchState as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedState.default`.
+pub fn lean_meta_grind_ematch_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::types::EMatchState {
+    <lean_types::lean::meta::tactic::grind::types::EMatchState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.EMatch.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_ematch_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchState>>::mk(<lean_types::lean::meta::tactic::grind::types::EMatchState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default`.
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_info_default()
+-> lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo {
+    <lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchDiagNode.default`.
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_node_default()
+-> lean_types::lean::meta::tactic::grind::types::EMatchDiagNode {
+    <lean_types::lean::meta::tactic::grind::types::EMatchDiagNode as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchDiagNode`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_node() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::types::EMatchDiagNode,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::types::EMatchDiagNode,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::types::EMatchDiagNode,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::types::EMatchDiagNode as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default`.
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_source_default()
+-> lean_types::lean::meta::tactic::grind::types::EMatchDiagSource {
+    <lean_types::lean::meta::tactic::grind::types::EMatchDiagSource as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchDiagSource`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_ematch_diag_source() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::types::EMatchDiagSource,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource>>::mk(<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchTheorem.default`.
+pub fn lean_meta_grind_inst_inhabited_ematch_theorem_default()
+-> lean_types::lean::meta::tactic::grind::extension::EMatchTheorem {
+    <lean_types::lean::meta::tactic::grind::extension::EMatchTheorem as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchTheorem`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_ematch_theorem() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>>::mk(<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchTheoremConstraint.default`.
+pub fn lean_meta_grind_inst_inhabited_ematch_theorem_constraint_default()
+-> lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint {
+    <lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchTheoremConstraint`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_ematch_theorem_constraint()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>>::mk(<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`.
 pub fn lean_meta_grind_inst_beq_ematch_theorem_kind_beq(
@@ -34,11 +409,54 @@ pub fn lean_meta_grind_inst_beq_ematch_theorem_kind_beq(
 ) -> bool {
     BEq::beq(a, b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`.
+    pap fn lean_meta_grind_inst_beq_ematch_theorem_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqEMatchTheoremKind`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_ematch_theorem_kind() -> lean_types::init::prelude::BEq<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_beq_ematch_theorem_kind_closure(),
+    ))
+}
 /// `Lean.Meta.Grind.instHashableEMatchTheoremKind.hash`.
 pub fn lean_meta_grind_inst_hashable_ematch_theorem_kind_hash(
     x: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
 ) -> u64 {
     Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instHashableEMatchTheoremKind.hash`.
+    pap fn lean_meta_grind_inst_hashable_ematch_theorem_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.instHashableEMatchTheoremKind`: the closure over its one method.
+pub fn lean_meta_grind_inst_hashable_ematch_theorem_kind() -> lean_types::init::prelude::Hashable<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_hashable_ematch_theorem_kind_closure(),
+    ))
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchTheoremKind.default`.
+pub fn lean_meta_grind_inst_inhabited_ematch_theorem_kind_default()
+-> lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind {
+    <lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEMatchTheoremKind`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_ematch_theorem_kind() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>>::mk(<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instReprEMatchTheoremKind.repr`.
 pub fn lean_meta_grind_inst_repr_ematch_theorem_kind_repr(
@@ -47,12 +465,95 @@ pub fn lean_meta_grind_inst_repr_ematch_theorem_kind_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprEMatchTheoremKind.repr`.
+    pap fn lean_meta_grind_inst_repr_ematch_theorem_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprEMatchTheoremKind_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprEMatchTheoremKind`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_ematch_theorem_kind() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_repr_ematch_theorem_kind_closure(),
+    ))
+}
+/// `Lean.Meta.Grind.instInhabitedENode.default`.
+pub fn lean_meta_grind_inst_inhabited_enode_default()
+-> lean_types::lean::meta::tactic::grind::types::ENode {
+    <lean_types::lean::meta::tactic::grind::types::ENode as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedENode`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_enode()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::ENode>>::mk(<lean_types::lean::meta::tactic::grind::types::ENode as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedEntry.default`.
+pub fn lean_meta_grind_inst_inhabited_entry_default()
+-> lean_types::lean::meta::tactic::grind::extension::Entry {
+    <lean_types::lean::meta::tactic::grind::extension::Entry as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedEntry`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::Entry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::Entry>>::mk(<lean_types::lean::meta::tactic::grind::extension::Entry as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedExtensionState.default`.
+pub fn lean_meta_grind_inst_inhabited_extension_state_default()
+-> lean_types::lean::meta::tactic::grind::extension::ExtensionState {
+    <lean_types::lean::meta::tactic::grind::extension::ExtensionState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedExtensionState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_extension_state() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::ExtensionState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::ExtensionState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::ExtensionState>>::mk(<lean_types::lean::meta::tactic::grind::extension::ExtensionState as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.instReprGenPatternInfo.repr`.
 pub fn lean_meta_grind_inst_repr_gen_pattern_info_repr(
     x: lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprGenPatternInfo.repr`.
+    pap fn lean_meta_grind_inst_repr_gen_pattern_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprGenPatternInfo_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprGenPatternInfo`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_gen_pattern_info() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::meta::tactic::grind::e_match_theorem::GenPatternInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_repr_gen_pattern_info_closure(),
+    ))
+}
+/// `Lean.Meta.Grind.instInhabitedGoal.default`.
+pub fn lean_meta_grind_inst_inhabited_goal_default()
+-> lean_types::lean::meta::tactic::grind::types::Goal {
+    <lean_types::lean::meta::tactic::grind::types::Goal as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedGoal`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_goal()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::Goal>>::mk(<lean_types::lean::meta::tactic::grind::types::Goal as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedGoalState.default`.
+pub fn lean_meta_grind_inst_inhabited_goal_state_default()
+-> lean_types::lean::meta::tactic::grind::types::GoalState {
+    <lean_types::lean::meta::tactic::grind::types::GoalState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedGoalState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_goal_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::GoalState>>::mk(<lean_types::lean::meta::tactic::grind::types::GoalState as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instBEqHomoPredTheorem.beq`.
 pub fn lean_meta_grind_inst_beq_homo_pred_theorem_beq(
@@ -61,12 +562,242 @@ pub fn lean_meta_grind_inst_beq_homo_pred_theorem_beq(
 ) -> bool {
     BEq::beq(a, b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqHomoPredTheorem.beq`.
+    pap fn lean_meta_grind_inst_beq_homo_pred_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqHomoPredTheorem_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqHomoPredTheorem`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_homo_pred_theorem()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_beq_homo_pred_theorem_closure()))
+}
+/// `Lean.Meta.Grind.instInhabitedHomoPredTheorem.default`.
+pub fn lean_meta_grind_inst_inhabited_homo_pred_theorem_default()
+-> lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem {
+    <lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedHomoPredTheorem`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_homo_pred_theorem() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Meta.Grind.Injective.instInhabitedState.default`.
+pub fn lean_meta_grind_injective_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::types::InjectiveState {
+    <lean_types::lean::meta::tactic::grind::types::InjectiveState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Injective.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_injective_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::types::InjectiveState,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::types::InjectiveState,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::types::InjectiveState,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::types::InjectiveState as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedInjectiveInfo.default`.
+pub fn lean_meta_grind_inst_inhabited_injective_info_default()
+-> lean_types::lean::meta::tactic::grind::types::InjectiveInfo {
+    <lean_types::lean::meta::tactic::grind::types::InjectiveInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedInjectiveInfo`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_injective_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveInfo>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::types::InjectiveInfo,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::types::InjectiveInfo,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::types::InjectiveInfo as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedInjectiveTheorem.default`.
+pub fn lean_meta_grind_inst_inhabited_injective_theorem_default()
+-> lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem {
+    <lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem as Inhabited>::default_value(
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedInjectiveTheorem`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_injective_theorem() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem>>::mk(<lean_types::lean::meta::tactic::grind::extension::InjectiveTheorem as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedNewRawFact.default`.
+pub fn lean_meta_grind_inst_inhabited_new_raw_fact_default()
+-> lean_types::lean::meta::tactic::grind::types::NewRawFact {
+    <lean_types::lean::meta::tactic::grind::types::NewRawFact as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedNewRawFact`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_new_raw_fact()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::NewRawFact>>::mk(<lean_types::lean::meta::tactic::grind::types::NewRawFact as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind.repr`.
 pub fn lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind_repr(
     x: lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind.repr`.
+    pap fn lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormalizePattern_instReprPatternArgKind_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind`: the closure over its one method.
+pub fn lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind()
+-> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind_closure(),
+    ))
+}
+/// `Lean.Meta.Grind.Order.instInhabitedProofInfo.default`.
+pub fn lean_meta_grind_order_inst_inhabited_proof_info_default()
+-> lean_types::lean::meta::tactic::grind::order::types::ProofInfo {
+    <lean_types::lean::meta::tactic::grind::order::types::ProofInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Order.instInhabitedProofInfo`: its default (a one-field class is its field).
+pub fn lean_meta_grind_order_inst_inhabited_proof_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::order::types::ProofInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::ProofInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::order::types::ProofInfo>>::mk(<lean_types::lean::meta::tactic::grind::order::types::ProofInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Order.instInhabitedState.default`.
+pub fn lean_meta_grind_order_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::order::types::State {
+    <lean_types::lean::meta::tactic::grind::order::types::State as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Order.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_order_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::State>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::order::types::State>>::mk(<lean_types::lean::meta::tactic::grind::order::types::State as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Order.instInhabitedStruct.default`.
+pub fn lean_meta_grind_order_inst_inhabited_struct_default()
+-> lean_types::lean::meta::tactic::grind::order::types::Struct {
+    <lean_types::lean::meta::tactic::grind::order::types::Struct as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Order.instInhabitedStruct`: its default (a one-field class is its field).
+pub fn lean_meta_grind_order_inst_inhabited_struct()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::Struct>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::order::types::Struct,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::order::types::Struct,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::order::types::Struct as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Meta.Grind.Order.instInhabitedTermMapEntry.default`.
+pub fn lean_meta_grind_order_inst_inhabited_term_map_entry_default()
+-> lean_types::lean::meta::tactic::grind::order::types::TermMapEntry {
+    <lean_types::lean::meta::tactic::grind::order::types::TermMapEntry as Inhabited>::default_value(
+    )
+}
+/// `Lean.Meta.Grind.Order.instInhabitedTermMapEntry`: its default (a one-field class is its field).
+pub fn lean_meta_grind_order_inst_inhabited_term_map_entry() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::order::types::TermMapEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::TermMapEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::order::types::TermMapEntry>>::mk(<lean_types::lean::meta::tactic::grind::order::types::TermMapEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default`.
+pub fn lean_meta_grind_order_inst_inhabited_to_propagate_default()
+-> lean_types::lean::meta::tactic::grind::order::types::ToPropagate {
+    <lean_types::lean::meta::tactic::grind::order::types::ToPropagate as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Order.instInhabitedToPropagate`: its default (a one-field class is its field).
+pub fn lean_meta_grind_order_inst_inhabited_to_propagate() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::ToPropagate> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::order::types::ToPropagate>>::mk(<lean_types::lean::meta::tactic::grind::order::types::ToPropagate as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Order.instInhabitedWeight.default`.
+pub fn lean_meta_grind_order_inst_inhabited_weight_default()
+-> lean_types::lean::meta::tactic::grind::order::types::Weight {
+    <lean_types::lean::meta::tactic::grind::order::types::Weight as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Order.instInhabitedWeight`: its default (a one-field class is its field).
+pub fn lean_meta_grind_order_inst_inhabited_weight()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::order::types::Weight>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::grind::order::types::Weight,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::grind::order::types::Weight,
+    >>::mk(
+        <lean_types::lean::meta::tactic::grind::order::types::Weight as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Meta.Grind.instInhabitedOrigin.default`.
+pub fn lean_meta_grind_inst_inhabited_origin_default()
+-> lean_types::lean::meta::tactic::grind::theorems::Origin {
+    <lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedOrigin`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_origin()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(<lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedSolverTerms.default`.
+pub fn lean_meta_grind_inst_inhabited_solver_terms_default()
+-> lean_types::lean::meta::tactic::grind::types::SolverTerms {
+    <lean_types::lean::meta::tactic::grind::types::SolverTerms as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedSolverTerms`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_solver_terms()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(<lean_types::lean::meta::tactic::grind::types::SolverTerms as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.Split.instInhabitedState.default`.
+pub fn lean_meta_grind_split_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::types::SplitState {
+    <lean_types::lean::meta::tactic::grind::types::SplitState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Split.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_split_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitState>>::mk(<lean_types::lean::meta::tactic::grind::types::SplitState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedSplitInfo.default`.
+pub fn lean_meta_grind_inst_inhabited_split_info_default()
+-> lean_types::lean::meta::tactic::grind::types::SplitInfo {
+    <lean_types::lean::meta::tactic::grind::types::SplitInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedSplitInfo`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_split_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitInfo>>::mk(<lean_types::lean::meta::tactic::grind::types::SplitInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedSplitSource.default`.
+pub fn lean_meta_grind_inst_inhabited_split_source_default()
+-> lean_types::lean::meta::tactic::grind::types::SplitSource {
+    <lean_types::lean::meta::tactic::grind::types::SplitSource as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedSplitSource`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_split_source()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SplitSource>>::mk(<lean_types::lean::meta::tactic::grind::types::SplitSource as Inhabited>::default_value())
 }
 /// `Lean.Meta.Grind.instBEqSplitStatus.beq`.
 pub fn lean_meta_grind_inst_beq_split_status_beq(
@@ -75,12 +806,63 @@ pub fn lean_meta_grind_inst_beq_split_status_beq(
 ) -> bool {
     BEq::beq(a, b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqSplitStatus.beq`.
+    pap fn lean_meta_grind_inst_beq_split_status_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqSplitStatus_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqSplitStatus`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_split_status()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_beq_split_status_closure()))
+}
+/// `Lean.Meta.Grind.instInhabitedSplitStatus.default`.
+pub fn lean_meta_grind_inst_inhabited_split_status_default()
+-> lean_types::lean::meta::tactic::grind::split::SplitStatus {
+    <lean_types::lean::meta::tactic::grind::split::SplitStatus as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedSplitStatus`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_split_status()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(<lean_types::lean::meta::tactic::grind::split::SplitStatus as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.instReprSplitStatus.repr`.
 pub fn lean_meta_grind_inst_repr_split_status_repr(
     x: lean_types::lean::meta::tactic::grind::split::SplitStatus,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprSplitStatus.repr`.
+    pap fn lean_meta_grind_inst_repr_split_status_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSplitStatus_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprSplitStatus`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_split_status()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_split_status_closure()))
+}
+/// `Lean.Meta.Grind.instInhabitedSymbolPriorityEntry.default`.
+pub fn lean_meta_grind_inst_inhabited_symbol_priority_entry_default()
+-> lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry {
+    <lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedSymbolPriorityEntry`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_symbol_priority_entry()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry>>::mk(<lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instInhabitedTheoremGuard.default`.
+pub fn lean_meta_grind_inst_inhabited_theorem_guard_default()
+-> lean_types::lean::meta::tactic::grind::types::TheoremGuard {
+    <lean_types::lean::meta::tactic::grind::types::TheoremGuard as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.instInhabitedTheoremGuard`: its default (a one-field class is its field).
+pub fn lean_meta_grind_inst_inhabited_theorem_guard()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::TheoremGuard>>::mk(<lean_types::lean::meta::tactic::grind::types::TheoremGuard as Inhabited>::default_value())
 }
 /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult.repr`.
 pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_repr(
@@ -89,6 +871,24 @@ pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_w
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult.repr`.
+    pap fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instReprStartsWithResult_repr___boxed" / 2;
+}
+/// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.instReprStartsWithResult`: the closure over its one method.
+pub fn _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result()
+-> lean_types::init::data::repr::Repr<
+    lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::meta::tactic::grind::ac::seq::StartsWithResult,
+    >>::mk(lean_obj::Value::into_obj(
+        _private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result_closure(
+        ),
+    ))
+}
 /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instBEqSupportedTermKind.beq`.
 pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind_beq(
     a: lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind,
@@ -96,10 +896,36 @@ pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_a
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instBEqSupportedTermKind.beq`.
+    pap fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_instBEqSupportedTermKind_beq___boxed" / 2;
+}
+/// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instBEqSupportedTermKind`: the closure over its one method.
+pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind()
+-> lean_types::init::prelude::BEq<
+    lean_types::Boxed<
+        lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind,
+    >,
+> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>>>::mk(lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_beq_supported_term_kind_closure()))
+}
 /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instReprSupportedTermKind.repr`.
 pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind_repr(
     x: lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instReprSupportedTermKind.repr`.
+    pap fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr_0__Lean_Meta_Grind_Arith_Cutsat_instReprSupportedTermKind_repr___boxed" / 2;
+}
+/// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.instReprSupportedTermKind`: the closure over its one method.
+pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind()
+-> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<
+        lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind,
+    >,
+> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>>>::mk(lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind_closure()))
 }

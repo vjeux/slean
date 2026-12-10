@@ -100,5 +100,10 @@ impl WhereFinallyViewApi for WhereFinallyView {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::where_finally::WhereFinallyView as crate::lean::elab::where_finally::WhereFinallyViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Elab.WhereFinallyView", rust = crate::lean::elab::where_finally::WhereFinallyView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "tactic", get = tactic, ty = crate::init::prelude::TSyntax)]
     pub struct WhereFinallyView;
 }

@@ -3,12 +3,22 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
 /// `Lean.Cadical.instHashableStatus.hash`.
 pub fn lean_cadical_inst_hashable_status_hash(x: lean_types::lean::cadical::basic::Status) -> u64 {
     Hashable::hash(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Cadical.instHashableStatus.hash`.
+    pap fn lean_cadical_inst_hashable_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_instHashableStatus_hash___boxed" / 1;
+}
+/// `Lean.Cadical.instHashableStatus`: the closure over its one method.
+pub fn lean_cadical_inst_hashable_status()
+-> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>
+{
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>>::mk(lean_obj::Value::into_obj(lean_cadical_inst_hashable_status_closure()))
 }
 /// `Lean.Cadical.instReprStatus.repr`.
 pub fn lean_cadical_inst_repr_status_repr(
@@ -17,12 +27,153 @@ pub fn lean_cadical_inst_repr_status_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Cadical.instReprStatus.repr`.
+    pap fn lean_cadical_inst_repr_status_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_instReprStatus_repr___boxed" / 2;
+}
+/// `Lean.Cadical.instReprStatus`: the closure over its one method.
+pub fn lean_cadical_inst_repr_status()
+-> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>>::mk(lean_obj::Value::into_obj(lean_cadical_inst_repr_status_closure()))
+}
+/// `Lean.Elab.PartialFixpoint.instInhabitedEqnInfo.default`.
+pub fn lean_elab_partial_fixpoint_inst_inhabited_eqn_info_default()
+-> lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo {
+    <lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.PartialFixpoint.instInhabitedEqnInfo`: its default (a one-field class is its field).
+pub fn lean_elab_partial_fixpoint_inst_inhabited_eqn_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo>>::mk(<lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.Structural.instInhabitedEqnInfo.default`.
+pub fn lean_elab_structural_inst_inhabited_eqn_info_default()
+-> lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo {
+    <lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo as Inhabited>::default_value(
+    )
+}
+/// `Lean.Elab.Structural.instInhabitedEqnInfo`: its default (a one-field class is its field).
+pub fn lean_elab_structural_inst_inhabited_eqn_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo>>::mk(<lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.Structural.instInhabitedRecArgInfo.default`.
+pub fn lean_elab_structural_inst_inhabited_rec_arg_info_default()
+-> lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo {
+    <lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.Structural.instInhabitedRecArgInfo`: its default (a one-field class is its field).
+pub fn lean_elab_structural_inst_inhabited_rec_arg_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>>::mk(<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedTerminationMeasure.default`.
+pub fn lean_elab_inst_inhabited_termination_measure_default()
+-> lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure {
+    <lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedTerminationMeasure`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_termination_measure() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure>>::mk(<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure as Inhabited>::default_value())
+}
+/// `Lean.Elab.WF.instInhabitedEqnInfo.default`.
+pub fn lean_elab_wf_inst_inhabited_eqn_info_default()
+-> lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo {
+    <lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.WF.instInhabitedEqnInfo`: its default (a one-field class is its field).
+pub fn lean_elab_wf_inst_inhabited_eqn_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo>>::mk(<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default`.
+pub fn lean_elab_wf_guess_lex_inst_inhabited_basic_measure_default()
+-> lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure {
+    <lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure as Inhabited>::default_value()
+}
+/// `Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure`: its default (a one-field class is its field).
+pub fn lean_elab_wf_guess_lex_inst_inhabited_basic_measure() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>>::mk(<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure as Inhabited>::default_value())
+}
 /// `Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr`.
 pub fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_repr(
     x: lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr`.
+    pap fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed" / 2;
+}
+/// `Lean.Elab.WF.GuessLex.instReprGuessLexRel`: the closure over its one method.
+pub fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_closure(),
+    ))
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_classify_result_default()
+-> lean_types::lean::meta::sym::arith::types::ClassifyResult {
+    <lean_types::lean::meta::sym::arith::types::ClassifyResult as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedClassifyResult`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_classify_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::ClassifyResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::ClassifyResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::ClassifyResult>>::mk(<lean_types::lean::meta::sym::arith::types::ClassifyResult as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedCommRing.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_comm_ring_default()
+-> lean_types::lean::meta::sym::arith::types::CommRing {
+    <lean_types::lean::meta::sym::arith::types::CommRing as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedCommRing`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_comm_ring()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommRing> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommRing> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::CommRing>>::mk(<lean_types::lean::meta::sym::arith::types::CommRing as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_comm_semiring_default()
+-> lean_types::lean::meta::sym::arith::types::CommSemiring {
+    <lean_types::lean::meta::sym::arith::types::CommSemiring as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedCommSemiring`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_comm_semiring()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommSemiring> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::CommSemiring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::CommSemiring>>::mk(<lean_types::lean::meta::sym::arith::types::CommSemiring as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedKind.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_kind_default()
+-> lean_types::lean::meta::sym::arith::norm::Kind {
+    <lean_types::lean::meta::sym::arith::norm::Kind as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedKind`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_kind()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::norm::Kind> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::norm::Kind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::norm::Kind>>::mk(<lean_types::lean::meta::sym::arith::norm::Kind as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedOrder.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_order_default()
+-> lean_types::lean::meta::sym::arith::types::Order {
+    <lean_types::lean::meta::sym::arith::types::Order as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedOrder`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_order()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Order> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Order> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Order>>::mk(<lean_types::lean::meta::sym::arith::types::Order as Inhabited>::default_value())
 }
 /// `Lean.Meta.Sym.Arith.instBEqRelKind.beq`.
 pub fn lean_meta_sym_arith_inst_beq_rel_kind_beq(
@@ -31,6 +182,197 @@ pub fn lean_meta_sym_arith_inst_beq_rel_kind_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Sym.Arith.instBEqRelKind.beq`.
+    pap fn lean_meta_sym_arith_inst_beq_rel_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed" / 2;
+}
+/// `Lean.Meta.Sym.Arith.instBEqRelKind`: the closure over its one method.
+pub fn lean_meta_sym_arith_inst_beq_rel_kind() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::meta::sym::arith::norm::RelKind>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::meta::sym::arith::norm::RelKind>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::meta::sym::arith::norm::RelKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_sym_arith_inst_beq_rel_kind_closure(),
+    ))
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedRing.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_ring_default()
+-> lean_types::lean::meta::sym::arith::types::Ring {
+    <lean_types::lean::meta::sym::arith::types::Ring as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedRing`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_ring()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Ring> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Ring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Ring>>::mk(<lean_types::lean::meta::sym::arith::types::Ring as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_semiring_default()
+-> lean_types::lean::meta::sym::arith::types::Semiring {
+    <lean_types::lean::meta::sym::arith::types::Semiring as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedSemiring`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_semiring()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Semiring> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::Semiring> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::Semiring>>::mk(<lean_types::lean::meta::sym::arith::types::Semiring as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedState.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_state_default()
+-> lean_types::lean::meta::sym::arith::types::State {
+    <lean_types::lean::meta::sym::arith::types::State as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_sym_arith_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::types::State>>::mk(<lean_types::lean::meta::sym::arith::types::State as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.instInhabitedConfig.default`.
+pub fn lean_meta_sym_inst_inhabited_config_default() -> lean_types::lean::meta::sym::sym_m::Config {
+    <lean_types::lean::meta::sym::sym_m::Config as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.instInhabitedConfig`: its default (a one-field class is its field).
+pub fn lean_meta_sym_inst_inhabited_config()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::Config>>::mk(<lean_types::lean::meta::sym::sym_m::Config as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.DSimp.instInhabitedConfig.default`.
+pub fn lean_meta_sym_dsimp_inst_inhabited_config_default()
+-> lean_types::lean::meta::sym::d_simp::d_simp_m::Config {
+    <lean_types::lean::meta::sym::d_simp::d_simp_m::Config as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.DSimp.instInhabitedConfig`: its default (a one-field class is its field).
+pub fn lean_meta_sym_dsimp_inst_inhabited_config()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Config> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::d_simp::d_simp_m::Config>>::mk(<lean_types::lean::meta::sym::d_simp::d_simp_m::Config as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.DSimp.instInhabitedResult.default`.
+pub fn lean_meta_sym_dsimp_inst_inhabited_result_default()
+-> lean_types::lean::meta::sym::d_simp::d_simp_m::Result {
+    <lean_types::lean::meta::sym::d_simp::d_simp_m::Result as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.DSimp.instInhabitedResult`: its default (a one-field class is its field).
+pub fn lean_meta_sym_dsimp_inst_inhabited_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::d_simp::d_simp_m::Result>>::mk(<lean_types::lean::meta::sym::d_simp::d_simp_m::Result as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.instInhabitedOffset.default`.
+pub fn lean_meta_sym_inst_inhabited_offset_default() -> lean_types::lean::meta::sym::offset::Offset
+{
+    <lean_types::lean::meta::sym::offset::Offset as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.instInhabitedOffset`: its default (a one-field class is its field).
+pub fn lean_meta_sym_inst_inhabited_offset()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::offset::Offset> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::offset::Offset> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::offset::Offset>>::mk(<lean_types::lean::meta::sym::offset::Offset as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.instInhabitedPattern.default`.
+pub fn lean_meta_sym_inst_inhabited_pattern_default()
+-> lean_types::lean::meta::sym::pattern::Pattern {
+    <lean_types::lean::meta::sym::pattern::Pattern as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.instInhabitedPattern`: its default (a one-field class is its field).
+pub fn lean_meta_sym_inst_inhabited_pattern()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::pattern::Pattern> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::pattern::Pattern> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::pattern::Pattern>>::mk(<lean_types::lean::meta::sym::pattern::Pattern as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.instInhabitedProofInstArgInfo.default`.
+pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info_default()
+-> lean_types::lean::meta::sym::sym_m::ProofInstArgInfo {
+    <lean_types::lean::meta::sym::sym_m::ProofInstArgInfo as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.instInhabitedProofInstArgInfo`: its default (a one-field class is its field).
+pub fn lean_meta_sym_inst_inhabited_proof_inst_arg_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo>>::mk(<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedConfig.default`.
+pub fn lean_meta_sym_simp_inst_inhabited_config_default()
+-> lean_types::lean::meta::sym::simp::simp_m::Config {
+    <lean_types::lean::meta::sym::simp::simp_m::Config as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedConfig`: its default (a one-field class is its field).
+pub fn lean_meta_sym_simp_inst_inhabited_config()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::simp_m::Config> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::simp_m::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::simp_m::Config>>::mk(<lean_types::lean::meta::sym::simp::simp_m::Config as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedResult.default`.
+pub fn lean_meta_sym_simp_inst_inhabited_result_default()
+-> lean_types::lean::meta::sym::simp::simp_m::Result {
+    <lean_types::lean::meta::sym::simp::simp_m::Result as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedResult`: its default (a one-field class is its field).
+pub fn lean_meta_sym_simp_inst_inhabited_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::simp_m::Result> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::simp_m::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::simp_m::Result>>::mk(<lean_types::lean::meta::sym::simp::simp_m::Result as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedTheorem.default`.
+pub fn lean_meta_sym_simp_inst_inhabited_theorem_default()
+-> lean_types::lean::meta::sym::simp::theorems::Theorem {
+    <lean_types::lean::meta::sym::simp::theorems::Theorem as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedTheorem`: its default (a one-field class is its field).
+pub fn lean_meta_sym_simp_inst_inhabited_theorem()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorem> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::theorems::Theorem>>::mk(<lean_types::lean::meta::sym::simp::theorems::Theorem as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedTheorems.default`.
+pub fn lean_meta_sym_simp_inst_inhabited_theorems_default()
+-> lean_types::lean::meta::sym::simp::theorems::Theorems {
+    <lean_types::lean::meta::sym::simp::theorems::Theorems as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedTheorems`: its default (a one-field class is its field).
+pub fn lean_meta_sym_simp_inst_inhabited_theorems()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorems> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems::Theorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::theorems::Theorems>>::mk(<lean_types::lean::meta::sym::simp::theorems::Theorems as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedToBetaAppResult.default`.
+pub fn lean_meta_sym_simp_inst_inhabited_to_beta_app_result_default()
+-> lean_types::lean::meta::sym::simp::have::ToBetaAppResult {
+    <lean_types::lean::meta::sym::simp::have::ToBetaAppResult as Inhabited>::default_value()
+}
+/// `Lean.Meta.Sym.Simp.instInhabitedToBetaAppResult`: its default (a one-field class is its field).
+pub fn lean_meta_sym_simp_inst_inhabited_to_beta_app_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::have::ToBetaAppResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::simp::have::ToBetaAppResult>>::mk(<lean_types::lean::meta::sym::simp::have::ToBetaAppResult as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_default()
+-> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp {
+    <lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source_default()
+-> lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource {
+    <lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget.default`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target_default()
+-> lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target {
+    <lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Target as Inhabited>::default_value())
+}
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq`.
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_beq(
     a: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
@@ -38,9 +380,27 @@ pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_type
 ) -> bool {
     BEq::beq(a, b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq`.
+    pap fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed" / 2;
+}
+/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey`: the closure over its one method.
+pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey>>::mk(lean_obj::Value::into_obj(_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_closure()))
+}
 /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash`.
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_hash(
     x: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
 ) -> u64 {
     Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash`.
+    pap fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey_hash___boxed" / 1;
+}
+/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey`: the closure over its one method.
+pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey>>::mk(lean_obj::Value::into_obj(_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_closure()))
 }

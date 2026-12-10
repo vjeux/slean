@@ -11,7 +11,6 @@ deriving instance Inhabited for Lean.AsyncBranch
 deriving instance Inhabited for Lean.AttributeApplicationTime
 deriving instance Inhabited for Lean.AttributeKind
 deriving instance Inhabited for Lean.BinderInfo
-deriving instance Inhabited for Lean.Cadical.Internal.Status
 deriving instance Inhabited for Lean.Cadical.Status
 deriving instance Inhabited for Lean.Compiler.InlineAttributeKind
 deriving instance Inhabited for Lean.Compiler.LCNF.CtorInfo
@@ -24,8 +23,6 @@ deriving instance Inhabited for Lean.Compiler.SpecializeAttributeKind
 deriving instance Inhabited for Lean.ConstantKind
 deriving instance Inhabited for Lean.DefinitionSafety
 deriving instance Inhabited for Lean.Diff.Action
-deriving instance Inhabited for Lean.Doc.DeferredCheckSite
-deriving instance Inhabited for Lean.Doc.MathMode
 deriving instance Inhabited for Lean.Doc.Parser.OrderedListType
 deriving instance Inhabited for Lean.Doc.Parser.UnorderedListType
 deriving instance Inhabited for Lean.Doc.SuggestionMode
@@ -105,8 +102,6 @@ deriving instance Inhabited for Lean.TraceResult
 #eval (default : Lean.ConstantKind) == default
 #eval (default : Lean.DefinitionSafety) == default
 #eval (default : Lean.Diff.Action) == default
-#eval (default : Lean.Doc.DeferredCheckSite) == default
-#eval (default : Lean.Doc.MathMode) == default
 #eval (default : Lean.Doc.Parser.OrderedListType) == default
 #eval (default : Lean.Doc.Parser.UnorderedListType) == default
 #eval (default : Lean.Doc.SuggestionMode) == default
@@ -164,7 +159,6 @@ deriving instance Inhabited for Lean.TraceResult
 #eval (default : Lean.Server.FileWorker.AbsoluteLspSemanticToken) == default
 #eval (default : Lean.Server.GoToKind) == default
 #eval (default : Lean.TraceResult) == default
-#eval hash (default : Lean.Cadical.Internal.Status)
 #eval hash (default : Lean.Cadical.Status)
 #eval hash (default : Lean.Compiler.InlineAttributeKind)
 #eval hash (default : Lean.Compiler.LCNF.CtorInfo)
@@ -173,7 +167,6 @@ deriving instance Inhabited for Lean.TraceResult
 #eval hash (default : Lean.Compiler.LCNF.LitValue)
 #eval hash (default : Lean.Compiler.LCNF.Purity)
 #eval hash (default : Lean.Diff.Action)
-#eval hash (default : Lean.Doc.MathMode)
 #eval hash (default : Lean.Elab.Command.AssertExists)
 #eval hash (default : Lean.ExternEntry)
 #eval hash (default : Lean.ExtraModUse)

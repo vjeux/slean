@@ -1894,6 +1894,23 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             #({
                 let v = ::lean_obj::ffi::into_raw(#gp_paths());
                 lean_mark_persistent(v);
+                // spec 016 FR21 for constants: under SLEAN_RUST_CHECK_GLOBALS, the Rust value against
+                // the one the original's initializer stored, by structure.
+                if ::slean_leanobj::port::globals_checked(MODULE) {
+                    let orig = ::slean_leanobj::port::original_global(stringify!(#gp_syms));
+                    let (mut m1, mut m2) = (Default::default(), Default::default());
+                    let a = ::slean_leanobj::crosscheck::structural(v, ::core::ptr::null_mut(), &mut m1);
+                    let b = ::slean_leanobj::crosscheck::structural(orig, ::core::ptr::null_mut(), &mut m2);
+                    if a != b {
+                        ::slean_leanobj::port::log_mismatch(
+                            MODULE,
+                            stringify!(#gp_syms),
+                            0,
+                            &::std::format!("the original's value (digest {b:x})"),
+                            &::std::format!("the port's value (digest {a:x})"),
+                        );
+                    }
+                }
                 #gp_syms = v;
             })*
             #({
@@ -2022,7 +2039,27 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 InitStep::Constant { sym, decl, .. } => {
                     let sym_s = sym.to_string();
                     let value = match m.global_ports.iter().find(|(g, _)| g == sym) {
-                        Some((_, path)) => quote!(::lean_obj::ffi::into_raw(#path())),
+                        // spec 016 FR21 for constants: under SLEAN_RUST_CHECK_GLOBALS, the Rust value
+                        // against the interpreter's evaluation of the IR, by structure.
+                        Some((_, path)) => quote! {{
+                            let v = ::lean_obj::ffi::into_raw(#path());
+                            if ::slean_leanobj::port::globals_checked(MODULE) {
+                                let orig = ::slean_leanobj::port::eval_constant(MODULE, #decl);
+                                let (mut m1, mut m2) = (Default::default(), Default::default());
+                                let a = ::slean_leanobj::crosscheck::structural(v, ::core::ptr::null_mut(), &mut m1);
+                                let b = ::slean_leanobj::crosscheck::structural(orig, ::core::ptr::null_mut(), &mut m2);
+                                if a != b {
+                                    ::slean_leanobj::port::log_mismatch(
+                                        MODULE,
+                                        #sym_s,
+                                        0,
+                                        &::std::format!("the IR's value (digest {b:x})"),
+                                        &::std::format!("the port's value (digest {a:x})"),
+                                    );
+                                }
+                            }
+                            v
+                        }},
                         None => quote!(::slean_leanobj::port::eval_constant(MODULE, #decl)),
                     };
                     quote! {
@@ -2098,6 +2135,27 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     #({
                         let v = ::lean_obj::ffi::into_raw(#rest_paths());
                         lean_mark_persistent(v);
+                        // spec 016 FR21 for constants: under SLEAN_RUST_CHECK_GLOBALS, the Rust value
+                        // against the original's static data, by structure.
+                        if ::slean_leanobj::port::globals_checked(MODULE) {
+                            let orig = ::slean_leanobj::port::original_global(#rest_names);
+                            if !orig.is_null() {
+                                let (mut m1, mut m2) = (Default::default(), Default::default());
+                                let a = ::slean_leanobj::crosscheck::structural(v, ::core::ptr::null_mut(), &mut m1);
+                                let b = ::slean_leanobj::crosscheck::structural(orig, ::core::ptr::null_mut(), &mut m2);
+                                if a != b {
+                                    ::slean_leanobj::port::log_mismatch(
+                                        MODULE,
+                                        #rest_names,
+                                        0,
+                                        &::std::format!("the original's value (digest {b:x})"),
+                                        &::std::format!("the port's value (digest {a:x})"),
+                                    );
+                                }
+                            } else {
+                                ::slean_leanobj::port::log_mismatch(MODULE, #rest_names, 0, "the original's value", "not stored: unchecked");
+                            }
+                        }
                         #rest_syms = v;
                         ::slean_leanobj::port::set_original_global(#rest_names, v);
                     })*

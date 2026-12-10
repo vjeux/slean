@@ -994,6 +994,11 @@ pub mod kinds {
     #[lean(reprfield = "xIdx", get = x_idx)]
     pub struct GenPatternInfo;
     pub struct NormalizePatternState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry as crate::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.Grind.SymbolPriorityEntry", rust = crate::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "prio", get = prio, ty = lean_obj::Nat)]
     pub struct SymbolPriorityEntry;
     pub struct CollectorContext;
     pub struct CollectorState;

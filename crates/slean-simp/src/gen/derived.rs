@@ -3,13 +3,207 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Meta.instInhabitedOrigin.default`.
+pub fn lean_meta_inst_inhabited_origin_default()
+-> lean_types::lean::meta::tactic::simp::simp_theorems::Origin {
+    <lean_types::lean::meta::tactic::simp::simp_theorems::Origin as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedOrigin`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_origin()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
+    >>::mk(
+        <lean_types::lean::meta::tactic::simp::simp_theorems::Origin as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Meta.Simp.instInhabitedBuiltinSimprocs.default`.
+pub fn lean_meta_simp_inst_inhabited_builtin_simprocs_default()
+-> lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs {
+    <lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedBuiltinSimprocs`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_builtin_simprocs() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs>>::mk(<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedDiagnostics.default`.
+pub fn lean_meta_simp_inst_inhabited_diagnostics_default()
+-> lean_types::lean::meta::tactic::simp::types::Diagnostics {
+    <lean_types::lean::meta::tactic::simp::types::Diagnostics as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedDiagnostics`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_diagnostics()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Diagnostics> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::Diagnostics>>::mk(<lean_types::lean::meta::tactic::simp::types::Diagnostics as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedResult.default`.
+pub fn lean_meta_simp_inst_inhabited_result_default()
+-> lean_types::lean::meta::tactic::simp::types::Result {
+    <lean_types::lean::meta::tactic::simp::types::Result as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedResult`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Result> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::Result>>::mk(<lean_types::lean::meta::tactic::simp::types::Result as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocDecl.default`.
+pub fn lean_meta_simp_inst_inhabited_simproc_decl_default()
+-> lean_types::lean::meta::tactic::simp::simproc::SimprocDecl {
+    <lean_types::lean::meta::tactic::simp::simproc::SimprocDecl as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocDecl`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_simproc_decl()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl>>::mk(<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocDeclExtState.default`.
+pub fn lean_meta_simp_inst_inhabited_simproc_decl_ext_state_default()
+-> lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState {
+    <lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState as Inhabited>::default_value(
+    )
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocDeclExtState`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_simproc_decl_ext_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState>>::mk(<lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocOLeanEntry.default`.
+pub fn lean_meta_simp_inst_inhabited_simproc_olean_entry_default()
+-> lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry {
+    <lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocOLeanEntry`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_simproc_olean_entry() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry>>::mk(<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocs.default`.
+pub fn lean_meta_simp_inst_inhabited_simprocs_default()
+-> lean_types::lean::meta::tactic::simp::types::Simprocs {
+    <lean_types::lean::meta::tactic::simp::types::Simprocs as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedSimprocs`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_simprocs()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Simprocs> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Simprocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::Simprocs>>::mk(<lean_types::lean::meta::tactic::simp::types::Simprocs as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedStats.default`.
+pub fn lean_meta_simp_inst_inhabited_stats_default()
+-> lean_types::lean::meta::tactic::simp::types::Stats {
+    <lean_types::lean::meta::tactic::simp::types::Stats as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedStats`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_stats()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Stats> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Stats> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::Stats>>::mk(<lean_types::lean::meta::tactic::simp::types::Stats as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedStep.default`.
+pub fn lean_meta_simp_inst_inhabited_step_default()
+-> lean_types::lean::meta::tactic::simp::types::Step {
+    <lean_types::lean::meta::tactic::simp::types::Step as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedStep`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_step()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Step> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Step> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::Step>>::mk(<lean_types::lean::meta::tactic::simp::types::Step as Inhabited>::default_value())
+}
+/// `Lean.Meta.Simp.instInhabitedUsedSimps.default`.
+pub fn lean_meta_simp_inst_inhabited_used_simps_default()
+-> lean_types::lean::meta::tactic::simp::types::UsedSimps {
+    <lean_types::lean::meta::tactic::simp::types::UsedSimps as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedUsedSimps`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_used_simps()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::UsedSimps> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::UsedSimps> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::UsedSimps>>::mk(<lean_types::lean::meta::tactic::simp::types::UsedSimps as Inhabited>::default_value())
+}
+/// `Lean.Meta.SimpAll.instInhabitedEntry.default`.
+pub fn lean_meta_simp_all_inst_inhabited_entry_default()
+-> lean_types::lean::meta::tactic::simp::simp_all::Entry {
+    <lean_types::lean::meta::tactic::simp::simp_all::Entry as Inhabited>::default_value()
+}
+/// `Lean.Meta.SimpAll.instInhabitedEntry`: its default (a one-field class is its field).
+pub fn lean_meta_simp_all_inst_inhabited_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_all::Entry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_all::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_all::Entry>>::mk(<lean_types::lean::meta::tactic::simp::simp_all::Entry as Inhabited>::default_value())
+}
+/// `Lean.Meta.instInhabitedSimpCongrTheorem.default`.
+pub fn lean_meta_inst_inhabited_simp_congr_theorem_default()
+-> lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem {
+    <lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedSimpCongrTheorem`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_simp_congr_theorem() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem>>::mk(<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem as Inhabited>::default_value())
+}
 /// `Lean.Meta.instReprSimpCongrTheorem.repr`.
 pub fn lean_meta_inst_repr_simp_congr_theorem_repr(
     x: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instReprSimpCongrTheorem.repr`.
+    pap fn lean_meta_inst_repr_simp_congr_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed" / 2;
+}
+/// `Lean.Meta.instReprSimpCongrTheorem`: the closure over its one method.
+pub fn lean_meta_inst_repr_simp_congr_theorem() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_inst_repr_simp_congr_theorem_closure(),
+    ))
+}
+/// `Lean.Meta.instInhabitedSimpEntry.default`.
+pub fn lean_meta_inst_inhabited_simp_entry_default()
+-> lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry {
+    <lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedSimpEntry`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_simp_entry() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry>>::mk(<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.instInhabitedSimpTheorem.default`.
+pub fn lean_meta_inst_inhabited_simp_theorem_default()
+-> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem {
+    <lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedSimpTheorem`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_simp_theorem() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem>>::mk(<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem as Inhabited>::default_value())
+}
+/// `Lean.Meta.instInhabitedSimpTheorems.default`.
+pub fn lean_meta_inst_inhabited_simp_theorems_default()
+-> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems {
+    <lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems as Inhabited>::default_value(
+    )
+}
+/// `Lean.Meta.instInhabitedSimpTheorems`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_simp_theorems() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>>::mk(<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems as Inhabited>::default_value())
 }

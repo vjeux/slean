@@ -1275,9 +1275,25 @@ pub mod kinds {
     pub struct ImportFailure;
     pub struct InitEntry<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct InitResults<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.LazyDiscrTree.Key", rust = crate::lean::meta::lazy_discr_tree::Key, inductive)]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::r#const(a0, a1), fields(a0: crate::init::prelude::Name = _, a1: lean_obj::Nat = _))]
+    #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::fvar(a0, a1), fields(a0: crate::lean::expr::FVarId = _, a1: lean_obj::Nat = _))]
+    #[lean(ctor = "lit", variant = Lit, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::lit(a0), fields(a0: crate::lean::expr::Literal = _))]
+    #[lean(ctor = "star", variant = Star, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::star(), fields())]
+    #[lean(ctor = "other", variant = Other, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::other(), fields())]
+    #[lean(ctor = "arrow", variant = Arrow, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::arrow(), fields())]
+    #[lean(ctor = "proj", variant = Proj, mk = <crate::lean::meta::lazy_discr_tree::Key as crate::lean::meta::lazy_discr_tree::KeyApi>::proj(a0, a1, a2), fields(a0: crate::init::prelude::Name = _, a1: lean_obj::Nat = _, a2: lean_obj::Nat = _))]
     pub struct Key;
     pub struct MatchResult<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ModuleDiscrTreeRef<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::lazy_discr_tree::PartialMatch as crate::lean::meta::lazy_discr_tree::PartialMatchApi>::mk(<lean_obj::LArray<crate::lean::expr::Expr>>::new(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.LazyDiscrTree.PartialMatch", rust = crate::lean::meta::lazy_discr_tree::PartialMatch, structure)]
+    #[lean(field = "todo", get = todo, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "score", get = score, ty = lean_obj::Nat)]
+    #[lean(field = "c", get = c, ty = lean_obj::Nat)]
     pub struct PartialMatch;
     pub struct PreDiscrTree<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Trie<T0>(core::marker::PhantomData<fn() -> (T0,)>);

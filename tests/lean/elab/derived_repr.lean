@@ -7,23 +7,18 @@ value printed at precedence 0 and as an argument (`reprArg`).
 -/
 
 deriving instance Inhabited for Lean.Cadical.Status
-deriving instance Inhabited for Lean.Cadical.Internal.Status
 deriving instance Inhabited for Lean.Compiler.LCNF.FloatLetIn.Decision
 deriving instance Inhabited for Lean.Compiler.LCNF.CtorInfo
 deriving instance Inhabited for Lean.Compiler.LCNF.SpecParamInfo
 deriving instance Inhabited for Lean.Compiler.LCNF.TrivialStructureInfo
-deriving instance Inhabited for Lean.Compiler.LCNF.Simp.FunDeclInfo
 deriving instance Inhabited for Lean.Diff.Action
 deriving instance Inhabited for Lean.Doc.Data.Option
-deriving instance Inhabited for Lean.Doc.DeferredCheckSite
-deriving instance Inhabited for Lean.Doc.MathMode
 deriving instance Inhabited for Lean.Doc.SuggestionMode
 deriving instance Inhabited for Lean.Doc.Parser.BlockCtxt
 deriving instance Inhabited for Lean.Doc.Parser.OrderedListType
 deriving instance Inhabited for Lean.Doc.Parser.UnorderedListType
 deriving instance Inhabited for Lean.Elab.Command.Structure.StructFieldKind
 deriving instance Inhabited for Lean.Elab.ComputeKind
-deriving instance Inhabited for Lean.Elab.DocElabKind
 deriving instance Inhabited for Lean.Elab.FixedParamPerms
 deriving instance Inhabited for Lean.Elab.Structural.IndGroupInfo
 deriving instance Inhabited for Lean.Elab.Term.PostponeBehavior
@@ -79,8 +74,6 @@ deriving instance Inhabited for Lean.Util.ParamMinimizer.Status
 
 #eval IO.println (repr (default : Lean.Cadical.Status))
 #eval IO.println (reprArg (default : Lean.Cadical.Status))
-#eval IO.println (repr (default : Lean.Cadical.Internal.Status))
-#eval IO.println (reprArg (default : Lean.Cadical.Internal.Status))
 #eval IO.println (repr (default : Lean.Compiler.LCNF.FloatLetIn.Decision))
 #eval IO.println (reprArg (default : Lean.Compiler.LCNF.FloatLetIn.Decision))
 #eval IO.println (repr (default : Lean.Compiler.LCNF.CtorInfo))
@@ -89,16 +82,10 @@ deriving instance Inhabited for Lean.Util.ParamMinimizer.Status
 #eval IO.println (reprArg (default : Lean.Compiler.LCNF.SpecParamInfo))
 #eval IO.println (repr (default : Lean.Compiler.LCNF.TrivialStructureInfo))
 #eval IO.println (reprArg (default : Lean.Compiler.LCNF.TrivialStructureInfo))
-#eval IO.println (repr (default : Lean.Compiler.LCNF.Simp.FunDeclInfo))
-#eval IO.println (reprArg (default : Lean.Compiler.LCNF.Simp.FunDeclInfo))
 #eval IO.println (repr (default : Lean.Diff.Action))
 #eval IO.println (reprArg (default : Lean.Diff.Action))
 #eval IO.println (repr (default : Lean.Doc.Data.Option))
 #eval IO.println (reprArg (default : Lean.Doc.Data.Option))
-#eval IO.println (repr (default : Lean.Doc.DeferredCheckSite))
-#eval IO.println (reprArg (default : Lean.Doc.DeferredCheckSite))
-#eval IO.println (repr (default : Lean.Doc.MathMode))
-#eval IO.println (reprArg (default : Lean.Doc.MathMode))
 #eval IO.println (repr (default : Lean.Doc.SuggestionMode))
 #eval IO.println (reprArg (default : Lean.Doc.SuggestionMode))
 #eval IO.println (repr (default : Lean.Doc.Parser.BlockCtxt))
@@ -111,8 +98,6 @@ deriving instance Inhabited for Lean.Util.ParamMinimizer.Status
 #eval IO.println (reprArg (default : Lean.Elab.Command.Structure.StructFieldKind))
 #eval IO.println (repr (default : Lean.Elab.ComputeKind))
 #eval IO.println (reprArg (default : Lean.Elab.ComputeKind))
-#eval IO.println (repr (default : Lean.Elab.DocElabKind))
-#eval IO.println (reprArg (default : Lean.Elab.DocElabKind))
 #eval IO.println (repr (default : Lean.Elab.FixedParamPerms))
 #eval IO.println (reprArg (default : Lean.Elab.FixedParamPerms))
 #eval IO.println (repr (default : Lean.Elab.Structural.IndGroupInfo))

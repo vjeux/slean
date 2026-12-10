@@ -3,9 +3,28 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Elab.instInhabitedAutoBoundImplicitContext.default`.
+pub fn lean_elab_inst_inhabited_auto_bound_implicit_context_default()
+-> lean_types::lean::elab::auto_bound::AutoBoundImplicitContext {
+    <lean_types::lean::elab::auto_bound::AutoBoundImplicitContext as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedAutoBoundImplicitContext`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_auto_bound_implicit_context()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::auto_bound::AutoBoundImplicitContext,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::auto_bound::AutoBoundImplicitContext,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::auto_bound::AutoBoundImplicitContext,
+    >>::mk(
+        <lean_types::lean::elab::auto_bound::AutoBoundImplicitContext as Inhabited>::default_value(
+        ),
+    )
+}
 /// `Lean.Elab.Command.instBEqAssertExists.beq`.
 pub fn lean_elab_command_inst_beq_assert_exists_beq(
     a: &lean_types::lean::elab::assert_exists::AssertExists,
@@ -13,11 +32,29 @@ pub fn lean_elab_command_inst_beq_assert_exists_beq(
 ) -> bool {
     BEq::beq(a, b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Command.instBEqAssertExists.beq`.
+    pap fn lean_elab_command_inst_beq_assert_exists_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instBEqAssertExists_beq___boxed" / 2;
+}
+/// `Lean.Elab.Command.instBEqAssertExists`: the closure over its one method.
+pub fn lean_elab_command_inst_beq_assert_exists()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::assert_exists::AssertExists> {
+    <lean_types::init::prelude::BEq<lean_types::lean::elab::assert_exists::AssertExists> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::assert_exists::AssertExists>>::mk(lean_obj::Value::into_obj(lean_elab_command_inst_beq_assert_exists_closure()))
+}
 /// `Lean.Elab.Command.instHashableAssertExists.hash`.
 pub fn lean_elab_command_inst_hashable_assert_exists_hash(
     x: &lean_types::lean::elab::assert_exists::AssertExists,
 ) -> u64 {
     Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Command.instHashableAssertExists.hash`.
+    pap fn lean_elab_command_inst_hashable_assert_exists_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instHashableAssertExists_hash___boxed" / 1;
+}
+/// `Lean.Elab.Command.instHashableAssertExists`: the closure over its one method.
+pub fn lean_elab_command_inst_hashable_assert_exists()
+-> lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::elab::assert_exists::AssertExists> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::assert_exists::AssertExists>>::mk(lean_obj::Value::into_obj(lean_elab_command_inst_hashable_assert_exists_closure()))
 }
 /// `Lean.Elab.instReprComputeKind.repr`.
 pub fn lean_elab_inst_repr_compute_kind_repr(
@@ -26,12 +63,62 @@ pub fn lean_elab_inst_repr_compute_kind_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.instReprComputeKind.repr`.
+    pap fn lean_elab_inst_repr_compute_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprComputeKind_repr___boxed" / 2;
+}
+/// `Lean.Elab.instReprComputeKind`: the closure over its one method.
+pub fn lean_elab_inst_repr_compute_kind() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::elab::decl_modifiers::ComputeKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_inst_repr_compute_kind_closure(),
+    ))
+}
 /// `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq`.
 pub fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_beq(
     a: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
     b: lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind.beq`.
+    pap fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq___boxed" / 2;
+}
+/// `Lean.Elab.ConfigEval.instBEqEvalConfigItemHandlerKind`: the closure over its one method.
+pub fn lean_elab_config_eval_inst_beq_eval_config_item_handler_kind()
+-> lean_types::init::prelude::BEq<
+    lean_types::Boxed<
+        lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
+    >,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<
+            lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
+        >,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<
+            lean_types::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandlerKind,
+        >,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_config_eval_inst_beq_eval_config_item_handler_kind_closure(),
+    ))
+}
+/// `Lean.Elab.instInhabitedDecreasingBy.default`.
+pub fn lean_elab_inst_inhabited_decreasing_by_default()
+-> lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy {
+    <lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedDecreasingBy`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_decreasing_by() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy as Inhabited>::default_value())
 }
 /// `Lean.Elab.instBEqDefKind.beq`.
 pub fn lean_elab_inst_beq_def_kind_beq(
@@ -40,12 +127,127 @@ pub fn lean_elab_inst_beq_def_kind_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.instBEqDefKind.beq`.
+    pap fn lean_elab_inst_beq_def_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqDefKind_beq___boxed" / 2;
+}
+/// `Lean.Elab.instBEqDefKind`: the closure over its one method.
+pub fn lean_elab_inst_beq_def_kind()
+-> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::def_view::DefKind>>>::mk(lean_obj::Value::into_obj(lean_elab_inst_beq_def_kind_closure()))
+}
+/// `Lean.Elab.instInhabitedDefView.default`.
+pub fn lean_elab_inst_inhabited_def_view_default() -> lean_types::lean::elab::def_view::DefView {
+    <lean_types::lean::elab::def_view::DefView as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedDefView`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_def_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::def_view::DefView>>::mk(<lean_types::lean::elab::def_view::DefView as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedDefViewElabHeader.default`.
+pub fn lean_elab_inst_inhabited_def_view_elab_header_default()
+-> lean_types::lean::elab::mutual_def::DefViewElabHeader {
+    <lean_types::lean::elab::mutual_def::DefViewElabHeader as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedDefViewElabHeader`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_def_view_elab_header()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_def::DefViewElabHeader> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::mutual_def::DefViewElabHeader> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::mutual_def::DefViewElabHeader>>::mk(<lean_types::lean::elab::mutual_def::DefViewElabHeader as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedDefViewElabHeaderData.default`.
+pub fn lean_elab_inst_inhabited_def_view_elab_header_data_default()
+-> lean_types::lean::elab::def_view::DefViewElabHeaderData {
+    <lean_types::lean::elab::def_view::DefViewElabHeaderData as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedDefViewElabHeaderData`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_def_view_elab_header_data()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefViewElabHeaderData> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::def_view::DefViewElabHeaderData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::def_view::DefViewElabHeaderData>>::mk(<lean_types::lean::elab::def_view::DefViewElabHeaderData as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedFixedParamPerms.default`.
+pub fn lean_elab_inst_inhabited_fixed_param_perms_default()
+-> lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms {
+    <lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedFixedParamPerms`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_fixed_param_perms() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms>>::mk(<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms as Inhabited>::default_value())
+}
 /// `Lean.Elab.instReprFixedParamPerms.repr`.
 pub fn lean_elab_inst_repr_fixed_param_perms_repr(
     x: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.instReprFixedParamPerms.repr`.
+    pap fn lean_elab_inst_repr_fixed_param_perms_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instReprFixedParamPerms_repr___boxed" / 2;
+}
+/// `Lean.Elab.instReprFixedParamPerms`: the closure over its one method.
+pub fn lean_elab_inst_repr_fixed_param_perms() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_inst_repr_fixed_param_perms_closure(),
+    ))
+}
+/// `Lean.Elab.instInhabitedModifiers.default`.
+pub fn lean_elab_inst_inhabited_modifiers_default()
+-> lean_types::lean::elab::decl_modifiers::Modifiers {
+    <lean_types::lean::elab::decl_modifiers::Modifiers as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedModifiers`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_modifiers()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::decl_modifiers::Modifiers> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::decl_modifiers::Modifiers> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::decl_modifiers::Modifiers>>::mk(<lean_types::lean::elab::decl_modifiers::Modifiers as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedPartialFixpoint.default`.
+pub fn lean_elab_inst_inhabited_partial_fixpoint_default()
+-> lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint {
+    <lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedPartialFixpoint`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_partial_fixpoint() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedPreDefinition.default`.
+pub fn lean_elab_inst_inhabited_pre_definition_default()
+-> lean_types::lean::elab::pre_definition::basic::PreDefinition {
+    <lean_types::lean::elab::pre_definition::basic::PreDefinition as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedPreDefinition`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_pre_definition() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::basic::PreDefinition,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::pre_definition::basic::PreDefinition,
+    >>::mk(
+        <lean_types::lean::elab::pre_definition::basic::PreDefinition as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Elab.Structural.instInhabitedIndGroupInfo.default`.
+pub fn lean_elab_structural_inst_inhabited_ind_group_info_default()
+-> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo {
+    <lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.Structural.instInhabitedIndGroupInfo`: its default (a one-field class is its field).
+pub fn lean_elab_structural_inst_inhabited_ind_group_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo>>::mk(<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as Inhabited>::default_value())
 }
 /// `Lean.Elab.Structural.instReprIndGroupInfo.repr`.
 pub fn lean_elab_structural_inst_repr_ind_group_info_repr(
@@ -54,12 +256,150 @@ pub fn lean_elab_structural_inst_repr_ind_group_info_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Structural.instReprIndGroupInfo.repr`.
+    pap fn lean_elab_structural_inst_repr_ind_group_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprIndGroupInfo_repr___boxed" / 2;
+}
+/// `Lean.Elab.Structural.instReprIndGroupInfo`: the closure over its one method.
+pub fn lean_elab_structural_inst_repr_ind_group_info() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_structural_inst_repr_ind_group_info_closure(),
+    ))
+}
+/// `Lean.Elab.Structural.instInhabitedIndGroupInst.default`.
+pub fn lean_elab_structural_inst_inhabited_ind_group_inst_default()
+-> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst {
+    <lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as Inhabited>::default_value()
+}
+/// `Lean.Elab.Structural.instInhabitedIndGroupInst`: its default (a one-field class is its field).
+pub fn lean_elab_structural_inst_inhabited_ind_group_inst() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>>::mk(<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedArg.default`.
+pub fn lean_elab_term_inst_inhabited_arg_default() -> lean_types::lean::elab::arg::Arg {
+    <lean_types::lean::elab::arg::Arg as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedArg`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_arg()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::arg::Arg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::arg::Arg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::arg::Arg>>::mk(<lean_types::lean::elab::arg::Arg as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedCalcStepView.default`.
+pub fn lean_elab_term_inst_inhabited_calc_step_view_default()
+-> lean_types::lean::elab::calc::CalcStepView {
+    <lean_types::lean::elab::calc::CalcStepView as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedCalcStepView`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_calc_step_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::calc::CalcStepView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::calc::CalcStepView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::calc::CalcStepView>>::mk(<lean_types::lean::elab::calc::CalcStepView as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedDiscr.default`.
+pub fn lean_elab_term_inst_inhabited_discr_default() -> lean_types::lean::elab::r#match::Discr {
+    <lean_types::lean::elab::r#match::Discr as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedDiscr`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_discr()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#match::Discr> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#match::Discr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::r#match::Discr>>::mk(<lean_types::lean::elab::r#match::Discr as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedElabElimInfo.default`.
+pub fn lean_elab_term_inst_inhabited_elab_elim_info_default()
+-> lean_types::lean::elab::app::ElabElimInfo {
+    <lean_types::lean::elab::app::ElabElimInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedElabElimInfo`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_elab_elim_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::app::ElabElimInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::app::ElabElimInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::app::ElabElimInfo>>::mk(<lean_types::lean::elab::app::ElabElimInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedLetRecToLift.default`.
+pub fn lean_elab_term_inst_inhabited_let_rec_to_lift_default()
+-> lean_types::lean::elab::term::term_elab_m::LetRecToLift {
+    <lean_types::lean::elab::term::term_elab_m::LetRecToLift as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedLetRecToLift`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_let_rec_to_lift()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::LetRecToLift>>::mk(<lean_types::lean::elab::term::term_elab_m::LetRecToLift as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo.default`.
+pub fn lean_elab_term_inst_inhabited_level_mvar_error_info_default()
+-> lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo {
+    <lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_level_mvar_error_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo,
+    >>::mk(
+        <lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Elab.Term.instInhabitedMVarErrorInfo.default`.
+pub fn lean_elab_term_inst_inhabited_mvar_error_info_default()
+-> lean_types::lean::elab::term::term_elab_m::MVarErrorInfo {
+    <lean_types::lean::elab::term::term_elab_m::MVarErrorInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedMVarErrorInfo`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_mvar_error_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo>>::mk(<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedMVarErrorKind.default`.
+pub fn lean_elab_term_inst_inhabited_mvar_error_kind_default()
+-> lean_types::lean::elab::term::term_elab_m::MVarErrorKind {
+    <lean_types::lean::elab::term::term_elab_m::MVarErrorKind as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedMVarErrorKind`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_mvar_error_kind()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::MVarErrorKind>>::mk(<lean_types::lean::elab::term::term_elab_m::MVarErrorKind as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedNamedArg.default`.
+pub fn lean_elab_term_inst_inhabited_named_arg_default() -> lean_types::lean::elab::arg::NamedArg {
+    <lean_types::lean::elab::arg::NamedArg as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedNamedArg`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_named_arg()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::arg::NamedArg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::arg::NamedArg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::arg::NamedArg>>::mk(<lean_types::lean::elab::arg::NamedArg as Inhabited>::default_value())
+}
 /// `Lean.Elab.Term.instBEqPostponeBehavior.beq`.
 pub fn lean_elab_term_inst_beq_postpone_behavior_beq(
     a: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
     b: lean_types::lean::elab::synthetic_m_vars::PostponeBehavior,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Term.instBEqPostponeBehavior.beq`.
+    pap fn lean_elab_term_inst_beq_postpone_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed" / 2;
+}
+/// `Lean.Elab.Term.instBEqPostponeBehavior`: the closure over its one method.
+pub fn lean_elab_term_inst_beq_postpone_behavior() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_term_inst_beq_postpone_behavior_closure(),
+    ))
 }
 /// `Lean.Elab.Term.instReprPostponeBehavior.repr`.
 pub fn lean_elab_term_inst_repr_postpone_behavior_repr(
@@ -68,11 +408,212 @@ pub fn lean_elab_term_inst_repr_postpone_behavior_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Term.instReprPostponeBehavior.repr`.
+    pap fn lean_elab_term_inst_repr_postpone_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed" / 2;
+}
+/// `Lean.Elab.Term.instReprPostponeBehavior`: the closure over its one method.
+pub fn lean_elab_term_inst_repr_postpone_behavior() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::elab::synthetic_m_vars::PostponeBehavior>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_term_inst_repr_postpone_behavior_closure(),
+    ))
+}
+/// `Lean.Elab.Term.instInhabitedState.default`.
+pub fn lean_elab_term_inst_inhabited_state_default()
+-> lean_types::lean::elab::term::term_elab_m::TermState {
+    <lean_types::lean::elab::term::term_elab_m::TermState as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::term::term_elab_m::TermState>>::mk(<lean_types::lean::elab::term::term_elab_m::TermState as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedExplicitSourceView.default`.
+pub fn lean_elab_term_struct_inst_inst_inhabited_explicit_source_view_default()
+-> lean_types::lean::elab::struct_inst::ExplicitSourceView {
+    <lean_types::lean::elab::struct_inst::ExplicitSourceView as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedExplicitSourceView`: its default (a one-field class is its field).
+pub fn lean_elab_term_struct_inst_inst_inhabited_explicit_source_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::ExplicitSourceView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::ExplicitSourceView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::ExplicitSourceView>>::mk(<lean_types::lean::elab::struct_inst::ExplicitSourceView as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedFieldLHS.default`.
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_lhs_default()
+-> lean_types::lean::elab::struct_inst::FieldLHS {
+    <lean_types::lean::elab::struct_inst::FieldLHS as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedFieldLHS`: its default (a one-field class is its field).
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_lhs()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldLHS> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldLHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::FieldLHS>>::mk(<lean_types::lean::elab::struct_inst::FieldLHS as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedFieldView.default`.
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_view_default()
+-> lean_types::lean::elab::struct_inst::FieldView {
+    <lean_types::lean::elab::struct_inst::FieldView as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedFieldView`: its default (a one-field class is its field).
+pub fn lean_elab_term_struct_inst_inst_inhabited_field_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::FieldView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::FieldView>>::mk(<lean_types::lean::elab::struct_inst::FieldView as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedSourcesView.default`.
+pub fn lean_elab_term_struct_inst_inst_inhabited_sources_view_default()
+-> lean_types::lean::elab::struct_inst::SourcesView {
+    <lean_types::lean::elab::struct_inst::SourcesView as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedSourcesView`: its default (a one-field class is its field).
+pub fn lean_elab_term_struct_inst_inst_inhabited_sources_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::SourcesView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::SourcesView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::SourcesView>>::mk(<lean_types::lean::elab::struct_inst::SourcesView as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedStructInstView.default`.
+pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default()
+-> lean_types::lean::elab::struct_inst::StructInstView {
+    <lean_types::lean::elab::struct_inst::StructInstView as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.StructInst.instInhabitedStructInstView`: its default (a one-field class is its field).
+pub fn lean_elab_term_struct_inst_inst_inhabited_struct_inst_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::StructInstView>>::mk(<lean_types::lean::elab::struct_inst::StructInstView as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instInhabitedSyntheticMVarDecl.default`.
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_decl_default()
+-> lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl {
+    <lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedSyntheticMVarDecl`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_decl() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl,
+    >>::mk(
+        <lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Elab.Term.instInhabitedSyntheticMVarKind.default`.
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_kind_default()
+-> lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind {
+    <lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind as Inhabited>::default_value()
+}
+/// `Lean.Elab.Term.instInhabitedSyntheticMVarKind`: its default (a one-field class is its field).
+pub fn lean_elab_term_inst_inhabited_synthetic_mvar_kind() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind,
+    >>::mk(
+        <lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Elab.instInhabitedTerminationBy.default`.
+pub fn lean_elab_inst_inhabited_termination_by_default()
+-> lean_types::lean::elab::pre_definition::termination_hint::TerminationBy {
+    <lean_types::lean::elab::pre_definition::termination_hint::TerminationBy as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedTerminationBy`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_termination_by() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::termination_hint::TerminationBy,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::TerminationBy as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedTerminationHints.default`.
+pub fn lean_elab_inst_inhabited_termination_hints_default()
+-> lean_types::lean::elab::pre_definition::termination_hint::TerminationHints {
+    <lean_types::lean::elab::pre_definition::termination_hint::TerminationHints as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedTerminationHints`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_termination_hints() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::pre_definition::termination_hint::TerminationHints,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints>>::mk(<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints as Inhabited>::default_value())
+}
+/// `Lean.Elab.instInhabitedWhereFinallyView.default`.
+pub fn lean_elab_inst_inhabited_where_finally_view_default()
+-> lean_types::lean::elab::where_finally::WhereFinallyView {
+    <lean_types::lean::elab::where_finally::WhereFinallyView as Inhabited>::default_value()
+}
+/// `Lean.Elab.instInhabitedWhereFinallyView`: its default (a one-field class is its field).
+pub fn lean_elab_inst_inhabited_where_finally_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::where_finally::WhereFinallyView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::where_finally::WhereFinallyView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::where_finally::WhereFinallyView>>::mk(<lean_types::lean::elab::where_finally::WhereFinallyView as Inhabited>::default_value())
+}
+/// `Lean.Language.Snapshot.instInhabitedDiagnostics.default`.
+pub fn lean_language_snapshot_inst_inhabited_diagnostics_default()
+-> lean_types::lean::language::basic::Diagnostics {
+    <lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value()
+}
+/// `Lean.Language.Snapshot.instInhabitedDiagnostics`: its default (a one-field class is its field).
+pub fn lean_language_snapshot_inst_inhabited_diagnostics()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::Diagnostics> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::Diagnostics>>::mk(<lean_types::lean::language::basic::Diagnostics as Inhabited>::default_value())
+}
+/// `Lean.Language.SnapshotTask.instInhabitedReportingRange.default`.
+pub fn lean_language_snapshot_task_inst_inhabited_reporting_range_default()
+-> lean_types::lean::language::basic::ReportingRange {
+    <lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value()
+}
+/// `Lean.Language.SnapshotTask.instInhabitedReportingRange`: its default (a one-field class is its field).
+pub fn lean_language_snapshot_task_inst_inhabited_reporting_range()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::ReportingRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::ReportingRange>>::mk(<lean_types::lean::language::basic::ReportingRange as Inhabited>::default_value())
+}
+/// `Lean.Language.instInhabitedSnapshotTree.default`.
+pub fn lean_language_inst_inhabited_snapshot_tree_default()
+-> lean_types::lean::language::basic::SnapshotTree {
+    <lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value()
+}
+/// `Lean.Language.instInhabitedSnapshotTree`: its default (a one-field class is its field).
+pub fn lean_language_inst_inhabited_snapshot_tree()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTree> as lean_types::init::prelude::InhabitedApi<lean_types::lean::language::basic::SnapshotTree>>::mk(<lean_types::lean::language::basic::SnapshotTree as Inhabited>::default_value())
+}
+/// `Lean.ParseImports.instInhabitedState.default`.
+pub fn lean_parse_imports_inst_inhabited_state_default()
+-> lean_types::lean::elab::parse_imports_fast::State {
+    <lean_types::lean::elab::parse_imports_fast::State as Inhabited>::default_value()
+}
+/// `Lean.ParseImports.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_parse_imports_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::parse_imports_fast::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::parse_imports_fast::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::parse_imports_fast::State>>::mk(<lean_types::lean::elab::parse_imports_fast::State as Inhabited>::default_value())
+}
 /// `Lean.instToJsonPrintImportResult.toJson`.
 pub fn lean_inst_to_json_print_import_result_to_json(
     x: lean_types::lean::elab::parse_imports_fast::PrintImportResult,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instToJsonPrintImportResult.toJson`.
+    pap fn lean_inst_to_json_print_import_result_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonPrintImportResult_toJson" / 1;
+}
+/// `Lean.instToJsonPrintImportResult`: the closure over its one method.
+pub fn lean_inst_to_json_print_import_result()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::elab::parse_imports_fast::PrintImportResult,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::elab::parse_imports_fast::PrintImportResult,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::elab::parse_imports_fast::PrintImportResult,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_inst_to_json_print_import_result_closure(),
+    ))
 }
 /// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind.beq`.
 pub fn _private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_beq(
@@ -80,4 +621,13 @@ pub fn _private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_beq(
     b: lean_types::lean::elab::extra::BinOpKind,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind.beq`.
+    pap fn _private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_instBEqBinOpKind_beq___boxed" / 2;
+}
+/// `_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind`: the closure over its one method.
+pub fn _private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind()
+-> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::extra::BinOpKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::extra::BinOpKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::extra::BinOpKind>>>::mk(lean_obj::Value::into_obj(_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind_closure()))
 }

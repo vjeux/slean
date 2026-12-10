@@ -726,5 +726,10 @@ pub mod kinds {
     pub struct AttributeEntry<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Def<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ExtensionState<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::keyed_decls_attribute::OLeanEntry as crate::lean::keyed_decls_attribute::OLeanEntryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.KeyedDeclsAttribute.OLeanEntry", rust = crate::lean::keyed_decls_attribute::OLeanEntry, structure)]
+    #[lean(field = "key", get = key, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
     pub struct OLeanEntry;
 }

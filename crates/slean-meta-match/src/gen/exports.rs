@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1626207634d8478f
+//! ports.txt fingerprint: 4646f2693aacee5e
 
 lean_obj::export! {
     module lean_meta_constructions_brecon = "Lean.Meta.Constructions.BRecOn";
@@ -209,13 +209,25 @@ lean_obj::export! {
         l_Lean_Meta_getSparseCasesOnInfo___redArg(O, O) -> O; // Lean.Meta.getSparseCasesOnInfo._redArg def (TObject, @& TObject, Void) : Object
         l_Lean_Meta_getSparseCasesOnInfo___redArg___boxed(O, O, O) -> O; // Lean.Meta.getSparseCasesOnInfo._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_instInhabitedSparseCasesOnInfo, l_Lean_Meta_instInhabitedSparseCasesOnInfo_default];
+    aliases [];
     globals [l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnCacheExt, l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnInfoExt];
     scalar_globals [];
     port "Lean.Meta.mkSparseCasesOn" = crate::constructions::sparse_cases_on::exports::mk_sparse_cases_on {
         fn l_Lean_Meta_mkSparseCasesOn(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkSparseCasesOn___boxed;
     }
+    global l_Lean_Meta_instInhabitedSparseCasesOnInfo = crate::derived::lean_meta_inst_inhabited_sparse_cases_on_info;
+    global l_Lean_Meta_instInhabitedSparseCasesOnInfo_default = crate::derived::lean_meta_inst_inhabited_sparse_cases_on_info_default;
+    port "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq" = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq {
+        fn l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey, x1: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> bool;
+        boxed l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq___boxed;
+    }
+    global l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key;
+    port "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash" = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash {
+        fn l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> u64;
+        boxed l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash___boxed;
+    }
+    global l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key;
 }
 
 lean_obj::export! {
@@ -348,8 +360,8 @@ lean_obj::export! {
         l_Lean_Meta_Match_withGoalOf___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Match.withGoalOf._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Match_withGoalOf___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Match.withGoalOf._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_Match_congrEqn1ThmSuffix, l_Lean_Meta_Match_congrEqnThmSuffixBase, l_Lean_Meta_Match_congrEqnThmSuffixBasePrefix, l_Lean_Meta_Match_instInhabitedAltLHS, l_Lean_Meta_Match_instInhabitedAltLHS_default, l_Lean_Meta_Match_instInhabitedProblem, l_Lean_Meta_Match_instInhabitedProblem_default];
-    globals [l_Lean_Meta_Match_instInhabitedAlt, l_Lean_Meta_Match_instInhabitedAlt_default, l_Lean_Meta_Match_instInhabitedPattern, l_Lean_Meta_Match_instInhabitedPattern_default];
+    aliases [l_Lean_Meta_Match_congrEqn1ThmSuffix, l_Lean_Meta_Match_congrEqnThmSuffixBase, l_Lean_Meta_Match_congrEqnThmSuffixBasePrefix];
+    globals [];
     scalar_globals [];
     port "Lean.Meta.Match.Pattern.toMessageData" = crate::match_::basic::exports::pattern_to_message_data {
         fn l_Lean_Meta_Match_Pattern_toMessageData(x0: lean_types::lean::meta::r#match::basic::Pattern) -> lean_types::lean::message::MessageData;
@@ -425,6 +437,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Match_isCongrEqnReservedNameSuffix(x0: lean_obj::LString) -> bool;
         boxed l_Lean_Meta_Match_isCongrEqnReservedNameSuffix___boxed;
     }
+    global l_Lean_Meta_Match_instInhabitedAlt = crate::derived::lean_meta_match_inst_inhabited_alt;
+    global l_Lean_Meta_Match_instInhabitedAlt_default = crate::derived::lean_meta_match_inst_inhabited_alt_default;
+    global l_Lean_Meta_Match_instInhabitedAltLHS = crate::derived::lean_meta_match_inst_inhabited_alt_lhs;
+    global l_Lean_Meta_Match_instInhabitedAltLHS_default = crate::derived::lean_meta_match_inst_inhabited_alt_lhs_default;
+    global l_Lean_Meta_Match_instInhabitedPattern = crate::derived::lean_meta_match_inst_inhabited_pattern;
+    global l_Lean_Meta_Match_instInhabitedPattern_default = crate::derived::lean_meta_match_inst_inhabited_pattern_default;
+    global l_Lean_Meta_Match_instInhabitedProblem = crate::derived::lean_meta_match_inst_inhabited_problem;
+    global l_Lean_Meta_Match_instInhabitedProblem_default = crate::derived::lean_meta_match_inst_inhabited_problem_default;
 }
 
 lean_obj::export! {
@@ -439,7 +459,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_FVarSubst, runtime_initialize_Lean_Meta_Match_CaseValues, runtime_initialize_Lean_Meta_Tactic_Subst] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_instInhabitedCaseArraySizesSubgoal, l_Lean_Meta_instInhabitedCaseArraySizesSubgoal_default];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Meta.getArrayArgType" = crate::match_::case_array_sizes::exports::get_array_arg_type {
@@ -450,6 +470,8 @@ lean_obj::export! {
         fn l_Lean_Meta_caseArraySizes(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_obj::LArray<lean_obj::Nat>, x3: lean_types::init::prelude::Name, x4: lean_types::init::prelude::Name, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_caseArraySizes___boxed;
     }
+    global l_Lean_Meta_instInhabitedCaseArraySizesSubgoal = crate::derived::lean_meta_inst_inhabited_case_array_sizes_subgoal;
+    global l_Lean_Meta_instInhabitedCaseArraySizesSubgoal_default = crate::derived::lean_meta_inst_inhabited_case_array_sizes_subgoal_default;
 }
 
 lean_obj::export! {
@@ -463,13 +485,15 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_FVarSubst, runtime_initialize_Lean_Meta_Tactic_Subst] meta [];
     forward [
     ];
-    aliases [l_Lean_Meta_instInhabitedCaseValuesSubgoal, l_Lean_Meta_instInhabitedCaseValuesSubgoal_default];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lean.Meta.caseValues" = crate::match_::case_values::exports::case_values {
         fn l_Lean_Meta_caseValues(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_types::init::prelude::Name, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::meta::r#match::case_values::CaseValuesSubgoal> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_caseValues___boxed;
     }
+    global l_Lean_Meta_instInhabitedCaseValuesSubgoal = crate::derived::lean_meta_inst_inhabited_case_values_subgoal;
+    global l_Lean_Meta_instInhabitedCaseValuesSubgoal_default = crate::derived::lean_meta_inst_inhabited_case_values_subgoal_default;
 }
 
 lean_obj::export! {
@@ -654,7 +678,7 @@ lean_obj::export! {
         l_Lean_Meta_Match_getEquationsFor___boxed = lean_get_match_equations_for(O, O, O, O, O, void) -> O; // Lean.Meta.Match.getEquationsFor (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_Match_instReprMatchEqns];
-    globals [l_Lean_Meta_Match_instInhabitedMatchEqns, l_Lean_Meta_Match_instInhabitedMatchEqnsExtState, l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default, l_Lean_Meta_Match_instInhabitedMatchEqns_default, l_Lean_Meta_Match_matchEqnsExt];
+    globals [l_Lean_Meta_Match_matchEqnsExt];
     scalar_globals [];
     port "Lean.Meta.Match.MatchEqns.size" = crate::match_::match_eqs_ext::exports::size {
         fn l_Lean_Meta_Match_MatchEqns_size(x0: &lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns) -> lean_obj::Nat;
@@ -669,6 +693,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Match_isMatchEqnTheorem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Meta_Match_isMatchEqnTheorem___boxed;
     }
+    global l_Lean_Meta_Match_instInhabitedMatchEqns = crate::derived::lean_meta_match_inst_inhabited_match_eqns;
+    global l_Lean_Meta_Match_instInhabitedMatchEqns_default = crate::derived::lean_meta_match_inst_inhabited_match_eqns_default;
+    global l_Lean_Meta_Match_instInhabitedMatchEqnsExtState = crate::derived::lean_meta_match_inst_inhabited_match_eqns_ext_state;
+    global l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default = crate::derived::lean_meta_match_inst_inhabited_match_eqns_ext_state_default;
 }
 
 lean_obj::export! {
@@ -808,8 +836,8 @@ lean_obj::export! {
         l_Lean_Meta_isMatcher___redArg(O, O, O) -> O; // Lean.Meta.isMatcher._redArg def (Object, Object, TObject) : TObject
         l_Lean_Meta_markMatcherLike(O, O) -> O; // Lean.Meta.markMatcherLike def (Object, TObject) : Object
     ];
-    aliases [l_Lean_Meta_Match_instBEqAltParamInfo, l_Lean_Meta_Match_instInhabitedAltParamInfo, l_Lean_Meta_Match_instInhabitedAltParamInfo_default, l_Lean_Meta_Match_instReprAltParamInfo, l_Lean_Meta_Match_instReprDiscrInfo, l_Lean_Meta_Match_instReprMatcherInfo, l_Lean_Meta_Match_instReprOverlaps];
-    globals [l_Lean_Meta_Match_Extension_extension, l_Lean_Meta_Match_Extension_instInhabitedState, l_Lean_Meta_Match_instInhabitedDiscrInfo, l_Lean_Meta_Match_instInhabitedDiscrInfo_default, l_Lean_Meta_Match_instInhabitedMatcherInfo, l_Lean_Meta_Match_instInhabitedMatcherInfo_default, l_Lean_Meta_Match_instInhabitedOverlaps, l_Lean_Meta_Match_instInhabitedOverlaps_default, l_Lean_Meta_matcherLikeExt];
+    aliases [l_Lean_Meta_Match_instReprDiscrInfo, l_Lean_Meta_Match_instReprMatcherInfo, l_Lean_Meta_Match_instReprOverlaps];
+    globals [l_Lean_Meta_Match_Extension_extension, l_Lean_Meta_Match_Extension_instInhabitedState, l_Lean_Meta_Match_instInhabitedDiscrInfo, l_Lean_Meta_Match_instInhabitedDiscrInfo_default, l_Lean_Meta_Match_instInhabitedOverlaps, l_Lean_Meta_Match_instInhabitedOverlaps_default, l_Lean_Meta_matcherLikeExt];
     scalar_globals [];
     port "Lean.Meta.Match.Overlaps.isEmpty" = crate::match_::matcher_info::exports::overlaps_is_empty {
         fn l_Lean_Meta_Match_Overlaps_isEmpty(x0: &lean_types::lean::meta::r#match::matcher_info::Overlaps) -> bool;
@@ -875,11 +903,17 @@ lean_obj::export! {
         fn l_Lean_Meta_Match_instBEqAltParamInfo_beq(x0: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_types::lean::meta::r#match::matcher_info::AltParamInfo) -> bool;
         boxed l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed;
     }
+    global l_Lean_Meta_Match_instBEqAltParamInfo = crate::derived::lean_meta_match_inst_beq_alt_param_info;
+    global l_Lean_Meta_Match_instInhabitedAltParamInfo = crate::derived::lean_meta_match_inst_inhabited_alt_param_info;
+    global l_Lean_Meta_Match_instInhabitedAltParamInfo_default = crate::derived::lean_meta_match_inst_inhabited_alt_param_info_default;
     port "Lean.Meta.Match.instReprAltParamInfo.repr" = crate::derived::lean_meta_match_inst_repr_alt_param_info_repr {
         fn l_Lean_Meta_Match_instReprAltParamInfo_repr(x0: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed;
         red_arg l_Lean_Meta_Match_instReprAltParamInfo_repr___redArg(x0);
     }
+    global l_Lean_Meta_Match_instReprAltParamInfo = crate::derived::lean_meta_match_inst_repr_alt_param_info;
+    global l_Lean_Meta_Match_instInhabitedMatcherInfo = crate::derived::lean_meta_match_inst_inhabited_matcher_info;
+    global l_Lean_Meta_Match_instInhabitedMatcherInfo_default = crate::derived::lean_meta_match_inst_inhabited_matcher_info_default;
 }
 
 lean_obj::export! {
@@ -1109,18 +1143,6 @@ lean_obj::export! {
     port "Lean.mkRecOn" = crate::constructions::rec_on::exports::mk_rec_on {
         fn l_Lean_mkRecOn(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_mkRecOn___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_constructions_sparsecaseson_pending;
-    port "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq" = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq {
-        fn l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey, x1: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> bool;
-        boxed l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq___boxed;
-    }
-    port "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash" = crate::derived::_private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash {
-        fn l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash(x0: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> u64;
-        boxed l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instHashableSparseCasesOnKey_hash___boxed;
     }
 }
 

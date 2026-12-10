@@ -188,5 +188,13 @@ impl DocumentMetaApi for DocumentMeta {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::utils::DocumentMeta as crate::lean::server::utils::DocumentMetaApi>::mk(lean_obj::LString::new(""), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), <crate::lean::data::position::FileMap as crate::derive::Inhabited>::default_value(), <crate::lean::data::lsp::extra::DependencyBuildMode as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Server.DocumentMeta", rust = crate::lean::server::utils::DocumentMeta, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "mod", get = r#mod, ty = crate::init::prelude::Name)]
+    #[lean(field = "version", get = version, ty = lean_obj::Nat)]
+    #[lean(field = "text", get = text, ty = crate::lean::data::position::FileMap)]
+    #[lean(field = "dependencyBuildMode", get = dependency_build_mode, ty = crate::lean::data::lsp::extra::DependencyBuildMode)]
     pub struct DocumentMeta;
 }

@@ -952,13 +952,49 @@ impl TextAccApi for TextAcc {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::AttrValView as crate::lean::data::html::syntax::AttrValViewApi>::str(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Html.Syntax.AttrValView", rust = crate::lean::data::html::syntax::AttrValView, inductive)]
+    #[lean(ctor = "str", variant = Str, mk = <crate::lean::data::html::syntax::AttrValView as crate::lean::data::html::syntax::AttrValViewApi>::str(stx), fields(stx: crate::init::prelude::TSyntax = "stx"))]
+    #[lean(ctor = "interp", variant = Interp, mk = <crate::lean::data::html::syntax::AttrValView as crate::lean::data::html::syntax::AttrValViewApi>::interp(stx), fields(stx: lean_obj::Obj = "stx"))]
     pub struct AttrValView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::AttrView as crate::lean::data::html::syntax::AttrViewApi>::val(<crate::lean::data::html::syntax::ValAttrView as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Html.Syntax.AttrView", rust = crate::lean::data::html::syntax::AttrView, inductive)]
+    #[lean(ctor = "val", variant = Val, mk = <crate::lean::data::html::syntax::AttrView as crate::lean::data::html::syntax::AttrViewApi>::val(stx), fields(stx: crate::lean::data::html::syntax::ValAttrView = "stx"))]
+    #[lean(ctor = "bool", variant = Bool, mk = <crate::lean::data::html::syntax::AttrView as crate::lean::data::html::syntax::AttrViewApi>::bool(stx), fields(stx: crate::init::prelude::TSyntax = "stx"))]
+    #[lean(ctor = "interp", variant = Interp, mk = <crate::lean::data::html::syntax::AttrView as crate::lean::data::html::syntax::AttrViewApi>::interp(is_many, stx), fields(is_many: bool = "isMany", stx: lean_obj::Obj = "stx"))]
     pub struct AttrView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::ContentItemView as crate::lean::data::html::syntax::ContentItemViewApi>::element(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Html.Syntax.ContentItemView", rust = crate::lean::data::html::syntax::ContentItemView, inductive)]
+    #[lean(ctor = "element", variant = Element, mk = <crate::lean::data::html::syntax::ContentItemView as crate::lean::data::html::syntax::ContentItemViewApi>::element(stx), fields(stx: crate::init::prelude::TSyntax = "stx"))]
+    #[lean(ctor = "textComments", variant = TextComments, mk = <crate::lean::data::html::syntax::ContentItemView as crate::lean::data::html::syntax::ContentItemViewApi>::text_comments(stx), fields(stx: crate::lean::data::html::syntax::TextCommentsView = "stx"))]
+    #[lean(ctor = "interp", variant = Interp, mk = <crate::lean::data::html::syntax::ContentItemView as crate::lean::data::html::syntax::ContentItemViewApi>::interp(is_many, stx), fields(is_many: bool = "isMany", stx: lean_obj::Obj = "stx"))]
     pub struct ContentItemView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::ElementView as crate::lean::data::html::syntax::ElementViewApi>::mk(<crate::lean::data::html::syntax::TagView as crate::derive::Inhabited>::default_value(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::html::syntax::TagView> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Html.Syntax.ElementView", rust = crate::lean::data::html::syntax::ElementView, structure)]
+    #[lean(field = "startTag", get = start_tag, ty = crate::lean::data::html::syntax::TagView)]
+    #[lean(field = "children?", get = children_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(field = "endTag?", get = end_tag_q, ty = crate::Option<crate::lean::data::html::syntax::TagView>)]
     pub struct ElementView;
     pub struct InterpView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::TagView as crate::lean::data::html::syntax::TagViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <lean_obj::LArray<crate::init::prelude::TSyntax>>::new(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()))]
+    #[lean(name = "Lean.Html.Syntax.TagView", rust = crate::lean::data::html::syntax::TagView, structure)]
+    #[lean(field = "lt", get = lt, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "attrs", get = attrs, ty = lean_obj::LArray<crate::init::prelude::TSyntax>)]
+    #[lean(field = "gt", get = gt, ty = crate::init::prelude::Syntax)]
     pub struct TagView;
     pub struct TextCommentsView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::ValAttrView as crate::lean::data::html::syntax::ValAttrViewApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Html.Syntax.ValAttrView", rust = crate::lean::data::html::syntax::ValAttrView, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "eq", get = eq, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "val", get = val, ty = crate::init::prelude::TSyntax)]
     pub struct ValAttrView;
     pub struct TextAcc;
 }

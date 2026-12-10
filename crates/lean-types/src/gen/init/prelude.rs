@@ -389,11 +389,15 @@ impl BitVecApi for BitVec {
 
 /// `Bool` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::init::prelude::Bool::False)]
+#[lean(name = "Bool", rust = crate::init::prelude::Bool, enumeration)]
 pub enum Bool {
     /// `Bool.false`
+    #[lean(ctor = "false", full = "Bool.false")]
     False = 0,
     /// `Bool.true`
+    #[lean(ctor = "true", full = "Bool.true")]
     True = 1,
 }
 
@@ -5522,6 +5526,12 @@ pub mod kinds {
     pub struct Context;
     pub struct Exception;
     pub struct Methods;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::prelude::State as crate::init::prelude::StateApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>> as crate::ListApi<_>>::nil(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Macro.State", rust = crate::init::prelude::State, structure)]
+    #[lean(field = "macroScope", get = macro_scope, ty = lean_obj::Nat)]
+    #[lean(field = "traceMsgs", get = trace_msgs, ty = crate::List<crate::Prod<crate::init::prelude::Name, lean_obj::LString>>)]
+    #[lean(field = "expandedMacroDecls", get = expanded_macro_decls, ty = crate::List<crate::init::prelude::Name>)]
     pub struct State;
     pub struct MacroScopesView;
     pub struct MonadQuotation<T0>(core::marker::PhantomData<fn() -> (T0,)>);

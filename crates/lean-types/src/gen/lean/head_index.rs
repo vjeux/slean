@@ -164,5 +164,16 @@ impl lean_obj::HashEq for kinds::HeadIndex {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(<crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous())))]
+    #[lean(name = "Lean.HeadIndex", rust = crate::lean::head_index::HeadIndex, inductive)]
+    #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
+    #[lean(ctor = "mvar", variant = Mvar, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::mvar(mvar_id), fields(mvar_id: crate::lean::expr::MVarId = "mvarId"))]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::r#const(const_name), fields(const_name: crate::init::prelude::Name = "constName"))]
+    #[lean(ctor = "proj", variant = Proj, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::proj(struct_name, idx), fields(struct_name: crate::init::prelude::Name = "structName", idx: lean_obj::Nat = "idx"))]
+    #[lean(ctor = "lit", variant = Lit, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::lit(lit_val), fields(lit_val: crate::lean::expr::Literal = "litVal"))]
+    #[lean(ctor = "sort", variant = Sort, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::sort(), fields())]
+    #[lean(ctor = "lam", variant = Lam, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::lam(), fields())]
+    #[lean(ctor = "forallE", variant = ForallE, mk = <crate::lean::head_index::HeadIndex as crate::lean::head_index::HeadIndexApi>::forall_e(), fields())]
     pub struct HeadIndex;
 }

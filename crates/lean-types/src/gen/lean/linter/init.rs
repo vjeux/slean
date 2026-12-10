@@ -253,5 +253,10 @@ impl LinterSetsStateApi for LinterSetsState {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct LinterOptions;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::linter::init::LinterSetsState as crate::lean::linter::init::LinterSetsStateApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.Linter.LinterSetsState", rust = crate::lean::linter::init::LinterSetsState, structure)]
+    #[lean(field = "merged", get = merged, ty = lean_obj::Obj)]
+    #[lean(field = "localEntries", get = local_entries, ty = lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>>>)]
     pub struct LinterSetsState;
 }

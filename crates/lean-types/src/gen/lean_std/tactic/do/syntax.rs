@@ -475,6 +475,23 @@ impl MRefinePatApi for MRefinePat {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Config;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::one(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Parser.Tactic.MCasesPat", rust = crate::lean_std::tactic::r#do::syntax::MCasesPat, inductive)]
+    #[lean(ctor = "one", variant = One, mk = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::one(name), fields(name: crate::init::prelude::TSyntax = "name"))]
+    #[lean(ctor = "clear", variant = Clear, mk = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::clear(), fields())]
+    #[lean(ctor = "tuple", variant = Tuple, mk = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::tuple(args), fields(args: crate::List<crate::lean_std::tactic::r#do::syntax::MCasesPat> = "args"))]
+    #[lean(ctor = "alts", variant = Alts, mk = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::alts(args), fields(args: crate::List<crate::lean_std::tactic::r#do::syntax::MCasesPat> = "args"))]
+    #[lean(ctor = "pure", variant = Pure, mk = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::pure(h), fields(h: crate::init::prelude::TSyntax = "h"))]
+    #[lean(ctor = "stateful", variant = Stateful, mk = <crate::lean_std::tactic::r#do::syntax::MCasesPat as crate::lean_std::tactic::r#do::syntax::MCasesPatApi>::stateful(h), fields(h: crate::init::prelude::TSyntax = "h"))]
     pub struct MCasesPat;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::tactic::r#do::syntax::MRefinePat as crate::lean_std::tactic::r#do::syntax::MRefinePatApi>::one(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Parser.Tactic.MRefinePat", rust = crate::lean_std::tactic::r#do::syntax::MRefinePat, inductive)]
+    #[lean(ctor = "one", variant = One, mk = <crate::lean_std::tactic::r#do::syntax::MRefinePat as crate::lean_std::tactic::r#do::syntax::MRefinePatApi>::one(name), fields(name: crate::init::prelude::TSyntax = "name"))]
+    #[lean(ctor = "tuple", variant = Tuple, mk = <crate::lean_std::tactic::r#do::syntax::MRefinePat as crate::lean_std::tactic::r#do::syntax::MRefinePatApi>::tuple(args), fields(args: crate::List<crate::lean_std::tactic::r#do::syntax::MRefinePat> = "args"))]
+    #[lean(ctor = "pure", variant = Pure, mk = <crate::lean_std::tactic::r#do::syntax::MRefinePat as crate::lean_std::tactic::r#do::syntax::MRefinePatApi>::pure(h), fields(h: crate::init::prelude::TSyntax = "h"))]
+    #[lean(ctor = "stateful", variant = Stateful, mk = <crate::lean_std::tactic::r#do::syntax::MRefinePat as crate::lean_std::tactic::r#do::syntax::MRefinePatApi>::stateful(h), fields(h: crate::init::prelude::TSyntax = "h"))]
+    #[lean(ctor = "hole", variant = Hole, mk = <crate::lean_std::tactic::r#do::syntax::MRefinePat as crate::lean_std::tactic::r#do::syntax::MRefinePatApi>::hole(name), fields(name: crate::init::prelude::TSyntax = "name"))]
     pub struct MRefinePat;
 }

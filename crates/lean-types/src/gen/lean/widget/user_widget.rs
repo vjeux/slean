@@ -766,7 +766,8 @@ pub mod kinds {
     pub struct _3433604829_hygCtx_hyg1;
     pub struct _577854155_hygCtx_hyg1;
     pub struct ToModule<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::widget::user_widget::UserWidgetDefinition as crate::lean::widget::user_widget::UserWidgetDefinitionApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new("")))]
     #[lean(name = "Lean.Widget.UserWidgetDefinition", rust = crate::lean::widget::user_widget::UserWidgetDefinition, structure)]
     #[lean(field = "name", get = name, ty = lean_obj::LString)]
     #[lean(field = "javascript", get = javascript, ty = lean_obj::LString)]

@@ -172,6 +172,17 @@ pub fn checked(module: &str) -> bool {
     listed && in_checked_phase()
 }
 
+/// Whether `module`'s `global` ports are compared with the original's values when stored
+/// (`SLEAN_RUST_CHECK_GLOBALS=<modules|all>`, spec 016 FR21 for constants): only the constants,
+/// at initialization, without running every call twice as `SLEAN_RUST_CHECK` does.
+pub fn globals_checked(module: &str) -> bool {
+    static SET: OnceLock<Option<Set>> = OnceLock::new();
+    match SET.get_or_init(|| parse("SLEAN_RUST_CHECK_GLOBALS")) {
+        None => false,
+        Some(set) => contains(set, module),
+    }
+}
+
 /// Whether calls made now are compared (spec 002 FR13): once a command has begun elaborating, not
 /// while the header's imports and the initializers run (each test replays thousands of extension
 /// entries there), unless `SLEAN_RUST_CHECK_IMPORTS` is set.

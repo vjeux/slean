@@ -3,9 +3,33 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.CodeAction.instInhabitedCommandCodeActionEntry.default`.
+pub fn lean_code_action_inst_inhabited_command_code_action_entry_default()
+-> lean_types::lean::server::code_actions::attr::CommandCodeActionEntry {
+    <lean_types::lean::server::code_actions::attr::CommandCodeActionEntry as Inhabited>::default_value()
+}
+/// `Lean.CodeAction.instInhabitedCommandCodeActionEntry`: its default (a one-field class is its field).
+pub fn lean_code_action_inst_inhabited_command_code_action_entry()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::code_actions::attr::CommandCodeActionEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry>>::mk(<lean_types::lean::server::code_actions::attr::CommandCodeActionEntry as Inhabited>::default_value())
+}
+/// `Lean.CodeAction.instInhabitedCommandCodeActions.default`.
+pub fn lean_code_action_inst_inhabited_command_code_actions_default()
+-> lean_types::lean::server::code_actions::attr::CommandCodeActions {
+    <lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value()
+}
+/// `Lean.CodeAction.instInhabitedCommandCodeActions`: its default (a one-field class is its field).
+pub fn lean_code_action_inst_inhabited_command_code_actions()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::code_actions::attr::CommandCodeActions,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActions>>::mk(<lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value())
+}
 /// `Lean.Lsp.instFromJsonRpcWireFormat.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_wire_format_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -17,11 +41,55 @@ pub fn lean_lsp_inst_from_json_rpc_wire_format_from_json(
         lean_types::lean::server::rpc::basic::RpcWireFormat,
     > as FromJson>::from_json::<Rt>(&x))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonRpcWireFormat.fromJson`.
+    pap fn lean_lsp_inst_from_json_rpc_wire_format_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonRpcWireFormat`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_rpc_wire_format()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_rpc_wire_format_closure(),
+    ))
+}
 /// `Lean.Lsp.instToJsonRpcWireFormat.toJson`.
 pub fn lean_lsp_inst_to_json_rpc_wire_format_to_json(
     x: lean_types::lean::server::rpc::basic::RpcWireFormat,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonRpcWireFormat.toJson`.
+    pap fn lean_lsp_inst_to_json_rpc_wire_format_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonRpcWireFormat`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_rpc_wire_format()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_rpc_wire_format_closure(),
+    ))
+}
+/// `Lean.Server.instInhabitedDocumentMeta.default`.
+pub fn lean_server_inst_inhabited_document_meta_default()
+-> lean_types::lean::server::utils::DocumentMeta {
+    <lean_types::lean::server::utils::DocumentMeta as Inhabited>::default_value()
+}
+/// `Lean.Server.instInhabitedDocumentMeta`: its default (a one-field class is its field).
+pub fn lean_server_inst_inhabited_document_meta()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::utils::DocumentMeta> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::utils::DocumentMeta>>::mk(<lean_types::lean::server::utils::DocumentMeta as Inhabited>::default_value())
 }
 /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq`.
 pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_beq(
@@ -29,6 +97,23 @@ pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_beq(
     b: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
 ) -> bool {
     BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq`.
+    pap fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed" / 2;
+}
+/// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken`: the closure over its one method.
+pub fn lean_server_file_worker_inst_beq_absolute_lsp_semantic_token()
+-> lean_types::init::prelude::BEq<
+    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_closure(),
+    ))
 }
 /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson`.
 pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_from_json(
@@ -39,11 +124,45 @@ pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_from_j
 > {
     except(<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken as FromJson>::from_json::<Rt>(&x))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson`.
+    pap fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson" / 1;
+}
+/// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken`: the closure over its one method.
+pub fn lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_file_worker_inst_from_json_absolute_lsp_semantic_token_closure(),
+    ))
+}
 /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash`.
 pub fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_hash(
     x: &lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
 ) -> u64 {
     Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash`.
+    pap fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed" / 1;
+}
+/// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken`: the closure over its one method.
+pub fn lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token()
+-> lean_types::init::prelude::Hashable<
+    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_file_worker_inst_hashable_absolute_lsp_semantic_token_closure(),
+    ))
 }
 /// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken.toJson`.
 pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_to_json(
@@ -51,12 +170,83 @@ pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_to_json(
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken.toJson`.
+    pap fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson" / 1;
+}
+/// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken`: the closure over its one method.
+pub fn lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token_closure(),
+    ))
+}
+/// `Lean.Server.FileWorker.instInhabitedInlayHintState.default`.
+pub fn lean_server_file_worker_inst_inhabited_inlay_hint_state_default()
+-> lean_types::lean::server::file_worker::inlay_hints::InlayHintState {
+    <lean_types::lean::server::file_worker::inlay_hints::InlayHintState as Inhabited>::default_value(
+    )
+}
+/// `Lean.Server.FileWorker.instInhabitedInlayHintState`: its default (a one-field class is its field).
+pub fn lean_server_file_worker_inst_inhabited_inlay_hint_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::inlay_hints::InlayHintState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::inlay_hints::InlayHintState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::inlay_hints::InlayHintState>>::mk(<lean_types::lean::server::file_worker::inlay_hints::InlayHintState as Inhabited>::default_value())
+}
+/// `Lean.Server.FileWorker.instInhabitedOutputMessage.default`.
+pub fn lean_server_file_worker_inst_inhabited_output_message_default()
+-> lean_types::lean::server::file_worker::OutputMessage {
+    <lean_types::lean::server::file_worker::OutputMessage as Inhabited>::default_value()
+}
+/// `Lean.Server.FileWorker.instInhabitedOutputMessage`: its default (a one-field class is its field).
+pub fn lean_server_file_worker_inst_inhabited_output_message()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::OutputMessage> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::OutputMessage>>::mk(<lean_types::lean::server::file_worker::OutputMessage as Inhabited>::default_value())
+}
+/// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo.default`.
+pub fn lean_server_file_worker_inst_inhabited_partial_handler_info_default()
+-> lean_types::lean::server::file_worker::PartialHandlerInfo {
+    <lean_types::lean::server::file_worker::PartialHandlerInfo as Inhabited>::default_value()
+}
+/// `Lean.Server.FileWorker.instInhabitedPartialHandlerInfo`: its default (a one-field class is its field).
+pub fn lean_server_file_worker_inst_inhabited_partial_handler_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::PartialHandlerInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::PartialHandlerInfo>>::mk(<lean_types::lean::server::file_worker::PartialHandlerInfo as Inhabited>::default_value())
+}
+/// `Lean.Server.FileWorker.instInhabitedSemanticTokensState.default`.
+pub fn lean_server_file_worker_inst_inhabited_semantic_tokens_state_default()
+-> lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState {
+    <lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState as Inhabited>::default_value()
+}
+/// `Lean.Server.FileWorker.instInhabitedSemanticTokensState`: its default (a one-field class is its field).
+pub fn lean_server_file_worker_inst_inhabited_semantic_tokens_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState>>::mk(<lean_types::lean::server::file_worker::semantic_highlighting::SemanticTokensState as Inhabited>::default_value())
+}
 /// `Lean.Server.instBEqGoToKind.beq`.
 pub fn lean_server_inst_beq_go_to_kind_beq(
     a: lean_types::lean::server::go_to::GoToKind,
     b: lean_types::lean::server::go_to::GoToKind,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.instBEqGoToKind.beq`.
+    pap fn lean_server_inst_beq_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instBEqGoToKind_beq___boxed" / 2;
+}
+/// `Lean.Server.instBEqGoToKind`: the closure over its one method.
+pub fn lean_server_inst_beq_go_to_kind()
+-> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(lean_obj::Value::into_obj(lean_server_inst_beq_go_to_kind_closure()))
 }
 /// `Lean.Server.instFromJsonGoToKind.fromJson`.
 pub fn lean_server_inst_from_json_go_to_kind_from_json(
@@ -71,11 +261,85 @@ pub fn lean_server_inst_from_json_go_to_kind_from_json(
         ),
     )
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.instFromJsonGoToKind.fromJson`.
+    pap fn lean_server_inst_from_json_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonGoToKind_fromJson" / 1;
+}
+/// `Lean.Server.instFromJsonGoToKind`: the closure over its one method.
+pub fn lean_server_inst_from_json_go_to_kind()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_inst_from_json_go_to_kind_closure(),
+    ))
+}
 /// `Lean.Server.instToJsonGoToKind.toJson`.
 pub fn lean_server_inst_to_json_go_to_kind_to_json(
     x: lean_types::lean::server::go_to::GoToKind,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.instToJsonGoToKind.toJson`.
+    pap fn lean_server_inst_to_json_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonGoToKind_toJson___boxed" / 1;
+}
+/// `Lean.Server.instToJsonGoToKind`: the closure over its one method.
+pub fn lean_server_inst_to_json_go_to_kind()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_inst_to_json_go_to_kind_closure(),
+    ))
+}
+/// `Lean.Server.Logging.instInhabitedMessageMethod.default`.
+pub fn lean_server_logging_inst_inhabited_message_method_default()
+-> lean_types::lean::server::logging::MessageMethod {
+    <lean_types::lean::server::logging::MessageMethod as Inhabited>::default_value()
+}
+/// `Lean.Server.Logging.instInhabitedMessageMethod`: its default (a one-field class is its field).
+pub fn lean_server_logging_inst_inhabited_message_method()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::logging::MessageMethod> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::logging::MessageMethod> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::logging::MessageMethod>>::mk(<lean_types::lean::server::logging::MessageMethod as Inhabited>::default_value())
+}
+/// `Lean.Server.instInhabitedModuleImport.default`.
+pub fn lean_server_inst_inhabited_module_import_default()
+-> lean_types::lean::server::references::ModuleImport {
+    <lean_types::lean::server::references::ModuleImport as Inhabited>::default_value()
+}
+/// `Lean.Server.instInhabitedModuleImport`: its default (a one-field class is its field).
+pub fn lean_server_inst_inhabited_module_import()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::references::ModuleImport> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::references::ModuleImport>>::mk(<lean_types::lean::server::references::ModuleImport as Inhabited>::default_value())
+}
+/// `Lean.Server.instInhabitedReferences.default`.
+pub fn lean_server_inst_inhabited_references_default()
+-> lean_types::lean::server::references::References {
+    <lean_types::lean::server::references::References as Inhabited>::default_value()
+}
+/// `Lean.Server.instInhabitedReferences`: its default (a one-field class is its field).
+pub fn lean_server_inst_inhabited_references()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::references::References> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::references::References> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::references::References>>::mk(<lean_types::lean::server::references::References as Inhabited>::default_value())
+}
+/// `Lean.Server.instInhabitedRequestError.default`.
+pub fn lean_server_inst_inhabited_request_error_default()
+-> lean_types::lean::server::requests::RequestError {
+    <lean_types::lean::server::requests::RequestError as Inhabited>::default_value()
+}
+/// `Lean.Server.instInhabitedRequestError`: its default (a one-field class is its field).
+pub fn lean_server_inst_inhabited_request_error()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::requests::RequestError> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::requests::RequestError>>::mk(<lean_types::lean::server::requests::RequestError as Inhabited>::default_value())
 }
 /// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson`.
 pub fn lean_server_test_runner_client_inst_from_json_widget_instance_from_json(
@@ -88,11 +352,45 @@ pub fn lean_server_test_runner_client_inst_from_json_widget_instance_from_json(
         <lean_types::lean::server::test::runner::WidgetInstance as FromJson>::from_json::<Rt>(&x),
     )
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson`.
+    pap fn lean_server_test_runner_client_inst_from_json_widget_instance_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance_fromJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_from_json_widget_instance()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::test::runner::WidgetInstance,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::test::runner::WidgetInstance,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::test::runner::WidgetInstance,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_from_json_widget_instance_closure(),
+    ))
+}
 /// `Lean.Server.Test.Runner.Client.instToJsonWidgetInstance.toJson`.
 pub fn lean_server_test_runner_client_inst_to_json_widget_instance_to_json(
     x: lean_types::lean::server::test::runner::WidgetInstance,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Test.Runner.Client.instToJsonWidgetInstance.toJson`.
+    pap fn lean_server_test_runner_client_inst_to_json_widget_instance_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance_toJson" / 1;
+}
+/// `Lean.Server.Test.Runner.Client.instToJsonWidgetInstance`: the closure over its one method.
+pub fn lean_server_test_runner_client_inst_to_json_widget_instance()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::test::runner::WidgetInstance,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::test::runner::WidgetInstance,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::test::runner::WidgetInstance,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_test_runner_client_inst_to_json_widget_instance_closure(),
+    ))
 }
 /// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson`.
 pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data_from_json(
@@ -107,11 +405,75 @@ pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data_from_json(
         ),
     )
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson`.
+    pap fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson" / 1;
+}
+/// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData`: the closure over its one method.
+pub fn lean_server_watchdog_inst_from_json_call_hierarchy_item_data()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::server::watchdog::CallHierarchyItemData,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::server::watchdog::CallHierarchyItemData,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::server::watchdog::CallHierarchyItemData,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_watchdog_inst_from_json_call_hierarchy_item_data_closure(),
+    ))
+}
 /// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData.toJson`.
 pub fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data_to_json(
     x: lean_types::lean::server::watchdog::CallHierarchyItemData,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Server.Watchdog.instToJsonCallHierarchyItemData.toJson`.
+    pap fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson" / 1;
+}
+/// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData`: the closure over its one method.
+pub fn lean_server_watchdog_inst_to_json_call_hierarchy_item_data()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::server::watchdog::CallHierarchyItemData,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::server::watchdog::CallHierarchyItemData,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::server::watchdog::CallHierarchyItemData,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_server_watchdog_inst_to_json_call_hierarchy_item_data_closure(),
+    ))
+}
+/// `Lean.Server.Watchdog.instInhabitedLogMsg.default`.
+pub fn lean_server_watchdog_inst_inhabited_log_msg_default()
+-> lean_types::lean::server::watchdog::LogMsg {
+    <lean_types::lean::server::watchdog::LogMsg as Inhabited>::default_value()
+}
+/// `Lean.Server.Watchdog.instInhabitedLogMsg`: its default (a one-field class is its field).
+pub fn lean_server_watchdog_inst_inhabited_log_msg()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::LogMsg>>::mk(<lean_types::lean::server::watchdog::LogMsg as Inhabited>::default_value())
+}
+/// `Lean.Server.Watchdog.instInhabitedRequestData.default`.
+pub fn lean_server_watchdog_inst_inhabited_request_data_default()
+-> lean_types::lean::server::watchdog::RequestData {
+    <lean_types::lean::server::watchdog::RequestData as Inhabited>::default_value()
+}
+/// `Lean.Server.Watchdog.instInhabitedRequestData`: its default (a one-field class is its field).
+pub fn lean_server_watchdog_inst_inhabited_request_data()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::RequestData>>::mk(<lean_types::lean::server::watchdog::RequestData as Inhabited>::default_value())
+}
+/// `Lean.Server.Watchdog.instInhabitedRequestQueueMap.default`.
+pub fn lean_server_watchdog_inst_inhabited_request_queue_map_default()
+-> lean_types::lean::server::watchdog::RequestQueueMap {
+    <lean_types::lean::server::watchdog::RequestQueueMap as Inhabited>::default_value()
+}
+/// `Lean.Server.Watchdog.instInhabitedRequestQueueMap`: its default (a one-field class is its field).
+pub fn lean_server_watchdog_inst_inhabited_request_queue_map()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::watchdog::RequestQueueMap>>::mk(<lean_types::lean::server::watchdog::RequestQueueMap as Inhabited>::default_value())
 }
 /// `Lean.Widget.instFromJsonDiffTag.fromJson`.
 pub fn lean_widget_inst_from_json_diff_tag_from_json(
@@ -124,11 +486,45 @@ pub fn lean_widget_inst_from_json_diff_tag_from_json(
         lean_types::lean::widget::interactive_code::DiffTag,
     > as FromJson>::from_json::<Rt>(&x))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instFromJsonDiffTag.fromJson`.
+    pap fn lean_widget_inst_from_json_diff_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonDiffTag_fromJson" / 1;
+}
+/// `Lean.Widget.instFromJsonDiffTag`: the closure over its one method.
+pub fn lean_widget_inst_from_json_diff_tag()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_from_json_diff_tag_closure(),
+    ))
+}
 /// `Lean.Widget.instToJsonDiffTag.toJson`.
 pub fn lean_widget_inst_to_json_diff_tag_to_json(
     x: lean_types::lean::widget::interactive_code::DiffTag,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instToJsonDiffTag.toJson`.
+    pap fn lean_widget_inst_to_json_diff_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonDiffTag_toJson___boxed" / 1;
+}
+/// `Lean.Widget.instToJsonDiffTag`: the closure over its one method.
+pub fn lean_widget_inst_to_json_diff_tag()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_to_json_diff_tag_closure(),
+    ))
 }
 /// `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
 pub fn lean_widget_inst_from_json_get_widget_source_params_from_json(
@@ -143,11 +539,102 @@ pub fn lean_widget_inst_from_json_get_widget_source_params_from_json(
         ),
     )
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instFromJsonGetWidgetSourceParams.fromJson`.
+    pap fn lean_widget_inst_from_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonGetWidgetSourceParams_fromJson" / 1;
+}
+/// `Lean.Widget.instFromJsonGetWidgetSourceParams`: the closure over its one method.
+pub fn lean_widget_inst_from_json_get_widget_source_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_from_json_get_widget_source_params_closure(),
+    ))
+}
 /// `Lean.Widget.instToJsonGetWidgetSourceParams.toJson`.
 pub fn lean_widget_inst_to_json_get_widget_source_params_to_json(
     x: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instToJsonGetWidgetSourceParams.toJson`.
+    pap fn lean_widget_inst_to_json_get_widget_source_params_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonGetWidgetSourceParams_toJson" / 1;
+}
+/// `Lean.Widget.instToJsonGetWidgetSourceParams`: the closure over its one method.
+pub fn lean_widget_inst_to_json_get_widget_source_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_to_json_get_widget_source_params_closure(),
+    ))
+}
+/// `Lean.Widget.instInhabitedHighlightedMsgEmbed.default`.
+pub fn lean_widget_inst_inhabited_highlighted_msg_embed_default()
+-> lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed {
+    <lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedHighlightedMsgEmbed`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_highlighted_msg_embed() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed>>::mk(<lean_types::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as Inhabited>::default_value())
+}
+/// `Lean.Widget.instInhabitedInfoPopup.default`.
+pub fn lean_widget_inst_inhabited_info_popup_default()
+-> lean_types::lean::server::file_worker::widget_requests::InfoPopup {
+    <lean_types::lean::server::file_worker::widget_requests::InfoPopup as Inhabited>::default_value(
+    )
+}
+/// `Lean.Widget.instInhabitedInfoPopup`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_info_popup() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::widget_requests::InfoPopup,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::InfoPopup> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::InfoPopup>>::mk(<lean_types::lean::server::file_worker::widget_requests::InfoPopup as Inhabited>::default_value())
+}
+/// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default`.
+pub fn lean_widget_inst_inhabited_interactive_hypothesis_bundle_default()
+-> lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle {
+    <lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedInteractiveHypothesisBundle`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_interactive_hypothesis_bundle()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle>>::mk(<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle as Inhabited>::default_value())
+}
+/// `Lean.Widget.instInhabitedMsgEmbed.default`.
+pub fn lean_widget_inst_inhabited_msg_embed_default()
+-> lean_types::lean::widget::interactive_diagnostic::MsgEmbed {
+    <lean_types::lean::widget::interactive_diagnostic::MsgEmbed as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedMsgEmbed`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_msg_embed()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>::mk(<lean_types::lean::widget::interactive_diagnostic::MsgEmbed as Inhabited>::default_value())
+}
+/// `Lean.Widget.instInhabitedMsgToInteractive.default`.
+pub fn lean_widget_inst_inhabited_msg_to_interactive_default()
+-> lean_types::lean::server::file_worker::widget_requests::MsgToInteractive {
+    <lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedMsgToInteractive`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_msg_to_interactive() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::widget_requests::MsgToInteractive,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive>>::mk(<lean_types::lean::server::file_worker::widget_requests::MsgToInteractive as Inhabited>::default_value())
 }
 /// `Lean.Widget.instFromJsonUserWidgetDefinition.fromJson`.
 pub fn lean_widget_inst_from_json_user_widget_definition_from_json(
@@ -162,9 +649,60 @@ pub fn lean_widget_inst_from_json_user_widget_definition_from_json(
         ),
     )
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instFromJsonUserWidgetDefinition.fromJson`.
+    pap fn lean_widget_inst_from_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonUserWidgetDefinition_fromJson" / 1;
+}
+/// `Lean.Widget.instFromJsonUserWidgetDefinition`: the closure over its one method.
+pub fn lean_widget_inst_from_json_user_widget_definition()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::widget::user_widget::UserWidgetDefinition,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::widget::user_widget::UserWidgetDefinition,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::widget::user_widget::UserWidgetDefinition,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_from_json_user_widget_definition_closure(),
+    ))
+}
+/// `Lean.Widget.instInhabitedUserWidgetDefinition.default`.
+pub fn lean_widget_inst_inhabited_user_widget_definition_default()
+-> lean_types::lean::widget::user_widget::UserWidgetDefinition {
+    <lean_types::lean::widget::user_widget::UserWidgetDefinition as Inhabited>::default_value()
+}
+/// `Lean.Widget.instInhabitedUserWidgetDefinition`: its default (a one-field class is its field).
+pub fn lean_widget_inst_inhabited_user_widget_definition()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::user_widget::UserWidgetDefinition>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::widget::user_widget::UserWidgetDefinition,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::widget::user_widget::UserWidgetDefinition,
+    >>::mk(
+        <lean_types::lean::widget::user_widget::UserWidgetDefinition as Inhabited>::default_value(),
+    )
+}
 /// `Lean.Widget.instToJsonUserWidgetDefinition.toJson`.
 pub fn lean_widget_inst_to_json_user_widget_definition_to_json(
     x: lean_types::lean::widget::user_widget::UserWidgetDefinition,
 ) -> lean_types::lean::data::json::basic::Json {
     ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Widget.instToJsonUserWidgetDefinition.toJson`.
+    pap fn lean_widget_inst_to_json_user_widget_definition_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonUserWidgetDefinition_toJson" / 1;
+}
+/// `Lean.Widget.instToJsonUserWidgetDefinition`: the closure over its one method.
+pub fn lean_widget_inst_to_json_user_widget_definition()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::widget::user_widget::UserWidgetDefinition,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::widget::user_widget::UserWidgetDefinition,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::widget::user_widget::UserWidgetDefinition,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_widget_inst_to_json_user_widget_definition_closure(),
+    ))
 }

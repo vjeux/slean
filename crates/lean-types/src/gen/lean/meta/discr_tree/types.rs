@@ -357,6 +357,16 @@ impl lean_obj::HashEq for kinds::Key {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DiscrTree<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::star())]
+    #[lean(name = "Lean.Meta.DiscrTree.Key", rust = crate::lean::meta::discr_tree::types::Key, inductive)]
+    #[lean(ctor = "star", variant = Star, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::star(), fields())]
+    #[lean(ctor = "other", variant = Other, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::other(), fields())]
+    #[lean(ctor = "lit", variant = Lit, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::lit(a0), fields(a0: crate::lean::expr::Literal = _))]
+    #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::fvar(a0, a1), fields(a0: crate::lean::expr::FVarId = _, a1: lean_obj::Nat = _))]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::r#const(a0, a1), fields(a0: crate::init::prelude::Name = _, a1: lean_obj::Nat = _))]
+    #[lean(ctor = "arrow", variant = Arrow, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::arrow(), fields())]
+    #[lean(ctor = "proj", variant = Proj, mk = <crate::lean::meta::discr_tree::types::Key as crate::lean::meta::discr_tree::types::KeyApi>::proj(a0, a1, a2), fields(a0: crate::init::prelude::Name = _, a1: lean_obj::Nat = _, a2: lean_obj::Nat = _))]
     pub struct Key;
     pub struct Trie<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

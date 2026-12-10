@@ -432,7 +432,21 @@ impl TryThisInfoApi for TryThisInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::try_this::Suggestion as crate::lean::meta::try_this::SuggestionApi>::mk(<crate::lean::meta::try_this::SuggestionText as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::json::basic::Json> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::message::MessageData> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Meta.Tactic.TryThis.Suggestion", rust = crate::lean::meta::try_this::Suggestion, structure)]
+    #[lean(field = "suggestion", get = suggestion, ty = crate::lean::meta::try_this::SuggestionText)]
+    #[lean(field = "preInfo?", get = pre_info_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "postInfo?", get = post_info_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "style?", get = style_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "messageData?", get = message_data_q, ty = crate::Option<crate::lean::message::MessageData>)]
+    #[lean(field = "toCodeActionTitle?", get = to_code_action_title_q, ty = crate::Option<lean_obj::Obj>)]
     pub struct Suggestion;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::try_this::SuggestionText as crate::lean::meta::try_this::SuggestionTextApi>::tsyntax(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Meta.Tactic.TryThis.SuggestionText", rust = crate::lean::meta::try_this::SuggestionText, inductive)]
+    #[lean(ctor = "tsyntax", variant = Tsyntax, mk = <crate::lean::meta::try_this::SuggestionText as crate::lean::meta::try_this::SuggestionTextApi>::tsyntax(kind, a1), fields(kind: crate::init::prelude::Name = "kind", a1: crate::init::prelude::TSyntax = _))]
+    #[lean(ctor = "string", variant = String, mk = <crate::lean::meta::try_this::SuggestionText as crate::lean::meta::try_this::SuggestionTextApi>::string(a0), fields(a0: lean_obj::LString = _))]
     pub struct SuggestionText;
     pub struct TryThisInfo;
 }

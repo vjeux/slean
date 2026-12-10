@@ -3,9 +3,89 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Elab.Tactic.Try.instInhabitedTrySuggestionEntry.default`.
+pub fn lean_elab_tactic_try_inst_inhabited_try_suggestion_entry_default()
+-> lean_types::lean::elab::tactic::r#try::TrySuggestionEntry {
+    <lean_types::lean::elab::tactic::r#try::TrySuggestionEntry as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.Try.instInhabitedTrySuggestionEntry`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_try_inst_inhabited_try_suggestion_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>>::mk(<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_builtin_cbv_simprocs_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs {
+    <lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_builtin_cbv_simprocs()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_simproc::BuiltinCbvSimprocs as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry {
+    <lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalEntry`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_entry() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalEntry as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalState.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_state_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState {
+    <lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvEvalState`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_eval_state() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_eval_ext::CbvEvalState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDecl.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_decl_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDecl {
+    <lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDecl as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDecl`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_decl()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDecl,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDecl>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDecl as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_decl_ext_state_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDeclExtState {
+    <lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDeclExtState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_decl_ext_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDeclExtState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDeclExtState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDeclExtState>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocDeclExtState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocOLeanEntry.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_olean_entry_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry {
+    <lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocOLeanEntry`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_olean_entry()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry>>::mk(<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocOLeanEntry as Inhabited>::default_value())
+}
 /// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase.beq`.
 pub fn lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_beq(
     a: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase,
@@ -13,11 +93,43 @@ pub fn lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase.beq`.
+    pap fn lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase_beq___boxed" / 2;
+}
+/// `Lean.Meta.Tactic.Cbv.instBEqCbvSimprocPhase`: the closure over its one method.
+pub fn lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_tactic_cbv_inst_beq_cbv_simproc_phase_closure(),
+    ))
+}
 /// `Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase.hash`.
 pub fn lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_hash(
     x: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase,
 ) -> u64 {
     Hashable::hash(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase.hash`.
+    pap fn lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase_hash___boxed" / 1;
+}
+/// `Lean.Meta.Tactic.Cbv.instHashableCbvSimprocPhase`: the closure over its one method.
+pub fn lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase() -> lean_types::init::prelude::Hashable<
+    lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_closure(),
+    ))
 }
 /// `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr`.
 pub fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_repr(
@@ -25,4 +137,50 @@ pub fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_repr(
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr`.
+    pap fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase_repr___boxed" / 2;
+}
+/// `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase`: the closure over its one method.
+pub fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_closure(),
+    ))
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs_default()
+-> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs {
+    <lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs,
+    >>::mk(
+        <lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState.default`.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state_default()
+-> lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState {
+    <lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState as Inhabited>::default_value()
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState`: its default (a one-field class is its field).
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState>>::mk(<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState as Inhabited>::default_value())
 }

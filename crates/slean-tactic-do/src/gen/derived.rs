@@ -3,13 +3,182 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult.default`.
+pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_focus_result_default()
+-> lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult {
+    <lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_focus_result()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult>>::mk(<lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResult as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal.default`.
+pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_mgoal_default()
+-> lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal {
+    <lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedMGoal`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_mgoal() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal>>::mk(<lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecProof.default`.
+pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof_default()
+-> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof {
+    <lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecProof`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof>>::mk(<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default`.
+pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorem_default()
+-> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem {
+    <lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem as Inhabited>::default_value(
+    )
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorem()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>>::mk(<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default`.
+pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorems_default()
+-> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems {
+    <lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems as Inhabited>::default_value(
+    )
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorems()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems>>::mk(<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.Do.instInhabitedSplitInfo.default`.
+pub fn lean_elab_tactic_do_inst_inhabited_split_info_default()
+-> lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo {
+    <lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.Do.instInhabitedSplitInfo`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_do_inst_inhabited_split_info() -> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo>>::mk(<lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo as Inhabited>::default_value())
+}
 /// `Lean.Elab.Tactic.Do.instBEqUses.beq`.
 pub fn lean_elab_tactic_do_inst_beq_uses_beq(
     a: lean_types::lean::elab::tactic::r#do::let_elim::Uses,
     b: lean_types::lean::elab::tactic::r#do::let_elim::Uses,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Tactic.Do.instBEqUses.beq`.
+    pap fn lean_elab_tactic_do_inst_beq_uses_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_instBEqUses_beq___boxed" / 2;
+}
+/// `Lean.Elab.Tactic.Do.instBEqUses`: the closure over its one method.
+pub fn lean_elab_tactic_do_inst_beq_uses() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::elab::tactic::r#do::let_elim::Uses>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_tactic_do_inst_beq_uses_closure(),
+    ))
+}
+/// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default`.
+pub fn lean_elab_tactic_vcgen_inst_inhabited_frame_entry_default()
+-> lean_types::lean::elab::tactic::vc_gen::context::FrameEntry {
+    <lean_types::lean::elab::tactic::vc_gen::context::FrameEntry as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_vcgen_inst_inhabited_frame_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::vc_gen::context::FrameEntry>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::tactic::vc_gen::context::FrameEntry,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::tactic::vc_gen::context::FrameEntry,
+    >>::mk(
+        <lean_types::lean::elab::tactic::vc_gen::context::FrameEntry as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Elab.Tactic.VCGen.instInhabitedScope.default`.
+pub fn lean_elab_tactic_vcgen_inst_inhabited_scope_default()
+-> lean_types::lean::elab::tactic::vc_gen::context::Scope {
+    <lean_types::lean::elab::tactic::vc_gen::context::Scope as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.VCGen.instInhabitedScope`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_vcgen_inst_inhabited_scope()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::vc_gen::context::Scope> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::vc_gen::context::Scope> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::vc_gen::context::Scope>>::mk(<lean_types::lean::elab::tactic::vc_gen::context::Scope as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecProof.default`.
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_proof_default()
+-> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof {
+    <lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof as Inhabited>::default_value(
+    )
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecProof`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_proof()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof>>::mk(<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem.default`.
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorem_default()
+-> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem {
+    <lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorem()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem>>::mk(<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind.default`.
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorem_kind_default()
+-> lean_types::lean::elab::tactic::r#do::attr::SpecTheoremKind {
+    <lean_types::lean::elab::tactic::r#do::attr::SpecTheoremKind as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorem_kind()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::SpecTheoremKind>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::elab::tactic::r#do::attr::SpecTheoremKind,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::elab::tactic::r#do::attr::SpecTheoremKind,
+    >>::mk(
+        <lean_types::lean::elab::tactic::r#do::attr::SpecTheoremKind as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default`.
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorems_default()
+-> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
+    <lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as Inhabited>::default_value()
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems`: its default (a one-field class is its field).
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorems()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems>>::mk(<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as Inhabited>::default_value())
 }

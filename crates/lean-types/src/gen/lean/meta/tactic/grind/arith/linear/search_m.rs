@@ -228,6 +228,12 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::arith::linear::search_m::Case as crate::lean::meta::tactic::grind::arith::linear::search_m::CaseApi>::mk(<crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr as crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrApi>::mk(<crate::init::grind::ordered::linarith::Poly as crate::init::grind::ordered::linarith::PolyApi>::nil(), <crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof as crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProofApi>::core(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::zero(), <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::zero())), <crate::lean::expr::FVarId as crate::lean::expr::FVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::lean::meta::tactic::grind::arith::linear::types::Struct as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Meta.Grind.Arith.Linear.Case", rust = crate::lean::meta::tactic::grind::arith::linear::search_m::Case, structure)]
+    #[lean(field = "c", get = c, ty = crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr)]
+    #[lean(field = "fvarId", get = fvar_id, ty = crate::lean::expr::FVarId)]
+    #[lean(field = "saved", get = saved, ty = crate::lean::meta::tactic::grind::arith::linear::types::Struct)]
     pub struct Case;
     pub struct State;
 }

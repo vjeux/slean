@@ -244,6 +244,17 @@ impl MatchEqnsExtStateApi for MatchEqnsExtState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::match_eqs_ext::MatchEqns as crate::lean::meta::r#match::match_eqs_ext::MatchEqnsApi>::mk(<lean_obj::LArray<crate::init::prelude::Name>>::new(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::r#match::matcher_info::MatcherInfo as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Meta.Match.MatchEqns", rust = crate::lean::meta::r#match::match_eqs_ext::MatchEqns, structure)]
+    #[lean(field = "eqnNames", get = eqn_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "splitterName", get = splitter_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "splitterMatchInfo", get = splitter_match_info, ty = crate::lean::meta::r#match::matcher_info::MatcherInfo)]
     pub struct MatchEqns;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState as crate::lean::meta::r#match::match_eqs_ext::MatchEqnsExtStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+    #[lean(name = "Lean.Meta.Match.MatchEqnsExtState", rust = crate::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState, structure)]
+    #[lean(field = "map", get = map, ty = lean_obj::Obj)]
+    #[lean(field = "eqns", get = eqns, ty = lean_obj::Obj)]
     pub struct MatchEqnsExtState;
 }

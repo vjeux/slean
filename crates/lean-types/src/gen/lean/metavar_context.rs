@@ -2448,7 +2448,8 @@ impl MetavarDeclApi for MetavarDecl {
 
 /// `Lean.MetavarKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean::metavar_context::MetavarKind::Natural)]
 #[lean(name = "Lean.MetavarKind", rust = crate::lean::metavar_context::MetavarKind, enumeration)]
 pub enum MetavarKind {
     /// `Lean.MetavarKind.natural`
@@ -2619,7 +2620,17 @@ impl lean_obj::HashEq for kinds::LocalInstance {
 pub mod kinds {
     pub struct DelayedMetavarAssignment;
     pub struct DependsOnState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::metavar_context::LevelMetavarDecl as crate::lean::metavar_context::LevelMetavarDeclApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.LevelMetavarDecl", rust = crate::lean::metavar_context::LevelMetavarDecl, structure)]
+    #[lean(field = "depth", get = depth, ty = lean_obj::Nat)]
+    #[lean(field = "index", get = index, ty = lean_obj::Nat)]
     pub struct LevelMetavarDecl;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::metavar_context::LocalInstance as crate::lean::metavar_context::LocalInstanceApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.LocalInstance", rust = crate::lean::metavar_context::LocalInstance, structure)]
+    #[lean(field = "className", get = class_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "fvar", get = fvar, ty = crate::lean::expr::Expr)]
     pub struct LocalInstance;
     pub struct MetavarContext;
     pub struct LevelMVarToParamContext;
@@ -2629,6 +2640,17 @@ pub mod kinds {
     pub struct MkBindingState;
     pub struct MkBindingMContext;
     pub struct UnivMVarParamResult;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::metavar_context::MetavarDecl as crate::lean::metavar_context::MetavarDeclApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::local_context::LocalContext as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::metavar_context::LocalInstance>>::new(), <crate::lean::metavar_context::MetavarKind as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.MetavarDecl", rust = crate::lean::metavar_context::MetavarDecl, structure)]
+    #[lean(field = "userName", get = user_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "lctx", get = lctx, ty = crate::lean::local_context::LocalContext)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "depth", get = depth, ty = lean_obj::Nat)]
+    #[lean(field = "localInstances", get = local_instances, ty = lean_obj::LArray<crate::lean::metavar_context::LocalInstance>)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::metavar_context::MetavarKind)]
+    #[lean(field = "numScopeArgs", get = num_scope_args, ty = lean_obj::Nat)]
+    #[lean(field = "index", get = index, ty = lean_obj::Nat)]
     pub struct MetavarDecl;
     pub struct MonadMCtx<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SynthNormMemoSlot;

@@ -533,8 +533,14 @@ impl crate::BoxedScalar for UnorderedListType {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::parser::BlockCtxt as crate::lean::doc_string::parser::BlockCtxtApi>::mk(true, false, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), <crate::lean::data::position::Position as crate::lean::data::position::PositionApi>::mk(lean_obj::Nat::from_u64(1), lean_obj::Nat::from_u64(0)), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Doc.Parser.BlockCtxt", rust = crate::lean::doc_string::parser::BlockCtxt, structure)]
+    #[lean(field = "topLevel", get = top_level, ty = bool)]
+    #[lean(field = "recordTrailing", get = record_trailing, ty = bool)]
+    #[lean(field = "maxDirective", get = max_directive, ty = crate::Option<lean_obj::Nat>)]
+    #[lean(field = "docStartPosition", get = doc_start_position, ty = crate::lean::data::position::Position)]
+    #[lean(field = "baseColumn", get = base_column, ty = lean_obj::Nat)]
     #[lean(reprfield = "topLevel", get = top_level)]
     #[lean(reprfield = "recordTrailing", get = record_trailing)]
     #[lean(reprfield = "maxDirective", get = max_directive)]

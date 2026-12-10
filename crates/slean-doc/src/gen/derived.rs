@@ -3,7 +3,7 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
 /// `Lean.Doc.Data.instReprOption.repr`.
@@ -13,6 +13,15 @@ pub fn lean_doc_data_inst_repr_option_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Data.instReprOption.repr`.
+    pap fn lean_doc_data_inst_repr_option_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprOption_repr___boxed" / 2;
+}
+/// `Lean.Doc.Data.instReprOption`: the closure over its one method.
+pub fn lean_doc_data_inst_repr_option()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Option>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_option_closure()))
+}
 /// `Lean.Doc.instBEqSuggestionMode.beq`.
 pub fn lean_doc_inst_beq_suggestion_mode_beq(
     a: lean_types::lean::elab::doc_string::SuggestionMode,
@@ -20,10 +29,42 @@ pub fn lean_doc_inst_beq_suggestion_mode_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.instBEqSuggestionMode.beq`.
+    pap fn lean_doc_inst_beq_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqSuggestionMode_beq___boxed" / 2;
+}
+/// `Lean.Doc.instBEqSuggestionMode`: the closure over its one method.
+pub fn lean_doc_inst_beq_suggestion_mode() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_inst_beq_suggestion_mode_closure(),
+    ))
+}
 /// `Lean.Doc.instReprSuggestionMode.repr`.
 pub fn lean_doc_inst_repr_suggestion_mode_repr(
     x: lean_types::lean::elab::doc_string::SuggestionMode,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.instReprSuggestionMode.repr`.
+    pap fn lean_doc_inst_repr_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprSuggestionMode_repr___boxed" / 2;
+}
+/// `Lean.Doc.instReprSuggestionMode`: the closure over its one method.
+pub fn lean_doc_inst_repr_suggestion_mode() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_inst_repr_suggestion_mode_closure(),
+    ))
 }

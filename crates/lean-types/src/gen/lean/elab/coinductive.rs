@@ -275,5 +275,15 @@ impl CoinductiveElabDataApi for CoinductiveElabData {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::coinductive::CoinductiveElabData as crate::lean::elab::coinductive::CoinductiveElabDataApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::init::prelude::Syntax>>::new(), false, <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Elab.Command.CoinductiveElabData", rust = crate::lean::elab::coinductive::CoinductiveElabData, structure)]
+    #[lean(field = "declId", get = decl_id, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "modifiers", get = modifiers, ty = crate::lean::elab::decl_modifiers::Modifiers)]
+    #[lean(field = "ctorSyntax", get = ctor_syntax, ty = lean_obj::LArray<crate::init::prelude::Syntax>)]
+    #[lean(field = "isGreatest", get = is_greatest, ty = bool)]
+    #[lean(field = "monotonicity?", get = monotonicity_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
     pub struct CoinductiveElabData;
 }

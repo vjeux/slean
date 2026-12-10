@@ -938,11 +938,48 @@ impl StructureStateApi for StructureState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureDescr as crate::lean::structure::StructureDescrApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lean::structure::StructureFieldInfo>>::new()))]
+    #[lean(name = "Lean.StructureDescr", rust = crate::lean::structure::StructureDescr, structure)]
+    #[lean(field = "structName", get = struct_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::structure::StructureFieldInfo>)]
     pub struct StructureDescr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureFieldInfo as crate::lean::structure::StructureFieldInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), <crate::lean::expr::BinderInfo as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.StructureFieldInfo", rust = crate::lean::structure::StructureFieldInfo, structure)]
+    #[lean(field = "fieldName", get = field_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "projFn", get = proj_fn, ty = crate::init::prelude::Name)]
+    #[lean(field = "subobject?", get = subobject_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(field = "binderInfo", get = binder_info, ty = crate::lean::expr::BinderInfo)]
+    #[lean(field = "autoParam?", get = auto_param_q, ty = crate::Option<crate::lean::expr::Expr>)]
     pub struct StructureFieldInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureInfo as crate::lean::structure::StructureInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.StructureInfo", rust = crate::lean::structure::StructureInfo, structure)]
+    #[lean(field = "structName", get = struct_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "fieldNames", get = field_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "fieldInfo", get = field_info, ty = lean_obj::LArray<crate::lean::structure::StructureFieldInfo>)]
+    #[lean(field = "parentInfo", get = parent_info, ty = lean_obj::LArray<crate::lean::structure::StructureParentInfo>)]
     pub struct StructureInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureParentInfo as crate::lean::structure::StructureParentInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), false, <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.StructureParentInfo", rust = crate::lean::structure::StructureParentInfo, structure)]
+    #[lean(field = "structName", get = struct_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "subobject", get = subobject, ty = bool)]
+    #[lean(field = "projFn", get = proj_fn, ty = crate::init::prelude::Name)]
     pub struct StructureParentInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureResolutionOrderConflict as crate::lean::structure::StructureResolutionOrderConflictApi>::mk(false, <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::Prod<crate::Boxed<bool>, crate::init::prelude::Name>>>::new()))]
+    #[lean(name = "Lean.StructureResolutionOrderConflict", rust = crate::lean::structure::StructureResolutionOrderConflict, structure)]
+    #[lean(field = "isDirectParent", get = is_direct_parent, ty = bool)]
+    #[lean(field = "badParent", get = bad_parent, ty = crate::init::prelude::Name)]
+    #[lean(field = "conflicts", get = conflicts, ty = lean_obj::LArray<crate::Prod<crate::Boxed<bool>, crate::init::prelude::Name>>)]
     pub struct StructureResolutionOrderConflict;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureResolutionOrderResult as crate::lean::structure::StructureResolutionOrderResultApi>::mk(<lean_obj::LArray<crate::init::prelude::Name>>::new(), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.StructureResolutionOrderResult", rust = crate::lean::structure::StructureResolutionOrderResult, structure)]
+    #[lean(field = "resolutionOrder", get = resolution_order, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "conflicts", get = conflicts, ty = lean_obj::LArray<crate::lean::structure::StructureResolutionOrderConflict>)]
     pub struct StructureResolutionOrderResult;
     pub struct StructureResolutionState;
     pub struct StructureState;

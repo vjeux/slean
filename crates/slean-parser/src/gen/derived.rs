@@ -3,15 +3,83 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, FromJson, Hashable, Repr, ToJson};
+use lean_types::derive::{BEq, FromJson, Hashable, Inhabited, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Doc.instInhabitedBlockView.default`.
+pub fn lean_doc_inst_inhabited_block_view_default() -> lean_types::lean::doc_string::view::BlockView
+{
+    <lean_types::lean::doc_string::view::BlockView as Inhabited>::default_value()
+}
+/// `Lean.Doc.instInhabitedBlockView`: its default (a one-field class is its field).
+pub fn lean_doc_inst_inhabited_block_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::BlockView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::BlockView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::view::BlockView>>::mk(<lean_types::lean::doc_string::view::BlockView as Inhabited>::default_value())
+}
+/// `Lean.Doc.instInhabitedInlineView.default`.
+pub fn lean_doc_inst_inhabited_inline_view_default()
+-> lean_types::lean::doc_string::view::InlineView {
+    <lean_types::lean::doc_string::view::InlineView as Inhabited>::default_value()
+}
+/// `Lean.Doc.instInhabitedInlineView`: its default (a one-field class is its field).
+pub fn lean_doc_inst_inhabited_inline_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::InlineView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::InlineView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::view::InlineView>>::mk(<lean_types::lean::doc_string::view::InlineView as Inhabited>::default_value())
+}
+/// `Lean.Doc.MarkdownM.instInhabitedInlineCtx.default`.
+pub fn lean_doc_markdown_m_inst_inhabited_inline_ctx_default()
+-> lean_types::lean::doc_string::markdown::InlineCtx {
+    <lean_types::lean::doc_string::markdown::InlineCtx as Inhabited>::default_value()
+}
+/// `Lean.Doc.MarkdownM.instInhabitedInlineCtx`: its default (a one-field class is its field).
+pub fn lean_doc_markdown_m_inst_inhabited_inline_ctx()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::InlineCtx> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::InlineCtx> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::markdown::InlineCtx>>::mk(<lean_types::lean::doc_string::markdown::InlineCtx as Inhabited>::default_value())
+}
+/// `Lean.Doc.instInhabitedMdRendererState.default`.
+pub fn lean_doc_inst_inhabited_md_renderer_state_default()
+-> lean_types::lean::doc_string::markdown::MdRendererState {
+    <lean_types::lean::doc_string::markdown::MdRendererState as Inhabited>::default_value()
+}
+/// `Lean.Doc.instInhabitedMdRendererState`: its default (a one-field class is its field).
+pub fn lean_doc_inst_inhabited_md_renderer_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::MdRendererState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::markdown::MdRendererState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::markdown::MdRendererState>>::mk(<lean_types::lean::doc_string::markdown::MdRendererState as Inhabited>::default_value())
+}
+/// `Lean.Doc.instInhabitedParaView.default`.
+pub fn lean_doc_inst_inhabited_para_view_default() -> lean_types::lean::doc_string::view::ParaView {
+    <lean_types::lean::doc_string::view::ParaView as Inhabited>::default_value()
+}
+/// `Lean.Doc.instInhabitedParaView`: its default (a one-field class is its field).
+pub fn lean_doc_inst_inhabited_para_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::ParaView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::ParaView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::view::ParaView>>::mk(<lean_types::lean::doc_string::view::ParaView as Inhabited>::default_value())
+}
+/// `Lean.Doc.Parser.instInhabitedBlockCtxt.default`.
+pub fn lean_doc_parser_inst_inhabited_block_ctxt_default()
+-> lean_types::lean::doc_string::parser::BlockCtxt {
+    <lean_types::lean::doc_string::parser::BlockCtxt as Inhabited>::default_value()
+}
+/// `Lean.Doc.Parser.instInhabitedBlockCtxt`: its default (a one-field class is its field).
+pub fn lean_doc_parser_inst_inhabited_block_ctxt()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::parser::BlockCtxt> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::parser::BlockCtxt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::parser::BlockCtxt>>::mk(<lean_types::lean::doc_string::parser::BlockCtxt as Inhabited>::default_value())
+}
 /// `Lean.Doc.Parser.instReprBlockCtxt.repr`.
 pub fn lean_doc_parser_inst_repr_block_ctxt_repr(
     x: lean_types::lean::doc_string::parser::BlockCtxt,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Parser.instReprBlockCtxt.repr`.
+    pap fn lean_doc_parser_inst_repr_block_ctxt_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed" / 2;
+}
+/// `Lean.Doc.Parser.instReprBlockCtxt`: the closure over its one method.
+pub fn lean_doc_parser_inst_repr_block_ctxt()
+-> lean_types::init::data::repr::Repr<lean_types::lean::doc_string::parser::BlockCtxt> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::doc_string::parser::BlockCtxt> as lean_types::init::data::repr::ReprApi<lean_types::lean::doc_string::parser::BlockCtxt>>::mk(lean_obj::Value::into_obj(lean_doc_parser_inst_repr_block_ctxt_closure()))
 }
 /// `Lean.Doc.Parser.instBEqOrderedListType.beq`.
 pub fn lean_doc_parser_inst_beq_ordered_list_type_beq(
@@ -20,12 +88,44 @@ pub fn lean_doc_parser_inst_beq_ordered_list_type_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Parser.instBEqOrderedListType.beq`.
+    pap fn lean_doc_parser_inst_beq_ordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instBEqOrderedListType_beq___boxed" / 2;
+}
+/// `Lean.Doc.Parser.instBEqOrderedListType`: the closure over its one method.
+pub fn lean_doc_parser_inst_beq_ordered_list_type() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_parser_inst_beq_ordered_list_type_closure(),
+    ))
+}
 /// `Lean.Doc.Parser.instReprOrderedListType.repr`.
 pub fn lean_doc_parser_inst_repr_ordered_list_type_repr(
     x: lean_types::lean::doc_string::parser::OrderedListType,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Parser.instReprOrderedListType.repr`.
+    pap fn lean_doc_parser_inst_repr_ordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed" / 2;
+}
+/// `Lean.Doc.Parser.instReprOrderedListType`: the closure over its one method.
+pub fn lean_doc_parser_inst_repr_ordered_list_type() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_parser_inst_repr_ordered_list_type_closure(),
+    ))
 }
 /// `Lean.Doc.Parser.instBEqUnorderedListType.beq`.
 pub fn lean_doc_parser_inst_beq_unordered_list_type_beq(
@@ -34,12 +134,72 @@ pub fn lean_doc_parser_inst_beq_unordered_list_type_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Parser.instBEqUnorderedListType.beq`.
+    pap fn lean_doc_parser_inst_beq_unordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instBEqUnorderedListType_beq___boxed" / 2;
+}
+/// `Lean.Doc.Parser.instBEqUnorderedListType`: the closure over its one method.
+pub fn lean_doc_parser_inst_beq_unordered_list_type() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_parser_inst_beq_unordered_list_type_closure(),
+    ))
+}
 /// `Lean.Doc.Parser.instReprUnorderedListType.repr`.
 pub fn lean_doc_parser_inst_repr_unordered_list_type_repr(
     x: lean_types::lean::doc_string::parser::UnorderedListType,
     prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Doc.Parser.instReprUnorderedListType.repr`.
+    pap fn lean_doc_parser_inst_repr_unordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed" / 2;
+}
+/// `Lean.Doc.Parser.instReprUnorderedListType`: the closure over its one method.
+pub fn lean_doc_parser_inst_repr_unordered_list_type() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_doc_parser_inst_repr_unordered_list_type_closure(),
+    ))
+}
+/// `Lean.Doc.instInhabitedTextView.default`.
+pub fn lean_doc_inst_inhabited_text_view_default() -> lean_types::lean::doc_string::view::TextView {
+    <lean_types::lean::doc_string::view::TextView as Inhabited>::default_value()
+}
+/// `Lean.Doc.instInhabitedTextView`: its default (a one-field class is its field).
+pub fn lean_doc_inst_inhabited_text_view()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::TextView> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::view::TextView> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::view::TextView>>::mk(<lean_types::lean::doc_string::view::TextView as Inhabited>::default_value())
+}
+/// `Lean.Parser.instInhabitedError.default`.
+pub fn lean_parser_inst_inhabited_error_default() -> lean_types::lean::parser::types::Error {
+    <lean_types::lean::parser::types::Error as Inhabited>::default_value()
+}
+/// `Lean.Parser.instInhabitedError`: its default (a one-field class is its field).
+pub fn lean_parser_inst_inhabited_error()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::Error> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::Error> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::types::Error>>::mk(<lean_types::lean::parser::types::Error as Inhabited>::default_value())
+}
+/// `Lean.Parser.instInhabitedFirstTokens.default`.
+pub fn lean_parser_inst_inhabited_first_tokens_default()
+-> lean_types::lean::parser::types::FirstTokens {
+    <lean_types::lean::parser::types::FirstTokens as Inhabited>::default_value()
+}
+/// `Lean.Parser.instInhabitedFirstTokens`: its default (a one-field class is its field).
+pub fn lean_parser_inst_inhabited_first_tokens()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::FirstTokens> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::types::FirstTokens> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::types::FirstTokens>>::mk(<lean_types::lean::parser::types::FirstTokens as Inhabited>::default_value())
 }
 /// `Lean.Parser.instReprLeadingIdentBehavior.repr`.
 pub fn lean_parser_inst_repr_leading_ident_behavior_repr(
@@ -48,6 +208,32 @@ pub fn lean_parser_inst_repr_leading_ident_behavior_repr(
 ) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Parser.instReprLeadingIdentBehavior.repr`.
+    pap fn lean_parser_inst_repr_leading_ident_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instReprLeadingIdentBehavior_repr___boxed" / 2;
+}
+/// `Lean.Parser.instReprLeadingIdentBehavior`: the closure over its one method.
+pub fn lean_parser_inst_repr_leading_ident_behavior() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::parser::basic::LeadingIdentBehavior>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_parser_inst_repr_leading_ident_behavior_closure(),
+    ))
+}
+/// `Lean.Parser.instInhabitedModuleParserState.default`.
+pub fn lean_parser_inst_inhabited_module_parser_state_default()
+-> lean_types::lean::parser::module::ModuleParserState {
+    <lean_types::lean::parser::module::ModuleParserState as Inhabited>::default_value()
+}
+/// `Lean.Parser.instInhabitedModuleParserState`: its default (a one-field class is its field).
+pub fn lean_parser_inst_inhabited_module_parser_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::module::ModuleParserState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::module::ModuleParserState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::module::ModuleParserState>>::mk(<lean_types::lean::parser::module::ModuleParserState as Inhabited>::default_value())
+}
 /// `Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq`.
 pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior_beq(
     a: lean_types::lean::parser::basic::OrElseOnAntiquotBehavior,
@@ -55,10 +241,103 @@ pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior_beq(
 ) -> bool {
     BEq::beq(&a, &b)
 }
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Parser.instBEqOrElseOnAntiquotBehavior.beq`.
+    pap fn lean_parser_inst_beq_or_else_on_antiquot_behavior_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_instBEqOrElseOnAntiquotBehavior_beq___boxed" / 2;
+}
+/// `Lean.Parser.instBEqOrElseOnAntiquotBehavior`: the closure over its one method.
+pub fn lean_parser_inst_beq_or_else_on_antiquot_behavior() -> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::parser::basic::OrElseOnAntiquotBehavior>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_parser_inst_beq_or_else_on_antiquot_behavior_closure(),
+    ))
+}
+/// `Lean.Parser.instInhabitedParserCategory.default`.
+pub fn lean_parser_inst_inhabited_parser_category_default()
+-> lean_types::lean::parser::basic::ParserCategory {
+    <lean_types::lean::parser::basic::ParserCategory as Inhabited>::default_value()
+}
+/// `Lean.Parser.instInhabitedParserCategory`: its default (a one-field class is its field).
+pub fn lean_parser_inst_inhabited_parser_category()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::basic::ParserCategory> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::basic::ParserCategory> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::basic::ParserCategory>>::mk(<lean_types::lean::parser::basic::ParserCategory as Inhabited>::default_value())
+}
+/// `Lean.Parser.ParserExtension.instInhabitedEntry.default`.
+pub fn lean_parser_parser_extension_inst_inhabited_entry_default()
+-> lean_types::lean::parser::extension::Entry {
+    <lean_types::lean::parser::extension::Entry as Inhabited>::default_value()
+}
+/// `Lean.Parser.ParserExtension.instInhabitedEntry`: its default (a one-field class is its field).
+pub fn lean_parser_parser_extension_inst_inhabited_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::Entry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::Entry>>::mk(<lean_types::lean::parser::extension::Entry as Inhabited>::default_value())
+}
+/// `Lean.Parser.ParserExtension.instInhabitedOLeanEntry.default`.
+pub fn lean_parser_parser_extension_inst_inhabited_olean_entry_default()
+-> lean_types::lean::parser::extension::OLeanEntry {
+    <lean_types::lean::parser::extension::OLeanEntry as Inhabited>::default_value()
+}
+/// `Lean.Parser.ParserExtension.instInhabitedOLeanEntry`: its default (a one-field class is its field).
+pub fn lean_parser_parser_extension_inst_inhabited_olean_entry()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::OLeanEntry> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::OLeanEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::OLeanEntry>>::mk(<lean_types::lean::parser::extension::OLeanEntry as Inhabited>::default_value())
+}
+/// `Lean.Parser.ParserExtension.instInhabitedState.default`.
+pub fn lean_parser_parser_extension_inst_inhabited_state_default()
+-> lean_types::lean::parser::extension::State {
+    <lean_types::lean::parser::extension::State as Inhabited>::default_value()
+}
+/// `Lean.Parser.ParserExtension.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_parser_parser_extension_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::parser::extension::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::parser::extension::State>>::mk(<lean_types::lean::parser::extension::State as Inhabited>::default_value())
+}
+/// `Lean.instInhabitedVersoDocString.default`.
+pub fn lean_inst_inhabited_verso_doc_string_default()
+-> lean_types::lean::doc_string::extension::VersoDocString {
+    <lean_types::lean::doc_string::extension::VersoDocString as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedVersoDocString`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_verso_doc_string()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoDocString> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::VersoDocString> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::extension::VersoDocString>>::mk(<lean_types::lean::doc_string::extension::VersoDocString as Inhabited>::default_value())
+}
+/// `Lean.VersoModuleDocs.instInhabitedSnippet.default`.
+pub fn lean_verso_module_docs_inst_inhabited_snippet_default()
+-> lean_types::lean::doc_string::extension::Snippet {
+    <lean_types::lean::doc_string::extension::Snippet as Inhabited>::default_value()
+}
+/// `Lean.VersoModuleDocs.instInhabitedSnippet`: its default (a one-field class is its field).
+pub fn lean_verso_module_docs_inst_inhabited_snippet()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::Snippet> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::extension::Snippet> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::extension::Snippet>>::mk(<lean_types::lean::doc_string::extension::Snippet as Inhabited>::default_value())
+}
 /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind.beq`.
 pub fn _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_beq(
     a: lean_types::lean::doc_string::formatter::ListKind,
     b: lean_types::lean::doc_string::formatter::ListKind,
 ) -> bool {
     BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind.beq`.
+    pap fn _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_closure() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed" / 2;
+}
+/// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind`: the closure over its one method.
+pub fn _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind()
+-> lean_types::init::prelude::BEq<
+    lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>,
+    >>::mk(lean_obj::Value::into_obj(
+        _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_closure(),
+    ))
 }

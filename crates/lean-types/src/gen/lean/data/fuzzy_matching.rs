@@ -3,13 +3,18 @@
 
 /// `Lean.FuzzyMatching.CharRole` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::fuzzy_matching::CharRole::Head)]
+#[lean(name = "Lean.FuzzyMatching.CharRole", rust = crate::lean::data::fuzzy_matching::CharRole, enumeration)]
 pub enum CharRole {
     /// `Lean.FuzzyMatching.CharRole.head`
+    #[lean(ctor = "head", full = "Lean.FuzzyMatching.CharRole.head")]
     Head = 0,
     /// `Lean.FuzzyMatching.CharRole.tail`
+    #[lean(ctor = "tail", full = "Lean.FuzzyMatching.CharRole.tail")]
     Tail = 1,
     /// `Lean.FuzzyMatching.CharRole.separator`
+    #[lean(ctor = "separator", full = "Lean.FuzzyMatching.CharRole.separator")]
     Separator = 2,
 }
 

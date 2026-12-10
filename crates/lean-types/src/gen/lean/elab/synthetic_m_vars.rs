@@ -3,7 +3,18 @@
 
 /// `Lean.Elab.Term.PostponeBehavior` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::elab::synthetic_m_vars::PostponeBehavior::Yes)]
 #[lean(name = "Lean.Elab.Term.PostponeBehavior", rust = crate::lean::elab::synthetic_m_vars::PostponeBehavior, enumeration)]
 pub enum PostponeBehavior {
     /// `Lean.Elab.Term.PostponeBehavior.yes`

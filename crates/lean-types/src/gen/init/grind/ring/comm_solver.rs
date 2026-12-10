@@ -541,7 +541,10 @@ impl lean_obj::HashEq for kinds::Power {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::num(lean_obj::Int::from_i64(0)))]
     #[lean(name = "Lean.Grind.CommRing.Expr", rust = crate::init::grind::ring::comm_solver::Expr, inductive)]
     #[lean(ctor = "num", variant = Num, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::num(k), fields(k: lean_obj::Int = "k"))]
     #[lean(reprctor = "Lean.Grind.CommRing.Expr.num", variant = Num, args(k))]
@@ -562,22 +565,33 @@ pub mod kinds {
     #[lean(ctor = "pow", variant = Pow, mk = <crate::init::grind::ring::comm_solver::Expr as crate::init::grind::ring::comm_solver::ExprApi>::pow(a, k), fields(a: crate::init::grind::ring::comm_solver::Expr = "a", k: lean_obj::Nat = "k"))]
     #[lean(reprctor = "Lean.Grind.CommRing.Expr.pow", variant = Pow, args(a, k))]
     pub struct Expr;
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::init::grind::ring::comm_solver::Mon as crate::init::grind::ring::comm_solver::MonApi>::unit())]
     #[lean(name = "Lean.Grind.CommRing.Mon", rust = crate::init::grind::ring::comm_solver::Mon, inductive)]
     #[lean(ctor = "unit", variant = Unit, mk = <crate::init::grind::ring::comm_solver::Mon as crate::init::grind::ring::comm_solver::MonApi>::unit(), fields())]
     #[lean(reprctor = "Lean.Grind.CommRing.Mon.unit", variant = Unit, args())]
     #[lean(ctor = "mult", variant = Mult, mk = <crate::init::grind::ring::comm_solver::Mon as crate::init::grind::ring::comm_solver::MonApi>::mult(p, m), fields(p: crate::init::grind::ring::comm_solver::Power = "p", m: crate::init::grind::ring::comm_solver::Mon = "m"))]
     #[lean(reprctor = "Lean.Grind.CommRing.Mon.mult", variant = Mult, args(p, m))]
     pub struct Mon;
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::init::grind::ring::comm_solver::Poly as crate::init::grind::ring::comm_solver::PolyApi>::num(lean_obj::Int::from_i64(0)))]
     #[lean(name = "Lean.Grind.CommRing.Poly", rust = crate::init::grind::ring::comm_solver::Poly, inductive)]
     #[lean(ctor = "num", variant = Num, mk = <crate::init::grind::ring::comm_solver::Poly as crate::init::grind::ring::comm_solver::PolyApi>::num(k), fields(k: lean_obj::Int = "k"))]
     #[lean(reprctor = "Lean.Grind.CommRing.Poly.num", variant = Num, args(k))]
     #[lean(ctor = "add", variant = Add, mk = <crate::init::grind::ring::comm_solver::Poly as crate::init::grind::ring::comm_solver::PolyApi>::add(k, v, p), fields(k: lean_obj::Int = "k", v: crate::init::grind::ring::comm_solver::Mon = "v", p: crate::init::grind::ring::comm_solver::Poly = "p"))]
     #[lean(reprctor = "Lean.Grind.CommRing.Poly.add", variant = Add, args(k, v, p))]
     pub struct Poly;
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::init::grind::ring::comm_solver::Power as crate::init::grind::ring::comm_solver::PowerApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Grind.CommRing.Power", rust = crate::init::grind::ring::comm_solver::Power, structure)]
+    #[lean(field = "x", get = x, ty = lean_obj::Nat)]
+    #[lean(field = "k", get = k, ty = lean_obj::Nat)]
     #[lean(raw = x)]
     #[lean(raw = k)]
     #[lean(reprfield = "x", get = x)]

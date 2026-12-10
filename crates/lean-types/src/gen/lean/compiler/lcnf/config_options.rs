@@ -232,5 +232,15 @@ impl ConfigOptionsApi for ConfigOptions {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::config_options::ConfigOptions as crate::lean::compiler::lcnf::config_options::ConfigOptionsApi>::mk(lean_obj::Nat::from_u64(1), lean_obj::Nat::from_u64(1), lean_obj::Nat::from_u64(16), false, true, lean_obj::Nat::from_u64(64), true))]
+    #[lean(name = "Lean.Compiler.LCNF.ConfigOptions", rust = crate::lean::compiler::lcnf::config_options::ConfigOptions, structure)]
+    #[lean(field = "smallThreshold", get = small_threshold, ty = lean_obj::Nat)]
+    #[lean(field = "maxRecInline", get = max_rec_inline, ty = lean_obj::Nat)]
+    #[lean(field = "maxRecInlineIfReduce", get = max_rec_inline_if_reduce, ty = lean_obj::Nat)]
+    #[lean(field = "checkTypes", get = check_types, ty = bool)]
+    #[lean(field = "extractClosed", get = extract_closed, ty = bool)]
+    #[lean(field = "maxRecSpecialize", get = max_rec_specialize, ty = lean_obj::Nat)]
+    #[lean(field = "resetReuse", get = reset_reuse, ty = bool)]
     pub struct ConfigOptions;
 }

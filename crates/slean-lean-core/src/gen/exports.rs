@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2d2bce1f0e19bd15
+//! ports.txt fingerprint: 52cfd8ac297ff630
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -22,7 +22,7 @@ lean_obj::export! {
         l_Lean_NoConfusionInfo_regular_elim(O, O, O, O) -> O; // Lean.NoConfusionInfo.regular.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_NoConfusionInfo_regular_elim___redArg(O, O) -> O; // Lean.NoConfusionInfo.regular.elim._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_instInhabitedNoConfusionInfo, l_Lean_instInhabitedNoConfusionInfo_default];
+    aliases [];
     globals [l_Lean_auxRecExt, l_Lean_noConfusionExt, l___private_Lean_AuxRecursor_0__Lean_sparseCasesOnExt];
     scalar_globals [];
     global l_Lean_casesOnSuffix = crate::aux_recursor::cases_on_suffix;
@@ -89,6 +89,8 @@ lean_obj::export! {
     port "Lean.getNoConfusionInfo" = crate::aux_recursor::get_no_confusion_info {
         fn l_Lean_getNoConfusionInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::aux_recursor::NoConfusionInfo;
     }
+    global l_Lean_instInhabitedNoConfusionInfo = crate::derived::lean_inst_inhabited_no_confusion_info;
+    global l_Lean_instInhabitedNoConfusionInfo_default = crate::derived::lean_inst_inhabited_no_confusion_info_default;
 }
 
 lean_obj::export! {
@@ -121,7 +123,7 @@ lean_obj::export! {
         l_Lean_instReprHeadIndex_repr(O, O) -> O; // Lean.instReprHeadIndex.repr def (TObject, @& TObject) : TObject
         l_Lean_instReprHeadIndex_repr___boxed(O, O) -> O; // Lean.instReprHeadIndex.repr (boxed)
     ];
-    aliases [l_Lean_instBEqHeadIndex, l_Lean_instHashableHeadIndex, l_Lean_instInhabitedHeadIndex, l_Lean_instInhabitedHeadIndex_default, l_Lean_instReprHeadIndex];
+    aliases [l_Lean_instBEqHeadIndex, l_Lean_instHashableHeadIndex, l_Lean_instReprHeadIndex];
     globals [];
     scalar_globals [];
     port "Lean.HeadIndex.hash" = crate::head_index::hash {
@@ -150,6 +152,8 @@ lean_obj::export! {
     port "Lean.Expr.toHeadIndex" = crate::head_index::to_head_index {
         fn l_Lean_Expr_toHeadIndex(x0: lean_types::lean::expr::Expr) -> lean_types::lean::head_index::HeadIndex;
     }
+    global l_Lean_instInhabitedHeadIndex = crate::derived::lean_inst_inhabited_head_index;
+    global l_Lean_instInhabitedHeadIndex_default = crate::derived::lean_inst_inhabited_head_index_default;
 }
 
 lean_obj::export! {
@@ -266,7 +270,7 @@ lean_obj::export! {
         l_Lean_isProjectionFn(O, O, O, O) -> O; // Lean.isProjectionFn def (Erased, Object, Object, TObject) : TObject
         l_Lean_isProjectionFn___redArg(O, O, O) -> O; // Lean.isProjectionFn._redArg def (Object, Object, TObject) : TObject
     ];
-    aliases [l_Lean_instInhabitedAuxParentProjectionInfo, l_Lean_instInhabitedAuxParentProjectionInfo_default, l_Lean_instInhabitedProjectionFunctionInfo, l_Lean_instInhabitedProjectionFunctionInfo_default, l_Lean_instReprAuxParentProjectionInfo, l_Lean_instReprProjectionFunctionInfo];
+    aliases [];
     globals [l_Lean_auxParentProjInfoExt, l_Lean_projectionFnInfoExt];
     scalar_globals [];
     port "Lean.addProjectionFnInfo" = crate::proj_fns::add_projection_fn_info {
@@ -290,16 +294,22 @@ lean_obj::export! {
     port "Lean.Environment.getAuxParentProjectionInfo?" = crate::proj_fns::get_aux_parent_projection_info_q {
         fn l_Lean_Environment_getAuxParentProjectionInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::AuxParentProjectionInfo>;
     }
+    global l_Lean_instInhabitedAuxParentProjectionInfo = crate::derived::lean_inst_inhabited_aux_parent_projection_info;
+    global l_Lean_instInhabitedAuxParentProjectionInfo_default = crate::derived::lean_inst_inhabited_aux_parent_projection_info_default;
     port "Lean.instReprAuxParentProjectionInfo.repr" = crate::derived::lean_inst_repr_aux_parent_projection_info_repr {
         fn l_Lean_instReprAuxParentProjectionInfo_repr(x0: lean_types::lean::proj_fns::AuxParentProjectionInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprAuxParentProjectionInfo_repr___boxed;
         red_arg l_Lean_instReprAuxParentProjectionInfo_repr___redArg(x0);
     }
+    global l_Lean_instReprAuxParentProjectionInfo = crate::derived::lean_inst_repr_aux_parent_projection_info;
+    global l_Lean_instInhabitedProjectionFunctionInfo = crate::derived::lean_inst_inhabited_projection_function_info;
+    global l_Lean_instInhabitedProjectionFunctionInfo_default = crate::derived::lean_inst_inhabited_projection_function_info_default;
     port "Lean.instReprProjectionFunctionInfo.repr" = crate::derived::lean_inst_repr_projection_function_info_repr {
         fn l_Lean_instReprProjectionFunctionInfo_repr(x0: lean_types::lean::proj_fns::ProjectionFunctionInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprProjectionFunctionInfo_repr___boxed;
         red_arg l_Lean_instReprProjectionFunctionInfo_repr___redArg(x0);
     }
+    global l_Lean_instReprProjectionFunctionInfo = crate::derived::lean_inst_repr_projection_function_info;
 }
 
 lean_obj::export! {

@@ -19,7 +19,6 @@ deriving instance Inhabited for Lean.Firefox.StackTable
 deriving instance Inhabited for Lean.Import
 deriving instance Inhabited for Lean.JsonRpc.MessageDirection
 deriving instance Inhabited for Lean.JsonRpc.MessageKind
-deriving instance Inhabited for Lean.Linter.CodeQuality.Source
 deriving instance Inhabited for Lean.Lsp.ChangeAnnotation
 deriving instance Inhabited for Lean.Lsp.ClientInfo
 deriving instance Inhabited for Lean.Lsp.CodeActionOptions
@@ -85,13 +84,10 @@ deriving instance Inhabited for Lean.Position
 deriving instance Inhabited for Lean.PrintImportResult
 deriving instance Inhabited for Lean.Server.FileWorker.AbsoluteLspSemanticToken
 deriving instance Inhabited for Lean.Server.GoToKind
-deriving instance Inhabited for Lean.Server.Test.Runner.Client.WidgetInstance
 deriving instance Inhabited for Lean.Server.Watchdog.CallHierarchyItemData
 deriving instance Inhabited for Lean.SubExpr.GoalLocation
 deriving instance Inhabited for Lean.SubExpr.GoalsLocation
 deriving instance Inhabited for Lean.Widget.DiffTag
-deriving instance Inhabited for Lean.Widget.GetWidgetSourceParams
-deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 
 #eval toJson (default : Lean.ErrorExplanation.Metadata)
 #eval toJson (default : Lean.Firefox.Category)
@@ -104,7 +100,6 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval toJson (default : Lean.Import)
 #eval toJson (default : Lean.JsonRpc.MessageDirection)
 #eval toJson (default : Lean.JsonRpc.MessageKind)
-#eval toJson (default : Lean.Linter.CodeQuality.Source)
 #eval toJson (default : Lean.Lsp.ChangeAnnotation)
 #eval toJson (default : Lean.Lsp.ClientInfo)
 #eval toJson (default : Lean.Lsp.CodeActionOptions)
@@ -170,13 +165,10 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval toJson (default : Lean.PrintImportResult)
 #eval toJson (default : Lean.Server.FileWorker.AbsoluteLspSemanticToken)
 #eval toJson (default : Lean.Server.GoToKind)
-#eval toJson (default : Lean.Server.Test.Runner.Client.WidgetInstance)
 #eval toJson (default : Lean.Server.Watchdog.CallHierarchyItemData)
 #eval toJson (default : Lean.SubExpr.GoalLocation)
 #eval toJson (default : Lean.SubExpr.GoalsLocation)
 #eval toJson (default : Lean.Widget.DiffTag)
-#eval toJson (default : Lean.Widget.GetWidgetSourceParams)
-#eval toJson (default : Lean.Widget.UserWidgetDefinition)
 #eval match (fromJson? (toJson (default : Lean.ErrorExplanation.Metadata)) : Except String Lean.ErrorExplanation.Metadata) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? Json.null : Except String Lean.ErrorExplanation.Metadata) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.ErrorExplanation.Metadata) with | .ok v => toString (toJson v) | .error e => e
@@ -312,10 +304,6 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.InsertReplaceEdit) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.InsertReplaceEdit) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.InsertReplaceEdit) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Lsp.Ipc.ModuleHierarchy) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.Ipc.ModuleHierarchy) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.Ipc.ModuleHierarchy) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.Ipc.ModuleHierarchy) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (toJson (default : Lean.Lsp.LeanClientCapabilities)) : Except String Lean.Lsp.LeanClientCapabilities) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? Json.null : Except String Lean.Lsp.LeanClientCapabilities) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.LeanClientCapabilities) with | .ok v => toString (toJson v) | .error e => e
@@ -331,10 +319,6 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.LeanIdentifier) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.LeanIdentifier) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.LeanIdentifier) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Lsp.LeanImport) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.LeanImport) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.LeanImport) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.LeanImport) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (toJson (default : Lean.Lsp.LeanImportKind)) : Except String Lean.Lsp.LeanImportKind) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? Json.null : Except String Lean.Lsp.LeanImportKind) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.LeanImportKind) with | .ok v => toString (toJson v) | .error e => e
@@ -540,11 +524,6 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.GoToKind) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.str "nope") : Except String Lean.Server.GoToKind) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Server.GoToKind) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Server.Test.Runner.Client.WidgetInstance)) : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Server.Test.Runner.Client.WidgetInstance) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (toJson (default : Lean.Server.Watchdog.CallHierarchyItemData)) : Except String Lean.Server.Watchdog.CallHierarchyItemData) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? Json.null : Except String Lean.Server.Watchdog.CallHierarchyItemData) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Server.Watchdog.CallHierarchyItemData) with | .ok v => toString (toJson v) | .error e => e
@@ -565,13 +544,3 @@ deriving instance Inhabited for Lean.Widget.UserWidgetDefinition
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Widget.DiffTag) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.str "nope") : Except String Lean.Widget.DiffTag) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Widget.DiffTag) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Widget.GetWidgetSourceParams)) : Except String Lean.Widget.GetWidgetSourceParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Widget.GetWidgetSourceParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Widget.GetWidgetSourceParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Widget.GetWidgetSourceParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Widget.GetWidgetSourceParams) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Widget.UserWidgetDefinition)) : Except String Lean.Widget.UserWidgetDefinition) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Widget.UserWidgetDefinition) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Widget.UserWidgetDefinition) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Widget.UserWidgetDefinition) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Widget.UserWidgetDefinition) with | .ok v => toString (toJson v) | .error e => e

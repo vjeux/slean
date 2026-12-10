@@ -180,5 +180,12 @@ impl CaseArraySizesSubgoalApi for CaseArraySizesSubgoal {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal as crate::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoalApi>::mk(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::lean::meta::tactic::f_var_subst::FVarSubst as crate::lean::meta::tactic::f_var_subst::FVarSubstApi>::mk(<crate::lean::data::assoc_list::AssocList<crate::lean::expr::FVarId, crate::lean::expr::Expr> as crate::lean::data::assoc_list::AssocListApi<crate::lean::expr::FVarId, crate::lean::expr::Expr>>::nil())))]
+    #[lean(name = "Lean.Meta.CaseArraySizesSubgoal", rust = crate::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoal, structure)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "elems", get = elems, ty = lean_obj::LArray<crate::lean::expr::FVarId>)]
+    #[lean(field = "diseqs", get = diseqs, ty = lean_obj::LArray<crate::lean::expr::FVarId>)]
+    #[lean(field = "subst", get = subst, ty = crate::lean::meta::tactic::f_var_subst::FVarSubst)]
     pub struct CaseArraySizesSubgoal;
 }

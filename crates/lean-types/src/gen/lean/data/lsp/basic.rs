@@ -3242,7 +3242,10 @@ pub mod kinds {
     #[lean(field = "pattern?", get = pattern_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(mk = <crate::lean::data::lsp::basic::DocumentFilter as crate::lean::data::lsp::basic::DocumentFilterApi>::mk(language_q, scheme_q, pattern_q))]
     pub struct DocumentFilter;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::data::lsp::basic::Location as crate::lean::data::lsp::basic::LocationApi>::mk(lean_obj::LString::new(""), <crate::lean::data::lsp::basic_aux::Range as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Lsp.Location", rust = crate::lean::data::lsp::basic::Location, structure)]
     #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
     #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]

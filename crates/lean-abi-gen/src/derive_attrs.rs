@@ -3,7 +3,7 @@
 //! those types to lean-derive (its crate documentation gives the attribute syntax).
 
 use crate::safe_views::fty;
-use crate::types::{Inductive, RustTy, TypeDb};
+use crate::types::{DerivedFn, Inductive, RustTy, TypeDb};
 use crate::views::CtorView;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, Terms};
@@ -16,6 +16,7 @@ pub const CLASSES: &[(&str, &str)] = &[
     ("BEq", "beq"),
     ("Hashable", "hash"),
     ("Repr", "repr"),
+    ("Inhabited", "default"),
 ];
 
 /// Whether `class` is computed over the constructor's own fields (parents whole) rather than
@@ -25,7 +26,7 @@ fn raw_class(class: &str) -> bool {
 }
 
 /// A type's shape for the derives.
-enum Shape {
+pub(crate) enum Shape {
     /// A Rust enum: the constructors' names.
     Enumeration(Vec<String>),
     Structure(CtorView),
@@ -60,18 +61,36 @@ impl TypeDb {
         }
         let mut modules: Vec<_> = by_module.into_iter().collect();
         modules.sort();
+        for (module, _) in &modules {
+            for s in module_structures(search, module) {
+                self.structures.insert(s);
+            }
+        }
+        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+            eprintln!("derive: {} structures", self.structures.len());
+        }
         for (module, types) in modules {
             let Ok(ir) = crate::calls::module_ir(search, &module) else {
                 continue;
             };
-            // Declaration name -> whether it borrows each parameter.
-            let decls: FxHashMap<String, Vec<bool>> = ir
+            // Declaration name -> whether it borrows each parameter, and its closure symbol (the
+            // `___boxed` form when EmitC gives it one: a parameter borrowed or unboxed, or an
+            // unboxed result).
+            let decls: FxHashMap<String, (Vec<bool>, String)> = ir
                 .decls
                 .iter()
                 .map(|d| {
+                    let ps = d.params();
+                    let boxed = !ps.is_empty()
+                        && (d.result_type().is_scalar()
+                            || ps.iter().any(|p| p.borrow || p.ty.is_scalar()));
+                    let sym = d.name().mangle("l_");
                     (
                         d.name().to_string(),
-                        d.params().iter().map(|p| p.borrow).collect::<Vec<bool>>(),
+                        (
+                            ps.iter().map(|p| p.borrow).collect::<Vec<bool>>(),
+                            if boxed { format!("{sym}___boxed") } else { sym },
+                        ),
                     )
                 })
                 .collect();
@@ -83,7 +102,17 @@ impl TypeDb {
                 let classes: Vec<(&'static str, Vec<bool>)> = CLASSES
                     .iter()
                     .filter_map(|(c, m)| {
-                        let b = decls.get(&format!("{ns}inst{c}{last}.{m}"))?;
+                        let f = format!("{ns}inst{c}{last}.{m}");
+                        let (b, sym) = decls.get(&f)?;
+                        let inst = decls.get(&format!("{ns}inst{c}{last}"));
+                        self.derived_fns.insert(
+                            f,
+                            DerivedFn {
+                                closure_sym: sym.clone(),
+                                arity: b.len(),
+                                inst_const: inst.is_some_and(|(p, _)| p.is_empty()),
+                            },
+                        );
                         Some((*c, b.clone()))
                     })
                     .collect();
@@ -95,13 +124,14 @@ impl TypeDb {
         Ok(())
     }
 
-    fn derive_shape(&self, ind: &Inductive) -> Option<Shape> {
+    pub(crate) fn derive_shape(&self, ind: &Inductive) -> Option<Shape> {
         if self
             .impure
             .get(&ind.name)
             .copied()
             .and_then(|i| i.scalar())
             .is_some()
+            && !self.structures.contains(&ind.name)
         {
             return Some(Shape::Enumeration(
                 ind.ctors
@@ -137,7 +167,13 @@ impl TypeDb {
                 fns.insert(c.ident.clone());
             }
         }
-        let structure = ctors.len() == 1 && (!ctors[0].fields.is_empty() || ctors[0].num_objs > 0);
+        // Lean's `isStructure` (`structureExt`): an empty structure is one too, and a
+        // one-constructor inductive is not.
+        let structure = if self.structures.is_empty() {
+            ctors.len() == 1 && (!ctors[0].fields.is_empty() || ctors[0].num_objs > 0)
+        } else {
+            ctors.len() == 1 && self.structures.contains(&ind.name)
+        };
         Some(if structure {
             Shape::Structure(ctors.into_iter().next().expect("one constructor"))
         } else {
@@ -224,7 +260,14 @@ impl TypeDb {
             }
             args.push(f.ident.clone());
         }
-        Some(format!("<{rust} as {rust}Api>::mk({})", args.join(", ")))
+        // The view's constructor function: `mk` for a structure view (fields or objects), else
+        // the constructor's own (an empty structure's view is an inductive one).
+        let f = if !cv.fields.is_empty() || cv.num_objs > 0 {
+            "mk".to_string()
+        } else {
+            cv.ident.clone()
+        };
+        Some(format!("<{rust} as {rust}Api>::{f}({})", args.join(", ")))
     }
 
     /// Whether lean-derive can derive `class` for values of `ty`: lean-types' base instances, or
@@ -249,7 +292,7 @@ impl TypeDb {
     }
 
     /// A type expression's head constant and arguments.
-    fn head_args(&self, e: ExprId) -> (Option<String>, Vec<ExprId>) {
+    pub(crate) fn head_args(&self, e: ExprId) -> (Option<String>, Vec<ExprId>) {
         let t = self.db.terms();
         let mut args = Vec::new();
         let mut h = e;
@@ -338,7 +381,74 @@ impl TypeDb {
 
     /// The types to derive `class` for: those whose instance the handler generated, whose shape
     /// lean-derive handles, and whose fields' types all have an instance (iterated to a fixpoint).
+    /// The types whose derived `Inhabited` default lean-derive can build: each default value's
+    /// kernel term translated (crate::derive_default), the defaults it reaches through other
+    /// derived instances included. Records the expressions and what is left out, and why.
+    fn derivable_inhabited(&self, chosen: &[Inductive]) -> FxHashSet<String> {
+        let cands: Vec<&Inductive> = chosen
+            .iter()
+            .filter(|ind| {
+                self.derived
+                    .get(&ind.name)
+                    .is_some_and(|cs| cs.iter().any(|(c, _)| *c == "Inhabited"))
+                    && self.view_path(&ind.name).is_some()
+                    && self.derive_shape(ind).is_some()
+            })
+            .collect();
+        let inst_name = |n: &str| match n.rsplit_once('.') {
+            Some((ns, last)) => format!("{ns}.instInhabited{last}"),
+            None => format!("instInhabited{n}"),
+        };
+        let insts: FxHashMap<String, String> = cands
+            .iter()
+            .map(|ind| (inst_name(&ind.name), ind.name.clone()))
+            .collect();
+        let mut ok: FxHashSet<String> = cands.iter().map(|ind| ind.name.clone()).collect();
+        let mut skipped = Vec::new();
+        loop {
+            let mut exprs = FxHashMap::default();
+            let mut bad = Vec::new();
+            for ind in cands.iter().filter(|ind| ok.contains(&ind.name)) {
+                let mut cx = crate::derive_default::DefaultCx {
+                    insts: &insts,
+                    ok: &ok,
+                    deps: Vec::new(),
+                };
+                match self.inhabited_value(ind, &mut cx) {
+                    Ok(e) => {
+                        exprs.insert(ind.name.clone(), e);
+                    }
+                    Err(r) => bad.push((ind.name.clone(), r)),
+                }
+            }
+            if bad.is_empty() {
+                if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                    eprintln!(
+                        "derive Inhabited: {} of {} candidates",
+                        exprs.len(),
+                        cands.len()
+                    );
+                    for (k, v) in &exprs {
+                        eprintln!("derive Inhabited: {k} = {v}");
+                    }
+                }
+                *self.inhabited.lock().expect("inhabited") = exprs;
+                skipped.sort();
+                *self.inhabited_skipped.lock().expect("inhabited") = skipped;
+                // The classes' sets hold view paths.
+                return ok.iter().filter_map(|n| self.view_path(n)).collect();
+            }
+            for (n, r) in bad {
+                ok.remove(&n);
+                skipped.push(format!("{n} ({r})"));
+            }
+        }
+    }
+
     pub fn derivable(&self, chosen: &[Inductive], class: &str) -> FxHashSet<String> {
+        if class == "Inhabited" {
+            return self.derivable_inhabited(chosen);
+        }
         let mut cands: FxHashMap<String, Vec<(RustTy, Option<ExprId>)>> = FxHashMap::default();
         for ind in chosen {
             if !self
@@ -430,6 +540,15 @@ impl TypeDb {
             .collect::<Vec<_>>()
             .join(", ");
         let mut s = format!("#[derive({derives})]\n");
+        if classes.contains(&"Inhabited") {
+            let e = self
+                .inhabited
+                .lock()
+                .expect("inhabited")
+                .get(&ind.name)
+                .cloned()?;
+            s.push_str(&format!("#[lean(default = {e})]\n"));
+        }
         match self.derive_shape(ind)? {
             Shape::Enumeration(ctors) => {
                 s.push_str(&format!(
@@ -476,10 +595,24 @@ impl TypeDb {
                     }
                 }
                 if classes.contains(&"FromJson") {
-                    s.push_str(&format!(
-                        "#[lean(mk = {})]\n",
+                    // An empty structure with no runtime data is an enumeration in Rust: its one
+                    // variant.
+                    let mk = if self
+                        .impure
+                        .get(&ind.name)
+                        .copied()
+                        .and_then(|i| i.scalar())
+                        .is_some()
+                    {
+                        let c = &ind.ctors[0];
+                        format!(
+                            "{rust}::{}",
+                            crate::views::upper_camel(c.rsplit('.').next().unwrap_or(c))
+                        )
+                    } else {
                         self.structure_mk(ind, &rust, &cv)?
-                    ));
+                    };
+                    s.push_str(&format!("#[lean(mk = {mk})]\n"));
                 }
                 Some((s, Vec::new()))
             }
@@ -535,6 +668,43 @@ impl TypeDb {
                 }
                 Some((s, Vec::new()))
             }
+        }
+    }
+}
+
+/// The structures `module` declares: its `structureExt` entries (a private name) in its .olean
+/// (`StructureInfo.structName`), what Lean's `isStructure` reads.
+fn module_structures(search: &[PathBuf], module: &str) -> Vec<String> {
+    let name = slean_ir::name::Name::from_dotted(module);
+    let Some(olean) = slean_ir::load::find_module_file(search, &name, "olean") else {
+        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+            eprintln!("derive: no .olean for {module} in {search:?}");
+        }
+        return Vec::new();
+    };
+    let read = || -> slean_olean::Result<Vec<String>> {
+        let img = slean_olean::image::Image::open_chain(&[&olean])?;
+        let md = slean_olean::module::ModuleData::read(&img, img.root())?;
+        let mut out = Vec::new();
+        if std::env::var_os("SLEAN_DERIVE_DEBUG_EXT").is_some() {
+            for &(n, _) in &md.entries {
+                eprintln!("derive: ext {}", img.name_string(n)?);
+            }
+        }
+        if let Some(arr) = md.entries_of(&img, "_private.Lean.Structure.0.Lean.structureExt")? {
+            for p in img.array(arr)? {
+                out.push(img.name_string(img.obj(p)?.field(0)?)?);
+            }
+        }
+        Ok(out)
+    };
+    match read() {
+        Ok(v) => v,
+        Err(e) => {
+            if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                eprintln!("derive: structureExt of {module}: {e}");
+            }
+            Vec::new()
         }
     }
 }
