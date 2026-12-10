@@ -920,3 +920,4 @@ Lean.Meta.IndPredBelow
 Lean.Elab.DeclarationRange
 Lean.Meta.Constructions.CasesOn
 Lean.Elab.Term
+Lean.Meta.Sym.DSimp.Rewrite

@@ -1,0 +1,234 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
+//! Amazon.com, Inc. or its affiliates, Apache 2.0): the builtin `Sym.simp` simproc and discharger
+//! elaborators.
+//!
+//! Each returns the closure Lean's compiled code builds: the `Sym.Simp` function over its
+//! (default) arguments, or the module's own combinator lambdas for `>>` and `<|>`. Safe code over
+//! lean-types handles; entries from export!.
+
+use crate::runtime::{Res, stx_is_none, stx_is_of_kind};
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::Syntax;
+use lean_types::monad::GrindTacticM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_tactic::syntax::{arg, args, get_id};
+
+lean_obj::import! {
+    pap fn eval_ground_pap(config: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_evalGround___boxed" / 12;
+    pap fn simp_telescope_pap() -> Closure = "l_Lean_Meta_Sym_Simp_simpTelescope___boxed" / 11;
+    pap fn simp_control_pap() -> Closure = "l_Lean_Meta_Sym_Simp_simpControl___boxed" / 11;
+    pap fn simp_pap() -> Closure = "l_Lean_Meta_Sym_Simp_simp___boxed" / 11;
+    pap fn simp_arrow_telescope_pap(simp_body: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArrowTelescope___boxed" / 12;
+    pap fn simproc_none_lam_0_pap() -> Closure = "l___private_Lean_Elab_Tactic_Grind_SimprocDSLBuiltin_0__Lean_Elab_Tactic_Grind_elabSimprocNone___redArg___lam__0___boxed" / 11;
+    pap fn discharge_none_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
+    pap fn discharge_simp_self_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 11;
+    pap fn simp_arith_pap(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
+    pap fn theorems_rewrite_pap(thms: Obj, d: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
+    pap fn and_then_lam_0_pap(left: Obj, right: Obj) -> Closure = "l___private_Lean_Elab_Tactic_Grind_SimprocDSLBuiltin_0__Lean_Elab_Tactic_Grind_elabSimprocAndThen___lam__0___boxed" / 13;
+    pap fn or_else_lam_0_pap(left: Obj, right: Obj) -> Closure = "l___private_Lean_Elab_Tactic_Grind_SimprocDSLBuiltin_0__Lean_Elab_Tactic_Grind_elabSimprocOrElse___lam__0___boxed" / 13;
+}
+
+slean_sym::name! {
+    K_ARITH = "Lean.Parser.Sym.Simp.arith",
+    K_REWRITE_SET = "Lean.Parser.Sym.Simp.rewriteSet",
+    K_REWRITE_INLINE = "Lean.Parser.Sym.Simp.rewriteInline",
+    K_AND_THEN = "Lean.Parser.Sym.Simp.andThen",
+    K_OR_ELSE = "Lean.Parser.Sym.Simp.orElse",
+    K_SIMPROC_PAREN = "Lean.Parser.Sym.Simp.simprocParen",
+    K_DISCH_PAREN = "Lean.Parser.Sym.Simp.dischParen",
+}
+
+fn unsupported<T>() -> Res<T> {
+    slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+}
+
+/// `$[with $d?]?`: the discharger syntax of a `with` clause.
+fn with_clause(opt: &Syntax) -> Option<Syntax> {
+    if stx_is_none(opt) {
+        None
+    } else {
+        Some(arg(opt, 1))
+    }
+}
+
+/// `elabSimprocGround`: `evalGround` at its default configuration.
+pub fn elab_simproc_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    Ok(eval_ground_pap(config.into_obj()).into_obj())
+}
+
+/// `elabSimprocTelescope`.
+pub fn elab_simproc_telescope(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(simp_telescope_pap().into_obj())
+}
+
+/// `elabSimprocControl`.
+pub fn elab_simproc_control(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(simp_control_pap().into_obj())
+}
+
+/// `elabSimprocArrowTelescope`: `simpArrowTelescope` over `simp`.
+pub fn elab_simproc_arrow_telescope(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(simp_arrow_telescope_pap(simp_pap().into_obj()).into_obj())
+}
+
+/// `elabSimprocSelf`.
+pub fn elab_simproc_self(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(simp_pap().into_obj())
+}
+
+/// `elabSimprocNone`: `fun _ => return .rfl`.
+pub fn elab_simproc_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(simproc_none_lam_0_pap().into_obj())
+}
+
+/// `elabOptDischarger discharger?`: `dischargeNone` without one.
+pub fn elab_opt_discharger(t: &mut GrindTacticM<'_>, discharger: Option<Syntax>) -> Res<Obj> {
+    match discharger {
+        None => Ok(discharge_none_pap().into_obj()),
+        Some(d) => crate::simproc_dsl::elab_sym_discharger(t, d),
+    }
+}
+
+/// `elabSimprocArith`: `arith (with d)?`, `simpArith` over the discharger.
+pub fn elab_simproc_arith(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    if !stx_is_of_kind(stx, K_ARITH.get()) {
+        return unsupported();
+    }
+    let d = elab_opt_discharger(t, with_clause(&arg(stx, 1)))?;
+    Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1)).into_obj())
+}
+
+/// `elabSimprocRewriteSet`: `rewrite set (with d)?`, the set's theorems as rewrite rules.
+pub fn elab_simproc_rewrite_set(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    let set_name = arg(stx, 1);
+    if !stx_is_of_kind(stx, K_REWRITE_SET.get()) || !slean_tactic::syntax::is_ident(&set_name) {
+        return unsupported();
+    }
+    let name = get_id(&set_name);
+    let ext = lean_calls::lean::meta::sym::simp::theorems::get_sym_simp_extension_q(
+        crate::runtime::core(t),
+        &name,
+    )?;
+    let Some(ext) = ext.get().cloned() else {
+        return crate::runtime::throw_error_at(
+            t,
+            &set_name,
+            m!(
+                "unknown Sym.simp theorem set `",
+                slean_core::rt::message::of_syntax(&set_name),
+                "`"
+            ),
+        );
+    };
+    let thms =
+        lean_calls::lean::meta::sym::simp::theorems::get_theorems(crate::runtime::core(t), &ext)?;
+    let d = elab_opt_discharger(t, with_clause(&arg(stx, 2)))?;
+    Ok(theorems_rewrite_pap(thms.into_obj(), d).into_obj())
+}
+
+/// `elabSimprocRewriteInline`: `rewrite [names,*] (with d)?`, the declarations' theorems as
+/// rewrite rules.
+pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    if !stx_is_of_kind(stx, K_REWRITE_INLINE.get()) {
+        return unsupported();
+    }
+    let names: Vec<Syntax> = args(&arg(stx, 2)).iter().step_by(2).cloned().collect();
+    if !names.iter().all(slean_tactic::syntax::is_ident) {
+        return unsupported();
+    }
+    let mut thms = lean_types::lean::meta::sym::simp::theorems::Theorems::from_obj(
+        lean_calls::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    for name in names {
+        let decl_name = lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+            crate::runtime::core(t),
+            name,
+        )?;
+        let new = lean_calls::lean::meta::sym::simp::theorems::mk_theorems_from_decl(
+            crate::runtime::meta(t),
+            decl_name,
+        )?;
+        for thm in new.iter() {
+            thms = lean_calls::lean::meta::sym::simp::theorems::insert(thms, thm.clone());
+        }
+    }
+    let d = elab_opt_discharger(t, with_clause(&arg(stx, 4)))?;
+    Ok(theorems_rewrite_pap(thms.into_obj(), d).into_obj())
+}
+
+/// `elabSimprocAndThen`: `left >> right`.
+pub fn elab_simproc_and_then(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    if !stx_is_of_kind(stx, K_AND_THEN.get()) {
+        return unsupported();
+    }
+    let left = crate::simproc_dsl::elab_sym_simproc(t, arg(stx, 0))?;
+    let right = crate::simproc_dsl::elab_sym_simproc(t, arg(stx, 2))?;
+    Ok(and_then_lam_0_pap(left, right).into_obj())
+}
+
+/// `elabSimprocOrElse`: `left <|> right`.
+pub fn elab_simproc_or_else(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    if !stx_is_of_kind(stx, K_OR_ELSE.get()) {
+        return unsupported();
+    }
+    let left = crate::simproc_dsl::elab_sym_simproc(t, arg(stx, 0))?;
+    let right = crate::simproc_dsl::elab_sym_simproc(t, arg(stx, 2))?;
+    Ok(or_else_lam_0_pap(left, right).into_obj())
+}
+
+/// `elabSimprocParen`: `(proc)`.
+pub fn elab_simproc_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    if !stx_is_of_kind(stx, K_SIMPROC_PAREN.get()) {
+        return unsupported();
+    }
+    crate::simproc_dsl::elab_sym_simproc(t, arg(stx, 1))
+}
+
+/// `elabDischSelf`.
+pub fn elab_disch_self(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(discharge_simp_self_pap().into_obj())
+}
+
+/// `elabDischNone`.
+pub fn elab_disch_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    Ok(discharge_none_pap().into_obj())
+}
+
+/// `elabDischParen`: `(d)`.
+pub fn elab_disch_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<Obj> {
+    if !stx_is_of_kind(stx, K_DISCH_PAREN.get()) {
+        return unsupported();
+    }
+    crate::simproc_dsl::elab_sym_discharger(t, arg(stx, 1))
+}
+
+/// `elabDischGrind`: grind's discharger for the main goal (`dischargeNone` without goals).
+pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
+    if crate::basic::get_goals(t)?.is_nil() {
+        return Ok(discharge_none_pap().into_obj());
+    }
+    let goal = crate::basic::get_main_goal(t)?;
+    crate::basic::lift_grind_m(t, move |g| {
+        lean_calls::lean::meta::sym::grind::goal_mk_sym_simp_discharger(g, goal)
+    })
+}
+
+/// The export of `elabOptDischarger`.
+pub fn entry_elab_opt_discharger(
+    t: &mut GrindTacticM<'_>,
+    discharger: lean_types::Option<lean_types::init::prelude::TSyntax>,
+) -> Res<Obj> {
+    elab_opt_discharger(
+        t,
+        discharger
+            .get()
+            .map(|s| Syntax::from_obj(s.clone().into_obj())),
+    )
+}
