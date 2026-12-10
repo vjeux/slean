@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 09afe11add2f3a4c
+//! ports.txt fingerprint: 0d499c85f03e2b64
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -2002,10 +2002,6 @@ lean_obj::export! {
         l_Lean_Parser_sepBy1Indent_formatter___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepBy1Indent.formatter._redArg (boxed)
         l_Lean_Parser_sepByIndent(O, O, O, u8) -> O; // Lean.Parser.sepByIndent def (Object, Object, Object, UInt8) : Object
         l_Lean_Parser_sepByIndent___boxed(O, O, O, O) -> O; // Lean.Parser.sepByIndent (boxed)
-        l_Lean_Parser_sepByIndent_formatter(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepByIndent.formatter def (Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_sepByIndent_formatter___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Parser.sepByIndent.formatter (boxed)
-        l_Lean_Parser_sepByIndent_formatter___redArg(O, O, O, O, O, O) -> O; // Lean.Parser.sepByIndent.formatter._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_sepByIndent_formatter___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepByIndent.formatter._redArg (boxed)
         l_Lean_Parser_setExpected_formatter(O, O, O, O, O, O) -> O; // Lean.Parser.setExpected.formatter def (@& TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_setExpected_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.setExpected.formatter (boxed)
         l_Lean_Parser_setExpected_formatter___redArg(O, O, O, O, O) -> O; // Lean.Parser.setExpected.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -2568,6 +2564,11 @@ lean_obj::export! {
     port "Lean.Parser.sepByElemParser.parenthesizer" = crate::pp_hand::sep_by_elem_parser_parenthesizer {
         fn l_Lean_Parser_sepByElemParser_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_sepByElemParser_parenthesizer___boxed;
+    }
+    port "Lean.Parser.sepByIndent.formatter" = crate::pp_hand::sep_by_indent_formatter {
+        fn l_Lean_Parser_sepByIndent_formatter(x0: lean_obj::Obj, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_sepByIndent_formatter___boxed;
+        red_arg l_Lean_Parser_sepByIndent_formatter___redArg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Parser_sepByIndent_formatter___redArg___boxed;
     }
 }
 
@@ -5257,15 +5258,6 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_parser_do_pending;
     global l_Lean_Parser_Term_InternalSyntax_doSkip = crate::command_hand::do_skip_descr;
-}
-
-lean_obj::export! {
-    pending lean_parser_extra_pending;
-    port "Lean.Parser.sepByIndent.formatter" = crate::pp_hand::sep_by_indent_formatter {
-        fn l_Lean_Parser_sepByIndent_formatter(x0: lean_obj::Obj, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_Parser_sepByIndent_formatter___boxed;
-        red_arg l_Lean_Parser_sepByIndent_formatter___redArg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Parser_sepByIndent_formatter___redArg___boxed;
-    }
 }
 
 lean_obj::export! {
