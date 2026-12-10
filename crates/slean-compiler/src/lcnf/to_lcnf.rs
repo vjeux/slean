@@ -771,3 +771,115 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
         })
     })
 }
+
+/// `CacheKey`'s derived `Hashable` and `BEq` instances (Lean's own), for the translation cache.
+struct CacheKeyOps;
+
+impl lean_containers::key::KeyOps for CacheKeyOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        lt::hash(lean_types::lean::compiler::lcnf::to_lcnf::CacheKey::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        use lean_types::lean::compiler::lcnf::to_lcnf::CacheKey;
+        lt::beq(CacheKey::cast_ref(a), CacheKey::cast_ref(b))
+    }
+}
+
+/// `withIncRecDepth x` at `ToLCNF.M`: `throwMaxRecDepthAt` at the limit, else `x` with the Core
+/// context one level deeper.
+fn with_inc_rec_depth(
+    m: &mut ToLcnfM<'_>,
+    f: impl FnOnce(&mut ToLcnfM<'_>) -> Res<Arg>,
+) -> Res<Arg> {
+    let core = m.inner().inner();
+    let ctx = core.ctx();
+    let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
+    let max = ctx
+        .to_cold()
+        .max_rec_depth()
+        .to_small()
+        .unwrap_or(usize::MAX);
+    if curr == max {
+        return Err(slean_core::rt::core_m::max_rec_depth_error(core.ref_()));
+    }
+    let deeper = slean_core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
+    m.with_inner(|cm| cm.map_inner(|core| core.reborrow_with_ctx(&deeper)), f)
+}
+
+/// `toLCNF.visit`: proofs and type formers erased, the rest through `visitCore`.
+pub fn visit(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    with_inc_rec_depth(m, |m| {
+        if lt::is_lc_proof(&e) {
+            return Ok(Arg::erased());
+        }
+        let ty = infer_type(m, &e)?;
+        if is_prop(m, &ty)? {
+            return Ok(Arg::erased());
+        }
+        if lt::is_type_former_type(m, ty)? {
+            return Ok(Arg::erased());
+        }
+        lt::visit_core(m, e)
+    })
+}
+
+/// `toLCNF.visitCore`: cached by expression, expected type and `ignoreNoncomputable` (Lean's
+/// `PHashMap` with the key's own instances), unless a `never_extract` constant turned caching off.
+pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    use lean_containers::phash_map::raw;
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::compiler::lcnf::to_lcnf::{CacheKey, CacheKeyApi, StateApi};
+    with_inc_rec_depth(m, |m| {
+        let key = CacheKey::mk(
+            e.clone(),
+            m.ctx().expected_type().clone(),
+            m.ctx().ignore_noncomputable(),
+        );
+        let h = lt::hash(&key);
+        let hit = m.with_state(|s| {
+            raw::find_entry_aux(&CacheKeyOps, s.cache(), h, key.obj())
+                .map(|(_, v)| Arg::from_obj(v.clone()))
+        });
+        if let Some(arg) = hit {
+            return Ok(arg);
+        }
+        let r = match e.view() {
+            ExprView::App { .. } | ExprView::Const { .. } => lt::visit_app(m, e.clone())?,
+            ExprView::Proj {
+                type_name,
+                idx,
+                r#struct,
+            } => lt::visit_proj(m, type_name.clone(), idx.clone(), r#struct.clone())?,
+            ExprView::Mdata { data_0, expr } => lt::visit_m_data(m, data_0, expr.clone())?,
+            ExprView::Lam { .. } => lt::to_lcnf_visit_lambda(m, e.clone())?,
+            ExprView::LetE { .. } => lt::visit_let(m, e.clone(), LArray::from_vec(Vec::new()))?,
+            ExprView::Lit { a0 } => lt::visit_lit(m, a0.clone())?,
+            ExprView::Fvar { fvar_id } => {
+                let erased = m.with_state(|s| {
+                    s.to_any().contains(
+                        |a, b| lean_containers::name::quick_cmp(a.name(), b.name()),
+                        fvar_id,
+                    )
+                });
+                if erased {
+                    Arg::erased()
+                } else {
+                    Arg::fvar(fvar_id.clone())
+                }
+            }
+            _ => unreachable!("visitCore: a binder type, metavariable, bound variable or sort"),
+        };
+        let value = r.clone();
+        m.state().update(|s| {
+            if !s.should_cache() {
+                return s;
+            }
+            // The state's reference released first, so the insert updates the map in place.
+            let c = s.cache().clone();
+            let s = s.with_cache(Obj::boxed(0));
+            let c = raw::insert_aux(&CacheKeyOps, c, h, 1, key.into_obj(), value.into_obj());
+            s.with_cache(c)
+        });
+        Ok(r)
+    })
+}

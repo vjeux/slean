@@ -75,3 +75,5 @@ Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
 # pending (ToLCNF batch 5, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitQuotLift = lcnf::to_lcnf::visit_quot_lift
 # pending (ToLCNF batch 5, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProjFn = lcnf::to_lcnf::visit_proj_fn
 # pending (ToLCNF batch 5, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCtor = lcnf::to_lcnf::visit_ctor
+# pending (ToLCNF batch 6, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visit = lcnf::to_lcnf::visit
+# pending (ToLCNF batch 6, written, not yet gated; switched on at the next 2,000-line gate): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCore = lcnf::to_lcnf::visit_core
