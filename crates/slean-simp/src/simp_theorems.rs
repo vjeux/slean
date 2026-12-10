@@ -1481,7 +1481,27 @@ pub fn simp_extension_state(
 }
 
 /// The compiled entries (signatures as the IR has them).
+
+/// `withSimpGlobalConfig x`: `x` under the configuration for global simp theorems
+/// (`withConfigWithKey simpGlobalConfig`).
+pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+    let ctx = slean_core::rt::core_m::copy_of(m.context()).with_keyed_config(
+        lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+            .get()
+            .clone(),
+    );
+    m.with_meta_ctx(&ctx, |m| {
+        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
+}
 pub mod exports {
+
+    /// `withSimpGlobalConfig x`.
+    pub fn with_simp_global_config(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        super::with_simp_global_config_closure(m, x)
+    }
 
     /// `getSimpExtension? attrName`.
     pub fn get_simp_extension_q(

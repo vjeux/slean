@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e978878f5bcb15f2
+//! ports.txt fingerprint: dc81823dab13bd50
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3823,6 +3823,11 @@ lean_obj::export! {
     port "Lean.Meta.getSimpExtension?" = crate::simp_theorems::exports::get_simp_extension_q {
         fn l_Lean_Meta_getSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSimpExtension_x3f___boxed;
+    }
+    port "Lean.Meta.withSimpGlobalConfig" = crate::simp_theorems::exports::with_simp_global_config {
+        fn l_Lean_Meta_withSimpGlobalConfig(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withSimpGlobalConfig___boxed;
+        red_arg l_Lean_Meta_withSimpGlobalConfig___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void) boxed l_Lean_Meta_withSimpGlobalConfig___redArg___boxed;
     }
 }
 
