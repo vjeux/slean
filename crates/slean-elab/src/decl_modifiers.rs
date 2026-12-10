@@ -124,3 +124,62 @@ pub fn expand_decl_id_core(decl_id: &Syntax) -> Prod<Name, Syntax> {
         Prod::new(id, get_arg(decl_id, &Nat::from_u64(1)))
     }
 }
+
+/// `expandDeclId currNamespace currLevelNames declId modifiers`: the declaration's short and full
+/// names, its universe parameters (the `universe`-declared ones with the `.{u, v}` ones in front,
+/// none redeclared) and its doc string.
+pub fn expand_decl_id(
+    m: &mut lean_types::monad::TermM<'_>,
+    curr_namespace: Name,
+    curr_level_names: lean_types::List<Name>,
+    decl_id: &Syntax,
+    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+) -> core::result::Result<
+    lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_types::lean::elab::decl_modifiers::{
+        ExpandDeclIdResult, ExpandDeclIdResultApi as _, ModifiersApi as _,
+    };
+    use lean_types::{ListApi as _, ProdApi as _};
+    let core = expand_decl_id_core(decl_id);
+    let (short_name, opt_univ) = (core.fst().clone(), core.snd().clone());
+    let level_names = if lean_calls::init::meta::defs::is_none(&opt_univ) {
+        curr_level_names
+    } else {
+        let args = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+            &opt_univ,
+            &lean_obj::Nat::from_u64(1),
+        ));
+        let mut level_names = curr_level_names;
+        for id_stx in args.iter().step_by(2) {
+            let id = get_id(id_stx);
+            if level_names
+                .iter()
+                .any(|n| lean_calls::init::prelude::name_beq(n, &id))
+            {
+                let msg = crate::exception::already_declared_universe_level_msg(id);
+                return crate::term::term_elab_m::with_ref(m, id_stx, |m| {
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+                        .map(|_| unreachable!("throwError returns no value"))
+                });
+            }
+            level_names = lean_types::List::cons(id, level_names);
+        }
+        level_names
+    };
+    let names = crate::term::term_elab_m::with_ref(m, decl_id, |m| {
+        lean_calls::lean::elab::decl_modifiers::mk_decl_name_at_expand_decl_id(
+            m,
+            curr_namespace,
+            modifiers,
+            short_name,
+        )
+    })?;
+    Ok(ExpandDeclIdResult::mk(
+        names.snd().clone(),
+        names.fst().clone(),
+        level_names,
+        modifiers.doc_string_q().clone(),
+    ))
+}

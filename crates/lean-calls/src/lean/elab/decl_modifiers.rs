@@ -154,3 +154,8 @@ lean_obj::global! {
     /// `Lean.Elab.instInhabitedModifiers`
     pub static INST_INHABITED_MODIFIERS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::decl_modifiers::Modifiers> = "l_Lean_Elab_instInhabitedModifiers";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.mkDeclName._at_.Lean.Elab.expandDeclId.spec_2` (calls-aux.txt)
+    pub fn mk_decl_name_at_expand_decl_id(m: &mut lean_types::monad::TermM<'_>, curr_namespace: lean_types::init::prelude::Name, modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers, short_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_Elab_mkDeclName___at___00Lean_Elab_expandDeclId_spec__2"(curr_namespace, modifiers, short_name, m..6);
+}

@@ -100,6 +100,14 @@ static UNIVERSE_LEVEL_NAMED: LeanLazy<MessageData> =
 static ALREADY_DECLARED: LeanLazy<MessageData> =
     LeanLazy::new(|| string_to_message_data(LString::new("` has already been declared")));
 
+/// The message of `throwAlreadyDeclaredUniverseLevel u`.
+pub(crate) fn already_declared_universe_level_msg(u: Name) -> MessageData {
+    MessageData::compose(
+        MessageData::compose(UNIVERSE_LEVEL_NAMED.get().clone(), message_data_of_name(u)),
+        ALREADY_DECLARED.get().clone(),
+    )
+}
+
 /// `throwAlreadyDeclaredUniverseLevel u := throwError "a universe level named `{u}` has already
 /// been declared"`
 pub fn throw_already_declared_universe_level(
