@@ -785,6 +785,46 @@ fn mk_simp_theorem_core(
     ))
 }
 
+lean_obj::import! {
+    /// `recordExtraModUseFromDecl declName isMeta` in `CoreM`, as compiled `getSimpExtension?`
+    /// specializes it.
+    fn record_extra_mod_use_from_decl_core(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl: Name,
+        is_meta: bool,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Meta_getSimpExtension_x3f_spec__1"(decl, is_meta, m..2);
+}
+
+/// `getSimpExtension? attrName`: the simp extension registered for the attribute, its
+/// extension's declaration recorded as a meta module use.
+pub fn get_simp_extension_q(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    attr_name: &Name,
+) -> R<Option<lean_obj::Obj>> {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let map: lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj> =
+        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >(lean_types::init::system::st::Ref::cast_ref(
+            lc::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF.get(),
+        )));
+    let Some(ext) = map.get(attr_name).cloned() else {
+        return Ok(None);
+    };
+    let scoped = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::cast_ref(&ext);
+    let name = scoped.ext().name().clone();
+    record_extra_mod_use_from_decl_core(m, name, true)?;
+    Ok(Some(ext))
+}
+
 /// `Lean.Meta.addSimpTheorem ext declName post inv attrKind prio`: the declaration's simp
 /// theorems (lhs checked), built exporting unless the attribute is local or the name private,
 /// each added to `ext` at `attrKind`.
@@ -1442,6 +1482,16 @@ pub fn simp_extension_state(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    /// `getSimpExtension? attrName`.
+    pub fn get_simp_extension_q(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        attr_name: &Name,
+    ) -> R<lean_types::Option<lean_obj::Obj>> {
+        Ok(lean_types::Option::from_option(
+            super::get_simp_extension_q(m, attr_name)?,
+        ))
+    }
 
     /// `Lean.Meta.addSimpTheorem ext declName post inv attrKind prio`.
     pub fn meta_add_simp_theorem(
