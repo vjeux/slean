@@ -19,3 +19,7 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 # MetaOps (instantiateMVars, inferType, withLocalDecl, ...) for the widget and request ports.
 slean-meta = { path = "../slean-meta" }
+# Syntax quotations (`slean_elab::quot`) for the deriving handler.
+slean-elab = { path = "../slean-elab" }
+# `trace[cls] msg` over the elaborator monads.
+slean-core = { path = "../slean-core" }
