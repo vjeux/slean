@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c80700b8ceb697d5
+//! ports.txt fingerprint: a355aa3065025468
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -141,6 +141,14 @@ lean_obj::export! {
     scalar_globals [];
     port "Lean.Elab.Tactic.mkConfigItemViews" = crate::elab::tactic::config::exports::mk_config_item_views {
         fn l_Lean_Elab_Tactic_mkConfigItemViews(x0: lean_obj::Obj) -> lean_obj::LArray<lean_types::lean::elab::tactic::config::ConfigItemView>;
+    }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandFieldName" = crate::elab::tactic::config::expand_field_name {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandFieldName(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandFieldName___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField" = crate::elab::tactic::config::expand_field {
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField___boxed;
     }
 }
 
@@ -431,7 +439,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabTryConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabTryConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabTryConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabTryConfig._redArg (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_Try_instInhabitedTrySuggestionEntry, l_Lean_Elab_Tactic_Try_instInhabitedTrySuggestionEntry_default, l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM];
+    aliases [l_Lean_Elab_Tactic_Try_instInhabitedTrySuggestionEntry, l_Lean_Elab_Tactic_Try_instInhabitedTrySuggestionEntry_default];
     globals [l_Lean_Elab_Tactic_Try_trySuggestionExtension, l_Lean_Elab_Tactic_Try_tryTacticElabAttribute, l_Lean_Elab_Tactic_debug_tactic_try_onlyUserSuggestions, l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_instEvalExprConfig];
     scalar_globals [];
     port "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.isAccessible" = crate::elab::tactic::r#try::exports::is_accessible {
@@ -759,6 +767,30 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_expandUserTactic(x0: lean_types::init::prelude::TSyntax, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::init::prelude::TSyntax> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_expandUserTactic___boxed;
     }
+    global l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM = crate::elab::tactic::r#try::inst_monad_backtrack_saved_state_try_tactic_m;
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_auxlemma = "Lean.Meta.Tactic.AuxLemma";
+    initializers runtime_initialize_Lean_Meta_Tactic_AuxLemma, meta_initialize_Lean_Meta_Tactic_AuxLemma, initialize_Lean_Meta_Tactic_AuxLemma;
+    imports [
+        Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
+        Lean_DefEqAttrib: runtime_initialize_Lean_DefEqAttrib, initialize_Lean_DefEqAttrib;
+    ];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_DefEqAttrib] meta [];
+    forward [
+        l_Lean_Meta_instBEqAuxLemmaKey_beq(O, O) -> u8; // Lean.Meta.instBEqAuxLemmaKey.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed(O, O) -> O; // Lean.Meta.instBEqAuxLemmaKey.beq (boxed)
+        l_Lean_Meta_instHashableAuxLemmaKey_hash(O) -> u64; // Lean.Meta.instHashableAuxLemmaKey.hash def (@& Object) : UInt64
+        l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed(O) -> O; // Lean.Meta.instHashableAuxLemmaKey.hash (boxed)
+    ];
+    aliases [l_Lean_Meta_instBEqAuxLemmaKey, l_Lean_Meta_instHashableAuxLemmaKey];
+    globals [l_Lean_Meta_auxLemmasExt, l_Lean_Meta_instInhabitedAuxLemmas, l_Lean_Meta_instInhabitedAuxLemmas_default];
+    scalar_globals [];
+    port "Lean.Meta.mkAuxLemma" = crate::meta::tactic::aux_lemma::exports::mk_aux_lemma {
+        fn l_Lean_Meta_mkAuxLemma(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: bool, x5: bool, x6: bool, x7: bool, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkAuxLemma___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -952,9 +984,10 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_Cbv_toCbvSimprocEntry(O, O) -> O; // Lean.Meta.Tactic.Cbv.toCbvSimprocEntry def (Object, @& Object, Void) : Object
         l_Lean_Meta_Tactic_Cbv_toCbvSimprocEntry___boxed(O, O, O) -> O; // Lean.Meta.Tactic.Cbv.toCbvSimprocEntry (boxed)
     ];
-    aliases [l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry, l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase, l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl_default, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry_default, l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase, l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry];
-    globals [l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocDeclsRef, l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocsRef, l_Lean_Meta_Tactic_Cbv_cbvSimprocDeclExt, l_Lean_Meta_Tactic_Cbv_cbvSimprocExtension, l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs, l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs_default, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState_default, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default, l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase];
+    aliases [l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocPhase, l_Lean_Meta_Tactic_Cbv_instHashableCbvSimprocPhase, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDecl_default, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocOLeanEntry_default, l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase];
+    globals [l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocDeclsRef, l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocsRef, l_Lean_Meta_Tactic_Cbv_cbvSimprocDeclExt, l_Lean_Meta_Tactic_Cbv_cbvSimprocExtension, l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs, l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs_default, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState_default, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default];
     scalar_globals [l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocPhase: u8, l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocPhase_default: u8];
+    init_steps runtime [constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocPhase_default "Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocPhase.default" u8, constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocPhase "Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocPhase" u8, constant l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase "Lean.Meta.Tactic.Cbv.instToExprCbvSimprocPhase", constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default "Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs.default", constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs "Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocs", constant l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs_default "Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs.default", constant l_Lean_Meta_Tactic_Cbv_instInhabitedBuiltinCbvSimprocs "Lean.Meta.Tactic.Cbv.instInhabitedBuiltinCbvSimprocs", init l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_404265556____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocDeclsRef, constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState_default "Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState.default", constant l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocDeclExtState "Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocDeclExtState", init l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_2237200659____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_Cbv_cbvSimprocDeclExt, init l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_1269018163____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocsRef, init l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_1354732816____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_Cbv_cbvSimprocExtension, init l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_735115364____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.Tactic.Cbv.CbvSimprocs.addCore" = crate::meta::tactic::cbv::cbv_simproc::exports::cbv_simprocs_add_core {
         fn l_Lean_Meta_Tactic_Cbv_CbvSimprocs_addCore(x0: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x4: lean_obj::Obj) -> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs;
         boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocs_addCore___boxed;
@@ -1014,6 +1047,9 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_Cbv_cbvSimprocDispatch(x0: &lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocEntry>, x1: &lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Result via lean_types::monad::SimpM<'_>;
         boxed l_Lean_Meta_Tactic_Cbv_cbvSimprocDispatch___boxed;
     }
+    global l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase = crate::meta::tactic::cbv::cbv_simproc::inst_to_expr_cbv_simproc_phase;
+    global l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_beq_cbv_simproc_entry;
+    global l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_to_format_cbv_simproc_entry;
 }
 
 lean_obj::export! {
@@ -1705,37 +1741,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_tactic_config_pending;
-    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandFieldName" = crate::elab::tactic::config::expand_field_name {
-        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandFieldName(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandFieldName___boxed;
-    }
-    port "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField" = crate::elab::tactic::config::expand_field {
-        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_expandField___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_try_pending;
-    global l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM = crate::elab::tactic::r#try::inst_monad_backtrack_saved_state_try_tactic_m;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_auxlemma_pending;
-    port "Lean.Meta.mkAuxLemma" = crate::meta::tactic::aux_lemma::exports::mk_aux_lemma {
-        fn l_Lean_Meta_mkAuxLemma(x0: lean_types::List<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::init::prelude::Name>, x4: bool, x5: bool, x6: bool, x7: bool, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_mkAuxLemma___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_cbv_cbvsimproc_pending;
-    global l_Lean_Meta_Tactic_Cbv_instToExprCbvSimprocPhase = crate::meta::tactic::cbv::cbv_simproc::inst_to_expr_cbv_simproc_phase;
-    global l_Lean_Meta_Tactic_Cbv_instBEqCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_beq_cbv_simproc_entry;
-    global l_Lean_Meta_Tactic_Cbv_instToFormatCbvSimprocEntry = crate::meta::tactic::cbv::cbv_simproc::inst_to_format_cbv_simproc_entry;
-}
-
-lean_obj::export! {
-    entry_points [lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
+    entry_points [lean_elab_tactic_autotry, lean_elab_tactic_calc, lean_elab_tactic_cbvsimproc, lean_elab_tactic_classical, lean_elab_tactic_config, lean_elab_tactic_conv_cbv, lean_elab_tactic_meta, lean_elab_tactic_rewrites, lean_elab_tactic_rwa, lean_elab_tactic_simparith, lean_elab_tactic_simptrace, lean_elab_tactic_simpa, lean_elab_tactic_simproc, lean_elab_tactic_try, lean_meta_tactic_auxlemma, lean_meta_tactic_cbv_builtincbvsimprocs_array, lean_meta_tactic_cbv_builtincbvsimprocs_core, lean_meta_tactic_cbv_builtincbvsimprocs_string, lean_meta_tactic_cbv_cbvevalext, lean_meta_tactic_cbv_cbvsimproc, lean_meta_tactic_cbv_controlflow, lean_meta_tactic_cbv_main, lean_meta_tactic_cbv_opaque, lean_meta_tactic_cbv_theoremslookup, lean_meta_tactic_cbv_util, lean_meta_tactic_ext, lean_meta_tactic_funind, lean_meta_tactic_independentof, lean_meta_tactic_try_collect, lean_meta_tactic_trythis];
 }
