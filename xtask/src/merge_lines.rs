@@ -138,20 +138,17 @@ pub struct Dedupe {
     /// Stale pending lines dropped: a key with an on entry and an identical pending one older
     /// than it (the union merge kept the pre-switch-on line).
     pub stale_pending: usize,
-    /// Keys whose pending entry is newer than their on entry by both author and committer time
-    /// (a switch-off a merge undid), for their owners.
+    /// Keys whose pending entry is a deliberate switch-off (its commit removed the on entry) that a
+    /// merge undid by keeping the on entry too, for their owners.
     pub undone_switch_offs: Vec<String>,
-    /// Keys whose pending and on entries the two times order differently (a rebase rewrote one),
-    /// for their owners.
-    pub ambiguous: Vec<String>,
     /// Other keys whose duplicates differ, for their owners.
     pub differing: Vec<String>,
 }
 
 /// `text` without the union merge's leftovers: exact duplicate lines of a key (the first stays),
-/// and pending duplicates of an on entry older than it (`times[i]`: line i's last change, unix
-/// seconds, from `git blame`; none: every pending duplicate counts as older).
-pub fn dedupe(path: &str, text: &str, times: &[(u64, u64)]) -> (String, Dedupe) {
+/// and pending copies of an on entry that are not deliberate switch-offs (`deliberate(i)`: the
+/// commit that last touched pending line i removed the on entry in the same diff).
+pub fn dedupe(path: &str, text: &str, deliberate: &dyn Fn(usize) -> bool) -> (String, Dedupe) {
     let lines: Vec<&str> = text.lines().collect();
     let keyed = |k: &str| k.starts_with("decl\t") || k.starts_with("row\t");
     let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
@@ -197,17 +194,17 @@ pub fn dedupe(path: &str, text: &str, times: &[(u64, u64)]) -> (String, Dedupe) 
             .collect();
         let same = |i: usize, j: usize| entry_of(lines[i]) == entry_of(lines[j]);
         if on.len() == 1 && !pending.is_empty() && pending.iter().all(|&p| same(p, on[0])) {
-            let t = |i: usize| times.get(i).copied().unwrap_or((0, 0));
-            let (on_a, on_c) = t(on[0]);
-            if pending.iter().all(|&p| t(p).0 <= on_a && t(p).1 <= on_c) {
+            // A pending line is a deliberate switch-off only when the commit that last touched
+            // it also removed the on entry in the same diff; any other pending copy of an on
+            // entry is one a merge or a rebase brought back (elab-decl, elaborator core,
+            // runtime, build, Dec 10: every pair judged by times was a resurrection).
+            if pending.iter().any(|&p| deliberate(p)) {
+                report.undone_switch_offs.push(name);
+            } else {
                 for p in pending {
                     drop[p] = true;
                     report.stale_pending += 1;
                 }
-            } else if pending.iter().all(|&p| t(p).0 > on_a && t(p).1 > on_c) {
-                report.undone_switch_offs.push(name);
-            } else {
-                report.ambiguous.push(name);
             }
         } else {
             report.differing.push(name);
@@ -223,10 +220,10 @@ pub fn dedupe(path: &str, text: &str, times: &[(u64, u64)]) -> (String, Dedupe) 
     (out, report)
 }
 
-/// Each line's last change in `git blame` (its author time, unix seconds: a rebase rewrites the
-/// committer time, not the author's), for [`dedupe`]: run in the file's own
-/// directory, so the blame is of the checkout the file is in.
-fn blame_times(_root: &Path, file: &str) -> Vec<(u64, u64)> {
+/// Which lines of `file` are deliberate switch-offs: for each line, whether the commit that last
+/// touched it (`git blame`, in the file's own checkout) removed an on entry of the same key in its
+/// diff of the file. Lines that are not pending entries are never deliberate.
+fn switch_off_evidence(path: &str, file: &str) -> Vec<bool> {
     let p = Path::new(file);
     let dir = p
         .parent()
@@ -236,23 +233,53 @@ fn blame_times(_root: &Path, file: &str) -> Vec<(u64, u64)> {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
-    let Ok(o) = std::process::Command::new("git")
-        .args(["blame", "--line-porcelain", "--", &name])
-        .current_dir(dir)
-        .output()
-    else {
-        return vec![];
+    let git = |args: &[&str]| -> String {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default()
     };
-    let text = String::from_utf8_lossy(&o.stdout);
-    let field = |k: &str| -> Vec<u64> {
-        text.lines()
-            .filter_map(|l| l.strip_prefix(k))
-            .filter_map(|t| t.trim().parse().ok())
-            .collect()
-    };
-    field("author-time ")
-        .into_iter()
-        .zip(field("committer-time "))
+    let blame = git(&["blame", "--porcelain", "--", &name]);
+    // `--porcelain`: each line's block starts `<sha> <orig> <final> [<n>]`, its content after a tab.
+    let mut shas: Vec<String> = vec![];
+    for l in blame.lines() {
+        let mut it = l.split(' ');
+        if let (Some(sha), Some(_), Some(fin)) = (it.next(), it.next(), it.next())
+            && sha.len() == 40
+            && sha.bytes().all(|b| b.is_ascii_hexdigit())
+            && let Ok(n) = fin.parse::<usize>()
+        {
+            if shas.len() < n {
+                shas.resize(n, String::new());
+            }
+            shas[n - 1] = sha.to_string();
+        }
+    }
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let mut diffs: HashMap<String, String> = HashMap::new();
+    text.lines()
+        .enumerate()
+        .map(|(i, l)| {
+            let Some(sha) = shas.get(i) else {
+                return false;
+            };
+            if !l.trim_start().starts_with('#') || sha.is_empty() {
+                return false;
+            }
+            let key = key_of(path, l);
+            let diff = diffs
+                .entry(sha.clone())
+                .or_insert_with(|| git(&["show", "--format=", "-U0", sha, "--", &name]));
+            diff.lines().any(|d| {
+                d.strip_prefix('-').is_some_and(|r| {
+                    !r.starts_with("--")
+                        && !r.trim_start().starts_with('#')
+                        && key_of(path, r) == key
+                })
+            })
+        })
         .collect()
 }
 
@@ -285,46 +312,33 @@ pub fn register(root: &Path) -> Result<(), String> {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     if args.first().map(String::as_str) == Some("--dedupe") {
-        let root = crate::util::repo_root();
         let mut total = 0;
         for f in &args[1..] {
             let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
-            let times = blame_times(&root, f);
-            let (out, r) = dedupe(f, &text, &times);
+            let evidence = switch_off_evidence(f, f);
+            let (out, r) = dedupe(f, &text, &|i| evidence.get(i).copied().unwrap_or(false));
             let removed = r.exact + r.stale_pending;
             total += removed;
             if removed > 0 {
                 std::fs::write(f, &out).map_err(|e| format!("{f}: {e}"))?;
             }
-            if removed > 0
-                || !r.undone_switch_offs.is_empty()
-                || !r.ambiguous.is_empty()
-                || !r.differing.is_empty()
-            {
+            if removed > 0 || !r.undone_switch_offs.is_empty() || !r.differing.is_empty() {
                 println!(
-                    "{f}: {} exact and {} stale pending duplicate(s) removed; {} switch-off(s) a merge undid: {}; {} ambiguous (the times disagree): {}; {} other differing key(s): {}",
+                    "{f}: {} exact and {} stale pending duplicate(s) removed; {} deliberate switch-off(s) a merge undid: {}; {} other differing key(s): {}",
                     r.exact,
                     r.stale_pending,
                     r.undone_switch_offs.len(),
                     r.undone_switch_offs.join(", "),
-                    r.ambiguous.len(),
-                    r.ambiguous.join(", "),
                     r.differing.len(),
                     r.differing.join(", ")
                 );
             }
-            // Each reported key's lines with their author and committer times, for its owner.
-            for k in r
-                .undone_switch_offs
-                .iter()
-                .chain(&r.ambiguous)
-                .chain(&r.differing)
-            {
+            // Each reported key's lines, for its owner.
+            for k in r.undone_switch_offs.iter().chain(&r.differing) {
                 println!("  {k}:");
                 for (i, l) in text.lines().enumerate() {
                     if key_of(f, l).split('\t').nth(1) == Some(k.as_str()) {
-                        let (a, c) = times.get(i).copied().unwrap_or((0, 0));
-                        println!("    line {} (authored {a}, committed {c}): {l}", i + 1);
+                        println!("    line {}: {l}", i + 1);
                     }
                 }
             }
@@ -391,22 +405,11 @@ mod tests {
     #[test]
     fn exact_duplicates_are_dropped_and_differing_ones_listed() {
         let p = "crates/x/ports.txt";
-        // f: an exact duplicate; g: a stale pending (older) of an on entry; h: a pending newer
-        // than its on entry (a switch-off a merge undid); k: two on entries with different paths.
+        // f: an exact duplicate; g: a pending copy of an on entry (a resurrection); h: a pending
+        // switch-off a merge undid; k: two on entries with different paths.
         let text = "# a\nLean.A.f = a::f\nLean.A.f = a::f\n# pending: Lean.A.g = a::g\nLean.A.g = a::g\nLean.A.h = a::h\n# pending (perf): Lean.A.h = a::h\nLean.A.k = a::k\nLean.A.k = b::k\n# a\n";
-        let times = [
-            (1, 1),
-            (1, 1),
-            (1, 1),
-            (1, 1),
-            (2, 2),
-            (1, 1),
-            (3, 3),
-            (1, 1),
-            (1, 1),
-            (1, 1),
-        ];
-        let (out, r) = dedupe(p, text, &times);
+        // Line 6 (h's pending line) is a deliberate switch-off: its commit removed the on entry.
+        let (out, r) = dedupe(p, text, &|i| i == 6);
         assert_eq!(
             out,
             "# a\nLean.A.f = a::f\nLean.A.g = a::g\nLean.A.h = a::h\n# pending (perf): Lean.A.h = a::h\nLean.A.k = a::k\nLean.A.k = b::k\n# a\n"
