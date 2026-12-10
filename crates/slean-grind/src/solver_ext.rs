@@ -33,7 +33,7 @@ fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
 }
 
 /// `withSolverTermsOf id lhs rhs k` (private): `k` on the solver's terms of the two classes.
-fn with_solver_terms_of(
+pub(crate) fn with_solver_terms_of(
     g: &mut GoalM<'_>,
     id: &Nat,
     lhs: &Expr,

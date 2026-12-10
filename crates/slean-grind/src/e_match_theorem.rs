@@ -1,0 +1,189 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the pattern
+//! gadgets E-matching reads on every argument: offset patterns (`mkOffsetPattern`,
+//! `isOffsetPattern?`), backward equality patterns (`isEqBwdPattern`, `isEqBwdPattern?`),
+//! generalized patterns (`mkGenPattern`, `mkGenHEqPattern`, `isGenPattern?`), ground patterns
+//! (`mkGroundPattern`, `groundPattern?`), the don't-care pattern (`isPatternDontCare`), and
+//! `isOpaqueForIndexing`.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use lean_obj::Nat;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView, LiteralView};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, GenPatternInfoApi};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    OFFSET = "Lean.Grind.offset",
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
+    GEN_PATTERN = "Lean.Grind.genPattern",
+    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern",
+    GROUND_PAT = "grind.ground_pat",
+    DONT_CARE = "[grind_dontcare]",
+    OF_NAT_OF_NAT = "OfNat.ofNat",
+    NESTED_PROOF = "Lean.Grind.nestedProof",
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
+    ITE = "ite",
+}
+
+fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
+}
+
+/// `mkOffsetPattern pat k`.
+pub fn mk_offset_pattern(pat: Expr, k: Nat) -> Expr {
+    mk_app_n(
+        Expr::r#const(OFFSET.get().clone(), List::nil()),
+        &[pat, lean_calls::lean::expr::mk_raw_nat_lit(k)],
+    )
+}
+
+/// `isOffsetPattern? pat`: `Grind.offset pat k` with a raw literal `k`.
+pub fn is_offset_pattern_q(pat: &Expr) -> LOption<Prod<Expr, Nat>> {
+    let (h, a) = spine(pat);
+    let Some([p, k]) = app_of(&h, &a, OFFSET.get(), 2) else {
+        return LOption::none();
+    };
+    match k.view() {
+        ExprView::Lit { a0: lit } => match lit.view() {
+            LiteralView::NatVal { val } => LOption::some(Prod::new(p.clone(), val.clone())),
+            _ => LOption::none(),
+        },
+        _ => LOption::none(),
+    }
+}
+
+fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
+    let mut f = e;
+    let mut k = 0;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        k += 1;
+    }
+    k == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `isEqBwdPattern e`.
+pub fn is_eq_bwd_pattern(e: &Expr) -> bool {
+    is_app_of_arity(e, EQ_BWD_PATTERN.get(), 3)
+}
+
+/// `isEqBwdPattern? e`: its two sides.
+pub fn is_eq_bwd_pattern_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
+    let (h, a) = spine(e);
+    if let Some([_, lhs, rhs]) = app_of(&h, &a, EQ_BWD_PATTERN.get(), 3) {
+        LOption::some(Prod::new(lhs.clone(), rhs.clone()))
+    } else {
+        LOption::none()
+    }
+}
+
+/// `mkGenPattern u α h x val`.
+pub fn mk_gen_pattern(u: List<Level>, alpha: Expr, h: Expr, x: Expr, val: Expr) -> Expr {
+    mk_app_n(
+        Expr::r#const(GEN_PATTERN.get().clone(), u),
+        &[alpha, h, x, val],
+    )
+}
+
+/// `mkGenHEqPattern u α β h x val`.
+pub fn mk_gen_heq_pattern(
+    u: List<Level>,
+    alpha: Expr,
+    beta: Expr,
+    h: Expr,
+    x: Expr,
+    val: Expr,
+) -> Expr {
+    mk_app_n(
+        Expr::r#const(GEN_HEQ_PATTERN.get().clone(), u),
+        &[alpha, beta, h, x, val],
+    )
+}
+
+/// `unreachable!` in `isGenPattern?`'s `Id.run` blocks: Lean's panic message, then the default
+/// `none`.
+fn gen_unreachable(line: u32) -> LOption<Prod<GenPatternInfo, Expr>> {
+    let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
+    let msg = format!(
+        "PANIC at Lean.Meta.Grind.isGenPattern? Lean.Meta.Tactic.Grind.EMatchTheorem:{line}:26: unreachable code has been reached"
+    );
+    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(&msg));
+    LOption::none()
+}
+
+/// `isGenPattern? pat`: a generalized pattern's information and its pattern.
+pub fn is_gen_pattern_q(pat: &Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
+    let (h, a) = spine(pat);
+    let (heq, hh, x, p, lines) = if let Some([_, hh, x, p]) = app_of(&h, &a, GEN_PATTERN.get(), 4) {
+        (false, hh, x, p, (131, 132))
+    } else if let Some([_, _, hh, x, p]) = app_of(&h, &a, GEN_HEQ_PATTERN.get(), 5) {
+        (true, hh, x, p, (135, 136))
+    } else {
+        return LOption::none();
+    };
+    let ExprView::Bvar {
+        de_bruijn_index: h_idx,
+    } = hh.view()
+    else {
+        return gen_unreachable(lines.0);
+    };
+    let ExprView::Bvar {
+        de_bruijn_index: x_idx,
+    } = x.view()
+    else {
+        return gen_unreachable(lines.1);
+    };
+    LOption::some(Prod::new(
+        GenPatternInfo::mk(heq, h_idx.clone(), x_idx.clone()),
+        p.clone(),
+    ))
+}
+
+/// `mkGroundPattern e`: `e` under the `grind.ground_pat` annotation.
+pub fn mk_ground_pattern(e: Expr) -> Expr {
+    lean_calls::lean::expr::mk_annotation(GROUND_PAT.get().clone(), e)
+}
+
+/// `groundPattern? e`.
+pub fn ground_pattern_q(e: &Expr) -> LOption<Expr> {
+    lean_calls::lean::expr::annotation_q(GROUND_PAT.get(), e)
+}
+
+/// `isPatternDontCare e`: `e == dontCare` (the constant `[grind_dontcare]`).
+pub fn is_pattern_dont_care(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, us } if decl_name == DONT_CARE.get() && us.is_nil())
+}
+
+/// `isOpaqueForIndexing declName`.
+pub fn is_opaque_for_indexing(decl_name: &Name) -> bool {
+    [
+        OF_NAT_OF_NAT.get(),
+        NESTED_PROOF.get(),
+        EQ_BWD_PATTERN.get(),
+        NESTED_DECIDABLE.get(),
+        ITE.get(),
+    ]
+    .contains(&decl_name)
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `isOffsetPattern?`'s C entry signature.
+pub fn entry_is_offset_pattern_q(pat: Expr) -> LOption<Prod<Expr, Nat>> {
+    is_offset_pattern_q(&pat)
+}
+
+/// `isGenPattern?`'s C entry signature.
+pub fn entry_is_gen_pattern_q(pat: Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
+    is_gen_pattern_q(&pat)
+}
+
+/// `isEqBwdPattern?`'s C entry signature.
+pub fn entry_is_eq_bwd_pattern_q(e: Expr) -> LOption<Prod<Expr, Expr>> {
+    is_eq_bwd_pattern_q(&e)
+}

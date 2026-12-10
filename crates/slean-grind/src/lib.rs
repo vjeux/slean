@@ -22,6 +22,8 @@ pub mod ctor;
 pub mod ctor_idx;
 pub mod diseq;
 pub mod e_match;
+pub mod e_match_inst;
+pub mod e_match_theorem;
 pub mod ematch_theorem_ptr;
 pub mod eq_resolution;
 pub mod ext;
@@ -34,6 +36,7 @@ pub mod grind_m;
 pub mod handles;
 pub mod injection;
 pub mod internalize;
+pub mod internalize_thms;
 
 pub mod mark_accessible;
 pub mod mark_nested_subsingletons;
@@ -51,6 +54,8 @@ pub mod split;
 pub mod split_info;
 pub mod theorems;
 pub mod types_ematch;
+pub mod types_misc;
+pub mod types_solvers;
 pub mod util;
 pub mod var_rename;
 

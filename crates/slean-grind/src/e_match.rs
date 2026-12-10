@@ -39,14 +39,14 @@ name! {
 }
 
 /// `unassigned` (private): the placeholder of an unassigned pattern variable.
-fn unassigned() -> Expr {
+pub(crate) fn unassigned() -> Expr {
     lean_calls::lean::meta::tactic::grind::e_match::UNASSIGNED
         .get()
         .clone()
 }
 
 /// `delayedEqProof` (private): the placeholder of a generalized pattern's delayed proof.
-fn delayed_eq_proof() -> Expr {
+pub(crate) fn delayed_eq_proof() -> Expr {
     lean_calls::lean::meta::tactic::grind::e_match::DELAYED_EQ_PROOF
         .get()
         .clone()

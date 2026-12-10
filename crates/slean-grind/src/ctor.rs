@@ -111,7 +111,7 @@ fn app_spine(e: &Expr) -> (Expr, Vec<Expr>) {
 /// `getConstInfo n`: the declaration of `n`. Ctor's callers name only constants of the
 /// environment (a constructor applied in a term, a theorem checked by `contains`), so the
 /// unknown-constant error of Lean's `throwUnknownConstant` is never reached.
-fn get_const_info(g: &mut GoalM<'_>, n: &Name) -> Res<ConstantInfo> {
+pub(crate) fn get_const_info(g: &mut GoalM<'_>, n: &Name) -> Res<ConstantInfo> {
     let env = slean_core::rt::core_m::CoreOps::env(core(g));
     match environment_find_q_(env, n.clone(), false).get().cloned() {
         Some(info) => Ok(info),
