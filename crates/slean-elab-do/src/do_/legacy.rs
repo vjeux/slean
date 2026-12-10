@@ -212,7 +212,7 @@ pub fn extract_bind(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> R<Extr
     };
     let et = expected_type.clone();
     let extract_step =
-        Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, move |m, args| {
+        Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(1, move |m, args| {
             let r = extract_step_q(m, &et, &Expr::from_obj(args[0].clone()))
                 .map_err(|e| e.into_obj())?;
             Ok(LOption::from_option(r).into_obj())
@@ -663,7 +663,7 @@ fn tcb_lift_macro(
     x: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> lean_obj::Obj
     + 'static,
 ) -> R<lean_obj::Obj> {
-    let c = Closure::from_fn(2, move |args| {
+    let c = Closure::from_fn_local(2, move |args| {
         x(
             lean_types::init::prelude::Context::cast_ref(&args[0]),
             lean_types::init::prelude::State::from_obj(args[1].clone()),
@@ -922,7 +922,7 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
     );
     let code_block = to_code_block_run(m, stx.clone(), mm.clone(), return_type.clone())?;
     let code = code_block.code().clone();
-    let x = Closure::from_fn(2, move |args| {
+    let x = Closure::from_fn_local(2, move |args| {
         lean_calls::lean::elab::r#do::legacy::to_term_run(
             code.clone(),
             mm.clone(),
@@ -1595,11 +1595,14 @@ fn do_elem_to_code(
         check_not_shadowing_mutable(m, &vars)?;
         let mutable = is_mutable_let(do_elem.clone());
         let rest = do_elems.clone();
-        let x = Closure::from_monadic_fn::<lean_types::monad::ToCodeBlockFamily>(0, move |m, _| {
-            do_seq_to_code(m, rest.clone())
-                .map(|c| c.into_obj())
-                .map_err(|e| e.into_obj())
-        });
+        let x = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
+            0,
+            move |m, _| {
+                do_seq_to_code(m, rest.clone())
+                    .map(|c| c.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        );
         let c = CodeBlock::from_obj(with_new_mutable_vars(m, &vars, mutable, x.into_obj())?);
         Ok(mk_var_decl_core(vars, do_elem, c))
     } else if name_is(&k, &K_DO_HAVE) {
@@ -3463,7 +3466,7 @@ fn mk_jmp(
         ),
     );
     let f = std::cell::RefCell::new(Some(mk_jp_body));
-    let x = Closure::from_fn(2, move |args| {
+    let x = Closure::from_fn_local(2, move |args| {
         let ctx = MCtx::cast_ref(&args[0]);
         let st = MSt::from_obj(args[1].clone());
         match f.borrow_mut().take() {
@@ -3671,7 +3674,7 @@ pub fn concat(
     let jp_decl = mk_fresh_jp(m, LArray::from_vec(ps), k.code().clone())?;
     let jp = jp_decl.name().clone();
     let tc = terminal.code().clone();
-    let x = Closure::from_fn(2, move |args| {
+    let x = Closure::from_fn_local(2, move |args| {
         convert_terminal_action_into_jmp(
             tc.clone(),
             jp.clone(),
@@ -3848,11 +3851,14 @@ pub fn do_let_arrow_to_code(
         check_not_shadowing_mutable(m, &ys)?;
         let do_elem = arg(&decl, 3);
         let de = do_elems.clone();
-        let x = Closure::from_monadic_fn::<lean_types::monad::ToCodeBlockFamily>(0, move |m, _| {
-            do_seq_to_code(m, de.clone())
-                .map(|c| c.into_obj())
-                .map_err(|e| e.into_obj())
-        });
+        let x = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
+            0,
+            move |m, _| {
+                do_seq_to_code(m, de.clone())
+                    .map(|c| c.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        );
         let k = CodeBlock::from_obj(with_new_mutable_vars(
             m,
             &ys,
@@ -4442,12 +4448,14 @@ pub fn do_for_to_code(
         let xs = arg(&d0, 3);
         let for_elems = get_do_seq_elems(arg(&do_for, 5));
         let fe = for_elems.clone();
-        let body_fn =
-            Closure::from_monadic_fn::<lean_types::monad::ToCodeBlockFamily>(0, move |m, _| {
+        let body_fn = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
+            0,
+            move |m, _| {
                 do_seq_to_code(m, fe.clone())
                     .map(|c| c.into_obj())
                     .map_err(|e| e.into_obj())
-            });
+            },
+        );
         let for_in_body_code_block = CodeBlock::from_obj(with_for(m, body_fn.into_obj())?);
         let r = mk_for_in_body(m, &x, for_in_body_code_block.clone())?;
         use lean_types::lean::elab::r#do::legacy::ToForInTermResultApi;
