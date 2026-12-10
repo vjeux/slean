@@ -228,3 +228,40 @@ pub fn forall_telescope_reducing_goal<R>(
     })?;
     with_meta_ctx(g, &ctx, |g| k(g, xs, body))
 }
+
+/// `profileitM Exception category (← getOptions) x` in `GoalM`: `x` timed under the profiler's
+/// `category` when the `profiler` option is on (through the runtime's `profileitIOUnsafe`), else
+/// run directly, as `lean_profileit` does.
+pub fn profileit_goal<T: lean_obj::Value>(
+    g: &mut GoalM<'_>,
+    category: &str,
+    x: impl Fn(&mut GoalM<'_>) -> Res<T> + 'static,
+) -> Res<T> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::GoalFamily;
+    let opts = meta(g).inner().ctx().to_cold().options().clone();
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lean_calls::lean::util::profile::PROFILER.get());
+    if !slean_core::rt::options::get_bool(&opts, &name, default) {
+        return x(g);
+    }
+    let action = Closure::from_monadic_fn::<GoalFamily>(0, move |g, _| match x(g) {
+        Ok(v) => Ok(v.into_obj()),
+        Err(e) => Err(e.into_obj()),
+    });
+    // The action applied to the handle's context arguments: an `EIO Exception T`.
+    let n = <GoalM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let bind = Closure::from_fn(n + 1, move |mut args| {
+        args.pop();
+        lean_obj::closure::est_out(Ok(action.apply(args)))
+    });
+    let eio = bind
+        .call(g, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    lean_calls::lean::util::profile::profileit_io_unsafe::<lean_types::lean::exception::Exception, T>(
+        &lean_obj::LString::new(category),
+        &opts,
+        eio,
+        lean_types::init::prelude::Name::anonymous(),
+    )
+}
