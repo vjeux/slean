@@ -161,12 +161,8 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
                         lean_calls::lean::data::options::EMPTY.get().clone()
                     }
                 };
-                match rh_calls::eval_rpc_procedure_unsafe(
-                    snapshot_env(&snap),
-                    &options,
-                    proc_name.clone(),
-                )
-                .view()
+                match eval_rpc_procedure_unsafe(snapshot_env(&snap), &options, proc_name.clone())
+                    .view()
                 {
                     ExceptView::Ok { a0: x } => run_request(
                         x.wrapper(),
@@ -333,3 +329,18 @@ pub fn register_builtin_rpc_procedure(
 
 #[allow(dead_code)]
 fn _unused(_: LOption<Obj>) {}
+
+/// `evalRpcProcedureUnsafe env opts procName` (`evalRpcProcedure`'s implementation): the
+/// constant `procName` evaluated, checked to be an `RpcProcedure`.
+pub fn eval_rpc_procedure_unsafe(
+    env: lean_types::lean::environment::LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    proc_name: Name,
+) -> Except<LString, lean_types::lean::server::rpc::request_handling::RpcProcedure> {
+    Except::from_obj(lean_calls::lean::environment::eval_const_check(
+        env,
+        opts,
+        support::name(&["Lean", "Server", "RpcProcedure"]),
+        proc_name,
+    ))
+}
