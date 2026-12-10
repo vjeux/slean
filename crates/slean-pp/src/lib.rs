@@ -12,6 +12,7 @@ pub mod delab_options;
 pub mod entries;
 #[path = "gen/exports.rs"]
 pub mod exports;
+pub mod for_kind;
 pub mod formatter;
 pub mod gen_pp;
 pub mod paren_entries;

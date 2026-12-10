@@ -1460,3 +1460,5 @@ Lean.MessageData.signature = pretty_printer::entries5::signature
 # pending (runtime, pp-gen batch): Lean.Parser.Tactic.tacticSeq.formatter = gen_pp::term_basic::tactic_tactic_seq_formatter
 # pending (runtime, pp-gen batch): Lean.Parser.Tactic.seq1.parenthesizer = gen_pp::term_basic::tactic_seq1_parenthesizer
 # pending (runtime, pp-gen batch): Lean.Parser.Term.structInstField.parenthesizer = gen_pp::term_basic::term_struct_inst_field_parenthesizer
+# pending (runtime, pp-gen batch): Lean.PrettyPrinter.Formatter.formatterForKindUnsafe = for_kind::entries::formatter_for_kind_unsafe
+# pending (runtime, pp-gen batch): Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe = for_kind::entries::parenthesizer_for_kind_unsafe

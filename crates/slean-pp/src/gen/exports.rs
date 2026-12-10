@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8852910d3f134f0c
+//! ports.txt fingerprint: 48cec34c7f183986
 
 lean_obj::export! {
     module lean_parsercompiler = "Lean.ParserCompiler";
@@ -6326,6 +6326,22 @@ lean_obj::export! {
     port "Lean.Parser.Term.structInstField.parenthesizer" = crate::gen_pp::term_basic::term_struct_inst_field_parenthesizer {
         fn l_Lean_Parser_Term_structInstField_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_structInstField_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_formatter_pending;
+    port "Lean.PrettyPrinter.Formatter.formatterForKindUnsafe" = crate::for_kind::entries::formatter_for_kind_unsafe {
+        fn l_Lean_PrettyPrinter_Formatter_formatterForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_PrettyPrinter_Formatter_formatterForKindUnsafe___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_parenthesizer_pending;
+    port "Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe" = crate::for_kind::entries::parenthesizer_for_kind_unsafe {
+        fn l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed;
     }
 }
 
