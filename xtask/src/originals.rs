@@ -463,26 +463,48 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .and_then(|i| args.get(i + 1))
     {
         let dir = file;
-        let referenced: std::collections::BTreeSet<String> = std::fs::read_to_string(file)
+        // The tests reaching each symbol (its `___boxed` wrapper counts for it).
+        let mut tests: BTreeMap<String, usize> = BTreeMap::new();
+        for l in std::fs::read_to_string(file)
             .map_err(|e| format!("{file}: {e}"))?
             .lines()
-            .filter_map(|l| l.split('\t').next())
-            .map(|s| s.trim_end_matches("___boxed").to_string())
-            .collect();
+        {
+            let mut f = l.split('\t');
+            let (Some(s), Some(n)) = (f.next(), f.next()) else {
+                continue;
+            };
+            let e = tests
+                .entry(s.trim_end_matches("___boxed").to_string())
+                .or_default();
+            *e = (*e).max(n.trim().parse().unwrap_or(0));
+        }
+        let referenced: std::collections::BTreeSet<String> = tests.keys().cloned().collect();
+        let list = args.iter().any(|a| a == "--list");
+        let mut rows: Vec<(String, String, String, usize)> = vec![];
         let (ported, _) = crate::remaining::port_entries(&root);
         let mut per: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
             for d in dirs.flatten() {
                 if let Ok(t) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) {
                     for (m, s) in unported_forwards(&t, &ported) {
-                        let e = per
-                            .entry(crate::porting::owner(&m).to_string())
-                            .or_default();
+                        let owner = crate::porting::owner(&m).to_string();
+                        if let Some(n) = tests.get(&s) {
+                            rows.push((owner.clone(), m.clone(), s.clone(), *n));
+                        }
+                        let e = per.entry(owner).or_default();
                         e.0 += 1;
                         e.1 += usize::from(!referenced.contains(&s));
                     }
                 }
             }
+        }
+        if list {
+            // --list: the reached ones, owner by owner, most tests first.
+            rows.sort_by(|a, b| a.0.cmp(&b.0).then(b.3.cmp(&a.3)).then(a.2.cmp(&b.2)));
+            for (o, m, s, n) in rows {
+                println!("{o}\t{m}\t{s}\t{n}");
+            }
+            return Ok(());
         }
         let (all, dead) = per.values().fold((0, 0), |(a, d), (x, y)| (a + x, d + y));
         println!(
