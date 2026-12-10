@@ -627,3 +627,61 @@ pub fn entry_fixpoint_pipeline(
 ) -> Res<bool> {
     fixpoint_pipeline(m, passes)
 }
+
+/// `mvarId.withContext x` in `PreProcessM`: `x` with the goal's local context and instances,
+/// the `MetaM` context rebound under the grind and sym layers.
+pub fn with_mvar_context<R>(
+    m: &mut PreProcessM<'_>,
+    g: &lean_types::lean::expr::MVarId,
+    f: impl FnOnce(&mut PreProcessM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::basic::ContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let decl = slean_meta::imports::mvar_id_get_decl(sym(m).inner_mut(), g.clone())?;
+    let meta_ctx = slean_core::rt::core_m::copy_of(sym(m).inner().ctx())
+        .with_lctx(decl.lctx().clone())
+        .with_local_instances(decl.local_instances().clone());
+    m.with_inner(
+        |grind| grind.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx)))),
+        f,
+    )
+}
+
+/// `PreProcessM.flatMapHyps f`: every hypothesis replaced by the ones `f` returns, with a trace
+/// line per change.
+pub fn flat_map_hyps(
+    m: &mut PreProcessM<'_>,
+    mut f: impl FnMut(&mut PreProcessM<'_>, &Hyp) -> Res<Vec<Hyp>>,
+) -> Res<()> {
+    let hyps: LArray<Hyp> = m.with_state(|s| s.hypotheses().clone());
+    m.state()
+        .update(|s| s.with_hypotheses(LArray::from_vec(Vec::new())));
+    let mut out: Vec<Hyp> = Vec::with_capacity(hyps.len());
+    for hyp in hyps.iter() {
+        let res = f(m, hyp)?;
+        let trace_change = |m: &mut PreProcessM<'_>, new_hyp: &Hyp| -> Res<()> {
+            let (a, b) = (hyp.r#type().clone(), new_hyp.r#type().clone());
+            slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+                MessageData::compose(
+                    MessageData::compose(of_expr(&a), of_str("  ==>  ")),
+                    of_expr(&b),
+                )
+            })
+        };
+        if res.len() == 1 {
+            if !lean_calls::lean::expr::eqv(res[0].r#type(), hyp.r#type()) {
+                trace_change(m, &res[0])?;
+                m.state().update(|s| s.with_did_change(true));
+            }
+        } else {
+            for new_hyp in &res {
+                trace_change(m, new_hyp)?;
+            }
+            m.state().update(|s| s.with_did_change(true));
+        }
+        out.extend(res);
+    }
+    let arr = LArray::from_vec(out);
+    m.state().update(|s| s.with_hypotheses(arr));
+    Ok(())
+}
