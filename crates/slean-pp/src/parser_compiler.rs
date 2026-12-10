@@ -33,9 +33,9 @@ lean_obj::import! {
     /// `getConstInfo c` at `MetaM`, as compiled `compileParserExpr` specializes it.
     fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
         "l_Lean_getConstInfo___at___00Lean_ParserCompiler_compileParserExpr_spec__3"(c, m..4);
-    /// `attr.getDeclFor? env parserDecl`.
-    fn get_decl_for(attr: &Obj, env: lean_types::lean::environment::LeanEnvironment, parser_decl: &Name) -> lean_types::Option<Name> =
-        "l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f";
+    /// `SimplePersistentEnvExtension.getState` (its type arguments erased).
+    fn simple_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj) -> Obj =
+        "l_Lean_SimplePersistentEnvExtension_getState___redArg";
     /// `attr.setDeclFor env parserDecl decl`.
     fn set_decl_for(attr: Obj, env: lean_types::lean::environment::LeanEnvironment, parser_decl: Name, decl: Name) -> lean_types::lean::environment::LeanEnvironment =
         "l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor";
@@ -437,5 +437,45 @@ pub mod entries {
         d: lean_types::init::prelude::ParserDescr,
     ) -> R<()> {
         super::compile_embedded_parsers(m, &ctx, builtin, &d)
+    }
+}
+
+/// `attr.getDeclFor? env parserDecl` (Lean/ParserCompiler/Attribute.lean): the declaration the
+/// combinator attribute `attr` maps the parser `parserDecl` to.
+pub fn get_decl_for(
+    attr: &Obj,
+    env: lean_types::lean::environment::LeanEnvironment,
+    parser_decl: &Name,
+) -> lean_types::Option<Name> {
+    // `attr.ext.getState env` with the extension's own async mode, then `NameMap.find?`.
+    let ext = attr.ctor().expect("CombinatorAttribute").field(1);
+    let async_mode = ext
+        .ctor()
+        .expect("SimplePersistentEnvExtension")
+        .field(0)
+        .ctor()
+        .expect("EnvExtension")
+        .field(2);
+    let st = simple_get_state(Obj::boxed(1), ext, env, async_mode, Obj::boxed(0));
+    let cmp = |a: &Obj, b: &Obj| {
+        lean_containers::name::quick_cmp(&Name::from_obj(a.clone()), &Name::from_obj(b.clone()))
+    };
+    match lean_containers::tree_map::raw::get_entry(&cmp, &st, parser_decl.as_obj()) {
+        Some((_, v)) => lean_types::Option::some(Name::from_obj(v.clone())),
+        None => lean_types::Option::none(),
+    }
+}
+
+/// Port entry of `Lean.ParserCompiler.Attribute`.
+pub mod attribute_entries {
+    use super::*;
+
+    /// `CombinatorAttribute.getDeclFor?`.
+    pub fn get_decl_for_q(
+        attr: &Obj,
+        env: lean_types::lean::environment::LeanEnvironment,
+        parser_decl: &Name,
+    ) -> lean_types::Option<Name> {
+        super::get_decl_for(attr, env, parser_decl)
     }
 }
