@@ -340,4 +340,6 @@ lean_obj::import! {
     pub fn push_unused_simp_args_info_at_warn_unused_simp_args(m: &mut lean_types::monad::MetaM<'_>, simp_stx: lean_types::init::prelude::Syntax, mask: lean_obj::LArray<lean_types::Boxed<bool>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo___at___00Lean_Elab_Tactic_warnUnusedSimpArgs_spec__0"(simp_stx, mask, m..4);
     /// `Lean.unresolveNameGlobalAvoidingLocals._at_.Lean.Elab.Tactic.mkSimpOnly.spec_0` (calls-aux.txt)
     pub fn unresolve_name_global_avoiding_locals_at_mk_simp_only(m: &mut lean_types::monad::MetaM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00Lean_Elab_Tactic_mkSimpOnly_spec__0"(n, full_names, m..4);
+    /// `Lean.PersistentHashMap.toList._at_.Lean.Elab.Tactic.elabSimpLocals.spec_2._redArg` (calls-aux.txt)
+    pub fn persistent_hash_map_to_list_at_elab_simp_locals(m: &lean_obj::Obj) -> lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::declaration::ConstantInfo>> = "l_Lean_PersistentHashMap_toList___at___00Lean_Elab_Tactic_elabSimpLocals_spec__2___redArg"(m);
 }
