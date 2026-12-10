@@ -185,6 +185,29 @@ unsafe extern "C" {
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }
 
+/// With `SLEAN_LOG_ORIGINALS=<file>`, appends each symbol looked up at run time (a compiled
+/// original, `slean_lean_<symbol>`) to the file, one per line: the originals a run reaches, for
+/// `cargo xtask link-check --discover` (spec 040 FR27). Each lookup site resolves once.
+fn log_original(name: &CString) {
+    static LOG: OnceLock<Option<std::sync::Mutex<std::fs::File>>> = OnceLock::new();
+    let log = LOG.get_or_init(|| {
+        let path = std::env::var_os("SLEAN_LOG_ORIGINALS")?;
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .ok()?;
+        Some(std::sync::Mutex::new(f))
+    });
+    if let Some(f) = log
+        && let Ok(mut f) = f.lock()
+    {
+        let mut line = name.as_bytes().to_vec();
+        line.push(b'\n');
+        let _ = f.write_all(&line);
+    }
+}
+
 /// The compiled Lean original of a ported entry point (`slean_lean_<symbol>`). Aborts when the
 /// binary lacks it.
 ///
@@ -206,6 +229,7 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; a found
     // symbol is a function of type `F` (the caller's contract).
     unsafe {
+        log_original(&c);
         let p = dlsym(std::ptr::null_mut(), c.as_ptr());
         if p.is_null() {
             eprintln!("slean: {name} is not linked");
@@ -223,6 +247,7 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
 pub unsafe fn original_addr(symbol: &str) -> usize {
     let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
     // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
+    log_original(&name);
     let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
     if p.is_null() {
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
@@ -736,6 +761,7 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
     // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; the symbol,
     // once found, is a `lean_object*` variable.
     unsafe {
+        log_original(&name);
         let p = dlsym(std::ptr::null_mut(), name.as_ptr());
         if p.is_null() {
             eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
@@ -1035,6 +1061,7 @@ pub fn set_original_global(symbol: &str, value: *mut lean_object) {
     // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; the symbol,
     // once found, is a `lean_object*` variable.
     unsafe {
+        log_original(&name);
         let p = dlsym(std::ptr::null_mut(), name.as_ptr());
         if p.is_null() {
             eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");

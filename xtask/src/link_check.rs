@@ -351,8 +351,34 @@ fn discover_run(
     undefined: &BTreeSet<String>,
     index: &BTreeMap<String, (String, char)>,
     sample: usize,
+    stubs: bool,
     owner_of: &dyn Fn(&str) -> String,
 ) -> Result<(), String> {
+    // Without --stubs: the toolchain's own binary (Lean's implementation linked), each original
+    // it looks up logged (SLEAN_LOG_ORIGINALS): a run that works end to end shows every
+    // original it reaches. With --stubs: the all-Rust binary, log-mode stubs in their place.
+    let (bin, log_var) = if stubs {
+        (
+            build_stubbed_all(root, tmp, link, undefined, index)?,
+            "SLEAN_STUB_LOG",
+        )
+    } else {
+        (
+            root.join("target/slean-toolchain/bin/lean"),
+            "SLEAN_LOG_ORIGINALS",
+        )
+    };
+    discover_tests(&bin, log_var, tmp, undefined, index, sample, owner_of)
+}
+
+/// The all-Rust binary with log-mode stubs for the unresolved symbols and every original.
+fn build_stubbed_all(
+    root: &Path,
+    tmp: &Path,
+    link: &NoImplLink,
+    undefined: &BTreeSet<String>,
+    index: &BTreeMap<String, (String, char)>,
+) -> Result<PathBuf, String> {
     let mut syms: BTreeMap<String, char> = undefined
         .iter()
         .map(|s| (s.clone(), index.get(s).map_or('T', |(_, t)| *t)))
@@ -363,7 +389,20 @@ fn discover_run(
         }
     }
     let syms: Vec<(String, char)> = syms.into_iter().collect();
-    let bin = build_stubbed(root, tmp, link, &syms, true)?;
+    build_stubbed(root, tmp, link, &syms, true)
+}
+
+/// Runs `sample` of Lean's elaboration tests one by one with `bin`, each logging the symbols it
+/// reaches to its own file (`log_var`), and ranks them by the tests reaching them, per owner.
+fn discover_tests(
+    bin: &Path,
+    log_var: &str,
+    tmp: &Path,
+    undefined: &BTreeSet<String>,
+    index: &BTreeMap<String, (String, char)>,
+    sample: usize,
+    owner_of: &dyn Fn(&str) -> String,
+) -> Result<(), String> {
     // The sample: every k-th elaboration test, in a copy (tests may write files).
     let shared = crate::oracle::work_dir(None).join("src/lean4/tests");
     let tests = tmp.join("tests");
@@ -409,7 +448,7 @@ fn discover_run(
                         ])
                         .arg(f)
                         .current_dir(tests.join("elab"))
-                        .env("SLEAN_STUB_LOG", logs.join(format!("{f}.log")))
+                        .env(log_var, logs.join(format!("{f}.log")))
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .status();
@@ -425,19 +464,24 @@ fn discover_run(
             continue;
         };
         with_log += 1;
-        let seen: BTreeSet<&str> = text.lines().filter(|l| !l.is_empty()).collect();
+        // Originals (`slean_lean_*`) and, with stubs, the unresolved symbols; not the other
+        // run-time lookups.
+        let seen: BTreeSet<&str> = text
+            .lines()
+            .filter(|l| l.starts_with("slean_lean_") || undefined.contains(*l))
+            .collect();
         for s in seen {
             *hits.entry(s.to_string()).or_default() += 1;
         }
     }
     let name_of = |s: &str| s.strip_prefix("slean_lean_").unwrap_or(s).to_string();
     println!(
-        "\ndiscovery: the all-Rust binary with logging stubs for {} symbols (the {} unresolved ones and every original), on {} of Lean's {} elaboration tests: {with_log} reached a stub; {} distinct symbols reached\n",
-        syms.len(),
-        undefined.len(),
+        "\ndiscovery ({}): {} of Lean's {} elaboration tests run one by one, {with_log} with a log; {} distinct originals or unresolved symbols reached (besides the {} unresolved symbols link-check lists)\n",
+        bin.display(),
         picked.len(),
         files.len(),
-        hits.len()
+        hits.len(),
+        undefined.len(),
     );
     let mut by_owner: BTreeMap<String, Vec<(&String, &usize)>> = BTreeMap::new();
     for (s, n) in &hits {
@@ -559,7 +603,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     if discover {
-        return discover_run(&root, &tmp, &link, &undefined, &index, sample, &owner_of);
+        let stubs = args.iter().any(|a| a == "--stubs");
+        return discover_run(
+            &root, &tmp, &link, &undefined, &index, sample, stubs, &owner_of,
+        );
     }
     if !run_tests {
         return Ok(());
