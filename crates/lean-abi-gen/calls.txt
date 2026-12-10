@@ -953,3 +953,6 @@ Lean.InternalExceptionId
 Init.System.Platform
 Lean.Elab.DeprecatedSyntax
 Lean.Elab.Declaration
+LeanExport
+LeanExport.Basic
+LeanExport.Parse
