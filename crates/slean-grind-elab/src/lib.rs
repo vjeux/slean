@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod anchor;
+pub mod annotated;
 pub mod basic;
 pub mod builtin_tactic;
 pub mod cbv;
