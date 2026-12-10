@@ -620,7 +620,59 @@ pub fn location_links_from_command_info(m: &mut GoToM<'_>, i: CommandInfo) -> MR
     if !is_import || m.ctx().kind() == GoToKind::Type {
         return Ok(LArray::new());
     }
-    go_to_calls::location_links_from_import(m, i)
+    location_links_from_import(m, i)
+}
+
+/// `stx[i]` for an optional `$[k]?`: absent, or one node of kind `k`.
+fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, i: usize, k: &Name) -> bool {
+    let a = prelude_calls::get_arg(stx, &lean_obj::Nat::small(i));
+    if lean_calls::init::meta::defs::is_none(&a) {
+        return true;
+    }
+    prelude_calls::matches_null(a.clone(), &lean_obj::Nat::small(1))
+        && prelude_calls::is_of_kind(prelude_calls::get_arg(&a, &lean_obj::Nat::small(0)), k)
+}
+
+/// `Lean.Server.locationLinksFromImport i`: the imported module (the pattern
+/// `(Parser.Module.import| $[public]? $[meta]? import $[all]? $mod)` matched on `i.stx`).
+pub fn location_links_from_import(m: &mut GoToM<'_>, i: CommandInfo) -> MResult<Links> {
+    let stx = i.to_elab_info().stx().clone();
+    let k = |s: &str| support::name(&["Lean", "Parser", "Module", s]);
+    let matches = prelude_calls::is_of_kind(stx.clone(), &k("import"))
+        && optional_of_kind(&stx, 0, &k("public"))
+        && optional_of_kind(&stx, 1, &k("meta"))
+        && optional_of_kind(&stx, 3, &k("all"))
+        && prelude_calls::matches_null(
+            prelude_calls::get_arg(&stx, &lean_obj::Nat::small(5)),
+            &lean_obj::Nat::small(0),
+        );
+    if !matches {
+        return Ok(LArray::new());
+    }
+    let r#mod = prelude_calls::get_arg(&stx, &lean_obj::Nat::small(4));
+    let Some(mod_uri) = lift_io(
+        m.inner(),
+        document_uri_from_module_q(prelude_calls::get_id(&r#mod)),
+    )?
+    .get()
+    .cloned() else {
+        return Ok(LArray::new());
+    };
+    let zero = LspPosition::mk(lean_obj::Nat::small(0), lean_obj::Nat::small(0));
+    let range = Range::mk(zero.clone(), zero);
+    let origin_selection_range = match syntax_calls::syntax_get_range_q(&r#mod, true).get() {
+        Some(r) => LOption::some(syntax_range_to_lsp_range(
+            m.ctx().doc().text().clone(),
+            r.clone(),
+        )),
+        None => LOption::none(),
+    };
+    let ll = LeanLocationLink::mk(
+        LocationLink::mk(origin_selection_range, mod_uri, range.clone(), range),
+        LOption::none(),
+        false,
+    );
+    Ok(LArray::from_vec(vec![ll]))
 }
 
 /// `Lean.Server.locationLinksOfInfo doc kind ictx infoTree?` (IO): the links of the info node,

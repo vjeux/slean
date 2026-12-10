@@ -454,3 +454,6 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.Watchdog.startLoadingReferences = server::watchdog::start_loading_references
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleReferenceRequest = server::watchdog::handle_reference_request
 # pending (batch off until the landing gate): Lean.Server.Watchdog.handleRequest = server::watchdog::handle_request
+# pending (batch off until the landing gate): Lean.Server.locationLinksFromImport = server::go_to::location_links_from_import
+# pending (batch off until the landing gate): Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens = server::file_worker::semantic_highlighting::collect_syntax_based_semantic_tokens
+# pending (batch off until the landing gate): Lean.Server.FileWorker.collectInfoBasedSemanticTokens = server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens
