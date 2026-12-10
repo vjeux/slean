@@ -263,3 +263,27 @@ pub fn modify_nc_semiring_state(
     let id = m.ctx().semiring_id().clone();
     modify_with(m.inner_mut(), |s| state_modify_nc_semiring(s, &id, f));
 }
+
+fn apply_state_fn<T: Value>(f: &lean_obj::Obj, x: T) -> T {
+    T::from_obj(lean_obj::closure::Closure::cast_ref(f).apply1(x.into_obj()))
+}
+
+/// `State.modifyRing`'s C entry signature (`f` a Lean function).
+pub fn entry_state_modify_ring(s: State, ring_id: &Nat, f: lean_obj::Obj) -> State {
+    state_modify_ring(s, ring_id, |x| apply_state_fn(&f, x))
+}
+
+/// `State.modifySemiring`'s C entry signature (`f` a Lean function).
+pub fn entry_state_modify_semiring(s: State, semiring_id: &Nat, f: lean_obj::Obj) -> State {
+    state_modify_semiring(s, semiring_id, |x| apply_state_fn(&f, x))
+}
+
+/// `State.modifyNCRing`'s C entry signature (`f` a Lean function).
+pub fn entry_state_modify_nc_ring(s: State, ring_id: &Nat, f: lean_obj::Obj) -> State {
+    state_modify_nc_ring(s, ring_id, |x| apply_state_fn(&f, x))
+}
+
+/// `State.modifyNCSemiring`'s C entry signature (`f` a Lean function).
+pub fn entry_state_modify_nc_semiring(s: State, semiring_id: &Nat, f: lean_obj::Obj) -> State {
+    state_modify_nc_semiring(s, semiring_id, |x| apply_state_fn(&f, x))
+}

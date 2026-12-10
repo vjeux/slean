@@ -1378,3 +1378,7 @@ Lean.Meta.Grind.Action.loop = action::entry_loop
 # pending: Lean.Meta.Grind.simpForall = forall_prop::simp_forall
 # pending: Lean.Meta.Grind.simpExists = forall_prop::simp_exists
 # pending: Lean.Meta.Grind.evalTactic = action::eval_tactic
+# pending: Lean.Meta.Grind.Arith.CommRing.State.modifyRing = arith::comm_ring::types::entry_state_modify_ring
+# pending: Lean.Meta.Grind.Arith.CommRing.State.modifySemiring = arith::comm_ring::types::entry_state_modify_semiring
+# pending: Lean.Meta.Grind.Arith.CommRing.State.modifyNCRing = arith::comm_ring::types::entry_state_modify_nc_ring
+# pending: Lean.Meta.Grind.Arith.CommRing.State.modifyNCSemiring = arith::comm_ring::types::entry_state_modify_nc_semiring
