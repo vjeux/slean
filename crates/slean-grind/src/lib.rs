@@ -53,6 +53,7 @@ pub mod internalize_thms;
 pub mod intro;
 pub mod inv;
 
+pub mod main_driver;
 pub mod main_hyps;
 pub mod main_result;
 pub mod mark_accessible;

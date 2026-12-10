@@ -88,6 +88,7 @@ Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 Lean.Elab.Deriving.Util
 Lean.Meta.Tactic.Grind.Types
 Lean.Meta.Tactic.Grind.Main
+Lean.Meta.Tactic.Grind.SimpUtil
 Lean.Meta.Tactic.Grind.Action
 Lean.Meta.Tactic.Grind.Solve
 Lean.Meta.Tactic.Grind.Split
