@@ -32,7 +32,7 @@ slean_sym::name! {
     DISEQS = "diseqs",
     RING = "ring",
     LIMIT = "limit",
-    TRACE_ELEM = "_traceElem",
+    TRACE_ELEM = "_",
 }
 
 /// `{ ring, state : RingInfo }` (PP's private structure).
