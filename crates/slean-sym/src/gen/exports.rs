@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 82b4c0c8682c9f69
+//! ports.txt fingerprint: ee5cc8eba0de16ba
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -236,6 +236,22 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes" = crate::elab::pre_definition::eqns::entry_mk_eqn_types {
         fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqnTypes(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqnTypes___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqnTypes" = crate::elab::pre_definition::eqns::realize_eqn_types {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes(x0: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::pre_definition::eqns::EqnTypes via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqn" = crate::elab::pre_definition::eqns::realize_eqn {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqns" = crate::elab::pre_definition::eqns::mk_eqns {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqns(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqns___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.getEqnsFor?" = crate::elab::pre_definition::eqns::get_eqns_for_q {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f___boxed;
     }
 }
 
@@ -694,6 +710,10 @@ lean_obj::export! {
         fn l_Lean_Elab_WF_mkFix(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::lean::meta::args_packer::basic::ArgsPacker, x3: lean_types::lean::expr::Expr, x4: lean_obj::LArray<lean_types::init::prelude::Name>, x5: lean_obj::LArray<lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_WF_mkFix___boxed;
     }
+    port "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.applyDefaultDecrTactic" = crate::elab::pre_definition::wf::fix::apply_default_decr_tactic {
+        fn l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_applyDefaultDecrTactic(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_applyDefaultDecrTactic___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -745,8 +765,6 @@ lean_obj::export! {
         l_Lean_Elab_WF_GuessLex_MutualMeasure_ctorElim___redArg(O, O) -> O; // Lean.Elab.WF.GuessLex.MutualMeasure.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_WF_GuessLex_MutualMeasure_func_elim(O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.MutualMeasure.func.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_WF_GuessLex_MutualMeasure_func_elim___redArg(O, O) -> O; // Lean.Elab.WF.GuessLex.MutualMeasure.func.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_WF_GuessLex_collectRecCalls(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.collectRecCalls def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_GuessLex_collectRecCalls___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.collectRecCalls (boxed)
         l_Lean_Elab_WF_GuessLex_evalRecCall(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.evalRecCall def (TObject, TObject, @& Object, @& Object, Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_WF_GuessLex_evalRecCall___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.evalRecCall (boxed)
         l_Lean_Elab_WF_GuessLex_inspectCall(O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.inspectCall def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -759,16 +777,10 @@ lean_obj::export! {
         l_Lean_Elab_WF_GuessLex_measureHeader___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.measureHeader (boxed)
         l_Lean_Elab_WF_GuessLex_solve(O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.solve def (Erased, Erased, Object, Object, Object) : TObject
         l_Lean_Elab_WF_GuessLex_solve___redArg(O, O, O) -> O; // Lean.Elab.WF.GuessLex.solve._redArg def (Object, Object, Object) : TObject
-        l_Lean_Elab_WF_GuessLex_withRecApps(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withRecApps def (Erased, TObject, TObject, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_GuessLex_withRecApps___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withRecApps (boxed)
-        l_Lean_Elab_WF_GuessLex_withRecApps___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withRecApps._redArg def (TObject, TObject, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_GuessLex_withRecApps___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withRecApps._redArg (boxed)
         l_Lean_Elab_WF_GuessLex_withUserNames(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withUserNames def (Erased, @& Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_WF_GuessLex_withUserNames___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withUserNames (boxed)
         l_Lean_Elab_WF_GuessLex_withUserNames___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withUserNames._redArg def (@& Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_WF_GuessLex_withUserNames___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.GuessLex.withUserNames._redArg (boxed)
-        l_Lean_Elab_WF_guessLex(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.guessLex def (Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_guessLex___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.guessLex (boxed)
     ];
     aliases [l_Lean_Elab_WF_GuessLex_instReprGuessLexRel];
     globals [l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure, l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default, l_Lean_Elab_WF_GuessLex_showInferredTerminationBy];
@@ -896,6 +908,19 @@ lean_obj::export! {
     port "Lean.Elab.WF.GuessLex.complexMeasures" = crate::elab::pre_definition::wf::guess_lex::complex_measures {
         fn l_Lean_Elab_WF_GuessLex_complexMeasures(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: &lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: &lean_obj::LArray<lean_obj::LArray<lean_types::init::prelude::Name>>, x3: &lean_obj::LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_obj::LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_GuessLex_complexMeasures___boxed;
+    }
+    port "Lean.Elab.WF.GuessLex.withRecApps" = crate::elab::pre_definition::wf::guess_lex::with_rec_apps {
+        fn l_Lean_Elab_WF_GuessLex_withRecApps(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_GuessLex_withRecApps___boxed;
+        red_arg l_Lean_Elab_WF_GuessLex_withRecApps___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_WF_GuessLex_withRecApps___redArg___boxed;
+    }
+    port "Lean.Elab.WF.GuessLex.collectRecCalls" = crate::elab::pre_definition::wf::guess_lex::collect_rec_calls {
+        fn l_Lean_Elab_WF_GuessLex_collectRecCalls(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_types::lean::meta::args_packer::basic::ArgsPacker, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_GuessLex_collectRecCalls___boxed;
+    }
+    port "Lean.Elab.WF.guessLex" = crate::elab::pre_definition::wf::guess_lex::guess_lex {
+        fn l_Lean_Elab_WF_guessLex(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_types::lean::meta::args_packer::basic::ArgsPacker, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_WF_guessLex___boxed;
     }
 }
 
@@ -1041,6 +1066,10 @@ lean_obj::export! {
     port "Lean.Elab.WF.mkUnfoldEq" = crate::elab::pre_definition::wf::unfold::mk_unfold_eq {
         fn l_Lean_Elab_WF_mkUnfoldEq(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::init::prelude::Name, x2: lean_types::lean::meta::tactic::simp::types::Result, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_mkUnfoldEq___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher" = crate::elab::pre_definition::wf::unfold::mk_match_arg_pusher {
+        fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher(x0: lean_types::init::prelude::Name, x1: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher___boxed;
     }
 }
 
@@ -5954,59 +5983,6 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.SatAtBVLogical.proveFalse" = crate::bv_decide::reflect::reify::entry_prove_false {
         fn l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse(x0: lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::ReifyM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_proveFalse___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_eqns_pending;
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqnTypes" = crate::elab::pre_definition::eqns::realize_eqn_types {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes(x0: lean_types::lean::elab::pre_definition::eqns::EqnTypesKey, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::elab::pre_definition::eqns::EqnTypes via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqnTypes___boxed;
-    }
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.realizeEqn" = crate::elab::pre_definition::eqns::realize_eqn {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_realizeEqn___boxed;
-    }
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqns" = crate::elab::pre_definition::eqns::mk_eqns {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqns(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::init::prelude::Name>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqns___boxed;
-    }
-    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.getEqnsFor?" = crate::elab::pre_definition::eqns::get_eqns_for_q {
-        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_wf_fix_pending;
-    port "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.applyDefaultDecrTactic" = crate::elab::pre_definition::wf::fix::apply_default_decr_tactic {
-        fn l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_applyDefaultDecrTactic(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_WF_Fix_0__Lean_Elab_WF_applyDefaultDecrTactic___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_wf_guesslex_pending;
-    port "Lean.Elab.WF.GuessLex.withRecApps" = crate::elab::pre_definition::wf::guess_lex::with_rec_apps {
-        fn l_Lean_Elab_WF_GuessLex_withRecApps(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_obj::Obj, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_GuessLex_withRecApps___boxed;
-        red_arg l_Lean_Elab_WF_GuessLex_withRecApps___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_WF_GuessLex_withRecApps___redArg___boxed;
-    }
-    port "Lean.Elab.WF.GuessLex.collectRecCalls" = crate::elab::pre_definition::wf::guess_lex::collect_rec_calls {
-        fn l_Lean_Elab_WF_GuessLex_collectRecCalls(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x2: lean_types::lean::meta::args_packer::basic::ArgsPacker, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_GuessLex_collectRecCalls___boxed;
-    }
-    port "Lean.Elab.WF.guessLex" = crate::elab::pre_definition::wf::guess_lex::guess_lex {
-        fn l_Lean_Elab_WF_guessLex(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::lean::elab::pre_definition::basic::PreDefinition, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_types::lean::meta::args_packer::basic::ArgsPacker, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_WF_guessLex___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_wf_unfold_pending;
-    port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkMatchArgPusher" = crate::elab::pre_definition::wf::unfold::mk_match_arg_pusher {
-        fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher(x0: lean_types::init::prelude::Name, x1: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_mkMatchArgPusher___boxed;
     }
 }
 
