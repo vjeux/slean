@@ -1,7 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/MethodSpecs.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: the names of the `@[method_specs]` theorems (`mkSpecTheoremName`,
-//! `isSpecThmLikeSuffix`, `startsWithFollowedByNumber`). Building the theorems
-//! (`getMethodSpecsInfo`, `genSpecs`, `rewriteThm`) and looking them up stay compiled.
+//! `isSpecThmLikeSuffix`, `startsWithFollowedByNumber`, `isSpecThmNameFor`), building them
+//! (`getMethodSpecsInfo`, `getParam`, `rewriteThm`, `genSpecs`) and looking them up
+//! (`getMethodSpecTheorem(s)`).
 
 #![forbid(unsafe_code)]
 
@@ -54,8 +55,625 @@ pub fn is_spec_thm_like_suffix(field_name: &Name, s: &str) -> bool {
     s == format!("{f}_spec") || starts_with_followed_by_number(s, &format!("{f}_spec_"))
 }
 
+// ---------------------------------------------------------------------------------------------
+// Building and finding the theorems
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::meta::method_specs::{
+    MethodSpecTheorem, MethodSpecsAttrData, MethodSpecsInfo,
+};
+use lean_types::monad::MetaFamily;
+use slean_core::m;
+use slean_core::rt::core_m::{CoreM, CoreResult};
+use slean_core::rt::message::{MessageData, of_level, of_list, of_name, of_text};
+use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
+
+type R<T> = MetaResult<T>;
+
+slean_core::static_name! {
+    C_METHOD_SPECS = "Meta.MethodSpecs";
+}
+
+fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
+    crate::imports::throw_error_meta(m, msg)
+}
+
+fn of_const_name(n: &Name) -> MessageData {
+    lc::message::of_const_name(n.clone(), false)
+}
+
+fn msg_levels(us: &List<Level>) -> MessageData {
+    let v: Vec<Level> = us.iter().cloned().collect();
+    let mut l = List::nil();
+    for u in v.iter().rev() {
+        l = List::cons(of_level(u), l);
+    }
+    of_list(l)
+}
+
+/// `getConstInfoDefn constName`.
+fn get_const_info_defn(
+    m: &mut MetaM<'_>,
+    n: &Name,
+) -> R<lean_types::lean::declaration::DefinitionVal> {
+    match crate::imports::environment_find_q(&m.env(), n)
+        .as_ref()
+        .map(|c| c.view())
+    {
+        Some(ConstantInfoView::DefnInfo { val }) => Ok(val.clone()),
+        _ => throw(m, m!("`", of_const_name(n), "` is not a definition")),
+    }
+}
+
+/// `getMethodSpecsInfo instName`.
+pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpecsInfo> {
+    let inst_info = get_const_info_defn(m, inst_name)?;
+    let cval = inst_info.to_constant_val().clone();
+    let inst_ty = cval.r#type().clone();
+    let Some(cls_name) = m.is_class(inst_ty.clone())? else {
+        let msg = m!(
+            "expected `",
+            of_const_name(inst_name),
+            "` to be a type class instance, but its type",
+            lc::message::inline_expr(inst_ty.clone(), Nat::small(30)),
+            "does not look like a class."
+        );
+        return throw(m, msg);
+    };
+    let inst_arity =
+        m.forall_telescope_reducing(inst_ty.clone(), false, true, |_, xs, _| Ok(xs.len()))?;
+    let Some(struct_info) = lc::structure::get_structure_info_q(m.env().clone(), cls_name.clone())
+        .get()
+        .cloned()
+    else {
+        return throw(m, m!("`", of_const_name(&cls_name), "` is not a structure"));
+    };
+    let level_params: List<Level> = List::from_vec(
+        cval.level_params()
+            .iter()
+            .map(|n| Level::param(n.clone()))
+            .collect(),
+    );
+    let value = inst_info.value().clone();
+    crate::imports::lambda_telescope_imp(
+        m,
+        value,
+        true,
+        false,
+        true,
+        false,
+        None,
+        false,
+        |m, xs, body| {
+            let xs_arr = LArray::from_vec(xs.to_vec());
+            let inst = xs.iter().fold(
+                Expr::r#const(cval.name().clone(), level_params.clone()),
+                |f, x| Expr::app(f, x.clone()),
+            );
+            let cls_app = lc::meta::basic::instantiate_forall(m, inst_ty.clone(), &xs_arr)?;
+            let is_ctor_app = crate::dec_level::is_constructor_app(m, &body)?;
+            if !(xs.len() == inst_arity && is_ctor_app) {
+                return throw(
+                    m,
+                    m!(
+                        "the definition of `",
+                        of_const_name(inst_name),
+                        "` does not have the expected shape"
+                    ),
+                );
+            }
+            let field_names: Vec<Name> = struct_info.field_names().iter().cloned().collect();
+            let args = body.get_app_args();
+            let args = &args[args.len().saturating_sub(field_names.len())..];
+            let mut field_impls = Vec::new();
+            let mut thms = Vec::new();
+            let mut private_specs = false;
+            for (field, arg) in field_names.iter().zip(args.iter()) {
+                if crate::infer_type::is_proof(m, arg)? {
+                    continue;
+                }
+                let arg = lc::expr::eta(arg.clone());
+                let f = arg.get_app_fn();
+                let ys = arg.get_app_args();
+                let ExprView::Const {
+                    decl_name: impl_name,
+                    us,
+                } = f.view()
+                else {
+                    return throw(
+                        m,
+                        m!(
+                            "field `",
+                            of_name(field),
+                            "` of the instance is not an application of a constant"
+                        ),
+                    );
+                };
+                let (impl_name, us) = (impl_name.clone(), us.clone());
+                if !us.iter().eq(level_params.iter()) {
+                    let msg = m!(
+                        "function `",
+                        f.clone(),
+                        "` is called with universe parameters\n  ",
+                        msg_levels(&us),
+                        "\nwhich differs from the instances' universe parameters\n  ",
+                        msg_levels(&level_params)
+                    );
+                    return throw(m, msg);
+                }
+                if xs != &ys[..] {
+                    return throw(
+                        m,
+                        m!(
+                            "function `",
+                            f.clone(),
+                            "` does not take its arguments in the same order as the instance"
+                        ),
+                    );
+                }
+                if !lc::environment::has_exposed_body(m.env().clone(), impl_name.clone()) {
+                    private_specs = true;
+                }
+                let Some(field_info) = lc::structure::get_field_info_q(
+                    m.env().clone(),
+                    cls_name.clone(),
+                    field.clone(),
+                )
+                .get()
+                .cloned() else {
+                    let msg = m!(
+                        "internal error: could not find field ",
+                        of_name(field),
+                        " in structure ",
+                        of_name(&cls_name)
+                    );
+                    return throw(m, msg);
+                };
+                let lhs = arg.clone();
+                let cls_us = match cls_app.get_app_fn().view() {
+                    ExprView::Const { us, .. } => us.clone(),
+                    _ => lc::expr::const_levels_bang(&cls_app.get_app_fn()),
+                };
+                let proj_fn = Expr::r#const(field_info.proj_fn().clone(), cls_us);
+                let rhs = cls_app
+                    .get_app_args()
+                    .iter()
+                    .chain(std::iter::once(&inst))
+                    .fold(proj_fn, |f, a| Expr::app(f, a.clone()));
+                let eq = crate::app_builder::mk_eq(m, lhs.clone(), rhs.clone())?;
+                let thm = crate::imports::mk_forall_fvars(
+                    m,
+                    &xs_arr,
+                    eq.clone(),
+                    false,
+                    true,
+                    true,
+                    BinderInfo::Implicit,
+                )?;
+                if !m.is_def_eq(lhs, rhs)? {
+                    return throw(
+                        m,
+                        m!(
+                            "internal error: equation `",
+                            eq,
+                            "` does not hold definitionally"
+                        ),
+                    );
+                }
+                field_impls.push((field.clone(), impl_name.clone()));
+                thms.push(MethodSpecTheorem::mk(
+                    impl_name,
+                    cval.level_params().clone(),
+                    thm,
+                ));
+            }
+            if is_tracing_enabled_for(m.inner(), C_METHOD_SPECS.get()) {
+                let mut impls = List::nil();
+                for (a, b) in field_impls.iter().rev() {
+                    let pair =
+                        lc::message::paren(m!(of_name(a), ",", of_format_line(), of_name(b)));
+                    impls = List::cons(pair, impls);
+                }
+                let mut tys = List::nil();
+                for t in thms.iter().rev() {
+                    tys = List::cons(slean_core::rt::message::of_expr(t.r#type()), tys);
+                }
+                let msg = m!(
+                    "MethodSpecs for ",
+                    of_name(inst_name),
+                    ":\n",
+                    of_list(impls),
+                    "\nthms: ",
+                    of_list(tys),
+                    "\nprivateSpecs: ",
+                    of_text(if private_specs { "true" } else { "false" })
+                );
+                add_trace(m, C_METHOD_SPECS.get(), msg)?;
+            }
+            Ok(MethodSpecsInfo::mk(
+                cls_name.clone(),
+                private_specs,
+                LArray::from_vec(
+                    field_impls
+                        .into_iter()
+                        .map(|(a, b)| lean_types::Prod::new(a, b))
+                        .collect(),
+                ),
+                LArray::from_vec(thms),
+            ))
+        },
+    )
+}
+
+fn of_format_line() -> MessageData {
+    slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::line())
+}
+
+/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> CoreResult<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lc::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lc::meta::basic::INST_INHABITED_STATE_DEFAULT.get().clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `getParam instName _stx` (the attribute's preflight check).
+pub fn get_param(core: &mut CoreM<'_>, inst_name: &Name) -> CoreResult<MethodSpecsAttrData> {
+    let info = run_meta(core, |m| get_method_specs_info(m, inst_name))?;
+    Ok(MethodSpecsAttrData::mk(
+        info.cls_name().clone(),
+        info.private_specs(),
+    ))
+}
+
+fn get_attr_param(env: &Environment, n: &Name) -> Option<MethodSpecsAttrData> {
+    lc::attributes::get_param_q(
+        lc::meta::method_specs::INST_INHABITED_METHOD_SPECS_ATTR_DATA
+            .get()
+            .clone(),
+        lc::meta::method_specs::METHOD_SPECS_ATTR.get(),
+        env.clone(),
+        n.clone(),
+    )
+    .get()
+    .cloned()
+}
+
+/// `isSpecThmNameFor env name`.
+pub fn is_spec_thm_name_for(env: &Environment, name: &Name) -> Option<Name> {
+    let NameView::Str { pre: p, str: s } = name.view() else {
+        return None;
+    };
+    let s = s.as_str().to_string();
+    for p in [p.clone(), lc::private_name::private_to_user_name(p.clone())] {
+        let Some(attr_data) = get_attr_param(env, &p) else {
+            continue;
+        };
+        let fields = lc::structure::get_structure_fields(env.clone(), attr_data.cls_name().clone());
+        let mut found = false;
+        for field_name in fields.iter() {
+            if is_spec_thm_like_suffix(field_name, &s)
+                && *name
+                    == mk_spec_theorem_name(env, &p, attr_data.private_specs(), &LString::new(&s))
+            {
+                found = true;
+                break;
+            }
+        }
+        if found {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// `rewriteThm ctx simprocs eqThmName destThmName`.
+pub fn rewrite_thm(
+    m: &mut MetaM<'_>,
+    ctx: lean_types::lean::meta::tactic::simp::types::Context,
+    simprocs: lean_types::lean::meta::tactic::simp::types::Simprocs,
+    eq_thm_name: &Name,
+    dest_thm_name: &Name,
+) -> R<()> {
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
+    let thm_info = crate::imports::get_const_val(m, eq_thm_name.clone())?;
+    let stats = lc::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+        .get()
+        .clone();
+    let r = lc::meta::tactic::simp::main::simp(
+        m,
+        thm_info.r#type().clone(),
+        ctx,
+        LArray::from_vec(vec![simprocs]),
+        lean_types::Option::none(),
+        &stats,
+    )?;
+    let result = r.fst().clone();
+    if is_tracing_enabled_for(m.inner(), C_METHOD_SPECS.get()) {
+        let msg = m!(
+            "type for ",
+            of_name(dest_thm_name),
+            ":",
+            slean_core::rt::message::indent_expr(result.expr())
+        );
+        add_trace(m, C_METHOD_SPECS.get(), msg)?;
+    }
+    let lps: List<Level> = List::from_vec(
+        thm_info
+            .level_params()
+            .iter()
+            .map(|n| Level::param(n.clone()))
+            .collect(),
+    );
+    let eq_thm_app = Expr::r#const(eq_thm_name.clone(), lps);
+    let proof = lc::meta::tactic::simp::types::get_proof(m, result.clone())?;
+    let eq_mp = Expr::r#const(
+        Name::str(
+            Name::str(Name::anonymous(), LString::new("Eq")),
+            LString::new("mp"),
+        ),
+        List::cons(Level::zero(), List::nil()),
+    );
+    let value = [
+        thm_info.r#type().clone(),
+        result.expr().clone(),
+        proof,
+        eq_thm_app,
+    ]
+    .into_iter()
+    .fold(eq_mp, Expr::app);
+    let decl = lean_types::lean::declaration::Declaration::thm_decl(
+        lean_types::lean::declaration::TheoremVal::mk(
+            lean_types::lean::declaration::ConstantVal::mk(
+                dest_thm_name.clone(),
+                thm_info.level_params().clone(),
+                result.expr().clone(),
+            ),
+            value,
+            List::nil(),
+        ),
+    );
+    lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
+    Ok(())
+}
+
+/// `genSpecs.doRealize instName`.
+fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
+    let info = get_method_specs_info(m, inst_name)?;
+    let private_specs = info.private_specs();
+    let body = |m: &mut MetaM<'_>| -> R<()> {
+        let ext = lc::meta::method_specs::METHOD_SPECS_SIMP_EXTENSION
+            .get()
+            .clone();
+        let mut s = lc::meta::tactic::simp::simp_theorems::get_theorems(m.core_mut(), &ext)?;
+        for thm in info.thms().iter() {
+            if is_tracing_enabled_for(m.inner(), C_METHOD_SPECS.get()) {
+                let msg = m!(
+                    "adding simp theorem for ",
+                    of_name(thm.name()),
+                    " : ",
+                    thm.r#type().clone()
+                );
+                add_trace(m, C_METHOD_SPECS.get(), msg)?;
+            }
+            let lps = LArray::from_vec(thm.level_params().iter().cloned().collect());
+            let st = lc::meta::tactic::simp::simp_theorems::mk_d_simp_theorem(
+                m,
+                lean_types::lean::meta::tactic::simp::simp_theorems::Origin::other(
+                    thm.name().clone(),
+                ),
+                lps,
+                thm.r#type().clone(),
+                true,
+                Nat::small(1000),
+                lc::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+                    .get()
+                    .clone(),
+            )?;
+            s = lc::meta::tactic::simp::simp_theorems::simp_theorems_add_simp_theorem(s, st);
+        }
+        let congr =
+            lc::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.core_mut())?;
+        let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+            .get()
+            .clone();
+        let ctx = lc::meta::tactic::simp::types::mk_context(
+            m,
+            config,
+            LArray::from_vec(vec![s]),
+            congr,
+            lc::data::options::EMPTY.get().clone(),
+        )?;
+        let simprocs = lc::meta::tactic::simp::simproc::simp_get_simprocs(m.core_mut())?;
+        let env = m.env().clone();
+        for p in info.field_impls().iter() {
+            let (field_name, impl_name) = (p.fst().clone(), p.snd().clone());
+            let field =
+                lean_calls::init::data::to_string::name::to_string(field_name.clone(), true);
+            let Some(unfold_thm) = crate::eqns::get_unfold_eqn_for_q(m, &impl_name, true)? else {
+                return throw(
+                    m,
+                    m!(
+                        "failed to generate unfolding theorem for ",
+                        of_const_name(&impl_name)
+                    ),
+                );
+            };
+            let thm_name = mk_spec_theorem_name(
+                &env,
+                inst_name,
+                private_specs,
+                &LString::new(&format!("{}_spec", field.as_str())),
+            );
+            rewrite_thm(m, ctx.clone(), simprocs.clone(), &unfold_thm, &thm_name)?;
+            if let Some(eqn_thms) = crate::eqns::get_eqns_for_q(m, &impl_name)? {
+                for (i, eqn_thm) in eqn_thms.iter().enumerate() {
+                    let suffix = format!("{}_spec_{}", field.as_str(), i + 1);
+                    let thm_name = mk_spec_theorem_name(
+                        &env,
+                        inst_name,
+                        private_specs,
+                        &LString::new(&suffix),
+                    );
+                    rewrite_thm(m, ctx.clone(), simprocs.clone(), eqn_thm, &thm_name)?;
+                }
+            }
+        }
+        Ok(())
+    };
+    if private_specs {
+        crate::abstract_nested_proofs::without_exporting(m, body)
+    } else {
+        body(m)
+    }
+}
+
+/// `genSpecs instName`.
+pub fn gen_specs(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
+    let info = get_method_specs_info(m, inst_name)?;
+    let first = match info.field_impls().get(0) {
+        Some(p) => p.fst().clone(),
+        None => {
+            let d: lean_types::Prod<Name, Name> = lean_calls::init::prelude::panic_core(
+                &lean_types::init::prelude::Inhabited::mk(lean_types::Prod::new(
+                    Name::anonymous(),
+                    Name::anonymous(),
+                )),
+                LString::new("Error: index out of bounds"),
+            );
+            d.fst().clone()
+        }
+    };
+    let field = lean_calls::init::data::to_string::name::to_string(first, true);
+    let key = mk_spec_theorem_name(
+        &m.env(),
+        inst_name,
+        info.private_specs(),
+        &LString::new(&format!("{}_spec", field.as_str())),
+    );
+    let n = inst_name.clone();
+    let realize =
+        Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| match gen_specs_do_realize(m, &n) {
+            Ok(()) => Ok(lean_obj::Obj::boxed(0)),
+            Err(e) => Err(e.into_obj()),
+        });
+    lc::meta::basic::realize_const(m, inst_name.clone(), key, realize.into_obj())?;
+    Ok(())
+}
+
+/// `getMethodSpecTheorem instName op`.
+pub fn get_method_spec_theorem(m: &mut MetaM<'_>, inst_name: &Name, op: &str) -> R<Option<Name>> {
+    let env = m.env().clone();
+    let Some(info) = get_attr_param(&env, inst_name) else {
+        return Ok(None);
+    };
+    let thm_name = mk_spec_theorem_name(
+        &env,
+        inst_name,
+        info.private_specs(),
+        &LString::new(&format!("{op}_spec")),
+    );
+    Ok(Some(
+        lc::reserved_name_action::realize_global_const_no_overload_core(m.core_mut(), thm_name)?,
+    ))
+}
+
+/// `getMethodSpecTheorems instName op`.
+pub fn get_method_spec_theorems(
+    m: &mut MetaM<'_>,
+    inst_name: &Name,
+    op: &str,
+) -> R<Option<Vec<Name>>> {
+    let Some(info) = get_attr_param(&m.env(), inst_name) else {
+        return Ok(None);
+    };
+    let thm_name = mk_spec_theorem_name(
+        &m.env(),
+        inst_name,
+        info.private_specs(),
+        &LString::new(&format!("{op}_spec")),
+    );
+    lc::reserved_name_action::realize_global_const_no_overload_core(m.core_mut(), thm_name)?;
+    let mut i = 0usize;
+    let mut thms = Vec::new();
+    let env = m.env().clone();
+    loop {
+        let suffix = format!("{op}_spec_{}", i + 1);
+        let thm_name = mk_spec_theorem_name(
+            &m.env(),
+            inst_name,
+            info.private_specs(),
+            &LString::new(&suffix),
+        );
+        if lc::environment::contains_on_branch(&env, &thm_name) {
+            thms.push(thm_name);
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    Ok(Some(thms))
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: Name) -> R<MethodSpecsInfo> {
+        super::get_method_specs_info(m, &inst_name)
+    }
+    pub fn get_param(
+        m: &mut CoreM<'_>,
+        inst_name: Name,
+        _stx: &lean_types::init::prelude::Syntax,
+    ) -> CoreResult<MethodSpecsAttrData> {
+        super::get_param(m, &inst_name)
+    }
+    pub fn is_spec_thm_name_for(env: Environment, name: Name) -> lean_types::Option<Name> {
+        lean_types::Option::from_option(super::is_spec_thm_name_for(&env, &name))
+    }
+    pub fn rewrite_thm(
+        m: &mut MetaM<'_>,
+        ctx: lean_types::lean::meta::tactic::simp::types::Context,
+        simprocs: lean_types::lean::meta::tactic::simp::types::Simprocs,
+        eq_thm_name: Name,
+        dest_thm_name: Name,
+    ) -> R<()> {
+        super::rewrite_thm(m, ctx, simprocs, &eq_thm_name, &dest_thm_name)
+    }
+    pub fn gen_specs(m: &mut MetaM<'_>, inst_name: Name) -> R<()> {
+        super::gen_specs(m, &inst_name)
+    }
+    pub fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: Name) -> R<()> {
+        super::gen_specs_do_realize(m, &inst_name)
+    }
+    pub fn get_method_spec_theorem(
+        m: &mut MetaM<'_>,
+        inst_name: Name,
+        op: LString,
+    ) -> R<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(
+            super::get_method_spec_theorem(m, &inst_name, op.as_str())?,
+        ))
+    }
+    pub fn get_method_spec_theorems(
+        m: &mut MetaM<'_>,
+        inst_name: Name,
+        op: LString,
+    ) -> R<lean_types::Option<LArray<Name>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_method_spec_theorems(m, &inst_name, op.as_str())?.map(LArray::from_vec),
+        ))
+    }
     use super::*;
 
     pub fn mk_spec_theorem_name(
