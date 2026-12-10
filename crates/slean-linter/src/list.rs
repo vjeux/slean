@@ -1,0 +1,254 @@
+//! Port of Lean v4.36.0's `src/Lean/Linter/List.lean` (Copyright Lean FRO, Apache 2.0) on
+//! lean-obj's safe API: the off-by-default `linter.indexVariables` (index, width and `BitVec`
+//! width variables named `i`/`j`/`k`, `n`/`m`, `w`).
+
+#![forbid(unsafe_code)]
+
+use lean_containers::persistent_array::PersistentArrayExt;
+use lean_obj::{LString, Obj};
+use lean_types::init::prelude::{Name, NameView, Syntax};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::elab::info_tree::types::{ContextInfo, Info, InfoTree, InfoView};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::monad::CommandM;
+use lean_types::prelude::*;
+
+type R<T> = Result<T, Exception>;
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+lean_obj::import! {
+    /// `getInfoTrees` at `CommandElabM`, as compiled `indexLinter` specializes it.
+    fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> =
+        "l_Lean_Elab_getInfoTrees___at___00Lean_Linter_List_indexLinter_spec__0"(m..2);
+    /// `logLint` at `CommandElabM`, as compiled `indexLinter` specializes it.
+    fn log_lint(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> Result<Obj, Exception> =
+        "l_Lean_Linter_logLint___at___00Lean_Linter_List_indexLinter_spec__2"(opt, stx, msg, m..2);
+}
+
+lean_obj::global! {
+    /// `linter.indexVariables : Lean.Option Bool`.
+    pub static LINTER_INDEX_VARIABLES: Obj = "l_Lean_Linter_List_linter_indexVariables";
+}
+
+/// `match_expr e with | f a₁ … aₙ => …`: `e`'s arguments when it is (after cleaning up
+/// annotations at each application) `f` applied to exactly `n` arguments.
+fn match_app(e: &Expr, f: &[&str], n: usize) -> Option<Vec<Expr>> {
+    let mut e = lean_calls::lean::expr::cleanup_annotations(e.clone());
+    let mut args = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (fun, arg) = match e.view() {
+            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            _ => return None,
+        };
+        args.push(arg);
+        e = lean_calls::lean::expr::cleanup_annotations(fun);
+    }
+    match e.view() {
+        ExprView::Const { decl_name, .. } if *decl_name == name(f) => {
+            args.reverse();
+            Some(args)
+        }
+        _ => None,
+    }
+}
+
+/// The `(head, arity, index positions)` table of `numericalIndices`.
+const INDEX_FNS: &[(&[&str], usize, &[usize])] = &[
+    (&["GetElem", "getElem"], 8, &[6]),
+    (&["GetElem?", "getElem?"], 7, &[6]),
+    (&["List", "take"], 3, &[1]),
+    (&["List", "drop"], 3, &[1]),
+    (&["List", "set"], 4, &[2]),
+    (&["List", "insertIdx"], 4, &[2]),
+    (&["List", "eraseIdx"], 3, &[2]),
+    (&["List", "modify"], 4, &[2]),
+    (&["List", "zipIdx"], 3, &[2]),
+    (&["Array", "extract"], 4, &[2, 3]),
+    (&["Array", "take"], 3, &[2]),
+    (&["Array", "drop"], 3, &[2]),
+    (&["Array", "shrink"], 3, &[2]),
+    (&["Array", "set"], 5, &[2]),
+    (&["Array", "uset"], 5, &[2]),
+    (&["Array", "setIfInBounds"], 4, &[2]),
+    (&["Array", "insertIdx"], 5, &[2]),
+    (&["Array", "insertIdxIfInBounds"], 4, &[2]),
+    (&["Array", "insertIdx!"], 4, &[2]),
+    (&["Array", "eraseIdx"], 4, &[2]),
+    (&["Array", "eraseIdxIfInBounds"], 3, &[2]),
+    (&["Array", "eraseIdx!"], 3, &[2]),
+    (&["Array", "modify"], 4, &[2]),
+    (&["Array", "zipIdx"], 3, &[2]),
+    (&["Array", "swap"], 5, &[2, 3]),
+    (&["Vector", "extract"], 5, &[3, 4]),
+    (&["Vector", "take"], 4, &[3]),
+    (&["Vector", "drop"], 4, &[3]),
+    (&["Vector", "shrink"], 4, &[3]),
+    (&["Vector", "set"], 6, &[3]),
+    (&["Vector", "setIfInBounds"], 5, &[3]),
+    (&["Vector", "insertIdx"], 6, &[3]),
+    (&["Vector", "eraseIdx"], 5, &[3]),
+    (&["Vector", "insertIdx!"], 5, &[3]),
+    (&["Vector", "eraseIdx!"], 4, &[3]),
+    (&["Vector", "zipIdx"], 4, &[3]),
+    (&["Vector", "swap"], 6, &[3, 4]),
+];
+
+/// The table of `numericalWidths`.
+const WIDTH_FNS: &[(&[&str], usize, &[usize])] = &[
+    (&["List", "replicate"], 3, &[1]),
+    (&["Array", "replicate"], 3, &[1]),
+    (&["Vector", "replicate"], 3, &[1]),
+    (&["List", "range"], 1, &[0]),
+    (&["List", "range'"], 3, &[1]),
+    (&["Array", "range"], 1, &[0]),
+    (&["Array", "range'"], 3, &[1]),
+    (&["Vector", "range"], 1, &[0]),
+    (&["Vector", "range'"], 3, &[1]),
+    (&["Vector"], 2, &[1]),
+];
+
+/// The table of `bitVecWidths`.
+const BITVEC_FNS: &[(&[&str], usize, &[usize])] = &[(&["BitVec"], 1, &[0])];
+
+/// The first table row matching `e` (`match_expr` tries its cases in order).
+fn indices_of(e: &Expr, table: &[(&[&str], usize, &[usize])]) -> Vec<Expr> {
+    for (f, n, pos) in table {
+        if let Some(args) = match_app(e, f, *n) {
+            return pos.iter().map(|i| args[*i].clone()).collect();
+        }
+    }
+    Vec::new()
+}
+
+/// `numericalIndices`/`numericalWidths`/`bitVecWidths`: at the deepest term-info nodes whose
+/// expression matches the table, the syntax and user names of the free variables in those positions.
+fn collect(t: &InfoTree, table: &[(&[&str], usize, &[usize])]) -> Vec<(Syntax, Name)> {
+    use lean_types::lean::elab::info_tree::types::TermInfoApi as _;
+    let mut p = |_ctx: &ContextInfo,
+                 info: &Info,
+                 rs: Vec<Vec<(Syntax, Name)>>|
+     -> Vec<Vec<(Syntax, Name)>> {
+        if !rs.is_empty() {
+            return rs;
+        }
+        let InfoView::OfTermInfo { i: ti } = info.view() else {
+            return Vec::new();
+        };
+        let stx = lean_calls::lean::elab::info_tree::basic::info_stx(info);
+        let idxs = indices_of(ti.expr(), table);
+        if idxs.is_empty() {
+            return Vec::new();
+        }
+        let found: Vec<(Syntax, Name)> = idxs
+            .iter()
+            .filter_map(|i| match i.view() {
+                ExprView::Fvar { fvar_id } => {
+                    lean_calls::lean::local_context::find_q(ti.lctx().clone(), fvar_id.clone())
+                        .get()
+                        .map(|ld| (stx.clone(), lean_calls::lean::local_context::user_name(ld)))
+                }
+                _ => None,
+            })
+            .collect();
+        vec![found]
+    };
+    crate::info_util::collect_nodes_bottom_up(t, None, &mut p)
+        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// `stripBinderName s`: without a trailing `'`, then `₁`, `₂`, `₃` and `₄` (each at most once).
+pub fn strip_binder_name(s: &str) -> &str {
+    let mut s = s;
+    for suf in ["'", "₁", "₂", "₃", "₄"] {
+        s = s.strip_suffix(suf).unwrap_or(s);
+    }
+    s
+}
+
+const ALLOWED_INDICES: &[&str] = &["i", "j", "k", "start", "stop", "step"];
+const ALLOWED_WIDTHS: &[&str] = &["n", "m", "k", "l", "size"];
+const ALLOWED_BITVEC_WIDTHS: &[&str] = &["w"];
+
+/// `indexLinter.run`'s body (`indexLinter._lam_0`, under `withSetOptionIn`).
+pub fn index_linter(m: &mut CommandM<'_>) -> R<()> {
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    let opts = m
+        .with_state(|st| st.scopes().iter().next().cloned())
+        .expect("scopes")
+        .opts()
+        .clone();
+    if !crate::init::get_bool(&opts, &name(&["linter", "indexVariables"]), false) {
+        return Ok(());
+    }
+    if m.with_state(|st| lean_calls::lean::message::has_errors(st.messages())) {
+        return Ok(());
+    }
+    if !m.with_state(|st| st.info_state().enabled()) {
+        return Ok(());
+    }
+    let trees = get_info_trees(m)?;
+    let ts: Vec<InfoTree> = trees.foldl(Vec::new(), |mut v, t| {
+        v.push(t.clone());
+        v
+    });
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let checks: [(&[(&[&str], usize, &[usize])], &[&str], &str); 3] = [
+        (
+            INDEX_FNS,
+            ALLOWED_INDICES,
+            "Forbidden variable appearing as an index: use `i`, `j`, or `k`: ",
+        ),
+        (
+            WIDTH_FNS,
+            ALLOWED_WIDTHS,
+            "Forbidden variable appearing as a width: use `n` or `m`: ",
+        ),
+        (
+            BITVEC_FNS,
+            ALLOWED_BITVEC_WIDTHS,
+            "Forbidden variable appearing as a BitVec width: use `w`: ",
+        ),
+    ];
+    for t in &ts {
+        for (table, allowed, text) in checks.iter() {
+            for (idx_stx, n) in collect(t, table) {
+                if let NameView::Str { str: n, .. } = n.view() {
+                    if !allowed.contains(&strip_binder_name(n.as_str())) {
+                        let msg = MessageData::compose(
+                            s(text),
+                            lean_calls::lean::message::string_to_message_data(n.clone()),
+                        );
+                        log_lint(m, LINTER_INDEX_VARIABLES.get().clone(), idx_stx, msg)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Port entries of the index-variables linter.
+pub mod entries {
+    use super::*;
+
+    /// `indexLinter._lam_0` (the linter body under `withSetOptionIn`).
+    pub fn index_linter_lam_0(m: &mut CommandM<'_>, _stx: Obj) -> R<Obj> {
+        super::index_linter(m).map(|()| Obj::boxed(0))
+    }
+    /// `stripBinderName`.
+    pub fn strip_binder_name(s: LString) -> LString {
+        LString::new(super::strip_binder_name(s.as_str()))
+    }
+}
