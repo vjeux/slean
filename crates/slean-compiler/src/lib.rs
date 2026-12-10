@@ -31,6 +31,7 @@ pub mod lcnf {
     pub mod main_decls;
     pub mod mono_types;
     pub mod phase_ext;
+    pub mod pretty_printer;
     pub mod pull_fun_decls;
     pub mod pull_let_decls;
     pub mod push_proj;
