@@ -876,3 +876,4 @@ _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock = safe::doc_print
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock = safe::doc_printer::entries3::end_block
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString = safe::doc_printer::entries3::link_target_to_string
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString' = safe::doc_printer::entries3::verso_syntax_to_string_prime
+# pending (runtime, reached batch 6): Lean.Doc.Parser.locateError = safe::doc::locate_error

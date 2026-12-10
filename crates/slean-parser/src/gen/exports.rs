@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fadf26b9b9587a57
+//! ports.txt fingerprint: 6fb07126333fd220
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3281,6 +3281,14 @@ lean_obj::export! {
     port "Lean.Parser.instInhabitedParserFn._lam_0" = crate::safe::constants::lam_entries::inst_inhabited_parser_fn_lam_0 {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_docstring_parser_pending;
+    port "Lean.Doc.Parser.locateError" = crate::safe::doc::locate_error {
+        fn l_Lean_Doc_Parser_locateError(x0: &lean_types::lean::parser::types::InputContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::lean::parser::types::Error) -> lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::Prod<lean_types::Option<lean_types::init::prelude::PosRaw>, lean_types::lean::parser::types::Error>>;
+        boxed l_Lean_Doc_Parser_locateError___boxed;
     }
 }
 

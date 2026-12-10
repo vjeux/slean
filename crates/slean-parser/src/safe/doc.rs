@@ -4965,3 +4965,54 @@ pub fn without_verso_syntax(p: &Parser) -> Parser {
         super::imports::adapt_uncacheable_context_fn_pap(f.into_obj(), p.r#fn().clone()),
     )
 }
+
+/// `locateError ictx pos e` (src/Lean/DocString/Parser.lean): where a Verso parse error is
+/// reported. A token the error names gives the range (the parser's own `unexpected` text kept,
+/// else one describing the token); else at the end or at a newline there is no range; else the
+/// character at `pos`, or the whole run of a growable delimiter character.
+pub fn locate_error(
+    ictx: &lean_types::lean::parser::types::InputContext,
+    p: lean_types::init::prelude::PosRaw,
+    e: lean_types::lean::parser::types::Error,
+) -> lean_types::Prod<
+    lean_types::init::prelude::PosRaw,
+    lean_types::Prod<
+        lean_types::Option<lean_types::init::prelude::PosRaw>,
+        lean_types::lean::parser::types::Error,
+    >,
+> {
+    use lean_types::init::prelude::SyntaxView;
+    use lean_types::lean::parser::types::ErrorApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    use lean_types::{Option as LOption, Prod, ProdApi as _};
+    let tk = e.unexpected_tk().clone();
+    if let Some(r) = lean_calls::lean::syntax::syntax_get_range_q(&tk, false).get() {
+        let unexpected = if !e.unexpected().as_str().is_empty() {
+            e.unexpected().clone()
+        } else {
+            LString::new(&match tk.view() {
+                SyntaxView::Ident { .. } => "unexpected identifier".to_string(),
+                SyntaxView::Atom { val, .. } => format!("unexpected token '{}'", val.as_str()),
+                _ => "unexpected token".to_string(),
+            })
+        };
+        return Prod::new(
+            r.start().clone(),
+            Prod::new(
+                LOption::some(r.stop().clone()),
+                e.with_unexpected(unexpected),
+            ),
+        );
+    }
+    let i = pos_usize(&p);
+    if input_at_end(ictx, i) || input_get(ictx, i) == '\n' as u32 {
+        return Prod::new(p, Prod::new(LOption::none(), e));
+    }
+    let ch = input_get(ictx, i);
+    let stop = if is_growable_verso_delimiter(ch) {
+        find_char_seq_end(ictx, ch, i)
+    } else {
+        input_next(ictx, i)
+    };
+    Prod::new(p, Prod::new(LOption::some(pos(stop)), e))
+}
