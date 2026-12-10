@@ -913,3 +913,4 @@ Lean.Expr.replaceFVarsM = basic_misc::exports::replace_fvars_m
 # pending (batch off until the landing gate): Lean.Meta.ppExpr = basic_misc::exports::pp_expr
 # pending (batch off until the landing gate): Lean.Meta.setInlineAttribute = basic_misc::exports::set_inline_attribute
 # pending (batch off until the landing gate): Lean.Meta.etaExpand = basic_misc::exports::eta_expand
+# pending (batch off until the landing gate): Lean.FVarId.hasForwardDeps = basic_misc::exports::fvar_id_has_forward_deps

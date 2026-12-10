@@ -395,8 +395,38 @@ pub fn eta_expand(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     })
 }
 
+/// `FVarId.hasForwardDeps fvarId`: whether a later local declaration depends on `fvarId`
+/// (`localDeclDependsOn`, so a nondependent `let`'s value is not visited).
+pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResult<bool> {
+    let decl = crate::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+    let start = lean_calls::lean::local_context::index(&decl).add(&Nat::small(1));
+    let lctx = m.lctx().clone();
+    let n = lean_calls::lean::local_context::num_indices(lctx.clone());
+    let mut i = start;
+    while i < n {
+        if let Some(other) = lean_calls::lean::local_context::get_at_q(&lctx, &i)
+            .get()
+            .cloned()
+        {
+            if crate::expr_def_eq::find_local_decl_depends_on(
+                m,
+                &other,
+                std::slice::from_ref(fvar_id),
+            )? {
+                return Ok(true);
+            }
+        }
+        i = i.add(&Nat::small(1));
+    }
+    Ok(false)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<bool> {
+        super::fvar_id_has_forward_deps(m, &fvar_id)
+    }
 
     pub fn get_pp_context(
         m: &mut MetaM<'_>,
