@@ -1613,3 +1613,6 @@ Lean.Meta.Grind.mkOnlyParams = main_driver::exports::mk_only_params
 # pending: Lean.Meta.Grind.getHomoTheorems = homomorphism::get_homo_theorems
 # pending: Lean.Meta.Grind.getHomoSourceTypes = homomorphism::get_homo_source_types
 # pending: Lean.Meta.Grind.getHomoPredTheorems = homomorphism::get_homo_pred_theorems
+# pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addCasesAttr = attr::extension_add_cases_attr
+# pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addExtAttr = attr::extension_add_ext_attr
+# pending: _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addFunCCAttr = attr::extension_add_fun_cc_attr

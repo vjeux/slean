@@ -15,6 +15,7 @@ pub mod e_match;
 pub mod e_match_diagnostics;
 pub mod e_match_theorem;
 pub mod e_match_theorem_param;
+pub mod ext_attr;
 pub mod extension;
 pub mod filter;
 pub mod finish;

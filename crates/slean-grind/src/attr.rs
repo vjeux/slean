@@ -299,3 +299,55 @@ pub fn is_global_split(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
         decl_name,
     ))
 }
+
+/// `ext.add entry attrKind`.
+fn ext_add(
+    m: &mut CoreM<'_>,
+    ext: &lean_obj::Obj,
+    entry: lean_types::lean::meta::tactic::grind::extension::Entry,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    lean_calls::lean::meta::tactic::grind::attr::scoped_env_extension_add_at_add_cases_attr(
+        m,
+        ext.clone(),
+        entry,
+        attr_kind as u8,
+    )
+    .map(|_| ())
+}
+
+/// `ext.addCasesAttr declName eager attrKind` (tactic-meta track).
+pub fn extension_add_cases_attr(
+    m: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+    eager: bool,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
+    lean_calls::lean::meta::tactic::grind::cases::validate_cases_attr(m, decl_name.clone(), eager)?;
+    ext_add(m, &ext, Entry::cases(decl_name, eager), attr_kind)
+}
+
+/// `ext.addExtAttr declName attrKind` (tactic-meta track).
+pub fn extension_add_ext_attr(
+    m: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
+    lean_calls::lean::meta::tactic::grind::ext_attr::validate_ext_attr(m, decl_name.clone())?;
+    ext_add(m, &ext, Entry::ext(decl_name), attr_kind)
+}
+
+/// `ext.addFunCCAttr declName attrKind` (tactic-meta track).
+pub fn extension_add_fun_cc_attr(
+    m: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::extension::{Entry, EntryApi as _};
+    ext_add(m, &ext, Entry::fun_cc(decl_name), attr_kind)
+}
