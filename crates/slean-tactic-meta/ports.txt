@@ -259,3 +259,4 @@ _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkTryEvalSuggestStxUnsafe =
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAllArith = elab::tactic::simp_arith::exports::eval_simp_all_arith
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAllArithBang = elab::tactic::simp_arith::exports::eval_simp_all_arith_bang
 # pending (batch off until the landing gate): Lean.Elab.Tactic.mkConfigItemViews = elab::tactic::config::exports::mk_config_item_views
+# pending (batch off until the landing gate): Lean.Elab.Rewrites.evalExact = elab::tactic::rewrites::exports::eval_exact

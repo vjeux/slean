@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a9e6a0f4e12a62f4
+//! ports.txt fingerprint: 3119f2de141cae1a
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1486,6 +1486,14 @@ lean_obj::export! {
     port "Lean.Elab.runTactic" = crate::elab::tactic::meta::exports::run_tactic {
         fn l_Lean_Elab_runTactic(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::elab::term::term_elab_m::Context, x3: lean_types::lean::elab::term::term_elab_m::TermState, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::elab::term::term_elab_m::TermState> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_runTactic___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_rewrites_pending;
+    port "Lean.Elab.Rewrites.evalExact" = crate::elab::tactic::rewrites::exports::eval_exact {
+        fn l_Lean_Elab_Rewrites_evalExact(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Rewrites_evalExact___boxed;
     }
 }
 
