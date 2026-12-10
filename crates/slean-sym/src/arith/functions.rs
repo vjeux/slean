@@ -2,21 +2,17 @@
 //! Inc. or its affiliates, Apache 2.0): the canonical operator functions of a ring or
 //! semiring (`getAddFn`, `getMulFn`, …), cached in its record.
 //!
-//! Lean's functions are monad-generic and stay Lean's; these are their `NormM` instances
-//! (`Norm.lean`'s `MonadRing NormM`, `MonadSemiring NormM`, …), which the normalizer's port
-//! calls. Safe code over lean-types handles, calling compiled Lean through lean-calls.
+//! Generic, as Lean's are, over the monad's `MonadCanon`/`MonadRing`/`MonadSemiring` instances
+//! ([`crate::arith::monad::ArithM`]): the normalizer calls them at `NormM`, grind's ring solver at
+//! its own monads. Safe code over lean-types handles, calling compiled Lean through lean-calls.
 
-use crate::arith::norm::{
-    canon_expr, get_comm_ring, get_comm_semiring, get_ring, get_semiring, modify_comm_ring,
-    modify_comm_semiring, modify_ring, modify_semiring, nsym, synth_instance_q,
-};
+use crate::arith::monad::ArithM;
 use crate::name;
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::monad::NormM;
 use lean_types::prelude::*;
 use slean_meta::basic::MetaOps;
 
@@ -84,8 +80,13 @@ fn nat_ty() -> Expr {
 
 /// `checkInst declName inst inst'` (private): an error unless the instances agree at
 /// reducible-and-instances transparency.
-fn check_inst(d: &mut NormM<'_>, decl_name: &Name, inst: &Expr, inst2: &Expr) -> Res<()> {
-    let m = nsym(d).inner_mut();
+fn check_inst<'a, A: ArithM<'a>>(
+    d: &mut A,
+    decl_name: &Name,
+    inst: &Expr,
+    inst2: &Expr,
+) -> Res<()> {
+    let m = d.meta();
     let ok = m.with_transparency(
         lean_types::init::meta_types::TransparencyMode::Instances,
         |m| slean_meta::imports::is_expr_def_eq(m, inst.clone(), inst2.clone()),
@@ -101,27 +102,27 @@ fn check_inst(d: &mut NormM<'_>, decl_name: &Name, inst: &Expr, inst2: &Expr) ->
             indent_expr(inst2),
             "\nwhen only reducible definitions and instances are reduced"
         );
-        return slean_meta::imports::throw_error_meta(nsym(d).inner_mut(), msg);
+        return slean_meta::imports::throw_error_meta(d.meta(), msg);
     }
     Ok(())
 }
 
 /// `MonadCanon.synthInstance type`: the instance, or an error.
-fn synth_instance(d: &mut NormM<'_>, ty: Expr) -> Res<Expr> {
-    match synth_instance_q(d, ty.clone())? {
+fn synth_instance<'a, A: ArithM<'a>>(d: &mut A, ty: Expr) -> Res<Expr> {
+    match d.synth_instance_q(ty.clone())? {
         Some(i) => Ok(i),
         None => {
             let msg = slean_core::m!(
                 "failed to find instance",
                 slean_core::rt::message::indent_expr(&ty)
             );
-            crate::sym_m::throw_error(nsym(d), msg)
+            slean_meta::imports::throw_error_meta(d.meta(), msg)
         }
     }
 }
 
-fn mk_unary_fn(
-    d: &mut NormM<'_>,
+fn mk_unary_fn<'a, A: ArithM<'a>>(
+    d: &mut A,
     ty: &Expr,
     u: &Level,
     inst_decl: &Name,
@@ -130,11 +131,11 @@ fn mk_unary_fn(
 ) -> Res<Expr> {
     let inst = synth_instance(d, app(cl(inst_decl, &[u]), &[ty]))?;
     check_inst(d, decl, &inst, expected)?;
-    canon_expr(d, app(cl(decl, &[u]), &[ty, &inst]))
+    d.canon_expr(app(cl(decl, &[u]), &[ty, &inst]))
 }
 
-fn mk_bin_homo_fn(
-    d: &mut NormM<'_>,
+fn mk_bin_homo_fn<'a, A: ArithM<'a>>(
+    d: &mut A,
     ty: &Expr,
     u: &Level,
     inst_decl: &Name,
@@ -143,37 +144,44 @@ fn mk_bin_homo_fn(
 ) -> Res<Expr> {
     let inst = synth_instance(d, app(cl(inst_decl, &[u, u, u]), &[ty, ty, ty]))?;
     check_inst(d, decl, &inst, expected)?;
-    canon_expr(d, app(cl(decl, &[u, u, u]), &[ty, ty, ty, &inst]))
+    d.canon_expr(app(cl(decl, &[u, u, u]), &[ty, ty, ty, &inst]))
 }
 
-fn mk_pow_fn(d: &mut NormM<'_>, u: &Level, ty: &Expr, semiring_inst: &Expr) -> Res<Expr> {
+fn mk_pow_fn<'a, A: ArithM<'a>>(
+    d: &mut A,
+    u: &Level,
+    ty: &Expr,
+    semiring_inst: &Expr,
+) -> Res<Expr> {
     let z = Level::zero();
     let inst = synth_instance(d, app(cl(HPOW.get(), &[u, &z, u]), &[ty, &nat_ty(), ty]))?;
     let inst2 = app(cl(NPOW.get(), &[u]), &[ty, semiring_inst]);
     check_inst(d, HPOW_HPOW.get(), &inst, &inst2)?;
-    canon_expr(
-        d,
-        app(
-            cl(HPOW_HPOW.get(), &[u, &z, u]),
-            &[ty, &nat_ty(), ty, &inst],
-        ),
-    )
+    d.canon_expr(app(
+        cl(HPOW_HPOW.get(), &[u, &z, u]),
+        &[ty, &nat_ty(), ty, &inst],
+    ))
 }
 
-fn mk_nat_cast_fn(d: &mut NormM<'_>, u: &Level, ty: &Expr, semiring_inst: &Expr) -> Res<Expr> {
+fn mk_nat_cast_fn<'a, A: ArithM<'a>>(
+    d: &mut A,
+    u: &Level,
+    ty: &Expr,
+    semiring_inst: &Expr,
+) -> Res<Expr> {
     let inst2 = app(cl(SEMIRING_NAT_CAST.get(), &[u]), &[ty, semiring_inst]);
-    let inst = match synth_instance_q(d, app(cl(NAT_CAST.get(), &[u]), &[ty]))? {
+    let inst = match d.synth_instance_q(app(cl(NAT_CAST.get(), &[u]), &[ty]))? {
         None => inst2,
         Some(i) => {
             check_inst(d, NAT_CAST_NAT_CAST.get(), &i, &inst2)?;
             i
         }
     };
-    canon_expr(d, app(cl(NAT_CAST_NAT_CAST.get(), &[u]), &[ty, &inst]))
+    d.canon_expr(app(cl(NAT_CAST_NAT_CAST.get(), &[u]), &[ty, &inst]))
 }
 
-fn mk_smul_fn(
-    d: &mut NormM<'_>,
+fn mk_smul_fn<'a, A: ArithM<'a>>(
+    d: &mut A,
     u: &Level,
     ty: &Expr,
     scalar: &Expr,
@@ -181,31 +189,31 @@ fn mk_smul_fn(
 ) -> Res<Expr> {
     let z = Level::zero();
     let inst2 = app(cl(INST_HSMUL.get(), &[&z, u]), &[scalar, ty, expected_smul]);
-    let inst = match synth_instance_q(d, app(cl(HSMUL.get(), &[&z, u, u]), &[scalar, ty, ty]))? {
+    let inst = match d.synth_instance_q(app(cl(HSMUL.get(), &[&z, u, u]), &[scalar, ty, ty]))? {
         None => inst2,
         Some(i) => {
             check_inst(d, HSMUL_HSMUL.get(), &i, &inst2)?;
             i
         }
     };
-    canon_expr(
-        d,
-        app(cl(HSMUL_HSMUL.get(), &[&z, u, u]), &[scalar, ty, ty, &inst]),
-    )
+    d.canon_expr(app(
+        cl(HSMUL_HSMUL.get(), &[&z, u, u]),
+        &[scalar, ty, ty, &inst],
+    ))
 }
 
 /// A cached ring function: the cached value, or `mk`'s, stored with `set`.
 macro_rules! ring_fn {
     ($name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
-        #[doc = concat!("`", stringify!($name), "` in `NormM`.")]
-        pub fn $name($d: &mut NormM<'_>) -> Res<Expr> {
-            let $r = get_ring($d)?;
+        #[doc = concat!("`", stringify!($name), "` over the monad's `MonadRing`.")]
+        pub fn $name<'a, A: ArithM<'a>>($d: &mut A) -> Res<Expr> {
+            let $r = $d.get_ring()?;
             if let Some(f) = $r.$field().get() {
                 return Ok(f.clone());
             }
             let f: Expr = $mk;
             let f2 = f.clone();
-            modify_ring($d, move |s| s.$with(LOption::some(f2)))?;
+            $d.modify_ring(move |s| s.$with(LOption::some(f2)))?;
             Ok(f)
         }
     };
@@ -278,17 +286,17 @@ ring_fn!(
             cl(RING_INT_CAST.get(), &[r.u()]),
             &[r.r#type(), r.ring_inst()],
         );
-        let inst = match synth_instance_q(d, app(cl(INT_CAST.get(), &[r.u()]), &[r.r#type()]))? {
+        let inst = match d.synth_instance_q(app(cl(INT_CAST.get(), &[r.u()]), &[r.r#type()]))? {
             None => inst2,
             Some(i) => {
                 check_inst(d, INT_CAST_DECL.get(), &i, &inst2)?;
                 i
             }
         };
-        canon_expr(
-            d,
-            app(cl(INT_CAST_INT_CAST.get(), &[r.u()]), &[r.r#type(), &inst]),
-        )?
+        d.canon_expr(app(
+            cl(INT_CAST_INT_CAST.get(), &[r.u()]),
+            &[r.r#type(), &inst],
+        ))?
     }
 );
 ring_fn!(
@@ -299,8 +307,8 @@ ring_fn!(
 );
 
 /// The field instance of the commutative ring, or the "not a field" error.
-fn field_inst(
-    d: &mut NormM<'_>,
+fn field_inst<'a, A: ArithM<'a>>(
+    d: &mut A,
     ring: &lean_types::lean::meta::sym::arith::types::CommRing,
 ) -> Res<Expr> {
     match ring.field_inst_q().get() {
@@ -310,14 +318,14 @@ fn field_inst(
                 "internal error: type is not a field",
                 slean_core::rt::message::indent_expr(ring.to_ring().r#type())
             );
-            crate::sym_m::throw_error(nsym(d), msg)
+            slean_meta::imports::throw_error_meta(d.meta(), msg)
         }
     }
 }
 
-/// `getInvFn` in `NormM`.
-pub fn get_inv_fn(d: &mut NormM<'_>) -> Res<Expr> {
-    let ring = get_comm_ring(d)?;
+/// `getInvFn` over the monad's classes.
+pub fn get_inv_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let ring = d.get_comm_ring()?;
     let fi = field_inst(d, &ring)?;
     if let Some(f) = ring.inv_fn_q().get() {
         return Ok(f.clone());
@@ -326,13 +334,13 @@ pub fn get_inv_fn(d: &mut NormM<'_>) -> Res<Expr> {
     let ex = app(cl(TO_INV.get(), &[r.u()]), &[r.r#type(), &fi]);
     let f = mk_unary_fn(d, r.r#type(), r.u(), INV.get(), INV_INV.get(), &ex)?;
     let f2 = f.clone();
-    modify_comm_ring(d, move |s| s.with_inv_fn_q(LOption::some(f2)))?;
+    d.modify_comm_ring(move |s| s.with_inv_fn_q(LOption::some(f2)))?;
     Ok(f)
 }
 
-/// `getDivFn` in `NormM`.
-pub fn get_div_fn(d: &mut NormM<'_>) -> Res<Expr> {
-    let ring = get_comm_ring(d)?;
+/// `getDivFn` over the monad's classes.
+pub fn get_div_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let ring = d.get_comm_ring()?;
     let fi = field_inst(d, &ring)?;
     if let Some(f) = ring.div_fn_q().get() {
         return Ok(f.clone());
@@ -347,22 +355,22 @@ pub fn get_div_fn(d: &mut NormM<'_>) -> Res<Expr> {
     );
     let f = mk_bin_homo_fn(d, r.r#type(), r.u(), HDIV.get(), HDIV_HDIV.get(), &ex)?;
     let f2 = f.clone();
-    modify_comm_ring(d, move |s| s.with_div_fn_q(LOption::some(f2)))?;
+    d.modify_comm_ring(move |s| s.with_div_fn_q(LOption::some(f2)))?;
     Ok(f)
 }
 
 /// A cached semiring function (the primed getters).
 macro_rules! semiring_fn {
     ($name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
-        #[doc = concat!("`", stringify!($name), "` (primed) in `NormM`.")]
-        pub fn $name($d: &mut NormM<'_>) -> Res<Expr> {
-            let $r = get_semiring($d)?;
+        #[doc = concat!("`", stringify!($name), "` (primed) over the monad's `MonadSemiring`.")]
+        pub fn $name<'a, A: ArithM<'a>>($d: &mut A) -> Res<Expr> {
+            let $r = $d.get_semiring()?;
             if let Some(f) = $r.$field().get() {
                 return Ok(f.clone());
             }
             let f: Expr = $mk;
             let f2 = f.clone();
-            modify_semiring($d, move |s| s.$with(LOption::some(f2)))?;
+            $d.modify_semiring(move |s| s.$with(LOption::some(f2)))?;
             Ok(f)
         }
     };
@@ -410,43 +418,37 @@ semiring_fn!(
     |d, r| mk_nat_cast_fn(d, r.u(), r.r#type(), r.semiring_inst())?
 );
 
-/// `getToQFn` in `NormM`.
-pub fn get_to_q_fn(d: &mut NormM<'_>) -> Res<Expr> {
-    let s = get_comm_semiring(d)?;
+/// `getToQFn` over the monad's classes.
+pub fn get_to_q_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let s = d.get_comm_semiring()?;
     if let Some(f) = s.to_q_fn_q().get() {
         return Ok(f.clone());
     }
     let sr = s.to_semiring();
-    let f = canon_expr(
-        d,
-        app(
-            cl(TO_Q.get(), &[sr.u()]),
-            &[sr.r#type(), sr.semiring_inst()],
-        ),
-    )?;
+    let f = d.canon_expr(app(
+        cl(TO_Q.get(), &[sr.u()]),
+        &[sr.r#type(), sr.semiring_inst()],
+    ))?;
     let f2 = f.clone();
-    modify_comm_semiring(d, move |s| s.with_to_q_fn_q(LOption::some(f2)))?;
+    d.modify_comm_semiring(move |s| s.with_to_q_fn_q(LOption::some(f2)))?;
     Ok(f)
 }
 
-/// `getAddRightCancelInst?` in `NormM`.
-pub fn get_add_right_cancel_inst_q(d: &mut NormM<'_>) -> Res<Option<Expr>> {
-    let s = get_comm_semiring(d)?;
+/// `getAddRightCancelInst?` over the monad's classes.
+pub fn get_add_right_cancel_inst_q<'a, A: ArithM<'a>>(d: &mut A) -> Res<Option<Expr>> {
+    let s = d.get_comm_semiring()?;
     if let Some(r) = s.add_right_cancel_inst_q().get() {
         return Ok(r.get().cloned());
     }
     let sr = s.to_semiring();
-    let r = match synth_instance_q(d, app(cl(ADD.get(), &[sr.u()]), &[sr.r#type()]))? {
+    let r = match d.synth_instance_q(app(cl(ADD.get(), &[sr.u()]), &[sr.r#type()]))? {
         None => None,
-        Some(add_inst) => synth_instance_q(
-            d,
-            app(
-                cl(ADD_RIGHT_CANCEL.get(), &[sr.u()]),
-                &[sr.r#type(), &add_inst],
-            ),
-        )?,
+        Some(add_inst) => d.synth_instance_q(app(
+            cl(ADD_RIGHT_CANCEL.get(), &[sr.u()]),
+            &[sr.r#type(), &add_inst],
+        ))?,
     };
     let v = LOption::from_option(r.clone());
-    modify_comm_semiring(d, move |s| s.with_add_right_cancel_inst_q(LOption::some(v)))?;
+    d.modify_comm_semiring(move |s| s.with_add_right_cancel_inst_q(LOption::some(v)))?;
     Ok(r)
 }

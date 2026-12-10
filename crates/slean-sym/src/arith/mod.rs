@@ -5,6 +5,7 @@ pub mod denote_expr;
 pub mod eval_num;
 pub mod functions;
 pub mod insts;
+pub mod monad;
 pub mod norm;
 pub mod poly;
 pub mod safe_poly;

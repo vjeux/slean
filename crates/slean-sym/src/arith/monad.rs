@@ -1,0 +1,94 @@
+//! The type classes of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/MonadCanon.lean`,
+//! `MonadRing.lean`, `MonadSemiring.lean` and `MonadVar.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0) as one Rust trait: what the arithmetic functions (`Functions.lean`,
+//! `DenoteExpr.lean`) take from their monad. `NormM` implements it here (`Norm.lean`'s instances);
+//! grind's ring monads implement it in slean-grind (`CommRing/RingM.lean`'s instances).
+//!
+//! A monad that has no instance of one of the classes answers its methods with an internal error:
+//! the Lean functions taking that class are never instantiated at it.
+
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::sym::arith::types::{CommRing, CommSemiring, Ring, Semiring};
+use lean_types::monad::{MetaM, NormM};
+
+type Res<T> = Result<T, Exception>;
+
+/// The operations of `MonadCanon`, `MonadRing`, `MonadCommRing`, `MonadSemiring`,
+/// `MonadCommSemiring` and `MonadGetVar`, and the `MetaM` layer the functions check instances and
+/// raise errors in.
+pub trait ArithM<'a> {
+    /// The `MetaM` layer.
+    fn meta(&mut self) -> &mut MetaM<'a>;
+    /// `canonExpr e` (`MonadCanon`).
+    fn canon_expr(&mut self, e: Expr) -> Res<Expr>;
+    /// `MonadCanon.synthInstance? type`.
+    fn synth_instance_q(&mut self, ty: Expr) -> Res<Option<Expr>>;
+    /// `getRing` (`MonadRing`).
+    fn get_ring(&mut self) -> Res<Ring>;
+    /// `modifyRing f` (`MonadRing`).
+    fn modify_ring(&mut self, f: impl FnOnce(Ring) -> Ring) -> Res<()>;
+    /// `getCommRing` (`MonadCommRing`).
+    fn get_comm_ring(&mut self) -> Res<CommRing>;
+    /// `modifyCommRing f` (`MonadCommRing`).
+    fn modify_comm_ring(&mut self, f: impl FnOnce(CommRing) -> CommRing) -> Res<()>;
+    /// `getSemiring` (`MonadSemiring`).
+    fn get_semiring(&mut self) -> Res<Semiring>;
+    /// `modifySemiring f` (`MonadSemiring`).
+    fn modify_semiring(&mut self, f: impl FnOnce(Semiring) -> Semiring) -> Res<()>;
+    /// `getCommSemiring` (`MonadCommSemiring`).
+    fn get_comm_semiring(&mut self) -> Res<CommSemiring>;
+    /// `modifyCommSemiring f` (`MonadCommSemiring`).
+    fn modify_comm_semiring(&mut self, f: impl FnOnce(CommSemiring) -> CommSemiring) -> Res<()>;
+    /// `getVar x` (`MonadGetVar`).
+    fn get_var(&mut self, x: &lean_obj::Nat) -> Res<Expr>;
+}
+
+/// An internal error for a class the monad has no instance of.
+pub fn no_instance<'a, T>(m: &mut MetaM<'a>, class: &str) -> Res<T> {
+    slean_meta::imports::throw_error_meta(
+        m,
+        slean_core::m!(format!(
+            "internal error: `Sym.Arith` function called without a `{class}` instance"
+        )),
+    )
+}
+
+impl<'a> ArithM<'a> for NormM<'a> {
+    fn meta(&mut self) -> &mut MetaM<'a> {
+        crate::arith::norm::nsym(self).inner_mut()
+    }
+    fn canon_expr(&mut self, e: Expr) -> Res<Expr> {
+        crate::arith::norm::canon_expr(self, e)
+    }
+    fn synth_instance_q(&mut self, ty: Expr) -> Res<Option<Expr>> {
+        crate::arith::norm::synth_instance_q(self, ty)
+    }
+    fn get_ring(&mut self) -> Res<Ring> {
+        crate::arith::norm::get_ring(self)
+    }
+    fn modify_ring(&mut self, f: impl FnOnce(Ring) -> Ring) -> Res<()> {
+        crate::arith::norm::modify_ring(self, f)
+    }
+    fn get_comm_ring(&mut self) -> Res<CommRing> {
+        crate::arith::norm::get_comm_ring(self)
+    }
+    fn modify_comm_ring(&mut self, f: impl FnOnce(CommRing) -> CommRing) -> Res<()> {
+        crate::arith::norm::modify_comm_ring(self, f)
+    }
+    fn get_semiring(&mut self) -> Res<Semiring> {
+        crate::arith::norm::get_semiring(self)
+    }
+    fn modify_semiring(&mut self, f: impl FnOnce(Semiring) -> Semiring) -> Res<()> {
+        crate::arith::norm::modify_semiring(self, f)
+    }
+    fn get_comm_semiring(&mut self) -> Res<CommSemiring> {
+        crate::arith::norm::get_comm_semiring(self)
+    }
+    fn modify_comm_semiring(&mut self, f: impl FnOnce(CommSemiring) -> CommSemiring) -> Res<()> {
+        crate::arith::norm::modify_comm_semiring(self, f)
+    }
+    fn get_var(&mut self, x: &lean_obj::Nat) -> Res<Expr> {
+        Ok(crate::arith::norm::get_var(self, x))
+    }
+}

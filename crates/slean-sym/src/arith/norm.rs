@@ -3078,8 +3078,8 @@ impl Visit<'_> {
     fn op_fn(
         &mut self,
         d: &mut SimpM<'_>,
-        ring: fn(&mut NormM<'_>) -> Res<Expr>,
-        semiring: fn(&mut NormM<'_>) -> Res<Expr>,
+        ring: impl FnOnce(&mut NormM<'_>) -> Res<Expr>,
+        semiring: impl FnOnce(&mut NormM<'_>) -> Res<Expr>,
     ) -> Res<Expr> {
         self.norm(d, |n| {
             if kind_is_ring(&get_kind(n)) {
@@ -3361,7 +3361,7 @@ impl Visit<'_> {
         let (head, args) = spine_m(d, e);
         let of = |n: &Name, k: usize| crate::expr_match::safe::app_of(&head, &args, n, k);
         if of(V_HADD.get(), 6).is_some() {
-            let f = self.op_fn(d, v_get_add_fn, v_get_add_fn_p)?;
+            let f = self.op_fn(d, |n| v_get_add_fn(n), |n| v_get_add_fn_p(n))?;
             return self.bin(d, e, &f, RingExpr::add, |s, cfg, pa, pb| {
                 sp::combine(s, cfg, pa, pb)
             });
@@ -3372,7 +3372,7 @@ impl Visit<'_> {
             };
             let na = self.visit(d, &a)?;
             let nb = self.visit(d, &b)?;
-            let mul_fn = self.op_fn(d, v_get_mul_fn, v_get_mul_fn_p)?;
+            let mul_fn = self.op_fn(d, |n| v_get_mul_fn(n), |n| v_get_mul_fn_p(n))?;
             if !self.is_inst(d, &mul_fn, &f)? {
                 return self.unexpected_bin(d, e, &fa, &f, &a, &b, &na, &nb);
             }
@@ -3391,7 +3391,7 @@ impl Visit<'_> {
             if !is_ring {
                 return self.visit_atom(d, e);
             }
-            let f = self.norm(d, v_get_sub_fn)?;
+            let f = self.norm(d, |n| v_get_sub_fn(n))?;
             return self.bin(d, e, &f, RingExpr::sub, |s, cfg, pa, pb| {
                 let pb = sp::mul_const(cfg, &Int::from_i64(-1), pb.clone());
                 sp::combine(s, cfg, pa, &pb)
@@ -3406,7 +3406,7 @@ impl Visit<'_> {
             };
             let (f, a) = (f.clone(), a.clone());
             let na = self.visit(d, &a)?;
-            let neg_fn = self.norm(d, v_get_neg_fn)?;
+            let neg_fn = self.norm(d, |n| v_get_neg_fn(n))?;
             let ok = self.is_inst(d, &neg_fn, &f)?;
             if !ok {
                 self.unexpected(d, e)?;
@@ -3446,7 +3446,7 @@ impl Visit<'_> {
                 unreachable!("a binary operator application")
             };
             let na = self.visit(d, &a)?;
-            let pow_fn = self.op_fn(d, v_get_pow_fn, v_get_pow_fn_p)?;
+            let pow_fn = self.op_fn(d, |n| v_get_pow_fn(n), |n| v_get_pow_fn_p(n))?;
             let ok = self.is_inst(d, &pow_fn, &f)?;
             if !ok {
                 self.unexpected(d, e)?;
@@ -3522,7 +3522,7 @@ impl Visit<'_> {
             if !is_field {
                 return self.visit_atom(d, e);
             }
-            let div_fn = self.norm(d, v_get_div_fn)?;
+            let div_fn = self.norm(d, |n| v_get_div_fn(n))?;
             if !self.is_inst(d, &div_fn, &v_app_fn(&v_app_fn(e)))? {
                 return self.visit_atom(d, e);
             }
@@ -3535,7 +3535,7 @@ impl Visit<'_> {
             if !is_field {
                 return self.visit_atom(d, e);
             }
-            let inv_fn = self.norm(d, v_get_inv_fn)?;
+            let inv_fn = self.norm(d, |n| v_get_inv_fn(n))?;
             if !self.is_inst(d, &inv_fn, &v_app_fn(e))? {
                 return self.visit_atom(d, e);
             }
