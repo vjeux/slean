@@ -1438,3 +1438,5 @@ Lean.Elab.Term.elabToSyntax._redArg._lam_0 = term::term_elab_m::elab_to_syntax_f
 Lean.Elab.Term.elabToSyntax = term::term_elab_m::elab_to_syntax
 Lean.Language.SnapshotTask.map = language::basic::snapshot_task_map
 Lean.Language.DynamicSnapshot.ofTyped = language::basic::dynamic_snapshot_of_typed
+Lean.Elab.InfoState.substituteLazy._lam_0 = info_tree::basic::info_state_substitute_lazy_finish
+Lean.Elab.InfoState.substituteLazy = info_tree::basic::info_state_substitute_lazy

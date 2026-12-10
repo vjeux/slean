@@ -2,9 +2,9 @@
 //! merging partial contexts, the syntax and local context of info nodes, hole substitution and
 //! the trailing-whitespace update of info trees, in safe Rust over lean-types (SAFETY.md tier 3).
 //!
-//! Stays compiled: `InfoState.substituteLazy`, whose `Task.mapList` continuation is a closure over
-//! the state (a port would have to build compiled Lean's own `pap`, and a Rust closure must not
-//! run on a task thread); the derived `TypeName LinterInfoGroup` instance.
+//! `InfoState.substituteLazy`'s `Task.mapList` continuation is an `import!` pap of its exported
+//! Rust `_lam_0` (a Rust closure must not run on a task thread). Stays compiled: the derived
+//! `TypeName LinterInfoGroup` instance.
 
 use lean_calls::init::prelude::panic_core;
 use lean_calls::init::util::mk_panic_message_with_decl;
@@ -506,4 +506,59 @@ fn add_trailing(trailing: &SubstringRaw, t: &InfoTree) -> Option<InfoTree> {
 /// `InfoTree.addTrailing trailing t`: `t` when nothing changed.
 pub fn add_trailing_entry(trailing: SubstringRaw, t: InfoTree) -> InfoTree {
     add_trailing(&trailing, &t).unwrap_or(t)
+}
+
+mod substitute_lazy_paps {
+    lean_obj::import! {
+        pub pap fn finish(s: lean_obj::Obj, trees: lean_obj::Obj, enabled: lean_obj::Obj, assignment: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_InfoState_substituteLazy___lam__0___boxed" / 5;
+    }
+}
+
+/// The continuation of `InfoState.substituteLazy` (its `_lam_0`, run once the lazy assignment's
+/// tasks finish): the trees with their lazy holes substituted, no lazy assignment left.
+pub fn info_state_substitute_lazy_finish(
+    s: Obj,
+    trees: Obj,
+    enabled: u8,
+    assignment: Obj,
+    _done: &Obj,
+) -> Obj {
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    let trees = lean_calls::lean::elab::info_tree::basic::substitute_lazy_trees(
+        Value::from_obj(s),
+        Value::from_obj(trees),
+    );
+    InfoState::mk(
+        enabled != 0,
+        Value::from_obj(assignment),
+        PersistentHashMapExt::empty(),
+        trees,
+    )
+    .into_obj()
+}
+
+/// `InfoState.substituteLazy s`: a task of `s` with every lazy hole substituted (`Task.mapList` over
+/// the lazy assignment's tasks; its continuation is a closure over an exported Rust function, so
+/// the state it captures is marked when the task runs on another thread).
+pub fn info_state_substitute_lazy(
+    s: lean_types::lean::elab::info_tree::types::InfoState,
+) -> lean_types::Task<lean_types::lean::elab::info_tree::types::InfoState> {
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    let tasks: Vec<Obj> = s.lazy_assignment().foldl(Vec::new(), |mut v, _k, t| {
+        v.push(t.clone().into_obj());
+        v
+    });
+    let (enabled, assignment, trees) = (s.enabled(), s.assignment().clone(), s.trees().clone());
+    let f = substitute_lazy_paps::finish(
+        s.into_obj(),
+        trees.into_obj(),
+        Obj::boxed(enabled as usize),
+        assignment.into_obj(),
+    );
+    Value::from_obj(lean_calls::init::task::task_map_list(
+        f.into_obj(),
+        lean_types::List::from_vec(tasks),
+        lean_obj::Nat::from_u64(0),
+        false,
+    ))
 }

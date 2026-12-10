@@ -10,4 +10,5 @@ pub mod prelude;
 pub mod share_common;
 pub mod syntax;
 pub mod system;
+pub mod task;
 pub mod util;

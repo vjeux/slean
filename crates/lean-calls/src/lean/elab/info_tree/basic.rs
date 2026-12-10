@@ -56,3 +56,8 @@ lean_obj::global! {
     /// `Lean.Elab.instTypeNameLinterInfoGroup`
     pub static INST_TYPE_NAME_LINTER_INFO_GROUP: lean_types::init::dynamic::TypeName<lean_types::lean::elab::info_tree::basic::LinterInfoGroup> = "l_Lean_Elab_instTypeNameLinterInfoGroup";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.PersistentArray.mapM._at_.Lean.Elab.InfoState.substituteLazy.spec_1` (calls-aux.txt)
+    pub fn substitute_lazy_trees(s: lean_types::lean::elab::info_tree::types::InfoState, trees: lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>) -> lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree> = "l_Lean_PersistentArray_mapM___at___00Lean_Elab_InfoState_substituteLazy_spec__1"(s, trees);
+}
