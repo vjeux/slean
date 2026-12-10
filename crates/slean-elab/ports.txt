@@ -1074,3 +1074,4 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.getFType = app::elab_a
 Lean.Elab.Term.expandParen = builtin_notation::expand_paren
 Lean.Elab.Term.expandTypeAscription = builtin_notation::expand_type_ascription
 Lean.Elab.Term.expandShow = builtin_notation::expand_show
+Lean.Elab.Term.expandCDot? = builtin_notation::expand_cdot_q

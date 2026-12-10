@@ -1472,3 +1472,125 @@ pub fn expand_show(
     })();
     m.finish(r)
 }
+
+/// `expandCDot? stx hygieneInfo?`: `stx` with its `·`s (those of `hygieneInfo?`) turned into
+/// the binders of a `fun`, or `none` when it has none.
+pub fn expand_cdot_q(
+    stx: lean_types::init::prelude::TSyntax,
+    hygiene_info_q: &LOption<Name>,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    LOption<lean_types::init::prelude::TSyntax>,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    let stx = Syntax::from_obj(stx.into_obj());
+    let mut m = MacroM::new(ctx, st);
+    let r: MResult<LOption<lean_types::init::prelude::TSyntax>> = (|| {
+        if !has_cdot(&stx, hygiene_info_q) {
+            return Ok(LOption::none());
+        }
+        m.with_fresh_macro_scope(|m| {
+            let mut binders: Vec<Syntax> = Vec::new();
+            let mut new_stx = expand_cdot_go(m, hygiene_info_q, &stx, &mut binders)?;
+            if binders.len() == 1 {
+                // `x` reads better than `x1` for a single binder.
+                let x1 = binders[0].clone();
+                let x = expand_cdot_mk_var_from(m, &x1, "x");
+                binders[0] = x.clone();
+                new_stx = syntax_replace(&new_stx, &|s| {
+                    lean_calls::init::meta::defs::struct_eq(s, &x1).then(|| x.clone())
+                });
+            }
+            let q = m.quot();
+            let basic = q.node(
+                term_kind("basicFun"),
+                vec![q.null(binders), q.null(vec![]), q.atom("=>"), new_stx],
+            );
+            let fun = q.node(term_kind("fun"), vec![q.atom("fun"), basic]);
+            Ok(LOption::some(lean_types::init::prelude::TSyntax::from_obj(
+                fun.into_obj(),
+            )))
+        })
+    })();
+    m.finish(r)
+}
+
+/// `expandCDot?.mkVarFrom ref s`: the hygienic identifier `s` at `ref` (canonical).
+fn expand_cdot_mk_var_from(m: &crate::macro_m::MacroM, r#ref: &Syntax, s: &str) -> Syntax {
+    let n = lean_calls::init::prelude::lean_add_macro_scope(
+        m.main_module(),
+        crate::quot::name(&[s]),
+        m.curr_macro_scope(),
+    );
+    Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(r#ref, n, true).into_obj())
+}
+
+/// `expandCDot?.go stx`: `stx` with each `·` replaced by a new identifier pushed onto `binders`
+/// (alternatives of a choice node must agree on their number).
+fn expand_cdot_go(
+    m: &mut crate::macro_m::MacroM,
+    hygiene_info_q: &LOption<Name>,
+    stx: &Syntax,
+    binders: &mut Vec<Syntax>,
+) -> crate::macro_m::MResult<Syntax> {
+    let SyntaxView::Node { kind, args, .. } = stx.view() else {
+        return Ok(stx.clone());
+    };
+    if is_cdot_for_info(stx.clone(), hygiene_info_q) {
+        let id = expand_cdot_mk_var_from(m, stx, &format!("x{}", binders.len() + 1));
+        binders.push(id.clone());
+        return Ok(id);
+    }
+    if is_cdot_binder_kind(kind) {
+        return Ok(stx.clone());
+    }
+    let new_args: Vec<Syntax> = if name_beq(kind, &crate::quot::name(&["choice"])) {
+        if args.is_empty() {
+            return Ok(stx.clone());
+        }
+        let mut results = Vec::new();
+        for a in args.iter() {
+            let mut s = binders.clone();
+            let r = expand_cdot_go(m, hygiene_info_q, a, &mut s)?;
+            results.push((r, s));
+        }
+        let size = results[0].1.len();
+        if !results.iter().all(|(_, s)| s.len() == size) {
+            return m.throw_error_at(
+                stx,
+                "Ambiguous notation in cdot function has different numbers of '·' arguments in each alternative.",
+            );
+        }
+        *binders = results[0].1.clone();
+        results.into_iter().map(|(r, _)| r).collect()
+    } else {
+        let mut out = Vec::with_capacity(args.len());
+        for a in args.iter() {
+            out.push(expand_cdot_go(m, hygiene_info_q, a, binders)?);
+        }
+        out
+    };
+    Ok(Syntax::node(
+        lean_calls::init::prelude::from_ref(stx, true),
+        kind.clone(),
+        LArray::from_vec(new_args),
+    ))
+}
+
+/// `Syntax.replace fn stx` (`replaceM` in `Id`): the outermost subterms `fn` maps replaced.
+fn syntax_replace(stx: &Syntax, f: &dyn Fn(&Syntax) -> Option<Syntax>) -> Syntax {
+    if let Some(r) = f(stx) {
+        return r;
+    }
+    match stx.view() {
+        SyntaxView::Node { info, kind, args } => Syntax::node(
+            info.clone(),
+            kind.clone(),
+            LArray::from_vec(args.iter().map(|a| syntax_replace(a, f)).collect()),
+        ),
+        _ => stx.clone(),
+    }
+}
