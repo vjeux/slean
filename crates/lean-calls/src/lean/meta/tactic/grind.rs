@@ -19,6 +19,7 @@ pub mod filter;
 pub mod forall_prop;
 pub mod homo;
 pub mod homomorphism;
+pub mod injective;
 pub mod internalize;
 pub mod intro;
 pub mod inv;

@@ -1,2 +1,31 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
+# grind-elab: Param, Main, BuiltinTactic, Config, Sym, Trace, DSimp, Lint (batch 2)
+_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.warnRedundantEMatchArg = param::warn_redundant_e_match_arg
+_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processTermParam = param::process_term_param
+_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processParam = param::process_param
+Lean.Elab.Tactic.elabGrindParams = param::elab_grind_params
+Lean.Elab.Tactic.Grind.getPreservedParams = param::get_preserved_params
+Lean.Elab.Tactic.Grind.withParams = param::entry_with_params
+_private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.parseModifier = main_::parse_modifier
+Lean.Elab.Tactic.elabGrindSuggestions = main_::elab_grind_suggestions
+Lean.Elab.Tactic.elabGrindLocals = main_::elab_grind_locals
+Lean.Elab.Tactic.Grind.withConfigItems = config::entry_with_config_items
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.logAnchor = builtin_tactic::log_anchor
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetConfig = builtin_tactic::elab_set_config
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.findGrindTag? = builtin_tactic::entry_find_grind_tag_q
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.getCaseGoal = builtin_tactic::entry_get_case_goal
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.getCaseGoal.notFound = builtin_tactic::entry_get_case_goal_not_found
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCase = builtin_tactic::eval_case
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.showStateAt = builtin_tactic::show_state_at
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntro = sym::eval_sym_intro
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntros = sym::eval_sym_intros
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackwardRuleFromTerm = sym::get_or_create_backward_rule_from_term
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymApply = sym::eval_sym_apply
+Lean.Elab.Tactic.grind = main_::grind
+Lean.Elab.Tactic.evalGrindCore = main_::eval_grind_core
+_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.withTracing = trace::entry_with_tracing
+_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpArgs = d_simp::elab_d_simp_args
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.resolveExtraTheorems = sym::resolve_extra_theorems
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.sum = lint::sum
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.nameEndsWithSuffix = lint::name_ends_with_suffix

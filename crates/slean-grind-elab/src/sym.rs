@@ -215,3 +215,219 @@ pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let mut g2 = g.map_inner(|gl| gl.rebind(&ctx));
     lean_calls::lean::meta::sym::grind::goal_mk_sym_simp_discharger(&mut g2, goal)
 }
+
+name! {
+    K_SYM_INTRO = "Lean.Parser.Tactic.Grind.symIntro",
+    K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros",
+    ATOM_FALSE = "false",
+    ATOM_TRUE = "true",
+}
+
+/// The `(internalize := b)` option of `intro`/`intros`: `Some(true)` when absent, `None` when the
+/// syntax matches no pattern (the matcher compares the atom's pseudo-kind).
+fn internalize_option(opt: &Syntax) -> Option<bool> {
+    use crate::runtime::stx_is_of_kind;
+    // `matchesNull opt n`
+    let null = |n: usize| stx_is_of_kind(opt, NULL_KIND.get()) && num_args(opt) == n;
+    if null(0) {
+        return Some(true);
+    }
+    if null(5) {
+        let v = arg(opt, 3);
+        if stx_is_of_kind(&v, ATOM_FALSE.get()) {
+            return Some(false);
+        }
+        if stx_is_of_kind(&v, ATOM_TRUE.get()) {
+            return Some(true);
+        }
+    }
+    None
+}
+
+name! {
+    NULL_KIND = "null",
+}
+
+/// `evalSymIntro`: `intro ((internalize := b))? ids*`.
+pub fn eval_sym_intro(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
+    if crate::runtime::stx_is_of_kind(stx, K_SYM_INTRO.get()) {
+        if let Some(internalize) = internalize_option(&arg(stx, 1)) {
+            let ids: Vec<Syntax> = slean_tactic::syntax::args(&arg(stx, 2))
+                .iter()
+                .cloned()
+                .collect();
+            return eval_intro_core(t, internalize, &ids);
+        }
+    }
+    slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+}
+
+/// `evalSymIntros`: `intros ((internalize := b))?`.
+pub fn eval_sym_intros(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
+    if crate::runtime::stx_is_of_kind(stx, K_SYM_INTROS.get()) {
+        if let Some(internalize) = internalize_option(&arg(stx, 1)) {
+            return eval_intros_core(t, internalize);
+        }
+    }
+    slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax()
+}
+
+name! {
+    K_SYM_APPLY = "Lean.Parser.Tactic.Grind.symApply",
+}
+
+/// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
+pub fn get_or_create_backward_rule_from_term(
+    t: &mut GrindTacticM<'_>,
+    term: Syntax,
+) -> Res<BackwardRule> {
+    let term = &term;
+    use lean_types::init::prelude::PosRawApi;
+    let pos_of = |p: lean_types::Option<lean_types::init::prelude::PosRaw>| {
+        p.get()
+            .map(|p| p.byte_idx().clone())
+            .unwrap_or_else(|| Nat::small(0))
+    };
+    let start = pos_of(lean_calls::init::prelude::syntax_get_pos_q(term, false));
+    let end = pos_of(lean_calls::init::prelude::syntax_get_tail_pos_q(
+        term, false,
+    ));
+    let pos = lean_types::Prod::new(start, end);
+    let cache = get(t).cache().clone();
+    let by_pos = PersistentHashMap::<lean_types::Prod<Nat, Nat>, BackwardRule>::cast_ref(
+        cache.backward_rule_syntax(),
+    )
+    .clone();
+    if let Some(rule) = by_pos.find(&pos) {
+        return Ok(rule.clone());
+    }
+    let term = term.clone();
+    let e = crate::basic::with_main_context(t, move |t| {
+        let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+            crate::runtime::term(t),
+            term,
+            lean_types::Option::none(),
+            true,
+            true,
+        )?;
+        // `postpone := .no`
+        lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(
+            crate::runtime::term(t),
+            1,
+            false,
+        )?;
+        Ok(meta(t).instantiate_mvars(e))
+    })?;
+    let rule = lean_calls::lean::meta::sym::apply::mk_backward_rule_from_expr(
+        meta(t),
+        e,
+        List::nil(),
+        &lean_types::Option::none(),
+    )?;
+    let r2 = rule.clone();
+    modify(t, move |s| {
+        let c = s.cache().clone();
+        let m = PersistentHashMap::<lean_types::Prod<Nat, Nat>, BackwardRule>::cast_ref(
+            c.backward_rule_syntax(),
+        )
+        .clone()
+        .insert(pos, r2);
+        s.with_cache(c.with_backward_rule_syntax(m.into_obj()))
+    });
+    Ok(rule)
+}
+
+/// `evalSymApply`: `apply term`, a declaration's rule cached by name, any other term's by range.
+pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    let stx = &stx;
+    use lean_types::lean::meta::sym::grind::ApplyResultView;
+    ensure_sym(t)?;
+    if !crate::runtime::stx_is_of_kind(stx, K_SYM_APPLY.get()) || num_args(stx) != 2 {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let term = arg(stx, 1);
+    let goal = get_main_goal(t)?;
+    let mvar_id = goal.mvar_id().clone();
+    crate::runtime::with_mvar_context(t, &mvar_id, move |t| {
+        let rule = if is_ident(&term) {
+            let term2 = term.clone();
+            crate::basic::try_catch_restore(
+                t,
+                |t| {
+                    let decl_name =
+                        lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                            crate::runtime::core(t),
+                            term.clone(),
+                        )?;
+                    get_or_create_backward_rule(t, decl_name)
+                },
+                move |t, _| get_or_create_backward_rule_from_term(t, term2),
+            )?
+        } else {
+            get_or_create_backward_rule_from_term(t, term.clone())?
+        };
+        let r = lift_sym_m(t, move |s| {
+            lean_calls::lean::meta::sym::grind::apply(s, goal, rule)
+        })?;
+        match r.view() {
+            ApplyResultView::Goals { subgoals } => replace_main_goal(t, subgoals.clone()),
+            ApplyResultView::Failed => throw_error(t, m!("`apply` failed, rule is not applicable")),
+            _ => unreachable!("an ApplyResult"),
+        }
+    })
+}
+
+/// `resolveExtraTheorems ids?`: the extra `simp` theorems, local hypotheses first by user name,
+/// then global declarations.
+pub fn resolve_extra_theorems(
+    t: &mut GrindTacticM<'_>,
+    ids: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
+) -> Res<
+    lean_types::Prod<
+        lean_obj::LArray<lean_types::lean::elab::tactic::grind::basic::ExtraTheorem>,
+        lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
+    >,
+> {
+    use lean_types::lean::elab::tactic::grind::basic::{ExtraTheorem, ExtraTheoremApi};
+    use slean_meta::basic::LocalDeclExt;
+    let Some(ids) = ids.get().cloned() else {
+        return Ok(lean_types::Prod::new(
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+        ));
+    };
+    let mut extras = Vec::new();
+    let mut thms = Vec::new();
+    let lctx = meta(t).lctx().clone();
+    for id in ids.iter() {
+        let raw = Syntax::from_obj(id.clone().into_obj());
+        match lean_calls::lean::local_context::find_from_user_name_q(&lctx, &get_id(&raw)).get() {
+            Some(decl) => {
+                extras.push(ExtraTheorem::fvar(decl.fvar_id().clone()));
+                let e = lean_types::lean::expr::Expr::fvar(decl.fvar_id().clone());
+                thms.push(
+                    lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_expr(meta(t), e)?,
+                );
+            }
+            None => {
+                let decl_name =
+                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                        crate::runtime::core(t),
+                        raw,
+                    )?;
+                extras.push(ExtraTheorem::r#const(decl_name.clone()));
+                let more = lean_calls::lean::meta::sym::simp::theorems::mk_theorems_from_decl(
+                    meta(t),
+                    decl_name,
+                )?;
+                thms.extend(more.iter().cloned());
+            }
+        }
+    }
+    Ok(lean_types::Prod::new(
+        lean_obj::LArray::from_vec(extras),
+        lean_obj::LArray::from_vec(thms),
+    ))
+}

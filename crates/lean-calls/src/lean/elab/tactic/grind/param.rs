@@ -77,3 +77,10 @@ lean_obj::import! {
     #[slot]
     pub fn get_preserved_params(m: &mut lean_types::monad::TermM<'_>, params0: &lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_obj::LArray<lean_types::init::prelude::TSyntax>, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Grind_getPreservedParams"(params0, m..6);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.resolveLocalName._at_._private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processParam.spec_5` (calls-aux.txt)
+    pub fn term_resolve_local_name(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_resolveLocalName___at___00__private_Lean_Elab_Tactic_Grind_Param_0__Lean_Elab_Tactic_processParam_spec__5"(n, m..6);
+    /// `Lean.logWarning._at_._private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.warnRedundantEMatchArg.spec_0` (calls-aux.txt)
+    pub fn meta_log_warning(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00__private_Lean_Elab_Tactic_Grind_Param_0__Lean_Elab_Tactic_warnRedundantEMatchArg_spec__0"(msg, m..4);
+}
