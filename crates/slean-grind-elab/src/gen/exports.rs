@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a18d0c964ace1e3b
+//! ports.txt fingerprint: 90ae99b5807950ed
 
 lean_obj::export! {
     module lean_elab_tactic_grind_anchor = "Lean.Elab.Tactic.Grind.Anchor";
@@ -1622,6 +1622,14 @@ lean_obj::export! {
         fn l_Lean_Elab_Command_withGrindTacticM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_withGrindTacticM___boxed;
         red_arg l_Lean_Elab_Command_withGrindTacticM___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_Command_withGrindTacticM___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_grind_bvdecide_pending;
+    port "_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBvCheck" = crate::bv_decide::eval_bv_check {
+        fn l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::GrindTacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck___boxed;
     }
 }
 

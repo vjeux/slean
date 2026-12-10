@@ -1,9 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/BVDecide.lean` (Copyright Amazon.com, Inc.
-//! or its affiliates, Apache 2.0): `bv_decide`, `bv_normalize` and `bv_decide_push` in `sym =>`
-//! mode, and the configuration elaborator they share.
+//! or its affiliates, Apache 2.0): `bv_decide`, `bv_check`, `bv_normalize` and `bv_decide_push` in
+//! `sym =>` mode, and the configuration elaborator they share.
 //!
-//! Stay Lean's for now: `bv_decide?` and `bv_check` (their suggestions are quotations with
-//! optional-splice antiquotations).
+//! Stays Lean's for now: `bv_decide?` (its suggestions are `have` quotations whose hygiene info
+//! carries the module's open namespaces). `bv_check`'s `warn` action is the compiled lambda.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -14,6 +14,7 @@ use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::init::system::file_path::FilePathApi;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
     Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi, TypeAnalysis,
@@ -289,4 +290,79 @@ pub fn entry_elab_bv_decide_config(
     elaborator: Name,
 ) -> Res<BVDecideConfig> {
     elab_bv_decide_config(m, Syntax::from_obj(cfg.into_obj()), goal, elaborator)
+}
+
+lean_obj::import! {
+    /// `evalBvCheck`'s `warn` action (the `bv_normalize` suggestion): the compiled lambda over the
+    /// same captured values (the quotation's name components, the configuration, the token, the
+    /// types clause and the `0` its matcher uses).
+    pap fn eval_bv_check_lam_0_pap(lean: Obj, parser: Obj, tactic: Obj, grind: Obj, cfg: Obj, tk: Obj, types: Obj, zero: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_BVDecide_0__Lean_Elab_Tactic_Grind_evalBvCheck___lam__0___boxed" / 13;
+}
+
+slean_sym::name! {
+    K_BV_CHECK = "Lean.Parser.Tactic.Grind.bvCheck",
+    K_STR = "str",
+    BV_CHECK = "bv_check",
+}
+
+/// `evalBvCheck`: `bv_check config types? "file.lrat"`, the main goal closed by checking the LRAT
+/// proof in the given file (relative to the source's directory), or by the normalizer alone with a
+/// warning and a `bv_normalize` suggestion.
+pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    let Some((cfg_stx, types_stx)) = (stx_is_of_kind(&stx, K_BV_CHECK.get()))
+        .then(|| cfg_and_types(&stx))
+        .flatten()
+    else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let path = arg(&stx, 3);
+    if !stx_is_of_kind(&path, K_STR.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = arg(&stx, 0);
+    let types_opt: lean_types::Option<Syntax> = match &types_stx {
+        Some(s) => lean_types::Option::some(s.clone()),
+        None => lean_types::Option::none(),
+    };
+    let warn = eval_bv_check_lam_0_pap(
+        lean_obj::LString::new("Lean").into_obj(),
+        lean_obj::LString::new("Parser").into_obj(),
+        lean_obj::LString::new("Tactic").into_obj(),
+        lean_obj::LString::new("Grind").into_obj(),
+        cfg_stx.clone().into_obj(),
+        tk.into_obj(),
+        types_opt.into_obj(),
+        lean_obj::Nat::small(0).into_obj(),
+    );
+    lean_calls::lean::elab::tactic::bv_decide::ensure_bv_decide(core(t))?;
+    let g = get_main_goal(t)?;
+    let cfg = elab_bv_decide_config(
+        crate::runtime::term(t),
+        cfg_stx,
+        g.mvar_id().clone(),
+        BV_CHECK.get().clone(),
+    )?;
+    let types = lean_calls::lean::meta::tactic::bv_decide::attr::elab_bv_decide_types(
+        core(t),
+        opt_tsyntax(types_stx),
+        &cfg,
+    )?;
+    let file = lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(path.into_obj()));
+    let ctx = lean_calls::lean::elab::tactic::bv_decide::bv_check_mk_context(
+        crate::runtime::term(t),
+        lean_types::init::system::file_path::FilePath::mk(file),
+        cfg,
+        types,
+    )?;
+    lift_grind_m(t, move |gm| {
+        lean_calls::lean::elab::tactic::bv_decide::eval_bv_check(
+            gm,
+            Target::grind_target(g),
+            ctx,
+            warn.into_obj(),
+        )
+        .map(drop)
+    })?;
+    replace_main_goal(t, List::nil())
 }

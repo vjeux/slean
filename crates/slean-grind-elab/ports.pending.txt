@@ -1,2 +1,0 @@
-# Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
-# they move to ports.txt in the commit that switches the batch on.
