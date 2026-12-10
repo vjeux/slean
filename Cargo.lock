@@ -1544,6 +1544,7 @@ dependencies = [
  "slean-leanobj",
  "slean-meta",
  "slean-rt",
+ "slean-tactic",
 ]
 
 [[package]]

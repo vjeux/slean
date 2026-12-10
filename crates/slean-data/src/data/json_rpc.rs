@@ -234,6 +234,62 @@ impl P<'_> {
     }
 }
 
+/// A `Parser` iterator: the string and a byte position (`String.Pos` is its byte index).
+type StrIt =
+    lean_types::init::core::Sigma<LString, lean_types::init::data::string::defs::StringPos>;
+type ParseResult<T> = lean_types::lean_std::internal::parsec::basic::ParseResult<T, StrIt>;
+
+fn it_parts(it: &StrIt) -> (LString, usize) {
+    let v = it.view();
+    let pos = lean_obj::Nat::cast_ref(v.snd.as_obj())
+        .to_u64()
+        .map_or(usize::MAX, |p| p as usize);
+    (v.fst.clone(), pos)
+}
+
+/// The `ParseResult` of a parse of `s` that stopped at `pos`.
+fn parse_result<T: Value>(s: &LString, pos: usize, r: R<T>) -> ParseResult<T> {
+    use lean_types::init::core::SigmaApi as _;
+    use lean_types::lean_std::internal::parsec::basic::{
+        Error, ErrorApi as _, ParseResultApi as _,
+    };
+    let it = StrIt::mk(
+        s.clone(),
+        Value::from_obj(lean_obj::Nat::from_u64(pos as u64).into_obj()),
+    );
+    match r {
+        Ok(v) => ParseResult::success(it, v),
+        Err(super::json_parse::E::Eof) => ParseResult::error(it, Error::eof()),
+        Err(super::json_parse::E::Other(m)) => {
+            ParseResult::error(it, Error::other(LString::new(&m)))
+        }
+    }
+}
+
+/// `messageMetaDataParser input` (`Parser MessageMetaData`) from `it`.
+pub fn message_meta_data_parser(input: LString, it: StrIt) -> ParseResult<MessageMetaData> {
+    let (s, pos) = it_parts(&it);
+    let mut p = P { s: s.as_str(), pos };
+    let r = p.meta_data(&input);
+    parse_result(&s, p.pos, r)
+}
+
+/// `messageMetaDataParser.parseStr` from `it`.
+pub fn message_meta_data_parser_parse_str(it: StrIt) -> ParseResult<LString> {
+    let (s, pos) = it_parts(&it);
+    let mut p = P { s: s.as_str(), pos };
+    let r = p.parse_str().map(|x| LString::new(&x));
+    parse_result(&s, p.pos, r)
+}
+
+/// `messageMetaDataParser.parseRequestID` from `it`.
+pub fn message_meta_data_parser_parse_request_id(it: StrIt) -> ParseResult<RequestID> {
+    let (s, pos) = it_parts(&it);
+    let mut p = P { s: s.as_str(), pos };
+    let r = p.parse_request_id();
+    parse_result(&s, p.pos, r)
+}
+
 /// `parseMessageMetaData input`: the metadata of a compressed JSON-RPC message.
 pub fn parse_message_meta_data(input: LString) -> Except<LString, MessageMetaData> {
     let mut p = P {
@@ -416,13 +472,18 @@ pub(crate) fn message_to_json(m: &Message) -> Json {
     crate::data::json::mk_obj(&lean_types::List::from_vec(fields))
 }
 
-/// `j.getObjValAs? α k` through `α`'s decoder.
-fn get_as(j: &Json, k: &str, from: impl Fn(Json) -> Result<Obj, LString>) -> Result<Obj, LString> {
+/// `j.getObjVal? k`.
+fn get_val(j: &Json, k: &str) -> Result<Json, LString> {
     match crate::data::json::get_obj_val_q(j.clone(), &LString::new(k)).view() {
-        ExceptView::Ok { a0 } => from(a0.clone()),
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(a0.clone()),
         _ => unreachable!(),
     }
+}
+
+/// `j.getObjValAs? α k`: `fromJson? (j.getObjValD k)`, a missing property read as `null`.
+fn get_as(j: &Json, k: &str, from: impl Fn(Json) -> Result<Obj, LString>) -> Result<Obj, LString> {
+    from(get_val(j, k).unwrap_or_else(|_| Json::null()))
 }
 
 fn request_id_from_json(j: Json) -> Result<Obj, LString> {
@@ -491,12 +552,12 @@ pub(crate) fn message_from_json(j: &Json) -> Result<Message, LString> {
     };
     let response = || -> Result<Message, LString> {
         let id = RequestID::from_obj(get_as(j, "id", request_id_from_json)?);
-        let result = Json::from_obj(get_as(j, "result", |v| Ok(v.into_obj()))?);
+        let result = get_val(j, "result")?;
         Ok(Message::response(id, result))
     };
     let response_error = || -> Result<Message, LString> {
         let id = RequestID::from_obj(get_as(j, "id", request_id_from_json)?);
-        let err = Json::from_obj(get_as(j, "error", |v| Ok(v.into_obj()))?);
+        let err = get_val(j, "error")?;
         let code = get_as(&err, "code", |v| {
             match Except::<LString, Obj>::from_obj(from_json_error_code(v.as_obj())).view() {
                 ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -505,9 +566,7 @@ pub(crate) fn message_from_json(j: &Json) -> Result<Message, LString> {
             }
         })?;
         let message = LString::from_obj(get_as(&err, "message", string_from_json)?);
-        let data = get_as(&err, "data", |v| Ok(v.into_obj()))
-            .ok()
-            .map(Json::from_obj);
+        let data = get_val(&err, "data").ok();
         let data = match data {
             Some(d) => LOption::some(d),
             None => LOption::none(),

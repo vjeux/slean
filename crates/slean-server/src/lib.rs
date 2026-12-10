@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod library_suggestions;
 pub mod server;
 pub mod support;
 pub mod widget;
