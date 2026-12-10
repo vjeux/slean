@@ -564,3 +564,4 @@ Lean.Meta.Simp.DStep.addExtraArgs = types::exports::dstep_add_extra_args
 # pending (batch off until the landing gate): Lean.Meta.Simp.isSimproc = simproc::exports::is_simproc
 # pending (batch off until the landing gate): Lean.Meta.Simp.UsedSimps.insert = types::exports::used_simps_insert_e
 # pending (batch off until the landing gate): Lean.Meta.Simp.recordSimpTheorem = types::exports::record_simp_theorem_e
+# pending (batch off until the landing gate): _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.mkBEqNatInstance = builtin_simprocs::nat::exports::mk_beq_nat_instance

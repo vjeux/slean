@@ -355,11 +355,18 @@ fn mk_eq_nat(x: Expr, y: Expr) -> Expr {
     app_n(Expr::r#const(N_EQ.get().clone(), one), &[nat_ty(), x, y])
 }
 
-fn mk_beq_nat_instance() -> Expr {
+/// `mkBEqNatInstance`, a closed term built once per process (spec 002 FR16).
+static MK_BEQ_NAT_INSTANCE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
     app_n(
         Expr::r#const(N_INST_BEQ_OF_DEC_EQ.get().clone(), zero_us(1)),
         &[nat_ty(), mk_const(N_INST_DEC_EQ_NAT.get())],
     )
+});
+
+/// `mkBEqNatInstance`: `mkAppN (mkConst ``instBEqOfDecidableEq [0]) #[Nat, instDecidableEqNat]`,
+/// the shared closed term (also the module's global, `exports::mk_beq_nat_instance`).
+pub fn mk_beq_nat_instance() -> Expr {
+    MK_BEQ_NAT_INSTANCE.get().clone()
 }
 
 fn mk_beq_nat(x: Expr, y: Expr) -> Expr {
@@ -593,6 +600,11 @@ fn reduce_lt_le(m: &mut SimpM<'_>, nm: &Name, arity: usize, is_lt: bool, e: &Exp
 
 /// The compiled entries: each simproc as the IR has it (`Expr → SimpM Step` / `SimpM DStep`).
 pub mod exports {
+
+    /// `Nat.mkBEqNatInstance` (private), the module's global.
+    pub fn mk_beq_nat_instance() -> Expr {
+        super::mk_beq_nat_instance()
+    }
     use super::*;
 
     pub fn reduce_succ(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
