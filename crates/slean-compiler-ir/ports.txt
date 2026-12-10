@@ -72,6 +72,9 @@ Lean.Environment.getModulePackage? = compiler::mod_pkg_ext::environment_get_modu
 Lean.getSymbolStem = compiler::mod_pkg_ext::get_symbol_stem
 # Lean.Compiler.ClosedTermCache:
 Lean.cacheClosedTermName = compiler::closed_term_cache::cache_closed_term_name
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_1
 Lean.getClosedTermName? = compiler::closed_term_cache::get_closed_term_name_q
 Lean.isClosedTermName = compiler::closed_term_cache::is_closed_term_name
 # Lean.Compiler.Specialize:
