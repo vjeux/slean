@@ -36,8 +36,11 @@ pub mod compiler {
     #[path = "ir_root.rs"]
     pub mod ir_root;
     pub mod lcnf {
+        pub mod coalesce_rc;
         pub mod emit_c;
         pub mod emit_util;
+        pub mod explicit_boxing;
+        pub mod propagate_borrow;
         pub mod simple_ground_expr;
         pub mod to_impure;
         pub mod to_impure_type;
