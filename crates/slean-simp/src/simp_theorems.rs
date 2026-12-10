@@ -1480,8 +1480,6 @@ pub fn simp_extension_state(
     )
 }
 
-/// The compiled entries (signatures as the IR has them).
-
 /// `withSimpGlobalConfig x`: `x` under the configuration for global simp theorems
 /// (`withConfigWithKey simpGlobalConfig`).
 pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
@@ -1496,6 +1494,8 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+/// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
     /// `withSimpGlobalConfig x`.

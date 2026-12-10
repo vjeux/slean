@@ -387,7 +387,6 @@ pub fn keys_as_pattern(
     keys_as_pattern_go(m, &mut keys.iter(), false)
 }
 
-/// The ported declarations with the signatures of their compiled code (type parameters erased
 /// `Key.format k`: `*`, `◾`, the literal (a string quoted), the constant or free variable name,
 /// `S.i` for a projection, `∀` for an arrow.
 pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
@@ -419,6 +418,7 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
     }
 }
 
+/// The ported declarations with the signatures of their compiled code (type parameters erased
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 

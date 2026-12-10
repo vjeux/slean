@@ -330,8 +330,6 @@ pub fn config_with_key_set_transparency(
     )
 }
 
-/// The compiled entries.
-
 /// `Meta.withRestoreOrSaveFull reusableResult? act`: a reusable result restores its Meta state,
 /// then (`Core.withRestoreOrSaveFull`) its Core state and heartbeats (asserting the context is
 /// not recording dependencies) and returns its value; otherwise `act` runs and its value comes
@@ -387,6 +385,8 @@ pub fn with_restore_or_save_full(
     let meta = m.with_state(|s: &lean_types::lean::meta::basic::State| s.clone());
     Ok((a, lean_types::lean::meta::basic::SavedState::mk(core, meta)))
 }
+
+/// The compiled entries.
 pub mod exports {
 
     /// `Meta.withRestoreOrSaveFull reusableResult? act`.

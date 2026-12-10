@@ -238,8 +238,6 @@ pub fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bo
     })
 }
 
-/// The compiled entries.
-
 /// `withSharedCtorIndices.go zs2 mask todo acc` (`assert!` with Lean's text and position).
 #[allow(clippy::too_many_arguments)]
 fn with_shared_ctor_indices_go(
@@ -362,6 +360,8 @@ pub fn with_shared_ctor_indices(
         )
     })
 }
+
+/// The compiled entries.
 pub mod exports {
 
     /// `withSharedCtorIndices ctor k`.

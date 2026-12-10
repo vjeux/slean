@@ -843,3 +843,5 @@ Lean.Server.Completion.errorNameCompletion = server::completion::completion_coll
 Lean.Server.Completion.idCompletion = server::completion::completion_collectors::exports::id_completion
 _private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.truncate.go = server::completion::completion_collectors::exports::truncate_go
 _private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.completeNamespaces = server::completion::completion_collectors::exports::complete_namespaces
+# pending (batch off until the landing gate): _private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe = widget::user_widget::exports::eval_module_unsafe
+# pending (batch off until the landing gate): _private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe = widget::user_widget::exports::eval_widget_instance_unsafe

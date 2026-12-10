@@ -499,8 +499,6 @@ pub fn is_expr_def_eq_guarded(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult
     }
 }
 
-/// The compiled entries (signatures as the IR has them).
-
 /// `Level.collectMVars u s` (Lean/Level.lean), into a Rust set (only membership is read).
 fn level_collect_mvars(u: &Level, s: &mut Vec<LevelMVarId>) {
     match u.view() {
@@ -688,6 +686,8 @@ pub fn mk_level_error_message(
 ) -> MetaResult<MessageData> {
     mk_level_error_message_core(m, "failed to solve universe constraint", entry)
 }
+
+/// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
     /// `withNewLocalInstancesImp fvars i k` (private): the Rust `with_new_local_instances`, `k` a

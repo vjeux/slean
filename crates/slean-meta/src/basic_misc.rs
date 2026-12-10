@@ -668,8 +668,6 @@ pub fn of_lazy_m_lam_2(_unit: lean_obj::Obj) -> lean_obj::Obj {
     .into_obj()
 }
 
-/// The compiled entries.
-
 /// `instantiateForallWithParamInfos e args cleanupAnnotations`: each binder's name, type
 /// (instantiated with the arguments before it, annotations cleaned up on request) and binder
 /// info, `whnf` exposing more binders when needed, and the remaining body (with the arguments
@@ -768,6 +766,8 @@ pub fn map_forall_telescope_core(
         )
     })
 }
+
+/// The compiled entries.
 pub mod exports {
 
     /// `mapForallTelescope' f forallTerm`.

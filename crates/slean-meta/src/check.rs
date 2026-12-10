@@ -821,8 +821,6 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
     }
 }
 
-/// The compiled entries.
-
 /// `checkWithKernel e`: the kernel type checker on `e` with its metavariables instantiated, in the
 /// current environment and local context; a kernel error is thrown with its message.
 /// (`instantiateExprMVars` and `instantiateMVars` run the same `lean_instantiate_expr_mvars`;
@@ -852,6 +850,8 @@ pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
         _ => unreachable!("Except: not an Except"),
     }
 }
+
+/// The compiled entries.
 pub mod exports {
 
     /// `checkWithKernel e`.

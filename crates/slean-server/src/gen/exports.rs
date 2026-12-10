@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe7ecfa0cf5ab1d9
+//! ports.txt fingerprint: f9587e6ec0d40652
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -4327,6 +4327,18 @@ lean_obj::export! {
     port "Lean.Widget.CodeWithInfos.mergePosMap" = crate::widget::interactive_code::code_with_infos_merge_pos_map {
         fn l_Lean_Widget_CodeWithInfos_mergePosMap(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_code::SubexprInfo>) -> lean_obj::Obj;
         red_arg l_Lean_Widget_CodeWithInfos_mergePosMap___redArg(x2, x3, x4, x5);
+    }
+}
+
+lean_obj::export! {
+    pending lean_widget_userwidget_pending;
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalModuleUnsafe" = crate::widget::user_widget::exports::eval_module_unsafe {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalModuleUnsafe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::widget::types::Module via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalModuleUnsafe___boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe" = crate::widget::user_widget::exports::eval_widget_instance_unsafe {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::widget::types::WidgetInstance via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe___boxed;
     }
 }
 

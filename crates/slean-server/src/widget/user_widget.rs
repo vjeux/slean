@@ -436,8 +436,44 @@ pub fn get_widgets(
     requests::request_m_map_task_costly(task, f.into_obj(), rc)
 }
 
+slean_core::static_name! {
+    N_WIDGET_MODULE = "Lean.Widget.Module";
+    N_WIDGET_INSTANCE = "Lean.Widget.WidgetInstance";
+}
+
+/// `evalModuleUnsafe e` (private): `evalExpr' Module ``Module e` (safe definitions, the
+/// `meta` check on).
+pub fn eval_module_unsafe_ported(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> Result<lean_types::lean::widget::types::Module, Exception> {
+    lean_calls::lean::meta::eval::eval_expr_prime(m, N_WIDGET_MODULE.get().clone(), e, 1, true)
+}
+
+/// `evalWidgetInstanceUnsafe e` (private): `evalExpr' WidgetInstance ``WidgetInstance e`.
+pub fn eval_widget_instance_unsafe_ported(
+    m: &mut MetaM<'_>,
+    e: Expr,
+) -> Result<WidgetInstance, Exception> {
+    lean_calls::lean::meta::eval::eval_expr_prime(m, N_WIDGET_INSTANCE.get().clone(), e, 1, true)
+}
 /// The compiled entries.
 pub mod exports {
+
+    /// `evalModuleUnsafe e` (private).
+    pub fn eval_module_unsafe(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> Result<lean_types::lean::widget::types::Module, Exception> {
+        super::eval_module_unsafe_ported(m, e)
+    }
+    /// `evalWidgetInstanceUnsafe e` (private).
+    pub fn eval_widget_instance_unsafe(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> Result<WidgetInstance, Exception> {
+        super::eval_widget_instance_unsafe_ported(m, e)
+    }
 
     pub fn get_widgets(
         pos: lean_types::lean::data::lsp::basic_aux::Position,

@@ -558,8 +558,6 @@ pub fn is_instance_core(
     instance_names(&instances_state(env)).contains(decl_name)
 }
 
-/// The compiled entries.
-
 /// `addDefaultInstance declName prio`: the class at the head of the declaration's type (inside
 /// its telescope) gets `declName` as a default instance at `prio`; an unknown constant or a
 /// non-class head throws Lean's messages.
@@ -637,6 +635,8 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
         Ok(())
     })
 }
+
+/// The compiled entries.
 pub mod exports {
 
     /// `addDefaultInstance declName prio`.
