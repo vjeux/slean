@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod completion_collectors;
 pub mod synthetic_completion;
 
 use lean_calls::lean::server::completion::completion_collectors as collectors;
