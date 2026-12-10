@@ -280,5 +280,12 @@ impl MGoalApi for MGoal {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Hyp;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal as crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi>::mk(<crate::lean::level::Level as crate::lean::level::LevelApi>::zero(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Elab.Tactic.Do.ProofMode.MGoal", rust = crate::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal, structure)]
+    #[lean(field = "u", get = u, ty = crate::lean::level::Level)]
+    #[lean(field = "σs", get = u3c3s, ty = crate::lean::expr::Expr)]
+    #[lean(field = "hyps", get = hyps, ty = crate::lean::expr::Expr)]
+    #[lean(field = "target", get = target, ty = crate::lean::expr::Expr)]
     pub struct MGoal;
 }

@@ -307,5 +307,18 @@ impl PreDefinitionApi for PreDefinition {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::basic::PreDefinition as crate::lean::elab::pre_definition::basic::PreDefinitionApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::def_view::DefKind as crate::derive::Inhabited>::default_value(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::elab::pre_definition::termination_hint::TerminationHints as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Elab.PreDefinition", rust = crate::lean::elab::pre_definition::basic::PreDefinition, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::elab::def_view::DefKind)]
+    #[lean(field = "levelParams", get = level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "modifiers", get = modifiers, ty = crate::lean::elab::decl_modifiers::Modifiers)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "binders", get = binders, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "numSectionVars", get = num_section_vars, ty = lean_obj::Nat)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "value", get = value, ty = crate::lean::expr::Expr)]
+    #[lean(field = "termination", get = termination, ty = crate::lean::elab::pre_definition::termination_hint::TerminationHints)]
     pub struct PreDefinition;
 }

@@ -982,6 +982,11 @@ impl BVUnOpApi for BVUnOp {
 pub mod kinds {
     pub struct BVBit;
     pub struct BVExpr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVecApi>::mk(lean_obj::Nat::from_u64(0), <crate::init::prelude::BitVec as crate::init::prelude::BitVecApi>::mk(<crate::init::prelude::Fin as crate::init::prelude::FinApi>::mk(lean_obj::Nat::from_u64(0)))))]
+    #[lean(name = "Std.Tactic.BVDecide.BVExpr.PackedBitVec", rust = crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, structure)]
+    #[lean(field = "w", get = w, ty = lean_obj::Nat)]
+    #[lean(field = "bv", get = bv, ty = crate::init::prelude::BitVec)]
     pub struct PackedBitVec;
     pub struct BVPred;
     pub struct ExprPair;

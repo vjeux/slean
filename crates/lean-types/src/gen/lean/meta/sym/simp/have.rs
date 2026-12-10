@@ -439,6 +439,15 @@ impl SimpHaveResultApi for SimpHaveResult {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::simp::have::ToBetaAppResult as crate::lean::meta::sym::simp::have::ToBetaAppResultApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::level::Level as crate::lean::level::LevelApi>::zero(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>::new(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Meta.Sym.Simp.ToBetaAppResult", rust = crate::lean::meta::sym::simp::have::ToBetaAppResult, structure)]
+    #[lean(field = "α", get = u3b1, ty = crate::lean::expr::Expr)]
+    #[lean(field = "u", get = u, ty = crate::lean::level::Level)]
+    #[lean(field = "e", get = e, ty = crate::lean::expr::Expr)]
+    #[lean(field = "h", get = h, ty = crate::lean::expr::Expr)]
+    #[lean(field = "varDeps", get = var_deps, ty = lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>)]
+    #[lean(field = "fType", get = f_type, ty = crate::lean::expr::Expr)]
     pub struct ToBetaAppResult;
     pub struct GetUnivsResult;
     pub struct SimpHaveResult;

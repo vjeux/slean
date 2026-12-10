@@ -181,7 +181,8 @@ impl DiagnosticRelatedInformationApi for DiagnosticRelatedInformation {
 
 /// `Lean.Lsp.DiagnosticSeverity` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::lsp::diagnostics::DiagnosticSeverity::Error)]
 #[lean(name = "Lean.Lsp.DiagnosticSeverity", rust = crate::lean::data::lsp::diagnostics::DiagnosticSeverity, enumeration)]
 pub enum DiagnosticSeverity {
     /// `Lean.Lsp.DiagnosticSeverity.error`
@@ -222,7 +223,8 @@ impl crate::BoxedScalar for DiagnosticSeverity {
 
 /// `Lean.Lsp.DiagnosticTag` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::lsp::diagnostics::DiagnosticTag::Unnecessary)]
 #[lean(name = "Lean.Lsp.DiagnosticTag", rust = crate::lean::data::lsp::diagnostics::DiagnosticTag, enumeration)]
 pub enum DiagnosticTag {
     /// `Lean.Lsp.DiagnosticTag.unnecessary`
@@ -678,7 +680,8 @@ impl<T0: lean_obj::Value> DiagnosticWithApi<T0> for DiagnosticWith<T0> {
 
 /// `Lean.Lsp.LeanDiagnosticTag` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::data::lsp::diagnostics::LeanDiagnosticTag::UnsolvedGoals)]
 #[lean(name = "Lean.Lsp.LeanDiagnosticTag", rust = crate::lean::data::lsp::diagnostics::LeanDiagnosticTag, enumeration)]
 pub enum LeanDiagnosticTag {
     /// `Lean.Lsp.LeanDiagnosticTag.unsolvedGoals`
@@ -911,12 +914,16 @@ impl PublishDiagnosticsParamsApi for PublishDiagnosticsParams {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::diagnostics::DiagnosticCode as crate::lean::data::lsp::diagnostics::DiagnosticCodeApi>::int(lean_obj::Int::from_i64(0)))]
     #[lean(name = "Lean.Lsp.DiagnosticCode", rust = crate::lean::data::lsp::diagnostics::DiagnosticCode, inductive)]
     #[lean(ctor = "int", variant = Int, mk = <crate::lean::data::lsp::diagnostics::DiagnosticCode as crate::lean::data::lsp::diagnostics::DiagnosticCodeApi>::int(i), fields(i: lean_obj::Int = "i"))]
     #[lean(ctor = "string", variant = String, mk = <crate::lean::data::lsp::diagnostics::DiagnosticCode as crate::lean::data::lsp::diagnostics::DiagnosticCodeApi>::string(s), fields(s: lean_obj::LString = "s"))]
     pub struct DiagnosticCode;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation as crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformationApi>::mk(<crate::lean::data::lsp::basic::Location as crate::derive::Inhabited>::default_value(), lean_obj::LString::new("")))]
     #[lean(name = "Lean.Lsp.DiagnosticRelatedInformation", rust = crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation, structure)]
     #[lean(field = "location", get = location, ty = crate::lean::data::lsp::basic::Location)]
     #[lean(field = "message", get = message, ty = lean_obj::LString)]
@@ -925,5 +932,12 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformation as crate::lean::data::lsp::diagnostics::DiagnosticRelatedInformationApi>::mk(location, message))]
     pub struct DiagnosticRelatedInformation;
     pub struct DiagnosticWith<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::diagnostics::PublishDiagnosticsParams as crate::lean::data::lsp::diagnostics::PublishDiagnosticsParamsApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::Int> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <lean_obj::LArray<crate::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>>>::new()))]
+    #[lean(name = "Lean.Lsp.PublishDiagnosticsParams", rust = crate::lean::data::lsp::diagnostics::PublishDiagnosticsParams, structure)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "version?", get = version_q, ty = crate::Option<lean_obj::Int>)]
+    #[lean(field = "isIncremental?", get = is_incremental_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "diagnostics", get = diagnostics, ty = lean_obj::LArray<crate::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>>)]
     pub struct PublishDiagnosticsParams;
 }

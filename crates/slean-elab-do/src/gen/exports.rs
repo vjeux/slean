@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d70c53e8c43b3f8f
+//! ports.txt fingerprint: 63ad765f5cd88264
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -570,9 +570,11 @@ lean_obj::export! {
         l_Lean_Elab_Do_warnIntrinsicExperimental(O, O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental def (Erased, Object, Object, TObject, Object, TObject, Object) : TObject
         l_Lean_Elab_Do_warnIntrinsicExperimental___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Do.warnIntrinsicExperimental._redArg def (Object, Object, TObject, Object, TObject, Object) : TObject
     ];
-    aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default, l_Lean_Elab_Do_instInhabitedMutVar, l_Lean_Elab_Do_instInhabitedMutVar_default];
+    aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default];
     globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instToMessageDataMutVar];
     scalar_globals [l_Lean_Elab_Do_instInhabitedDoElemContKind: u8, l_Lean_Elab_Do_instInhabitedDoElemContKind_default: u8];
+    global l_Lean_Elab_Do_instInhabitedMutVar = crate::derived::lean_elab_do_inst_inhabited_mut_var;
+    global l_Lean_Elab_Do_instInhabitedMutVar_default = crate::derived::lean_elab_do_inst_inhabited_mut_var_default;
     port "Lean.Elab.Do.CodeLiveness.lub" = crate::do_::basic::code_liveness_lub {
         fn l_Lean_Elab_Do_CodeLiveness_lub(x0: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness, x1: u8 as lean_types::lean::elab::r#do::basic::CodeLiveness) -> u8 as lean_types::lean::elab::r#do::basic::CodeLiveness;
         boxed l_Lean_Elab_Do_CodeLiveness_lub___boxed;
@@ -1081,8 +1083,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_Do_controlInfoElemAttribute, l_Lean_Elab_Do_instInhabitedControlInfo, l_Lean_Elab_Do_instInhabitedControlInfo_default];
+    globals [l_Lean_Elab_Do_controlInfoElemAttribute];
     scalar_globals [];
+    global l_Lean_Elab_Do_instInhabitedControlInfo = crate::derived::lean_elab_do_inst_inhabited_control_info;
+    global l_Lean_Elab_Do_instInhabitedControlInfo_default = crate::derived::lean_elab_do_inst_inhabited_control_info_default;
     port "Lean.Elab.Do.ControlInfo.sequence" = crate::do_::infer_control_info::control_info_sequence {
         fn l_Lean_Elab_Do_ControlInfo_sequence(x0: lean_types::lean::elab::r#do::infer_control_info::ControlInfo, x1: lean_types::lean::elab::r#do::infer_control_info::ControlInfo) -> lean_types::lean::elab::r#do::infer_control_info::ControlInfo;
     }
@@ -1228,9 +1232,11 @@ lean_obj::export! {
         l_Lean_Elab_Term_Do_pullExitPointsAux(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.pullExitPointsAux def (TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_Do_pullExitPointsAux___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.Do.pullExitPointsAux (boxed)
     ];
-    aliases [l_Lean_Elab_Term_Do_instInhabitedCode, l_Lean_Elab_Term_Do_instInhabitedCode_default];
+    aliases [];
     globals [];
     scalar_globals [l_Lean_Elab_Term_Do_ToTerm_instInhabitedKind: u8];
+    global l_Lean_Elab_Term_Do_instInhabitedCode = crate::derived::lean_elab_term_do_inst_inhabited_code;
+    global l_Lean_Elab_Term_Do_instInhabitedCode_default = crate::derived::lean_elab_term_do_inst_inhabited_code_default;
     port "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeqElems" = crate::do_::legacy::get_do_seq_elems {
         fn l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_getDoSeqElems(x0: lean_types::init::prelude::Syntax) -> lean_types::List<lean_types::init::prelude::Syntax>;
     }

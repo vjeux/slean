@@ -2544,7 +2544,10 @@ impl ParamApi for Param {
 
 /// `Lean.Compiler.LCNF.Purity` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::compiler::lcnf::basic::Purity::Pure)]
 #[lean(name = "Lean.Compiler.LCNF.Purity", rust = crate::lean::compiler::lcnf::basic::Purity, enumeration)]
 pub enum Purity {
     /// `Lean.Compiler.LCNF.Purity.pure`
@@ -2774,8 +2777,16 @@ pub mod kinds {
     pub struct Cases;
     pub struct Code;
     pub struct CodeDecl;
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lean::compiler::lcnf::basic::CtorInfo as crate::lean::compiler::lcnf::basic::CtorInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Compiler.LCNF.CtorInfo", rust = crate::lean::compiler::lcnf::basic::CtorInfo, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "cidx", get = cidx, ty = lean_obj::Nat)]
+    #[lean(field = "size", get = size, ty = lean_obj::Nat)]
+    #[lean(field = "usize", get = usize, ty = lean_obj::Nat)]
+    #[lean(field = "ssize", get = ssize, ty = lean_obj::Nat)]
     #[lean(raw = name)]
     #[lean(raw = cidx)]
     #[lean(raw = size)]
@@ -2792,7 +2803,8 @@ pub mod kinds {
     pub struct FunDecl;
     pub struct LetDecl;
     pub struct LetValue;
-    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::nat(lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Compiler.LCNF.LitValue", rust = crate::lean::compiler::lcnf::basic::LitValue, inductive)]
     #[lean(ctor = "nat", variant = Nat, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::nat(val), fields(val: lean_obj::Nat = "val"))]
     #[lean(ctor = "str", variant = Str, mk = <crate::lean::compiler::lcnf::basic::LitValue as crate::lean::compiler::lcnf::basic::LitValueApi>::str(val), fields(val: lean_obj::LString = "val"))]

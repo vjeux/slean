@@ -408,7 +408,8 @@ impl StateApi for State {
 
 /// `Lean.Meta.Sym.Arith.RelKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::meta::sym::arith::norm::RelKind::Eq)]
 #[lean(name = "Lean.Meta.Sym.Arith.RelKind", rust = crate::lean::meta::sym::arith::norm::RelKind, enumeration)]
 pub enum RelKind {
     /// `Lean.Meta.Sym.Arith.RelKind.eq`
@@ -778,6 +779,13 @@ impl<T0: lean_obj::Value> VisitorApi<T0> for Visitor<T0> {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::arith::norm::Kind as crate::lean::meta::sym::arith::norm::KindApi>::comm_ring(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.Sym.Arith.Kind", rust = crate::lean::meta::sym::arith::norm::Kind, inductive)]
+    #[lean(ctor = "commRing", variant = CommRing, mk = <crate::lean::meta::sym::arith::norm::Kind as crate::lean::meta::sym::arith::norm::KindApi>::comm_ring(id), fields(id: lean_obj::Nat = "id"))]
+    #[lean(ctor = "commSemiring", variant = CommSemiring, mk = <crate::lean::meta::sym::arith::norm::Kind as crate::lean::meta::sym::arith::norm::KindApi>::comm_semiring(id), fields(id: lean_obj::Nat = "id"))]
+    #[lean(ctor = "ring", variant = Ring, mk = <crate::lean::meta::sym::arith::norm::Kind as crate::lean::meta::sym::arith::norm::KindApi>::ring(id), fields(id: lean_obj::Nat = "id"))]
+    #[lean(ctor = "semiring", variant = Semiring, mk = <crate::lean::meta::sym::arith::norm::Kind as crate::lean::meta::sym::arith::norm::KindApi>::semiring(id), fields(id: lean_obj::Nat = "id"))]
     pub struct Kind;
     pub struct Context;
     pub struct State;

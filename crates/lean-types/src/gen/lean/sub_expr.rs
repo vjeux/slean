@@ -301,6 +301,11 @@ impl GoalsLocationApi for GoalsLocation {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::sub_expr::SubExpr as crate::lean::sub_expr::SubExprApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), lean_obj::Nat::from_u64(1)))]
+    #[lean(name = "Lean.SubExpr", rust = crate::lean::sub_expr::SubExpr, structure)]
+    #[lean(field = "expr", get = expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "pos", get = pos, ty = lean_obj::Nat)]
     pub struct SubExpr;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.SubExpr.GoalLocation", rust = crate::lean::sub_expr::GoalLocation, inductive)]

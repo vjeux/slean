@@ -272,6 +272,20 @@ impl CtorLayoutApi for CtorLayout {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::erased())]
+    #[lean(name = "Lean.Compiler.LCNF.CtorFieldInfo", rust = crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo, inductive)]
+    #[lean(ctor = "erased", variant = Erased, mk = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::erased(), fields())]
+    #[lean(ctor = "object", variant = Object, mk = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::object(i, r#type), fields(i: lean_obj::Nat = "i", r#type: crate::lean::expr::Expr = "type"))]
+    #[lean(ctor = "usize", variant = Usize, mk = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::usize(i), fields(i: lean_obj::Nat = "i"))]
+    #[lean(ctor = "scalar", variant = Scalar, mk = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::scalar(sz, offset, r#type), fields(sz: lean_obj::Nat = "sz", offset: lean_obj::Nat = "offset", r#type: crate::lean::expr::Expr = "type"))]
+    #[lean(ctor = "void", variant = Void, mk = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::void(), fields())]
+    #[lean(ctor = "spilled", variant = Spilled, mk = <crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo as crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfoApi>::spilled(depth, i, r#type), fields(depth: lean_obj::Nat = "depth", i: lean_obj::Nat = "i", r#type: crate::lean::expr::Expr = "type"))]
     pub struct CtorFieldInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::to_impure_type::CtorLayout as crate::lean::compiler::lcnf::to_impure_type::CtorLayoutApi>::mk(<crate::lean::compiler::lcnf::basic::CtorInfo as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo>>::new()))]
+    #[lean(name = "Lean.Compiler.LCNF.CtorLayout", rust = crate::lean::compiler::lcnf::to_impure_type::CtorLayout, structure)]
+    #[lean(field = "ctorInfo", get = ctor_info, ty = crate::lean::compiler::lcnf::basic::CtorInfo)]
+    #[lean(field = "fieldInfo", get = field_info, ty = lean_obj::LArray<crate::lean::compiler::lcnf::to_impure_type::CtorFieldInfo>)]
     pub struct CtorLayout;
 }

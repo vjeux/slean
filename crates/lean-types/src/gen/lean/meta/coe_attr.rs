@@ -128,7 +128,8 @@ impl CoeFnInfoApi for CoeFnInfo {
 
 /// `Lean.Meta.CoeFnType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::lean::meta::coe_attr::CoeFnType::Coe)]
 #[lean(name = "Lean.Meta.CoeFnType", rust = crate::lean::meta::coe_attr::CoeFnType, enumeration)]
 pub enum CoeFnType {
     /// `Lean.Meta.CoeFnType.coe`
@@ -165,8 +166,12 @@ impl crate::BoxedScalar for CoeFnType {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::coe_attr::CoeFnInfo as crate::lean::meta::coe_attr::CoeFnInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::lean::meta::coe_attr::CoeFnType as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Meta.CoeFnInfo", rust = crate::lean::meta::coe_attr::CoeFnInfo, structure)]
+    #[lean(field = "numArgs", get = num_args, ty = lean_obj::Nat)]
+    #[lean(field = "coercee", get = coercee, ty = lean_obj::Nat)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::meta::coe_attr::CoeFnType)]
     #[lean(reprfield = "numArgs", get = num_args)]
     #[lean(reprfield = "coercee", get = coercee)]
     #[lean(reprfield = "type", get = r#type)]

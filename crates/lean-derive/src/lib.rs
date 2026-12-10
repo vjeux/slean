@@ -70,6 +70,8 @@ struct Info {
     name: String,
     rust: Path,
     shape: Shape,
+    /// `Inhabited`: the expression of the default value.
+    default: Option<Expr>,
 }
 
 /// The items of one `#[lean(..)]` attribute.
@@ -86,6 +88,7 @@ enum Item {
     EnumCtor(String, Option<String>),
     ReprField(String, Option<Ident>),
     ReprCtor(String, Ident, Vec<Option<Ident>>),
+    Default(Expr),
 }
 
 fn key(input: ParseStream, k: &str) -> syn::Result<()> {
@@ -192,6 +195,10 @@ impl Parse for Item {
                     args: args.into_iter().collect(),
                 }))
             }
+            "default" => {
+                key(input, "default")?;
+                Ok(Item::Default(input.parse()?))
+            }
             "reprfield" => {
                 key(input, "reprfield")?;
                 let name = input.parse::<LitStr>()?.value();
@@ -245,6 +252,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
     let mut ctors = Vec::new();
     let mut repr_fields = Vec::new();
     let mut repr_ctors = Vec::new();
+    let mut default = None;
     for a in input.attrs.iter().filter(|a| a.path().is_ident("lean")) {
         match a.parse_args::<Item>()? {
             Item::Type { name, rust, kind } => ty = Some((name, rust, kind)),
@@ -254,6 +262,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::Ctor(c) => ctors.push(c),
             Item::ReprField(n, g) => repr_fields.push((n, g)),
             Item::ReprCtor(full, v, args) => repr_ctors.push((full, v, args)),
+            Item::Default(e) => default = Some(e),
             Item::EnumCtor(..) => {
                 return Err(syn::Error::new_spanned(
                     a,
@@ -302,7 +311,12 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
         }
         k => return Err(syn::Error::new(kind.span(), format!("unknown kind `{k}`"))),
     };
-    Ok(Info { name, rust, shape })
+    Ok(Info {
+        name,
+        rust,
+        shape,
+        default,
+    })
 }
 
 /// An identifier of the derived code itself, apart from the type's field names (`mixed_site`).
@@ -743,4 +757,32 @@ pub fn derive_repr(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(BEq, attributes(lean))]
 pub fn derive_beq(input: TokenStream) -> TokenStream {
     run(input, beq)
+}
+
+/// `deriving Inhabited` (Lean/Elab/Deriving/Inhabited.lean): the default value the generator
+/// read from the `<inst>.default` definition (`#[lean(default = ..)]`).
+fn inhabited(info: &Info) -> Tokens {
+    let rust = &info.rust;
+    let Some(e) = &info.default else {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "missing #[lean(default = ..)]",
+        )
+        .to_compile_error();
+    };
+    quote! {
+        impl crate::derive::Inhabited for #rust {
+            fn default_value() -> Self {
+                #[allow(unused_imports)]
+                use crate::prelude::*;
+                #e
+            }
+        }
+    }
+}
+
+/// `deriving Inhabited` (Lean/Elab/Deriving/Inhabited.lean).
+#[proc_macro_derive(Inhabited, attributes(lean))]
+pub fn derive_inhabited(input: TokenStream) -> TokenStream {
+    run(input, inhabited)
 }

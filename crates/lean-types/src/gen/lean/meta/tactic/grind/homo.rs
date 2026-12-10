@@ -96,8 +96,11 @@ impl HomoPredTheoremApi for HomoPredTheorem {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::homo::HomoPredTheorem as crate::lean::meta::tactic::grind::homo::HomoPredTheoremApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Meta.Grind.HomoPredTheorem", rust = crate::lean::meta::tactic::grind::homo::HomoPredTheorem, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "arity", get = arity, ty = lean_obj::Nat)]
     #[lean(raw = decl_name)]
     #[lean(raw = arity)]
     pub struct HomoPredTheorem;

@@ -3,7 +3,18 @@
 
 /// `Lean.Parser.LeadingIdentBehavior` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::parser::basic::LeadingIdentBehavior::Default)]
 #[lean(name = "Lean.Parser.LeadingIdentBehavior", rust = crate::lean::parser::basic::LeadingIdentBehavior, enumeration)]
 pub enum LeadingIdentBehavior {
     /// `Lean.Parser.LeadingIdentBehavior.default`
@@ -571,6 +582,13 @@ impl RecoveryContextApi for RecoveryContext {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::parser::basic::ParserCategory as crate::lean::parser::basic::ParserCategoryApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj>>>::null(); 32]))), <crate::lean::parser::basic::PrattParsingTables as crate::lean::parser::basic::PrattParsingTablesApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<crate::Prod<crate::lean::parser::types::Parser, lean_obj::Nat>> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<crate::Prod<crate::lean::parser::types::Parser, lean_obj::Nat>> as crate::ListApi<_>>::nil()), <crate::lean::parser::basic::LeadingIdentBehavior as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Parser.ParserCategory", rust = crate::lean::parser::basic::ParserCategory, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "kinds", get = kinds, ty = crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, lean_obj::Obj>)]
+    #[lean(field = "tables", get = tables, ty = crate::lean::parser::basic::PrattParsingTables)]
+    #[lean(field = "behavior", get = behavior, ty = crate::lean::parser::basic::LeadingIdentBehavior)]
     pub struct ParserCategory;
     pub struct PrattParsingTables;
     pub struct RecoveryContext;

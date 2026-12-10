@@ -2717,13 +2717,29 @@ pub mod kinds {
     pub struct FileWorker;
     pub struct ImportData;
     pub struct LogData;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::watchdog::LogMsg as crate::lean::server::watchdog::LogMsgApi>::deserialized(<crate::lean::data::json_rpc::MessageDirection as crate::derive::Inhabited>::default_value(), <crate::lean::data::json_rpc::Message as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Server.Watchdog.LogMsg", rust = crate::lean::server::watchdog::LogMsg, inductive)]
+    #[lean(ctor = "deserialized", variant = Deserialized, mk = <crate::lean::server::watchdog::LogMsg as crate::lean::server::watchdog::LogMsgApi>::deserialized(direction, msg), fields(direction: crate::lean::data::json_rpc::MessageDirection = "direction", msg: crate::lean::data::json_rpc::Message = "msg"))]
+    #[lean(ctor = "serialized", variant = Serialized, mk = <crate::lean::server::watchdog::LogMsg as crate::lean::server::watchdog::LogMsgApi>::serialized(direction, msg), fields(direction: crate::lean::data::json_rpc::MessageDirection = "direction", msg: lean_obj::LString = "msg"))]
     pub struct LogMsg;
     pub struct ModuleQueryMatch;
     pub struct ModuleQueryMatchScore;
     pub struct ReferenceData;
     pub struct ReferenceRequestContext;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::watchdog::RequestData as crate::lean::server::watchdog::RequestDataApi>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, crate::lean::server::watchdog::RequestQueueMap> as crate::lean_std::data::tree_map::basic::TreeMapApi<lean_obj::LString, crate::lean::server::watchdog::RequestQueueMap>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<lean_obj::LString, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::LString, lean_obj::Obj>>::leaf())), <crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::data::json_rpc::RequestID, lean_obj::LString> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::lean::data::json_rpc::RequestID, lean_obj::LString>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::lean::data::json_rpc::RequestID, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::lean::data::json_rpc::RequestID, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::lean::data::json_rpc::RequestID, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::lean::data::json_rpc::RequestID, lean_obj::Obj>>::leaf()))))]
+    #[lean(name = "Lean.Server.Watchdog.RequestData", rust = crate::lean::server::watchdog::RequestData, structure)]
+    #[lean(field = "requestQueues", get = request_queues, ty = crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, crate::lean::server::watchdog::RequestQueueMap>)]
+    #[lean(field = "uriByRequest", get = uri_by_request, ty = crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::data::json_rpc::RequestID, lean_obj::LString>)]
     pub struct RequestData;
     pub struct RequestIDTranslation;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::watchdog::RequestQueueMap as crate::lean::server::watchdog::RequestQueueMapApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::data::json_rpc::RequestID, crate::Prod<lean_obj::Nat, crate::lean::data::json_rpc::Request<crate::lean::data::json::basic::Json>>> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::lean::data::json_rpc::RequestID, crate::Prod<lean_obj::Nat, crate::lean::data::json_rpc::Request<crate::lean::data::json::basic::Json>>>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::lean::data::json_rpc::RequestID, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::lean::data::json_rpc::RequestID, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::lean::data::json_rpc::RequestID, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::lean::data::json_rpc::RequestID, lean_obj::Obj>>::leaf())), <crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, crate::Prod<crate::lean::data::json_rpc::RequestID, crate::lean::data::json_rpc::Request<crate::lean::data::json::basic::Json>>> as crate::lean_std::data::tree_map::basic::TreeMapApi<lean_obj::Nat, crate::Prod<crate::lean::data::json_rpc::RequestID, crate::lean::data::json_rpc::Request<crate::lean::data::json::basic::Json>>>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<lean_obj::Nat, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Nat, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Nat, lean_obj::Obj>>::leaf()))))]
+    #[lean(name = "Lean.Server.Watchdog.RequestQueueMap", rust = crate::lean::server::watchdog::RequestQueueMap, structure)]
+    #[lean(field = "i", get = i, ty = lean_obj::Nat)]
+    #[lean(field = "reqs", get = reqs, ty = crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::data::json_rpc::RequestID, crate::Prod<lean_obj::Nat, crate::lean::data::json_rpc::Request<crate::lean::data::json::basic::Json>>>)]
+    #[lean(field = "queue", get = queue, ty = crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, crate::Prod<crate::lean::data::json_rpc::RequestID, crate::lean::data::json_rpc::Request<crate::lean::data::json::basic::Json>>>)]
     pub struct RequestQueueMap;
     pub struct ServerContext;
     pub struct ServerEvent;

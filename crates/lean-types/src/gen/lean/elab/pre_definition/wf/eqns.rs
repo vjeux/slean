@@ -258,5 +258,16 @@ impl EqnInfoApi for EqnInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::wf::eqns::EqnInfo as crate::lean::elab::pre_definition::wf::eqns::EqnInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::args_packer::basic::ArgsPacker as crate::lean::meta::args_packer::basic::ArgsPackerApi>::mk(<lean_obj::LArray<lean_obj::LArray<crate::init::prelude::Name>>>::new()), <crate::lean::elab::pre_definition::fixed_params::FixedParamPerms as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.Elab.WF.EqnInfo", rust = crate::lean::elab::pre_definition::wf::eqns::EqnInfo, structure)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "value", get = value, ty = crate::lean::expr::Expr)]
+    #[lean(field = "declNames", get = decl_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "declNameNonRec", get = decl_name_non_rec, ty = crate::init::prelude::Name)]
+    #[lean(field = "argsPacker", get = args_packer, ty = crate::lean::meta::args_packer::basic::ArgsPacker)]
+    #[lean(field = "fixedParamPerms", get = fixed_param_perms, ty = crate::lean::elab::pre_definition::fixed_params::FixedParamPerms)]
     pub struct EqnInfo;
 }

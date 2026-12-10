@@ -8,6 +8,10 @@
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod gen_pp_doc_parser;
+
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
 pub mod safe;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.

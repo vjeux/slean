@@ -28,6 +28,10 @@ pub mod types;
 #[path = "gen/exports.rs"]
 pub mod exports;
 
+/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
+#[path = "gen/derived.rs"]
+pub mod derived;
+
 /// Every C symbol slean-simp exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
 pub fn entry_points() -> Vec<*const ()> {

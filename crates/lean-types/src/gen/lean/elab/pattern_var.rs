@@ -482,6 +482,25 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pattern_var::Context as crate::lean::elab::pattern_var::ContextApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::Option<crate::lean::declaration::ConstructorVal> as crate::OptionApi<_>>::none(), false, false, <lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::Boxed<crate::lean::expr::BinderInfo>>>>::new(), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::elab::arg::NamedArg>>::new(), <crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name> as crate::lean_std::data::hash_set::basic::HashSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::init::prelude::Name, lean_obj::Obj>>::nil(); 16]))))), <crate::List<crate::lean::elab::arg::Arg> as crate::ListApi<_>>::nil(), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.Elab.Term.CollectPatternVars.Context", rust = crate::lean::elab::pattern_var::Context, structure)]
+    #[lean(field = "funId", get = fun_id, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "ctorVal?", get = ctor_val_q, ty = crate::Option<crate::lean::declaration::ConstructorVal>)]
+    #[lean(field = "explicit", get = explicit, ty = bool)]
+    #[lean(field = "ellipsis", get = ellipsis, ty = bool)]
+    #[lean(field = "paramDecls", get = param_decls, ty = lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::Boxed<crate::lean::expr::BinderInfo>>>)]
+    #[lean(field = "paramDeclIdx", get = param_decl_idx, ty = lean_obj::Nat)]
+    #[lean(field = "namedArgs", get = named_args, ty = lean_obj::LArray<crate::lean::elab::arg::NamedArg>)]
+    #[lean(field = "usedNames", get = used_names, ty = crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>)]
+    #[lean(field = "args", get = args, ty = crate::List<crate::lean::elab::arg::Arg>)]
+    #[lean(field = "newArgs", get = new_args, ty = lean_obj::LArray<crate::init::prelude::TSyntax>)]
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pattern_var::State as crate::lean::elab::pattern_var::StateApi>::mk(<crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf()))), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.Elab.Term.CollectPatternVars.State", rust = crate::lean::elab::pattern_var::State, structure)]
+    #[lean(field = "found", get = found, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
+    #[lean(field = "vars", get = vars, ty = lean_obj::LArray<crate::init::prelude::Syntax>)]
+    #[lean(field = "choiceResolutions", get = choice_resolutions, ty = lean_obj::LArray<crate::lean::elab::info_tree::types::ChoiceResolutionInfo>)]
     pub struct State;
 }

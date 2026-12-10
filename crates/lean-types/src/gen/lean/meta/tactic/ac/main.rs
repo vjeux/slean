@@ -270,6 +270,14 @@ impl PreExprApi for PreExpr {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::ac::main::PreContext as crate::lean::meta::tactic::ac::main::PreContextApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Meta.AC.PreContext", rust = crate::lean::meta::tactic::ac::main::PreContext, structure)]
+    #[lean(field = "id", get = id, ty = lean_obj::Nat)]
+    #[lean(field = "op", get = op, ty = crate::lean::expr::Expr)]
+    #[lean(field = "assoc", get = assoc, ty = crate::lean::expr::Expr)]
+    #[lean(field = "comm", get = comm, ty = crate::Option<crate::lean::expr::Expr>)]
+    #[lean(field = "idem", get = idem, ty = crate::Option<crate::lean::expr::Expr>)]
     pub struct PreContext;
     pub struct PreExpr;
 }

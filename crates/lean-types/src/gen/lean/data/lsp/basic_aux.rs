@@ -225,7 +225,9 @@ pub mod kinds {
         lean_derive::BEq,
         lean_derive::Hashable,
         lean_derive::Repr,
+        lean_derive::Inhabited,
     )]
+    #[lean(default = <crate::lean::data::lsp::basic_aux::Position as crate::lean::data::lsp::basic_aux::PositionApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Lsp.Position", rust = crate::lean::data::lsp::basic_aux::Position, structure)]
     #[lean(field = "line", get = line, ty = lean_obj::Nat)]
     #[lean(field = "character", get = character, ty = lean_obj::Nat)]
@@ -241,7 +243,9 @@ pub mod kinds {
         lean_derive::BEq,
         lean_derive::Hashable,
         lean_derive::Repr,
+        lean_derive::Inhabited,
     )]
+    #[lean(default = <crate::lean::data::lsp::basic_aux::Range as crate::lean::data::lsp::basic_aux::RangeApi>::mk(<crate::lean::data::lsp::basic_aux::Position as crate::derive::Inhabited>::default_value(), <crate::lean::data::lsp::basic_aux::Position as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Lean.Lsp.Range", rust = crate::lean::data::lsp::basic_aux::Range, structure)]
     #[lean(field = "start", get = start, ty = crate::lean::data::lsp::basic_aux::Position)]
     #[lean(field = "end", get = end, ty = crate::lean::data::lsp::basic_aux::Position)]

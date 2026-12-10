@@ -2003,6 +2003,13 @@ impl lean_obj::HashEq for kinds::RefIdent {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DeclInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::internal::ImportInfo as crate::lean::data::lsp::internal::ImportInfoApi>::mk(lean_obj::LString::new(""), false, false, false))]
+    #[lean(name = "Lean.Lsp.ImportInfo", rust = crate::lean::data::lsp::internal::ImportInfo, structure)]
+    #[lean(field = "module", get = module, ty = lean_obj::LString)]
+    #[lean(field = "isPrivate", get = is_private, ty = bool)]
+    #[lean(field = "isAll", get = is_all, ty = bool)]
+    #[lean(field = "isMeta", get = is_meta, ty = bool)]
     pub struct ImportInfo;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.LeanDeclIdent", rust = crate::lean::data::lsp::internal::LeanDeclIdent, structure)]
@@ -2044,7 +2051,8 @@ pub mod kinds {
     #[lean(ctor = "allExcept", variant = AllExcept, mk = <crate::lean::data::lsp::internal::OpenNamespace as crate::lean::data::lsp::internal::OpenNamespaceApi>::all_except(namespace, exceptions), fields(namespace: crate::init::prelude::Name = "namespace", exceptions: lean_obj::LArray<crate::init::prelude::Name> = "exceptions"))]
     #[lean(ctor = "renamed", variant = Renamed, mk = <crate::lean::data::lsp::internal::OpenNamespace as crate::lean::data::lsp::internal::OpenNamespaceApi>::renamed(from, to), fields(from: crate::init::prelude::Name = "from", to: crate::init::prelude::Name = "to"))]
     pub struct OpenNamespace;
-    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::internal::RefIdent as crate::lean::data::lsp::internal::RefIdentApi>::r#const(lean_obj::LString::new(""), lean_obj::LString::new("")))]
     #[lean(name = "Lean.Lsp.RefIdent", rust = crate::lean::data::lsp::internal::RefIdent, inductive)]
     #[lean(ctor = "const", variant = Const, mk = <crate::lean::data::lsp::internal::RefIdent as crate::lean::data::lsp::internal::RefIdentApi>::r#const(module_name, ident_name), fields(module_name: lean_obj::LString = "moduleName", ident_name: lean_obj::LString = "identName"))]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::data::lsp::internal::RefIdent as crate::lean::data::lsp::internal::RefIdentApi>::fvar(module_name, id), fields(module_name: lean_obj::LString = "moduleName", id: lean_obj::LString = "id"))]
@@ -2055,5 +2063,13 @@ pub mod kinds {
     #[lean(ctor = "f", variant = F, mk = <crate::lean::data::lsp::internal::RefIdentJsonRepr as crate::lean::data::lsp::internal::RefIdentJsonReprApi>::f(m, i), fields(m: lean_obj::LString = "m", i: lean_obj::LString = "i"))]
     pub struct RefIdentJsonRepr;
     pub struct RefInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::internal::Location as crate::lean::data::lsp::internal::LocationApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::LString::new("")))]
+    #[lean(name = "Lean.Lsp.RefInfo.Location", rust = crate::lean::data::lsp::internal::Location, structure)]
+    #[lean(field = "startPosLine", get = start_pos_line, ty = lean_obj::Nat)]
+    #[lean(field = "startPosCharacter", get = start_pos_character, ty = lean_obj::Nat)]
+    #[lean(field = "endPosLine", get = end_pos_line, ty = lean_obj::Nat)]
+    #[lean(field = "endPosCharacter", get = end_pos_character, ty = lean_obj::Nat)]
+    #[lean(field = "parentDecl", get = parent_decl, ty = lean_obj::LString)]
     pub struct Location;
 }

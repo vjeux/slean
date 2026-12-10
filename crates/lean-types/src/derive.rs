@@ -706,3 +706,9 @@ impl<T: crate::BoxedScalar + Repr + Copy> Repr for crate::Boxed<T> {
     }
     const ATOM: bool = T::ATOM;
 }
+
+/// `Inhabited`: a type's default value, as `deriving Inhabited` builds it (lean-derive, spec 002
+/// FR17).
+pub trait Inhabited: Sized {
+    fn default_value() -> Self;
+}

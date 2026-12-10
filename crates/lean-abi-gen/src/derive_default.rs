@@ -1,0 +1,720 @@
+//! `deriving Inhabited`'s default values for lean-derive (spec 002 FR17): the kernel value of
+//! each `<inst>.default` definition, read from the .olean, written as the Rust expression that
+//! builds it (spec 024 DEC-1: data generated from definitions, never from compiled code).
+//!
+//! The translation reads constructor applications, literals and the definitions they reach
+//! (instances, `{}`, `#[]`, small arithmetic on literals), substituting a definition's
+//! arguments for its bound variables; anything else is left out, with the reason.
+
+use crate::safe_views::fty;
+use crate::types::{Field, Inductive, RustTy, Scalar, TypeDb};
+use crate::views::upper_camel;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_term::{ExprId, ExprView, Terms};
+use std::rc::Rc;
+
+/// How deep a default value's terms nest before the translation gives up.
+const MAX_DEPTH: u32 = 96;
+
+/// A translation in progress: the derived `Inhabited` instances usable through lean-derive's
+/// trait (instance name -> type name), and the types the value reaches through them.
+pub(crate) struct DefaultCx<'a> {
+    pub insts: &'a FxHashMap<String, String>,
+    pub ok: &'a FxHashSet<String>,
+    pub deps: Vec<String>,
+}
+
+/// The values of the bound variables: `#0` first, each with the environment it is read in.
+#[derive(Clone, Default)]
+struct Env(Option<Rc<(ExprId, Env, Env)>>);
+
+impl Env {
+    fn push(&self, e: ExprId, env: &Env) -> Env {
+        Env(Some(Rc::new((e, env.clone(), self.clone()))))
+    }
+
+    fn get(&self, i: u32) -> Option<(ExprId, Env)> {
+        let mut cur = self;
+        let mut k = i;
+        loop {
+            let node = cur.0.as_ref()?;
+            if k == 0 {
+                return Some((node.0, node.1.clone()));
+            }
+            k -= 1;
+            cur = &node.2;
+        }
+    }
+}
+
+impl TypeDb {
+    /// The Rust type of a non-parametric inductive's values: its enumeration or its view.
+    pub(crate) fn self_ty(&self, ind: &Inductive) -> Option<RustTy> {
+        let path = self.view_path(&ind.name)?;
+        match self.impure.get(&ind.name).copied().and_then(|i| i.scalar()) {
+            Some(repr) => Some(RustTy::Enum { path, repr }),
+            None => Some(RustTy::View {
+                path,
+                args: Vec::new(),
+                trivial: self.trivial.contains_key(&ind.name),
+            }),
+        }
+    }
+
+    /// The Rust expression of `ind`'s derived default value (`<ns>.instInhabited<T>.default`), or
+    /// why it can't be written.
+    pub(crate) fn inhabited_value(
+        &self,
+        ind: &Inductive,
+        cx: &mut DefaultCx<'_>,
+    ) -> Result<String, String> {
+        if ind.num_params + ind.num_indices > 0 {
+            return Err("a parametric type".into());
+        }
+        let (ns, last) = match ind.name.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), ind.name.clone()),
+        };
+        let decl = format!("{ns}instInhabited{last}.default");
+        let rec = self.record(&decl).ok_or_else(|| format!("no {decl}"))?;
+        let value = ExprId(self.db.consts()[rec as usize].value);
+        let want = self.self_ty(ind).ok_or("no view")?;
+        self.dv(value, &Env::default(), &want, false, cx, 0)
+    }
+
+    /// `e` without its metadata, and with a bound variable replaced by its value.
+    fn resolve(&self, mut e: ExprId, env: &Env) -> (ExprId, Env) {
+        let t = self.db.terms();
+        let mut env = env.clone();
+        loop {
+            match t.expr_view(e) {
+                ExprView::MData(_, b) => e = b,
+                ExprView::BVar(i) => match env.get(i) {
+                    Some((v, venv)) => {
+                        e = v;
+                        env = venv;
+                    }
+                    None => return (e, env),
+                },
+                _ => return (e, env),
+            }
+        }
+    }
+
+    /// The Rust expression of the term `e` (in `env`), of Rust type `want` (`boxed`: inside a
+    /// container, where scalars are boxed).
+    fn dv(
+        &self,
+        e: ExprId,
+        env: &Env,
+        want: &RustTy,
+        boxed: bool,
+        cx: &mut DefaultCx<'_>,
+        depth: u32,
+    ) -> Result<String, String> {
+        if depth > MAX_DEPTH {
+            return Err("nested too deep".into());
+        }
+        let (e, env) = self.resolve(e, env);
+        let t = self.db.terms();
+        let v = match t.expr_view(e) {
+            ExprView::NatSmall(n) => return lit_nat(n, want, boxed),
+            ExprView::Str(s) => {
+                return match want {
+                    RustTy::Str => Ok(format!("lean_obj::LString::new({:?})", t.str(s))),
+                    _ => Err("a string literal of another type".into()),
+                };
+            }
+            ExprView::App(..) | ExprView::Const(..) => {
+                let (head, args) = self.head_args(e);
+                let Some(head) = head else {
+                    return Err("an application of a non-constant".into());
+                };
+                // A number computed from literals.
+                if matches!(want, RustTy::Nat | RustTy::Int | RustTy::Scalar(_))
+                    && let Some(n) = self.eval_nat(e, &env, depth + 1)
+                {
+                    return lit_nat(n, want, boxed);
+                }
+                self.dv_app(&head, &args, &env, want, cx, depth)?
+            }
+            ExprView::BVar(_) => return Err("a free bound variable".into()),
+            ExprView::Lam(..) => return Err("a function".into()),
+            ExprView::Let(_, _, val, body, _) => {
+                return self.dv(body, &env.push(val, &env), want, boxed, cx, depth + 1);
+            }
+            ExprView::Proj(_, idx, s) => {
+                // A projection of a constructor application (after unfolding definitions): that
+                // field.
+                let (mut s, mut senv) = self.resolve(s, &env);
+                for _ in 0..MAX_DEPTH {
+                    let (h, xs) = self.head_args(s);
+                    let h = h.ok_or("a projection of a non-constant")?;
+                    if let Some(ind) = self.ctor_type(&h) {
+                        let np = self.inductive(&ind).map_or(0, |i| i.num_params as usize);
+                        let f = *xs
+                            .get(np + idx as usize)
+                            .ok_or("a projection out of range")?;
+                        return self.dv(f, &senv, want, boxed, cx, depth + 1);
+                    }
+                    let (body, benv, rest) = self.definition_body(&h, &xs, &senv)?;
+                    if !rest.is_empty() {
+                        return Err(format!("{h}: applied past its lambdas"));
+                    }
+                    (s, senv) = self.resolve(body, &benv);
+                }
+                return Err("nested too deep".into());
+            }
+            ExprView::Sort(_) | ExprView::Pi(..) => {
+                return Err("a type in a relevant position".into());
+            }
+            _ => return Err("a free variable or metavariable".into()),
+        };
+        Ok(box_if(v, want, boxed))
+    }
+
+    /// `head args` (in `env`), of Rust type `want` (unboxed).
+    fn dv_app(
+        &self,
+        head: &str,
+        args: &[ExprId],
+        env: &Env,
+        want: &RustTy,
+        cx: &mut DefaultCx<'_>,
+        depth: u32,
+    ) -> Result<String, String> {
+        let d = depth + 1;
+        let arg = |i: usize| -> Result<ExprId, String> {
+            args.get(i)
+                .copied()
+                .ok_or_else(|| format!("{head}: missing argument {i}"))
+        };
+        // An untyped value of a built-in type: built as that type, then as an object.
+        if matches!(want, RustTy::Obj) {
+            let o = Box::new(RustTy::Obj);
+            let alt = match head {
+                "Array.mk"
+                | "List.toArray"
+                | "Array.mkEmpty"
+                | "Array.emptyWithCapacity"
+                | "Array.empty"
+                | "Array.replicate" => Some(RustTy::Array(o)),
+                "List.nil" | "List.cons" => Some(RustTy::List(o)),
+                "Option.none" | "Option.some" => Some(RustTy::Option(o)),
+                "Prod.mk" => Some(RustTy::Prod(o.clone(), o)),
+                "Unit.unit" | "PUnit.unit" => Some(RustTy::Unit),
+                _ => None,
+            };
+            if let Some(alt) = alt {
+                let v = self.dv_app(head, args, env, &alt, cx, d)?;
+                return Ok(format!("lean_obj::Value::into_obj({v})"));
+            }
+        }
+        match (head, want) {
+            ("Inhabited.default", _) if args.len() == 2 => {
+                return self.inst_value(arg(1)?, env, "Inhabited.mk", want, cx, d);
+            }
+            ("EmptyCollection.emptyCollection", _) if args.len() == 2 => {
+                return self.inst_value(arg(1)?, env, "EmptyCollection.mk", want, cx, d);
+            }
+            ("Int.ofNat" | "Int.negSucc", RustTy::Int) if args.len() == 1 => {
+                let n = self
+                    .eval_nat(arg(0)?, env, d)
+                    .ok_or_else(|| format!("{head} of a non-literal"))?;
+                let n = i64::try_from(n).map_err(|_| "a big integer literal")?;
+                let v = if head == "Int.ofNat" { n } else { -n - 1 };
+                return Ok(format!("lean_obj::Int::from_i64({v})"));
+            }
+            ("Bool.false", RustTy::Bool) => return Ok("false".into()),
+            ("Bool.true", RustTy::Bool) => return Ok("true".into()),
+            ("Option.none", RustTy::Option(_)) => {
+                return Ok(format!(
+                    "<{} as crate::OptionApi<_>>::none()",
+                    want_ty(want)
+                ));
+            }
+            ("Option.some", RustTy::Option(a)) if args.len() == 2 => {
+                let x = self.dv(arg(1)?, env, a, true, cx, d)?;
+                return Ok(format!(
+                    "<{} as crate::OptionApi<_>>::some({x})",
+                    want_ty(want)
+                ));
+            }
+            ("List.nil", RustTy::List(_)) => {
+                return Ok(format!("<{} as crate::ListApi<_>>::nil()", want_ty(want)));
+            }
+            ("List.cons", RustTy::List(a)) if args.len() == 3 => {
+                let h = self.dv(arg(1)?, env, a, true, cx, d)?;
+                let tl = self.dv(arg(2)?, env, want, false, cx, d)?;
+                return Ok(format!(
+                    "<{} as crate::ListApi<_>>::cons({h}, {tl})",
+                    want_ty(want)
+                ));
+            }
+            ("Prod.mk", RustTy::Prod(a, b)) if args.len() == 4 => {
+                let x = self.dv(arg(2)?, env, a, true, cx, d)?;
+                let y = self.dv(arg(3)?, env, b, true, cx, d)?;
+                return Ok(format!(
+                    "<{} as crate::ProdApi<_, _>>::new({x}, {y})",
+                    want_ty(want)
+                ));
+            }
+            ("Unit.unit" | "PUnit.unit", RustTy::Unit) => {
+                return Ok("lean_obj::Obj::boxed(0)".into());
+            }
+            ("Array.mkEmpty" | "Array.emptyWithCapacity", RustTy::Array(_)) => {
+                return Ok(format!("<{}>::new()", want_ty(want)));
+            }
+            ("Array.empty", RustTy::Array(_)) if args.len() == 1 => {
+                return Ok(format!("<{}>::new()", want_ty(want)));
+            }
+            ("Array.replicate", RustTy::Array(a)) if args.len() == 3 => {
+                let n = self.eval_nat(arg(1)?, env, d).ok_or_else(|| {
+                    format!(
+                        "Array.replicate of a size that is no literal ({:?})",
+                        self.head_args(self.resolve(args[1], env).0).0
+                    )
+                })?;
+                let v = self.dv(arg(2)?, env, a, true, cx, d)?;
+                return Ok(format!("lean_obj::LArray::from_vec(vec![{v}; {n}])"));
+            }
+            ("List.toArray" | "Array.mk", RustTy::Array(a)) if args.len() == 2 => {
+                let mut elems = Vec::new();
+                let (mut l, mut lenv) = (arg(1)?, env.clone());
+                loop {
+                    let (le, len_env) = self.resolve(l, &lenv);
+                    let (h, xs) = self.head_args(le);
+                    match (h.as_deref(), xs.len()) {
+                        (Some("List.nil"), 1) => break,
+                        (Some("List.cons"), 3) => {
+                            elems.push(self.dv(xs[1], &len_env, a, true, cx, d)?);
+                            l = xs[2];
+                            lenv = len_env;
+                        }
+                        _ => return Err("an array of a non-literal list".into()),
+                    }
+                }
+                return Ok(format!(
+                    "lean_obj::LArray::from_vec(vec![{}])",
+                    elems.join(", ")
+                ));
+            }
+            ("Char.ofNat", RustTy::Char) if args.len() == 1 => {
+                let n = self
+                    .eval_nat(arg(0)?, env, d)
+                    .ok_or("Char.ofNat of a non-literal")?;
+                return Ok(format!("{n}u32"));
+            }
+            (h, RustTy::View { path, .. })
+                if path == "init::prelude::Name"
+                    && (h == "Lean.Name.mkSimple"
+                        || h.strip_prefix("Lean.Name.mkStr")
+                            .is_some_and(|k| k.parse::<usize>().is_ok())) =>
+            {
+                let name = "<crate::init::prelude::Name as crate::init::prelude::NameApi>";
+                let mut v = format!("{name}::anonymous()");
+                let t = self.db.terms();
+                for a in args {
+                    let (a, _) = self.resolve(*a, env);
+                    let ExprView::Str(s) = t.expr_view(a) else {
+                        return Err(format!("{h} of a non-literal"));
+                    };
+                    v = format!("{name}::str({v}, lean_obj::LString::new({:?}))", t.str(s));
+                }
+                return Ok(v);
+            }
+            _ => {}
+        }
+        // A constructor of a type with a view or an enumeration.
+        if let Some(ind_name) = self.ctor_type(head) {
+            return self.dv_ctor(&ind_name, head, args, env, want, cx, d);
+        }
+        // Another definition: its value, its arguments for its bound variables.
+        let (body, benv, rest) = self.definition_body(head, args, env)?;
+        if !rest.is_empty() {
+            return Err(format!("{head}: applied past its lambdas"));
+        }
+        self.dv(body, &benv, want, false, cx, d)
+    }
+
+    /// The value of the instance term `inst` (of a one-field class whose constructor is `mk`).
+    fn inst_value(
+        &self,
+        inst: ExprId,
+        env: &Env,
+        mk: &str,
+        want: &RustTy,
+        cx: &mut DefaultCx<'_>,
+        depth: u32,
+    ) -> Result<String, String> {
+        if depth > MAX_DEPTH {
+            return Err("nested too deep".into());
+        }
+        let (inst, env) = self.resolve(inst, env);
+        let (h, args) = self.head_args(inst);
+        let h = h.ok_or("an instance that is not a constant")?;
+        // A derived instance: lean-derive's `Inhabited` impl.
+        if mk == "Inhabited.mk" && args.is_empty() {
+            let same = |ty: &String| match (want, self.view_path(ty)) {
+                (RustTy::View { path, .. } | RustTy::Enum { path, .. }, Some(p)) => *path == p,
+                _ => false,
+            };
+            if let Some(ty) = cx
+                .insts
+                .get(&h)
+                .filter(|ty| cx.ok.contains(*ty) && same(ty))
+            {
+                let ty = ty.clone();
+                let path = self.view_path(&ty).ok_or("no view")?;
+                cx.deps.push(ty);
+                return Ok(format!(
+                    "<crate::{path} as crate::derive::Inhabited>::default_value()"
+                ));
+            }
+        }
+        // `mk _ v`, directly or as the instance definition's value.
+        if h == mk && args.len() == 2 {
+            return self.dv(args[1], &env, want, false, cx, depth + 1);
+        }
+        let (body, benv, rest) = self.definition_body(&h, &args, &env)?;
+        if !rest.is_empty() {
+            return Err(format!("{h}: applied past its lambdas"));
+        }
+        self.inst_value(body, &benv, mk, want, cx, depth + 1)
+    }
+
+    /// `ctor args` (in `env`) of the inductive `ind_name`.
+    #[allow(clippy::too_many_arguments)]
+    fn dv_ctor(
+        &self,
+        ind_name: &str,
+        ctor: &str,
+        args: &[ExprId],
+        env: &Env,
+        want: &RustTy,
+        cx: &mut DefaultCx<'_>,
+        depth: u32,
+    ) -> Result<String, String> {
+        let ind = self.inductive(ind_name).ok_or("not an inductive")?;
+        let path = self.view_path(ind_name).ok_or("no view")?;
+        let np = ind.num_params as usize;
+        let generics = self.type_params(&ind);
+        // A one-field structure over a scalar has the scalar's Rust type: its value is the field's.
+        if self.trivial.contains_key(ind_name)
+            && !matches!(want, RustTy::View { path: p, .. } if *p == path)
+        {
+            let cv = self
+                .api_ctors(&ind, &generics)
+                .into_iter()
+                .find(|c| c.lean_name == ctor)
+                .ok_or("no constructor view")?;
+            let rel: Vec<usize> = cv
+                .fields
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| !matches!(f.place, Field::Erased | Field::Void))
+                .map(|(i, _)| i)
+                .collect();
+            return match rel.as_slice() {
+                [i] if args.len() > np + i => self.dv(args[np + i], env, want, false, cx, depth),
+                _ => Err("a trivial structure's constructor".into()),
+            };
+        }
+        // An untyped field (a type parameter the view leaves untyped): the value built with
+        // every type argument untyped, as an object.
+        if matches!(want, RustTy::Obj)
+            && !self.trivial.contains_key(ind_name)
+            && !BUILTIN.contains(&ind_name)
+        {
+            let objs = RustTy::View {
+                path: path.clone(),
+                args: vec![RustTy::Obj; generics.len()],
+                trivial: false,
+            };
+            if self
+                .impure
+                .get(ind_name)
+                .copied()
+                .and_then(|i| i.scalar())
+                .is_none()
+            {
+                let v = self.dv_ctor(ind_name, ctor, args, env, &objs, cx, depth)?;
+                return Ok(format!("lean_obj::Value::into_obj({v})"));
+            }
+        }
+        match want {
+            RustTy::Enum { path: p, .. } if *p == path => {
+                let i = ind
+                    .ctors
+                    .iter()
+                    .position(|c| c == ctor)
+                    .ok_or("not a constructor")?;
+                let mut v = upper_camel(ctor.rsplit('.').next().unwrap_or(ctor));
+                if ind.ctors[..i]
+                    .iter()
+                    .any(|c| upper_camel(c.rsplit('.').next().unwrap_or(c)) == v)
+                {
+                    v = format!("{v}{i}");
+                }
+                Ok(format!("crate::{path}::{v}"))
+            }
+            RustTy::View {
+                path: p,
+                args: targs,
+                ..
+            } if *p == path => {
+                if targs.len() != generics.len() {
+                    return Err(format!("{ctor}: type arguments"));
+                }
+                let cvs = self.api_ctors(&ind, &generics);
+                // The view's constructor function: `mk` for a structure (one constructor with
+                // fields), else the constructor's own name.
+                let structure =
+                    cvs.len() == 1 && (!cvs[0].fields.is_empty() || cvs[0].num_objs > 0);
+                let cv = cvs
+                    .into_iter()
+                    .find(|c| c.lean_name == ctor)
+                    .ok_or_else(|| format!("no constructor view {ctor} in {ind_name}"))?;
+                if args.len() != np + cv.fields.len() {
+                    return Err(format!("{ctor}: a partial application"));
+                }
+                let mut vals = Vec::new();
+                for (f, a) in cv.fields.iter().zip(&args[np..]) {
+                    if matches!(f.place, Field::Erased | Field::Void) {
+                        continue;
+                    }
+                    let fty = subst(&f.ty, &generics, targs);
+                    vals.push(self.dv(*a, env, &fty, false, cx, depth)?);
+                }
+                let fname = if structure || self.trivial.contains_key(ind_name) {
+                    "mk".to_string()
+                } else {
+                    cv.ident.clone()
+                };
+                let tys = if targs.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "<{}>",
+                        targs
+                            .iter()
+                            .map(|t| crate::safe_views::sty(t, &[]))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                };
+                Ok(format!(
+                    "<crate::{path}{tys} as crate::{path}Api{tys}>::{fname}({})",
+                    vals.join(", ")
+                ))
+            }
+            _ => Err(format!("{ctor}: a value of another Rust type ({want:?})")),
+        }
+    }
+
+    /// `head`'s definition value under one lambda per argument, with the arguments (in `env`)
+    /// as the values of its bound variables; the arguments past its lambdas.
+    fn definition_body<'b>(
+        &self,
+        head: &str,
+        args: &'b [ExprId],
+        env: &Env,
+    ) -> Result<(ExprId, Env, &'b [ExprId]), String> {
+        let rec = self
+            .record(head)
+            .ok_or_else(|| format!("{head}: no declaration"))?;
+        let r = self.db.consts()[rec as usize];
+        if r.kind != slean_db::format::kind::DEFN {
+            return Err(format!("{head}: not a definition"));
+        }
+        let t = self.db.terms();
+        let mut body = ExprId(r.value);
+        let mut benv = Env::default();
+        let mut i = 0;
+        while i < args.len() {
+            let ExprView::Lam(_, _, b, _) = t.expr_view(body) else {
+                break;
+            };
+            benv = benv.push(args[i], env);
+            body = b;
+            i += 1;
+        }
+        Ok((body, benv, &args[i..]))
+    }
+
+    /// The natural number `e` (in `env`) computes, when it is literals and a little arithmetic.
+    fn eval_nat(&self, e: ExprId, env: &Env, depth: u32) -> Option<u64> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let (e, env) = self.resolve(e, env);
+        let t = self.db.terms();
+        if let ExprView::NatSmall(n) = t.expr_view(e) {
+            return Some(n);
+        }
+        let (head, args) = self.head_args(e);
+        let head = head?;
+        let a = |i: usize| self.eval_nat(*args.get(i)?, &env, depth + 1);
+        match (head.as_str(), args.len()) {
+            ("OfNat.ofNat", 3) => a(1),
+            ("Nat.zero", 0) => Some(0),
+            ("Nat.succ", 1) => a(0)?.checked_add(1),
+            ("HAdd.hAdd", 6) => a(4)?.checked_add(a(5)?),
+            // Truncated on `Nat`, wrapped on fixed-width types: only the exact case is taken.
+            ("HSub.hSub", 6) => a(4)?.checked_sub(a(5)?),
+            ("HMul.hMul", 6) => a(4)?.checked_mul(a(5)?),
+            ("HDiv.hDiv", 6) => a(4)?.checked_div(a(5)?),
+            ("HMod.hMod", 6) => a(4)?.checked_rem(a(5)?),
+            ("Nat.add", 2) => a(0)?.checked_add(a(1)?),
+            ("Nat.sub", 2) => Some(a(0)?.saturating_sub(a(1)?)),
+            ("Nat.mul", 2) => a(0)?.checked_mul(a(1)?),
+            ("Nat.div", 2) => a(0)?.checked_div(a(1)?),
+            ("Nat.nextPowerOfTwo", 1) => a(0)?.checked_next_power_of_two(),
+            ("HPow.hPow", 6) => a(4)?.checked_pow(u32::try_from(a(5)?).ok()?),
+            ("Nat.pow", 2) => a(0)?.checked_pow(u32::try_from(a(1)?).ok()?),
+            ("HShiftLeft.hShiftLeft", 6) => a(4)?.checked_shl(u32::try_from(a(5)?).ok()?),
+            ("HShiftRight.hShiftRight", 6) => a(4)?.checked_shr(u32::try_from(a(5)?).ok()?),
+            ("HOr.hOr", 6) => Some(a(4)? | a(5)?),
+            ("HAnd.hAnd", 6) => Some(a(4)? & a(5)?),
+            ("Nat.shiftLeft", 2) => a(0)?.checked_shl(u32::try_from(a(1)?).ok()?),
+            (
+                "UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat" | "USize.toNat"
+                | "UInt8.ofNat" | "UInt16.ofNat" | "UInt32.ofNat" | "UInt64.ofNat" | "USize.ofNat"
+                | "UInt8.ofNatLT" | "UInt16.ofNatLT" | "UInt32.ofNatLT" | "UInt64.ofNatLT"
+                | "USize.ofNatLT",
+                1 | 2,
+            ) => a(0),
+            _ => {
+                let (body, benv, rest) = self.definition_body(&head, &args, &env).ok()?;
+                if !rest.is_empty() {
+                    return None;
+                }
+                self.eval_nat(body, &benv, depth + 1)
+            }
+        }
+    }
+
+    /// The inductive type of the constructor `c`, if `c` is one.
+    fn ctor_type(&self, c: &str) -> Option<String> {
+        let rec = self.record(c)?;
+        if self.db.consts()[rec as usize].kind != slean_db::format::kind::CTOR {
+            return None;
+        }
+        match self.db.constant(rec).ok()? {
+            slean_olean::decode::ConstantInfo::Ctor { induct, .. } => Some(self.name(induct)),
+            _ => None,
+        }
+    }
+
+    /// The constructors of `ind`'s view as its API names them: the runtime constructors (a
+    /// computed-field type's `._impl` ones), duplicate names numbered as the view numbers them.
+    fn api_ctors(&self, ind: &Inductive, generics: &[u32]) -> Vec<crate::views::CtorView> {
+        let runtime = self
+            .inductive(&format!("{}._impl", ind.name))
+            .map_or_else(|| ind.ctors.clone(), |i| i.ctors);
+        let mut ctors: Vec<crate::views::CtorView> = runtime
+            .iter()
+            .map(|c| self.ctor_view(ind, c, generics))
+            .collect();
+        let mut fns = FxHashSet::default();
+        for (i, c) in ctors.iter_mut().enumerate() {
+            if !fns.insert(c.ident.clone()) {
+                c.ident = format!("{}_{i}", c.ident.trim_start_matches("r#"));
+                fns.insert(c.ident.clone());
+            }
+        }
+        ctors
+    }
+}
+
+/// `ty` with the view's type parameters (`generics`) replaced by its arguments.
+fn subst(ty: &RustTy, generics: &[u32], args: &[RustTy]) -> RustTy {
+    let s = |t: &RustTy| Box::new(subst(t, generics, args));
+    match ty {
+        RustTy::Param(i) => generics
+            .iter()
+            .position(|g| g == i)
+            .and_then(|k| args.get(k).cloned())
+            .unwrap_or(RustTy::Obj),
+        RustTy::Array(t) => RustTy::Array(s(t)),
+        RustTy::List(t) => RustTy::List(s(t)),
+        RustTy::Option(t) => RustTy::Option(s(t)),
+        RustTy::Prod(a, b) => RustTy::Prod(s(a), s(b)),
+        RustTy::View {
+            path,
+            args: a,
+            trivial,
+        } => RustTy::View {
+            path: path.clone(),
+            args: a.iter().map(|t| subst(t, generics, args)).collect(),
+            trivial: *trivial,
+        },
+        t => t.clone(),
+    }
+}
+
+/// The Rust type `want` spelled inside lean-types.
+fn want_ty(want: &RustTy) -> String {
+    fty(want, &[])
+}
+
+/// A number literal `n` of Rust type `want`.
+fn lit_nat(n: u64, want: &RustTy, boxed: bool) -> Result<String, String> {
+    let v = match want {
+        RustTy::Nat => format!("lean_obj::Nat::from_u64({n})"),
+        RustTy::Int => format!(
+            "lean_obj::Int::from_i64({})",
+            i64::try_from(n).map_err(|_| "a big integer")?
+        ),
+        RustTy::Scalar(s) => match s {
+            Scalar::F64 | Scalar::F32 => return Err("a float literal".into()),
+            _ => format!("{n}{}", s.rust()),
+        },
+        _ => return Err("a number literal of another type".into()),
+    };
+    Ok(box_if(v, want, boxed))
+}
+
+/// `v` boxed when it is a scalar stored in a container.
+fn box_if(v: String, want: &RustTy, boxed: bool) -> String {
+    if boxed
+        && matches!(
+            want,
+            RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
+        )
+    {
+        format!(
+            "<crate::Boxed<{}> as crate::BoxedApi<_>>::new({v})",
+            fty(want, &[])
+        )
+    } else {
+        v
+    }
+}
+
+/// Types lean-types writes by hand (no generated view to build them through).
+const BUILTIN: &[&str] = &[
+    "Array",
+    "List",
+    "Option",
+    "Prod",
+    "Nat",
+    "Int",
+    "String",
+    "Bool",
+    "Char",
+    "UInt8",
+    "UInt16",
+    "UInt32",
+    "UInt64",
+    "USize",
+    "Float",
+    "Float32",
+    "Unit",
+    "PUnit",
+    "Thunk",
+    "Task",
+    "ByteArray",
+    "FloatArray",
+    "Float32Array",
+];

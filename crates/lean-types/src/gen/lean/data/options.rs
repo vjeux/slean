@@ -757,7 +757,21 @@ pub mod kinds {
     pub struct MonadWithOptions<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Option<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Decl<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::options::OptionDecl as crate::lean::data::options::OptionDeclApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("instInhabitedOptionDecl")), lean_obj::LString::new("default")), <crate::lean::data::kv_map::DataValue as crate::derive::Inhabited>::default_value(), lean_obj::LString::new(""), <crate::Option<crate::lean::data::options::OptionDeprecation> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.OptionDecl", rust = crate::lean::data::options::OptionDecl, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "defValue", get = def_value, ty = crate::lean::data::kv_map::DataValue)]
+    #[lean(field = "descr", get = descr, ty = lean_obj::LString)]
+    #[lean(field = "deprecation?", get = deprecation_q, ty = crate::Option<crate::lean::data::options::OptionDeprecation>)]
     pub struct OptionDecl;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::options::OptionDeprecation as crate::lean::data::options::OptionDeprecationApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.OptionDeprecation", rust = crate::lean::data::options::OptionDeprecation, structure)]
+    #[lean(field = "since", get = since, ty = lean_obj::LString)]
+    #[lean(field = "text?", get = text_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "newName?", get = new_name_q, ty = crate::Option<crate::init::prelude::Name>)]
     pub struct OptionDeprecation;
     pub struct Options;
 }

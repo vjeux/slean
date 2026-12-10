@@ -1334,8 +1334,19 @@ pub mod kinds {
     pub struct ElabBlock;
     pub struct ElabInline;
     pub struct ModuleDoc;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::extension::VersoDocString as crate::lean::doc_string::extension::VersoDocStringApi>::mk(<lean_obj::LArray<crate::lean::doc_string::types::Block<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock>>>::new(), <lean_obj::LArray<crate::lean::doc_string::types::Part<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>::new()))]
+    #[lean(name = "Lean.VersoDocString", rust = crate::lean::doc_string::extension::VersoDocString, structure)]
+    #[lean(field = "text", get = text, ty = lean_obj::LArray<crate::lean::doc_string::types::Block<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock>>)]
+    #[lean(field = "subsections", get = subsections, ty = lean_obj::LArray<crate::lean::doc_string::types::Part<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>)]
     pub struct VersoDocString;
     pub struct VersoModuleDocs;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::doc_string::extension::Snippet as crate::lean::doc_string::extension::SnippetApi>::mk(lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), <crate::lean::data::declaration_range::DeclarationRange as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.VersoModuleDocs.Snippet", rust = crate::lean::doc_string::extension::Snippet, structure)]
+    #[lean(field = "text", get = text, ty = lean_obj::LArray<crate::lean::doc_string::types::Block<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock>>)]
+    #[lean(field = "sections", get = sections, ty = lean_obj::LArray<crate::Prod<lean_obj::Nat, crate::Prod<crate::lean::data::declaration_range::DeclarationRange, crate::lean::doc_string::types::Part<crate::lean::doc_string::extension::ElabInline, crate::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>>)]
+    #[lean(field = "declarationRange", get = declaration_range, ty = crate::lean::data::declaration_range::DeclarationRange)]
     pub struct Snippet;
     pub struct DocContext;
     pub struct DocFrame;

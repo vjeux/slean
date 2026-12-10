@@ -956,10 +956,42 @@ impl ProblemApi for Problem {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::basic::Alt as crate::lean::meta::r#match::basic::AltApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::List<crate::lean::local_context::LocalDecl> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Pattern> as crate::ListApi<_>>::nil(), <crate::List<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>> as crate::ListApi<_>>::nil(), <lean_obj::LArray<lean_obj::Nat>>::new()))]
+    #[lean(name = "Lean.Meta.Match.Alt", rust = crate::lean::meta::r#match::basic::Alt, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "idx", get = idx, ty = lean_obj::Nat)]
+    #[lean(field = "rhs", get = rhs, ty = crate::lean::expr::Expr)]
+    #[lean(field = "fvarDecls", get = fvar_decls, ty = crate::List<crate::lean::local_context::LocalDecl>)]
+    #[lean(field = "patterns", get = patterns, ty = crate::List<crate::lean::meta::r#match::basic::Pattern>)]
+    #[lean(field = "cnstrs", get = cnstrs, ty = crate::List<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>)]
+    #[lean(field = "notAltIdxs", get = not_alt_idxs, ty = lean_obj::LArray<lean_obj::Nat>)]
     pub struct Alt;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::basic::AltLHS as crate::lean::meta::r#match::basic::AltLHSApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::List<crate::lean::local_context::LocalDecl> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Pattern> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Meta.Match.AltLHS", rust = crate::lean::meta::r#match::basic::AltLHS, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "fvarDecls", get = fvar_decls, ty = crate::List<crate::lean::local_context::LocalDecl>)]
+    #[lean(field = "patterns", get = patterns, ty = crate::List<crate::lean::meta::r#match::basic::Pattern>)]
     pub struct AltLHS;
     pub struct Example;
     pub struct MatcherResult;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::inaccessible(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+    #[lean(name = "Lean.Meta.Match.Pattern", rust = crate::lean::meta::r#match::basic::Pattern, inductive)]
+    #[lean(ctor = "inaccessible", variant = Inaccessible, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::inaccessible(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "var", variant = Var, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::var(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
+    #[lean(ctor = "ctor", variant = Ctor, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::ctor(ctor_name, us, params, fields), fields(ctor_name: crate::init::prelude::Name = "ctorName", us: crate::List<crate::lean::level::Level> = "us", params: crate::List<crate::lean::expr::Expr> = "params", fields: crate::List<crate::lean::meta::r#match::basic::Pattern> = "fields"))]
+    #[lean(ctor = "val", variant = Val, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::val(e), fields(e: crate::lean::expr::Expr = "e"))]
+    #[lean(ctor = "arrayLit", variant = ArrayLit, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::array_lit(r#type, xs), fields(r#type: crate::lean::expr::Expr = "type", xs: crate::List<crate::lean::meta::r#match::basic::Pattern> = "xs"))]
+    #[lean(ctor = "as", variant = As, mk = <crate::lean::meta::r#match::basic::Pattern as crate::lean::meta::r#match::basic::PatternApi>::r#as(var_id, p, h_id), fields(var_id: crate::lean::expr::FVarId = "varId", p: crate::lean::meta::r#match::basic::Pattern = "p", h_id: crate::lean::expr::FVarId = "hId"))]
     pub struct Pattern;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::r#match::basic::Problem as crate::lean::meta::r#match::basic::ProblemApi>::mk(<crate::lean::expr::MVarId as crate::lean::expr::MVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()), <crate::List<crate::lean::expr::Expr> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Alt> as crate::ListApi<_>>::nil(), <crate::List<crate::lean::meta::r#match::basic::Example> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.Meta.Match.Problem", rust = crate::lean::meta::r#match::basic::Problem, structure)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "vars", get = vars, ty = crate::List<crate::lean::expr::Expr>)]
+    #[lean(field = "alts", get = alts, ty = crate::List<crate::lean::meta::r#match::basic::Alt>)]
+    #[lean(field = "examples", get = examples, ty = crate::List<crate::lean::meta::r#match::basic::Example>)]
     pub struct Problem;
 }

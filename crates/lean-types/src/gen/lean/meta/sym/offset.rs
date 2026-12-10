@@ -80,5 +80,10 @@ impl OffsetApi for Offset {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::offset::Offset as crate::lean::meta::sym::offset::OffsetApi>::num(lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "Lean.Meta.Sym.Offset", rust = crate::lean::meta::sym::offset::Offset, inductive)]
+    #[lean(ctor = "num", variant = Num, mk = <crate::lean::meta::sym::offset::Offset as crate::lean::meta::sym::offset::OffsetApi>::num(k), fields(k: lean_obj::Nat = "k"))]
+    #[lean(ctor = "add", variant = Add, mk = <crate::lean::meta::sym::offset::Offset as crate::lean::meta::sym::offset::OffsetApi>::add(e, k), fields(e: crate::lean::expr::Expr = "e", k: lean_obj::Nat = "k"))]
     pub struct Offset;
 }

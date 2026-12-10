@@ -299,6 +299,15 @@ impl JsonNumberApi for JsonNumber {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::null())]
+    #[lean(name = "Lean.Json", rust = crate::lean::data::json::basic::Json, inductive)]
+    #[lean(ctor = "null", variant = Null, mk = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::null(), fields())]
+    #[lean(ctor = "bool", variant = Bool, mk = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::bool(b), fields(b: bool = "b"))]
+    #[lean(ctor = "num", variant = Num, mk = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::num(n), fields(n: crate::lean::data::json::basic::JsonNumber = "n"))]
+    #[lean(ctor = "str", variant = Str, mk = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::str(s), fields(s: lean_obj::LString = "s"))]
+    #[lean(ctor = "arr", variant = Arr, mk = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::arr(elems), fields(elems: lean_obj::LArray<crate::lean::data::json::basic::Json> = "elems"))]
+    #[lean(ctor = "obj", variant = Obj, mk = <crate::lean::data::json::basic::Json as crate::lean::data::json::basic::JsonApi>::obj_(kv_pairs), fields(kv_pairs: crate::lean_std::data::tree_map::raw::basic::Raw<lean_obj::LString, crate::lean::data::json::basic::Json> = "kvPairs"))]
     pub struct Json;
     pub struct Structured;
     #[derive(lean_derive::Hashable)]

@@ -236,13 +236,27 @@ impl PartialFixpointApi for PartialFixpoint {
 
 /// `Lean.Elab.PartialFixpointType` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::elab::pre_definition::termination_hint::PartialFixpointType::PartialFixpoint)]
+#[lean(name = "Lean.Elab.PartialFixpointType", rust = crate::lean::elab::pre_definition::termination_hint::PartialFixpointType, enumeration)]
 pub enum PartialFixpointType {
     /// `Lean.Elab.PartialFixpointType.partialFixpoint`
+    #[lean(
+        ctor = "partialFixpoint",
+        full = "Lean.Elab.PartialFixpointType.partialFixpoint"
+    )]
     PartialFixpoint = 0,
     /// `Lean.Elab.PartialFixpointType.coinductiveFixpoint`
+    #[lean(
+        ctor = "coinductiveFixpoint",
+        full = "Lean.Elab.PartialFixpointType.coinductiveFixpoint"
+    )]
     CoinductiveFixpoint = 1,
     /// `Lean.Elab.PartialFixpointType.inductiveFixpoint`
+    #[lean(
+        ctor = "inductiveFixpoint",
+        full = "Lean.Elab.PartialFixpointType.inductiveFixpoint"
+    )]
     InductiveFixpoint = 2,
 }
 
@@ -743,8 +757,37 @@ impl TerminationHintsApi for TerminationHints {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::termination_hint::DecreasingBy as crate::lean::elab::pre_definition::termination_hint::DecreasingByApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Elab.DecreasingBy", rust = crate::lean::elab::pre_definition::termination_hint::DecreasingBy, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "tactic", get = tactic, ty = crate::init::prelude::TSyntax)]
     pub struct DecreasingBy;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::termination_hint::PartialFixpoint as crate::lean::elab::pre_definition::termination_hint::PartialFixpointApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), crate::lean::elab::pre_definition::termination_hint::PartialFixpointType::PartialFixpoint))]
+    #[lean(name = "Lean.Elab.PartialFixpoint", rust = crate::lean::elab::pre_definition::termination_hint::PartialFixpoint, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "term?", get = term_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(field = "fixpointType", get = fixpoint_type, ty = crate::lean::elab::pre_definition::termination_hint::PartialFixpointType)]
     pub struct PartialFixpoint;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::termination_hint::TerminationBy as crate::lean::elab::pre_definition::termination_hint::TerminationByApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), false, lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj>>::new()), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), false))]
+    #[lean(name = "Lean.Elab.TerminationBy", rust = crate::lean::elab::pre_definition::termination_hint::TerminationBy, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "structural", get = structural, ty = bool)]
+    #[lean(field = "vars", get = vars, ty = lean_obj::Obj)]
+    #[lean(field = "body", get = body, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "synthetic", get = synthetic, ty = bool)]
     pub struct TerminationBy;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::pre_definition::termination_hint::TerminationHints as crate::lean::elab::pre_definition::termination_hint::TerminationHintsApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::elab::pre_definition::termination_hint::TerminationBy> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::elab::pre_definition::termination_hint::PartialFixpoint> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0), true))]
+    #[lean(name = "Lean.Elab.TerminationHints", rust = crate::lean::elab::pre_definition::termination_hint::TerminationHints, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "terminationBy??", get = termination_by_q_q, ty = crate::Option<crate::init::prelude::Syntax>)]
+    #[lean(field = "terminationBy?", get = termination_by_q, ty = crate::Option<crate::lean::elab::pre_definition::termination_hint::TerminationBy>)]
+    #[lean(field = "partialFixpoint?", get = partial_fixpoint_q, ty = crate::Option<crate::lean::elab::pre_definition::termination_hint::PartialFixpoint>)]
+    #[lean(field = "decreasingBy?", get = decreasing_by_q, ty = crate::Option<crate::lean::elab::pre_definition::termination_hint::DecreasingBy>)]
+    #[lean(field = "extraParams", get = extra_params, ty = lean_obj::Nat)]
+    #[lean(field = "warnIfRedundant", get = warn_if_redundant, ty = bool)]
     pub struct TerminationHints;
 }

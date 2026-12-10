@@ -216,7 +216,18 @@ impl AsyncConstantInfoApi for AsyncConstantInfo {
 
 /// `Lean.ConstantKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::environment::ConstantKind::Defn)]
 #[lean(name = "Lean.ConstantKind", rust = crate::lean::environment::ConstantKind, enumeration)]
 pub enum ConstantKind {
     /// `Lean.ConstantKind.defn`
@@ -1871,7 +1882,8 @@ impl PromiseCheckedResultApi for PromiseCheckedResult {
 
 /// `Lean.Environment.Visibility` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Inhabited)]
+#[lean(default = crate::lean::environment::Visibility::Private)]
 #[lean(name = "Lean.Environment.Visibility", rust = crate::lean::environment::Visibility, enumeration)]
 pub enum Visibility {
     /// `Lean.Environment.Visibility.private`
@@ -6186,9 +6198,30 @@ impl<T0: lean_obj::Value> VisibilityMapApi<T0> for VisibilityMap<T0> {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AsyncConstantInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::DeclChangeLog as crate::lean::environment::DeclChangeLogApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "Lean.DeclChangeLog", rust = crate::lean::environment::DeclChangeLog, structure)]
+    #[lean(field = "size", get = size, ty = lean_obj::Nat)]
+    #[lean(field = "entries", get = entries, ty = crate::List<crate::init::prelude::Name>)]
     pub struct DeclChangeLog;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::EffectiveImport as crate::lean::environment::EffectiveImportApi>::mk(<crate::lean::setup::Import as crate::derive::Inhabited>::default_value(), <crate::lean::setup::IRPhases as crate::derive::Inhabited>::default_value(), false))]
+    #[lean(name = "Lean.EffectiveImport", rust = crate::lean::environment::EffectiveImport, structure)]
+    #[lean(field = "module", get = to_import.module, ty = crate::init::prelude::Name)]
+    #[lean(field = "importAll", get = to_import.import_all, ty = bool)]
+    #[lean(field = "isExported", get = to_import.is_exported, ty = bool)]
+    #[lean(field = "isMeta", get = to_import.is_meta, ty = bool)]
+    #[lean(field = "irPhases", get = ir_phases, ty = crate::lean::setup::IRPhases)]
+    #[lean(field = "hasData", get = has_data, ty = bool)]
     pub struct EffectiveImport;
     pub struct EnvExtension<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::AsyncMode as crate::lean::environment::AsyncModeApi>::sync())]
+    #[lean(name = "Lean.EnvExtension.AsyncMode", rust = crate::lean::environment::AsyncMode, inductive)]
+    #[lean(ctor = "sync", variant = Sync, mk = <crate::lean::environment::AsyncMode as crate::lean::environment::AsyncModeApi>::sync(), fields())]
+    #[lean(ctor = "local", variant = Local, mk = <crate::lean::environment::AsyncMode as crate::lean::environment::AsyncModeApi>::local(), fields())]
+    #[lean(ctor = "mainOnly", variant = MainOnly, mk = <crate::lean::environment::AsyncMode as crate::lean::environment::AsyncModeApi>::main_only(), fields())]
+    #[lean(ctor = "async", variant = Async, mk = <crate::lean::environment::AsyncMode as crate::lean::environment::AsyncModeApi>::r#async(branch), fields(branch: crate::lean::environment::AsyncBranch = "branch"))]
     pub struct AsyncMode;
     pub struct WriteLog;
     pub struct LeanEnvironment;
@@ -6196,10 +6229,29 @@ pub mod kinds {
     pub struct PromiseCheckedResult;
     pub struct EnvironmentHeader;
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::ImportState as crate::lean::environment::ImportStateApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::environment::ImportedModule> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::init::prelude::Name, crate::lean::environment::ImportedModule>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::init::prelude::Name, lean_obj::Obj>>::nil(); 16])))), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "Lean.ImportState", rust = crate::lean::environment::ImportState, structure)]
+    #[lean(field = "moduleNameMap", get = module_name_map, ty = crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, crate::lean::environment::ImportedModule>)]
+    #[lean(field = "moduleNames", get = module_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
     pub struct ImportState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::Diagnostics as crate::lean::environment::DiagnosticsApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), false))]
+    #[lean(name = "Lean.Kernel.Diagnostics", rust = crate::lean::environment::Diagnostics, structure)]
+    #[lean(field = "unfoldCounter", get = unfold_counter, ty = lean_obj::Obj)]
+    #[lean(field = "enabled", get = enabled, ty = bool)]
     pub struct Diagnostics;
     pub struct KernelEnvironment;
     pub struct Exception;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::ModuleData as crate::lean::environment::ModuleDataApi>::mk(false, <lean_obj::LArray<crate::lean::setup::Import>>::new(), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <lean_obj::LArray<crate::lean::declaration::ConstantInfo>>::new(), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <lean_obj::LArray<crate::Prod<crate::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>>::new()))]
+    #[lean(name = "Lean.ModuleData", rust = crate::lean::environment::ModuleData, structure)]
+    #[lean(field = "isModule", get = is_module, ty = bool)]
+    #[lean(field = "imports", get = imports, ty = lean_obj::LArray<crate::lean::setup::Import>)]
+    #[lean(field = "constNames", get = const_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "constants", get = constants, ty = lean_obj::LArray<crate::lean::declaration::ConstantInfo>)]
+    #[lean(field = "extraConstNames", get = extra_const_names, ty = lean_obj::LArray<crate::init::prelude::Name>)]
+    #[lean(field = "entries", get = entries, ty = lean_obj::LArray<crate::Prod<crate::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>)]
     pub struct ModuleData;
     pub struct MonadEnv<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct OLeanEntries<T0>(core::marker::PhantomData<fn() -> (T0,)>);

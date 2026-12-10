@@ -15,7 +15,7 @@
 //! halves of the generator learn what a type is in Rust.
 
 use rayon::prelude::*;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use slean_db::Db;
 use slean_db::format::kind;
 use slean_olean::closure::{SearchPath, mod_name};
@@ -311,6 +311,18 @@ pub struct Inductive {
     pub is_rec: bool,
 }
 
+/// A derived instance function, for the instance object over it (spec 002 FR17).
+#[derive(Clone, Debug, Default)]
+pub struct DerivedFn {
+    /// The C symbol a closure over the function names: its `___boxed` form when it has one.
+    pub closure_sym: String,
+    /// Its parameter count.
+    pub arity: usize,
+    /// Whether the instance declaration itself is a constant (an IR declaration without
+    /// parameters).
+    pub inst_const: bool,
+}
+
 /// The declarations and compiler layout data of `Init`, `Std`, `Lean` and `Lake`.
 pub struct TypeDb {
     pub db: Db,
@@ -330,6 +342,17 @@ pub struct TypeDb {
     /// The derives emitted: (Lean type, its view path, class, whether the instance function
     /// borrows each parameter), set by [`TypeDb::emit_safe_views`].
     pub derive_emitted: Vec<(String, String, &'static str, Vec<bool>)>,
+    /// Instance function declaration -> what the instance object over it needs (set by
+    /// [`TypeDb::find_derived`]).
+    pub derived_fns: FxHashMap<String, DerivedFn>,
+    /// The structures (`structureExt`'s entries in the .olean files, Lean's `isStructure`), set by
+    /// [`TypeDb::find_derived`].
+    pub structures: FxHashSet<String>,
+    /// Type name -> the Rust expression of its derived `Inhabited` default (set by
+    /// [`TypeDb::derivable`]).
+    pub inhabited: std::sync::Mutex<FxHashMap<String, String>>,
+    /// The derived `Inhabited` defaults left out, and why.
+    pub inhabited_skipped: std::sync::Mutex<Vec<String>>,
     /// Rust names of types whose last component collides within their module.
     rust_names: FxHashMap<String, String>,
     names: FxHashMap<NameId, String>,
@@ -599,6 +622,10 @@ impl TypeDb {
             trivial,
             emitted: None,
             derived: FxHashMap::default(),
+            derived_fns: FxHashMap::default(),
+            structures: FxHashSet::default(),
+            inhabited: Default::default(),
+            inhabited_skipped: Default::default(),
             derive_emitted: Vec::new(),
             rust_names: FxHashMap::default(),
             names,

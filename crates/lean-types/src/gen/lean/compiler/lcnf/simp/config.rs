@@ -139,5 +139,12 @@ impl ConfigApi for Config {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simp::config::Config as crate::lean::compiler::lcnf::simp::config::ConfigApi>::mk(false, false, false, true))]
+    #[lean(name = "Lean.Compiler.LCNF.Simp.Config", rust = crate::lean::compiler::lcnf::simp::config::Config, structure)]
+    #[lean(field = "etaPoly", get = eta_poly, ty = bool)]
+    #[lean(field = "inlinePartial", get = inline_partial, ty = bool)]
+    #[lean(field = "implementedBy", get = implemented_by, ty = bool)]
+    #[lean(field = "inlineDefs", get = inline_defs, ty = bool)]
     pub struct Config;
 }

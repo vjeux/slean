@@ -3,7 +3,18 @@
 
 /// `Std.Http.Method` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean_std::http::data::method::Method::Acl)]
 #[lean(name = "Std.Http.Method", rust = crate::lean_std::http::data::method::Method, enumeration)]
 pub enum Method {
     /// `Std.Http.Method.acl`

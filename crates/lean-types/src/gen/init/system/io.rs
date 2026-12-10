@@ -1598,7 +1598,8 @@ impl StdioConfigApi for StdioConfig {
 
 /// `IO.TaskState` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Repr, lean_derive::Inhabited)]
+#[lean(default = crate::init::system::io::TaskState::Waiting)]
 #[lean(name = "IO.TaskState", rust = crate::init::system::io::TaskState, enumeration)]
 pub enum TaskState {
     /// `IO.TaskState.waiting`
@@ -1647,8 +1648,11 @@ pub mod kinds {
     pub struct Metadata;
     pub struct Stream;
     pub struct Buffer;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32))]
     #[lean(name = "IO.FS.SystemTime", rust = crate::init::system::io::SystemTime, structure)]
+    #[lean(field = "sec", get = sec, ty = lean_obj::Int)]
+    #[lean(field = "nsec", get = nsec, ty = u32)]
     #[lean(raw = sec)]
     #[lean(raw = nsec)]
     #[lean(reprfield = "sec", get = sec)]

@@ -8,6 +8,7 @@
 pub mod builtins;
 pub mod calls;
 pub mod derive_attrs;
+pub mod derive_default;
 pub mod safe_views;
 pub mod types;
 pub mod views;

@@ -1873,6 +1873,17 @@ pub mod kinds {
     pub struct InteractiveGoal;
     pub struct InteractiveGoalCore;
     pub struct InteractiveGoals;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::widget::interactive_goal::InteractiveHypothesisBundle as crate::lean::widget::interactive_goal::InteractiveHypothesisBundleApi>::mk(<lean_obj::LArray<lean_obj::LString>>::new(), <lean_obj::LArray<crate::lean::expr::FVarId>>::new(), <crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::widget::interactive_code::SubexprInfo>>::text(lean_obj::LString::new("")), <crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Widget.InteractiveHypothesisBundle", rust = crate::lean::widget::interactive_goal::InteractiveHypothesisBundle, structure)]
+    #[lean(field = "names", get = names, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(field = "fvarIds", get = fvar_ids, ty = lean_obj::LArray<crate::lean::expr::FVarId>)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>)]
+    #[lean(field = "val?", get = val_q, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>>)]
+    #[lean(field = "isInstance?", get = is_instance_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isType?", get = is_type_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isInserted?", get = is_inserted_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isRemoved?", get = is_removed_q, ty = crate::Option<crate::Boxed<bool>>)]
     pub struct InteractiveHypothesisBundle;
     pub struct InteractiveTermGoal;
     pub struct _1490754142_hygCtx_hyg1;

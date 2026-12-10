@@ -469,5 +469,12 @@ impl PassManagerApi for PassManager {
 pub mod kinds {
     pub struct Pass;
     pub struct PassInstaller;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::pass_manager::PassManager as crate::lean::compiler::lcnf::pass_manager::PassManagerApi>::mk(<lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>>::new(), <lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>>::new(), <lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>>::new(), <lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>>::new()))]
+    #[lean(name = "Lean.Compiler.LCNF.PassManager", rust = crate::lean::compiler::lcnf::pass_manager::PassManager, structure)]
+    #[lean(field = "basePasses", get = base_passes, ty = lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>)]
+    #[lean(field = "monoPasses", get = mono_passes, ty = lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>)]
+    #[lean(field = "monoPassesNoLambda", get = mono_passes_no_lambda, ty = lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>)]
+    #[lean(field = "impurePasses", get = impure_passes, ty = lean_obj::LArray<crate::lean::compiler::lcnf::pass_manager::Pass>)]
     pub struct PassManager;
 }

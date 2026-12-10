@@ -275,13 +275,21 @@ impl ProjectionFunctionInfoApi for ProjectionFunctionInfo {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::proj_fns::AuxParentProjectionInfo as crate::lean::proj_fns::AuxParentProjectionInfoApi>::mk(lean_obj::Nat::from_u64(0), false))]
     #[lean(name = "Lean.AuxParentProjectionInfo", rust = crate::lean::proj_fns::AuxParentProjectionInfo, structure)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "fromClass", get = from_class, ty = bool)]
     #[lean(reprfield = "numParams", get = num_params)]
     #[lean(reprfield = "fromClass", get = from_class)]
     pub struct AuxParentProjectionInfo;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::proj_fns::ProjectionFunctionInfo as crate::lean::proj_fns::ProjectionFunctionInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), false))]
     #[lean(name = "Lean.ProjectionFunctionInfo", rust = crate::lean::proj_fns::ProjectionFunctionInfo, structure)]
+    #[lean(field = "ctorName", get = ctor_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "numParams", get = num_params, ty = lean_obj::Nat)]
+    #[lean(field = "i", get = i, ty = lean_obj::Nat)]
+    #[lean(field = "fromClass", get = from_class, ty = bool)]
     #[lean(reprfield = "ctorName", get = ctor_name)]
     #[lean(reprfield = "numParams", get = num_params)]
     #[lean(reprfield = "i", get = i)]

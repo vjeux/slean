@@ -626,6 +626,9 @@ pub mod kinds {
     #[lean(mk = <crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken as crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticTokenApi>::mk(pos, tail_pos, r#type, priority))]
     pub struct AbsoluteLspSemanticToken;
     pub struct LeanSemanticToken;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::semantic_highlighting::SemanticTokensState as crate::lean::server::file_worker::semantic_highlighting::SemanticTokensStateApi>::mk_())]
+    #[lean(name = "Lean.Server.FileWorker.SemanticTokensState", rust = crate::lean::server::file_worker::semantic_highlighting::SemanticTokensState, structure)]
     pub struct SemanticTokensState;
     pub struct HandleOverlapState;
 }

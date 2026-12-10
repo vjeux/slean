@@ -361,6 +361,11 @@ impl UnificationHintsApi for UnificationHints {
 pub mod kinds {
     pub struct UnificationConstraint;
     pub struct UnificationHint;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::unification_hint::UnificationHintEntry as crate::lean::meta::unification_hint::UnificationHintEntryApi>::mk(<lean_obj::LArray<crate::lean::meta::discr_tree::types::Key>>::new(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "Lean.Meta.UnificationHintEntry", rust = crate::lean::meta::unification_hint::UnificationHintEntry, structure)]
+    #[lean(field = "keys", get = keys, ty = lean_obj::LArray<crate::lean::meta::discr_tree::types::Key>)]
+    #[lean(field = "val", get = val, ty = crate::init::prelude::Name)]
     pub struct UnificationHintEntry;
     pub struct UnificationHints;
 }

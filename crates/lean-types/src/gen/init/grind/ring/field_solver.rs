@@ -98,8 +98,11 @@ impl PolyQApi for PolyQ {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::init::grind::ring::field_solver::PolyQ as crate::init::grind::ring::field_solver::PolyQApi>::mk(<crate::init::grind::ring::comm_solver::Poly as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Grind.CommRing.PolyQ", rust = crate::init::grind::ring::field_solver::PolyQ, structure)]
+    #[lean(field = "num", get = num, ty = crate::init::grind::ring::comm_solver::Poly)]
+    #[lean(field = "den", get = den, ty = lean_obj::Nat)]
     #[lean(raw = num)]
     #[lean(raw = den)]
     #[lean(reprfield = "num", get = num)]

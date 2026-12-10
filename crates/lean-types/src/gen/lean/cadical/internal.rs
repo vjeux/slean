@@ -3,7 +3,18 @@
 
 /// `Lean.Cadical.Internal.Status` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::cadical::internal::Status::Satisfiable)]
 #[lean(name = "Lean.Cadical.Internal.Status", rust = crate::lean::cadical::internal::Status, enumeration)]
 pub enum Status {
     /// `Lean.Cadical.Internal.Status.satisfiable`

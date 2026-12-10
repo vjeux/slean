@@ -428,6 +428,12 @@ impl LogEntryApi for LogEntry {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct LogConfig;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::logging::MessageMethod as crate::lean::server::logging::MessageMethodApi>::request(lean_obj::LString::new("")))]
+    #[lean(name = "Lean.Server.Logging.MessageMethod", rust = crate::lean::server::logging::MessageMethod, inductive)]
+    #[lean(ctor = "request", variant = Request, mk = <crate::lean::server::logging::MessageMethod as crate::lean::server::logging::MessageMethodApi>::request(method), fields(method: lean_obj::LString = "method"))]
+    #[lean(ctor = "rpcRequest", variant = RpcRequest, mk = <crate::lean::server::logging::MessageMethod as crate::lean::server::logging::MessageMethodApi>::rpc_request(method), fields(method: lean_obj::LString = "method"))]
+    #[lean(ctor = "notification", variant = Notification, mk = <crate::lean::server::logging::MessageMethod as crate::lean::server::logging::MessageMethodApi>::notification(method), fields(method: lean_obj::LString = "method"))]
     pub struct MessageMethod;
     pub struct LogEntry;
 }

@@ -1286,7 +1286,18 @@ impl CompletionItemApi for CompletionItem {
 
 /// `Lean.Lsp.CompletionItemKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Hashable, lean_derive::Repr)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::Hashable,
+    lean_derive::Repr,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::data::lsp::language_features::CompletionItemKind::Text)]
 #[lean(name = "Lean.Lsp.CompletionItemKind", rust = crate::lean::data::lsp::language_features::CompletionItemKind, enumeration)]
 pub enum CompletionItemKind {
     /// `Lean.Lsp.CompletionItemKind.text`
@@ -7068,7 +7079,18 @@ impl SymbolInformationApi for SymbolInformation {
 
 /// `Lean.Lsp.SymbolKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::BEq, lean_derive::Hashable)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    lean_derive::BEq,
+    lean_derive::Hashable,
+    lean_derive::Inhabited,
+)]
+#[lean(default = crate::lean::data::lsp::language_features::SymbolKind::File)]
 #[lean(name = "Lean.Lsp.SymbolKind", rust = crate::lean::data::lsp::language_features::SymbolKind, enumeration)]
 pub enum SymbolKind {
     /// `Lean.Lsp.SymbolKind.file`
@@ -7383,17 +7405,50 @@ impl lean_obj::HashEq for kinds::SymbolTag {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::CallHierarchyIncomingCall as crate::lean::data::lsp::language_features::CallHierarchyIncomingCallApi>::mk(<crate::lean::data::lsp::language_features::CallHierarchyItem as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::data::lsp::basic_aux::Range>>::new()))]
+    #[lean(name = "Lean.Lsp.CallHierarchyIncomingCall", rust = crate::lean::data::lsp::language_features::CallHierarchyIncomingCall, structure)]
+    #[lean(field = "from", get = from, ty = crate::lean::data::lsp::language_features::CallHierarchyItem)]
+    #[lean(field = "fromRanges", get = from_ranges, ty = lean_obj::LArray<crate::lean::data::lsp::basic_aux::Range>)]
     pub struct CallHierarchyIncomingCall;
     pub struct CallHierarchyIncomingCallsParams;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::CallHierarchyItem as crate::lean::data::lsp::language_features::CallHierarchyItemApi>::mk(lean_obj::LString::new(""), <crate::lean::data::lsp::language_features::SymbolKind as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::SymbolTag>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), lean_obj::LString::new(""), <crate::lean::data::lsp::basic_aux::Range as crate::derive::Inhabited>::default_value(), <crate::lean::data::lsp::basic_aux::Range as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::data::json::basic::Json> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Lsp.CallHierarchyItem", rust = crate::lean::data::lsp::language_features::CallHierarchyItem, structure)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::data::lsp::language_features::SymbolKind)]
+    #[lean(field = "tags?", get = tags_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::SymbolTag>>)]
+    #[lean(field = "detail?", get = detail_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "uri", get = uri, ty = lean_obj::LString)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "selectionRange", get = selection_range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
     pub struct CallHierarchyItem;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::CallHierarchyOutgoingCall as crate::lean::data::lsp::language_features::CallHierarchyOutgoingCallApi>::mk(<crate::lean::data::lsp::language_features::CallHierarchyItem as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::data::lsp::basic_aux::Range>>::new()))]
+    #[lean(name = "Lean.Lsp.CallHierarchyOutgoingCall", rust = crate::lean::data::lsp::language_features::CallHierarchyOutgoingCall, structure)]
+    #[lean(field = "to", get = to, ty = crate::lean::data::lsp::language_features::CallHierarchyItem)]
+    #[lean(field = "fromRanges", get = from_ranges, ty = lean_obj::LArray<crate::lean::data::lsp::basic_aux::Range>)]
     pub struct CallHierarchyOutgoingCall;
     pub struct CallHierarchyOutgoingCallsParams;
     pub struct CallHierarchyPrepareParams;
     pub struct Color;
     pub struct ColorInformation;
     pub struct CompletionIdentifier;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::CompletionItem as crate::lean::data::lsp::language_features::CompletionItemApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::basic::MarkupContent> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::json::basic::Json> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Lsp.CompletionItem", rust = crate::lean::data::lsp::language_features::CompletionItem, structure)]
+    #[lean(field = "label", get = label, ty = lean_obj::LString)]
+    #[lean(field = "detail?", get = detail_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "documentation?", get = documentation_q, ty = crate::Option<crate::lean::data::lsp::basic::MarkupContent>)]
+    #[lean(field = "kind?", get = kind_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>>)]
+    #[lean(field = "textEdit?", get = text_edit_q, ty = crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit>)]
+    #[lean(field = "sortText?", get = sort_text_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(field = "tags?", get = tags_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>>)]
     pub struct CompletionItem;
-    #[derive(lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::CompletionItemTag as crate::lean::data::lsp::language_features::CompletionItemTagApi>::deprecated())]
     #[lean(name = "Lean.Lsp.CompletionItemTag", rust = crate::lean::data::lsp::language_features::CompletionItemTag, inductive)]
     #[lean(ctor = "deprecated", variant = Deprecated, mk = <crate::lean::data::lsp::language_features::CompletionItemTag as crate::lean::data::lsp::language_features::CompletionItemTagApi>::deprecated(), fields())]
     #[lean(reprctor = "Lean.Lsp.CompletionItemTag.deprecated", variant = Deprecated, args())]
@@ -7449,6 +7504,17 @@ pub mod kinds {
     pub struct PrepareRenameParams;
     pub struct ReferenceParams;
     pub struct RenameParams;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::ResolvableCompletionItem as crate::lean::data::lsp::language_features::ResolvableCompletionItemApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::basic::MarkupContent> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::data::lsp::language_features::ResolvableCompletionItemData> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Lsp.ResolvableCompletionItem", rust = crate::lean::data::lsp::language_features::ResolvableCompletionItem, structure)]
+    #[lean(field = "label", get = label, ty = lean_obj::LString)]
+    #[lean(field = "detail?", get = detail_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "documentation?", get = documentation_q, ty = crate::Option<crate::lean::data::lsp::basic::MarkupContent>)]
+    #[lean(field = "kind?", get = kind_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::language_features::CompletionItemKind>>)]
+    #[lean(field = "textEdit?", get = text_edit_q, ty = crate::Option<crate::lean::data::lsp::language_features::InsertReplaceEdit>)]
+    #[lean(field = "sortText?", get = sort_text_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::lsp::language_features::ResolvableCompletionItemData>)]
+    #[lean(field = "tags?", get = tags_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::language_features::CompletionItemTag>>)]
     pub struct ResolvableCompletionItem;
     pub struct ResolvableCompletionItemData;
     pub struct ResolvableCompletionList;
@@ -7485,7 +7551,8 @@ pub mod kinds {
     pub struct SignatureHelpParams;
     pub struct SignatureInformation;
     pub struct SymbolInformation;
-    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::lsp::language_features::SymbolTag as crate::lean::data::lsp::language_features::SymbolTagApi>::deprecated())]
     #[lean(name = "Lean.Lsp.SymbolTag", rust = crate::lean::data::lsp::language_features::SymbolTag, inductive)]
     #[lean(ctor = "deprecated", variant = Deprecated, mk = <crate::lean::data::lsp::language_features::SymbolTag as crate::lean::data::lsp::language_features::SymbolTagApi>::deprecated(), fields())]
     pub struct SymbolTag;
