@@ -603,7 +603,7 @@ pub fn entry_skip_if_na(
 
 /// A Lean continuation `fun goal => body caps goal` in `GrindM` over the captured Lean values
 /// `caps` (the closure's own fixed arguments, spec 003 FR13).
-fn cont(
+pub(crate) fn cont(
     caps: Vec<Obj>,
     body: impl Fn(&mut GrindM<'_>, &[Obj], Goal) -> Res<ActionResult> + Send + Sync + 'static,
 ) -> Obj {
