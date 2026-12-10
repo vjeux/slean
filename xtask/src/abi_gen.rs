@@ -1642,7 +1642,7 @@ fn snake_decl(n: &str) -> String {
 
 /// The crates whose derived instances' exports `derived_exports` writes: a module's exports all
 /// live in one crate, so a derived instance goes to the crate porting the rest of its module.
-const DERIVED_CRATES: &[&str] = &["slean-data", "slean-env", "slean-server"];
+const DERIVED_CRATES: &[&str] = &["slean-data", "slean-env"];
 
 /// The exported functions of the derived instances (spec 002 FR17), per crate of
 /// [`DERIVED_CRATES`]: `src/gen/derived.rs` (each instance function through lean-derive's impl

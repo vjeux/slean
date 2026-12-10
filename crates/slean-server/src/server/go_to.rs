@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.GoTo` (`src/Lean/Server/GoTo.lean`): the targets of go-to-definition,
 //! go-to-declaration and go-to-type-definition for an info node. `locationLinksFromImport` (it
-//! matches a syntax quotation) stays compiled; the derived `GoToKind` functions are generated
-//! (src/gen/derived.rs).
+//! matches a syntax quotation) stays compiled; the derived `GoToKind`
+//! instances are lean-derive's (spec 002 FR17).
 //!
 //! `GoToM := ReaderT GoToContext MetaM` is the handle `lean_types::monad::GoToM`.
 
@@ -732,33 +732,3 @@ pub fn location_links_of_info(
 fn _unused(_: LspPosition) {}
 
 // The module's constants and instances, built here (spec 002 FR16).
-
-lean_obj::import! {
-    pap fn inst_beq_go_to_kind_beq_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instBEqGoToKind_beq___boxed" / 2;
-    pap fn inst_from_json_go_to_kind_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instFromJsonGoToKind_fromJson" / 1;
-    pap fn inst_to_json_go_to_kind_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonGoToKind_toJson___boxed" / 1;
-}
-
-/// `Lean.Server.instBEqGoToKind` (`deriving BEq`).
-pub fn inst_beq_go_to_kind()
--> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
-    lean_types::init::prelude::BEq::from_obj(inst_beq_go_to_kind_beq_pap().into_obj())
-}
-
-/// `Lean.Server.instFromJsonGoToKind` (`deriving FromJson`).
-pub fn inst_from_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
-        inst_from_json_go_to_kind_from_json_pap().into_obj(),
-    )
-}
-
-/// `Lean.Server.instToJsonGoToKind` (`deriving ToJson`).
-pub fn inst_to_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
-        inst_to_json_go_to_kind_to_json_pap().into_obj(),
-    )
-}

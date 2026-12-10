@@ -1,7 +1,8 @@
 //! Port of `Lean.Server.ServerTask` (`src/Lean/Server/ServerTask.lean`): the thin wrapper over
 //! the `Task` API that every task of the language server goes through. New tasks are dedicated
 //! (`Task.Priority.dedicated`) so the elaborator cannot starve them; cheap continuations run
-//! with `sync := true`. Its `Inhabited` and `Coe` instances are built here.
+//! with `sync := true`. Its `Coe` instance is built here; the derived
+//! `Inhabited` is lean-derive's.
 //!
 //! Type parameters are erased: values of type `α` are `Obj`, actions (`BaseIO α`, `EIO ε α`,
 //! `IO α`) and continuations are the Lean closures the caller passed.
@@ -351,40 +352,12 @@ pub fn as_server_task_red_arg(t: &Obj) -> Obj {
 
 // The module's instances (spec 002 FR16: closed terms built once per process).
 
-/// `Lean.Server.instInhabitedServerTask.default`: `⟨Task.pure default⟩`.
-pub fn inst_inhabited_server_task_default(
-    inst: lean_types::init::prelude::Inhabited<Obj>,
-) -> ServerTask<Obj> {
-    // `Inhabited` has one field: the instance is the default value.
-    pure(inst.into_obj())
-}
-
-/// `Lean.Server.instInhabitedServerTask`.
-pub fn inst_inhabited_server_task(
-    inst: lean_types::init::prelude::Inhabited<Obj>,
-) -> lean_types::init::prelude::Inhabited<ServerTask<Obj>> {
-    lean_types::init::prelude::Inhabited::from_obj(
-        inst_inhabited_server_task_default(inst).into_obj(),
-    )
-}
-
 /// `Lean.Server.instCoeTaskServerTask`: `⟨fun t => ⟨t⟩⟩` (a one-field structure: the task itself).
 pub fn inst_coe_task_server_task() -> lean_types::init::coe::Coe<ServerTask<Obj>> {
     static COE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         Closure::from_fn(1, |mut a| a.pop().expect("the task")).into_obj()
     });
     lean_types::init::coe::Coe::from_obj(COE.get().clone())
-}
-
-/// `Lean.Server.instInhabitedServerTask._redArg`.
-pub fn inst_inhabited_server_task_red_arg(inst: Obj) -> Obj {
-    inst_inhabited_server_task(lean_types::init::prelude::Inhabited::from_obj(inst)).into_obj()
-}
-
-/// `Lean.Server.instInhabitedServerTask.default._redArg`.
-pub fn inst_inhabited_server_task_default_red_arg(inst: Obj) -> Obj {
-    inst_inhabited_server_task_default(lean_types::init::prelude::Inhabited::from_obj(inst))
-        .into_obj()
 }
 
 /// `Lean.Server.instCoeTaskServerTask._redArg`.

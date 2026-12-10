@@ -1,7 +1,7 @@
 //! Port of `Lean.Widget.InteractiveCode` (`src/Lean/Widget/InteractiveCode.lean`): code
 //! fragments (usually expressions) pretty-printed with the infos of their subexpressions for
-//! the infoview. The instance objects are built
-//! here; the functions `deriving RpcEncodable` generated for `SubexprInfo` stay compiled.
+//! the infoview. Its derived instances
+//! (`DiffTag`'s JSON, `SubexprInfo`'s `RpcEncodable`) are lean-derive's.
 
 use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;
@@ -145,38 +145,6 @@ pub fn pp_expr_tagged(
 fn _unused(_: List<Obj>) {}
 
 // The module's constants and instances, built here (spec 002 FR16).
-
-lean_obj::import! {
-    pap fn inst_to_json_diff_tag_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonDiffTag_toJson___boxed" / 1;
-    pap fn inst_from_json_diff_tag_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonDiffTag_fromJson" / 1;
-    pap fn subexpr_info_enc_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_enc_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1_" / 2;
-    pap fn subexpr_info_dec_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableSubexprInfo_dec_00___x40_Lean_Widget_InteractiveCode_3233133395____hygCtx___hyg_1____boxed" / 2;
-}
-
-/// `Lean.Widget.instToJsonDiffTag` (`deriving ToJson`).
-pub fn inst_to_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
-        inst_to_json_diff_tag_to_json_pap().into_obj(),
-    )
-}
-
-/// `Lean.Widget.instFromJsonDiffTag` (`deriving FromJson`).
-pub fn inst_from_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
-        inst_from_json_diff_tag_from_json_pap().into_obj(),
-    )
-}
-
-/// `Lean.Widget.instRpcEncodableSubexprInfo` (`deriving RpcEncodable`).
-pub fn inst_rpc_encodable_subexpr_info() -> lean_types::lean::server::rpc::basic::RpcEncodable<
-    lean_types::lean::widget::interactive_code::SubexprInfo,
-> {
-    crate::support::rpc_encodable(subexpr_info_enc_pap(), subexpr_info_dec_pap())
-}
 
 /// `Lean.Widget.CodeWithInfos.mergePosMap merger pm tt` (monad-generic): `merger` on each tag
 /// whose position `pm` maps, the other tags kept; `tt` itself when `pm` is empty.

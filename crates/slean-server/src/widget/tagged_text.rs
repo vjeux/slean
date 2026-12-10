@@ -1,7 +1,8 @@
 //! Port of `Lean.Widget.TaggedText` (`src/Lean/Widget/TaggedText.lean`): strings with tagged
-//! substrings, the output of pretty-printing with tags. The derived `BEq`, `Repr`,
-//! `FromJson` and `ToJson` functions and the private `MonadPrettyFormat (StateM TaggedState)`
-//! instance stay compiled; the instances and the monad-generic traversals are here.
+//! substrings, the output of pretty-printing with tags. The derived instances
+//! (`Inhabited`, `BEq`, `Repr`, `FromJson`, `ToJson`) are lean-derive's and the private
+//! `MonadPrettyFormat (StateM TaggedState)` instance stays compiled; the monad-generic traversals
+//! are here.
 //!
 //! Tags are erased (`α` values are `Obj`); the functions `map` and `rewrite` take are Lean
 //! closures.
@@ -245,91 +246,7 @@ fn _unused() -> TT {
     text_empty()
 }
 
-/// `Lean.Widget.TaggedText.instInhabitedTaggedState.default` (`deriving Inhabited`: the text
-/// `""`, no tags, column 0).
-pub fn inst_inhabited_tagged_state_default() -> lean_types::lean::widget::tagged_text::TaggedState {
-    use lean_types::lean::widget::tagged_text::{
-        TaggedState, TaggedStateApi as _, TaggedText, TaggedTextApi as _,
-    };
-    use lean_types::prelude::*;
-    TaggedState::mk(
-        TaggedText::text(lean_obj::LString::new("")),
-        lean_types::List::nil(),
-        lean_obj::Nat::small(0),
-    )
-}
-
 // The module's instances (spec 002 FR16: closed terms built once per process).
-
-lean_obj::import! {
-    pap fn inst_beq_tagged_text_beq_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Widget_instBEqTaggedText_beq___boxed" / 4;
-    pap fn inst_from_json_tagged_text_from_json_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonTaggedText_fromJson" / 3;
-}
-
-/// `Lean.Widget.instInhabitedTaggedText.default` (`deriving Inhabited`: `.text ""`).
-pub fn inst_inhabited_tagged_text_default()
--> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj> {
-    use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi as _};
-    static DEFAULT: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(TaggedText::<lean_obj::Obj>::text(lean_obj::LString::new(
-            "",
-        )))
-    });
-    lean_obj::Value::from_obj(DEFAULT.get().clone())
-}
-
-/// `Lean.Widget.instInhabitedTaggedText`.
-pub fn inst_inhabited_tagged_text() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>,
-> {
-    lean_types::init::prelude::Inhabited::from_obj(lean_obj::Value::into_obj(
-        inst_inhabited_tagged_text_default(),
-    ))
-}
-
-/// `Lean.Widget.instBEqTaggedText` (`deriving BEq`, over the tags' `BEq`).
-pub fn inst_beq_tagged_text(
-    inst: lean_types::init::prelude::BEq<lean_obj::Obj>,
-) -> lean_types::init::prelude::BEq<lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>>
-{
-    lean_types::init::prelude::BEq::from_obj(lean_obj::Value::into_obj(
-        inst_beq_tagged_text_beq_pap(lean_obj::Obj::boxed(0), lean_obj::Value::into_obj(inst)),
-    ))
-}
-
-/// `Lean.Widget.instFromJsonTaggedText` (`deriving FromJson`, over the tags' `FromJson`).
-pub fn inst_from_json_tagged_text(
-    inst: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>,
-) -> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
-        lean_obj::Value::into_obj(inst_from_json_tagged_text_from_json_pap(
-            lean_obj::Obj::boxed(0),
-            lean_obj::Value::into_obj(inst),
-        )),
-    )
-}
-
-/// `Lean.Widget.instInhabitedTaggedText._redArg`.
-pub fn inst_inhabited_tagged_text_red_arg() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(inst_inhabited_tagged_text())
-}
-
-/// `Lean.Widget.instInhabitedTaggedText.default._redArg`.
-pub fn inst_inhabited_tagged_text_default_red_arg() -> lean_obj::Obj {
-    lean_obj::Value::into_obj(inst_inhabited_tagged_text_default())
-}
-
-/// `Lean.Widget.instBEqTaggedText._redArg`.
-pub fn inst_beq_tagged_text_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::Value::into_obj(inst_beq_tagged_text(lean_obj::Value::from_obj(inst)))
-}
-
-/// `Lean.Widget.instFromJsonTaggedText._redArg`.
-pub fn inst_from_json_tagged_text_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
-    lean_obj::Value::into_obj(inst_from_json_tagged_text(lean_obj::Value::from_obj(inst)))
-}
 
 // The monad-generic traversals (PORTING.md: plain Rust over the caller's `Monad` dictionary).
 

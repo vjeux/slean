@@ -3577,29 +3577,6 @@ pub fn run_message_logging_task(
 
 // The module's constants and instances, built here (spec 002 FR16).
 
-lean_obj::import! {
-    pap fn inst_to_json_call_hierarchy_item_data_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData_toJson" / 1;
-    pap fn inst_from_json_call_hierarchy_item_data_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson" / 1;
-}
-
-/// `Lean.Server.Watchdog.instInhabitedLogMsg.default` (`deriving Inhabited`: the first
-/// constructor, `.deserialized default default`).
-pub fn inst_inhabited_log_msg_default() -> lean_types::lean::server::watchdog::LogMsg {
-    use lean_types::lean::server::watchdog::{LogMsg, LogMsgApi as _};
-    LogMsg::deserialized(
-        lean_types::lean::data::json_rpc::MessageDirection::from_repr(0),
-        lean_calls::lean::data::json_rpc::INST_INHABITED_MESSAGE_DEFAULT
-            .get()
-            .clone(),
-    )
-}
-
-/// `Lean.Server.Watchdog.instInhabitedLogMsg`.
-pub fn inst_inhabited_log_msg()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::LogMsg> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_log_msg_default().into_obj())
-}
-
 /// `Lean.Server.Watchdog.RequestData.empty`.
 pub fn request_data_empty() -> lean_types::lean::server::watchdog::RequestData {
     use lean_containers::tree_map::TreeMapExt as _;
@@ -3608,17 +3585,6 @@ pub fn request_data_empty() -> lean_types::lean::server::watchdog::RequestData {
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
     )
-}
-
-/// `Lean.Server.Watchdog.instInhabitedRequestData.default` (`deriving Inhabited`).
-pub fn inst_inhabited_request_data_default() -> lean_types::lean::server::watchdog::RequestData {
-    request_data_empty()
-}
-
-/// `Lean.Server.Watchdog.instInhabitedRequestData`.
-pub fn inst_inhabited_request_data()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestData> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_request_data_default().into_obj())
 }
 
 /// `Lean.Server.Watchdog.RequestQueueMap.empty`: `⟨0, {}, {}⟩`.
@@ -3636,40 +3602,6 @@ pub fn request_queue_map_empty() -> lean_types::lean::server::watchdog::RequestQ
 pub fn request_queue_map_inst_empty_collection()
 -> lean_types::init::core::EmptyCollection<lean_types::lean::server::watchdog::RequestQueueMap> {
     lean_types::init::core::EmptyCollection::from_obj(request_queue_map_empty().into_obj())
-}
-
-/// `Lean.Server.Watchdog.instInhabitedRequestQueueMap.default` (`deriving Inhabited`).
-pub fn inst_inhabited_request_queue_map_default()
--> lean_types::lean::server::watchdog::RequestQueueMap {
-    request_queue_map_empty()
-}
-
-/// `Lean.Server.Watchdog.instInhabitedRequestQueueMap`.
-pub fn inst_inhabited_request_queue_map()
--> lean_types::init::prelude::Inhabited<lean_types::lean::server::watchdog::RequestQueueMap> {
-    lean_types::init::prelude::Inhabited::from_obj(
-        inst_inhabited_request_queue_map_default().into_obj(),
-    )
-}
-
-/// `Lean.Server.Watchdog.instToJsonCallHierarchyItemData` (`deriving ToJson`).
-pub fn inst_to_json_call_hierarchy_item_data()
--> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::lean::server::watchdog::CallHierarchyItemData,
-> {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
-        inst_to_json_call_hierarchy_item_data_to_json_pap().into_obj(),
-    )
-}
-
-/// `Lean.Server.Watchdog.instFromJsonCallHierarchyItemData` (`deriving FromJson`).
-pub fn inst_from_json_call_hierarchy_item_data()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::lean::server::watchdog::CallHierarchyItemData,
-> {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
-        inst_from_json_call_hierarchy_item_data_from_json_pap().into_obj(),
-    )
 }
 
 /// `Lean.Server.Watchdog.mkLeanServerCapabilities`: what the server announces in its

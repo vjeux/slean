@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.Rpc.Basic` (`src/Lean/Server/Rpc/Basic.lean`): RPC references, the
 //! per-session object store and the `RpcEncodable` instances of the server's containers. Its
-//! instances are built here; the derived functions of `RpcRef` (`BEq`, `Hashable`) stay compiled,
-//! `RpcWireFormat`'s JSON is generated (src/gen/derived.rs).
+//! explicit instances (`ToString RpcRef`, `RpcEncodable (WithRpcRef α)`) are built here; the
+//! derived ones are lean-derive's.
 //!
 //! `StateM RpcObjectStore α` functions take the store last and return `(a, store)`;
 //! `ReaderT RpcObjectStore (ExceptT String Id) α` ones take it borrowed and return an
@@ -473,31 +473,7 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
 // The module's constants and instances, built here (spec 002 FR16).
 
 lean_obj::import! {
-    pap fn inst_beq_rpc_ref_beq_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqRpcRef_beq___boxed" / 2;
-    pap fn inst_hashable_rpc_ref_hash_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableRpcRef_hash___boxed" / 1;
     pap fn inst_to_string_rpc_ref_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToStringRpcRef___lam__0___boxed" / 1;
-    pap fn inst_from_json_rpc_wire_format_from_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRpcWireFormat_fromJson" / 1;
-    pap fn inst_to_json_rpc_wire_format_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonRpcWireFormat_toJson___boxed" / 1;
-}
-
-/// `Lean.Lsp.instInhabitedRpcRef.default` (`deriving Inhabited`: `⟨0⟩`).
-pub fn inst_inhabited_rpc_ref_default() -> usize {
-    0
-}
-
-/// `Lean.Lsp.instInhabitedRpcRef`.
-pub fn inst_inhabited_rpc_ref() -> usize {
-    inst_inhabited_rpc_ref_default()
-}
-
-/// `Lean.Lsp.instBEqRpcRef` (`deriving BEq`).
-pub fn inst_beq_rpc_ref() -> lean_types::init::prelude::BEq<lean_types::Boxed<usize>> {
-    lean_types::init::prelude::BEq::from_obj(inst_beq_rpc_ref_beq_pap().into_obj())
-}
-
-/// `Lean.Lsp.instHashableRpcRef` (`deriving Hashable`).
-pub fn inst_hashable_rpc_ref() -> lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> {
-    lean_types::init::prelude::Hashable::from_obj(inst_hashable_rpc_ref_hash_pap().into_obj())
 }
 
 /// `Lean.Lsp.instToStringRpcRef`: `toString r.p`.
@@ -508,51 +484,9 @@ pub fn inst_to_string_rpc_ref()
     )
 }
 
-/// `Lean.Lsp.instFromJsonRpcWireFormat` (`deriving FromJson`).
-pub fn inst_from_json_rpc_wire_format()
--> lean_types::lean::data::json::from_to_json::basic::FromJson<
-    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(
-        inst_from_json_rpc_wire_format_from_json_pap().into_obj(),
-    )
-}
-
-/// `Lean.Lsp.instToJsonRpcWireFormat` (`deriving ToJson`).
-pub fn inst_to_json_rpc_wire_format() -> lean_types::lean::data::json::from_to_json::basic::ToJson<
-    lean_types::Boxed<lean_types::lean::server::rpc::basic::RpcWireFormat>,
-> {
-    lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(
-        inst_to_json_rpc_wire_format_to_json_pap().into_obj(),
-    )
-}
-
 lean_obj::import! {
     pap fn with_rpc_ref_rpc_encode_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcEncode___boxed" / 4;
     pap fn with_rpc_ref_rpc_decode_pap(ty: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName_rpcDecode___boxed" / 4;
-}
-
-/// `Lean.Server.instInhabitedWithRpcRef.default` (`deriving Inhabited`: `⟨default, default⟩`, the
-/// reference 0).
-pub fn inst_inhabited_with_rpc_ref_default(
-    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
-) -> lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj> {
-    use lean_types::lean::server::rpc::basic::{WithRpcRef, WithRpcRefApi as _};
-    WithRpcRef::mk(
-        lean_obj::Value::into_obj(inst),
-        inst_inhabited_rpc_ref_default(),
-    )
-}
-
-/// `Lean.Server.instInhabitedWithRpcRef`.
-pub fn inst_inhabited_with_rpc_ref(
-    inst: lean_types::init::prelude::Inhabited<lean_obj::Obj>,
-) -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>,
-> {
-    lean_types::init::prelude::Inhabited::from_obj(
-        inst_inhabited_with_rpc_ref_default(inst).into_obj(),
-    )
 }
 
 /// `Lean.Server.instRpcEncodableWithRpcRefOfTypeName`: `rpcEncode`/`rpcDecode` through the
@@ -567,9 +501,4 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name(
         with_rpc_ref_rpc_encode_pap(lean_obj::Obj::boxed(0), inst.clone()),
         with_rpc_ref_rpc_decode_pap(lean_obj::Obj::boxed(0), inst),
     )
-}
-
-/// `Lean.Server.instInhabitedWithRpcRef._redArg`.
-pub fn inst_inhabited_with_rpc_ref_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
-    inst_inhabited_with_rpc_ref(lean_types::init::prelude::Inhabited::from_obj(inst)).into_obj()
 }
