@@ -458,8 +458,39 @@ fn file_workers_ref(ctx: &ServerContext) -> lean_obj::monad::LeanRef<FileWorkers
         .expect("fileWorkersRef is an IO.Ref")
 }
 
-fn write_message(msg: Message, ctx: &ServerContext) -> Result<(), IoError> {
-    lean_calls::lean::server::watchdog::write_message(msg, ctx).map(|_| ())
+/// The log channel, when logging is on: `logChan.sync.send m`.
+fn log_message(ctx: &ServerContext, m: lean_types::lean::server::watchdog::LogMsg) {
+    if let Some(ch) = ctx.log_data().chan_q().get() {
+        let fw = crate::server::file_worker::channel_sync(ch);
+        let _ = crate::server::file_worker::channel_sync_send(fw, m);
+    }
+}
+
+/// `Lean.Server.Watchdog.readMessage` (ServerM): the next client message, logged.
+pub fn read_message(ctx: &ServerContext) -> Result<Message, IoError> {
+    use lean_types::lean::server::watchdog::{LogMsg, LogMsgApi as _};
+    let msg = lean_calls::lean::data::lsp::communication::read_lsp_message(ctx.h_in().clone())?;
+    log_message(
+        ctx,
+        LogMsg::deserialized(
+            lean_types::lean::data::json_rpc::MessageDirection::ClientToServer,
+            msg.clone(),
+        ),
+    );
+    Ok(msg)
+}
+
+/// `Lean.Server.Watchdog.writeMessage msg` (ServerM): the message logged and written to the client.
+pub fn write_message(msg: Message, ctx: &ServerContext) -> Result<Obj, IoError> {
+    use lean_types::lean::server::watchdog::{LogMsg, LogMsgApi as _};
+    log_message(
+        ctx,
+        LogMsg::deserialized(
+            lean_types::lean::data::json_rpc::MessageDirection::ServerToClient,
+            msg.clone(),
+        ),
+    );
+    lean_calls::lean::data::lsp::communication::write_lsp_message(ctx.h_out().clone(), msg)
 }
 
 /// `{ id, code, message : ResponseError Unit }` as a message.
@@ -1173,8 +1204,21 @@ use lean_types::lean::server::watchdog::WorkerEvent;
 
 type PendingMap = TreeMap<RequestID, Prod<ServerTask<Obj>, CancelToken>>;
 
-fn write_serialized_message(msg: LString, ctx: &ServerContext) -> Result<(), IoError> {
-    lean_calls::lean::server::watchdog::write_serialized_message(msg, ctx).map(|_| ())
+/// `Lean.Server.Watchdog.writeSerializedMessage msg` (ServerM): the serialized message logged and
+/// written to the client.
+pub fn write_serialized_message(msg: LString, ctx: &ServerContext) -> Result<Obj, IoError> {
+    use lean_types::lean::server::watchdog::{LogMsg, LogMsgApi as _};
+    log_message(
+        ctx,
+        LogMsg::serialized(
+            lean_types::lean::data::json_rpc::MessageDirection::ServerToClient,
+            msg.clone(),
+        ),
+    );
+    lean_calls::lean::data::lsp::communication::write_serialized_lsp_message(
+        ctx.h_out().clone(),
+        &msg,
+    )
 }
 
 /// `Lean.Server.Watchdog.forwardMessages fw` (ServerM): a task forwarding the worker's messages
@@ -1382,7 +1426,9 @@ pub fn forward_messages_handle_message(
                             )?;
                         }
                     }
-                    _ => write_serialized_message(msg, ctx)?,
+                    _ => {
+                        write_serialized_message(msg, ctx)?;
+                    }
                 }
             }
             _ => unreachable!(),
@@ -1702,7 +1748,7 @@ pub fn terminate_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, I
                 .into_obj(),
             n.param().clone().into_obj(),
         );
-        write_message(notification_message(n.method().clone(), j), ctx)
+        write_message(notification_message(n.method().clone(), j), ctx).map(|_| ())
     })();
     // The client closed stdout: the worker is still terminated.
     let _ = r;
@@ -2434,7 +2480,7 @@ pub fn run_client_task(ctx: &ServerContext) -> Result<ServerTask<ServerEvent>, I
     let st = lean_obj::Shared::new(ctx.clone());
     let read_msg = Closure::from_fn(1, move |_| {
         lean_obj::closure::est_out(
-            lean_calls::lean::server::watchdog::read_message(st.get())
+            read_message(st.get())
                 .map(|msg| ServerEvent::client_msg(msg).into_obj())
                 .map_err(Value::into_obj),
         )
@@ -2947,7 +2993,7 @@ pub fn handle_reference_request(
             let result = crate::support::run_io(handler, vec![p, rctx.into_obj()])
                 .map_err(IoError::from_obj)?;
             let j = to_json_at(to_json.clone().into_obj(), result);
-            write_message(Message::response(id.clone(), j), ctx)
+            write_message(Message::response(id.clone(), j), ctx).map(|_| ())
         })();
         let r = match r {
             Ok(()) => Ok(Obj::boxed(0)),

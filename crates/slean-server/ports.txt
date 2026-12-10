@@ -678,3 +678,6 @@ Lean.Server.RpcEncodable.isOptField = server::rpc::deriving::is_opt_field
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInstance = server::rpc::deriving::derive_structure_instance
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance = server::rpc::deriving::derive_inductive_instance
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance = server::rpc::deriving::derive_instance
+Lean.Server.Watchdog.readMessage = server::watchdog::read_message
+Lean.Server.Watchdog.writeMessage = server::watchdog::write_message
+Lean.Server.Watchdog.writeSerializedMessage = server::watchdog::write_serialized_message
