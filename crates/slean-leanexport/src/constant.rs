@@ -134,8 +134,11 @@ fn not_found(c: &Name, s: State, line: u32, col: u32) -> Result<State, IoError> 
 }
 
 fn visit(s: State, c: &Name) -> State {
-    let v = s.visited_constants().clone().insert(c.clone());
-    s.with_visited_constants(v)
+    crate::basic::modify_field(
+        s,
+        crate::basic::VISITED_CONSTANTS,
+        |v: lean_types::lean_std::data::hash_set::basic::HashSet<Name>| v.insert(c.clone()),
+    )
 }
 
 /// `dumpConstant c`.

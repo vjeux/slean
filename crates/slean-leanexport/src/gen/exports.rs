@@ -3,10 +3,22 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f26db202517d10f6
+//! ports.txt fingerprint: 7c2d62757a460546
 
 lean_obj::export! {
-    pending leanexport_basic_pending;
+    module leanexport_basic = "LeanExport.Basic";
+    initializers runtime_initialize_LeanExport_Basic, meta_initialize_LeanExport_Basic, initialize_LeanExport_Basic;
+    imports [
+        Lean: runtime_initialize_Lean, initialize_Lean;
+        Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
+    ];
+    phases runtime [runtime_initialize_Lean, runtime_initialize_Std_Data_HashMap_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l___private_LeanExport_Basic_0__LeanExport_exportMetadata "_private.LeanExport.Basic.0.LeanExport.exportMetadata"] meta [];
     port "_private.LeanExport.Basic.0.Lean.BinderInfo.toJson" = crate::basic::binder_info_to_json {
         fn l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson(x0: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::data::json::basic::Json;
         boxed l___private_LeanExport_Basic_0__Lean_BinderInfo_toJson___boxed;
@@ -290,5 +302,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [];
+    entry_points [leanexport_basic];
 }

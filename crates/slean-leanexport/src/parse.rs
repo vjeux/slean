@@ -110,6 +110,28 @@ fn name_str(n: &Name) -> String {
 
 // ----- the maps
 
+type NatMap<V> = lean_types::lean_std::data::hash_map::basic::HashMap<Nat, V>;
+
+// The object fields of `State`.
+const NAME_MAP: usize = 1;
+const LEVEL_MAP: usize = 2;
+const EXPR_MAP: usize = 3;
+const RECURSOR_RULE_MAP: usize = 4;
+const CONST_MAP: usize = 5;
+const CONST_ORDER: usize = 6;
+
+/// `{ s with field := f s.field }`, the field taken out of the (unshared) state while `f` runs, so
+/// a map or array `f` extends is updated in place, as in Lean's compiled `modify`.
+fn modify<V: Value>(s: State, field: usize, f: impl FnOnce(V) -> V) -> State {
+    let mut o = s.into_obj();
+    {
+        let mut c = o.make_mut().expect("a State");
+        let v = V::from_obj(c.take(field));
+        c.set(field, f(v).into_obj());
+    }
+    State::from_obj(o)
+}
+
 /// `getName nidx`.
 fn get_name_go(nidx: &Nat, s: State) -> P<Name> {
     match s.name_map().get(nidx) {
@@ -126,8 +148,7 @@ fn add_name_go(nidx: Nat, n: Name, s: State) -> P<Obj> {
     if s.name_map().contains(&nidx) {
         return fail(&format!("Name index {nidx} bound twice"));
     }
-    let m = s.name_map().clone().insert(nidx, n);
-    unit(s.with_name_map(m))
+    unit(modify(s, NAME_MAP, |m: NatMap<Name>| m.insert(nidx, n)))
 }
 
 /// `getLevel uidx`.
@@ -146,8 +167,7 @@ fn add_level_go(uidx: Nat, l: Level, s: State) -> P<Obj> {
     if s.level_map().contains(&uidx) {
         return fail(&format!("Level index {uidx} bound twice"));
     }
-    let m = s.level_map().clone().insert(uidx, l);
-    unit(s.with_level_map(m))
+    unit(modify(s, LEVEL_MAP, |m: NatMap<Level>| m.insert(uidx, l)))
 }
 
 /// `getExpr eidx`.
@@ -166,8 +186,7 @@ fn add_expr_go(eidx: Nat, e: Expr, s: State) -> P<Obj> {
     if s.expr_map().contains(&eidx) {
         return fail(&format!("Expr index {eidx} bound twice"));
     }
-    let m = s.expr_map().clone().insert(eidx, e);
-    unit(s.with_expr_map(m))
+    unit(modify(s, EXPR_MAP, |m: NatMap<Expr>| m.insert(eidx, e)))
 }
 
 /// `getRecursorRule ridx`.
@@ -186,8 +205,9 @@ fn add_recursor_rule_go(ridx: Nat, r: RecursorRule, s: State) -> P<Obj> {
     if s.recursor_rule_map().contains(&ridx) {
         return fail(&format!("RecursorRule index {ridx} bound twice"));
     }
-    let m = s.recursor_rule_map().clone().insert(ridx, r);
-    unit(s.with_recursor_rule_map(m))
+    unit(modify(s, RECURSOR_RULE_MAP, |m: NatMap<RecursorRule>| {
+        m.insert(ridx, r)
+    }))
 }
 
 /// `addConst name d`.
@@ -195,9 +215,14 @@ fn add_const_go(name: Name, d: ConstantInfo, s: State) -> P<Obj> {
     if s.const_map().contains(&name) {
         return fail(&format!("Duplicate declaration: {}", name_str(&name)));
     }
-    let m = s.const_map().clone().insert(name.clone(), d);
-    let order = s.const_order().clone().push(name);
-    unit(s.with_const_map(m).with_const_order(order))
+    let s = modify(
+        s,
+        CONST_MAP,
+        |m: lean_types::lean_std::data::hash_map::basic::HashMap<Name, ConstantInfo>| {
+            m.insert(name.clone(), d)
+        },
+    );
+    unit(modify(s, CONST_ORDER, |o: LArray<Name>| o.push(name)))
 }
 
 /// `parseJsonObj line`.
