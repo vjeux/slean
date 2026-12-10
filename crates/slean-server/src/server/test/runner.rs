@@ -2303,3 +2303,135 @@ pub fn normalize_m_run(x: Obj, s: NormalizeState) -> Obj {
 pub fn wait_for_message_loop(msg: LString, child: &Child) -> R<()> {
     wait_for_message(msg, child)
 }
+
+// ---------------------------------------------------------------------------------------------
+// The constants of `Lean.Server.Test.Runner` (spec 002 FR16): its instances, built once (each a
+// `global` port, stored at initialization).
+
+/// The explicit instances (the derived ones are lean-derive's, spec 002 FR17).
+pub mod consts {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::init::prelude::{ExceptApi, ExceptView};
+    use lean_types::lean::data::json::basic::Json;
+    use lean_types::prelude::*;
+
+    lean_obj::import! {
+        // `StateT.pure` (`σ`, `m`, the `Monad m` instance, `α`, the value; then the state).
+        pap fn state_t_pure(sigma: Obj, m: Obj, inst: Obj, alpha: Obj, a: Obj) -> Closure = "l_StateT_pure" / 6;
+    }
+
+    /// `j.getObjValAs? α k`: `fromJson? (← j.getObjVal? k)` with `α`'s `FromJson` instance.
+    fn get_obj_val_as(inst: Obj, j: &Json, k: &str) -> Result<Obj, Obj> {
+        let v = lean_calls::lean::data::json::basic::get_obj_val_q(j.clone(), &LString::new(k));
+        let v = match v.view() {
+            ExceptView::Error { a0 } => return Err(a0.clone().into_obj()),
+            ExceptView::Ok { a0 } => a0.clone(),
+        };
+        let r: lean_types::init::prelude::Except<Obj, Obj> =
+            Value::from_obj(Closure::from_obj(inst).apply1(v.into_obj()));
+        match r.view() {
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+        }
+    }
+
+    fn except(r: Result<Obj, Obj>) -> Obj {
+        let e: lean_types::init::prelude::Except<Obj, Obj> = match r {
+            Ok(v) => lean_types::init::prelude::Except::ok(v),
+            Err(e) => lean_types::init::prelude::Except::error(e),
+        };
+        e.into_obj()
+    }
+
+    /// `Client.instToJsonRpcRef`: `toJson r := Json.mkObj [("__rpcref", toJson r.p)]`.
+    pub fn inst_to_json_rpc_ref() -> Obj {
+        Closure::from_fn(1, |a| {
+            // `RpcRef` is a structure of one `USize`: the argument is that `USize`, boxed.
+            let p = a.into_iter().next().expect("the reference");
+            let inst = lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_U_SIZE
+                .get()
+                .clone()
+                .into_obj();
+            let j = Json::from_obj(Closure::from_obj(inst).apply1(p));
+            let fields = lean_types::List::from_vec(vec![lean_types::Prod::new(
+                LString::new("__rpcref"),
+                j,
+            )]);
+            lean_calls::lean::data::json::basic::mk_obj(&fields).into_obj()
+        })
+        .into_obj()
+    }
+
+    /// `Client.instFromJsonRpcRef`: `fromJson? j := return ⟨← j.getObjValAs? USize "__rpcref"⟩`.
+    pub fn inst_from_json_rpc_ref() -> Obj {
+        Closure::from_fn(1, |a| {
+            let j = Json::from_obj(a.into_iter().next().expect("the JSON"));
+            let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_U_SIZE
+                .get()
+                .clone()
+                .into_obj();
+            except(get_obj_val_as(inst, &j, "__rpcref"))
+        })
+        .into_obj()
+    }
+
+    /// `{ id, javascriptHash, props := pure props, range? }` (`name? := none`).
+    fn panel_widget_instance(id: Obj, hash: Obj, props: Json, range: Obj) -> Obj {
+        use lean_types::lean::widget::types::{WidgetInstance, WidgetInstanceApi};
+        use lean_types::lean::widget::user_widget::{PanelWidgetInstance, PanelWidgetInstanceApi};
+        // `pure props : StateM RpcObjectStore Json`: `StateT.pure` over `Id`, awaiting the state.
+        let props = state_t_pure(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            lean_calls::init::control::id::INST_MONAD
+                .get()
+                .clone()
+                .into_obj(),
+            Obj::boxed(0),
+            props.into_obj(),
+        );
+        let wi = WidgetInstance::mk(
+            lean_types::init::prelude::Name::from_obj(id),
+            lean_types::Boxed::<u64>::from_obj(hash).get(),
+            props.into_obj(),
+        );
+        PanelWidgetInstance::mk(wi, Value::from_obj(range), lean_types::Option::none()).into_obj()
+    }
+
+    /// `instFromJsonPanelWidgetInstance` (a test-only instance): the id, the hash, the props (as
+    /// `pure props`) and the range.
+    pub fn inst_from_json_panel_widget_instance() -> Obj {
+        Closure::from_fn(1, |a| {
+            let j = Json::from_obj(a.into_iter().next().expect("the JSON"));
+            except((|| {
+                use lean_calls::lean::data::json::from_to_json::basic as fj;
+                let id =
+                    get_obj_val_as(fj::INST_FROM_JSON_NAME.get().clone().into_obj(), &j, "id")?;
+                let hash = get_obj_val_as(
+                    fj::INST_FROM_JSON_U_INT64.get().clone().into_obj(),
+                    &j,
+                    "javascriptHash",
+                )?;
+                let props = match lean_calls::lean::data::json::basic::get_obj_val_q(
+                    j.clone(),
+                    &LString::new("props"),
+                )
+                .view()
+                {
+                    ExceptView::Error { a0 } => return Err(a0.clone().into_obj()),
+                    ExceptView::Ok { a0 } => a0.clone(),
+                };
+                let range_inst =
+                    fj::inst_from_json_option::<lean_types::lean::data::lsp::basic_aux::Range>(
+                        lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_RANGE
+                            .get()
+                            .clone(),
+                    );
+                let range = get_obj_val_as(range_inst.into_obj(), &j, "range")?;
+                Ok(panel_widget_instance(id, hash, props, range).into_obj())
+            })())
+        })
+        .into_obj()
+    }
+}

@@ -511,3 +511,20 @@ pub mod hints {
     /// comments).
     pub(crate) const ASSERT_MSG: &str = "assertion violation: finishedSnaps >= oldFinishedSnaps\n  -- VS Code emits inlay hint requests *every time the user scrolls*. This is reasonably expensive,\n  -- so in addition to re-using old inlay hints from parts of the file that haven't been processed\n  -- yet, we also re-use old inlay hints from parts of the file that have been processed already\n  -- with the current state of the document.\n  ";
 }
+
+/// The closed terms of `Lean.Server.FileWorker.InlayHints` (spec 002 FR16) that are not derived
+/// instances (those are lean-derive's, spec 002 FR17).
+pub mod consts {
+    use lean_obj::{LArray, LeanLazy, Nat};
+    use lean_types::Option as LOption;
+    use lean_types::lean::server::file_worker::inlay_hints::{InlayHintState, InlayHintStateApi};
+    use lean_types::prelude::*;
+
+    static INIT: LeanLazy<InlayHintState> =
+        LeanLazy::new(|| InlayHintState::mk(LArray::new(), Nat::small(0), LOption::none(), false));
+
+    /// `InlayHintState.init`.
+    pub fn inlay_hint_state_init() -> InlayHintState {
+        INIT.get().clone()
+    }
+}

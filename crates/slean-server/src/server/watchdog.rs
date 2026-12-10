@@ -3911,26 +3911,10 @@ pub mod hashed {
                 LArray::from_vec(vec![location.range().clone()]),
             ));
         }
-        // `collapseSameIncomingCalls`
-        let key = Closure::from_fn(1, |a| {
-            CallHierarchyIncomingCall::cast_ref(&a[0])
-                .from()
-                .clone()
-                .into_obj()
-        });
         let collapsed: Vec<CallHierarchyIncomingCall> =
-            group_by_key_entries(LArray::from_vec(incoming), key)
-                .into_iter()
-                .map(|(_, group)| {
-                    let ranges: Vec<_> = group
-                        .iter()
-                        .flat_map(|c| c.from_ranges().iter().cloned().collect::<Vec<_>>())
-                        .collect();
-                    CallHierarchyIncomingCall::mk(
-                        array_get0_bang(&group).from().clone(),
-                        LArray::from_vec(ranges),
-                    )
-                })
+            collapse_same_incoming_calls(&LArray::from_vec(incoming))
+                .iter()
+                .cloned()
                 .collect();
         let sorted = lean_qsort(collapsed, |a, b| {
             a.from().name().as_str() < b.from().name().as_str()
@@ -4002,7 +3986,50 @@ pub mod hashed {
                 LArray::from_vec(outgoing),
             ));
         }
-        // `collapseSameOutgoingCalls`
+        let collapsed: Vec<CallHierarchyOutgoingCall> =
+            collapse_same_outgoing_calls(&LArray::from_vec(items))
+                .iter()
+                .cloned()
+                .collect();
+        let sorted = lean_qsort(collapsed, |a, b| {
+            a.to().name().as_str() < b.to().name().as_str()
+        });
+        Ok(LArray::from_vec(sorted))
+    }
+
+    /// `handleCallHierarchyIncomingCalls.collapseSameIncomingCalls`: the calls from one item merged
+    /// (`groupByKey (·.from)`, in the hash map's order), their ranges concatenated.
+    pub fn collapse_same_incoming_calls(
+        incoming_calls: &LArray<CallHierarchyIncomingCall>,
+    ) -> LArray<CallHierarchyIncomingCall> {
+        let key = Closure::from_fn(1, |a| {
+            CallHierarchyIncomingCall::cast_ref(&a[0])
+                .from()
+                .clone()
+                .into_obj()
+        });
+        let collapsed: Vec<CallHierarchyIncomingCall> =
+            group_by_key_entries(incoming_calls.clone(), key)
+                .into_iter()
+                .map(|(_, group)| {
+                    let ranges: Vec<_> = group
+                        .iter()
+                        .flat_map(|c| c.from_ranges().iter().cloned().collect::<Vec<_>>())
+                        .collect();
+                    CallHierarchyIncomingCall::mk(
+                        array_get0_bang(&group).from().clone(),
+                        LArray::from_vec(ranges),
+                    )
+                })
+                .collect();
+        LArray::from_vec(collapsed)
+    }
+
+    /// `handleCallHierarchyOutgoingCalls.collapseSameOutgoingCalls`: the calls to one item merged
+    /// (`groupByKey (·.to)`, in the hash map's order), their ranges concatenated.
+    pub fn collapse_same_outgoing_calls(
+        outgoing_calls: &LArray<CallHierarchyOutgoingCall>,
+    ) -> LArray<CallHierarchyOutgoingCall> {
         let key = Closure::from_fn(1, |a| {
             CallHierarchyOutgoingCall::cast_ref(&a[0])
                 .to()
@@ -4010,7 +4037,7 @@ pub mod hashed {
                 .into_obj()
         });
         let collapsed: Vec<CallHierarchyOutgoingCall> =
-            group_by_key_entries(LArray::from_vec(items), key)
+            group_by_key_entries(outgoing_calls.clone(), key)
                 .into_iter()
                 .map(|(_, group)| {
                     let ranges: Vec<_> = group
@@ -4023,10 +4050,7 @@ pub mod hashed {
                     )
                 })
                 .collect();
-        let sorted = lean_qsort(collapsed, |a, b| {
-            a.to().name().as_str() < b.to().name().as_str()
-        });
-        Ok(LArray::from_vec(sorted))
+        LArray::from_vec(collapsed)
     }
 
     /// `handleModuleHierarchyImports p`: the module's direct imports, identical imports collapsed,

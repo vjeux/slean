@@ -632,3 +632,29 @@ pub mod exports {
         super::is_congr_eqn_reserved_name_suffix(s.as_str())
     }
 }
+
+/// The closed terms of `Lean.Meta.Match.Basic` (spec 002 FR16), each built once and shared.
+pub mod consts {
+    use lean_obj::{LString, LeanLazy};
+
+    static SUFFIX_BASE: LeanLazy<LString> = LeanLazy::new(|| LString::new("congr_eq"));
+    static SUFFIX_BASE_PREFIX: LeanLazy<LString> =
+        LeanLazy::new(|| LString::new(&format!("{}_", SUFFIX_BASE.get().as_str())));
+    static SUFFIX_1: LeanLazy<LString> =
+        LeanLazy::new(|| LString::new(&format!("{}1", SUFFIX_BASE_PREFIX.get().as_str())));
+
+    /// `congrEqnThmSuffixBase := "congr_eq"`.
+    pub fn congr_eqn_thm_suffix_base() -> LString {
+        SUFFIX_BASE.get().clone()
+    }
+
+    /// `congrEqnThmSuffixBasePrefix := congrEqnThmSuffixBase ++ "_"`.
+    pub fn congr_eqn_thm_suffix_base_prefix() -> LString {
+        SUFFIX_BASE_PREFIX.get().clone()
+    }
+
+    /// `congrEqn1ThmSuffix := congrEqnThmSuffixBasePrefix ++ "1"`.
+    pub fn congr_eqn1_thm_suffix() -> LString {
+        SUFFIX_1.get().clone()
+    }
+}

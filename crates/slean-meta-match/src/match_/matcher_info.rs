@@ -228,3 +228,25 @@ pub mod exports {
         super::is_matcher_app_core(&env, e)
     }
 }
+
+/// The closed terms of `Lean.Meta.Match.MatcherInfo` (spec 002 FR16), built once and shared.
+pub mod consts {
+    use lean_obj::{LeanLazy, Obj, Value};
+    use lean_types::lean::data::s_map::SMapApi;
+
+    /// `instance : Inhabited State := ⟨{}⟩`: an empty `SMap` (stage 1, an empty `Std.HashMap`
+    /// and an empty `PersistentHashMap`).
+    static STATE: LeanLazy<Obj> = LeanLazy::new(|| {
+        lean_types::lean::data::s_map::SMap::<Obj, Obj>::mk(
+            true,
+            Value::from_obj(lean_containers::hash_map::raw::empty(8)),
+            lean_containers::phash_map::raw::mk_empty_entries(),
+        )
+        .into_obj()
+    });
+
+    /// `Extension.instInhabitedState`.
+    pub fn extension_inst_inhabited_state() -> Obj {
+        STATE.get().clone()
+    }
+}

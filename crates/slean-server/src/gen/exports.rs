@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5663e5621cbd8ced
+//! ports.txt fingerprint: 8672d104b3f6a3fa
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3277,6 +3277,14 @@ lean_obj::export! {
         fn l_Lean_Server_Watchdog_handleRename(x0: lean_types::lean::data::lsp::language_features::RenameParams, x1: &lean_types::lean::server::watchdog::ReferenceRequestContext, x2: void) -> eio lean_types::lean::data::lsp::basic::WorkspaceEdit;
         boxed l_Lean_Server_Watchdog_handleRename___boxed;
     }
+    port "_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.handleCallHierarchyIncomingCalls.collapseSameIncomingCalls" = crate::server::watchdog::hashed::collapse_same_incoming_calls {
+        fn l___private_Lean_Server_Watchdog_0__Lean_Server_Watchdog_handleCallHierarchyIncomingCalls_collapseSameIncomingCalls(x0: &lean_obj::LArray<lean_types::lean::data::lsp::language_features::CallHierarchyIncomingCall>) -> lean_obj::LArray<lean_types::lean::data::lsp::language_features::CallHierarchyIncomingCall>;
+        boxed l___private_Lean_Server_Watchdog_0__Lean_Server_Watchdog_handleCallHierarchyIncomingCalls_collapseSameIncomingCalls___boxed;
+    }
+    port "_private.Lean.Server.Watchdog.0.Lean.Server.Watchdog.handleCallHierarchyOutgoingCalls.collapseSameOutgoingCalls" = crate::server::watchdog::hashed::collapse_same_outgoing_calls {
+        fn l___private_Lean_Server_Watchdog_0__Lean_Server_Watchdog_handleCallHierarchyOutgoingCalls_collapseSameOutgoingCalls(x0: &lean_obj::LArray<lean_types::lean::data::lsp::language_features::CallHierarchyOutgoingCall>) -> lean_obj::LArray<lean_types::lean::data::lsp::language_features::CallHierarchyOutgoingCall>;
+        boxed l___private_Lean_Server_Watchdog_0__Lean_Server_Watchdog_handleCallHierarchyOutgoingCalls_collapseSameOutgoingCalls___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3942,6 +3950,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_fileworker_inlayhints_pending;
+    global l_Lean_Server_FileWorker_InlayHintState_init = crate::server::file_worker::inlay_hints::consts::inlay_hint_state_init;
+}
+
+lean_obj::export! {
     pending lean_server_fileworker_requesthandling_pending;
     port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport" = crate::server::file_worker::request_handling::handle_folding_range_is_import {
         fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleFoldingRange_isImport(x0: lean_types::init::prelude::Syntax) -> bool;
@@ -4428,6 +4441,13 @@ lean_obj::export! {
         fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::rpc::request_handling::RpcProcedure>;
         boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_evalRpcProcedureUnsafe___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_test_runner_pending;
+    global l_Lean_Server_Test_Runner_Client_instToJsonRpcRef = crate::server::test::runner::consts::inst_to_json_rpc_ref;
+    global l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef = crate::server::test::runner::consts::inst_from_json_rpc_ref;
+    global l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance = crate::server::test::runner::consts::inst_from_json_panel_widget_instance;
 }
 
 lean_obj::export! {
