@@ -187,3 +187,6 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.instHashableDecl.hash = lcnf::decl_hash::entries::decl_hash
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Decl.check = lcnf::check::entries::decl_check
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Check.Pure.isCtorParam = lcnf::check::entries::is_ctor_param
+# pending (runtime, LCNF batch 2): _private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.getRelevantCtorFields? = lcnf::irrelevant::compute_entries::get_relevant_ctor_fields_q
+# pending (runtime, LCNF batch 2): _private.Lean.Compiler.LCNF.Irrelevant.0.Lean.Compiler.LCNF.Irrelevant.computeHasTrivialStructure? = lcnf::irrelevant::compute_entries::compute_has_trivial_structure_q
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Irrelevant.setHasTrivialStructure? = lcnf::irrelevant::compute_entries::set_has_trivial_structure_q
