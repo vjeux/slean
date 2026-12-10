@@ -35,6 +35,7 @@ pub mod lcnf {
     pub mod struct_proj_cases;
     pub mod to_lcnf;
     pub mod to_mono;
+    pub mod types;
 }
 
 #[path = "gen/exports.rs"]
