@@ -34,6 +34,12 @@ slean_sym::name! {
     PP_MVARS = "pp.mvars",
     PP_MVARS_ANONYMOUS = "pp.mvars.anonymous",
     EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
+    RW_RULE = "Lean.Parser.Tactic.rwRule",
+    RW_SEQ = "Lean.Parser.Tactic.rwSeq",
+    RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq",
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
+    LOCATION = "Lean.Parser.Tactic.location",
+    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp",
     TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
     TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
     PAREN = "Lean.Parser.Tactic.paren",
@@ -428,6 +434,153 @@ fn add_exact_suggestion_core(
     })
 }
 
+/// `addRewriteSuggestion ref rules type? loc? origSpan? checkState?`: a `rw [rules] at loc?`
+/// suggestion, with the goal after it (`type?`) as a comment, validated in `checkState?`
+/// (inserting `expose_names` when needed).
+#[allow(clippy::too_many_arguments)]
+pub fn add_rewrite_suggestion(
+    t: &mut TacticM<'_>,
+    r#ref: &Syntax,
+    rules: &[(Expr, bool)],
+    type_q: &lean_types::lean::data::l_option::LOption<Expr>,
+    loc_q: Option<&Expr>,
+    orig_span_q: lean_types::Option<Syntax>,
+    check_state_q: Option<&TacticSavedState>,
+) -> TacticResult<()> {
+    use crate::quote::{atom, info, node, null_node, tsyntax};
+    use lean_types::lean::data::l_option::LOptionView;
+    use slean_core::rt::core_m::CoreOps as _;
+    let (tac, tac_msg, extra_msg) = with_exposed_names(meta(t), |m| {
+        let mut rule_stxs = Vec::with_capacity(rules.len());
+        for (e, symm) in rules {
+            let term = delab_to_refinable_syntax(m, e)?;
+            let i = info(&m.inner().ref_());
+            let arrow = if *symm { vec![atom(&i, "←")] } else { vec![] };
+            rule_stxs.push(node(
+                &i,
+                RW_RULE.get(),
+                vec![null_node(&i, arrow), term.raw().clone()],
+            ));
+        }
+        let rules_stx = lean_calls::init::meta::defs::mk_sep_array(
+            &LArray::from_vec(rule_stxs),
+            Syntax::atom(
+                lean_types::init::prelude::SourceInfo::none(),
+                LString::new(","),
+            ),
+        );
+        let loc = match loc_q {
+            Some(loc) => {
+                let d = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+                    m,
+                    loc.clone(),
+                    {
+                        use lean_containers::TreeMapExt;
+                        lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+                    },
+                )?;
+                let i = info(&m.inner().ref_());
+                let hyp = node(
+                    &i,
+                    LOCATION_HYP.get(),
+                    vec![null_node(&i, vec![d.raw().clone()])],
+                );
+                Some(node(&i, LOCATION.get(), vec![atom(&i, "at"), hyp]))
+            }
+            None => None,
+        };
+        let i = info(&m.inner().ref_());
+        let tac = tsyntax(node(
+            &i,
+            RW_SEQ.get(),
+            vec![
+                atom(&i, "rw"),
+                node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+                node(
+                    &i,
+                    RW_RULE_SEQ.get(),
+                    vec![
+                        atom(&i, "["),
+                        null_node(&i, rules_stx.iter().cloned().collect()),
+                        atom(&i, "]"),
+                    ],
+                ),
+                null_node(&i, loc.into_iter().collect()),
+            ],
+        ));
+        // The message is rebuilt with the rules' `Expr`s embedded, for the hovers.
+        let to_message_data = |e: &Expr| {
+            if matches!(e.view(), lean_types::lean::expr::ExprView::Const { .. }) {
+                lean_calls::lean::pretty_printer::of_const(e.clone())
+            } else {
+                slean_core::rt::message::of_expr(e)
+            }
+        };
+        let parts: Vec<MessageData> = rules
+            .iter()
+            .map(|(e, symm)| m!(if *symm { "← " } else { "" }, to_message_data(e)))
+            .collect();
+        let rules_msg = lean_calls::lean::message::sbracket(lean_calls::lean::message::join_sep(
+            lean_types::List::from_vec(parts),
+            slean_core::rt::message::of_str(", "),
+        ));
+        let tac_msg = match loc_q {
+            Some(loc) => m!(
+                "rw ",
+                rules_msg,
+                " at ",
+                slean_core::rt::message::of_expr(loc),
+                ""
+            ),
+            None => m!("rw ", rules_msg, ""),
+        };
+        let tac_msg = slean_core::rt::trace::TraceM::add_message_context(m, tac_msg)?;
+        let extra_msg = match type_q.view() {
+            LOptionView::Some { a0: ty } => slean_core::rt::trace::TraceM::add_message_context(
+                m,
+                m!("\n-- ", slean_core::rt::message::of_expr(ty), ""),
+            )?,
+            LOptionView::None => m!("\n-- no goals"),
+            LOptionView::Undef => m!(""),
+        };
+        Ok((tac, tac_msg, extra_msg))
+    })?;
+    let (mut tac, mut tac_msg) = (tac, tac_msg);
+    if let Some(check_state) = check_state_q {
+        let ty = match type_q.view() {
+            LOptionView::Some { a0: ty } => Some(ty.clone()),
+            _ => None,
+        };
+        let Some((tac2, tac_msg2)) =
+            mk_validated_tactic(t, &tac, &tac_msg, check_state, ty.as_ref())?
+        else {
+            let tac_msg = m!("(expose_names; ", tac_msg, ")");
+            let msg = mk_failed_to_make_tactic_msg(
+                m!("an applicable rewrite lemma"),
+                m!(tac_msg, extra_msg),
+            );
+            return orig::log_info_at_add_exact_suggestion(t, msg).map(drop);
+        };
+        tac = tac2;
+        tac_msg = tac_msg2;
+    }
+    let s = tactic_suggestion(
+        &tac,
+        lean_types::Option::none(),
+        Some(m!(tac_msg, extra_msg)),
+    );
+    add_suggestion(
+        meta(t).inner_mut(),
+        r#ref,
+        s,
+        orig_span_q,
+        &LString::new("Try this:"),
+        lean_types::Option::none(),
+        lean_types::lean::meta::hint::DiffGranularity::None,
+        lean_calls::lean::message::NIL.get().clone(),
+    )
+}
+
 /// `{ suggestion := tac, postInfo?, messageData? }` for a tactic.
 fn tactic_suggestion(
     tac: &TSyntax,
@@ -581,6 +734,33 @@ pub fn add_term_suggestions(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_rewrite_suggestion(
+        t: &mut TacticM<'_>,
+        r#ref: Syntax,
+        rules: lean_types::List<lean_types::Prod<Expr, lean_types::Boxed<bool>>>,
+        type_q: lean_types::lean::data::l_option::LOption<Expr>,
+        loc_q: lean_types::Option<Expr>,
+        orig_span_q: lean_types::Option<Syntax>,
+        check_state_q: lean_types::Option<TacticSavedState>,
+    ) -> TacticResult<lean_obj::Obj> {
+        crate::init_ports();
+        let rules: Vec<(Expr, bool)> = rules
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().get()))
+            .collect();
+        super::add_rewrite_suggestion(
+            t,
+            &r#ref,
+            &rules,
+            &type_q,
+            loc_q.get(),
+            orig_span_q,
+            check_state_q.get(),
+        )
+        .map(|()| lean_obj::Obj::boxed(0))
+    }
 
     pub fn mk_validated_tactic(
         t: &mut TacticM<'_>,
