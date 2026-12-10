@@ -157,3 +157,5 @@ _private.Lean.Shell.0.Lean.ShellOptions.process.throwTooLarge = shell::entries::
 _private.Lean.Shell.0.Lean.shellMain = shell::shell_main
 _private.Lean.Shell.0.Lean.shellMain.writeFileAtomically = shell::entries::write_file_atomically
 _private.Lean.Shell.0.Lean.shellMain._lam_0 = shell::merge_lam_0
+Lean.Meta.mkSparseCasesOn._lam_0 = constructions::sparse_cases_on::cache_lam_0
+Lean.Meta.Match.registerMatchEqns._redArg._lam_0 = match_::match_eqs_ext::register_lam_0

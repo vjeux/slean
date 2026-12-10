@@ -216,40 +216,10 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
     add_decl(m, Declaration::defn_decl(decl))?;
     {
         use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
-        let k = key.clone();
-        let dn = decl_name.clone();
-        let f = Closure::from_fn(1, move |mut args: Vec<Obj>| {
-            let s = Cache::from_obj(args.pop().expect("one argument"));
-            match cache_find(&s, &k) {
-                Some(prev) => {
-                    if prev != dn {
-                        let msg = format!(
-                            "sparse `casesOn` for `{}` is already registered as `{}`",
-                            name_to_string(&dn),
-                            name_to_string(&prev)
-                        );
-                        return lean_panic(
-                            s,
-                            "Lean.Meta.Constructions.SparseCasesOn",
-                            "Lean.Meta.mkSparseCasesOn",
-                            144,
-                            8,
-                            &msg,
-                        )
-                        .into_obj();
-                    }
-                    s.into_obj()
-                }
-                None => lean_calls::lean::data::persistent_hash_map::insert(
-                    sc::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
-                    sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
-                    s,
-                    k.clone(),
-                    dn.clone(),
-                )
-                .into_obj(),
-            }
-        });
+        // The state update is the compiled code's `_lam_0` over the key and the name: an async
+        // extension may run it on another thread, where only a Lean closure's captures are
+        // marked shared.
+        let f = cache_lam_0_pap(key.clone().into_obj(), decl_name.clone().into_obj());
         let ext = sc::SPARSE_CASES_ON_CACHE_EXT.get().clone();
         modify_env(m, |env| {
             let mode = ext.async_mode().clone();
@@ -354,5 +324,47 @@ pub mod queries {
         Ok(lean_types::Option::from_option(
             super::get_sparse_cases_on_info_core(&env, &name),
         ))
+    }
+}
+
+lean_obj::import! {
+    /// `mkSparseCasesOn`'s cache update, over the key and the declaration name.
+    pap fn cache_lam_0_pap(key: Obj, decl_name: Obj) -> Closure = "l_Lean_Meta_mkSparseCasesOn___lam__0" / 3;
+}
+
+/// `mkSparseCasesOn`'s `_lam_0`: the cache with `key ↦ declName`; a different name already there
+/// panics.
+pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
+    use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
+    let (k, dn) = (Value::from_obj(key), Name::from_obj(decl_name));
+    let s = Cache::from_obj(s);
+    match cache_find(&s, &k) {
+        Some(prev) => {
+            if prev != dn {
+                let msg = format!(
+                    "sparse `casesOn` for `{}` is already registered as `{}`",
+                    name_to_string(&dn),
+                    name_to_string(&prev)
+                );
+                return lean_panic(
+                    s,
+                    "Lean.Meta.Constructions.SparseCasesOn",
+                    "Lean.Meta.mkSparseCasesOn",
+                    144,
+                    8,
+                    &msg,
+                )
+                .into_obj();
+            }
+            s.into_obj()
+        }
+        None => lean_calls::lean::data::persistent_hash_map::insert(
+            sc::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
+            sc::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
+            s,
+            k,
+            dn,
+        )
+        .into_obj(),
     }
 }

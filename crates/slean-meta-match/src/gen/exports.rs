@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 739678b6ae8f3b04
+//! ports.txt fingerprint: 0663114718d9258e
 
 lean_obj::export! {
     module lean_meta_constructions_brecon = "Lean.Meta.Constructions.BRecOn";
@@ -225,6 +225,9 @@ lean_obj::export! {
         fn l_Lean_Meta_getSparseCasesOnInfo(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_getSparseCasesOnInfo___boxed;
         red_arg l_Lean_Meta_getSparseCasesOnInfo___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_getSparseCasesOnInfo___redArg___boxed;
+    }
+    port "Lean.Meta.mkSparseCasesOn._lam_0" = crate::constructions::sparse_cases_on::cache_lam_0 {
+        fn l_Lean_Meta_mkSparseCasesOn___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -660,6 +663,9 @@ lean_obj::export! {
     port "Lean.Meta.Match.isMatchEqnTheorem" = crate::match_::match_eqs_ext::exports::is_match_eqn_theorem {
         fn l_Lean_Meta_Match_isMatchEqnTheorem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Meta_Match_isMatchEqnTheorem___boxed;
+    }
+    port "Lean.Meta.Match.registerMatchEqns._redArg._lam_0" = crate::match_::match_eqs_ext::register_lam_0 {
+        fn l_Lean_Meta_Match_registerMatchEqns___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

@@ -770,3 +770,65 @@ pub fn mvar_id_is_assigned(
         Obj::boxed(mctx.e_assignment().contains(&m) as usize)
     })
 }
+
+/// `instantiateMVarsCore`, `MetavarKind.isNatural` and `MkBinding.reduceLocalContext`
+/// (Lean/MetavarContext.lean).
+pub mod instantiate {
+    use super::*;
+    use lean_calls::init::system::st;
+    use lean_obj::LeanLazy;
+
+    lean_obj::import! {
+        /// `instantiateMVarsCore`'s `runST` body, over the context and the expression.
+        pap fn core_lam_0_pap(mctx: Obj, e: Obj) -> Closure = "l_Lean_instantiateMVarsCore___lam__0___boxed" / 4;
+    }
+
+    /// `MonadCacheT`'s empty cache (`∅ : Std.HashMap ExprStructEq Expr`), a closed term.
+    static EMPTY_CACHE: LeanLazy<Obj> = LeanLazy::new(|| lean_containers::hash_map::raw::empty(8));
+
+    /// `instantiateMVarsCore mctx e`: `runST fun _ => instantiateExprMVars e |>.run |>.run mctx`
+    /// (`instantiateExprMVars` being `lean_instantiate_expr_mvars`), its references and closure
+    /// the compiled code's, so its allocations (heartbeats) stay Lean's.
+    pub fn instantiate_mvars_core(
+        mctx: MetavarContext,
+        e: Expr,
+    ) -> lean_types::Prod<Expr, MetavarContext> {
+        st::run_st(core_lam_0_pap(mctx.into_obj(), e.into_obj()).into_obj())
+    }
+
+    /// `instantiateMVarsCore`'s `_lam_0`: the state and cache references, then
+    /// `instantiateExprMVars e` at `StateRefT MetavarContext (ST ω)`.
+    pub fn core_lam_0(mctx: Obj, e: Obj) -> Obj {
+        let mref = st::prim_mk_ref::<Obj, Obj>(mctx);
+        let cache = st::prim_mk_ref::<Obj, Obj>(EMPTY_CACHE.get().clone());
+        let m = st::r_ref_get_::<Obj, Obj>(&mref);
+        let r = lean_calls::lean::metavar_context::instantiate_expr_m_vars_imp(
+            MetavarContext::from_obj(m),
+            Expr::from_obj(e),
+        );
+        let (m2, e2) = (r.fst().clone(), r.snd().clone());
+        let _ = st::r_ref_take::<Obj, Obj>(&mref);
+        st::r_ref_put_::<Obj, Obj>(&mref, m2.into_obj());
+        let _ = st::r_ref_get_::<Obj, Obj>(&cache);
+        let m3 = st::r_ref_get_::<Obj, Obj>(&mref);
+        lean_types::Prod::<Expr, Obj>::new(e2, m3).into_obj()
+    }
+
+    /// `k.isNatural`.
+    pub fn metavar_kind_is_natural(k: MetavarKind) -> bool {
+        matches!(k, MetavarKind::Natural)
+    }
+
+    /// `MkBinding.reduceLocalContext lctx toRevert`: the free variables of `toRevert` erased from
+    /// `lctx`, last first.
+    pub fn reduce_local_context(lctx: LocalContext, to_revert: &LArray<Expr>) -> LocalContext {
+        let mut lctx = lctx;
+        let xs: Vec<&Expr> = to_revert.iter().collect();
+        for x in xs.into_iter().rev() {
+            if let ExprView::Fvar { fvar_id } = x.view() {
+                lctx = lean_calls::lean::local_context::erase(lctx, fvar_id);
+            }
+        }
+        lctx
+    }
+}
