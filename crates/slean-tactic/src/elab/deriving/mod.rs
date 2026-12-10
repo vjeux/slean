@@ -2,10 +2,15 @@
 
 use lean_types::init::prelude::{Name, NameApi};
 
+pub mod beq;
+pub mod dec_eq;
+pub mod from_to_json;
 pub mod hashable;
 pub mod lawful_beq;
 pub mod nonempty;
+pub mod ord;
 pub mod refl_beq;
+pub mod repr;
 pub mod util;
 
 /// The name `a.b.c` of its components.

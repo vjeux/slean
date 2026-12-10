@@ -611,7 +611,7 @@ pub fn fourier_motzkin(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<Problem> {
     Ok(r)
 }
 
-fn problem_msg(p: &Problem) -> lean_types::lean::message::MessageData {
+pub(crate) fn problem_msg(p: &Problem) -> lean_types::lean::message::MessageData {
     let s = Closure::from_obj(
         lean_types::init::data::to_string::basic::ToStringApi::to_string(
             orig::PROBLEM_INST_TO_STRING.get(),

@@ -1435,3 +1435,44 @@ pub fn simp_methods(
     .into_obj();
     Methods::mk(pre, post, dpre, dpost, discharge, true)
 }
+
+/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean), the same steps: median of three into
+/// `hi`, the Lomuto partition, then `sort lo mid` and `sort (mid+1) hi`. Not stable: equal
+/// elements end where Lean's puts them (unlike [`qsort`], which needs a strict total order).
+pub fn lean_qsort<T>(mut v: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
+    fn qpartition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
+        let mid = (lo + hi) / 2;
+        if lt(&v[mid], &v[lo]) {
+            v.swap(lo, mid);
+        }
+        if lt(&v[hi], &v[lo]) {
+            v.swap(lo, hi);
+        }
+        if lt(&v[mid], &v[hi]) {
+            v.swap(mid, hi);
+        }
+        let mut i = lo;
+        for k in lo..hi {
+            if lt(&v[k], &v[hi]) {
+                v.swap(i, k);
+                i += 1;
+            }
+        }
+        v.swap(i, hi);
+        i
+    }
+    fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
+        if lo < hi {
+            let mid = qpartition(v, lt, lo, hi);
+            if mid < hi {
+                sort(v, lt, lo, mid);
+                sort(v, lt, mid + 1, hi);
+            }
+        }
+    }
+    if v.len() > 1 {
+        let hi = v.len() - 1;
+        sort(&mut v, &lt, 0, hi);
+    }
+    v
+}

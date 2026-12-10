@@ -104,3 +104,21 @@ pub fn mk_ident(n: &Name) -> Syntax {
 pub fn mk_c_ident(n: &Name) -> Syntax {
     Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident(n.clone()).into_obj())
 }
+
+/// `withFreshMacroScope x` in `MetaM` (`Core.withFreshMacroScope`): `x` under a fresh macro scope
+/// taken from the core state's counter.
+pub fn with_fresh_macro_scope<R>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::{ColdApi as _, StateApi as _};
+    let st = m.inner().with_state(|s| s.clone());
+    let fresh = st.next_macro_scope().clone();
+    m.inner_mut()
+        .state()
+        .set(st.with_next_macro_scope(fresh.add(&Nat::small(1))));
+    let core_ctx = m.inner().ctx().clone();
+    let cold = core_ctx.to_cold().clone().with_curr_macro_scope(fresh);
+    let core_ctx = core_ctx.with_to_cold(cold);
+    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
+}

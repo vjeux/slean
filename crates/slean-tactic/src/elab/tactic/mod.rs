@@ -1,5 +1,6 @@
 //! `Lean.Elab.Tactic.*` (minus Grind and the bv_decide core).
 
+pub mod as_aux_lemma;
 pub mod basic;
 pub mod builtin_tactic;
 pub mod change;
@@ -7,6 +8,7 @@ pub mod congr;
 pub mod conv;
 pub mod decide;
 pub mod delta;
+pub mod discr_tree_key;
 pub mod elab_term;
 pub mod expose_names;
 pub mod ext;
@@ -22,10 +24,12 @@ pub mod monotonicity;
 pub mod norm_cast;
 pub mod omega;
 pub mod rcases;
+pub mod rename_inaccessibles;
 pub mod repeat;
 pub mod rewrite;
 pub mod rfl;
 pub mod show;
+pub mod show_term;
 pub mod simp;
 pub mod solve_by_elim;
 pub mod split;

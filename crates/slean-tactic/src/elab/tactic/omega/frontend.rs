@@ -6,9 +6,10 @@
 //! `evalOmega`.
 
 use crate::calls;
+use crate::meta::tactic::util::throw_error;
 use lean_calls::lean::elab::tactic::omega::frontend as orig;
 use lean_obj::closure::Closure;
-use lean_obj::{Int, LeanStatic, Nat, Obj, Value};
+use lean_obj::{Int, LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::init::meta::defs::OmegaConfigApi;
 use lean_types::init::omega::linear_combo::LinearComboApi;
 use lean_types::init::prelude::{BEq, Hashable, Name};
@@ -103,6 +104,14 @@ names! {
     N_AND_OR_NOT_AND_NOT_OF_IFF = ["Lean", "Omega", "Decidable", "and_or_not_and_not_of_iff"];
     N_LE_OF_LE_OF_EQ = ["le_of_le_of_eq"];
     N_TRACE_OMEGA = ["omega"];
+    N_INIT_OMEGA = ["Init", "Omega"];
+    N_TERMINAL_TACTICS_AS_SORRY = ["debug", "terminalTacticsAsSorry"];
+    K_OMEGA = ["Lean", "Parser", "Tactic", "omega"];
+    K_OPT_CONFIG = ["Lean", "Parser", "Tactic", "optConfig"];
+    N_H1 = ["h₁"];
+    N_H2 = ["h₂"];
+    N_OR_ELIM = ["Or", "elim"];
+    N_FALSE = ["False"];
     N_LC_EVAL = ["Lean", "Omega", "LinearCombo", "eval"];
     N_LC_ADD_EVAL = ["Lean", "Omega", "LinearCombo", "add_eval"];
     N_LC_SUB_EVAL = ["Lean", "Omega", "LinearCombo", "sub_eval"];
@@ -1527,7 +1536,7 @@ pub fn omega(
             .clone()
             .with_facts(facts);
         let body = Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| {
-            orig::omega_impl(m, mp.clone())
+            omega_impl(m, mp.clone())
                 .map(|e| e.into_obj())
                 .map_err(|e| e.into_obj())
         });
@@ -1538,9 +1547,369 @@ pub fn omega(
     })
 }
 
+lean_obj::import! {
+    /// `Thunk.get` (Init/Core.lean's boxed entry: the type argument is erased).
+    fn thunk_get_boxed(alpha: Obj, t: Obj) -> Obj = "l_Thunk_get___boxed";
+}
+
+/// `MetaM`'s context replaced by `ctx` for `f`, seen from `OmegaM` (a reader change four layers
+/// down: `OmegaM`'s cache, `OmegaM'`'s state, `Omega.Context`, then `CanonM`).
+fn with_meta_ctx<R>(
+    m: &mut OmegaM<'_>,
+    ctx: &lean_types::lean::meta::basic::Context,
+    f: impl FnOnce(&mut OmegaM<'_>) -> R,
+) -> R {
+    let mut h = m.map_inner(|p| {
+        p.map_inner(|r| r.map_inner(|c| c.map_inner(|s| s.map_inner(|meta| meta.rebind(ctx)))))
+    });
+    f(&mut h)
+}
+
+/// `withLocalDeclD n type k` in `OmegaM`: the declaration is made by `MetaM`'s `withLocalDecl`
+/// (its fresh id and local-instance check), whose context `k` then runs under.
+fn with_local_decl_d<R>(
+    m: &mut OmegaM<'_>,
+    n: &Name,
+    ty: &Expr,
+    k: impl FnOnce(&mut OmegaM<'_>, Expr) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let (ctx, fvar) = meta(m).with_local_decl(
+        n.clone(),
+        lean_types::lean::expr::BinderInfo::Default,
+        ty.clone(),
+        |m, x| Ok((m.ctx().clone(), x)),
+    )?;
+    with_meta_ctx(m, &ctx, |m| k(m, fvar))
+}
+
+/// `Omega.withoutModifyingState t`: `t` with `OmegaM`'s state and cache restored afterwards
+/// (when `t` succeeds).
+fn without_modifying_state<R>(
+    m: &mut OmegaM<'_>,
+    t: impl FnOnce(&mut OmegaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    let state = m.inner().get_state();
+    let cache = m.get_state();
+    let a = t(m)?;
+    m.inner_mut().state().set(state);
+    m.state().set(cache);
+    Ok(a)
+}
+
+fn assuming_fact(
+    m: &mut OmegaM<'_>,
+    ty: &Expr,
+) -> slean_core::rt::CoreResult<lean_types::lean::message::MessageData> {
+    let _ = m;
+    Ok(slean_core::m!(
+        "Assuming fact:",
+        lean_calls::lean::message::indent_expr(ty.clone())
+    ))
+}
+
+/// `splitDisjunction m`: case splits on the first disjunction; a branch that adds a usable fact
+/// is solved by `omegaImpl`, and the other branch must be too.
+pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
+    let disjunctions: Vec<Expr> = p.disjunctions().iter().cloned().collect();
+    let Some((h, rest)) = disjunctions.split_first() else {
+        let msg = format_error_message(m, p.problem())?;
+        return throw_error(
+            meta(m),
+            slean_core::m!("omega could not prove the goal:\n", msg),
+        );
+    };
+    let t = List::from_vec(rest.to_vec());
+    let h_ty = meta(m).infer_type(h.clone())?;
+    let h_type = lean_calls::lean::meta::basic::whnf_d(meta(m), h_ty)?;
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        slean_core::m!("Case splitting on ", h_type.clone())
+    })?;
+    let Some(args) = match_app(&h_type, &N_OR, 2) else {
+        return throw_error(
+            meta(m),
+            slean_core::m!("Unexpected disjunction ", h_type.clone()),
+        );
+    };
+    let (ty1, ty2) = (args[0].clone(), args[1].clone());
+    let p1 = without_modifying_state(m, |m| {
+        with_local_decl_d(m, N_H1.get(), &ty1, |m, h1| {
+            slean_core::rt::trace::with_trace_node(
+                m,
+                N_TRACE_OMEGA.get(),
+                slean_core::rt::trace::option_trace_result,
+                |m, _| assuming_fact(m, &ty1),
+                |m| {
+                    let m1 = p
+                        .clone()
+                        .with_facts(List::from_vec(vec![h1.clone()]))
+                        .with_disjunctions(t.clone());
+                    let (m1, n) = process_facts(m, m1)?;
+                    if !n.is_zero() {
+                        let p1 = omega_impl(m, m1)?;
+                        let p1 = calls::mk_lambda_fvars(meta(m), &[h1.clone()], p1)?;
+                        Ok(Some(p1))
+                    } else {
+                        Ok(None)
+                    }
+                },
+                false,
+                "",
+            )
+        })
+    })?;
+    if let Some(p1) = p1 {
+        with_local_decl_d(m, N_H2.get(), &ty2, |m, h2| {
+            slean_core::rt::trace::with_trace_node(
+                m,
+                N_TRACE_OMEGA.get(),
+                slean_core::rt::trace::default_trace_result,
+                |m, _| assuming_fact(m, &ty2),
+                |m| {
+                    let m2 = p
+                        .clone()
+                        .with_facts(List::from_vec(vec![h2.clone()]))
+                        .with_disjunctions(t.clone());
+                    let p2 = omega_impl(m, m2)?;
+                    let p2 = calls::mk_lambda_fvars(meta(m), &[h2.clone()], p2)?;
+                    Ok(lean_calls::lean::expr::mk_app_n(
+                        cnst(&N_OR_ELIM, vec![]),
+                        &LArray::from_vec(vec![
+                            ty1.clone(),
+                            ty2.clone(),
+                            cnst(&N_FALSE, vec![]),
+                            h.clone(),
+                            p1.clone(),
+                            p2,
+                        ]),
+                    ))
+                },
+                false,
+                "",
+            )
+        })
+    } else {
+        slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+            calls::string_to_message_data("No new facts found.")
+        })?;
+        split_disjunction(m, p.with_disjunctions(t))
+    }
+}
+
+/// `omegaImpl m`: processes the facts, runs the omega algorithm, and splits disjunctions while
+/// no contradiction is found.
+pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
+    use lean_types::lean::elab::tactic::omega::core::ProblemApi;
+    let (p, _) = process_facts(m, p)?;
+    if p.facts().iter().next().is_some() {
+        return throw_error(meta(m), calls::string_to_message_data("failed"));
+    }
+    let prob = p.problem().clone();
+    let atoms = super::omega_m::atoms_list(m)?;
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        slean_core::m!(
+            "Extracted linear arithmetic problem:\nAtoms: ",
+            atoms.clone(),
+            "\n",
+            super::core::problem_msg(&prob)
+        )
+    })?;
+    let prob2 = if prob.possible() {
+        super::core::elimination(m, prob)?
+    } else {
+        prob
+    };
+    let atoms = super::omega_m::atoms_list(m)?;
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        slean_core::m!(
+            "After elimination:\nAtoms: ",
+            atoms.clone(),
+            "\n",
+            super::core::problem_msg(&prob2)
+        )
+    })?;
+    if prob2.possible() {
+        return split_disjunction(m, p);
+    }
+    let Some(prf) = prob2.prove_false_q().get().cloned() else {
+        unreachable!("an impossible problem carries its proof of `False`")
+    };
+    let explanation = prob2.explanation_q().clone();
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        let s = lean_obj::LString::from_obj(thunk_get_boxed(Obj::boxed(0), explanation.into_obj()));
+        slean_core::m!(
+            "Justification:\n",
+            calls::string_to_message_data(s.as_str())
+        )
+    })?;
+    let prf = Closure::from_obj(prf)
+        .call(m, Vec::new())
+        .map(Expr::from_obj)
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    let prf = meta(m).instantiate_mvars(prf);
+    let prf_ty = meta(m).infer_type(prf.clone())?;
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        slean_core::m!("omega found a contradiction, proving ", prf_ty.clone())
+    })?;
+    Ok(prf)
+}
+
+lean_obj::import! {
+    /// `recordExtraModUse` at `TacticM` (this module's specialization).
+    #[slot]
+    fn record_extra_mod_use(m: &mut lean_types::monad::TacticM<'_>, mod_name: Name, is_meta: bool) -> core::result::Result<Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUse___at___00Lean_Elab_Tactic_Omega_omegaTactic_spec__3"(mod_name, is_meta, m..8);
+    /// `getLocalHyps` at `MetaM` (this module's specialization).
+    #[slot]
+    fn get_local_hyps(m: &mut MetaM<'_>) -> core::result::Result<LArray<Expr>, lean_types::lean::exception::Exception> = "l_Lean_getLocalHyps___at___00Lean_Elab_Tactic_Omega_omegaTactic_spec__0"(m..4);
+}
+
+/// `omegaTactic cfg`: closes the main goal with `omega`, as an auxiliary theorem.
+pub fn omega_tactic(
+    t: &mut lean_types::monad::TacticM<'_>,
+    cfg: lean_types::init::meta::defs::OmegaConfig,
+) -> crate::runtime::TacticResult<()> {
+    record_extra_mod_use(t, N_INIT_OMEGA.get().clone(), false)?;
+    crate::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
+        if slean_core::rt::options::get_bool(m.options(), N_TERMINAL_TACTICS_AS_SORRY.get(), false)
+        {
+            return crate::meta::tactic::util::admit(m, &g, true);
+        }
+        let Some(g) = crate::elab::tactic::false_or_by_contra::false_or_by_contra(m, &g, None)?
+        else {
+            return Ok(());
+        };
+        let g2 = g.clone();
+        m.with_mvar_context(&g, move |m| {
+            let ty = crate::meta::tactic::util::get_type(m, &g2)?;
+            let g_new = crate::meta::tactic::util::mk_fresh_expr_synthetic_opaque_mvar(
+                m,
+                ty.clone(),
+                crate::names::anonymous(),
+            )?;
+            let hyps: Vec<Expr> = get_local_hyps(m)?.iter().cloned().collect();
+            let mut hyp_types = Vec::with_capacity(hyps.len());
+            for h in &hyps {
+                hyp_types.push(m.infer_type(h.clone())?);
+            }
+            slean_core::rt::trace::trace(m, N_TRACE_OMEGA.get(), || {
+                let n = lean_calls::init::data::repr::repr_fast(Nat::small(hyps.len()));
+                let types: Vec<lean_types::lean::message::MessageData> = hyp_types
+                    .iter()
+                    .map(|e| lean_calls::lean::message::of_expr(e.clone()))
+                    .collect();
+                slean_core::m!(
+                    "analyzing ",
+                    lean_calls::lean::message::of_format(
+                        lean_types::init::data::format::basic::Format::text(n)
+                    ),
+                    " hypotheses:\n",
+                    lean_calls::lean::message::of_list(List::from_vec(types))
+                )
+            })?;
+            omega(
+                m,
+                List::from_vec(hyps),
+                &lean_calls::lean::expr::mvar_id_bang(&g_new),
+                cfg,
+            )?;
+            let value = lean_calls::lean::meta::basic::instantiate_m_vars_profiling(m, g_new)?;
+            let e = slean_meta::closure::mk_aux_theorem(
+                m,
+                &ty,
+                &value,
+                true,
+                lean_types::Option::none(),
+                true,
+            )?;
+            calls::assign(m, &g2, e);
+            Ok(())
+        })
+    })
+}
+
+/// `omegaDefault`: `omegaTactic {}`.
+pub fn omega_default(t: &mut lean_types::monad::TacticM<'_>) -> crate::runtime::TacticResult<()> {
+    omega_tactic(t, default_omega_config())
+}
+
+fn default_omega_config() -> lean_types::init::meta::defs::OmegaConfig {
+    lean_types::init::meta::defs::OmegaConfig::mk(true, true, true, true)
+}
+
+/// `evalOmega`: `omega` tries `assumption` (with reducible and instance transparency) first, then
+/// runs `omegaTactic` with the elaborated configuration.
+pub fn eval_omega(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> crate::runtime::TacticResult<()> {
+    use crate::runtime::TacticCtxOps;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_OMEGA.get()) {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let cfg = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
+    if !lean_calls::init::prelude::is_of_kind(cfg.clone(), K_OPT_CONFIG.get()) {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
+    let unit =
+        |r: crate::runtime::TacticResult<()>| r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj());
+    let first = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+        unit(
+            t.with_transparency_tactic(slean_meta::basic::TransparencyMode::Instances, |t| {
+                lean_calls::lean::elab::tactic::builtin_tactic::eval_assumption(t, &tk).map(drop)
+            }),
+        )
+    });
+    let second = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, move |t, _| {
+        unit((|| {
+            let c = lean_calls::lean::elab::tactic::omega::frontend::elab_omega_config(
+                t,
+                cfg.clone(),
+                default_omega_config(),
+                true,
+            )?;
+            omega_tactic(t, c)
+        })())
+    });
+    lean_calls::lean::elab::tactic::basic::or_else::<Obj>(t, first.into_obj(), second.into_obj())?;
+    Ok(())
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
+
+    pub fn omega_tactic(
+        t: &mut lean_types::monad::TacticM<'_>,
+        cfg: lean_types::init::meta::defs::OmegaConfig,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::omega_tactic(t, cfg)
+    }
+
+    pub fn omega_default(
+        t: &mut lean_types::monad::TacticM<'_>,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::omega_default(t)
+    }
+
+    pub fn eval_omega(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::eval_omega(t, &stx)
+    }
+
+    pub fn omega_impl(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::omega_impl(m, p)
+    }
+
+    pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::split_disjunction(m, p)
+    }
 
     pub fn succ_q(e: Expr) -> lean_types::Option<Expr> {
         crate::init_ports();
