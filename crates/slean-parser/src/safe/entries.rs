@@ -1569,3 +1569,85 @@ pub fn with_result_of_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -
 pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
     b::with_result_of_info(&x0)
 }
+
+// The position and whitespace checks and `error` (Basic.lean), listed after the parser batch.
+
+/// `Lean.Parser.checkColEq`.
+pub fn check_col_eq(x0: LString) -> Parser {
+    b::check_col_eq(x0)
+}
+
+/// `Lean.Parser.checkColEqFn`.
+pub fn check_col_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_col_eq_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkColGe`.
+pub fn check_col_ge(x0: LString) -> Parser {
+    b::check_col_ge(x0)
+}
+
+/// `Lean.Parser.checkColGeFn`.
+pub fn check_col_ge_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_col_ge_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkColGt`.
+pub fn check_col_gt(x0: LString) -> Parser {
+    b::check_col_gt(x0)
+}
+
+/// `Lean.Parser.checkColGtFn`.
+pub fn check_col_gt_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_col_gt_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkLineEq`.
+pub fn check_line_eq(x0: LString) -> Parser {
+    b::check_line_eq(x0)
+}
+
+/// `Lean.Parser.checkLineEqFn`.
+pub fn check_line_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> ParserState {
+    b::check_line_eq_fn(&x0, &x1, x2)
+}
+
+/// `Lean.Parser.checkLinebreakBefore`.
+pub fn check_linebreak_before(x0: LString) -> Parser {
+    b::check_linebreak_before(x0)
+}
+
+/// `Lean.Parser.checkLinebreakBeforeFn`.
+pub fn check_linebreak_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_linebreak_before_fn(&x0, x2)
+}
+
+/// `Lean.Parser.checkNoWsBefore`.
+pub fn check_no_ws_before(x0: LString) -> Parser {
+    b::check_no_ws_before(x0)
+}
+
+/// `Lean.Parser.checkNoWsBeforeFn`.
+pub fn check_no_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_no_ws_before_fn(&x0, x2)
+}
+
+/// `Lean.Parser.checkWsBefore`.
+pub fn check_ws_before(x0: LString) -> Parser {
+    b::check_ws_before(x0)
+}
+
+/// `Lean.Parser.checkWsBeforeFn`.
+pub fn check_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::check_ws_before_fn(&x0, x2)
+}
+
+/// `Lean.Parser.error`.
+pub fn error(x0: LString) -> Parser {
+    b::error(x0)
+}
+
+/// `Lean.Parser.errorFn`.
+pub fn error_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
+    b::error_fn(x0, x2)
+}
