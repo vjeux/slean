@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2f266144b2e50b74
+//! ports.txt fingerprint: a85ec7c9c0e91062
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -1812,7 +1812,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Arith_instToExprExpr, l_Lean_Meta_Sym_Arith_instToExprMon, l_Lean_Meta_Sym_Arith_instToExprPoly, l_Lean_Meta_Sym_Arith_instToExprPower];
+    globals [];
     scalar_globals [];
     port "Lean.Meta.Sym.Arith.ofPower" = crate::arith::to_expr::of_power {
         fn l_Lean_Meta_Sym_Arith_ofPower(x0: lean_types::init::grind::ring::comm_solver::Power) -> lean_types::lean::expr::Expr;
@@ -1826,6 +1826,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.Arith.ofRingExpr" = crate::arith::to_expr::of_ring_expr {
         fn l_Lean_Meta_Sym_Arith_ofRingExpr(x0: lean_types::init::grind::ring::comm_solver::Expr) -> lean_types::lean::expr::Expr;
     }
+    global l_Lean_Meta_Sym_Arith_instToExprPower = crate::arith::to_expr::inst_to_expr_power;
+    global l_Lean_Meta_Sym_Arith_instToExprMon = crate::arith::to_expr::inst_to_expr_mon;
+    global l_Lean_Meta_Sym_Arith_instToExprPoly = crate::arith::to_expr::inst_to_expr_poly;
+    global l_Lean_Meta_Sym_Arith_instToExprExpr = crate::arith::to_expr::inst_to_expr_expr;
 }
 
 lean_obj::export! {
