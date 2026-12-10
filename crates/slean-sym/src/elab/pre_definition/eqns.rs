@@ -899,7 +899,7 @@ fn with_eqn_options<T: lean_obj::Value>(
 }
 
 /// `mkThmOrUnsafeDef thm`.
-fn mk_thm_or_unsafe_def(
+pub(crate) fn mk_thm_or_unsafe_def(
     env: &lean_types::lean::environment::LeanEnvironment,
     thm: lean_types::lean::declaration::TheoremVal,
 ) -> lean_types::lean::declaration::Declaration {

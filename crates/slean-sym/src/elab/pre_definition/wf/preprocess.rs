@@ -155,3 +155,32 @@ pub fn entry_num_lets_with_value_not_is_wf_param(e: &Expr, acc: Nat) -> Nat {
 pub fn entry_process_param_let(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     process_param_let(m, &e)
 }
+
+/// `getSimpContext`: the `wf_preprocess` simp set's theorems, no congruence theorems, and
+/// `{ Simp.neutralConfig with dsimp := true, congrConsts := false }` (the user options empty).
+pub fn get_simp_context(
+    m: &mut MetaM<'_>,
+) -> Res<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi;
+    let ext = lean_calls::lean::elab::pre_definition::wf::preprocess::WF_PREPROCESS_SIMP_EXTENSION
+        .get()
+        .clone();
+    let simp_theorems =
+        lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(m.inner_mut(), &ext)?;
+    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+        .get()
+        .clone()
+        .with_dsimp(true)
+        .with_congr_consts(false);
+    let congr_theorems =
+        lean_calls::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS_DEFAULT
+            .get()
+            .clone();
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::from_vec(vec![simp_theorems]),
+        congr_theorems,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
+}
