@@ -85,3 +85,74 @@ pub mod entries {
         LString::new(&super::get_tactic_extension_string(env, tactic))
     }
 }
+
+lean_obj::global! {
+    /// `tacticAlternativeExt : PersistentEnvExtension (Name × Name) (Name × Name) (NameMap Name)`
+    /// (registered at startup).
+    pub static TACTIC_ALTERNATIVE_EXT: lean_obj::Obj = "l_Lean_Parser_Tactic_Doc_tacticAlternativeExt";
+}
+
+/// `alternativeOfTactic env tac` (src/Lean/Parser/Tactic/Doc.lean): an imported tactic's
+/// alternative from its module's entries (sorted by `Name.quickLt` on the tactic), else the current
+/// module's from the extension's state.
+pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Option<Name> {
+    use lean_containers::name::quick_cmp;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::environment::PersistentEnvExtension;
+    use lean_types::{Prod, ProdApi as _};
+    type Ext = PersistentEnvExtension<
+        Prod<Name, Name>,
+        Prod<Name, Name>,
+        lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>,
+    >;
+    let ext = Ext::cast_ref(TACTIC_ALTERNATIVE_EXT.get());
+    // `Inhabited (NameMap Name)`: `{}`
+    let inst = || {
+        Inhabited::mk(lean_types::lean_std::data::tree_map::basic::TreeMap::<
+            Name,
+            Name,
+        >::empty())
+    };
+    match lean_calls::lean::environment::get_module_idx_for_q(&env, &tac)
+        .get()
+        .cloned()
+    {
+        Some(mod_idx) => {
+            // `level := .exported`
+            let entries =
+                lean_calls::lean::environment::get_module_entries(inst(), ext, &env, &mod_idx, 0);
+            // `Array.binSearch (tac, .anonymous) (Name.quickLt ·.1 ·.1)`
+            let (mut lo, mut hi) = (0usize, entries.len());
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                let e = entries.get(mid).expect("in bounds");
+                match quick_cmp(e.fst(), &tac) {
+                    std::cmp::Ordering::Less => lo = mid + 1,
+                    std::cmp::Ordering::Greater => hi = mid,
+                    std::cmp::Ordering::Equal => return lean_types::Option::some(e.snd().clone()),
+                }
+            }
+            lean_types::Option::none()
+        }
+        None => {
+            use lean_types::lean::environment::{
+                EnvExtensionApi as _, PersistentEnvExtensionApi as _,
+            };
+            let mode = ext.to_env_extension().async_mode().clone();
+            let st = lean_calls::lean::environment::get_state(
+                inst(),
+                ext,
+                env,
+                &mode,
+                Name::anonymous(),
+                false,
+            );
+            match st.get(quick_cmp, &tac) {
+                Some(v) => lean_types::Option::some(v.clone()),
+                None => lean_types::Option::none(),
+            }
+        }
+    }
+}
