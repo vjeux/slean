@@ -1,7 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Hint.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the inline diffs of suggestions (`readableDiff` and its
 //! helpers, `mkDiffString`). `Diff.diff` is Lean's compiled specialization (for words and for
-//! characters, imported below). The suggestion widgets and `MessageData.hint` stay compiled.
+//! characters, imported below). Also `mkDiffJson` and `MessageData.hint`; the suggestion message
+//! itself (`mkSuggestionsMessage`) stays compiled.
 
 #![forbid(unsafe_code)]
 
@@ -270,8 +271,79 @@ fn of_lean(ds: &LArray<Edit>) -> Vec<(Action, String)> {
         .collect()
 }
 
+/// `mkDiffJson ds`: `[{type, text}, …]` with `insertion`, `deletion` or `unchanged`.
+pub fn mk_diff_json(ds: &[(Action, String)]) -> lean_types::lean::data::json::basic::Json {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    let items: Vec<Json> = ds
+        .iter()
+        .map(|(a, s)| {
+            let ty = match a {
+                Action::Insert => "insertion",
+                Action::Delete => "deletion",
+                Action::Skip => "unchanged",
+            };
+            let fields = lean_types::List::from_vec(vec![
+                Prod::new(LString::new("type"), Json::str(LString::new(ty))),
+                Prod::new(LString::new("text"), Json::str(LString::new(s))),
+            ]);
+            lean_calls::lean::data::json::basic::mk_obj(&fields)
+        })
+        .collect();
+    Json::arr(LArray::from_vec(items))
+}
+
+/// `hint.hint suggestions ref? codeActionPrefix? forceList` (`Lean.MessageData.hint`).
+pub fn message_data_hint(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    hint: lean_types::lean::message::MessageData,
+    suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
+    ref_q: Option<lean_types::init::prelude::Syntax>,
+    code_action_prefix_q: lean_types::Option<LString>,
+    force_list: bool,
+) -> slean_core::rt::core_m::CoreResult<lean_types::lean::message::MessageData> {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let r#ref = ref_q.unwrap_or_else(|| m.ref_());
+    let suggs = lean_calls::lean::meta::hint::mk_suggestions_message(
+        m,
+        suggestions,
+        r#ref,
+        code_action_prefix_q,
+        force_list,
+    )?;
+    let msg = MessageData::compose(
+        MessageData::compose(slean_core::rt::message::of_str("\n\nHint: "), hint),
+        suggs,
+    );
+    Ok(MessageData::tagged(
+        Name::str(Name::anonymous(), LString::new("hint")),
+        msg,
+    ))
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn mk_diff_json(ds: LArray<Edit>) -> lean_types::lean::data::json::basic::Json {
+        super::mk_diff_json(&of_lean(&ds))
+    }
+    pub fn message_data_hint(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        hint: lean_types::lean::message::MessageData,
+        suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
+        ref_q: lean_types::Option<lean_types::init::prelude::Syntax>,
+        code_action_prefix_q: lean_types::Option<LString>,
+        force_list: bool,
+    ) -> slean_core::rt::core_m::CoreResult<lean_types::lean::message::MessageData> {
+        super::message_data_hint(
+            m,
+            hint,
+            suggestions,
+            ref_q.get().cloned(),
+            code_action_prefix_q,
+            force_list,
+        )
+    }
     use super::*;
 
     pub fn readable_diff(s: LString, t: LString, granularity: u8) -> LArray<Edit> {
