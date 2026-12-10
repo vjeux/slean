@@ -33,8 +33,3 @@ lean_obj::global! {
     /// `Lean.Meta.Sym.Simp.symSimpExtension`
     pub static SYM_SIMP_EXTENSION: lean_obj::Obj = "l_Lean_Meta_Sym_Simp_symSimpExtension";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.Sym.Simp.addSymSimpDecl` (calls-aux.txt)
-    pub fn add_sym_simp_decl(m: &mut lean_types::monad::MetaM<'_>, ext: lean_obj::Obj, decl_name: lean_types::init::prelude::Name, attr_kind: u8, validate: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_Simp_addSymSimpDecl"(ext, decl_name, attr_kind, validate, m..4);
-}
