@@ -951,3 +951,6 @@ Lean.Elab.Term.elabLetDelayedDecl = binders::elab_let_delayed_decl
 Lean.Elab.Term.elabLetTmpDecl = binders::elab_let_tmp_decl
 Lean.Elab.Term.elabLetIDecl = binders::elab_let_i_decl
 Lean.Elab.Term.elabHaveIDecl = binders::elab_have_i_decl
+Lean.Elab.Term.mkLetConfig = binders::mk_let_config
+Lean.Elab.Term.elabExplicit = app::elab_explicit
+_private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint.prodArity = app::mk_tuple_hint_prod_arity

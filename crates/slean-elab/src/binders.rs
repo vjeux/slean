@@ -1242,3 +1242,43 @@ pub fn elab_have_i_decl(
 ) -> TermResult<Expr> {
     elab_let_decl_core_with(m, stx, expected_type_q, (true, false, true, false))
 }
+
+/// `mkLetConfig letConfig initConfig`: the `let` configuration from its `+opt`, `-opt` and
+/// `(eq := h)` items.
+pub fn mk_let_config(
+    m: &mut TermM<'_>,
+    let_config: Syntax,
+    init_config: lean_types::lean::elab::binders::LetConfig,
+) -> TermResult<lean_types::lean::elab::binders::LetConfig> {
+    use lean_calls::init::prelude::{get_arg, get_args, is_of_kind};
+    use lean_types::lean::elab::binders::LetConfigApi;
+    let kind = |s: &str| crate::options::name_of(&["Lean", "Parser", "Term", s]);
+    let n = |i: u64| Nat::from_u64(i);
+    let mut config = init_config;
+    if !is_of_kind(let_config.clone(), &kind("letConfig")) {
+        return Ok(config);
+    }
+    for item in get_args(&get_arg(&let_config, &n(0))).iter() {
+        let pos = is_of_kind(item.clone(), &kind("letPosOpt"));
+        if pos || is_of_kind(item.clone(), &kind("letNegOpt")) {
+            let opt = get_arg(item, &n(1));
+            if is_of_kind(opt.clone(), &kind("letOpts")) {
+                config =
+                    lean_calls::lean::elab::binders::set_from(config, get_arg(&opt, &n(0)), pos);
+            }
+        } else if is_of_kind(item.clone(), &kind("letOptEq")) {
+            let b = get_arg(item, &n(3));
+            let id = if is_of_kind(b.clone(), &crate::options::name_of(&["ident"])) {
+                lean_types::init::prelude::TSyntax::from_obj(b.into_obj())
+            } else {
+                let h = lean_calls::lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+                    m.inner_mut(),
+                    crate::options::name_of(&["h"]),
+                )?;
+                lean_calls::init::meta::defs::mk_ident_from(&b, h, true)
+            };
+            config = config.with_eq_q(LOption::some(id));
+        }
+    }
+    Ok(config)
+}
