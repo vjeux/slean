@@ -2225,3 +2225,24 @@ pub fn log_filter_lam_0(f: Obj, acc: Obj, e: Obj) -> Obj {
         acc
     }
 }
+
+// ----- `Log.Pos`'s order and `LogLevel`'s `ToString`
+
+/// `Lake.instDecidableRelPosLt a b`: `a < b` (positions are their indices).
+pub fn inst_decidable_rel_pos_lt(a: &Obj, b: &Obj) -> bool {
+    lean_obj::Nat::cast_ref(a) < lean_obj::Nat::cast_ref(b)
+}
+
+/// `Lake.instDecidableRelPosLe a b`: `a ≤ b`.
+pub fn inst_decidable_rel_pos_le(a: &Obj, b: &Obj) -> bool {
+    lean_obj::Nat::cast_ref(a) <= lean_obj::Nat::cast_ref(b)
+}
+
+lean_obj::import! {
+    pap fn log_level_to_string_pap() -> lean_obj::closure::Closure = "l_Lake_LogLevel_toString___boxed" / 1;
+}
+
+/// `Lake.instToStringLogLevel` (private): `⟨LogLevel.toString⟩`.
+pub fn inst_to_string_log_level() -> Obj {
+    log_level_to_string_pap().into_obj()
+}

@@ -3436,3 +3436,6 @@ _private.Lake.CLI.Build.0.Lake.resolveCustomTarget = cli::build::resolve_custom_
 # pending (batch off until the landing gate): Lake.instMonadDStoreStateRefT'DTreeMapOfMonadLiftTSTOfMonadOfLawfulEqCmp._redArg._lam_3 = util::store_insts::inst_tree_state_ref_t_lam_3
 # pending (batch off until the landing gate): Lake.instMonadStore1OfOfMonadDStoreOfFamilyOut = util::store_insts::inst_store1
 # pending (batch off until the landing gate): Lake.instMonadStore1OfOfMonadDStoreOfFamilyOut._redArg._lam_0 = util::store_insts::inst_store1_lam_0
+# pending (batch off until the landing gate): Lake.instDecidableRelPosLt = util::log::inst_decidable_rel_pos_lt
+# pending (batch off until the landing gate): Lake.instDecidableRelPosLe = util::log::inst_decidable_rel_pos_le
+# pending (batch off until the landing gate): _private.Lake.Util.Log.0.Lake.instToStringLogLevel = util::log::inst_to_string_log_level
