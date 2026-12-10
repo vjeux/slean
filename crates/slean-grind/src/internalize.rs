@@ -1029,3 +1029,22 @@ pub fn entry_internalize_of_nat_fin_bit_vec_literal(
 ) -> Res<()> {
     internalize_of_nat_fin_bit_vec_literal(g, e, &generation, parent)
 }
+
+/// `mkDefaultSplitInfo e` (private): a default split with the context's split source.
+pub fn entry_mk_default_split_info(m: &mut GrindM<'_>, e: Expr) -> Res<SplitInfo> {
+    let source = m.inner().ctx().split_source().clone();
+    Ok(<SplitInfo as SplitInfoApi>::default(e, source))
+}
+
+/// `forbiddenSplitTypes` (private): ``[``Eq, ``HEq, ``True, ``False]``, built once.
+pub fn forbidden_split_types() -> List<Name> {
+    static V: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {
+        List::from_vec(vec![
+            EQ.get().clone(),
+            HEQ.get().clone(),
+            TRUE.get().clone(),
+            FALSE.get().clone(),
+        ])
+    });
+    V.get().clone()
+}
