@@ -1245,3 +1245,100 @@ pub fn inst_from_json_document_change() -> lean_obj::Obj {
     })
     .into_obj()
 }
+
+// ### InitShutdown's local `HashSet` instances, Ipc's stdio configuration, Workspace's watcher
+// kinds.
+
+/// `Lean.Lsp.instToJsonHashSet` (InitShutdown's local instance): `.arr (s.toArray.map toJson)`.
+pub fn inst_to_json_hash_set(
+    beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,
+    hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
+    inst: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>,
+) -> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>,
+> {
+    let (beq, hashable, inst) = (
+        beq.clone().into_obj(),
+        hashable.clone().into_obj(),
+        inst.into_obj(),
+    );
+    Value::from_obj(
+        lean_obj::closure::Closure::from_fn(1, move |a| {
+            use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+            let arr = lean_calls::lean_std::data::hash_set::basic::to_array::<lean_obj::Obj>(
+                &Value::from_obj(beq.clone()),
+                &Value::from_obj(hashable.clone()),
+                Value::from_obj(a[0].clone()),
+            );
+            let f = lean_obj::closure::Closure::cast_ref(&inst);
+            Json::arr(LArray::from_vec(
+                arr.iter()
+                    .map(|x| Json::from_obj(f.apply1(x.clone())))
+                    .collect(),
+            ))
+            .into_obj()
+        })
+        .into_obj(),
+    )
+}
+
+/// `Lean.Lsp.instFromJsonHashSet` (InitShutdown's local instance): `HashSet.ofArray` of the
+/// decoded elements.
+pub fn inst_from_json_hash_set(
+    beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
+    hashable: lean_types::init::prelude::Hashable<lean_obj::Obj>,
+    inst: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_obj::Obj>,
+) -> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>,
+> {
+    let (beq, hashable, inst) = (beq.into_obj(), hashable.into_obj(), inst.into_obj());
+    Value::from_obj(
+        lean_obj::closure::Closure::from_fn(1, move |a| {
+            use lean_types::init::prelude::{Except, ExceptView};
+            use lean_types::lean::data::json::basic::{Json, JsonView};
+            let j = Json::from_obj(a[0].clone());
+            let JsonView::Arr { elems } = j.view() else {
+                return err("Expected array when converting JSON to Std.HashSet".to_string());
+            };
+            let f = lean_obj::closure::Closure::cast_ref(&inst);
+            let mut xs = Vec::with_capacity(elems.len());
+            for e in elems.iter() {
+                match Except::<LString, lean_obj::Obj>::from_obj(f.apply1(e.clone().into_obj()))
+                    .view()
+                {
+                    ExceptView::Ok { a0 } => xs.push(a0.clone()),
+                    ExceptView::Error { a0 } => {
+                        return Except::<LString, lean_obj::Obj>::error(a0.clone()).into_obj();
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            let s = lean_calls::lean_std::data::hash_set::basic::of_array::<lean_obj::Obj>(
+                Value::from_obj(beq.clone()),
+                Value::from_obj(hashable.clone()),
+                LArray::from_vec(xs),
+            );
+            ok(s.into_obj())
+        })
+        .into_obj(),
+    )
+}
+
+/// `Lean.Lsp.Ipc.ipcStdioConfig`: stdin and stdout piped, stderr inherited.
+pub fn ipc_stdio_config() -> lean_types::init::system::io::StdioConfig {
+    use lean_types::init::system::io::{Stdio, StdioConfig, StdioConfigApi as _};
+    StdioConfig::mk(Stdio::Piped, Stdio::Piped, Stdio::Inherit)
+}
+
+/// `Lean.Lsp.FileSystemWatcher.create`: bit flag 1.
+pub fn file_system_watcher_create() -> Nat {
+    Nat::small(1)
+}
+/// `Lean.Lsp.FileSystemWatcher.change`: bit flag 2.
+pub fn file_system_watcher_change() -> Nat {
+    Nat::small(2)
+}
+/// `Lean.Lsp.FileSystemWatcher.delete`: bit flag 4.
+pub fn file_system_watcher_delete() -> Nat {
+    Nat::small(4)
+}
