@@ -1,0 +1,16 @@
+[package]
+name = "slean-leanexport"
+description = "Lean's leanexport (LeanExport, LeanExport.Basic, LeanExport.Parse: the lean4export NDJSON writer and reader) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; kernel-perf track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-core = { path = "../slean-core" }
