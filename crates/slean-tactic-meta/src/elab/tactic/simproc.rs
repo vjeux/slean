@@ -149,4 +149,8 @@ pub mod exports {
     pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern(m, &stx)
     }
+
+    pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
+        super::elab_simproc_pattern(m, &stx)
+    }
 }

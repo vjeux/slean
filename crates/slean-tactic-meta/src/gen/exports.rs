@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3e8c1907dc13b937
+//! ports.txt fingerprint: 71cb13eba3529e5e
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1736,10 +1736,26 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_elab_tactic_cbvsimproc_pending;
+    port "Lean.Elab.elabCbvSimprocPattern" = crate::elab::tactic::cbv_simproc::exports::elab_cbv_simproc_pattern {
+        fn l_Lean_Elab_elabCbvSimprocPattern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_elabCbvSimprocPattern___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_elab_tactic_impossible_pending;
     port "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.mkImpossibleNegType" = crate::elab::tactic::impossible::exports::mk_impossible_neg_type {
         fn l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_mkImpossibleNegType___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_simproc_pending;
+    port "Lean.Elab.elabSimprocPattern" = crate::elab::tactic::simproc::exports::elab_simproc_pattern {
+        fn l_Lean_Elab_elabSimprocPattern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_elabSimprocPattern___boxed;
     }
 }
 

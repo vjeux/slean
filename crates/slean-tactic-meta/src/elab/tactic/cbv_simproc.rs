@@ -165,6 +165,10 @@ pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> R
 pub mod exports {
     use super::*;
 
+    pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
+        super::elab_cbv_simproc_pattern(m, &stx)
+    }
+
     pub fn mk_simproc_pattern_from_expr(
         m: &mut MetaM<'_>,
         e: Expr,

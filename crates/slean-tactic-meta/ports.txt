@@ -272,3 +272,5 @@ _private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField = elab::tactic::
 # pending (batch off until the landing gate): Lean.Meta.Tactic.Cbv.toCbvSimprocEntry = meta::tactic::cbv::cbv_simproc::exports::to_cbv_simproc_entry
 # pending (batch off until the landing gate): Lean.Meta.Tactic.Cbv.addCbvSimprocAttrCore = meta::tactic::cbv::cbv_simproc::exports::add_cbv_simproc_attr_core
 # pending (batch off until the landing gate): Lean.Meta.Tactic.Cbv.addCbvSimprocAttr = meta::tactic::cbv::cbv_simproc::exports::add_cbv_simproc_attr
+# pending (batch off until the landing gate): Lean.Elab.elabSimprocPattern = elab::tactic::simproc::exports::elab_simproc_pattern
+# pending (batch off until the landing gate): Lean.Elab.elabCbvSimprocPattern = elab::tactic::cbv_simproc::exports::elab_cbv_simproc_pattern
