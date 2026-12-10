@@ -88,6 +88,11 @@ Lean.Compiler.hasNospecializeAttribute = compiler::specialize::has_nospecialize_
 Lean.Compiler.hasWeakSpecializeAttribute = compiler::specialize::has_weak_specialize_attribute
 # Lean.Compiler.MetaAttr:
 # pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2 = compiler::meta_attr::init_fn_meta_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_decl_meta_ext
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_0
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_1
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_2
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_3._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_3
 Lean.markMeta = compiler::meta_attr::mark_meta
 Lean.isMarkedMeta = compiler::meta_attr::is_marked_meta
 Lean.isDeclMeta = compiler::meta_attr::is_decl_meta

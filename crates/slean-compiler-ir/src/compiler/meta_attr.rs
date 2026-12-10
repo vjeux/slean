@@ -5,6 +5,7 @@
 use lean_calls::lean::compiler::meta_attr::{DECL_META_EXT, META_EXT};
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
+use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -15,7 +16,7 @@ use lean_types::lean::environment::{
 use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{OptionApi, ProdApi};
+use lean_types::{Option as LOption, OptionApi, ProdApi};
 
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 
@@ -170,4 +171,82 @@ pub fn init_fn_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Err
         AsyncMode::r#async(AsyncBranch::MainEnv),
         false,
     )
+}
+
+/// `declMetaExt`'s own name: `_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt`.
+static PRIVATE_DECL_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    let n = slean_core::rt::names::name(&["_private", "Lean", "Compiler", "MetaAttr"]);
+    let n = Name::num(n, lean_obj::Nat::from_u64(0));
+    let n = Name::str(n, lean_obj::LString::new("Lean"));
+    Name::str(n, lean_obj::LString::new("declMetaExt"))
+});
+
+/// `private builtin_initialize declMetaExt : SimplePersistentEnvExtension Name NameSet ←
+/// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out (`name :=
+/// decl_name%`, `toArrayFn := fun es => es.toArray`, `logWrites := false`).
+pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let replay = replay_of_filter(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        decl_meta_ext_lam_2().into_obj(),
+        name_set_insert().into_obj(),
+    );
+    let descr = SimplePersistentEnvExtensionDescr::<Name, Obj>::mk(
+        PRIVATE_DECL_META_EXT.get().clone(),
+        // `addEntryFn := fun s n => s.insert n`
+        name_set_insert().into_obj(),
+        decl_meta_ext_lam_0().into_obj(),
+        decl_meta_ext_lam_1().into_obj(),
+        LOption::some(decl_meta_ext_lam_3(Obj::boxed(0)).into_obj()),
+        AsyncMode::sync(),
+        LOption::some(replay.into_obj()),
+        false,
+    );
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &name_set_inhabited(),
+        descr,
+    )
+}
+
+/// `initFn`'s `addImportedFn := fun _ => {}`.
+pub fn init_fn_lam_0(_imported: &Obj) -> Obj {
+    TreeSet::<Name>::empty().into_obj()
+}
+
+/// `initFn`'s `toArrayFn := fun es => es.toArray` (the field's default).
+pub fn init_fn_lam_1(es: Obj) -> Obj {
+    let es = lean_types::List::<Name>::from_obj(es);
+    lean_obj::LArray::from_iter(es.iter().map(|n| n.clone().into_obj())).into_obj()
+}
+
+/// `initFn`'s `replay?` filter `(!·.contains ·)`: whether the replayed entry is new.
+pub fn init_fn_lam_2(s: &Obj, n: &Obj) -> u8 {
+    let s = TreeSet::<Name>::cast_ref(s);
+    u8::from(!s.contains(quick_cmp, Name::cast_ref(n)))
+}
+
+/// `initFn`'s `exportEntriesFnEx? := some fun env s entries => …`: no exported or server entries;
+/// the private ones sorted by `Name.quickLt`. (`_capacity` is the lifted `#[]`'s initial
+/// capacity, 0.)
+pub fn init_fn_lam_3(_capacity: Obj, _env: &Obj, _s: &Obj, entries: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let entries = lean_types::List::<Name>::from_obj(entries);
+    let mut decls: Vec<Name> = entries.iter().cloned().collect();
+    decls.sort_by(quick_cmp);
+    let empty = lean_obj::LArray::from_iter(std::iter::empty::<Obj>());
+    let private = lean_obj::LArray::from_iter(decls.into_iter().map(|n| n.into_obj()));
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(empty.clone(), empty, private).into_obj()
+}
+
+lean_obj::import! {
+    pap fn name_set_insert() -> Closure = "l_Lean_NameSet_insert" / 2;
+    pap fn replay_of_filter(alpha: Obj, sigma: Obj, p: Obj, f: Obj) -> Closure = "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
+    pap fn decl_meta_ext_lam_0() -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2____boxed" / 1;
+    pap fn decl_meta_ext_lam_1() -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2_" / 1;
+    pap fn decl_meta_ext_lam_2() -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__2_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2____boxed" / 2;
+    pap fn decl_meta_ext_lam_3(capacity: Obj) -> Closure = "l___private_Lean_Compiler_MetaAttr_0__Lean_initFn___lam__3_00___x40_Lean_Compiler_MetaAttr_358778973____hygCtx___hyg_2____boxed" / 4;
 }
