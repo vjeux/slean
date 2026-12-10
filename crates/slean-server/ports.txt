@@ -430,3 +430,13 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.References.definitionOf? = server::references::references_definition_of_q
 # pending (batch off until the landing gate): Lean.Server.References.definitionsMatching = server::references::references_definitions_matching
 # pending (batch off until the landing gate): Lean.Server.References.importedBy = server::references::references_imported_by
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.addCommentAt = server::file_worker::example_hover::hover_add_comment_at
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.lines = server::file_worker::example_hover::hover_lines
+# pending (batch off until the landing gate): Lean.Server.FileWorker.Hover.rewriteExamples = server::file_worker::example_hover::hover_rewrite_examples
+# pending (batch off until the landing gate): Lean.Elab.InlayHintLinkLocation.toLspLocation = server::file_worker::inlay_hints::inlay_hint_link_location_to_lsp_location
+# pending (batch off until the landing gate): Lean.Elab.InlayHintLabelPart.toLspInlayHintLabelPart = server::file_worker::inlay_hints::inlay_hint_label_part_to_lsp_inlay_hint_label_part
+# pending (batch off until the landing gate): Lean.Elab.InlayHintLabel.toLspInlayHintLabel = server::file_worker::inlay_hints::inlay_hint_label_to_lsp_inlay_hint_label
+# pending (batch off until the landing gate): Lean.Elab.InlayHintKind.toLspInlayHintKind = server::file_worker::inlay_hints::inlay_hint_kind_to_lsp_inlay_hint_kind
+# pending (batch off until the landing gate): Lean.Elab.InlayHintTextEdit.toLspTextEdit = server::file_worker::inlay_hints::inlay_hint_text_edit_to_lsp_text_edit
+# pending (batch off until the landing gate): Lean.Elab.InlayHintInfo.toLspInlayHint = server::file_worker::inlay_hints::inlay_hint_info_to_lsp_inlay_hint
+# pending (batch off until the landing gate): Lean.Server.FileWorker.applyEditToHint? = server::file_worker::inlay_hints::apply_edit_to_hint_q
