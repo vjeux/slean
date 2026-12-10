@@ -2,6 +2,7 @@
 
 pub mod eq;
 pub mod internalize;
+pub mod inv;
 pub mod proof;
 pub mod seq;
 pub mod to_expr;

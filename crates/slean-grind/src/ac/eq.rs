@@ -1029,7 +1029,7 @@ pub fn check(
             return Ok(lean_types::Boxed::new(CheckResult::None as u8));
         }
         let mut result = CheckResult::None;
-        lean_calls::lean::meta::tactic::grind::ac::inv::check_invariants(g)?;
+        crate::ac::inv::check_invariants(g)?;
         let body = (|| -> Res<CheckResult> {
             let n = {
                 use lean_types::lean::meta::tactic::grind::ac::types::StateApi;
@@ -1045,7 +1045,7 @@ pub fn check(
             Ok(result)
         })();
         // `finally checkInvariants`.
-        lean_calls::lean::meta::tactic::grind::ac::inv::check_invariants(g)?;
+        crate::ac::inv::check_invariants(g)?;
         Ok(lean_types::Boxed::new(body? as u8))
     })?;
     Ok(check_result_of(r.get()))
