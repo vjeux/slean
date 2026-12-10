@@ -5,8 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::macro_m::{MResult, MacroM};
-use crate::quot::{arg, is_none, is_of_kind, matches_null, name, num_args};
-use lean_obj::{LString, Nat};
+use crate::quot::{arg, args, is_none, is_of_kind, matches_null, name, num_args};
+use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, NameApi, NameView, Result as EResult, State,
     Syntax, SyntaxView,
@@ -319,5 +319,758 @@ pub mod kind_entries {
         };
         super::expand_no_kind_macro_rules_aux(m, &v, cmd_name.as_str(), &mut f)
             .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parser descriptions (Syntax.lean: mkParserSeq, ensureUnaryOutput, addCategoryInfo,
+// addAliasInfo, checkLeftRec, elabParserName?, elabParserName, toParserDescr and its `process*`)
+
+use crate::quot::Quot;
+use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+use lean_types::monad::TermM;
+
+mod pd_imports {
+    lean_obj::import! {
+        /// `liftMacroM x` at `TermElabM`, as compiled `toParserDescr.process` specializes it.
+        pub fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Syntax_0__Lean_Elab_Term_toParserDescr_process_spec__0___redArg"(x, m..6);
+        /// `throwErrorAt ref msg` at `TermElabM`, as compiled `elabParserName?` specializes it.
+        pub fn throw_error_at(m: &mut lean_types::monad::TermM<'_>, r#ref: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_throwErrorAt___at___00Lean_Elab_Term_elabParserName_x3f_spec__0___redArg"(r#ref, msg, m..6);
+        /// `throwError msg` at `TermElabM`, as compiled `elabParserName?` specializes it.
+        pub fn throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_throwError___at___00Lean_Elab_Term_elabParserName_x3f_spec__4___redArg"(msg, m..6);
+        /// `expandMacro? stx`, as a MacroM closure.
+        pub pap fn expand_macro_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f" / 3;
+        /// `expandOptPrecedence stx`, as a MacroM closure.
+        pub pap fn expand_opt_precedence_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_expandOptPrecedence___boxed" / 3;
+        /// `Term.elabParserName? stx` (TermElabM).
+        pub fn elab_parser_name_q(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_Term_elabParserName_x3f"(stx, m..6);
+    }
+}
+
+fn throw_at_term<T>(
+    m: &mut TermM<'_>,
+    r: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<T, Exception> {
+    pd_imports::throw_error_at(m, r.clone(), msg)?;
+    unreachable!("throwErrorAt returned")
+}
+
+fn md(t: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(t))
+}
+
+fn md_cat(
+    parts: Vec<lean_types::lean::message::MessageData>,
+) -> lean_types::lean::message::MessageData {
+    parts
+        .into_iter()
+        .reduce(lean_types::lean::message::MessageData::compose)
+        .unwrap()
+}
+
+/// The quotation context of `TermElabM` (Core's reference, quotation context and macro scope).
+pub fn term_quot(m: &TermM<'_>) -> Quot {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let ctx = m.inner().inner().ctx();
+    let cold = ctx.to_cold();
+    Quot::new(
+        ctx.r#ref(),
+        cold.quot_context().clone(),
+        cold.curr_macro_scope().clone(),
+    )
+}
+
+/// The namespaces open at `toParserDescr`'s quotations (their `hygieneInfo`).
+const TERM_OPENS: &[&[&str]] = &[&["Lean", "Elab", "Term"], &["Lean", "TSyntax", "Compat"]];
+
+/// A quotation identifier `ParserDescr.<c>`: the constructor, also a namespace.
+fn pd_ident(q: &Quot, c: &str) -> Syntax {
+    let n = name(&["Lean", "ParserDescr", c]);
+    q.ident_pre(
+        &format!("ParserDescr.{c}"),
+        name(&["ParserDescr", c]),
+        vec![
+            Preresolved::decl(n.clone(), lean_types::List::nil()),
+            Preresolved::namespace(n),
+        ],
+    )
+}
+
+fn term_k(k: &str) -> Name {
+    name(&["Lean", "Parser", "Term", k])
+}
+
+fn app(q: &Quot, f: Syntax, xs: Vec<Syntax>) -> Syntax {
+    q.node(term_k("app"), vec![f, q.null(xs)])
+}
+
+/// `quote (s : String)`.
+fn quote_str(s: &LString) -> Syntax {
+    lean_calls::init::meta::defs::mk_str_lit(
+        s.clone(),
+        lean_types::init::prelude::SourceInfo::none(),
+    )
+    .raw()
+    .clone()
+}
+
+/// `quote (b : Bool)` (`mkCIdent`).
+fn quote_bool(b: bool) -> Syntax {
+    lean_calls::init::meta::defs::mk_c_ident(name(&["Bool", if b { "true" } else { "false" }]))
+        .raw()
+        .clone()
+}
+
+/// The quotation identifier `false`.
+fn false_ident(q: &Quot) -> Syntax {
+    q.ident_pre(
+        "false",
+        name(&["false"]),
+        vec![Preresolved::decl(
+            name(&["Bool", "false"]),
+            lean_types::List::nil(),
+        )],
+    )
+}
+
+/// `(with_annotate_term $ref @ParserDescr.<c>)`.
+fn annotated(q: &Quot, r: Syntax, c: &str) -> Syntax {
+    let ex = q.node(term_k("explicit"), vec![q.atom("@"), pd_ident(q, c)]);
+    let wa = q.node(
+        name(&["Lean", "withAnnotateTerm"]),
+        vec![q.atom("with_annotate_term"), r, ex],
+    );
+    q.paren(TERM_OPENS, wa)
+}
+
+/// `mkParserSeq ds` (private): the descriptions joined with `andthen`, their stack sizes summed.
+pub fn mk_parser_seq(
+    m: &mut TermM<'_>,
+    ds: Vec<(Syntax, Nat)>,
+) -> Result<(Syntax, Nat), Exception> {
+    if ds.is_empty() {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let mut it = ds.into_iter();
+    let (mut r, sz0) = it.next().unwrap();
+    let mut sum = sz0.to_small().unwrap_or(0);
+    for (d, sz) in it {
+        let q = term_quot(m);
+        let andthen = q.node(
+            term_k("quotedName"),
+            vec![q.node(name(&["name"]), vec![q.atom("`andthen")])],
+        );
+        r = app(&q, pd_ident(&q, "binary"), vec![andthen, r, d]);
+        sum += sz.to_small().unwrap_or(0);
+    }
+    Ok((r, Nat::small(sum)))
+}
+
+/// `ensureUnaryOutput (stx, stackSz)`: `ParserDescr.unary `group stx` unless the stack size is 1.
+pub fn ensure_unary_output(x: (Syntax, Nat)) -> Syntax {
+    let (stx, sz) = x;
+    if sz.to_small() == Some(1) {
+        return stx;
+    }
+    let q = Quot {
+        info: lean_types::init::prelude::SourceInfo::none(),
+        main_module: name(&["UnhygienicMain"]),
+        scp: lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+    };
+    app(
+        &q,
+        pd_ident(&q, "unary"),
+        vec![crate::quot::quote_name(&name(&["group"])), stx],
+    )
+}
+
+fn term_info_enabled(m: &TermM<'_>) -> bool {
+    use crate::info_tree::main::InfoTreeM as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    m.get_info_state().enabled()
+}
+
+fn term_env_contains(m: &TermM<'_>, n: &Name) -> bool {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    lean_calls::lean::environment::contains(env, n.clone(), true)
+}
+
+fn add_term_info_const(m: &mut TermM<'_>, r: &Syntax, n: &Name) -> Result<(), Exception> {
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    crate::term::term_elab_m::add_term_info_prime(
+        m,
+        r.clone(),
+        Expr::r#const(n.clone(), lean_types::List::nil()),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        Name::anonymous(),
+        false,
+        false,
+    )
+}
+
+/// `addCategoryInfo ref catName`: term information for `Lean.Parser.Category.<catName>`.
+pub fn add_category_info(m: &mut TermM<'_>, r: &Syntax, cat_name: &Name) -> Result<(), Exception> {
+    let decl = lean_calls::init::prelude::name_append_core(
+        &name(&["Lean", "Parser", "Category"]),
+        cat_name.clone(),
+    );
+    if term_env_contains(m, &decl) {
+        add_term_info_const(m, r, &decl)?;
+    }
+    Ok(())
+}
+
+/// `addAliasInfo ref info`: term information for the alias' declaration.
+pub fn add_alias_info(
+    m: &mut TermM<'_>,
+    r: &Syntax,
+    info: &lean_types::lean::parser::extension::ParserAliasInfo,
+) -> Result<(), Exception> {
+    use lean_types::lean::parser::extension::ParserAliasInfoApi as _;
+    if term_info_enabled(m) && term_env_contains(m, info.decl_name()) {
+        add_term_info_const(m, r, info.decl_name())?;
+    }
+    Ok(())
+}
+
+/// `ToParserDescrContext`.
+#[derive(Clone)]
+pub struct PdCtx {
+    pub cat_name: Name,
+    pub first: bool,
+    pub left_rec: bool,
+    pub behavior: u8,
+}
+
+fn io_err<'a>(
+    m: &'a TermM<'_>,
+) -> impl Fn(lean_types::init::system::io_error::Error) -> Exception + 'a {
+    move |e| {
+        use lean_types::init::data::format::basic::{Format, FormatApi};
+        use lean_types::lean::core_m::ContextApi as _;
+        let msg = lean_calls::lean::message::of_format(Format::text(
+            lean_calls::init::system::io_error::to_string(e),
+        ));
+        Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
+    }
+}
+
+/// `checkLeftRec stx`: a leading occurrence of the category itself (a trailing parser).
+pub fn check_left_rec(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    st: &mut Option<Nat>,
+    stx: &Syntax,
+) -> Result<bool, Exception> {
+    if !(ctx.first
+        && lean_calls::init::prelude::get_kind(stx.clone())
+            == name(&["Lean", "Parser", "Syntax", "cat"]))
+    {
+        return Ok(false);
+    }
+    let cat = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&arg(stx, 0)));
+    if cat != ctx.cat_name {
+        return Ok(false);
+    }
+    add_category_info(m, stx, &cat)?;
+    let p = pd_imports::lift_macro_m(
+        m,
+        pd_imports::expand_opt_precedence_pap(arg(stx, 1)).into_obj(),
+    )?;
+    let prec: lean_types::Option<Nat> = lean_types::Option::from_obj(p);
+    if !ctx.left_rec {
+        let msg = md_cat(vec![
+            md("invalid occurrence of `"),
+            lean_calls::lean::message::of_name(cat),
+            md("`, parser algorithm does not allow this form of left recursion"),
+        ]);
+        return throw_at_term(m, &arg(stx, 3), msg);
+    }
+    *st = Some(prec.get().cloned().unwrap_or_else(|| Nat::small(0)));
+    Ok(true)
+}
+
+fn nested(ctx: &PdCtx) -> PdCtx {
+    PdCtx {
+        left_rec: false,
+        first: false,
+        ..ctx.clone()
+    }
+}
+
+/// `toParserDescr.process stx` (private).
+pub fn pd_process(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    st: &mut Option<Nat>,
+    stx: &Syntax,
+) -> Result<(Syntax, Nat), Exception> {
+    let stx = stx.clone();
+    crate::term::term_elab_m::with_ref(m, &stx.clone(), |m| {
+        let kind = lean_calls::init::prelude::get_kind(stx.clone());
+        let sk = |k: &str| name(&["Lean", "Parser", "Syntax", k]);
+        if kind == crate::quot::null_kind() {
+            pd_process_seq(m, ctx, st, &stx)
+        } else if kind == name(&["choice"]) {
+            pd_process(m, ctx, st, &arg(&stx, 0))
+        } else if kind == sk("paren") {
+            pd_process(m, ctx, st, &arg(&stx, 1))
+        } else if kind == sk("cat") {
+            pd_process_nullary_or_cat(m, ctx, st, &stx)
+        } else if kind == sk("unary") {
+            pd_process_alias(m, ctx, st, &arg(&stx, 0), &[arg(&stx, 2)])
+        } else if kind == sk("binary") {
+            pd_process_alias(m, ctx, st, &arg(&stx, 0), &[arg(&stx, 2), arg(&stx, 4)])
+        } else if kind == sk("sepBy") {
+            pd_process_sep_by(m, ctx, st, &stx, "sepBy")
+        } else if kind == sk("sepBy1") {
+            pd_process_sep_by(m, ctx, st, &stx, "sepBy1")
+        } else if kind == sk("atom") {
+            pd_process_atom(m, ctx, &stx)
+        } else if kind == sk("nonReserved") {
+            pd_process_non_reserved(m, &stx)
+        } else if kind == sk("unicodeAtom") {
+            pd_process_unicode(m, &stx)
+        } else {
+            let r = pd_imports::lift_macro_m(
+                m,
+                pd_imports::expand_macro_q_pap(stx.clone()).into_obj(),
+            )?;
+            let new: lean_types::Option<Syntax> = lean_types::Option::from_obj(r);
+            match new.get() {
+                Some(s) => pd_process(m, ctx, st, s),
+                None => {
+                    let msg = md_cat(vec![
+                        md("unexpected syntax kind of category `syntax`: "),
+                        lean_calls::lean::message::of_name(kind),
+                    ]);
+                    throw_at_term(m, &stx, msg)
+                }
+            }
+        }
+    })
+}
+
+fn pd_process_seq(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    st: &mut Option<Nat>,
+    stx: &Syntax,
+) -> Result<(Syntax, Nat), Exception> {
+    let a = args(stx);
+    if check_left_rec(m, ctx, st, &arg(stx, 0))? {
+        if a.len() == 1 {
+            return throw_at_term(m, stx, md("invalid atomic left recursive syntax"));
+        }
+        let mut ds = Vec::new();
+        for x in a.into_iter().skip(1) {
+            ds.push(pd_process(m, &nested(ctx), st, &x)?);
+        }
+        return mk_parser_seq(m, ds);
+    }
+    let mut ds = Vec::new();
+    for (i, x) in a.into_iter().enumerate() {
+        let c = PdCtx {
+            first: ctx.first && i == 0,
+            ..ctx.clone()
+        };
+        ds.push(pd_process(m, &c, st, &x)?);
+    }
+    mk_parser_seq(m, ds)
+}
+
+fn ensure_no_prec(m: &mut TermM<'_>, stx: &Syntax) -> Result<(), Exception> {
+    if !is_none(&arg(stx, 1)) {
+        return throw_at_term(m, &arg(stx, 1), md("unexpected precedence"));
+    }
+    Ok(())
+}
+
+fn pd_process_parser_category(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    stx: &Syntax,
+) -> Result<(Syntax, Nat), Exception> {
+    let cat = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&arg(stx, 0)));
+    if ctx.first && cat == ctx.cat_name {
+        return throw_at_term(m, stx, md("invalid atomic left recursive syntax"));
+    }
+    let p = pd_imports::lift_macro_m(
+        m,
+        pd_imports::expand_opt_precedence_pap(arg(stx, 1)).into_obj(),
+    )?;
+    let prec: lean_types::Option<Nat> = lean_types::Option::from_obj(p);
+    let prec = prec.get().cloned().unwrap_or_else(|| Nat::small(0));
+    let q = term_quot(m);
+    Ok((
+        app(
+            &q,
+            pd_ident(&q, "cat"),
+            vec![crate::quot::quote_name(&cat), crate::quot::quote_nat(&prec)],
+        ),
+        Nat::small(1),
+    ))
+}
+
+fn pd_process_alias(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    st: &mut Option<Nat>,
+    id: &Syntax,
+    a: &[Syntax],
+) -> Result<(Syntax, Nat), Exception> {
+    use lean_types::lean::parser::extension::ParserAliasInfoApi as _;
+    let alias = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(id));
+    let info =
+        lean_calls::lean::parser::extension::get_parser_alias_info(&alias).map_err(io_err(m))?;
+    add_alias_info(m, id, &info)?;
+    let mut a2 = Vec::new();
+    for x in a {
+        a2.push(pd_process(m, &nested(ctx), st, x)?);
+    }
+    if alias == name(&["orelse"]) {
+        let mut out = Vec::new();
+        for (x, x2) in a.iter().zip(a2.into_iter()) {
+            let inner = args(x);
+            if inner.len() != 1 {
+                out.push(x2);
+                continue;
+            }
+            let i0 = &inner[0];
+            let sym = if is_of_kind(i0, &name(&["Lean", "Parser", "Syntax", "nonReserved"]))
+                && is_of_kind(&arg(i0, 1), &name(&["str"]))
+            {
+                Some(arg(i0, 1))
+            } else if is_of_kind(i0, &name(&["Lean", "Parser", "Syntax", "atom"]))
+                && is_of_kind(&arg(i0, 0), &name(&["str"]))
+            {
+                Some(arg(i0, 0))
+            } else {
+                None
+            };
+            let Some(sym) = sym else {
+                out.push(x2);
+                continue;
+            };
+            let s = lean_calls::init::meta::defs::get_string(
+                &lean_types::init::prelude::TSyntax::from_obj(sym.into_obj()),
+            );
+            let q = term_quot(m);
+            let tok = Name::str(name(&["token"]), s.clone());
+            out.push((
+                app(
+                    &q,
+                    pd_ident(&q, "nodeWithAntiquot"),
+                    vec![quote_str(&s), crate::quot::quote_name(&tok), x2.0],
+                ),
+                Nat::small(1),
+            ));
+        }
+        a2 = out;
+    }
+    let (ps, stack_sz): (Vec<Syntax>, Nat) = match info.stack_sz_q().get() {
+        Some(sz) => {
+            if !info.auto_group_args() {
+                (a2.into_iter().map(|p| p.0).collect(), sz.clone())
+            } else {
+                (
+                    a2.into_iter().map(ensure_unary_output).collect(),
+                    sz.clone(),
+                )
+            }
+        }
+        None => {
+            let sum = a2.iter().map(|p| p.1.to_small().unwrap_or(0)).sum();
+            (a2.into_iter().map(|p| p.0).collect(), Nat::small(sum))
+        }
+    };
+    let stx = match ps.len() {
+        0 => {
+            lean_calls::lean::parser::extension::ensure_constant_parser_alias(alias.clone())
+                .map_err(io_err(m))?;
+            let q = term_quot(m);
+            app(
+                &q,
+                pd_ident(&q, "const"),
+                vec![crate::quot::quote_name(&alias)],
+            )
+        }
+        1 => {
+            lean_calls::lean::parser::extension::ensure_unary_parser_alias(alias.clone())
+                .map_err(io_err(m))?;
+            let q = term_quot(m);
+            app(
+                &q,
+                pd_ident(&q, "unary"),
+                vec![crate::quot::quote_name(&alias), ps[0].clone()],
+            )
+        }
+        2 => {
+            lean_calls::lean::parser::extension::ensure_binary_parser_alias(alias.clone())
+                .map_err(io_err(m))?;
+            let q = term_quot(m);
+            app(
+                &q,
+                pd_ident(&q, "binary"),
+                vec![
+                    crate::quot::quote_name(&alias),
+                    ps[0].clone(),
+                    ps[1].clone(),
+                ],
+            )
+        }
+        _ => panic!("unreachable code has been reached"),
+    };
+    Ok((stx, stack_sz))
+}
+
+fn pd_process_nullary_or_cat(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    st: &mut Option<Nat>,
+    stx: &Syntax,
+) -> Result<(Syntax, Nat), Exception> {
+    use lean_types::lean::parser::extension::{
+        ParserAliasInfoApi as _, ParserResolution, ParserResolutionView as V,
+    };
+    let ident = arg(stx, 0);
+    let id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&ident));
+    let r = pd_imports::elab_parser_name_q(m, ident.clone())?;
+    let res: lean_types::Option<ParserResolution> = lean_types::Option::from_obj(r);
+    match res.get().map(|r| r.view()) {
+        Some(V::Parser {
+            decl,
+            is_descr: true,
+        }) => {
+            ensure_no_prec(m, stx)?;
+            Ok((
+                lean_calls::init::meta::defs::mk_ident_from(stx, decl.clone(), false)
+                    .raw()
+                    .clone(),
+                Nat::small(1),
+            ))
+        }
+        Some(V::Parser {
+            decl,
+            is_descr: false,
+        }) => {
+            let c = decl.clone();
+            let info = lean_calls::lean::parser::extension::get_parser_alias_info(&id)
+                .map_err(io_err(m))?;
+            if *info.decl_name() == c {
+                ensure_no_prec(m, stx)?;
+                return pd_process_alias(m, ctx, st, &ident, &[]);
+            }
+            ensure_no_prec(m, stx)?;
+            let q = term_quot(m);
+            Ok((
+                app(
+                    &q,
+                    pd_ident(&q, "parser"),
+                    vec![crate::quot::quote_name(&c)],
+                ),
+                Nat::small(1),
+            ))
+        }
+        Some(V::Category { .. }) => pd_process_parser_category(m, ctx, stx),
+        Some(V::Alias { .. }) => {
+            ensure_no_prec(m, stx)?;
+            pd_process_alias(m, ctx, st, &ident, &[])
+        }
+        _ => {
+            let msg = md_cat(vec![
+                md("unknown parser declaration/category/alias `"),
+                lean_calls::lean::message::of_name(id),
+                md("`"),
+            ]);
+            pd_imports::throw_error(m, msg)?;
+            unreachable!("throwError returned")
+        }
+    }
+}
+
+fn pd_process_sep_by(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    st: &mut Option<Nat>,
+    stx: &Syntax,
+    which: &str,
+) -> Result<(Syntax, Nat), Exception> {
+    let p = ensure_unary_output(pd_process(m, &nested(ctx), st, &arg(stx, 1))?);
+    let sep = arg(stx, 3);
+    let psep = if is_none(&arg(stx, 4)) {
+        let q = term_quot(m);
+        app(&q, pd_ident(&q, "symbol"), vec![sep.clone()])
+    } else {
+        ensure_unary_output(pd_process(m, &nested(ctx), st, &arg(&arg(stx, 4), 1))?)
+    };
+    let allow = !is_none(&arg(stx, 5));
+    let q = term_quot(m);
+    Ok((
+        app(
+            &q,
+            annotated(&q, arg(stx, 0), which),
+            vec![p, sep, psep, quote_bool(allow)],
+        ),
+        Nat::small(1),
+    ))
+}
+
+/// `toParserDescr.isValidAtom s`.
+pub fn is_valid_atom(s: &str) -> bool {
+    let s = s.trim_matches(is_whitespace);
+    let mut cs = s.chars();
+    let Some(front) = cs.next() else { return false };
+    let second = s
+        .as_bytes()
+        .get(1)
+        .and_then(|_| s.get(1..))
+        .and_then(|t| t.chars().next());
+    (front != '\'' || s.starts_with("''"))
+        && front != '"'
+        && front != '«'
+        && !(front == '`'
+            && (s.len() == 1
+                || second.is_some_and(|c| {
+                    lean_calls::init::meta::defs::is_id_first(c as u32) || c == '«'
+                })))
+        && !front.is_ascii_digit()
+        && !s.chars().any(is_whitespace)
+}
+
+fn valid_atom(m: &mut TermM<'_>, stx: &Syntax) -> Result<LString, Exception> {
+    let Some(atom) = lean_calls::init::meta::defs::is_str_lit_q(stx)
+        .get()
+        .cloned()
+    else {
+        return Err(crate::exception::unsupported_syntax_exception());
+    };
+    if !is_valid_atom(atom.as_str()) {
+        return throw_at_term(m, stx, md("invalid atom"));
+    }
+    Ok(atom)
+}
+
+fn pd_process_atom(
+    m: &mut TermM<'_>,
+    ctx: &PdCtx,
+    stx: &Syntax,
+) -> Result<(Syntax, Nat), Exception> {
+    let atom = valid_atom(m, &arg(stx, 0))?;
+    let q = term_quot(m);
+    if ctx.behavior != 0 && ctx.first {
+        return Ok((
+            app(
+                &q,
+                pd_ident(&q, "nonReservedSymbol"),
+                vec![quote_str(&atom), false_ident(&q)],
+            ),
+            Nat::small(1),
+        ));
+    }
+    Ok((
+        app(&q, pd_ident(&q, "symbol"), vec![quote_str(&atom)]),
+        Nat::small(1),
+    ))
+}
+
+fn pd_process_non_reserved(m: &mut TermM<'_>, stx: &Syntax) -> Result<(Syntax, Nat), Exception> {
+    let atom = valid_atom(m, &arg(stx, 1))?;
+    let q = term_quot(m);
+    Ok((
+        app(
+            &q,
+            annotated(&q, arg(stx, 0), "nonReservedSymbol"),
+            vec![quote_str(&atom), false_ident(&q)],
+        ),
+        Nat::small(1),
+    ))
+}
+
+fn pd_process_unicode(m: &mut TermM<'_>, stx: &Syntax) -> Result<(Syntax, Nat), Exception> {
+    let atom = valid_atom(m, &arg(stx, 1))?;
+    let ascii = valid_atom(m, &arg(stx, 3))?;
+    let preserve = !is_none(&arg(stx, 4));
+    let q = term_quot(m);
+    Ok((
+        app(
+            &q,
+            annotated(&q, arg(stx, 0), "unicodeSymbol"),
+            vec![quote_str(&atom), quote_str(&ascii), quote_bool(preserve)],
+        ),
+        Nat::small(1),
+    ))
+}
+
+/// `toParserDescr stx catName`: the `ParserDescr` term of the parser syntax `stx`, and the
+/// left-hand precedence when it is a trailing parser.
+pub fn to_parser_descr(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    cat_name: &Name,
+) -> Result<(Syntax, Option<Nat>), Exception> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let behavior =
+        lean_calls::lean::parser::extension::leading_ident_behavior(env, &cat_name.clone()) as u8;
+    let ctx = PdCtx {
+        cat_name: cat_name.clone(),
+        first: true,
+        left_rec: true,
+        behavior,
+    };
+    let mut st = None;
+    let (new_stx, _) = pd_process(m, &ctx, &mut st, stx)?;
+    Ok((new_stx, st))
+}
+
+/// Port entries of the parser descriptions.
+pub mod pd_entries {
+    use super::*;
+    use lean_types::Prod;
+    type TS = lean_types::init::prelude::TSyntax;
+
+    /// `Term.toParserDescr`.
+    pub fn to_parser_descr(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+        cat_name: Name,
+    ) -> Result<Prod<TS, lean_types::Option<Nat>>, Exception> {
+        let (s, p) = super::to_parser_descr(m, &stx, &cat_name)?;
+        Ok(Prod::new(
+            TS::from_obj(s.into_obj()),
+            lean_types::Option::from_option(p),
+        ))
+    }
+    /// `Term.ensureUnaryOutput`.
+    pub fn ensure_unary_output(x: Prod<TS, Nat>) -> TS {
+        TS::from_obj(
+            super::ensure_unary_output((x.fst().raw().clone(), x.snd().clone())).into_obj(),
+        )
+    }
+    /// `Term.addCategoryInfo`.
+    pub fn add_category_info(
+        m: &mut TermM<'_>,
+        r: Syntax,
+        cat_name: Name,
+    ) -> Result<(), Exception> {
+        super::add_category_info(m, &r, &cat_name)
+    }
+    /// `Term.addAliasInfo`.
+    pub fn add_alias_info(
+        m: &mut TermM<'_>,
+        r: Syntax,
+        info: lean_types::lean::parser::extension::ParserAliasInfo,
+    ) -> Result<(), Exception> {
+        super::add_alias_info(m, &r, &info)
     }
 }
