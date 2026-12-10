@@ -1,7 +1,8 @@
-//! `cargo xtask remaining`: the Lean code left to port, per owner (PORTING.md's owners): the code
-//! lines of modules no crate ports yet, and of the declarations still compiled inside modules that
-//! are ported in part (a declaration counts as ported when an active ports.txt entry names it; a
-//! derived instance has no source of its own and is not counted).
+//! `cargo xtask remaining`: the Lean code left to port, per owner (PORTING.md's owners), counting
+//! the code lines of declarations with compiled code. A declaration is ported when an active
+//! ports.txt entry names it (on), when a pending entry does (pending), or when a Rust function of
+//! a file porting its module mirrors its name (Rust-internal: helpers called only from Rust);
+//! otherwise it is left. A module none of whose declarations is ported counts whole.
 
 use crate::port_context::{chunks, display_name};
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,38 +10,145 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 pub const USAGE: &str = "  remaining [--lean-src DIR]
-      The Lean code left to port, per owner: code lines of modules with no active ports.txt
-      entry, and of the declarations without one in modules that have some (derived instances
-      have no source and are not counted). One table; --lean-src defaults to target/lean4/src.
+      The Lean code left to port, per owner, in code lines of declarations with compiled code
+      (theorems, structures, inductives, classes and axioms need no port; derived instances have
+      no source; Init, Std and the modules kept in Lean are left out), beside what is ported:
+      named by an active ports.txt entry (on), by a pending one, or mirrored by a Rust function
+      of a file porting the module (Rust-internal). --lean-src defaults to target/lean4/src.
 ";
 
-/// One owner's remaining work.
+/// One owner's code lines.
 #[derive(Default, Debug, Clone)]
 pub struct Left {
+    /// Modules none of whose declarations is ported, and their lines.
     pub modules: usize,
     pub module_lines: usize,
+    /// Declarations left in the other modules, and their lines.
     pub decls: usize,
     pub decl_lines: usize,
-    pub ported_lines: usize,
+    pub on_lines: usize,
+    pub pending_lines: usize,
+    pub internal_lines: usize,
 }
 
-/// The declarations active ports.txt entries name, across every crate (source names: private
-/// prefixes dropped).
-pub fn active_ports(root: &Path) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
+/// The ports.txt entries across every crate, by source name: (active, pending).
+pub fn port_entries(root: &Path) -> (BTreeSet<String>, BTreeSet<String>) {
+    let (mut on, mut pending) = (BTreeSet::new(), BTreeSet::new());
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
-        return out;
+        return (on, pending);
     };
     for d in dirs.flatten() {
         let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
             continue;
         };
         for l in text.lines().map(str::trim) {
-            if l.is_empty() || l.starts_with('#') {
+            let (set, l) = match l.split_once("# pending (batch off until the landing gate): ") {
+                Some((_, l)) => (&mut pending, l),
+                None if l.is_empty() || l.starts_with('#') => continue,
+                None => (&mut on, l),
+            };
+            if let Some((lean, _)) = l.split_once('=') {
+                set.insert(display_name(lean.trim()).to_string());
+            }
+        }
+    }
+    (on, pending)
+}
+
+/// A name with only its letters and digits, lowercased (`isDefEq`, `is_def_eq` → `isdefeq`).
+pub fn norm(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// The modules a Rust file ports (the Lean source files its header comments name:
+/// `src/Lean/X/Y.lean`, `src/lake/Lake/X.lean`).
+fn ported_modules(text: &str) -> Vec<String> {
+    let head: String = text
+        .lines()
+        .take_while(|l| l.starts_with("//") || l.trim().is_empty() || l.starts_with("#!"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut out = vec![];
+    let mut rest = head.as_str();
+    while let Some(i) = rest.find(".lean") {
+        let before = &rest[..i];
+        let start = before
+            .rfind(|c: char| c == '`' || c == '(' || c == ' ' || c == '\n')
+            .map_or(0, |j| j + 1);
+        let path = &before[start..];
+        let path = path
+            .strip_prefix("src/lake/")
+            .or_else(|| path.strip_prefix("src/"))
+            .unwrap_or(path);
+        if path.starts_with("Lean/") || path.starts_with("Lake/") || path == "Lean" {
+            out.push(path.replace('/', "."));
+        }
+        rest = &rest[i + 5..];
+    }
+    out
+}
+
+/// The normalized names of the Rust functions in the files porting each module.
+pub fn rust_fns(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let name = d.file_name().to_string_lossy().to_string();
+        if matches!(name.as_str(), "lean-calls" | "lean-types" | "lean-glue") {
+            continue;
+        }
+        let mut files = vec![];
+        crate::util::walk(&d.path().join("src"), &mut files);
+        for f in files.iter().filter(|f| {
+            f.extension().is_some_and(|e| e == "rs")
+                && !f.components().any(|c| c.as_os_str() == "gen")
+        }) {
+            let Ok(text) = std::fs::read_to_string(f) else {
+                continue;
+            };
+            let mods = ported_modules(&text);
+            if mods.is_empty() {
                 continue;
             }
-            if let Some((lean, _)) = l.split_once('=') {
-                out.insert(display_name(lean.trim()).to_string());
+            let mut fns = BTreeSet::new();
+            for (i, _) in text.match_indices("fn ") {
+                let ok_before = i == 0
+                    || text[..i].ends_with(|c: char| c.is_whitespace() || c == '(' || c == ')');
+                if !ok_before {
+                    continue;
+                }
+                let ident: String = text[i + 3..]
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
+                if !ident.is_empty() {
+                    fns.insert(norm(&ident));
+                }
+            }
+            // The Lean functions its doc comments name (``/// `JoinPointFinder.find` ``: ports
+            // document the declaration they port, whatever the Rust function's name).
+            for l in text.lines().map(str::trim_start) {
+                let Some(doc) = l.strip_prefix("///").or_else(|| l.strip_prefix("//!")) else {
+                    continue;
+                };
+                for (k, span) in doc.split('`').enumerate() {
+                    if k % 2 == 1
+                        && let Some(first) = span.split_whitespace().next()
+                    {
+                        let last = first.rsplit('.').next().unwrap_or(first);
+                        if !last.is_empty() {
+                            fns.insert(norm(last));
+                        }
+                    }
+                }
+            }
+            for m in mods {
+                out.entry(m).or_default().extend(fns.iter().cloned());
             }
         }
     }
@@ -56,8 +164,57 @@ fn code_lines(text: &str) -> BTreeSet<usize> {
         .collect()
 }
 
-/// The remaining work per owner, from the sources under `src` and the active entries.
-pub fn remaining(src: &Path, active: &BTreeSet<String>) -> Result<BTreeMap<String, Left>, String> {
+/// Whether a declaration has no compiled code to port: a theorem, structure, inductive, class or
+/// axiom, or a type-level `def`/`abbrev` (an UpperCamelCase name such as a monad stack).
+pub fn no_code(c: &crate::port_context::Chunk) -> bool {
+    let last = c.name.rsplit('.').next().unwrap_or(&c.name);
+    matches!(
+        c.kind,
+        "theorem" | "lemma" | "structure" | "inductive" | "class" | "axiom"
+    ) || (matches!(c.kind, "def" | "abbrev")
+        && last.starts_with(|ch: char| ch.is_ascii_uppercase()))
+}
+
+/// How a declaration stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    On,
+    Pending,
+    Internal,
+    Left,
+}
+
+/// The status of a declaration of `module` named `name` (its source name).
+pub fn status(
+    name: &str,
+    module: &str,
+    on: &BTreeSet<String>,
+    pending: &BTreeSet<String>,
+    fns: &BTreeMap<String, BTreeSet<String>>,
+) -> Status {
+    if on.contains(name) {
+        return Status::On;
+    }
+    if pending.contains(name) {
+        return Status::Pending;
+    }
+    let last = norm(name.rsplit('.').next().unwrap_or(name));
+    if fns
+        .get(module)
+        .is_some_and(|f| f.contains(&last) || f.contains(&format!("{last}q")))
+    {
+        return Status::Internal;
+    }
+    Status::Left
+}
+
+/// The remaining work per owner, from the sources under `src`.
+pub fn remaining(
+    src: &Path,
+    on: &BTreeSet<String>,
+    pending: &BTreeSet<String>,
+    fns: &BTreeMap<String, BTreeSet<String>>,
+) -> Result<BTreeMap<String, Left>, String> {
     let mut out: BTreeMap<String, Left> = BTreeMap::new();
     for m in crate::porting::collect(src)? {
         // Init and Std, and the modules PORTING.md keeps in Lean, stay Lean.
@@ -73,31 +230,30 @@ pub fn remaining(src: &Path, active: &BTreeSet<String>) -> Result<BTreeMap<Strin
         let code = code_lines(&text);
         // Declarations without compiled code (theorems, structures, inductives, classes,
         // axioms) need no port.
-        let cs: Vec<_> = chunks(&text)
-            .into_iter()
-            .filter(|c| {
-                !matches!(
-                    c.kind,
-                    "theorem" | "lemma" | "structure" | "inductive" | "class" | "axiom"
-                )
-            })
-            .collect();
+        let cs: Vec<_> = chunks(&text).into_iter().filter(|c| !no_code(c)).collect();
         let lines_of = |c: &crate::port_context::Chunk| code.range(c.start..=c.end).count();
-        let ported: Vec<bool> = cs.iter().map(|c| active.contains(&c.name)).collect();
+        let st: Vec<Status> = cs
+            .iter()
+            .map(|c| status(&c.name, &m.name, on, pending, fns))
+            .collect();
         let left = out
             .entry(crate::porting::owner(&m.name).to_string())
             .or_default();
-        if !ported.iter().any(|p| *p) {
+        if st.iter().all(|s| *s == Status::Left) {
             left.modules += 1;
-            left.module_lines += cs.iter().map(|c| lines_of(c)).sum::<usize>();
+            left.module_lines += cs.iter().map(&lines_of).sum::<usize>();
             continue;
         }
-        for (c, p) in cs.iter().zip(&ported) {
-            if *p {
-                left.ported_lines += lines_of(c);
-            } else {
-                left.decls += 1;
-                left.decl_lines += lines_of(c);
+        for (c, s) in cs.iter().zip(&st) {
+            let n = lines_of(c);
+            match s {
+                Status::On => left.on_lines += n,
+                Status::Pending => left.pending_lines += n,
+                Status::Internal => left.internal_lines += n,
+                Status::Left => {
+                    left.decls += 1;
+                    left.decl_lines += n;
+                }
             }
         }
     }
@@ -109,7 +265,7 @@ pub fn table(left: &BTreeMap<String, Left>, head: &str) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
-        "Remaining Lean code to port at {head} (code lines; Init and Std stay Lean):\n\n| owner | unported modules | their lines | unported decls in partly ported modules | their lines | left | ported (partly ported modules) |\n|---|--:|--:|--:|--:|--:|--:|"
+        "Remaining Lean code to port at {head} (code lines of declarations with compiled code; Init and Std stay Lean):\n\n| owner | unported modules (lines) | decls left in other modules (lines) | left | ported on | pending | Rust-internal |\n|---|--:|--:|--:|--:|--:|--:|"
     );
     let mut rows: Vec<(&String, &Left)> = left.iter().collect();
     rows.sort_by_key(|(_, l)| std::cmp::Reverse(l.module_lines + l.decl_lines));
@@ -117,29 +273,35 @@ pub fn table(left: &BTreeMap<String, Left>, head: &str) -> String {
     for (o, l) in rows {
         let _ = writeln!(
             s,
-            "| {o} | {} | {} | {} | {} | {} | {} |",
+            "| {o} | {} ({}) | {} ({}) | {} | {} | {} | {} |",
             l.modules,
             l.module_lines,
             l.decls,
             l.decl_lines,
             l.module_lines + l.decl_lines,
-            l.ported_lines
+            l.on_lines,
+            l.pending_lines,
+            l.internal_lines
         );
         t.modules += l.modules;
         t.module_lines += l.module_lines;
         t.decls += l.decls;
         t.decl_lines += l.decl_lines;
-        t.ported_lines += l.ported_lines;
+        t.on_lines += l.on_lines;
+        t.pending_lines += l.pending_lines;
+        t.internal_lines += l.internal_lines;
     }
     let _ = writeln!(
         s,
-        "| **all** | {} | {} | {} | {} | **{}** | {} |",
+        "| **all** | {} ({}) | {} ({}) | **{}** | {} | {} | {} |",
         t.modules,
         t.module_lines,
         t.decls,
         t.decl_lines,
         t.module_lines + t.decl_lines,
-        t.ported_lines
+        t.on_lines,
+        t.pending_lines,
+        t.internal_lines
     );
     s
 }
@@ -158,7 +320,37 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    let left = remaining(&src, &active_ports(&root))?;
+    let (on, pending) = port_entries(&root);
+    let fns = rust_fns(&root);
+    // --module M: each declaration of M with its status, for an owner checking the count.
+    if let Some(module) = args
+        .iter()
+        .position(|a| a == "--module")
+        .and_then(|i| args.get(i + 1))
+    {
+        let rel = module.replace('.', "/") + ".lean";
+        let path = [src.join(&rel), src.join("lake").join(&rel)]
+            .into_iter()
+            .find(|p| p.exists())
+            .ok_or_else(|| format!("{module}: no source under {}", src.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let code = code_lines(&text);
+        println!(
+            "{module}: Rust functions of files porting it: {}",
+            fns.get(module.as_str()).map_or(0, |f| f.len())
+        );
+        for c in chunks(&text) {
+            let n = code.range(c.start..=c.end).count();
+            let s = if no_code(&c) {
+                "no code".to_string()
+            } else {
+                format!("{:?}", status(&c.name, module, &on, &pending, &fns))
+            };
+            println!("{s:10} {n:5}  {} {}", c.kind, c.name);
+        }
+        return Ok(());
+    }
+    let left = remaining(&src, &on, &pending, &fns)?;
     print!("{}", table(&left, &head));
     Ok(())
 }
@@ -167,8 +359,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 040 FR26: a module with no active entry counts whole; in a module ported in part,
-    /// each declaration without an entry counts its own code lines.
+    /// spec 040 FR26: a declaration is ported when an active entry names it (on), a pending
+    /// entry does, or a Rust function of a file porting its module mirrors its name
+    /// (Rust-internal); a module with none counts whole; in the others each declaration left
+    /// counts its own code lines.
     #[test]
     fn remaining_work_counts_modules_and_declarations() {
         let dir = std::env::temp_dir().join(format!("slean-remaining-{}", std::process::id()));
@@ -191,23 +385,44 @@ mod tests {
         std::fs::write(dir.join("Lean.lean"), "import Lean.A\nimport Lean.B\n").unwrap();
         std::fs::write(
             dir.join("Lean/A.lean"),
-            "namespace Lean\n\ndef f (x : Nat) : Nat :=\n  x + 1\n\ndef g : Nat := 2\n\nend Lean\n",
+            "namespace Lean\n\ndef f (x : Nat) : Nat :=\n  x + 1\n\ndef g : Nat := 2\n\ndef isHelper? : Nat := 3\n\ndef k : Nat := 4\n\nend Lean\n",
         )
         .unwrap();
         std::fs::write(dir.join("Lean/B.lean"), "def h : Nat := 3\n").unwrap();
-        let active: BTreeSet<String> = ["Lean.f".to_string()].into_iter().collect();
-        let left = remaining(&dir, &active).unwrap();
+        let on: BTreeSet<String> = ["Lean.f".to_string()].into_iter().collect();
+        let pending: BTreeSet<String> = ["Lean.g".to_string()].into_iter().collect();
+        // A Rust file whose header names Lean/A.lean defines `is_helper_q`.
+        let text = "//! Port of `Lean.A` (`src/Lean/A.lean`).\n\npub fn is_helper_q() {}\n";
+        assert_eq!(ported_modules(text), vec!["Lean.A".to_string()]);
+        let fns: BTreeMap<String, BTreeSet<String>> = [(
+            "Lean.A".to_string(),
+            ["ishelperq".to_string()].into_iter().collect(),
+        )]
+        .into_iter()
+        .collect();
+        let left = remaining(&dir, &on, &pending, &fns).unwrap();
         let all: Left = left.values().fold(Left::default(), |mut t, l| {
             t.modules += l.modules;
             t.module_lines += l.module_lines;
             t.decls += l.decls;
             t.decl_lines += l.decl_lines;
-            t.ported_lines += l.ported_lines;
+            t.on_lines += l.on_lines;
+            t.pending_lines += l.pending_lines;
+            t.internal_lines += l.internal_lines;
             t
         });
-        // Lean.lean and Lean/B.lean are unported modules; in Lean/A.lean, g is left (1 line)
-        // and f is ported (2 lines).
-        assert_eq!((all.decls, all.decl_lines, all.ported_lines), (1, 1, 2));
-        assert!(all.modules >= 2, "{all:?}");
+        // In Lean/A.lean: f on (2 lines), g pending, isHelper? Rust-internal, k left (1 line
+        // each); Lean/B.lean (and the empty roots) count as unported modules.
+        assert_eq!(
+            (
+                all.on_lines,
+                all.pending_lines,
+                all.internal_lines,
+                all.decls,
+                all.decl_lines
+            ),
+            (2, 1, 1, 1, 1)
+        );
+        assert_eq!(all.module_lines, 1, "{all:?}");
     }
 }
