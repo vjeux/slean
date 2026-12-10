@@ -901,8 +901,10 @@ pub fn sym_canon(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if !slean_meta::imports::get_profiler(&opts) {
         return run(s, &e);
     }
+    // The expression crosses into the profiler's closure marked multi-threaded (spec 003 FR13).
+    let e = lean_obj::Shared::new(e);
     crate::sym_m::profileit_sym(s, "sym canon", &opts, Name::anonymous(), move |s| {
-        run(s, &e)
+        run(s, e.get())
     })
 }
 

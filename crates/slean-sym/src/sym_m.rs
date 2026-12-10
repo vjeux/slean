@@ -634,7 +634,7 @@ pub fn profileit_sym<T: lean_obj::Value>(
     category: &str,
     opts: &lean_types::lean::data::options::Options,
     decl: Name,
-    x: impl Fn(&mut SymM<'_>) -> Res<T> + 'static,
+    x: impl Fn(&mut SymM<'_>) -> Res<T> + Send + Sync + 'static,
 ) -> Res<T> {
     use lean_obj::closure::Closure;
     use lean_types::monad::SymFamily;
@@ -642,11 +642,13 @@ pub fn profileit_sym<T: lean_obj::Value>(
         Ok(v) => Ok(v.into_obj()),
         Err(e) => Err(e.into_obj()),
     });
-    // The action applied to the handle's context arguments: an `EIO Exception T`.
+    // The action applied to the handle's context arguments: an `EIO Exception T`. The action
+    // crosses into `bind` marked multi-threaded (spec 003 FR13).
+    let action = lean_obj::Shared::new(action);
     let n = <SymM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn(n + 1, move |mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
+        lean_obj::closure::est_out(Ok(action.get().apply(args)))
     });
     let eio = bind
         .call(s, Vec::new())

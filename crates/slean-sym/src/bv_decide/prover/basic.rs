@@ -3,7 +3,6 @@
 //! `BVLogicalExpr`. `closeWithBVReflection` and `UnsatProver.map` stay compiled.
 
 use lean_containers::HashSetExt;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Value};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
@@ -15,7 +14,7 @@ use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
     ContextApi, LemmaState, LemmaStateApi, SatAtBVLogical, SatAtBVLogicalApi,
 };
 use lean_types::lean_std::data::hash_set::basic::HashSet;
-use lean_types::monad::{LemmaFamily, ReifyM};
+use lean_types::monad::ReifyM;
 use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
@@ -75,15 +74,8 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
                     .inner_mut(),
                 lean_obj::LString::new("bv_decide"),
             )?;
-            let h = hyp.clone();
-            let x = Closure::from_monadic_fn::<LemmaFamily>(0, move |d, _| {
-                lean_calls::lean::meta::tactic::bv_decide::reflect::sat_at_bv_logical::of(
-                    d,
-                    h.clone(),
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-            });
+            // `SatAtBVLogical.of hyp`, a pap of its (exported) code as the compiled `reflectBV` builds it.
+            let x = sat_of_pap(hyp.clone().into_obj());
             let p = lean_calls::lean::meta::tactic::bv_decide::reflect::basic::lemma_m_run::<
                 lean_types::Option<SatAtBVLogical>,
             >(m, x.into_obj(), empty_lemma_state())?;
@@ -118,4 +110,9 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
 /// `reflectBV g`.
 pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> {
     reflect_bv(m, &g)
+}
+
+lean_obj::import! {
+    /// `SatAtBVLogical.of h` as a `LemmaM` action.
+    pap fn sat_of_pap(h: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_SatAtBVLogical_of___boxed" / 14;
 }
