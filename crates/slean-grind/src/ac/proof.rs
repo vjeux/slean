@@ -2,8 +2,8 @@
 //! procedure's justifications (`EqCnstr.toExprProof`, `DiseqCnstr.toExprProof`,
 //! `mkExprEqSeqProof`) with the `ProofM` helpers (`caching`, the `declare!` declarations of
 //! variables, expressions and sequences, the theorem prefixes and the instance getters).
-//! `mkContext`, `withProofContext`, `DiseqCnstr.setUnsat` and `propagateEq` (which bind the
-//! declarations as `let`s) stay Lean's and call these.
+//! `mkContext` and `withProofContext` bind the declarations as `let`s for `DiseqCnstr.setUnsat` and
+//! `propagateEq`.
 //!
 //! Every `(← …)` of a Lean `mkAppN` runs in source order here too: declarations get fresh free
 //! variables in that order. The declaration maps are Lean's `Std.HashMap`s, updated with the
@@ -925,4 +925,232 @@ prefix_entries! {
     entry_mk_aci_prefix => mk_aci_prefix;
     entry_mk_ad_prefix => mk_ad_prefix;
     entry_mk_acd_prefix => mk_acd_prefix;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The proof context (`mkContext`, `withProofContext`), `DiseqCnstr.setUnsat` and `propagateEq`.
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    C_PLIFT_UP = "PLift.up",
+    C_AC_SEQ = "Lean.Grind.AC.Seq",
+    C_AC_EXPR = "Lean.Grind.AC.Expr",
+    C_AC_CONTEXT = "Lean.Grind.AC.Context",
+    C_AC_CONTEXT_MK = "Lean.Grind.AC.Context.mk",
+    C_EQ = "Eq",
+    C_AC_DISEQ_UNSAT = "Lean.Grind.AC.diseq_unsat",
+    C_AC_IMP_EQ = "Lean.Grind.AC.imp_eq",
+    N_LET_S = "s",
+    N_LET_E = "e",
+    N_LET_CTX = "ctx",
+}
+
+/// `mkContext h` (private): the sequences and expressions declared as `let`s over `h`, their
+/// variables renamed densely (the neutral element's variable `0` kept), and the context bound
+/// when used.
+fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
+    use crate::arith::linear::proof::{collect_map_vars, mk_let_of_map, nat_e};
+    use crate::var_rename::{FoundVars, collect_var, found_vars_to_array, mk_var_rename};
+    use lean_containers::{HashSetExt, PersistentArrayExt};
+    let s = get_struct(m)?;
+    let st = m.inner().with_state(|s| s.clone());
+    let var_decls = st.var_decls().obj().clone();
+    let seq_decls = st.seq_decls().obj().clone();
+    let expr_decls = st.expr_decls().obj().clone();
+    let used = collect_map_vars(&var_decls, FoundVars::empty(), |k, s| {
+        collect_var(Nat::cast_ref(k).clone(), s)
+    });
+    let used = collect_map_vars(&seq_decls, used, |k, s| {
+        crate::ac::var_rename::seq_collect_vars(Seq::cast_ref(k).clone(), s)
+    });
+    let used = collect_map_vars(&expr_decls, used, |k, s| {
+        crate::ac::var_rename::expr_collect_vars(AcExpr::cast_ref(k).clone(), s)
+    });
+    let used = if has_neutral(m)? {
+        collect_var(Nat::small(0), used)
+    } else {
+        used
+    };
+    let vars2 = found_vars_to_array(&used);
+    let var_rename = mk_var_rename(&vars2);
+    let all = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(s.vars())
+        .clone();
+    let vd = HashMap::<Nat, Expr>::cast_ref(&var_decls);
+    let default = lean_calls::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone();
+    let var_fvars: lean_obj::LArray<Expr> = vars2
+        .iter()
+        .map(|x| vd.get(x).cloned().unwrap_or_else(|| default.clone()))
+        .collect();
+    let var_ids: lean_obj::LArray<Expr> = (0..vars2.len()).map(|i| nat_e(&Nat::small(i))).collect();
+    let h = lean_calls::lean::expr::replace_f_vars(&h, &var_fvars, &var_ids);
+    let up = Expr::app(
+        Expr::r#const(
+            C_PLIFT_UP.get().clone(),
+            List::from_vec(vec![s.u().clone()]),
+        ),
+        s.r#type().clone(),
+    );
+    let mut vars = Vec::with_capacity(vars2.len());
+    for x in vars2.iter() {
+        match x.to_small().and_then(|i| all.get(i)) {
+            Some(v) => vars.push(Expr::app(up.clone(), v.clone())),
+            None => {
+                return crate::handles::panic_m(
+                    "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
+                );
+            }
+        }
+    }
+    let r = var_rename.clone();
+    let h = mk_let_of_map(
+        &seq_decls,
+        h,
+        N_LET_S.get(),
+        &Expr::r#const(C_AC_SEQ.get().clone(), List::nil()),
+        |p| {
+            crate::ac::to_expr::of_seq(crate::ac::var_rename::seq_rename_vars(
+                Seq::cast_ref(p).clone(),
+                &r,
+            ))
+        },
+    );
+    let h = mk_let_of_map(
+        &expr_decls,
+        h,
+        N_LET_E.get(),
+        &Expr::r#const(C_AC_EXPR.get().clone(), List::nil()),
+        |e| {
+            crate::ac::to_expr::of_expr(crate::ac::var_rename::expr_rename_vars(
+                AcExpr::cast_ref(e).clone(),
+                &r,
+            ))
+        },
+    );
+    let ctx = m.ctx().ctx().clone();
+    let h = lean_calls::lean::expr::r_abstract(&h, &lean_obj::LArray::from_vec(vec![ctx]));
+    if h.loose_bvar_range() > 0 {
+        let us = List::from_vec(vec![s.u().clone()]);
+        let ctx_type = Expr::app(
+            Expr::r#const(C_AC_CONTEXT.get().clone(), us.clone()),
+            s.r#type().clone(),
+        );
+        let vars_e = lean_calls::lean::meta::tactic::grind::ac::proof::to_context_expr(
+            acm(m),
+            lean_obj::LArray::from_vec(vars),
+        )?;
+        let ctx_val = app_n(
+            Expr::r#const(C_AC_CONTEXT_MK.get().clone(), us),
+            &[s.r#type().clone(), vars_e, s.op().clone()],
+        );
+        Ok(Expr::let_e(
+            N_LET_CTX.get().clone(),
+            ctx_type,
+            ctx_val,
+            h,
+            false,
+        ))
+    } else {
+        Ok(h)
+    }
+}
+
+/// `withProofContext x` (private): `x` in a fresh `ProofM` over a fresh context variable, its
+/// declarations then bound by `mkContext`.
+pub fn with_proof_context(
+    m: &mut ACM<'_>,
+    x: impl FnOnce(&mut ACProofM<'_>) -> Res<Expr>,
+) -> Res<Expr> {
+    use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
+    let goal_m = m.inner_mut();
+    let c = Expr::fvar(slean_meta::basic::MetaOps::mk_fresh_fvar_id(
+        crate::handles::meta(goal_m),
+    ));
+    let pctx = Context::mk(c);
+    let e8 = || lean_containers::hash_map::raw::empty(8);
+    let init = State::mk(
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+        HashMap::from_obj(e8()),
+    );
+    let (r, _) = StateLayer::run(init, m.reborrow(), |sl| {
+        let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
+        let h = x(&mut pm)?;
+        mk_context(&mut pm, h)
+    });
+    r
+}
+
+/// `DiseqCnstr.setUnsat c`: the goal closed by the disequality's contradiction.
+pub fn diseq_cnstr_set_unsat(m: &mut ACM<'_>, c: &DiseqCnstr) -> Res<()> {
+    let h = with_proof_context(m, |pm| {
+        let pre = mk_prefix(pm, C_AC_DISEQ_UNSAT.get())?;
+        let l = mk_seq_decl(pm, c.lhs())?;
+        let r = mk_seq_decl(pm, c.rhs())?;
+        let p = diseq_cnstr_to_expr_proof(pm, c)?;
+        Ok(app_n(pre, &[l, r, rfl_true(), p]))
+    })?;
+    crate::types_misc::close_goal(m.inner_mut(), h)
+}
+
+/// `propagateEq a b ea eb ca cb`: `a = b` from the normal forms of `ea` and `eb` reaching the same
+/// sequence.
+#[allow(clippy::too_many_arguments)]
+pub fn propagate_eq(
+    m: &mut ACM<'_>,
+    a: Expr,
+    b: Expr,
+    ea: &AcExpr,
+    eb: &AcExpr,
+    ca: &EqCnstr,
+    cb: &EqCnstr,
+) -> Res<()> {
+    // `assert! ca.rhs == cb.rhs`.
+    if !lean_calls::init::grind::ac::inst_b_eq_seq_beq(ca.rhs(), cb.rhs()) {
+        let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+        let _ = lean_calls::init::prelude::panic::<Obj>(
+            &unit,
+            lean_obj::LString::new(
+                "PANIC at Lean.Meta.Grind.AC.propagateEq Lean.Meta.Tactic.Grind.AC.Proof:277:2: assertion violation: ca.rhs == cb.rhs\n  ",
+            ),
+        );
+    }
+    let h = with_proof_context(m, |pm| {
+        let h1 = mk_expr_eq_seq_proof(pm, ea, ca)?;
+        let h2 = mk_expr_eq_seq_proof(pm, eb, cb)?;
+        let pre = mk_prefix(pm, C_AC_IMP_EQ.get())?;
+        let x = mk_expr_decl(pm, ea)?;
+        let y = mk_expr_decl(pm, eb)?;
+        let z = mk_seq_decl(pm, ca.rhs())?;
+        Ok(app_n(pre, &[x, y, z, h1, h2]))
+    })?;
+    let s = crate::ac::util::get_struct(m)?;
+    let eq = app_n(
+        Expr::r#const(C_EQ.get().clone(), List::from_vec(vec![s.u().clone()])),
+        &[s.r#type().clone(), a.clone(), b.clone()],
+    );
+    let p = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, eq);
+    crate::goal_types::push_eq(m.inner_mut(), a, b, p)
+}
+
+/// `DiseqCnstr.setUnsat`'s C entry signature.
+pub fn entry_diseq_cnstr_set_unsat(m: &mut ACM<'_>, c: DiseqCnstr) -> Res<()> {
+    diseq_cnstr_set_unsat(m, &c)
+}
+
+/// `propagateEq`'s C entry signature.
+#[allow(clippy::too_many_arguments)]
+pub fn entry_propagate_eq(
+    m: &mut ACM<'_>,
+    a: Expr,
+    b: Expr,
+    ea: AcExpr,
+    eb: AcExpr,
+    ca: EqCnstr,
+    cb: EqCnstr,
+) -> Res<()> {
+    propagate_eq(m, a, b, &ea, &eb, &ca, &cb)
 }
