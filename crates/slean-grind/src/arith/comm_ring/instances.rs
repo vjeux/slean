@@ -343,3 +343,38 @@ pub fn inst_monad_get_var_non_comm_ring_m() -> Obj {
         LeanLazy::new(|| get_var_paps::nc_ring_lam(inst_inhabited_expr()).into_obj());
     V.get().clone()
 }
+
+/// `Linear.instMonadGetVarLinearM`'s lambda: `getVar x := return (← getRingState).vars[x]!`, where
+/// `LinearM`'s `getRingState` is `withRingM getRingState`. Its first parameter (the compiled
+/// instance's `getRingState` closure) is not needed here.
+pub fn entry_get_var_linear_lam(
+    m: &mut lean_types::monad::LinearM<'_>,
+    _get_ring_state: Obj,
+    inst: &Obj,
+    x: &Obj,
+) -> crate::handles::Res<Obj> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+        CommRingStateApi, RingStateApi,
+    };
+    let s = crate::arith::linear::linear_m::with_ring_m(m, |r| {
+        crate::arith::comm_ring::ring_m::get_comm_ring_state(r)
+    })?;
+    let vars = lean_types::lean::data::persistent_array::PersistentArray::<
+        lean_types::lean::expr::Expr,
+    >::cast_ref(s.to_ring_state().vars());
+    Ok(vars_get_bang(inst, vars, x))
+}
+
+mod get_var_linear_paps {
+    lean_obj::import! {
+        pub pap fn lam(get_ring_state: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM___lam__1___boxed" / 15;
+    }
+}
+
+/// `Linear.instMonadGetVarLinearM`, built once (the lambda's unused closure parameter fixed to a
+/// unit placeholder).
+pub fn inst_monad_get_var_linear_m() -> Obj {
+    static V: LeanLazy<Obj> =
+        LeanLazy::new(|| get_var_linear_paps::lam(Obj::boxed(0), inst_inhabited_expr()).into_obj());
+    V.get().clone()
+}

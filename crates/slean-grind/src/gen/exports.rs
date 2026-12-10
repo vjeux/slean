@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bf47c0ef8c49cf7a
+//! ports.txt fingerprint: 6e912ded38265997
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9337,6 +9337,15 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::ACM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_AC_Eq_0__Lean_Meta_Grind_AC_propagateEqs___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_linear_linearm_pending;
+    port "Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM._lam_1" = crate::arith::comm_ring::instances::entry_get_var_linear_lam {
+        fn l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::LinearM<'_>;
+        boxed l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM___lam__1___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM = crate::arith::comm_ring::instances::inst_monad_get_var_linear_m;
 }
 
 lean_obj::export! {
