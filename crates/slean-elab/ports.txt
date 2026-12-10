@@ -711,3 +711,6 @@ Lean.Elab.Term.Quotation.getAntiquotKindSpec? = quotation::util::get_antiquot_ki
 # pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnknownExpectedType = struct_inst::get_struct_name_throw_unknown_expected_type
 # pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.throwUnexpectedExpectedType = struct_inst::get_struct_name_throw_unexpected_expected_type
 # pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructName.useSource = struct_inst::get_struct_name_use_source
+# pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources = struct_inst::expand_non_atomic_explicit_sources
+# pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.go = struct_inst::expand_non_atomic_explicit_sources_go
+# pending (struct-inst batch): _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.isSuitableLocalIdent = struct_inst::expand_non_atomic_explicit_sources_is_suitable_local_ident

@@ -3429,3 +3429,146 @@ pub fn get_struct_name_use_source(
         None => get_struct_name_throw_unknown_expected_type(m),
     }
 }
+
+static LET_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "let"]));
+static LET_CONFIG_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letConfig"]));
+static LET_DECL_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letDecl"]));
+static LET_ID_DECL_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letIdDecl"]));
+static LET_ID_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letId"]));
+static SRC_NAME: LeanLazy<Name> = LeanLazy::new(|| name_of(&["__src"]));
+
+/// `expandNonAtomicExplicitSources.isSuitableLocalIdent term`: a local variable whose type is not
+/// a `∀` (no implicit arguments to evaluate again).
+pub fn expand_non_atomic_explicit_sources_is_suitable_local_ident(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: Syntax,
+) -> Result<bool> {
+    let Some(fvar) = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(m, term)?
+        .get()
+        .cloned()
+    else {
+        return Ok(false);
+    };
+    let ty = slean_meta::imports::infer_type(m.inner_mut(), fvar)?;
+    let ty = slean_meta::imports::whnf(m.inner_mut(), ty)?;
+    Ok(!lean_calls::lean::expr::is_forall(&ty))
+}
+
+/// `expandNonAtomicExplicitSources.go stx sources sourcesNew`: each source that is not a suitable
+/// local variable bound by `let __src := source;` around the notation, which then uses `__src`.
+pub fn expand_non_atomic_explicit_sources_go(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: Syntax,
+    sources: lean_types::List<Syntax>,
+    sources_new: lean_obj::LArray<Syntax>,
+) -> Result<Syntax> {
+    let mut rest: Vec<Syntax> = sources.iter().cloned().collect();
+    rest.reverse();
+    go_r(m, &stx, rest, sources_new)
+}
+
+/// [`expand_non_atomic_explicit_sources_go`] over the remaining sources, last first.
+fn go_r(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+    mut rest_rev: Vec<Syntax>,
+    sources_new: lean_obj::LArray<Syntax>,
+) -> Result<Syntax> {
+    use lean_types::init::prelude::{SubstringRaw, SubstringRawApi as _, SyntaxApi as _};
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let Some(source) = rest_rev.pop() else {
+        let sources = lean_calls::init::meta::defs::mk_sep(
+            &sources_new,
+            lean_calls::init::prelude::mk_atom_from(stx, lean_obj::LString::new(", "), false),
+        );
+        let one = lean_obj::Nat::small(1);
+        let zero = lean_obj::Nat::small(0);
+        let a1 = lean_calls::init::syntax::set_arg(sarg(stx, 1), &zero, sources);
+        return Ok(lean_calls::init::syntax::set_arg(stx.clone(), &one, a1));
+    };
+    if expand_non_atomic_explicit_sources_is_suitable_local_ident(m, source.clone())? {
+        return go_r(m, stx, rest_rev, sources_new.push(source));
+    }
+    crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
+        let core_ctx = m.inner().inner().ctx().clone();
+        let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+        let cold = core_ctx.to_cold();
+        let raw = SubstringRaw::mk(
+            lean_obj::LString::new("__src"),
+            lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(0).into_obj()),
+            lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(5).into_obj()),
+        );
+        let val = lean_calls::init::prelude::lean_add_macro_scope(
+            cold.quot_context().clone(),
+            SRC_NAME.get().clone(),
+            cold.curr_macro_scope().clone(),
+        );
+        let source_new = Syntax::ident(info.clone(), raw, val, lean_types::List::nil());
+        let r = go_r(m, stx, rest_rev, sources_new.push(source_new.clone()))?;
+        let node = |k: &Name, args: Vec<Syntax>| {
+            Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
+        };
+        let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+        let empty = node(NULL_KIND.get(), vec![]);
+        let let_id_decl = node(
+            LET_ID_DECL_KIND.get(),
+            vec![
+                node(LET_ID_KIND.get(), vec![source_new]),
+                empty.clone(),
+                empty.clone(),
+                atom(":="),
+                source,
+            ],
+        );
+        Ok(node(
+            LET_KIND.get(),
+            vec![
+                atom("let"),
+                node(LET_CONFIG_KIND.get(), vec![empty]),
+                node(LET_DECL_KIND.get(), vec![let_id_decl]),
+                atom(";"),
+                r,
+            ],
+        ))
+    })
+}
+
+/// `expandNonAtomicExplicitSources stx`: for `{ s₁, …, sₙ with … }` with a source that is not a
+/// local variable, the notation with such sources bound by `let __src := sᵢ`.
+pub fn expand_non_atomic_explicit_sources(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: Syntax,
+) -> Result<LOption<Syntax>> {
+    let sources_opt = sarg(&stx, 1);
+    if lean_calls::init::meta::defs::is_none(&sources_opt) {
+        return Ok(LOption::none());
+    }
+    let sources = sarg(&sources_opt, 0);
+    if lean_calls::init::prelude::is_missing(&sources) {
+        return Err(crate::exception::abort_term_exception());
+    }
+    let sources = lean_calls::init::meta::defs::get_sep_args(&sources);
+    let mut all_local = true;
+    for source in sources.iter() {
+        if lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(m, source.clone())?
+            .get()
+            .is_none()
+        {
+            all_local = false;
+            break;
+        }
+    }
+    if all_local {
+        return Ok(LOption::none());
+    }
+    if sources.iter().any(lean_calls::init::prelude::is_missing) {
+        return Err(crate::exception::abort_term_exception());
+    }
+    let mut rest: Vec<Syntax> = sources.iter().cloned().collect();
+    rest.reverse();
+    Ok(LOption::some(go_r(m, &stx, rest, lean_obj::LArray::new())?))
+}
