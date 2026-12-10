@@ -27,9 +27,10 @@ lean_obj::import! {
     fn fun_decl_beq(pu: u8, a: &FunDecl, b: &FunDecl) -> bool = "l___private_Lean_Compiler_LCNF_Basic_0__Lean_Compiler_LCNF_eqFunDecl";
     fn fun_decl_get_arity(pu: u8, d: &FunDecl) -> Nat = "l_Lean_Compiler_LCNF_FunDecl_getArity";
     fn get_binder_name(m: &mut CompilerM<'_>, f: FVarId) -> Result<Name, Exception> = "l_Lean_Compiler_LCNF_getBinderName"(f, m..4);
-    /// `getConstInfo declName` (CoreM), as `checkCases`' compiled code specializes it.
+    /// `getConstInfo declName` in `CoreM` (the specialization `getCtorArity?` compiles; `checkCases`'
+    /// own takes `CheckM`'s context slots).
     fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_Check_Pure_checkCases_spec__4"(c, m..2);
+        "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_getCtorArity_x3f_spec__0"(c, m..2);
 }
 
 const PU: u8 = Purity::Pure as u8;
