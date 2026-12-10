@@ -173,3 +173,4 @@ Lean.Meta.Grind.getAttrKindCore = attr::entry_get_attr_kind_core
 Lean.Meta.Grind.getAttrKindFromOpt = attr::entry_get_attr_kind_from_opt
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initENodeCore = main_hyps::entry_init_enode_core
 _private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.mkCleanState = main_hyps::entry_mk_clean_state
+_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initCore = main_hyps::entry_init_core

@@ -226,3 +226,43 @@ pub fn entry_mk_clean_state(
 ) -> Res<lean_types::lean::meta::tactic::grind::types::CleanState> {
     mk_clean_state(m, &mvar_id)
 }
+
+slean_sym::name! {
+    GRIND_TAG = "grind",
+}
+
+/// `initCore mvarId` (private): the goal prepared (accessible names, reverted hypotheses,
+/// reducible definitions unfolded, beta-reduced, its tag suffixed with `grind`), its `Goal` made,
+/// and, without reverting, its hypotheses processed.
+pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
+    use lean_types::init::grind::config::ConfigApi;
+    let config = crate::grind_m::get_config(m)?;
+    let mvar_id = if config.clean() || !config.revert() {
+        mvar_id
+    } else {
+        crate::mark_accessible::mvar_id_mark_accessible(grind_meta(m), mvar_id)?
+    };
+    let mvar_id = if config.revert() {
+        lean_calls::lean::meta::tactic::revert::revert_all(grind_meta(m), mvar_id)?
+    } else {
+        mvar_id
+    };
+    let mvar_id = crate::util::mvar_id_unfold_reducible(grind_meta(m), mvar_id)?;
+    let mvar_id = crate::util::mvar_id_beta_reduce(grind_meta(m), mvar_id)?;
+    lean_calls::lean::meta::tactic::util::append_tag_suffix(
+        grind_meta(m),
+        mvar_id.clone(),
+        GRIND_TAG.get(),
+    )?;
+    let goal = lean_calls::lean::meta::tactic::grind::main::mk_goal_core(m, mvar_id)?;
+    if config.revert() {
+        Ok(goal)
+    } else {
+        process_hypotheses(m, goal, None)
+    }
+}
+
+/// `initCore`'s C entry signature.
+pub fn entry_init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
+    init_core(m, mvar_id)
+}
