@@ -827,15 +827,27 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Meta.Tactic.Grind", "kernel"),
     ("Lean.Elab.Tactic.Grind", "grind-elab"),
     ("LeanChecker", "kernel"),
+    // 11:00 (kernel perf): the arithmetic and ground-evaluation parts of Sym to grind-elab.
+    ("Lean.Meta.Sym.Arith", "grind-elab"),
+    ("Lean.Meta.Sym.Simp.EvalGround", "grind-elab"),
+    ("Lean.Meta.Sym.DSimp.EvalGround", "grind-elab"),
+    ("Lean.Meta.Sym.Grind", "grind-elab"),
+    ("Lean.Meta.Sym.Simp.Arith", "grind-elab"),
     ("Lean.Meta.Sym", "kernel perf"),
     // bv_decide: the SAT side is kernel perf's, the frontend (normalization, reflection, the
     // tactic itself) is tactics' (coordinator, Dec 8).
     ("Lean.Meta.Tactic.BVDecide.LRAT", "kernel perf"),
     ("Lean.Meta.Tactic.BVDecide.External", "kernel perf"),
     ("Lean.Meta.Tactic.BVDecide.Counterexample", "kernel perf"),
+    // 11:08 (kernel perf): Prover.Cegar to docstring but Cegar.Basic; Prover.Basic and Bitblast stay.
+    (
+        "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic",
+        "kernel perf",
+    ),
+    ("Lean.Meta.Tactic.BVDecide.Prover.Cegar", "docstring"),
     ("Lean.Meta.Tactic.BVDecide.Prover", "kernel perf"),
-    ("Lean.Meta.Tactic.BVDecide", "kernel perf"),
-    ("Lean.Elab.Tactic.BVDecide", "kernel perf"),
+    ("Lean.Meta.Tactic.BVDecide", "docstring"),
+    ("Lean.Elab.Tactic.BVDecide", "docstring"),
     ("Lean.Cadical", "kernel perf"),
     // LeanExport is ported like the rest of Lean (vjeux, Dec 7: the whole implementation in Rust); kernel perf owns slean's exporter.
     ("LeanExport", "kernel perf"),
