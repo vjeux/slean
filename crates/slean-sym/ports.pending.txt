@@ -8,3 +8,5 @@ Lean.Elab.WF.GuessLex.explainMutualFailure = elab::pre_definition::wf::guess_lex
 Lean.Elab.WF.GuessLex.explainFailure = elab::pre_definition::wf::guess_lex::entry_explain_failure
 # Batch Q (kernel-perf): TerminationMeasure.structuralArg.
 Lean.Elab.TerminationMeasure.structuralArg = elab::pre_definition::termination_measure::entry_structural_arg
+Lean.Elab.WF.GuessLex.RecCallCache.prettyEntry = elab::pre_definition::wf::guess_lex::entry_pretty_entry
+Lean.Elab.WF.GuessLex.RecCallCache.eval = elab::pre_definition::wf::guess_lex::entry_rec_call_cache_eval

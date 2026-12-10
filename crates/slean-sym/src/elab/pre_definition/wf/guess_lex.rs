@@ -875,3 +875,162 @@ pub fn entry_explain_failure(
     let r: Vec<_> = rcs.iter().cloned().collect();
     explain_failure(m, &d, &ms, &r)
 }
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_gl(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take_gl(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
+    fn st_ref_put_gl(r: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+}
+
+type CacheRows = LArray<LArray<lean_types::Option<lean_types::Boxed<GuessLexRel>>>>;
+
+/// `cache[i]![j]!` on the memo table.
+fn cache_entry(rows: &CacheRows, i: &Nat, j: &Nat) -> Option<GuessLexRel> {
+    let oob = || crate::sym_m::lean_panic("Error: index out of bounds");
+    let row = match i.to_usize().and_then(|i| rows.get(i)) {
+        Some(r) => r.clone(),
+        None => {
+            oob();
+            LArray::from_vec(Vec::new())
+        }
+    };
+    match j.to_usize().and_then(|j| row.get(j)) {
+        Some(c) => c.get().map(|b| b.get()),
+        None => {
+            oob();
+            None
+        }
+    }
+}
+
+fn rel_string(r: GuessLexRel) -> &'static str {
+    match r as u8 {
+        0 => "<",
+        1 => "=",
+        2 => "≤",
+        _ => "?",
+    }
+}
+
+/// `RecCallCache.prettyEntry rcc callerMeasureIdx calleeMeasureIdx`: the memoized relation,
+/// `_` when not computed.
+pub fn pretty_entry(
+    rcc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
+    i: &Nat,
+    j: &Nat,
+) -> String {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCacheApi;
+    let rows = CacheRows::from_obj(st_ref_get_gl(rcc.cache()));
+    match cache_entry(&rows, i, j) {
+        Some(r) => rel_string(r).to_string(),
+        None => "_".to_string(),
+    }
+}
+
+/// `RecCallCache.eval rc callerMeasureIdx calleeMeasureIdx`: `evalRecCall`, memoized.
+pub fn rec_call_cache_eval(
+    m: &mut MetaM<'_>,
+    rc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
+    i: &Nat,
+    j: &Nat,
+) -> Res<GuessLexRel> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCacheApi;
+    let rows = CacheRows::from_obj(st_ref_get_gl(rc.cache()));
+    if let Some(r) = cache_entry(&rows, i, j) {
+        return Ok(r);
+    }
+    drop(rows);
+    let res = lean_calls::lean::elab::pre_definition::wf::guess_lex::eval_rec_call(
+        m,
+        rc.caller_name().clone(),
+        rc.decr_tactic_q().clone(),
+        rc.caller_measures(),
+        rc.callee_measures(),
+        rc.rcc().clone(),
+        i,
+        j,
+    )?;
+    let res = GuessLexRel::from_repr(res);
+    // `rc.cache.modify (·.modify i (·.set! j res))`.
+    let rows = CacheRows::from_obj(st_ref_take_gl(rc.cache()));
+    let mut v: Vec<_> = rows.iter().cloned().collect();
+    if let Some(row) = i.to_usize().and_then(|i| v.get_mut(i)) {
+        let mut cells: Vec<_> = row.iter().cloned().collect();
+        match j.to_usize().filter(|&j| j < cells.len()) {
+            Some(j) => cells[j] = lean_types::Option::some(lean_types::Boxed::new(res)),
+            None => crate::sym_m::lean_panic("Error: index out of bounds"),
+        }
+        *row = LArray::from_vec(cells);
+    }
+    let _ = st_ref_put_gl(rc.cache(), LArray::from_vec(v).into_obj());
+    Ok(res)
+}
+
+/// `inspectCall rc m`: the relation of the call at the mutual measure `m`.
+pub fn inspect_call(
+    m: &mut MetaM<'_>,
+    rc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
+    measure: &MutualMeasure,
+) -> Res<GuessLexRel> {
+    use lean_types::lean::elab::pre_definition::wf::guess_lex::{
+        RecCallCacheApi, RecCallWithContextApi,
+    };
+    let caller = rc.rcc().caller().clone();
+    let callee = rc.rcc().callee().clone();
+    match measure.view() {
+        MutualMeasureView::Args { a0: tm_idxs } => {
+            let at = |k: &Nat| match k.to_usize().and_then(|k| tm_idxs.get(k)) {
+                Some(x) => x.clone(),
+                None => {
+                    crate::sym_m::lean_panic("Error: index out of bounds");
+                    Nat::small(0)
+                }
+            };
+            let (ci, ce) = (at(&caller), at(&callee));
+            rec_call_cache_eval(m, rc, &ci, &ce)
+        }
+        MutualMeasureView::Func { a0: fun_idx } => {
+            if &caller == fun_idx && &callee != fun_idx {
+                return Ok(GuessLexRel::Lt);
+            }
+            if &caller != fun_idx && &callee == fun_idx {
+                Ok(GuessLexRel::NoIdea)
+            } else {
+                Ok(GuessLexRel::Eq)
+            }
+        }
+        MutualMeasureView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `RecCallCache.prettyEntry rcc callerMeasureIdx calleeMeasureIdx`.
+pub fn entry_pretty_entry(
+    _m: &mut MetaM<'_>,
+    rcc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
+    i: &Nat,
+    j: &Nat,
+) -> Res<lean_obj::LString> {
+    Ok(lean_obj::LString::new(&pretty_entry(rcc, i, j)))
+}
+
+/// `RecCallCache.eval rc callerMeasureIdx calleeMeasureIdx`.
+pub fn entry_rec_call_cache_eval(
+    m: &mut MetaM<'_>,
+    rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
+    i: Nat,
+    j: Nat,
+) -> Res<GuessLexRel> {
+    rec_call_cache_eval(m, &rc, &i, &j)
+}
+
+/// `inspectCall rc m`.
+pub fn entry_inspect_call(
+    m: &mut MetaM<'_>,
+    rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
+    measure: MutualMeasure,
+) -> Res<GuessLexRel> {
+    inspect_call(m, &rc, &measure)
+}
