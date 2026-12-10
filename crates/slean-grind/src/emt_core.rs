@@ -313,7 +313,7 @@ pub fn mk_ematch_theorem_core(
     if let lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResultView::Missing { pos } = cov.view() {
         let pos = pos.clone();
         let pats = pp_patterns(&patterns);
-        let params = lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_params_at(m, proof.clone(), num_params.clone(), pos)?;
+        let params = pp_params_at(m, &proof, &num_params, &pos)?;
         let o = crate::theorems::pp(origin.clone());
         return slean_meta::synth_instance::throw_error(
             m,
@@ -344,4 +344,45 @@ pub fn mk_ematch_theorem_core(
         min_indexable,
         cnstrs,
     ))
+}
+
+/// `ppParamsAt proof numParams paramPos` (private, `EMatchTheorem.lean`): the parameters at
+/// `paramPos` (of the first `numParams`), one `x : type` per line, with the full message context.
+pub fn pp_params_at(
+    m: &mut MetaM<'_>,
+    proof: &Expr,
+    num_params: &Nat,
+    param_pos: &List<Nat>,
+) -> Res<lean_types::lean::message::MessageData> {
+    use slean_core::rt::trace::TraceM;
+    use slean_meta::basic::MetaOps;
+    let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
+    let max = num_params.to_small();
+    let pos: Vec<Nat> = param_pos.iter().cloned().collect();
+    m.forall_telescope_reducing_aux(ty, max, false, false, move |m, xs, _| {
+        let mut msg = m!("");
+        let mut first = true;
+        for (i, x) in xs.iter().enumerate() {
+            if pos.iter().any(|p| *p == Nat::small(i)) {
+                if first {
+                    first = false;
+                } else {
+                    msg = m!(msg, "\n");
+                }
+                let t = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+                msg = m!(msg, x.clone(), " : ", t);
+            }
+        }
+        m.add_message_context(msg)
+    })
+}
+
+/// `ppParamsAt`'s C entry signature.
+pub fn entry_pp_params_at(
+    m: &mut MetaM<'_>,
+    proof: &Expr,
+    num_params: &Nat,
+    param_pos: &List<Nat>,
+) -> Res<lean_types::lean::message::MessageData> {
+    pp_params_at(m, proof, num_params, param_pos)
 }
