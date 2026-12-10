@@ -390,6 +390,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Grind_AC_instToExprSeq "Lean.Meta.Grind.AC.instToExprSeq", constant l_Lean_Meta_Grind_AC_instToExprExpr "Lean.Meta.Grind.AC.instToExprExpr"] meta [];
     port "Lean.Meta.Grind.AC.ofSeq" = crate::ac::to_expr::of_seq {
         fn l_Lean_Meta_Grind_AC_ofSeq(x0: lean_types::init::grind::ac::Seq) -> lean_types::lean::expr::Expr;
     }
@@ -4159,6 +4160,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Grind_Arith_Linear_instToExprPoly "Lean.Meta.Grind.Arith.Linear.instToExprPoly", constant l_Lean_Meta_Grind_Arith_Linear_instToExprExpr "Lean.Meta.Grind.Arith.Linear.instToExprExpr"] meta [];
     port "Lean.Meta.Grind.Arith.Linear.ofPoly" = crate::arith::linear::to_expr::of_poly {
         fn l_Lean_Meta_Grind_Arith_Linear_ofPoly(x0: lean_types::init::grind::ordered::linarith::Poly) -> lean_types::lean::expr::Expr;
     }
@@ -6659,6 +6661,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_mainMark "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.mainMark", constant l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_otherMark "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.otherMark"] meta [];
     port "Lean.Meta.Grind.mbtc" = crate::mbtc::mbtc {
         fn l_Lean_Meta_Grind_mbtc(x0: lean_types::lean::meta::tactic::grind::mbtc::Context, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_mbtc___boxed;
@@ -7641,6 +7644,7 @@ lean_obj::export! {
     aliases [l_Lean_Meta_Grind_Order_instAddWeight, l_Lean_Meta_Grind_Order_instOrdWeight, l_Lean_Meta_Grind_Order_instToStringWeight];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Grind_Order_instLEWeight "Lean.Meta.Grind.Order.instLEWeight", constant l_Lean_Meta_Grind_Order_instLTWeight "Lean.Meta.Grind.Order.instLTWeight"] meta [];
     port "Lean.Meta.Grind.Order.Weight.compare" = crate::order::order_m::entry_weight_compare {
         fn l_Lean_Meta_Grind_Order_Weight_compare(x0: &lean_types::lean::meta::tactic::grind::order::types::Weight, x1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Meta_Grind_Order_Weight_compare___boxed;
