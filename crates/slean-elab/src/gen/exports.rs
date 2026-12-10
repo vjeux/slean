@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f47aa882fe879979
+//! ports.txt fingerprint: 444a49b1ade708bd
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -6348,6 +6348,19 @@ lean_obj::export! {
     port "Lean.Elab.Term.precheckMatch" = crate::match_elab::precheck_match {
         fn l_Lean_Elab_Term_precheckMatch(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::PrecheckM<'_>;
         boxed l_Lean_Elab_Term_precheckMatch___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_elab_term_termelabm_pending;
+    port "Lean.Elab.Term.addAutoBoundImplicitsInlayHint" = crate::term::term_elab_m::add_auto_bound_implicits_inlay_hint {
+        fn l_Lean_Elab_Term_addAutoBoundImplicitsInlayHint(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::init::prelude::PosRaw, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_addAutoBoundImplicitsInlayHint___boxed;
+    }
+    port "Lean.Elab.Term.wrapAsyncAsSnapshot" = crate::term::term_elab_m::wrap_async_as_snapshot {
+        fn l_Lean_Elab_Term_wrapAsyncAsSnapshot(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>, x3: lean_obj::LString, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_wrapAsyncAsSnapshot___boxed;
+        red_arg l_Lean_Elab_Term_wrapAsyncAsSnapshot___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Term_wrapAsyncAsSnapshot___redArg___boxed;
     }
 }
 

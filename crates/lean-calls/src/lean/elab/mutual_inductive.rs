@@ -387,6 +387,4 @@ lean_obj::import! {
     pub fn check_valid_inductive_modifier_at_elab_inductives(m: &mut lean_types::monad::CommandM<'_>, modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_checkValidInductiveModifier___at___00Lean_Elab_Command_elabInductives_spec__1"(modifiers, m..2);
     /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Command.elabInductives.spec_5._redArg` (calls-aux.txt)
     pub fn mk_sum_of_products_map_at_elab_inductives(m: &mut lean_types::monad::CoreM<'_>, is_coinductive: bool, size: usize, i: usize, elabs: lean_obj::LArray<lean_types::lean::elab::mutual_inductive::InductiveElabStep1>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Command_elabInductives_spec__5___redArg"(is_coinductive, size, i, elabs, m..2);
-    /// `Lean.Elab.Command.elabMutualInductive` (calls-aux.txt)
-    pub fn elab_mutual_inductive(m: &mut lean_types::monad::CommandM<'_>, elems: lean_obj::LArray<lean_types::init::prelude::Syntax>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Command_elabMutualInductive"(elems, m..2);
 }
