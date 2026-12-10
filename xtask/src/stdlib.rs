@@ -28,6 +28,10 @@ const SLEAN_PACKAGES: &[&str] = &["Lean", "Std", "Init"];
 /// renamed `slean_lake_main` (`lake`'s own `main` is Rust's).
 const LAKE_PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
 
+/// Packages linked into slean's `leanexport` (`crates/slean-leanexport`), with `LeanExport`'s driver,
+/// whose C `main` is renamed `slean_leanexport_main`.
+const LEANEXPORT_PACKAGES: &[&str] = &["LeanExport", "Lean", "Std", "Init"];
+
 /// Flags Lean's build uses for the generated C of its own libraries (see `leanc --print-cflags`
 /// and Lake's `-O3 -DNDEBUG` for release builds); `LEAN_EXPORTING` gives `LEAN_EXPORT` symbols
 /// default visibility, so the IR interpreter can find them with `dlsym`.
@@ -86,9 +90,9 @@ pub const USAGE: &str =
       and slean-rt's `asan` feature (quarantined blocks poisoned in ASan's shadow memory) into
       target/asan, and the toolchain target/slean-asan-toolchain.
   slean [stdlib flags] [--toolchain-base DIR]
-      `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
-      output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
-      slean's lake; the rest from
+      `stdlib`, then `cargo build --release -p slean-cli -p slean-lake -p slean-leanexport`
+      linked with its output, then a toolchain directory target/slean-toolchain (bin/lean =
+      slean, bin/lake = slean's lake, bin/leanexport = slean's leanexport; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
 ";
@@ -284,11 +288,27 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let lake = bin_dir.join("lake");
     eprintln!("lake: {}", lake.display());
+    // slean's `leanexport`: LeanExport's driver linked like `lake` (crates/slean-leanexport).
+    let leanexport_link = link_file.with_file_name("leanexport-link-args.txt");
+    let status = Command::new(&cargo)
+        .current_dir(&root)
+        .args(["build", "--release", "-p", "slean-leanexport"])
+        .args(&features)
+        .env("CARGO_TARGET_DIR", &target)
+        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
+        .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err("cargo build -p slean-leanexport failed".into());
+    }
+    let leanexport = bin_dir.join("leanexport");
+    eprintln!("leanexport: {}", leanexport.display());
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain = assemble_toolchain(&slean, &lake, &base, &toolchain_dir)?;
+    let toolchain = assemble_toolchain(&slean, &lake, &leanexport, &base, &toolchain_dir)?;
     // The toolchain records the lean-patches set it links, for the oracle's check.
     let record = crate::lean_build::PATCH_RECORD;
     std::fs::copy(lean_build.join(record), toolchain.join(record))
@@ -312,20 +332,22 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 }
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
-/// library relative to the real path of its executable) and `bin/lake` a copy of slean's `lake`;
+/// library relative to the real path of its executable), `bin/lake` a copy of slean's `lake` and
+/// `bin/leanexport` of slean's `leanexport`;
 /// the other executables (the bundled C compiler, ...) are hard links to those of `base`, and
 /// `lib` and `include` link to `base`'s. `base` is the official release when elan has it
 /// (self-contained, with its own C toolchain), else the Lean build.
 fn assemble_toolchain(
     slean: &Path,
     lake: &Path,
+    leanexport: &Path,
     base: &Path,
     dir: &Path,
 ) -> Result<PathBuf, String> {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     // Replace rather than overwrite in place: the old binary may be running.
-    for (from, name) in [(slean, "lean"), (lake, "lake")] {
+    for (from, name) in [(slean, "lean"), (lake, "lake"), (leanexport, "leanexport")] {
         let tmp = bin.join(format!("{name}.tmp"));
         std::fs::copy(from, &tmp)
             .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
@@ -335,7 +357,7 @@ fn assemble_toolchain(
         std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name == "lean" || name == "lake" {
+        if name == "lean" || name == "lake" || name == "leanexport" {
             continue;
         }
         let (from, to) = (entry.path(), bin.join(&name));
@@ -431,6 +453,7 @@ fn rust_defined_symbols(cargo: &str, slean_runtime: bool) -> Result<BTreeSet<Str
         .args(features)
         .env_remove("SLEAN_LINK_ARGS")
         .env_remove("SLEAN_LAKE_LINK_ARGS")
+        .env_remove("SLEAN_LEANEXPORT_LINK_ARGS")
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|e| e.to_string())?;
@@ -667,6 +690,37 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
     }
 
+    // `LeanExport`, the `leanexport` driver, for slean's `leanexport`: its C `main` becomes
+    // `slean_leanexport_main` (the object is left out of the archives, as it defines `main`).
+    let leanexport_main_c = temp.join("LeanExport.c");
+    let leanexport_main_o = out.join("obj/LeanExportMain.o");
+    if !leanexport_main_c.exists() {
+        return Err(format!("{}: missing", leanexport_main_c.display()));
+    }
+    if force
+        || match (mtime(&leanexport_main_o), mtime(&leanexport_main_c)) {
+            (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
+            _ => true,
+        }
+    {
+        let o = Command::new(&cc)
+            .args(&flags)
+            .arg("-Dmain=slean_leanexport_main")
+            .arg("-c")
+            .arg(&leanexport_main_c)
+            .arg("-o")
+            .arg(&leanexport_main_o)
+            .output()
+            .map_err(|e| format!("{cc}: {e}"))?;
+        if !o.status.success() {
+            return Err(format!(
+                "{}:\n{}",
+                leanexport_main_c.display(),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+    }
+
     // Modules ported to Rust. A module's required symbols are those other code references (the
     // undefined symbols of every other linked object, Lean's C++ included) plus its
     // initializers; its other symbols (the compiler's `_spec`, `_lam`, `_redArg`, ... helpers
@@ -717,7 +771,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     type Weak<'a> = (&'a Unit, Vec<String>, Vec<String>);
     let weak_candidates: Vec<Weak> = units
         .iter()
-        .filter(|u| SLEAN_PACKAGES.contains(&u.package) || u.package == "Lake")
+        .filter(|u| {
+            SLEAN_PACKAGES.contains(&u.package) || matches!(u.package, "Lake" | "LeanExport")
+        })
         .map(|u| -> Result<Option<Weak>, String> {
             let defs = crate::symbols::object_definitions(&u.o)?;
             let locations = crate::symbols::object_symbol_locations(&u.o)?;
@@ -806,20 +862,21 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         let (module, o) = r?;
         weak_objects.insert(module, o);
     }
-    // Lake's ported modules' originals: only slean's `lake` links Lake.
+    // Lake's and LeanExport's ported modules' originals: only slean's `lake` and `leanexport` link them.
     let mut lake_originals = Vec::new();
+    // LeanExport's: `lake` and `leanexport` link LeanExport.
+    let mut leanexport_originals = Vec::new();
     // Every partly defined module, reported together.
     let mut partly: Vec<String> = Vec::new();
-    for u in units
-        .iter()
-        .filter(|u| SLEAN_PACKAGES.contains(&u.package) || u.package == "Lake")
-    {
+    for u in units.iter().filter(|u| {
+        SLEAN_PACKAGES.contains(&u.package) || matches!(u.package, "Lake" | "LeanExport")
+    }) {
         let defs = crate::symbols::object_definitions(&u.o)?;
         let covered: Vec<&String> = defs.iter().filter(|s| replaced.contains(*s)).collect();
         if covered.is_empty() {
             continue;
         }
-        if u.package != "Lean" && u.package != "Lake" {
+        if !matches!(u.package, "Lean" | "Lake" | "LeanExport") {
             return Err(format!(
                 "{} is defined in Rust, but {} stays Lean: {}",
                 u.module,
@@ -950,10 +1007,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             return Err(format!("objcopy failed for {}", u.o.display()));
         }
         ported.insert(&u.module);
-        if u.package == "Lake" {
-            lake_originals.push(orig);
-        } else {
-            originals.push(orig);
+        match u.package {
+            "Lake" => lake_originals.push(orig),
+            "LeanExport" => leanexport_originals.push(orig),
+            _ => originals.push(orig),
         }
     }
     if !partly.is_empty() {
@@ -985,6 +1042,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // driver in `LeanExport.c`) are left out: the archives are linked whole.
     let mut archives = Vec::new();
     let mut lake_archives = Vec::new();
+    let mut leanexport_archives = Vec::new();
     let mut groups: Vec<(String, Vec<PathBuf>)> = Vec::new();
     for pkg in PACKAGES {
         let mut members = Vec::new();
@@ -1008,6 +1066,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
     if !lake_originals.is_empty() {
         groups.push(("LakeOriginals".into(), lake_originals));
+    }
+    if !leanexport_originals.is_empty() {
+        groups.push(("LeanExportOriginals".into(), leanexport_originals));
     }
     for (name, members) in &groups {
         let lib = lib_dir.join(format!("lib{name}.a"));
@@ -1041,8 +1102,16 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         if LAKE_PACKAGES.contains(&name.as_str())
             || name == "LeanOriginals"
             || name == "LakeOriginals"
+            || name == "LeanExportOriginals"
         {
-            lake_archives.push(lib);
+            lake_archives.push(lib.clone());
+        }
+        // `leanexport` links LeanExport and what it imports, not Lake.
+        if LEANEXPORT_PACKAGES.contains(&name.as_str())
+            || name == "LeanOriginals"
+            || name == "LeanExportOriginals"
+        {
+            leanexport_archives.push(lib);
         }
     }
 
@@ -1118,10 +1187,22 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     ];
     lake.extend(lake_archives.iter().map(|a| a.display().to_string()));
     lake.push("-Wl,--no-whole-archive".into());
-    lake.extend(tail);
+    lake.extend(tail.iter().cloned());
     let lake_file = out.join("lake-link-args.txt");
     std::fs::write(&lake_file, lake.join("\n") + "\n").map_err(|e| e.to_string())?;
     eprintln!("stdlib: wrote {}", lake_file.display());
+    // The same for slean's `leanexport`: its driver, then LeanExport and what it imports (not
+    // Lake), then what `slean` links.
+    let mut leanexport = vec![
+        leanexport_main_o.display().to_string(),
+        "-Wl,--whole-archive".to_string(),
+    ];
+    leanexport.extend(leanexport_archives.iter().map(|a| a.display().to_string()));
+    leanexport.push("-Wl,--no-whole-archive".into());
+    leanexport.extend(tail);
+    let leanexport_file = out.join("leanexport-link-args.txt");
+    std::fs::write(&leanexport_file, leanexport.join("\n") + "\n").map_err(|e| e.to_string())?;
+    eprintln!("stdlib: wrote {}", leanexport_file.display());
     Ok(link_file)
 }
 
