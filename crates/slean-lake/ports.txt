@@ -3423,3 +3423,4 @@ Lake.instMonadWorkspaceJobM = build::consts::job_monad::inst_monad_workspace_job
 # pending (batch off until the landing gate): Lake.NConfigDecl.targetConfig? = config::target_config::n_config_decl_target_config_q
 # pending (batch off until the landing gate): Lake.FacetConfig.name = config::facet_config::facet_config_name
 # pending (batch off until the landing gate): Lake.KFacetConfig.run = config::facet_config::k_facet_config_run
+# pending (batch off until the landing gate): Lake.Script.run = config::script::script_run
