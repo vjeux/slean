@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f5f10fdcbd18acae
+//! ports.txt fingerprint: 1c0d035be6efa80c
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3787,6 +3787,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_mkSEvalContext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Simp_mkSEvalContext___boxed;
         red_arg l_Lean_Meta_Simp_mkSEvalContext___redArg(x0 borrowed, x2 borrowed, x3 borrowed, void) boxed l_Lean_Meta_Simp_mkSEvalContext___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeEqnThmHypothesis?.go?" = crate::rewrite::exports::discharge_eqn_thm_hypothesis_go_q {
+        fn l___private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f_go_x3f(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f_go_x3f___boxed;
+    }
+    port "Lean.Meta.Simp.dischargeEqnThmHypothesis?" = crate::rewrite::exports::discharge_eqn_thm_hypothesis_q {
+        fn l_Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f___boxed;
     }
 }
 

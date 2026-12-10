@@ -1433,6 +1433,92 @@ pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     }
 }
 
+/// `dischargeEqnThmHypothesis?.go? mvarId`: introduce the next hypothesis and unify it when it is
+/// an equation (`unifyEq?`, closing the goal when that fails), until an exception leaves the goal
+/// open (returned).
+pub fn discharge_eqn_thm_hypothesis_go_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<Option<MVarId>> {
+    let mvar_id0 = mvar_id.clone();
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            let r = lc::meta::tactic::intro::intro1(m, mvar_id)?;
+            let (fvar_id, mvar_id) = (r.fst().clone(), r.snd().clone());
+            m.with_mvar_context(&mvar_id.clone(), |m| {
+                use slean_meta::basic::LocalDeclExt as _;
+                let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+                let ty = decl.type_().clone();
+                if lc::util::recognizers::is_eq(&ty) || lc::util::recognizers::is_h_eq(&ty) {
+                    let acyclic = lean_obj::closure::Closure::from_monadic_fn::<
+                        lean_types::monad::MetaFamily,
+                    >(2, |_, _| Ok(lean_obj::Obj::boxed(0)));
+                    let empty = lean_types::lean::meta::tactic::f_var_subst::FVarSubst::from_obj(
+                        lean_obj::Obj::boxed(0),
+                    );
+                    match lc::meta::tactic::unify_eq::unify_eq_q(
+                        m,
+                        mvar_id,
+                        fvar_id,
+                        empty,
+                        acyclic.into_obj(),
+                        lean_types::Option::none(),
+                    )?
+                    .get()
+                    {
+                        Some(res) => {
+                            use lean_types::lean::meta::tactic::unify_eq::UnifyEqResultApi as _;
+                            let g = res.mvar_id().clone();
+                            discharge_eqn_thm_hypothesis_go_q(m, g)
+                        }
+                        None => Ok(None),
+                    }
+                } else {
+                    discharge_eqn_thm_hypothesis_go_q(m, mvar_id)
+                }
+            })
+        },
+        |_, _| Ok(Some(mvar_id0)),
+    )
+}
+
+/// `dischargeEqnThmHypothesis? e`: `e` (an equation-theorem hypothesis, asserted) proved by
+/// introducing and unifying its hypotheses in a synthetic opaque goal, matchers unfoldable; the
+/// instantiated proof when the goal closes.
+pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Expr>> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    if !is_eqn_thm_hypothesis(&e) {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &lean_obj::LString::new("Lean.Meta.Tactic.Simp.Rewrite"),
+            &lean_obj::LString::new("Lean.Meta.Simp.dischargeEqnThmHypothesis?"),
+            Nat::small(596),
+            Nat::small(2),
+            &lean_obj::LString::new("assertion violation: isEqnThmHypothesis e\n  "),
+        );
+        let _: Nat = lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+            msg,
+        );
+        return Err(lc::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone());
+    }
+    let mvar =
+        lc::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(m, e, Name::anonymous())?;
+    let ctx = slean_core::rt::core_m::copy_of(m.context());
+    let keyed =
+        slean_meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());
+    let ctx = ctx
+        .with_custom_can_unfold_predicate_q(lean_types::Option::none())
+        .with_keyed_config(keyed);
+    m.with_meta_ctx(&ctx, |m| {
+        let g = lc::expr::mvar_id_bang(&mvar);
+        match discharge_eqn_thm_hypothesis_go_q(m, g)? {
+            None => Ok(Some(m.instantiate_mvars(mvar.clone()))),
+            Some(_) => Ok(None),
+        }
+    })
+}
+
 lean_obj::import! {
     pap fn pre_default_pap(s: SimprocsArray) -> lean_obj::closure::Closure =
         "l_Lean_Meta_Simp_preDefault___boxed" / 10;
@@ -1534,6 +1620,23 @@ pub fn mk_seval_context(
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn discharge_eqn_thm_hypothesis_go_q(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+    ) -> R<lean_types::Option<MVarId>> {
+        Ok(lean_types::Option::from_option(
+            super::discharge_eqn_thm_hypothesis_go_q(m, mvar_id)?,
+        ))
+    }
+    pub fn discharge_eqn_thm_hypothesis_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::discharge_eqn_thm_hypothesis_q(m, e)?,
+        ))
+    }
 
     pub fn mk_methods(
         s: SimprocsArray,
