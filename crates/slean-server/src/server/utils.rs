@@ -13,7 +13,7 @@ use lean_calls::lean::util::path as path_calls;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::file_path::FilePathApi;
 use lean_types::init::system::io::Stream;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json_rpc::{Notification, Request, RequestID};

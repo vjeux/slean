@@ -10,7 +10,7 @@ use lean_calls::init::system::io as io_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi};
-use lean_types::{List, ListApi, Task};
+use lean_types::{List, Task};
 
 /// `Task.Priority.default`.
 pub const PRIO_DEFAULT: u32 = 0;

@@ -13,7 +13,7 @@ use lean_obj::{Nat, Obj, Shared, Value};
 use lean_types::init::core::{Sum, SumApi, SumView};
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::lean::server::async_list::{AsyncList, AsyncListApi, AsyncListView};
-use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi};
+use lean_types::lean::server::server_task::ServerTask;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 

@@ -6,7 +6,7 @@
 //! compiled closed constants).
 
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi, TSyntax};
+use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, TSyntax};
 use lean_types::lean::declaration::{ConstantValApi, InductiveVal, InductiveValApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;

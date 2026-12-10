@@ -19,7 +19,7 @@ use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LString, Nat, Obj, Shared, Value};
-use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name};
+use lean_types::init::prelude::{Except, ExceptView, Name};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json_rpc::ErrorCode;

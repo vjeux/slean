@@ -18,7 +18,6 @@ use lean_calls::lean::environment as env_calls;
 use lean_calls::lean::expr as expr_calls;
 use lean_calls::lean::monad_env as monad_env_calls;
 use lean_calls::lean::proj_fns as proj_calls;
-use lean_calls::lean::server::go_to as go_to_calls;
 use lean_calls::lean::syntax as syntax_calls;
 use lean_containers::tree_map::TreeMapExt;
 use lean_obj::closure::Closure;
