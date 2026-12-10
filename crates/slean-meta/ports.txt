@@ -879,3 +879,5 @@ Lean.MetavarContext.setSynthNormMemo = cache_keys::exports::metavar_context_set_
 # pending (batch off until the landing gate): Lean.Meta.instMonadBacktrackSavedStateMetaM = inst_globals::inst_monad_backtrack_saved_state_meta_m
 # pending (batch off until the landing gate): Lean.Meta.AbstractMVars.instMonadMCtxM = inst_globals::abstract_mvars_inst_monad_mctx_m
 # pending (batch off until the landing gate): Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM = inst_globals::mk_table_key_inst_monad_mctx_m
+# pending (batch off until the landing gate): Lean.Meta.instMonadMetaM = inst_globals::inst_monad_meta_m
+# pending (batch off until the landing gate): Lean.Meta.instAlternativeMetaM = inst_globals::inst_alternative_meta_m

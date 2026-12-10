@@ -502,3 +502,118 @@ pub fn mk_table_key_inst_monad_mctx_m() -> lean_types::lean::metavar_context::Mo
     use lean_types::lean::meta::synth_instance::{MkTableKeyState, MkTableKeyStateApi as _};
     state_m_monad_mctx::<MkTableKeyState>(|s| s.mctx().clone(), |s, m| s.with_mctx(m))
 }
+
+// -------------------------------------------------------------------------------------------------
+// Monad MetaM and Alternative MetaM (Lean/Meta/Basic.lean)
+
+/// Runs a `MetaM α` action closure.
+fn run_action(m: &mut MetaM<'_>, action: Obj) -> Result<Obj, Obj> {
+    Closure::from_obj(action).call(m, vec![])
+}
+
+/// `x ()` for a thunk `x : Unit → MetaM α`: the action.
+fn force(thunk: Obj) -> Obj {
+    Closure::from_obj(thunk).apply(vec![Obj::boxed(0)])
+}
+
+/// A `MetaM` method with `n` explicit arguments (erased type arguments included).
+fn meta_method(n: usize, f: fn(&mut MetaM<'_>, Vec<Obj>) -> Result<Obj, Obj>) -> Obj {
+    Closure::from_monadic_fn::<MetaFamily>(n, move |m, args| f(m, args)).into_obj()
+}
+
+/// `instance : Monad MetaM := { pure := i.pure, bind := i.bind }`, the other fields Monad's and
+/// Functor's defaults over them (`map f x := bind x (pure ∘ f)`, `seq f x := bind f fun y =>
+/// Functor.map y (x ())`, `seqLeft x y := bind x fun a => bind (y ()) fun _ => pure a`,
+/// `seqRight x y := bind x fun _ => y ()`, `mapConst := map ∘ Function.const _`). Every method
+/// takes its erased type arguments first. Built once: Alternative MetaM shares its Applicative.
+static META_MONAD: lean_obj::LeanLazy<lean_types::init::prelude::Monad<Obj>> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::prelude::{
+            Applicative, ApplicativeApi as _, Bind, BindApi as _, Functor, FunctorApi as _, Monad,
+            MonadApi as _, Pure, PureApi as _, Seq, SeqApi as _, SeqLeft, SeqLeftApi as _,
+            SeqRight, SeqRightApi as _,
+        };
+        // `pure {α} a`
+        let pure = meta_method(2, |_, mut a| Ok(a.remove(1)));
+        // `bind {α β} x f`
+        let bind = meta_method(4, |m, mut a| {
+            let f = a.remove(3);
+            let v = run_action(m, a.remove(2))?;
+            Closure::from_obj(f).call(m, vec![v])
+        });
+        // `map {α β} f x`
+        let map = meta_method(4, |m, mut a| {
+            let x = a.remove(3);
+            let f = a.remove(2);
+            let v = run_action(m, x)?;
+            Ok(Closure::from_obj(f).apply(vec![v]))
+        });
+        // `mapConst {α β} a x`
+        let map_const = meta_method(4, |m, mut a| {
+            let x = a.remove(3);
+            let c = a.remove(2);
+            run_action(m, x)?;
+            Ok(c)
+        });
+        // `seq {α β} f x`
+        let seq = meta_method(4, |m, mut a| {
+            let x = a.remove(3);
+            let g = run_action(m, a.remove(2))?;
+            let v = run_action(m, force(x))?;
+            Ok(Closure::from_obj(g).apply(vec![v]))
+        });
+        // `seqLeft {α β} x y`
+        let seq_left = meta_method(4, |m, mut a| {
+            let y = a.remove(3);
+            let v = run_action(m, a.remove(2))?;
+            run_action(m, force(y))?;
+            Ok(v)
+        });
+        // `seqRight {α β} x y`
+        let seq_right = meta_method(4, |m, mut a| {
+            let y = a.remove(3);
+            run_action(m, a.remove(2))?;
+            run_action(m, force(y))
+        });
+        let applicative = Applicative::mk(
+            Functor::mk(map, map_const),
+            Pure::mk(pure),
+            Seq::mk(seq),
+            SeqLeft::mk(seq_left),
+            SeqRight::mk(seq_right),
+        );
+        Monad::mk(applicative, Bind::mk(bind))
+    });
+
+/// `instMonadMetaM`.
+pub fn inst_monad_meta_m() -> lean_types::init::prelude::Monad<Obj> {
+    META_MONAD.get().clone()
+}
+
+/// `instance : Alternative MetaM`: `failure := throwError "failed"` and `orElse := Meta.orElse`
+/// (`let s ← saveState; try x catch _ => s.restore; y ()`), over Monad MetaM's Applicative.
+pub fn inst_alternative_meta_m() -> lean_types::init::control::basic::Alternative<Obj> {
+    use lean_types::init::control::basic::{Alternative, AlternativeApi as _};
+    use lean_types::init::prelude::MonadApi as _;
+    // `failure {α}`
+    let failure = meta_method(1, |m, _| {
+        crate::imports::throw_error_meta::<Obj>(m, slean_core::m!("failed"))
+            .map_err(Value::into_obj)
+    });
+    // `orElse {α} x y`
+    let or_else = meta_method(3, |m, mut a| {
+        let y = a.remove(2);
+        let x = a.remove(1);
+        let s = crate::basic_state::save_state(m).map_err(Value::into_obj)?;
+        lean_obj::except::try_catch(
+            m,
+            |m| run_action(m, x).map_err(lean_types::lean::exception::Exception::from_obj),
+            |m, _ex| {
+                crate::basic_state::saved_state_restore(m, &s)?;
+                run_action(m, force(y)).map_err(lean_types::lean::exception::Exception::from_obj)
+            },
+        )
+        .map_err(Value::into_obj)
+    });
+    Alternative::mk(META_MONAD.get().to_applicative().clone(), failure, or_else)
+}
