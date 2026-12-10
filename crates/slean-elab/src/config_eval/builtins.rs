@@ -173,3 +173,166 @@ pub mod macro_entries {
         m.finish(r)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// def_eval_config_item (Builtins.lean: mkEvalConfigItemView, elabDefEvalConfigItemCmd)
+
+use lean_types::lean::elab::config_eval::derive_eval_config_item::{
+    EvalConfigItemHandler, EvalConfigItemHandlerKind, EvalConfigItemView,
+};
+
+lean_obj::import! {
+    /// `defEvalConfigItem doc? vis? kind tk struct fn binders view` (CommandElabM).
+    fn def_eval_config_item(m: &mut CommandM<'_>, doc: Obj, vis: Obj, kind: Syntax, tk: Syntax, strct: Syntax, f: Syntax, binders: Obj, view: EvalConfigItemView) -> Result<Obj, Exception> =
+        "l_Lean_Elab_ConfigEval_defEvalConfigItem"(doc, vis, kind, tk, strct, f, binders, view, m..2);
+}
+
+fn ce(k: &str) -> Name {
+    name(&["Lean", "Elab", "ConfigEval", k])
+}
+
+/// The elements of a separated list (`getSepElems`).
+fn sep_elems(stx: &Syntax) -> Vec<Syntax> {
+    crate::quot::args(stx).into_iter().step_by(2).collect()
+}
+
+/// `mkEvalConfigItemView entries?`: the omitted fields and option handlers of a `where` clause.
+pub fn mk_eval_config_item_view(entries: Option<&Syntax>) -> R<EvalConfigItemView> {
+    let mut omit_fields: Vec<lean_types::Prod<lean_types::init::prelude::TSyntax, Name>> =
+        Vec::new();
+    let mut handlers: Vec<EvalConfigItemHandler> = Vec::new();
+    if let Some(entries) = entries {
+        if !is_of_kind(entries, &ce("configEntries")) {
+            return unsupported();
+        }
+        let es = sep_elems(&arg(entries, 1));
+        if !es.iter().all(|e| is_of_kind(e, &ce("configEntry"))) {
+            return unsupported();
+        }
+        for entry in &es {
+            if !is_of_kind(entry, &ce("configEntry")) {
+                return unsupported();
+            }
+            let e0 = arg(entry, 0);
+            if is_of_kind(&e0, &ce("configEntryOmit")) {
+                for f in sep_elems(&arg(&e0, 1)) {
+                    let n = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&f));
+                    omit_fields.push(lean_types::Prod::new(
+                        lean_types::init::prelude::TSyntax::from_obj(f.into_obj()),
+                        n,
+                    ));
+                }
+            } else if is_of_kind(&e0, &ce("configEntryHandler")) {
+                let key = arg(&e0, 1);
+                if !is_of_kind(&key, &ce("configEntryHandlerKey")) {
+                    return unsupported();
+                }
+                let body = arg(&e0, 3);
+                let k0 = arg(&key, 0);
+                let (opt_name, kind) = if is_of_kind(&k0, &ce("configEntryHandlerKeyPrefix")) {
+                    let id = arg(&k0, 0);
+                    if !is_of_kind(&id, &name(&["ident"])) {
+                        return unsupported();
+                    }
+                    let star = arg(&k0, 1);
+                    let n =
+                        lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&id));
+                    if matches_null(&star, 0) {
+                        (n, EvalConfigItemHandlerKind::Exact)
+                    } else if matches_null(&star, 2) {
+                        (n, EvalConfigItemHandlerKind::Wildcard)
+                    } else {
+                        return unsupported();
+                    }
+                } else if is_of_kind(&k0, &ce("configEntryHandlerKeyWildcard")) {
+                    (Name::anonymous(), EvalConfigItemHandlerKind::Wildcard)
+                } else {
+                    return unsupported();
+                };
+                handlers.push(EvalConfigItemHandler::mk(
+                    key,
+                    opt_name,
+                    kind,
+                    lean_types::init::prelude::TSyntax::from_obj(body.into_obj()),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                ));
+            } else {
+                return unsupported();
+            }
+        }
+    }
+    Ok(EvalConfigItemView::mk(
+        lean_obj::LArray::from_vec(omit_fields),
+        lean_obj::LArray::from_vec(handlers),
+    ))
+}
+
+/// `elabDefEvalConfigItemCmd`: `def_eval_config_item fn binders* for struct [where …]`.
+pub fn elab_def_eval_config_item_cmd(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
+    if !is_of_kind(stx, &ce("defEvalConfigItemCmd")) {
+        return unsupported();
+    }
+    let opt = |s: &Syntax, k: Option<&Name>| -> Option<Option<Syntax>> {
+        if is_none(s) {
+            Some(None)
+        } else if matches_null(s, 1) && k.is_none_or(|k| is_of_kind(&arg(s, 0), k)) {
+            Some(Some(arg(s, 0)))
+        } else {
+            None
+        }
+    };
+    let Some(doc) = opt(
+        &arg(stx, 0),
+        Some(&name(&["Lean", "Parser", "Command", "docComment"])),
+    ) else {
+        return unsupported();
+    };
+    let kind = arg(stx, 2);
+    if !is_of_kind(&kind, &name(&["Lean", "Parser", "Term", "attrKind"])) {
+        return unsupported();
+    }
+    let f = arg(stx, 4);
+    let strct = arg(stx, 7);
+    if !is_of_kind(&f, &name(&["ident"])) || !is_of_kind(&strct, &name(&["ident"])) {
+        return unsupported();
+    }
+    let tk = arg(stx, 3);
+    let binders = crate::quot::args(&arg(stx, 5));
+    let Some(entries) = opt(&arg(stx, 8), Some(&ce("configEntries"))) else {
+        return unsupported();
+    };
+    let Some(vis) = opt(&arg(stx, 1), None) else {
+        return unsupported();
+    };
+    let view = mk_eval_config_item_view(entries.as_ref())?;
+    def_eval_config_item(
+        m,
+        lean_types::Option::from_option(doc).into_obj(),
+        lean_types::Option::from_option(vis).into_obj(),
+        kind,
+        tk,
+        strct,
+        f,
+        lean_obj::LArray::from_vec(binders).into_obj(),
+        view,
+    )?;
+    Ok(())
+}
+
+/// Port entries of `def_eval_config_item`.
+pub mod def_entries {
+    use super::*;
+
+    /// `mkEvalConfigItemView` (CommandElabM).
+    pub fn mk_eval_config_item_view(
+        _m: &mut CommandM<'_>,
+        entries: lean_types::Option<lean_types::init::prelude::TSyntax>,
+    ) -> R<EvalConfigItemView> {
+        super::mk_eval_config_item_view(entries.get().map(|e| e.raw()))
+    }
+    /// `elabDefEvalConfigItemCmd` (a `CommandElab`).
+    pub fn elab_def_eval_config_item_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+        super::elab_def_eval_config_item_cmd(m, &stx)
+    }
+}
