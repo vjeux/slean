@@ -183,3 +183,10 @@ pub fn inst_div_file_path() -> lean_obj::Obj {
 pub fn inst_to_json_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(to_json_pap())
 }
+
+/// `Lake.instToJsonFilePath_lake._lam_0`: `toJson (mkRelPathString p)`.
+pub fn inst_to_json_file_path_lam_0(p: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let s = mk_rel_path_string(lean_types::init::system::file_path::FilePath::from_obj(p));
+    lean_obj::Obj::new_ctor(3, [s.into_obj()], 0).finish()
+}

@@ -60,3 +60,15 @@ pub fn inst_inhabited_dynlib() -> Obj {
     .u8(0, 0)
     .finish()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.Dynlib.instToJson._lam_0`: `toJson lib.path.toString`.
+pub fn dynlib_inst_to_json_lam_0(lib: &Obj) -> Obj {
+    Obj::new_ctor(3, [lib.ctor().expect("a Dynlib").field(0).clone()], 0).finish()
+}
+
+/// `Lake.Dynlib.instToString._lam_0`: `lib.path.toString` (also `Coe Dynlib FilePath`).
+pub fn dynlib_inst_to_string_lam_0(lib: &Obj) -> Obj {
+    lib.ctor().expect("a Dynlib").field(0).clone()
+}

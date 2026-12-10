@@ -630,3 +630,33 @@ pub fn inst_to_json_module() -> Obj {
 pub fn inst_to_string_module() -> Obj {
     to_string_pap().into_obj()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// A module's name (its second field).
+fn module_name_of(m: &Obj) -> &Name {
+    Name::cast_ref(m.ctor().expect("a Module").field(1))
+}
+
+/// `Lake.instBEqModule._lam_0`: `m.name == n.name`.
+pub fn inst_beq_module_lam_0(m: &Obj, n: &Obj) -> bool {
+    lean_calls::init::prelude::name_beq(module_name_of(m), module_name_of(n))
+}
+
+/// `Lake.instHashableModule._lam_0`: `hash m.name`.
+pub fn inst_hashable_module_lam_0(m: &Obj) -> u64 {
+    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
+        module_name_of(m).as_obj(),
+    )
+}
+
+/// `Lake.instToJsonModule._lam_0`: `toJson m.name` (its string).
+pub fn inst_to_json_module_lam_0(m: Obj) -> Obj {
+    let s = lean_calls::init::data::to_string::name::to_string(module_name_of(&m).clone(), true);
+    Obj::new_ctor(3, [s.into_obj()], 0).finish()
+}
+
+/// `Lake.instToStringModule._lam_0`: `m.name.toString`.
+pub fn inst_to_string_module_lam_0(m: Obj) -> Obj {
+    lean_calls::init::data::to_string::name::to_string(module_name_of(&m).clone(), true).into_obj()
+}

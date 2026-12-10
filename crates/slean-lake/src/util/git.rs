@@ -482,3 +482,8 @@ lean_obj::import! {
 pub fn git_repo_inst_coe_file_path() -> lean_obj::Obj {
     lean_obj::Value::into_obj(dir_pap())
 }
+
+/// `Lake.GitRepo.instCoeFilePath._lam_0`: `(·.dir)` (a repository is its directory).
+pub fn git_repo_inst_coe_file_path_lam_0(repo: &lean_obj::Obj) -> lean_obj::Obj {
+    repo.clone()
+}

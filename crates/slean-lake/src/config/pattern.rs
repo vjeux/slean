@@ -262,3 +262,16 @@ pub fn inst_inhabited_path_pat_descr() -> Obj {
     )
     .finish()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.instCoeArrayStringStrPatDescr._lam_0`: `StrPatDescr.mem`.
+pub fn inst_coe_array_string_str_pat_descr_lam_0(xs: Obj) -> Obj {
+    Obj::new_ctor(0, [xs], 0).finish()
+}
+
+/// `Lake.instInhabitedPattern.default_1._redArg._lam_0`: the default filter (`default`:
+/// `false`).
+pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> bool {
+    false
+}

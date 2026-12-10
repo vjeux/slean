@@ -183,3 +183,15 @@ pub fn inst_inhabited_artifact() -> Obj {
     )
     .finish()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.ArtifactDescr.instToJson._lam_0`: `toJson d.relPath` (the path's string).
+pub fn artifact_descr_inst_to_json_lam_0(d: &Obj) -> Obj {
+    Obj::new_ctor(3, [rel_path(d).to_string().clone().into_obj()], 0).finish()
+}
+
+/// `Lake.ArtifactDescr.instToString._lam_0`: `d.relPath.toString`.
+pub fn artifact_descr_inst_to_string_lam_0(d: &Obj) -> Obj {
+    rel_path(d).to_string().clone().into_obj()
+}

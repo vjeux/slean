@@ -252,3 +252,23 @@ pub fn inst_inhabited_default() -> Obj {
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.Date.instMax._lam_0`: `maxOfLe` over `leOfOrd` (`a` if `a > b`, else `b`).
+pub fn inst_max_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if matches!(ord(a, b), Ordering::Gt) {
+        a.clone()
+    } else {
+        b.clone()
+    }
+}
+
+/// `Lake.Date.instMin._lam_0`: `minOfLe` over `leOfOrd` (`b` if `a > b`, else `a`).
+pub fn inst_min_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if matches!(ord(a, b), Ordering::Gt) {
+        b.clone()
+    } else {
+        a.clone()
+    }
+}

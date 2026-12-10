@@ -1266,3 +1266,119 @@ pub fn is_wild_ver(s: &lean_types::init::data::string::defs::Slice) -> bool {
         _ => false,
     }
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `fromJson? j` at `String` (`Json.getStr?`), then `k` on the string.
+fn from_json_string(j: Obj, k: impl FnOnce(LString) -> Obj) -> Obj {
+    let r = lean_calls::lean::data::json::basic::get_str_q(
+        lean_types::lean::data::json::basic::Json::from_obj(j),
+    );
+    let c = r.as_obj().ctor().expect("an Except");
+    if c.tag() == 0 {
+        r.into_obj()
+    } else {
+        k(LString::cast_ref(c.field(0)).clone())
+    }
+}
+
+/// `toJson s` of a string (`Json.str`).
+fn json_str(s: LString) -> Obj {
+    lean_types::lean::data::json::basic::Json::from_obj(
+        Obj::new_ctor(3, [s.into_obj()], 0).finish(),
+    )
+    .into_obj()
+}
+
+/// `Lake.SemVerCore.instMax._lam_0`: `maxOfLe`.
+pub fn sem_ver_core_inst_max_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if matches!(sem_ver_core_ord(a, b), LeanOrdering::Gt) {
+        a.clone()
+    } else {
+        b.clone()
+    }
+}
+
+/// `Lake.SemVerCore.instMin._lam_0`: `minOfLe`.
+pub fn sem_ver_core_inst_min_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if matches!(sem_ver_core_ord(a, b), LeanOrdering::Gt) {
+        b.clone()
+    } else {
+        a.clone()
+    }
+}
+
+/// `Lake.StdVer.instMax._lam_0`: `maxOfLe`.
+pub fn std_ver_inst_max_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if matches!(std_ver_compare(a, b), LeanOrdering::Gt) {
+        a.clone()
+    } else {
+        b.clone()
+    }
+}
+
+/// `Lake.StdVer.instMin._lam_0`: `minOfLe`.
+pub fn std_ver_inst_min_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if matches!(std_ver_compare(a, b), LeanOrdering::Gt) {
+        b.clone()
+    } else {
+        a.clone()
+    }
+}
+
+/// `Lake.SemVerCore.instFromJson._lam_0`: `do SemVerCore.parse <| ← fromJson? j`.
+pub fn sem_ver_core_inst_from_json_lam_0(j: Obj) -> Obj {
+    from_json_string(j, |s| sem_ver_core_parse(s).into_obj())
+}
+
+/// `Lake.SemVerCore.instToJson._lam_0`: `toJson v.toString`.
+pub fn sem_ver_core_inst_to_json_lam_0(v: Obj) -> Obj {
+    json_str(sem_ver_core_to_string(v))
+}
+
+/// `Lake.StdVer.instFromJson._lam_0`: `do StdVer.parse <| ← fromJson? j`.
+pub fn std_ver_inst_from_json_lam_0(j: Obj) -> Obj {
+    from_json_string(j, |s| std_ver_parse(s).into_obj())
+}
+
+/// `Lake.StdVer.instToJson._lam_0`: `toJson v.toString`.
+pub fn std_ver_inst_to_json_lam_0(v: Obj) -> Obj {
+    json_str(std_ver_to_string(v))
+}
+
+/// `Lake.StdVer.instCoeSemVerCore._lam_0`: `StdVer.toSemVerCore` (the parent field).
+pub fn std_ver_inst_coe_sem_ver_core_lam_0(v: &Obj) -> Obj {
+    v.ctor().expect("a StdVer").field(0).clone()
+}
+
+/// `Lake.ToolchainVer.instFromJson._lam_0`: `ToolchainVer.ofString <$> fromJson? j`.
+pub fn toolchain_ver_inst_from_json_lam_0(j: Obj) -> Obj {
+    from_json_string(j, |s| Except::<LString, Obj>::ok(of_string(s)).into_obj())
+}
+
+/// `Lake.ToolchainVer.instToJson._lam_0`: `toJson v.toString` (the computed field).
+pub fn toolchain_ver_inst_to_json_lam_0(v: &Obj) -> Obj {
+    json_str(toolchain_string(v).clone())
+}
+
+/// `Lake.VerRange.instToString._lam_0`: `VerRange.toString` (the stored string).
+pub fn ver_range_inst_to_string_lam_0(r: &Obj) -> Obj {
+    r.ctor().expect("a VerRange").field(0).clone()
+}
+
+/// `Lake.instDecodeVersionToolchainVer._lam_0`: `pure (ToolchainVer.ofString s)`.
+pub fn inst_decode_version_toolchain_ver_lam_0(s: Obj) -> Obj {
+    Except::<LString, Obj>::ok(of_string(LString::from_obj(s))).into_obj()
+}
+
+/// `Lake.ComparatorOp.parseM.trie._lam_0` (`add sym cmp t := t.insert sym (sym, cmp)`).
+pub fn comparator_op_parse_m_trie_lam_0(sym: Obj, op: u8, t: Obj) -> Obj {
+    let s = LString::from_obj(sym);
+    let v = Obj::new_ctor(0, [s.clone().into_obj(), Obj::boxed(op as usize)], 0).finish();
+    lean_calls::lean::data::trie::insert(
+        lean_types::lean::data::trie::Trie::<Obj>::from_obj(t),
+        &s,
+        v,
+    )
+    .into_obj()
+}

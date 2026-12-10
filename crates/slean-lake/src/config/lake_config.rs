@@ -128,3 +128,63 @@ pub fn inst_inhabited_cache_service_config() -> Obj {
     let e = || LString::new("").into_obj();
     Obj::new_ctor(0, [e(), e(), e(), e()], 1).u8(0, 0).finish()
 }
+
+// ----- The closures of the field projections (see `lean_config`'s helpers).
+
+/// The `CacheConfig` (objects `defaultService` 0, `defaultUploadService` 1, `services` 2),
+/// `CacheServiceConfig` (objects `name` 0, `apiEndpoint` 1, `artifactEndpoint` 2,
+/// `revisionEndpoint` 3, byte `kind` 0) and `LakeConfig` (its one field, the configuration
+/// itself) fields' closures.
+pub mod lake_config_lams {
+    use crate::config::lean_config::{obj_field_lams, u8_field_lams};
+    use lean_obj::{LString, Obj, Value};
+
+    obj_field_lams!("CacheConfig.defaultService": default_service_get, default_service_set, default_service_modify = 0);
+    obj_field_lams!("CacheConfig.defaultUploadService": default_upload_service_get, default_upload_service_set, default_upload_service_modify = 1);
+    obj_field_lams!("CacheConfig.services": services_get, services_set, services_modify = 2);
+    obj_field_lams!("CacheServiceConfig.name": name_get, name_set, name_modify = 0);
+    u8_field_lams!("CacheServiceConfig.kind": kind_get, kind_set, kind_modify = 0);
+    obj_field_lams!("CacheServiceConfig.apiEndpoint": api_endpoint_get, api_endpoint_set, api_endpoint_modify = 1);
+    obj_field_lams!("CacheServiceConfig.artifactEndpoint": artifact_endpoint_get, artifact_endpoint_set, artifact_endpoint_modify = 2);
+    obj_field_lams!("CacheServiceConfig.revisionEndpoint": revision_endpoint_get, revision_endpoint_set, revision_endpoint_modify = 3);
+
+    /// The get closure of `LakeConfig.cache` (the configuration is its one field).
+    pub fn cache_get(cfg: &Obj) -> Obj {
+        cfg.clone()
+    }
+
+    /// The set closure of `LakeConfig.cache`: the new value is the configuration.
+    pub fn cache_set(v: &Obj, _cfg: &Obj) -> Obj {
+        v.clone()
+    }
+
+    /// The modify closure of `LakeConfig.cache`: `f cfg`.
+    pub fn cache_modify(f: Obj, cfg: Obj) -> Obj {
+        lean_obj::closure::Closure::cast_ref(&f).apply(vec![cfg])
+    }
+
+    /// `LakeConfig.cache`'s default (the default `CacheConfig`).
+    pub fn cache_default(_cfg: &Obj) -> Obj {
+        super::inst_inhabited_cache_config()
+    }
+
+    /// `CacheConfig.defaultService`'s default (`""`; also `defaultUploadService`'s).
+    pub fn default_service_default(_cfg: &Obj) -> Obj {
+        LString::new("").into_obj()
+    }
+
+    /// `CacheConfig.services`'s default (`#[]`).
+    pub fn services_default(_cfg: &Obj) -> Obj {
+        lean_obj::LArray::<Obj>::new().into_obj()
+    }
+
+    /// `CacheServiceConfig.name`'s default (`""`; also the endpoints').
+    pub fn name_default(_cfg: &Obj) -> Obj {
+        LString::new("").into_obj()
+    }
+
+    /// `CacheServiceConfig.kind`'s default (`.default`).
+    pub fn kind_default(_cfg: &Obj) -> u8 {
+        0
+    }
+}

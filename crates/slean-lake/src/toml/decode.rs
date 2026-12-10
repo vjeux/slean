@@ -671,3 +671,9 @@ pub fn inst_decode_toml_nat() -> Obj {
 pub fn inst_decode_toml_string() -> Obj {
     decode_string_pap().into_obj()
 }
+
+/// `Lake.Toml.Value.instDecodeTomlFilePath._lam_0`: `FilePath.mk <$> v.decodeString` (a path is
+/// its string).
+pub fn inst_decode_toml_file_path_lam_0(v: Obj, es: Obj) -> Obj {
+    decode_string(v, Errors::from_obj(es)).into_obj()
+}

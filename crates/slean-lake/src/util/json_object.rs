@@ -253,3 +253,8 @@ pub fn insert_some(inst: ToJson<Obj>, obj: Raw, prop: LString, val: LOption<Obj>
         None => obj,
     }
 }
+
+/// `Lake.JsonObject.instCoeJson._lam_0`: `Json.obj`.
+pub fn json_object_inst_coe_json_lam_0(o: Obj) -> Obj {
+    Obj::new_ctor(5, [o], 0).finish()
+}

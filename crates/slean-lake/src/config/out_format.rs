@@ -108,3 +108,15 @@ pub fn inst_query_text_unit() -> Obj {
 pub fn inst_to_text_json() -> Obj {
     json_compress_pap().into_obj()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.instQueryJsonUnit._lam_0`: `fun _ => .null`.
+pub fn inst_query_json_unit_lam_0(_u: Obj) -> Obj {
+    Obj::boxed(0)
+}
+
+/// `Lake.instQueryTextUnit._lam_0`: `fun _ => ""`.
+pub fn inst_query_text_unit_lam_0(_u: Obj) -> Obj {
+    LString::new("").into_obj()
+}

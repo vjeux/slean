@@ -585,3 +585,198 @@ pub fn inst_pos_zero() -> Obj {
 pub fn inst_le() -> Obj {
     Obj::boxed(0)
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps) and the
+// derived orders of the enumerations.
+
+fn apply(f: &Obj, args: Vec<Obj>) -> Obj {
+    lean_obj::closure::Closure::cast_ref(f).apply(args)
+}
+
+/// The derived `Ord` of an enumeration: by constructor index (0 `lt`, 1 `eq`, 2 `gt`).
+fn enum_cmp(a: u8, b: u8) -> u8 {
+    match a.cmp(&b) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}
+
+/// `Lake.instOrdLogLevel.ord` (derived): by constructor index.
+pub fn inst_ord_log_level_ord(a: u8, b: u8) -> u8 {
+    enum_cmp(a, b)
+}
+
+/// `Lake.instOrdVerbosity.ord` (derived): by constructor index.
+pub fn inst_ord_verbosity_ord(a: u8, b: u8) -> u8 {
+    enum_cmp(a, b)
+}
+
+/// `Lake.instMaxLogLevel._lam_0`: `maxOfLe` (`a` if `a > b`).
+pub fn inst_max_log_level_lam_0(a: u8, b: u8) -> u8 {
+    if enum_cmp(a, b) == 2 { a } else { b }
+}
+
+/// `Lake.instMinLogLevel._lam_0`: `minOfLe` (`b` if `a > b`).
+pub fn inst_min_log_level_lam_0(a: u8, b: u8) -> u8 {
+    if enum_cmp(a, b) == 2 { b } else { a }
+}
+
+/// `Lake.instMaxVerbosity._lam_0`: `maxOfLe`.
+pub fn inst_max_verbosity_lam_0(a: u8, b: u8) -> u8 {
+    if enum_cmp(a, b) == 2 { a } else { b }
+}
+
+/// `Lake.instMinVerbosity._lam_0`: `minOfLe`.
+pub fn inst_min_verbosity_lam_0(a: u8, b: u8) -> u8 {
+    if enum_cmp(a, b) == 2 { b } else { a }
+}
+
+/// `Lake.instMaxPos._lam_0`: `maxOfLe` over `·.val ≤ ·.val` (`b` if `a ≤ b`).
+pub fn inst_max_pos_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if Nat::cast_ref(a) <= Nat::cast_ref(b) {
+        b.clone()
+    } else {
+        a.clone()
+    }
+}
+
+/// `Lake.instMinPos._lam_0`: `minOfLe` over `·.val ≤ ·.val` (`a` if `a ≤ b`).
+pub fn inst_min_pos_lam_0(a: &Obj, b: &Obj) -> Obj {
+    if Nat::cast_ref(a) <= Nat::cast_ref(b) {
+        a.clone()
+    } else {
+        b.clone()
+    }
+}
+
+/// `Lake.instOrdPos._lam_0`: `compare ·.val ·.val`.
+pub fn inst_ord_pos_lam_0(a: &Obj, b: &Obj) -> u8 {
+    match Nat::cast_ref(a).cmp(Nat::cast_ref(b)) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}
+
+/// `Lake.instToStringLogEntry._lam_0`: `LogEntry.toString` with no ANSI.
+pub fn inst_to_string_log_entry_lam_0(e: &Obj) -> Obj {
+    entry_to_string(e, false).into_obj()
+}
+
+/// `Lake.instCoeHandleOutStream._lam_0`: `.stream (.ofHandle h)`.
+pub fn inst_coe_handle_out_stream_lam_0(h: Obj) -> Obj {
+    Obj::new_ctor(
+        2,
+        [lean_calls::init::system::io::of_handle(h).into_obj()],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.instCoeStreamOutStream._lam_0`: `.stream`.
+pub fn inst_coe_stream_out_stream_lam_0(s: Obj) -> Obj {
+    Obj::new_ctor(2, [s], 0).finish()
+}
+
+/// `Lake.instFromJsonLog._lam_0`: `Log.mk <$> fromJson? j` (the entries' instance first).
+pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
+    lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<Obj>(
+        lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst),
+        lean_types::lean::data::json::basic::Json::from_obj(j),
+    )
+    .into_obj()
+}
+
+/// `Lake.instToJsonLog._lam_0`: `toJson log.entries` (the entries' instance first).
+pub fn inst_to_json_log_lam_0(inst: Obj, log: Obj) -> Obj {
+    lean_calls::lean::data::json::from_to_json::basic::array_to_json::<Obj>(
+        lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst),
+        LArray::from_obj(log),
+    )
+    .into_obj()
+}
+
+/// `LogEntry.mk msg .error`.
+fn error_entry(msg: Obj) -> Obj {
+    Obj::new_ctor(0, [msg], 1).u8(0, 3).finish()
+}
+
+/// `IO.Error.toString` of an error object.
+fn io_error_string(e: &Obj) -> Obj {
+    lean_calls::init::system::io_error::to_string(
+        lean_types::init::system::io_error::Error::from_obj(e.clone()),
+    )
+    .into_obj()
+}
+
+/// `Lake.LogIO.instMonadLiftIO._lam_0` (`MonadError.runIO` at `LogIO`): the action's value, or
+/// its error logged as an error entry and the log position of it thrown.
+pub fn log_io_inst_monad_lift_io_lam_0(x: Obj, log: Obj) -> Obj {
+    let r = apply(&x, vec![Obj::boxed(0)]);
+    let c = r.ctor().expect("an EST.Out");
+    if c.tag() == 0 {
+        Obj::new_ctor(0, [c.field(0).clone(), log], 0).finish()
+    } else {
+        let entry = error_entry(io_error_string(c.field(0)));
+        let log = LArray::<Obj>::from_obj(log);
+        let pos = Nat::from_u64(log.len() as u64).into_obj();
+        Obj::new_ctor(1, [pos, log.push(entry).into_obj()], 0).finish()
+    }
+}
+
+/// `EST.Out.error ()`.
+fn est_error_unit() -> Obj {
+    Obj::new_ctor(1, [Obj::boxed(0)], 0).finish()
+}
+
+/// `Lake.LoggerIO.instMonadError._lam_0` (`MonadLog.error` at `LoggerIO`): the message logged
+/// as an error entry, then `throw ()`.
+pub fn logger_io_inst_monad_error_lam_0(msg: Obj, logger: &Obj) -> Obj {
+    drop(apply(logger, vec![error_entry(msg), Obj::boxed(0)]));
+    est_error_unit()
+}
+
+/// `Lake.LoggerIO.instMonadLiftIO._lam_0` (`MonadError.runIO` at `LoggerIO`): the action's
+/// value, or its error logged as an error entry and `throw ()`.
+pub fn logger_io_inst_monad_lift_io_lam_0(x: Obj, logger: &Obj) -> Obj {
+    let r = apply(&x, vec![Obj::boxed(0)]);
+    let c = r.ctor().expect("an EST.Out");
+    if c.tag() == 0 {
+        Obj::new_ctor(0, [c.field(0).clone()], 0).finish()
+    } else {
+        drop(apply(
+            logger,
+            vec![error_entry(io_error_string(c.field(0))), Obj::boxed(0)],
+        ));
+        est_error_unit()
+    }
+}
+
+/// `Lake.LoggerIO.instMonadLiftLogIO._lam_0`: the logger's `logEntry e`, lifted.
+pub fn logger_io_inst_monad_lift_log_io_lam_0(_unit: Obj, e: Obj, logger: &Obj) -> Obj {
+    let r = apply(logger, vec![e, Obj::boxed(0)]);
+    Obj::new_ctor(0, [r], 0).finish()
+}
+
+/// `Lake.LoggerIO.instMonadLiftLogIO._lam_2` (`ELogT.replayLog` at `LogIO`, `LoggerIO`): the
+/// action run on the empty log, its entries replayed to the logger, then its value, or
+/// `failure` (`throw ()`) on an error.
+pub fn logger_io_inst_monad_lift_log_io_lam_2(
+    _m: Obj,
+    _lift: Obj,
+    _log_entry: Obj,
+    x: Obj,
+    logger: &Obj,
+) -> Obj {
+    let r = apply(&x, vec![LArray::<Obj>::new().into_obj(), Obj::boxed(0)]);
+    let c = r.ctor().expect("an EResult");
+    for e in LArray::<Obj>::cast_ref(c.field(1)).iter() {
+        drop(apply(logger, vec![e.clone(), Obj::boxed(0)]));
+    }
+    if c.tag() == 0 {
+        Obj::new_ctor(0, [c.field(0).clone()], 0).finish()
+    } else {
+        est_error_unit()
+    }
+}

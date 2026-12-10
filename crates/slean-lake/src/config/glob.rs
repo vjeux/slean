@@ -102,3 +102,8 @@ pub fn inst_repr_glob() -> Obj {
 pub fn inst_inhabited_glob() -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0)], 0).finish()
 }
+
+/// `Lake.instCoeNameGlob._lam_0`: `Glob.one`.
+pub fn inst_coe_name_glob_lam_0(n: Obj) -> Obj {
+    Obj::new_ctor(0, [n], 0).finish()
+}

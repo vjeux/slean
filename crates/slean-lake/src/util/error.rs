@@ -51,3 +51,21 @@ pub fn inst_monad_error_except_string() -> Obj {
 pub fn inst_monad_error_io() -> Obj {
     io_pap().into_obj()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.instMonadErrorEIOString._lam_0`: `throw msg` in `EIO String`.
+pub fn inst_monad_error_eio_string_lam_0(msg: Obj) -> Obj {
+    Obj::new_ctor(1, [msg], 0).finish()
+}
+
+/// `Lake.instMonadErrorExceptString._lam_0`: `throw msg` in `Except String`.
+pub fn inst_monad_error_except_string_lam_0(msg: Obj) -> Obj {
+    Obj::new_ctor(0, [msg], 0).finish()
+}
+
+/// `Lake.instMonadErrorIO._lam_0`: `throw <| IO.userError msg`.
+pub fn inst_monad_error_io_lam_0(msg: Obj) -> Obj {
+    let e = lean_calls::init::system::io_error::user_error(lean_obj::LString::from_obj(msg));
+    Obj::new_ctor(1, [e.into_obj()], 0).finish()
+}

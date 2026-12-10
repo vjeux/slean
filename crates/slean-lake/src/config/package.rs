@@ -493,3 +493,35 @@ pub fn inst_inhabited_package() -> Obj {
 pub fn inst_type_name_post_update_hook_decl() -> Obj {
     crate::util::insts::dotted("Lake.PostUpdateHookDecl").into_obj()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.Package.instBEq._lam_0`: `p1.wsIdx == p2.wsIdx`.
+pub fn package_inst_beq_lam_0(p1: &Obj, p2: &Obj) -> bool {
+    let idx = |p: &Obj| Nat::cast_ref(p.ctor().expect("a Package").field(0)).clone();
+    idx(p1) == idx(p2)
+}
+
+/// `Lake.Package.instHashable._lam_0`: `hash pkg.keyName`.
+pub fn package_inst_hashable_lam_0(p: &Obj) -> u64 {
+    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
+        p.ctor().expect("a Package").field(2),
+    )
+}
+
+/// `Lake.Package.instQueryJson._lam_0`: `toJson pkg.keyName` (its string).
+pub fn package_inst_query_json_lam_0(p: Obj) -> Obj {
+    let n = Name::cast_ref(p.ctor().expect("a Package").field(2)).clone();
+    Obj::new_ctor(
+        3,
+        [lean_calls::init::data::to_string::name::to_string(n, true).into_obj()],
+        0,
+    )
+    .finish()
+}
+
+/// `Lake.Package.instQueryText._lam_0`: `pkg.prettyName` (`baseName.toString false`).
+pub fn package_inst_query_text_lam_0(p: Obj) -> Obj {
+    let n = Name::cast_ref(p.ctor().expect("a Package").field(1)).clone();
+    lean_calls::init::data::to_string::name::to_string(n, false).into_obj()
+}

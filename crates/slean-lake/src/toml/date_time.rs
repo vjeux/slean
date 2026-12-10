@@ -236,3 +236,15 @@ pub fn inst_inhabited_date_time() -> Obj {
     )
     .finish()
 }
+
+// ----- The instances' lambdas (the closures' code, exported for the instance paps).
+
+/// `Lake.Toml.instCoeDateDateTime._lam_0`: `DateTime.localDate`.
+pub fn inst_coe_date_date_time_lam_0(d: Obj) -> Obj {
+    Obj::new_ctor(2, [d], 0).finish()
+}
+
+/// `Lake.Toml.instCoeTimeDateTime._lam_0`: `DateTime.localTime`.
+pub fn inst_coe_time_date_time_lam_0(t: Obj) -> Obj {
+    Obj::new_ctor(3, [t], 0).finish()
+}

@@ -870,3 +870,15 @@ lean_obj::import! {
 pub fn inst_and_then_parser_fn() -> Obj {
     and_then_pap().into_obj()
 }
+
+/// `Lake.Toml.instAndThenParserFn_lake._lam_0`: `andThenFn p q`: `q` runs on the state `p` left
+/// when `p` set no error.
+pub fn inst_and_then_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
+    let s = Closure::cast_ref(&p).apply(vec![c.clone(), s]);
+    // `ParserState.errorMsg` (field 4), `none` when the parser succeeded
+    if s.ctor().expect("a ParserState").field(4).ctor().is_none() {
+        Closure::cast_ref(&q).apply(vec![Obj::boxed(0), c, s])
+    } else {
+        s
+    }
+}

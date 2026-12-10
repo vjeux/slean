@@ -366,3 +366,173 @@ pub fn inst_inhabited_lean_config() -> Obj {
         .u8(4, 0)
         .finish()
 }
+
+// ----- The instances' lambdas and the enumeration's derived order.
+
+/// `Lake.instOrdBuildType.ord` (derived): by constructor index (0 `lt`, 1 `eq`, 2 `gt`).
+pub fn inst_ord_build_type_ord(a: u8, b: u8) -> u8 {
+    match a.cmp(&b) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}
+
+/// `Lake.BuildType.instMax._lam_0`: `maxOfLe` (`a` if `a > b`).
+pub fn build_type_inst_max_lam_0(a: u8, b: u8) -> u8 {
+    if inst_ord_build_type_ord(a, b) == 2 {
+        a
+    } else {
+        b
+    }
+}
+
+/// `Lake.BuildType.instMin._lam_0`: `minOfLe` (`b` if `a > b`).
+pub fn build_type_inst_min_lam_0(a: u8, b: u8) -> u8 {
+    if inst_ord_build_type_ord(a, b) == 2 {
+        b
+    } else {
+        a
+    }
+}
+
+// ----- The closures of `configuration`'s field projections (`ConfigProj`'s get, set, modify
+// and default), exported for the `_proj` paps.
+
+/// A configuration's object field `i` (`cfg.field`).
+pub fn proj_get_obj(cfg: &Obj, i: usize) -> Obj {
+    cfg.ctor().expect("a configuration").field(i).clone()
+}
+
+/// `{cfg with field := v}` for object field `i`.
+pub fn proj_set_obj(v: Obj, mut cfg: Obj, i: usize) -> Obj {
+    cfg.make_mut().expect("a configuration").set(i, v);
+    cfg
+}
+
+/// `{cfg with field := f cfg.field}` for object field `i`.
+pub fn proj_modify_obj(f: Obj, mut cfg: Obj, i: usize) -> Obj {
+    let mut m = cfg.make_mut().expect("a configuration");
+    let old = m.take(i);
+    let new = lean_obj::closure::Closure::cast_ref(&f).apply(vec![old]);
+    m.set(i, new);
+    drop(m);
+    cfg
+}
+
+/// A configuration's byte field at scalar offset `off`.
+pub fn proj_get_u8(cfg: &Obj, off: usize) -> u8 {
+    cfg.ctor().expect("a configuration").u8(off)
+}
+
+/// `{cfg with field := v}` for the byte field at `off`.
+pub fn proj_set_u8(v: u8, mut cfg: Obj, off: usize) -> Obj {
+    cfg.make_mut().expect("a configuration").set_u8(off, v);
+    cfg
+}
+
+/// `{cfg with field := f cfg.field}` for the byte field at `off` (`f` takes and returns it
+/// boxed).
+pub fn proj_modify_u8(f: Obj, cfg: Obj, off: usize) -> Obj {
+    let old = proj_get_u8(&cfg, off);
+    let new = lean_obj::closure::Closure::cast_ref(&f).apply(vec![Obj::boxed(old as usize)]);
+    proj_set_u8(new.unbox().expect("a boxed byte") as u8, cfg, off)
+}
+
+/// The get, set and modify closures of an object field.
+macro_rules! obj_field_lams {
+    ($field:literal: $get:ident, $set:ident, $modify:ident = $i:expr) => {
+        #[doc = concat!("The get closure of `", $field, "` (`_proj._lam_0`).")]
+        pub fn $get(cfg: &Obj) -> Obj {
+            crate::config::lean_config::proj_get_obj(cfg, $i)
+        }
+        #[doc = concat!("The set closure of `", $field, "` (`_proj._lam_1`).")]
+        pub fn $set(v: Obj, cfg: Obj) -> Obj {
+            crate::config::lean_config::proj_set_obj(v, cfg, $i)
+        }
+        #[doc = concat!("The modify closure of `", $field, "` (`_proj._lam_2`).")]
+        pub fn $modify(f: Obj, cfg: Obj) -> Obj {
+            crate::config::lean_config::proj_modify_obj(f, cfg, $i)
+        }
+    };
+}
+pub(crate) use obj_field_lams;
+
+/// The get, set and modify closures of a byte field.
+macro_rules! u8_field_lams {
+    ($field:literal: $get:ident, $set:ident, $modify:ident = $off:expr) => {
+        #[doc = concat!("The get closure of `", $field, "` (`_proj._lam_0`).")]
+        pub fn $get(cfg: &Obj) -> u8 {
+            crate::config::lean_config::proj_get_u8(cfg, $off)
+        }
+        #[doc = concat!("The set closure of `", $field, "` (`_proj._lam_1`).")]
+        pub fn $set(v: u8, cfg: Obj) -> Obj {
+            crate::config::lean_config::proj_set_u8(v, cfg, $off)
+        }
+        #[doc = concat!("The modify closure of `", $field, "` (`_proj._lam_2`).")]
+        pub fn $modify(f: Obj, cfg: Obj) -> Obj {
+            crate::config::lean_config::proj_modify_u8(f, cfg, $off)
+        }
+    };
+}
+pub(crate) use u8_field_lams;
+
+/// The `LeanConfig` fields' closures: objects `leanOptions` 0 … `plugins` 12, bytes `buildType`
+/// 0, `backend` 1, `precompileImports` 2, `requiresModuleSystem` 3, `allowNonModules` 4.
+pub mod lean_config_lams {
+    use lean_obj::{Obj, Value};
+
+    super::u8_field_lams!("LeanConfig.buildType": build_type_get, build_type_set, build_type_modify = 0);
+    super::obj_field_lams!("LeanConfig.leanOptions": lean_options_get, lean_options_set, lean_options_modify = 0);
+    super::obj_field_lams!("LeanConfig.moreLeanArgs": more_lean_args_get, more_lean_args_set, more_lean_args_modify = 1);
+    super::obj_field_lams!("LeanConfig.weakLeanArgs": weak_lean_args_get, weak_lean_args_set, weak_lean_args_modify = 2);
+    super::obj_field_lams!("LeanConfig.moreLeancArgs": more_leanc_args_get, more_leanc_args_set, more_leanc_args_modify = 3);
+    super::obj_field_lams!("LeanConfig.moreServerOptions": more_server_options_get, more_server_options_set, more_server_options_modify = 4);
+    super::obj_field_lams!("LeanConfig.weakLeancArgs": weak_leanc_args_get, weak_leanc_args_set, weak_leanc_args_modify = 5);
+    super::obj_field_lams!("LeanConfig.moreLinkObjs": more_link_objs_get, more_link_objs_set, more_link_objs_modify = 6);
+    super::obj_field_lams!("LeanConfig.moreLinkLibs": more_link_libs_get, more_link_libs_set, more_link_libs_modify = 7);
+    super::obj_field_lams!("LeanConfig.moreLinkArgs": more_link_args_get, more_link_args_set, more_link_args_modify = 8);
+    super::obj_field_lams!("LeanConfig.weakLinkArgs": weak_link_args_get, weak_link_args_set, weak_link_args_modify = 9);
+    super::u8_field_lams!("LeanConfig.backend": backend_get, backend_set, backend_modify = 1);
+    super::obj_field_lams!("LeanConfig.platformIndependent": platform_independent_get, platform_independent_set, platform_independent_modify = 10);
+    super::u8_field_lams!("LeanConfig.precompileImports": precompile_imports_get, precompile_imports_set, precompile_imports_modify = 2);
+    super::obj_field_lams!("LeanConfig.dynlibs": dynlibs_get, dynlibs_set, dynlibs_modify = 11);
+    super::obj_field_lams!("LeanConfig.plugins": plugins_get, plugins_set, plugins_modify = 12);
+    super::u8_field_lams!("LeanConfig.requiresModuleSystem": requires_module_system_get, requires_module_system_set, requires_module_system_modify = 3);
+    super::u8_field_lams!("LeanConfig.allowNonModules": allow_non_modules_get, allow_non_modules_set, allow_non_modules_modify = 4);
+
+    /// `LeanConfig.leanOptions`'s default (`#[]`).
+    pub fn lean_options_default(_cfg: &Obj) -> Obj {
+        lean_obj::LArray::<Obj>::new().into_obj()
+    }
+
+    /// `LeanConfig.moreLeanArgs`'s default (`#[]`; also the other argument arrays').
+    pub fn more_lean_args_default(_cfg: &Obj) -> Obj {
+        lean_obj::LArray::<Obj>::new().into_obj()
+    }
+
+    /// `LeanConfig.moreLinkObjs`'s default (`#[]`; also the library arrays').
+    pub fn more_link_objs_default(_cfg: &Obj) -> Obj {
+        lean_obj::LArray::<Obj>::new().into_obj()
+    }
+
+    /// `LeanConfig.buildType`'s default (`.release`).
+    pub fn build_type_default(_cfg: &Obj) -> u8 {
+        3
+    }
+
+    /// `LeanConfig.backend`'s default (`.default`).
+    pub fn backend_default(_cfg: &Obj) -> u8 {
+        2
+    }
+
+    /// `LeanConfig.platformIndependent`'s default (`none`).
+    pub fn platform_independent_default(_cfg: &Obj) -> Obj {
+        Obj::boxed(0)
+    }
+
+    /// `LeanConfig.precompileImports`'s default (`false`; also the other flags').
+    pub fn precompile_imports_default(_cfg: &Obj) -> u8 {
+        0
+    }
+}
