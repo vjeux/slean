@@ -1,10 +1,10 @@
-//! Port of `BuiltinSimprocs/Array.lean`: `Array.reduceGetElem?` and `Array.reduceGetElem!`.
-//! `Array.reduceGetElem` stays compiled: its `xs[n]!` panics through the runtime when the index is
-//! out of bounds.
+//! Port of `BuiltinSimprocs/Array.lean`: `Array.reduceGetElem`, `Array.reduceGetElem?` and
+//! `Array.reduceGetElem!`.
 
 use super::*;
 
 slean_core::static_name! {
+    N_GET_ELEM = "GetElem.getElem";
     N_GET_ELEM_Q = "GetElem?.getElem?";
     N_GET_ELEM_BANG = "GetElem?.getElem!";
 }
@@ -22,6 +22,26 @@ fn literal(m: &mut SimpM<'_>, xs: &Expr, n: &Expr) -> R<Option<(Vec<Expr>, usize
 /// The compiled entries.
 pub mod exports {
     use super::*;
+
+    /// `Array.reduceGetElem`: `#[...][n]` for a literal `n`. Out of bounds, `xs[n]!` reports the
+    /// runtime's panic (`lean_array_get_panic`) and gives `default`.
+    pub fn reduce_get_elem(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        let Some(args) = let_expr_m(m, &e, N_GET_ELEM.get(), 8) else {
+            return Ok(dcontinue());
+        };
+        let Some((xs, n)) = literal(m, &args[5], &args[6])? else {
+            return Ok(dcontinue());
+        };
+        let r = if n < xs.len() {
+            xs[n].clone()
+        } else {
+            lean_calls::init::prelude::panic(
+                lc::expr::INST_INHABITED_EXPR.get(),
+                lean_obj::LString::new("Error: index out of bounds"),
+            )
+        };
+        Ok(TransformStep::done(r))
+    }
 
     /// `Array.reduceGetElem?`.
     pub fn reduce_get_elem_q(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {

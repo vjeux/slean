@@ -159,6 +159,17 @@ const DIGIT_CHARS: [u32; 17] = [
 pub mod exports {
     use super::*;
 
+    /// `Lean.Char.fromExpr? e`: `getCharValue? e`.
+    pub fn from_expr_q(
+        m: &mut SimpM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
+        use lean_types::containers::OptionApi as _;
+        Ok(lean_types::Option::from_option(
+            super::from_expr(m, &e)?.map(lean_types::Boxed::new),
+        ))
+    }
+
     pub fn reduce_to_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_LOWER.get(), 1, |c| {
             to_expr(if is_upper(c) { c + 32 } else { c })

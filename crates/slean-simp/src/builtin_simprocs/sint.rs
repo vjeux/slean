@@ -59,6 +59,9 @@ slean_core::static_name! {
     N_ISIZE_TO_NAT_CLAMP_NEG = "ISize.toNatClampNeg";
     N_ISIZE_OF_NAT_OF_LT = "ISize.toNatClampNeg_ofNat_of_lt";
     N_ISIZE_NEG_OF_NAT_OF_LE = "ISize.toNatClampNeg_neg_ofNat_of_le";
+    N_ISIZE_TO_INT = "ISize.toInt";
+    N_ISIZE_TO_INT_OF_NAT_OF_LT = "ISize.toInt_ofNat_of_lt";
+    N_ISIZE_TO_INT_NEG_OF_NAT_OF_LE = "ISize.toInt_neg_ofNat_of_le";
 }
 
 /// One of the fixed-width signed types.
@@ -631,5 +634,49 @@ pub mod exports {
             Some(p),
             true,
         )))
+    }
+    /// `ISize.reduceToInt` (the simproc with proofs, `BuiltinSimprocs/SInt.lean`): a literal
+    /// below `2 ^ 31`, or the negation of one at most `2 ^ 31`, by `decide`.
+    pub fn isize_reduce_to_int(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        let Some(args) = let_expr_m(m, &e, N_ISIZE_TO_INT.get(), 1) else {
+            return Ok(scontinue());
+        };
+        let x = args[0].clone();
+        let bound = Nat::from_u64(1u64 << 31);
+        if let Some((n, _)) =
+            slean_meta::lit_values::get_of_nat_value_q(m.meta_m(), &x, N_ISIZE.get())?
+        {
+            if n >= bound {
+                return Ok(scontinue());
+            }
+            let e = lc::expr::mk_nat_lit(n.clone());
+            let lt =
+                slean_meta::app_builder::mk_lt(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
+            let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), lt)?;
+            let p = Expr::app(Expr::app(mk_const(N_ISIZE_TO_INT_OF_NAT_OF_LT.get()), e), p);
+            let v = super::super::int::to_expr(&lean_obj::Int::of_nat(&n));
+            return Ok(Step::done(mk_result(v, Some(p), true)));
+        }
+        let Some(nargs) = let_expr_m(m, &x, N_NEG.get(), 3) else {
+            return Ok(scontinue());
+        };
+        let Some((n, _)) =
+            slean_meta::lit_values::get_of_nat_value_q(m.meta_m(), &nargs[2], N_ISIZE.get())?
+        else {
+            return Ok(scontinue());
+        };
+        if n > bound {
+            return Ok(scontinue());
+        }
+        let e = lc::expr::mk_nat_lit(n.clone());
+        let le =
+            slean_meta::app_builder::mk_le(m.meta_m(), e.clone(), lc::expr::mk_nat_lit(bound))?;
+        let p = slean_meta::app_builder::mk_decide_proof(m.meta_m(), le)?;
+        let p = Expr::app(
+            Expr::app(mk_const(N_ISIZE_TO_INT_NEG_OF_NAT_OF_LE.get()), e),
+            p,
+        );
+        let v = super::super::int::to_expr(&lean_obj::Int::of_nat(&n).neg());
+        Ok(Step::done(mk_result(v, Some(p), true)))
     }
 }

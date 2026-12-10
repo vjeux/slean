@@ -607,6 +607,12 @@ pub mod exports {
     }
     use super::*;
 
+    /// `Lean.Nat.fromExpr? e`: `getNatValue? e`.
+    pub fn from_expr_q(m: &mut SimpM<'_>, e: &Expr) -> R<lean_types::Option<Nat>> {
+        use lean_types::containers::OptionApi as _;
+        Ok(lean_types::Option::from_option(super::from_expr(m, e)?))
+    }
+
     pub fn reduce_succ(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, &e, N_NAT_SUCC.get(), 1, |n| n.add(&Nat::small(1)))
     }

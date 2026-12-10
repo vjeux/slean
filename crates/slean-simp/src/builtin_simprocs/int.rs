@@ -181,6 +181,12 @@ fn reduce_nat_cast_core(m: &mut SimpM<'_>, inst: &Expr, a: &Expr) -> R<Transform
 pub mod exports {
     use super::*;
 
+    /// `Lean.Int.fromExpr? e`: `getIntValue? e`.
+    pub fn from_expr_q(m: &mut SimpM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
+        use lean_types::containers::OptionApi as _;
+        Ok(lean_types::Option::from_option(super::from_expr(m, &e)?))
+    }
+
     pub fn reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = super::super::let_expr_m(m, &e, N_NEG_NEG.get(), 3) else {
             return Ok(dcontinue());

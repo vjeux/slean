@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3b5550f0bc36f2e5
+//! ports.txt fingerprint: d9fe3ba3522a6ec5
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3540,8 +3540,61 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_simp_builtinsimprocs_array_pending;
+    port "Array.reduceGetElem" = crate::builtin_simprocs::array::exports::reduce_get_elem {
+        fn l_Array_reduceGetElem(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Array_reduceGetElem___boxed;
+        red_arg l_Array_reduceGetElem___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Array_reduceGetElem___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_builtinsimprocs_char_pending;
+    port "Lean.Char.fromExpr?" = crate::builtin_simprocs::char::exports::from_expr_q {
+        fn l_Lean_Char_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::Boxed<u32>> via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Char_fromExpr_x3f___boxed;
+        red_arg l_Lean_Char_fromExpr_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Char_fromExpr_x3f___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_builtinsimprocs_int_pending;
+    port "Lean.Int.fromExpr?" = crate::builtin_simprocs::int::exports::from_expr_q {
+        fn l_Lean_Int_fromExpr_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_obj::Int> via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Int_fromExpr_x3f___boxed;
+        red_arg l_Lean_Int_fromExpr_x3f___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Int_fromExpr_x3f___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_simp_builtinsimprocs_nat_pending;
+    port "Lean.Nat.fromExpr?" = crate::builtin_simprocs::nat::exports::from_expr_q {
+        fn l_Lean_Nat_fromExpr_x3f(x0: &lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_obj::Nat> via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Nat_fromExpr_x3f___boxed;
+        red_arg l_Lean_Nat_fromExpr_x3f___redArg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Nat_fromExpr_x3f___redArg___boxed;
+    }
     global l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance = crate::builtin_simprocs::nat::exports::mk_beq_nat_instance;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_builtinsimprocs_sint_pending;
+    port "ISize.reduceToInt" = crate::builtin_simprocs::sint::exports::isize_reduce_to_int {
+        fn l_ISize_reduceToInt(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_ISize_reduceToInt___boxed;
+        red_arg l_ISize_reduceToInt___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_ISize_reduceToInt___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_builtinsimprocs_util_pending;
+    port "Lean.Meta.Simp.evalEqPropStep" = crate::builtin_simprocs::util::exports::eval_eq_prop_step {
+        fn l_Lean_Meta_Simp_evalEqPropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_evalEqPropStep___boxed;
+    }
+    port "Lean.Meta.Simp.evalNePropStep" = crate::builtin_simprocs::util::exports::eval_ne_prop_step {
+        fn l_Lean_Meta_Simp_evalNePropStep(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_evalNePropStep___boxed;
+    }
 }
 
 lean_obj::export! {
