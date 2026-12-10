@@ -658,6 +658,11 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Data.Html.Syntax", "meta-match"),
     ("Lean.Data.Html.Elab", "meta-match"),
     ("Lean.Data.NameMap.Basic", "meta-match"),
+    // 09:06 (tactics): Induction, Injection and Unfold to tactic-do.
+    ("Lean.Elab.Tactic.Induction", "tactic-do"),
+    ("Lean.Meta.Tactic.Injection", "tactic-do"),
+    ("Lean.Meta.Tactic.Unfold", "tactic-do"),
+    ("Lean.Elab.Tactic.Unfold", "tactic-do"),
     ("Lean.Elab.BuiltinCommand", "docstring"),
     ("Lean.Elab.Declaration", "docstring"),
     ("Lean.Elab.DefView", "docstring"),
