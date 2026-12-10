@@ -1315,6 +1315,7 @@ dependencies = [
  "slean-coverage",
  "slean-frontend",
  "slean-ir",
+ "slean-leanexport",
  "slean-leanobj",
  "slean-panic",
  "slean-parser",
@@ -1343,7 +1344,11 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-core",
+ "slean-coverage",
+ "slean-frontend",
+ "slean-ir",
  "slean-leanobj",
+ "slean-panic",
  "slean-rt",
 ]
 

@@ -39,6 +39,8 @@ slean-rt = { path = "../slean-rt" }
 # `memcheck`, the interpreter's own reference counting checks.
 slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
+# LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
+slean-leanexport = { path = "../slean-leanexport" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
