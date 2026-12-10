@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 38ce137c53c7cb25
+//! ports.txt fingerprint: d863247984d8400d
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -1165,7 +1165,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_GoTo, runtime_initialize_Lean_Server_Requests] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_InlayHintState_init, l_Lean_Server_FileWorker_instInhabitedInlayHintState, l_Lean_Server_FileWorker_instInhabitedInlayHintState_default, l_Lean_Server_FileWorker_instTypeNameInlayHintState];
+    aliases [l_Lean_Server_FileWorker_instInhabitedInlayHintState, l_Lean_Server_FileWorker_instInhabitedInlayHintState_default, l_Lean_Server_FileWorker_instTypeNameInlayHintState];
     globals [];
     scalar_globals [];
     port "Lean.Elab.InlayHintLinkLocation.toLspLocation" = crate::server::file_worker::inlay_hints::inlay_hint_link_location_to_lsp_location {
@@ -1211,6 +1211,7 @@ lean_obj::export! {
         fn l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_handleInlayHintsDidChange_determineLastEditTimestamp_x3f(x0: &lean_types::lean::data::lsp::text_sync::DidChangeTextDocumentParams, x1: &lean_obj::LArray<lean_types::lean::elab::info_tree::inlay_hints::InlayHintInfo>, x2: &lean_types::lean::server::requests::RequestContext, x3: void) -> eio lean_types::Option<lean_obj::Nat>;
         boxed l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_handleInlayHintsDidChange_determineLastEditTimestamp_x3f___boxed;
     }
+    global l_Lean_Server_FileWorker_InlayHintState_init = crate::server::file_worker::inlay_hints::consts::inlay_hint_state_init;
 }
 
 lean_obj::export! {
@@ -2995,7 +2996,7 @@ lean_obj::export! {
         l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse_fromJson(O) -> O; // Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_word(O) -> O; // Lean.Server.Test.Runner.word def (Object) : Object
     ];
-    aliases [l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo, l_Lean_Server_Test_Runner_Client_instFromJsonHyp, l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal, l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef, l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo, l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance, l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo, l_Lean_Server_Test_Runner_Client_instToJsonHyp, l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal, l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonRpcRef, l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo, l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance, l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse, l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance];
+    aliases [l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo, l_Lean_Server_Test_Runner_Client_instFromJsonHyp, l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal, l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo, l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance, l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo, l_Lean_Server_Test_Runner_Client_instToJsonHyp, l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal, l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo, l_Lean_Server_Test_Runner_Client_instToJsonWidgetInstance, l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse];
     globals [];
     scalar_globals [];
     port "Lean.Server.Test.Runner.Client.NormalizeM.run" = crate::server::test::runner::normalize_m_run {
@@ -3228,6 +3229,9 @@ lean_obj::export! {
         fn l_Lean_Server_Test_Runner_main(x0: lean_types::List<lean_obj::LString>, x1: void) -> eio ();
         boxed l_Lean_Server_Test_Runner_main___boxed;
     }
+    global l_Lean_Server_Test_Runner_Client_instToJsonRpcRef = crate::server::test::runner::consts::inst_to_json_rpc_ref;
+    global l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef = crate::server::test::runner::consts::inst_from_json_rpc_ref;
+    global l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance = crate::server::test::runner::consts::inst_from_json_panel_widget_instance;
 }
 
 lean_obj::export! {
@@ -4282,22 +4286,10 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_server_fileworker_inlayhints_pending;
-    global l_Lean_Server_FileWorker_InlayHintState_init = crate::server::file_worker::inlay_hints::consts::inlay_hint_state_init;
-}
-
-lean_obj::export! {
     pending lean_server_fileworker_semantichighlighting_pending;
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
     global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
-}
-
-lean_obj::export! {
-    pending lean_server_test_runner_pending;
-    global l_Lean_Server_Test_Runner_Client_instToJsonRpcRef = crate::server::test::runner::consts::inst_to_json_rpc_ref;
-    global l_Lean_Server_Test_Runner_Client_instFromJsonRpcRef = crate::server::test::runner::consts::inst_from_json_rpc_ref;
-    global l_Lean_Server_Test_Runner_instFromJsonPanelWidgetInstance = crate::server::test::runner::consts::inst_from_json_panel_widget_instance;
 }
 
 lean_obj::export! {
