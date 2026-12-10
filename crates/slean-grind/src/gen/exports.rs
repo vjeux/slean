@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 44d05ec43a42e5ed
+//! ports.txt fingerprint: 0989623ac4335903
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9392,6 +9392,10 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_tactic_grind_intro_pending;
     global l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_Action_hugeNumber = crate::intro::huge_number;
+    port "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection?" = crate::intro::entry_apply_injection_q {
+        fn l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_applyInjection_x3f(x0: lean_types::lean::meta::tactic::grind::types::Goal, x1: lean_types::lean::expr::FVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::grind::types::Goal> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_applyInjection_x3f___boxed;
+    }
 }
 
 lean_obj::export! {

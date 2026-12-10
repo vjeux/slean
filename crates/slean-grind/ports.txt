@@ -1567,3 +1567,4 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: _private.Lean.Meta.Tactic.Grind.BitVec.0.Lean.Meta.Grind.getBV? = bit_vec::entry_get_bv_q
 # pending: _private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.getFunWithGivenDomain? = core::get_fun_with_given_domain_q
 # pending: _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRef.toMethods = types_misc::methods_ref_to_methods
+# pending: _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.applyInjection? = intro::entry_apply_injection_q

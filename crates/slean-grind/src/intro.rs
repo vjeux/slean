@@ -869,3 +869,19 @@ pub fn goal_last_decl_q(
 pub fn huge_number() -> lean_obj::Nat {
     lean_obj::Nat::small(1000000)
 }
+
+/// `applyInjection? goal fvarId` (private, `Intro.lean`): `injection?` on the goal's metavariable.
+pub fn entry_apply_injection_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    fvar_id: lean_types::lean::expr::FVarId,
+) -> crate::handles::Res<lean_types::Option<lean_types::lean::meta::tactic::grind::types::Goal>> {
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    let mvar_id = goal.mvar_id().clone();
+    Ok(
+        match crate::injection::injection_q(m, mvar_id, fvar_id)?.get() {
+            Some(mvar_id) => lean_types::Option::some(goal.with_mvar_id(mvar_id.clone())),
+            None => lean_types::Option::none(),
+        },
+    )
+}
