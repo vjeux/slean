@@ -1,0 +1,291 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Action.lean`: the actions grind's search
+//! runs at every step (`terminalAction`, `solverAction`, the `mbtc` action) and their helpers
+//! (`saveStateIfTracing`, `closeWith`, `concatTactic`, with `Types.lean`'s `Grind.saveState` and
+//! `GoalM.run`). The continuations and the solvers' checks are Lean closures; `checkSeqAt`
+//! (which replays a tactic script) stays Lean's.
+//!
+//! Safe code over the `GrindM` / `GoalM` handles and lean-types views; entries from export!.
+
+use crate::handles::Res;
+use lean_obj::closure::Closure;
+use lean_obj::monad::{MonadHandle, StateLayer};
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::{Syntax, SyntaxApi, TSyntax};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
+use lean_types::lean::meta::tactic::grind::types::{
+    ActionResult, ActionResultView, Goal, GoalApi, GoalStateApi, SavedState, SavedStateApi,
+};
+use lean_types::monad::{GoalM, GrindM, MetaM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_meta::basic::MetaOps;
+
+slean_sym::name! {
+    MBTC_KIND = "Lean.Parser.Tactic.Grind.mbtc",
+}
+
+fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
+    m.inner_mut().inner_mut().inner_mut()
+}
+
+fn tracing(m: &mut GrindM<'_>) -> Res<bool> {
+    use lean_types::init::grind::config::ConfigApi;
+    Ok(crate::grind_m::get_config(m)?.trace())
+}
+
+fn call_k(m: &mut GrindM<'_>, k: &Obj, goal: Goal) -> Res<ActionResult> {
+    let r = Closure::cast_ref(k)
+        .call(m, vec![goal.into_obj()])
+        .map_err(Exception::from_obj)?;
+    Ok(ActionResult::from_obj(r))
+}
+
+fn call_mk(m: &mut GrindM<'_>, mk: &Obj) -> Res<TSyntax> {
+    let r = Closure::cast_ref(mk)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)?;
+    Ok(TSyntax::from_obj(r))
+}
+
+fn inconsistent(goal: &Goal) -> bool {
+    goal.to_goal_state().inconsistent()
+}
+
+/// `GoalM.run goal x`: `x` under the goal's local context, with its final goal.
+pub fn goal_m_run<R>(
+    m: &mut GrindM<'_>,
+    goal: Goal,
+    x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
+) -> Res<(R, Goal)> {
+    let id = goal.mvar_id().clone();
+    let ctx = grind_meta(m).with_mvar_context(&id, |mm| Ok(mm.ctx().clone()))?;
+    let mut m2 = m.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
+    let (r, g) = StateLayer::run(goal, m2.reborrow(), |sl| {
+        let mut g = sl.reborrow();
+        x(&mut g)
+    });
+    Ok((r?, g))
+}
+
+/// `Grind.saveState`: the meta state and the grind state.
+pub fn save_state(m: &mut GrindM<'_>) -> Res<SavedState> {
+    let meta = lean_calls::lean::meta::basic::save_state(grind_meta(m))?;
+    let grind = m.inner().with_state(|s| s.clone());
+    Ok(SavedState::mk(meta, grind))
+}
+
+/// `saveStateIfTracing`: the saved state when tracing (`Config.trace`).
+pub fn save_state_if_tracing(m: &mut GrindM<'_>) -> Res<Option<SavedState>> {
+    if tracing(m)? {
+        Ok(Some(save_state(m)?))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `closeWith mk`: `.closed [← mk]` when tracing, else `.closed []`.
+pub fn close_with(m: &mut GrindM<'_>, mk: &Obj) -> Res<ActionResult> {
+    if tracing(m)? {
+        let tac = call_mk(m, mk)?;
+        Ok(ActionResult::closed(List::from_vec(vec![tac])))
+    } else {
+        Ok(ActionResult::closed(List::nil()))
+    }
+}
+
+/// `concatTactic r mk`: `mk`'s tactic in front of a closed result's script when tracing.
+pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<ActionResult> {
+    if tracing(m)? {
+        if let ActionResultView::Closed { seq } = r.view() {
+            let seq = seq.clone();
+            let tac = call_mk(m, mk)?;
+            return Ok(ActionResult::closed(List::cons(tac, seq)));
+        }
+    }
+    Ok(r)
+}
+
+/// `terminalAction check mkTac goal kna kp`: `check` run on the goal; `mkTac` is in the script
+/// only when it closed the goal.
+pub fn terminal_action(
+    m: &mut GrindM<'_>,
+    check: &Obj,
+    mk_tac: &Obj,
+    goal: Goal,
+    kna: &Obj,
+    kp: &Obj,
+) -> Res<ActionResult> {
+    let (progress, goal2) = goal_m_run(m, goal, |g| {
+        let r = Closure::cast_ref(check)
+            .call(g, Vec::new())
+            .map_err(Exception::from_obj)?;
+        Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
+    })?;
+    if progress {
+        if inconsistent(&goal2) {
+            close_with(m, mk_tac)
+        } else {
+            call_k(m, kp, goal2)
+        }
+    } else {
+        call_k(m, kna, goal2)
+    }
+}
+
+fn check_result_of(n: u8) -> CheckResult {
+    match n {
+        0 => CheckResult::None,
+        1 => CheckResult::Progress,
+        2 => CheckResult::Propagated,
+        _ => CheckResult::Closed,
+    }
+}
+
+/// `checkSeqAt s? goal seq`, Lean's.
+fn check_seq_at(
+    m: &mut GrindM<'_>,
+    saved: &Option<SavedState>,
+    goal: Goal,
+    seq: List<TSyntax>,
+) -> Res<bool> {
+    lean_calls::lean::meta::tactic::grind::action::check_seq_at(
+        m,
+        LOption::from_option(saved.clone()),
+        goal,
+        seq,
+    )
+}
+
+/// `solverAction check mkTac goal kna kp`: a satellite solver's step; when it only propagated, the
+/// propagation is processed, and when tracing, `mkTac` joins the script only if the script does
+/// not close the goal without it.
+pub fn solver_action(
+    m: &mut GrindM<'_>,
+    check: &Obj,
+    mk_tac: &Obj,
+    goal: Goal,
+    kna: &Obj,
+    kp: &Obj,
+) -> Res<ActionResult> {
+    let saved = save_state_if_tracing(m)?;
+    let (result, goal2) = goal_m_run(m, goal.clone(), |g| {
+        let r = Closure::cast_ref(check)
+            .call(g, Vec::new())
+            .map_err(Exception::from_obj)?;
+        Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
+    })?;
+    match result {
+        CheckResult::None => call_k(m, kna, goal2),
+        CheckResult::Progress => call_k(m, kp, goal2),
+        CheckResult::Propagated => {
+            let ((), goal3) = goal_m_run(m, goal2, crate::core::process_to_do)?;
+            if inconsistent(&goal3) {
+                close_with(m, mk_tac)
+            } else if tracing(m)? {
+                let r = call_k(m, kp, goal3)?;
+                if let ActionResultView::Closed { seq } = r.view() {
+                    let seq = seq.clone();
+                    if check_seq_at(m, &saved, goal, seq.clone())? {
+                        Ok(ActionResult::closed(seq))
+                    } else {
+                        let tac = call_mk(m, mk_tac)?;
+                        Ok(ActionResult::closed(List::cons(tac, seq)))
+                    }
+                } else {
+                    Ok(r)
+                }
+            } else {
+                call_k(m, kp, goal3)
+            }
+        }
+        CheckResult::Closed => close_with(m, mk_tac),
+    }
+}
+
+/// `` `(grind| mbtc) ``, built as the quotation elaborates.
+fn mbtc_syntax(m: &mut GrindM<'_>) -> TSyntax {
+    let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+    let r = slean_core::rt::core_m::CoreOps::ref_(core);
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let atom = Syntax::atom(info.clone(), lean_obj::LString::new("mbtc"));
+    TSyntax::from_obj(
+        Syntax::node(
+            info,
+            MBTC_KIND.get().clone(),
+            lean_obj::LArray::from_vec(vec![atom]),
+        )
+        .into_obj(),
+    )
+}
+
+/// `Action.mbtc goal kna kp`: model-based theory combination; when tracing, `mbtc` joins the
+/// script only if the script does not close the goal without it.
+pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionResult> {
+    let saved = save_state_if_tracing(m)?;
+    let (progress, goal2) = goal_m_run(m, goal.clone(), crate::types_solvers::solvers_mbtc)?;
+    if !progress {
+        return call_k(m, kna, goal2);
+    }
+    if !tracing(m)? {
+        return call_k(m, kp, goal2);
+    }
+    let r = call_k(m, kp, goal2)?;
+    if let ActionResultView::Closed { seq } = r.view() {
+        let seq = seq.clone();
+        if check_seq_at(m, &saved, goal, seq.clone())? {
+            Ok(ActionResult::closed(seq))
+        } else {
+            let tac = mbtc_syntax(m);
+            Ok(ActionResult::closed(List::cons(tac, seq)))
+        }
+    } else {
+        Ok(r)
+    }
+}
+
+// C entry signatures (the closures owned, as the compiled code passes them).
+
+/// `saveStateIfTracing`'s C entry signature.
+pub fn entry_save_state_if_tracing(m: &mut GrindM<'_>) -> Res<LOption<SavedState>> {
+    Ok(LOption::from_option(save_state_if_tracing(m)?))
+}
+
+/// `closeWith`'s C entry signature.
+pub fn entry_close_with(m: &mut GrindM<'_>, mk: Obj) -> Res<ActionResult> {
+    close_with(m, &mk)
+}
+
+/// `concatTactic`'s C entry signature.
+pub fn entry_concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: Obj) -> Res<ActionResult> {
+    concat_tactic(m, r, &mk)
+}
+
+/// `terminalAction`'s C entry signature.
+pub fn entry_terminal_action(
+    m: &mut GrindM<'_>,
+    check: Obj,
+    mk_tac: Obj,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
+}
+
+/// `solverAction`'s C entry signature.
+pub fn entry_solver_action(
+    m: &mut GrindM<'_>,
+    check: Obj,
+    mk_tac: Obj,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    solver_action(m, &check, &mk_tac, goal, &kna, &kp)
+}
+
+/// `Action.mbtc`'s C entry signature.
+pub fn entry_mbtc(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
+    mbtc(m, goal, &kna, &kp)
+}
