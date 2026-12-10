@@ -410,6 +410,34 @@ pub fn map_dsimp_hyps(
     })
 }
 
+/// `pass.run`: the pass under a `Running pass: …` trace node; `true` when it closed the goal.
+pub fn pass_run(
+    m: &mut PreProcessM<'_>,
+    pass: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass,
+) -> Res<bool> {
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PassApi;
+    let name = pass.name().clone();
+    let run = pass.run_prime().clone();
+    slean_core::rt::trace::with_trace_node(
+        m,
+        META_TACTIC_BV.get(),
+        // `withTraceNode` over a `Bool`: ✅️ when the pass closed the goal, ❌️ otherwise.
+        slean_core::rt::trace::bool_trace_result,
+        |_, _| {
+            Ok(MessageData::compose(
+                of_str("Running pass: "),
+                lean_calls::lean::message::of_name(name.clone()),
+            ))
+        },
+        |m| match Closure::from_obj(run.clone()).call(m, Vec::new()) {
+            Ok(o) => Ok(lean_types::Boxed::<bool>::from_obj(o).view()),
+            Err(e) => Err(Exception::from_obj(e)),
+        },
+        true,
+        "",
+    )
+}
+
 /// `Pass.fixpointPipeline passes`: the passes run until one closes the goal or none changes it.
 pub fn fixpoint_pipeline(
     m: &mut PreProcessM<'_>,
@@ -425,7 +453,6 @@ fn fixpoint_go(
     m: &mut PreProcessM<'_>,
     passes: &lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>,
 ) -> Res<bool> {
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PassApi;
     loop {
         lean_calls::lean::core_m::check_system(
             slean_core::rt::trace::MetaStack::meta_m_mut(m).inner_mut(),
@@ -433,27 +460,7 @@ fn fixpoint_go(
         )?;
         m.state().update(|s| s.with_did_change(false));
         for pass in passes.iter() {
-            let name = pass.name().clone();
-            let run = pass.run_prime().clone();
-            let done = slean_core::rt::trace::with_trace_node(
-                m,
-                META_TACTIC_BV.get(),
-                // `withTraceNode` over a `Bool`: ✅️ when the pass closed the goal, ❌️ otherwise.
-                slean_core::rt::trace::bool_trace_result,
-                |_, _| {
-                    Ok(MessageData::compose(
-                        of_str("Running pass: "),
-                        lean_calls::lean::message::of_name(name.clone()),
-                    ))
-                },
-                |m| match Closure::from_obj(run.clone()).call(m, Vec::new()) {
-                    Ok(o) => Ok(lean_types::Boxed::<bool>::from_obj(o).view()),
-                    Err(e) => Err(Exception::from_obj(e)),
-                },
-                true,
-                "",
-            )?;
-            if done {
+            if pass_run(m, pass)? {
                 slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
                     of_str("Fixpoint iteration solved the goal")
                 })?;
