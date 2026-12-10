@@ -48,3 +48,4 @@ Lean.Meta.Grind.Action.checkSeqAt = action::entry_check_seq_at
 Lean.Meta.Grind.Arith.Linear.ppStruct? = arith::linear::pp::entry_pp_struct_q
 Lean.Meta.Grind.Arith.Linear.pp? = arith::linear::pp::entry_pp_q
 Lean.Meta.Grind.AC.pp? = ac::pp::entry_pp_q
+_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignmentToMessageData = e_match::entry_assignment_to_message_data

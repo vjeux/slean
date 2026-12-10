@@ -899,3 +899,29 @@ pub fn entry_instantiate_ground_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem)
 pub fn entry_ematch_theorems(m: &mut EMatchM<'_>, thms: lean_obj::Obj) -> Res<()> {
     ematch_theorems(m, &thms)
 }
+
+/// `assignmentToMessageData assignment` (private): the assignment last-first, `_` for the
+/// unassigned slots.
+pub fn assignment_to_message_data(
+    assignment: &LArray<Expr>,
+) -> Vec<lean_types::lean::message::MessageData> {
+    let u = unassigned();
+    let v: Vec<&Expr> = assignment.iter().collect();
+    v.into_iter()
+        .rev()
+        .map(|e| {
+            if e.ptr_eq(&u) {
+                slean_core::m!("_")
+            } else {
+                slean_core::m!(e.clone())
+            }
+        })
+        .collect()
+}
+
+/// `assignmentToMessageData`'s C entry signature.
+pub fn entry_assignment_to_message_data(
+    assignment: &LArray<Expr>,
+) -> LArray<lean_types::lean::message::MessageData> {
+    LArray::from_vec(assignment_to_message_data(assignment))
+}

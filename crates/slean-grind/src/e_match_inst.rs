@@ -729,13 +729,11 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
     {
         let (o, a) = (origin_pp(thm.origin()), c.assignment().clone());
         trace_goal(goal(m), CLS_INSTANCE_ASSIGNMENT.get(), |_| {
-            let msgs = lean_calls::lean::meta::tactic::grind::e_match::assignment_to_message_data(
-                a.clone(),
-            );
+            let msgs = crate::e_match::assignment_to_message_data(&a);
             Ok(m!(
                 o.clone(),
                 ": ",
-                slean_core::rt::message::of_list(List::from_vec(msgs.iter().cloned().collect()))
+                slean_core::rt::message::of_list(List::from_vec(msgs))
             ))
         })?;
     }
