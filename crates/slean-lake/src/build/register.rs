@@ -1,0 +1,272 @@
+//! Port of Lake's `Lake.Build.Job.Register` (`src/lake/Lake/Build/Job/Register.lean`): renewing
+//! jobs and registering them with the build (`BuildContext.registeredJobs`, field 4: an
+//! `IO.Ref (Array OpaqueJob)`), and `ensureJob`, which turns a `FetchM` failure into a failed job.
+//!
+//! `FetchM` ports take the index build function, the current package, the call stack, the store
+//! and the build context, then the `Log` as state, and return an `EResult` (`ok` 0 of the value
+//! and the log, `error` 1 of the log position and the log).
+
+use crate::build::job_m::Store;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::InhabitedApi;
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a structure").field(i)
+}
+
+fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
+    Obj::new_ctor(tag, [a, s], 0).finish()
+}
+
+lean_obj::import! {
+    /// `Task.map f t prio sync` (lean.h's `lean_task_map`: not kept alive).
+    fn task_map_core_r(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take_r(r: &Obj) -> Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
+    fn st_ref_put_r(r: &Obj, a: Obj) -> Obj = "lean_st_ref_put";
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_r(r: &Obj) -> Obj = "lean_st_ref_get";
+    /// `ST.Prim.mkRef`.
+    fn st_mk_ref_r(a: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+/// `Lake.JobState.renew s`: a new state (empty log, unknown action, no flags, no build time) with
+/// the trace without its inputs.
+pub fn job_state_renew(s: Obj) -> Obj {
+    let trace = crate::build::trace::without_inputs(field(&s, 1).clone());
+    crate::build::job_basic::job_state(
+        LArray::<Obj>::new().into_obj(),
+        trace,
+        Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    )
+}
+
+/// `{self with task := self.task.map f (sync := true)}` (the job's own kind).
+fn map_result_sync(job: Obj, f: impl Fn(Obj) -> Obj + 'static) -> Obj {
+    let f = Closure::from_fn(1, move |args| f(args[0].clone())).into_obj();
+    let task = field(&job, 0).clone();
+    let task = task_map_core_r(f, task, 0, 1, 0);
+    let mut job = job;
+    job.make_mut().expect("a Job").set(0, task);
+    job
+}
+
+/// `Lake.Job.renew self`: the job whose result's state is renewed (an error at position 0).
+pub fn job_renew(job: Obj) -> Obj {
+    map_result_sync(job, |r| {
+        let c = r.ctor().expect("a JobResult");
+        let s = job_state_renew(c.field(1).clone());
+        if c.tag() == 0 {
+            eresult(0, c.field(0).clone(), s)
+        } else {
+            eresult(1, Nat::from_u64(0).into_obj(), s)
+        }
+    })
+}
+
+/// `registerJob caption job optional` in `FetchM`: the job with the caption and the flag pushed
+/// on the build's registered jobs; its renewal is returned.
+fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
+    let c = job.ctor().expect("a Job");
+    let job = Obj::new_ctor(
+        0,
+        [c.field(0).clone(), c.field(1).clone(), caption.into_obj()],
+        1,
+    )
+    .u8(0, u8::from(optional))
+    .finish();
+    let jobs = ctx.ctor().expect("a BuildContext").field(4);
+    let arr = st_ref_take_r(jobs);
+    let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
+    let _ = st_ref_put_r(jobs, arr.into_obj());
+    job_renew(job)
+}
+
+/// `(withLoggedIO x).toFn fetch pkg? stack store ctx log` for a `FetchM` action: `x` with the
+/// thread's standard output and error redirected into a buffer (restored afterwards); on
+/// success, non-empty output is logged as `stdout/stderr:` information.
+#[allow(clippy::too_many_arguments)]
+fn with_logged_io(
+    x: &Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdout};
+    let empty = Obj::new_ctor(
+        0,
+        [
+            lean_obj::LByteArray::new().into_obj(),
+            Nat::from_u64(0).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let buf = st_mk_ref_r(empty);
+    let stream = of_buffer(buf.clone());
+    let old_out = set_stdout(stream.clone());
+    let old_err = set_stderr(stream);
+    let args = vec![
+        fetch,
+        pkg.as_obj().clone(),
+        stack.clone(),
+        store.as_obj().clone(),
+        ctx.clone(),
+        log,
+        Obj::boxed(0),
+    ];
+    let r = Closure::cast_ref(x).apply(args);
+    let _ = set_stdout(old_out);
+    let _ = set_stderr(old_err);
+    let c = r.ctor().expect("an EResult");
+    if c.tag() != 0 {
+        return r;
+    }
+    let data = st_ref_get_r(&buf)
+        .ctor()
+        .expect("a Buffer")
+        .field(0)
+        .clone();
+    let bytes = lean_obj::LByteArray::cast_ref(&data).as_slice().to_vec();
+    // `String.fromUTF8!`: invalid UTF-8 panics, with the empty string as the value.
+    let out = match String::from_utf8(bytes) {
+        Ok(out) => out,
+        Err(_) => {
+            let _: Obj = lean_calls::init::prelude::panic_core(
+                &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
+                LString::new(
+                    "PANIC at String.fromUTF8! Init.Data.String.Basic:193:46: invalid UTF-8 string",
+                ),
+            );
+            String::new()
+        }
+    };
+    if out.is_empty() {
+        return r;
+    }
+    let mut log = crate::util::elog::Log::of(c.field(1).clone());
+    log.push(
+        crate::util::elog::INFO,
+        &format!("stdout/stderr:\n{}", crate::util::elog::trim_ascii(&out)),
+    );
+    eresult(0, c.field(0).clone(), log.take())
+}
+
+/// `ensureJob x` within a port: `x` with logged IO; the log it adds goes to the job (prepended
+/// to its result), and a failure becomes a failed job (`Job.error`) holding that log.
+#[allow(clippy::too_many_arguments)]
+fn ensure(
+    kind: Obj,
+    x: &Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> (Obj, Obj) {
+    let ini = crate::util::log::log_size(&log).into_obj();
+    let r = with_logged_io(x, fetch, pkg, stack, store, ctx, log);
+    let c = r.ctor().expect("an EResult");
+    let log = c.field(1).clone();
+    let split = |log: Obj| {
+        let p = crate::util::log::log_split(log, ini.clone());
+        let pc = p.as_obj().ctor().expect("a Prod");
+        (pc.field(0).clone(), pc.field(1).clone())
+    };
+    if c.tag() == 0 {
+        let job = c.field(0).clone();
+        let end = crate::util::log::log_size(&log);
+        if Nat::cast_ref(&ini) < &end {
+            let (log, job_log) = split(log);
+            let job_log = lean_obj::Shared::new(job_log);
+            let job = map_result_sync(job, move |r| {
+                crate::build::job_basic::job_result_prepend_log(job_log.get().clone(), r)
+            });
+            let mut job = job;
+            job.make_mut().expect("a Job").set(1, kind);
+            (job, log)
+        } else {
+            (job, log)
+        }
+    } else {
+        let (log, job_log) = split(log);
+        let s = crate::build::job_basic::job_state(
+            job_log,
+            crate::build::trace::build_trace_nil(LString::new("<nil>")),
+            Nat::from_u64(0).into_obj(),
+            0,
+            false,
+            false,
+        );
+        let task = lean_obj::LTask::pure(eresult(1, Nat::from_u64(0).into_obj(), s)).into_obj();
+        let job = Obj::new_ctor(0, [task, kind, LString::new("").into_obj()], 1)
+            .u8(0, 0)
+            .finish();
+        (job, log)
+    }
+}
+
+/// `Lake.ensureJob x`: never fails; a failure of `x` is a failed job.
+#[allow(clippy::too_many_arguments)]
+pub fn ensure_job(
+    kind: Obj,
+    x: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let (job, log) = ensure(kind, &x, fetch, pkg, stack, store, ctx, log);
+    eresult(0, job, log)
+}
+
+/// `Lake.withRegisterJob caption x optional`: `ensureJob x`, registered under the caption.
+#[allow(clippy::too_many_arguments)]
+pub fn with_register_job(
+    kind: Obj,
+    caption: LString,
+    x: Obj,
+    optional: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let (job, log) = ensure(kind, &x, fetch, pkg, stack, store, ctx, log);
+    eresult(0, register(ctx, caption, job, optional), log)
+}
+
+/// `Lake.maybeRegisterJob caption job`: registered under the caption unless it already has one.
+#[allow(clippy::too_many_arguments)]
+pub fn maybe_register_job(
+    caption: LString,
+    job: Obj,
+    _fetch: &Obj,
+    _pkg: &LOption<Obj>,
+    _stack: &Obj,
+    _store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let empty = LString::cast_ref(field(&job, 2)).as_str().is_empty();
+    let job = if empty {
+        register(ctx, caption, job, false)
+    } else {
+        job
+    };
+    eresult(0, job, log)
+}

@@ -67,6 +67,10 @@ fn second(x: Option<&Obj>) -> &Name {
 
 /// `BuildKey.quickCmp`, as in Lake's source: constructors in order, then their fields
 /// (`packageModule` compares its module before its package).
+pub(crate) fn quick_cmp_ord(k: &Obj, k2: &Obj) -> Ordering {
+    quick_cmp(k, k2)
+}
+
 fn quick_cmp(k: &Obj, k2: &Obj) -> Ordering {
     let ((t, a, b), (t2, a2, b2)) = (parts(k), parts(k2));
     match (t, t2) {
