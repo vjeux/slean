@@ -1019,3 +1019,5 @@ Lean.Meta.Sym.Simp.withoutModifyingCache = simp::simp_m::entry_without_modifying
 Lean.Meta.Sym.Simp.withFreshTransientCache = simp::simp_m::entry_with_fresh_transient_cache
 Lean.Meta.Sym.mkPatternFromDeclWithKey = pattern::entry_mk_pattern_from_decl_with_key
 Lean.Meta.Sym.mkPatternFromExprWithKey = pattern::entry_mk_pattern_from_expr_with_key
+# pending (bv batch 3): Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc = bv_decide::normalize::simproc::entry_rewrite_simproc
+# pending (bv batch 3): Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_5 = bv_decide::normalize::rewrite::entry_rewrite_rules_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)

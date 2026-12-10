@@ -3321,3 +3321,29 @@ pub fn entry_cond_simplify(
 ) -> Res<R> {
     cond_simplify(d, e, &alpha, &cc, &then_e, &else_e)
 }
+
+/// `rewriteSimproc cache e`: `rewriteSimproc.go e` over the cache's reference (`SimprocM`'s
+/// state), so that the operator cache and the rule counts persist across the simproc's calls.
+pub fn rewrite_simproc(
+    d: &mut lean_types::monad::SimpM<'_>,
+    cache: &lean_obj::monad::LeanRef<
+        lean_types::lean::meta::tactic::bv_decide::normalize::simproc::OpCache,
+    >,
+    e: &Expr,
+) -> Res<R> {
+    use lean_obj::monad::MonadHandle;
+    cache.with_layer(d.reborrow(), |sm| rewrite_simproc_go(&mut sm.reborrow(), e))
+}
+
+/// `rewriteSimproc cache e`.
+pub fn entry_rewrite_simproc(
+    d: &mut lean_types::monad::SimpM<'_>,
+    cache: &lean_types::init::system::st::Ref<
+        Obj,
+        lean_types::lean::meta::tactic::bv_decide::normalize::simproc::OpCache,
+    >,
+    e: Expr,
+) -> Res<R> {
+    let cache = lean_obj::monad::LeanRef::new(cache.clone().into_obj()).expect("an ST.Ref");
+    rewrite_simproc(d, &cache, &e)
+}

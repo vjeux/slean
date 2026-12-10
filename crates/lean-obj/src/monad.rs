@@ -701,6 +701,21 @@ impl<T: Value> LeanRef<T> {
     pub fn as_obj(&self) -> &Obj {
         &self.cell.cell
     }
+
+    /// `StateRefT` over this reference: `f` on a layer whose state is this `ST.Ref` and whose
+    /// inner monad is `inner`, as a computation closing over its state's reference runs (a
+    /// simproc over its cache's `ST.Ref`). The reference keeps the state afterwards.
+    pub fn with_layer<I: MonadHandle, R>(
+        &self,
+        inner: I,
+        f: impl for<'b> FnOnce(&mut StateLayer<'b, T, I>) -> R,
+    ) -> R {
+        let mut layer = StateLayer {
+            st: &self.cell,
+            inner,
+        };
+        f(&mut layer)
+    }
 }
 
 /// A scalar a monad layer passes as one argument word (a `uint8_t` in C: an enumeration's

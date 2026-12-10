@@ -10,6 +10,7 @@ pub mod enums;
 pub mod int_to_bit_vec;
 pub mod procs;
 pub mod reduction;
+pub mod rewrite;
 pub mod short_circuit;
 pub mod simproc;
 pub mod structures;
