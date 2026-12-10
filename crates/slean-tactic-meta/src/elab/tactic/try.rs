@@ -18,6 +18,7 @@ use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::keyed_decls_attribute::AttributeEntry;
 use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::r#try::collect::Result as TryInfo;
 use lean_types::lean::meta::try_this::{
     Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
 };
@@ -34,6 +35,18 @@ use lean_calls::lean::elab::tactic::r#try as orig;
 
 slean_sym::name! {
     TRY_RESULT = "Lean.Parser.Tactic.tryResult",
+    CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
+    GRIND_EQ = "Lean.Parser.Attr.grindEq",
+    GRIND_MOD = "Lean.Parser.Attr.grindMod",
+    GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
+    GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
+    SIMP_STAR = "Lean.Parser.Tactic.simpStar",
+    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl",
+    ASSUMPTION = "Lean.Parser.Tactic.assumption",
+    SOLVE_BY_ELIM = "Lean.Parser.Tactic.solveByElim",
+    FUN_INDUCTION = "Lean.Parser.Tactic.funInduction",
+    INDUCTION = "Lean.Parser.Tactic.induction",
+    ELIM_TARGET = "Lean.Parser.Tactic.elimTarget",
     EXACT = "Lean.Parser.Tactic.exact",
     EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
     GROUP = "group",
@@ -1848,6 +1861,415 @@ fn eval_suggest_impl_eval(
     }
 }
 
+/// `tacticSeq[tacticSeq1Indented[tac]]` with one tactic.
+fn seq1(i: &lean_types::init::prelude::SourceInfo, tac: &Syntax) -> Syntax {
+    use crate::quote::{node, null_node};
+    node(
+        i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(i, vec![tac.clone()])],
+        )],
+    )
+}
+
+/// `| tac` of `first`-like tactics.
+fn alt_group(i: &lean_types::init::prelude::SourceInfo, tac: &Syntax) -> Syntax {
+    use crate::quote::{atom, node};
+    node(i, GROUP.get(), vec![atom(i, "|"), seq1(i, tac)])
+}
+
+/// `kind tok | tacs*`: `first`, `first_par`, `attempt_all`.
+fn alts(
+    i: &lean_types::init::prelude::SourceInfo,
+    kind: &Name,
+    tok: &str,
+    tacs: &[Syntax],
+) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        kind,
+        vec![
+            atom(i, tok),
+            null_node(i, tacs.iter().map(|t| alt_group(i, t)).collect()),
+        ],
+    )
+}
+
+/// An identifier as a quotation with `hygiene false` has it: `n` with its text, no scopes.
+fn plain_ident(i: &lean_types::init::prelude::SourceInfo, s: &str) -> Syntax {
+    let n = Name::str(Name::anonymous(), lean_obj::LString::new(s));
+    Syntax::ident(
+        i.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
+        n,
+        List::nil(),
+    )
+}
+
+/// `optConfig` with `+item`s.
+fn pos_config(i: &lean_types::init::prelude::SourceInfo, items: &[&str]) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        OPT_CONFIG.get(),
+        vec![null_node(
+            i,
+            items
+                .iter()
+                .map(|it| {
+                    node(
+                        i,
+                        CONFIG_ITEM.get(),
+                        vec![node(
+                            i,
+                            POS_CONFIG_ITEM.get(),
+                            vec![atom(i, "+"), plain_ident(i, it)],
+                        )],
+                    )
+                })
+                .collect(),
+        )],
+    )
+}
+
+/// `toIdent declName`: the shortest unambiguous name for `declName`, avoiding locals.
+fn to_ident(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Syntax> {
+    let n = orig::unresolve_name_global_avoiding_locals_at_to_ident(m, decl_name.clone(), false)?;
+    Ok(lean_calls::init::meta::defs::lean_mk_ident(n).raw().clone())
+}
+
+/// `mkFirstStx tacs`: `first | tacs*` (the tactic itself when there is one).
+fn mk_first_stx(c: &mut CoreM<'_>, tacs: &[TSyntax]) -> CoreResult<TSyntax> {
+    if tacs.len() == 1 {
+        return Ok(tacs[0].clone());
+    }
+    let i = ref_info(c);
+    let tacs: Vec<Syntax> = tacs.iter().map(|t| raw(t).clone()).collect();
+    Ok(tsyntax(alts(&i, FIRST.get(), "first", &tacs)))
+}
+
+/// `setGrindParams tac params`: `tac` with `[params,*]`.
+fn set_grind_params(tac: &TSyntax, params: &[Syntax]) -> TSyntax {
+    let none = lean_types::init::prelude::SourceInfo::none();
+    let sep = lean_calls::init::meta::defs::mk_sep_array(
+        &LArray::from_vec(params.to_vec()),
+        Syntax::atom(none.clone(), lean_obj::LString::new(",")),
+    );
+    let params_stx = vec![
+        Syntax::atom(none.clone(), lean_obj::LString::new("[")),
+        lean_calls::init::prelude::mk_null_node(sep),
+        Syntax::atom(none, lean_obj::LString::new("]")),
+    ];
+    tsyntax(lean_calls::init::syntax::set_arg(
+        raw(tac).clone(),
+        &lean_obj::Nat::small(3),
+        lean_calls::init::prelude::mk_null_node(LArray::from_vec(params_stx)),
+    ))
+}
+
+/// `mkGrindEqnParams declNames`: `= declName` for each.
+fn mk_grind_eqn_params(m: &mut MetaM<'_>, decl_names: &[Name]) -> MetaResult<Vec<Syntax>> {
+    use crate::quote::{atom, node, null_node};
+    let mut r = Vec::with_capacity(decl_names.len());
+    for d in decl_names {
+        let id = to_ident(m, d)?;
+        let i = ref_info(m.inner());
+        let eq = node(
+            &i,
+            GRIND_EQ.get(),
+            vec![atom(&i, "="), null_node(&i, vec![])],
+        );
+        let md = node(&i, GRIND_MOD.get(), vec![eq]);
+        let lemma = node(&i, GRIND_LEMMA.get(), vec![null_node(&i, vec![md]), id]);
+        r.push(node(&i, GRIND_PARAM.get(), vec![lemma]));
+    }
+    Ok(r)
+}
+
+/// `grind?` (no configuration or parameters).
+fn grind_trace_plain(i: &lean_types::init::prelude::SourceInfo, config: Syntax) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    node(
+        i,
+        GRIND_TRACE.get(),
+        vec![
+            atom(i, "grind?"),
+            config,
+            null_node(i, vec![]),
+            null_node(i, vec![]),
+        ],
+    )
+}
+
+/// `mkGrindStx info`: `grind?`, with the equation and unfolding candidates as parameters.
+fn mk_grind_stx(m: &mut MetaM<'_>, info: &TryInfo) -> MetaResult<TSyntax> {
+    use crate::quote::{node, null_node};
+    use lean_types::lean::meta::tactic::r#try::collect::{OrdSetApi as _, ResultApi as _};
+    let i = ref_info(m.inner());
+    let grind = tsyntax(grind_trace_plain(
+        &i,
+        node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+    ));
+    let mut tacs = vec![grind.clone()];
+    if !info.eqn_candidates().elems().is_empty() {
+        let names: Vec<Name> = info.eqn_candidates().elems().iter().cloned().collect();
+        let params = mk_grind_eqn_params(m, &names)?;
+        tacs.push(set_grind_params(&grind, &params));
+    }
+    if !info.unfold_candidates().elems().is_empty() {
+        let names: Vec<Name> = info.unfold_candidates().elems().iter().cloned().collect();
+        let params = mk_grind_eqn_params(m, &names)?;
+        tacs.push(set_grind_params(&grind, &params));
+    }
+    Ok(mk_first_stx(m.inner_mut(), &tacs)?)
+}
+
+/// `simp? cfg [*]?` as `try?`'s generators write it.
+fn simp_trace_stx(i: &lean_types::init::prelude::SourceInfo, config: Syntax, star: bool) -> Syntax {
+    use crate::quote::{atom, node, null_node};
+    let args = if star {
+        null_node(
+            i,
+            vec![node(
+                i,
+                SIMP_ARGS.get(),
+                vec![
+                    atom(i, "["),
+                    null_node(i, vec![node(i, SIMP_STAR.get(), vec![atom(i, "*")])]),
+                    atom(i, "]"),
+                ],
+            )],
+        )
+    } else {
+        null_node(i, vec![])
+    };
+    node(
+        i,
+        SIMP_TRACE.get(),
+        vec![
+            atom(i, "simp?"),
+            null_node(i, vec![]),
+            node(
+                i,
+                SIMP_TRACE_ARGS_REST.get(),
+                vec![
+                    config,
+                    null_node(i, vec![]),
+                    null_node(i, vec![]),
+                    args,
+                    null_node(i, vec![]),
+                ],
+            ),
+        ],
+    )
+}
+
+/// `mkSimpStx`: `first | simp? | simp? [*] | simp? +arith | simp? +arith [*]`.
+fn mk_simp_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+    use crate::quote::{node, null_node};
+    let i = ref_info(c);
+    let plain = || node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]);
+    let tacs = vec![
+        simp_trace_stx(&i, plain(), false),
+        simp_trace_stx(&i, plain(), true),
+        simp_trace_stx(&i, pos_config(&i, &["arith"]), false),
+        simp_trace_stx(&i, pos_config(&i, &["arith"]), true),
+    ];
+    Ok(tsyntax(alts(&i, FIRST.get(), "first", &tacs)))
+}
+
+/// `mkAtomicWithSuggestionsStx`: `first_par | grind? +suggestions | grind? +locals |
+/// grind? +locals +suggestions`.
+fn mk_atomic_with_suggestions_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+    let i = ref_info(c);
+    let tacs = vec![
+        grind_trace_plain(&i, pos_config(&i, &["suggestions"])),
+        grind_trace_plain(&i, pos_config(&i, &["locals"])),
+        grind_trace_plain(&i, pos_config(&i, &["locals", "suggestions"])),
+    ];
+    Ok(tsyntax(alts(&i, FIRST_PAR.get(), "first_par", &tacs)))
+}
+
+/// `mkSimpleTacStx`: `first | (attempt_all | rfl | assumption) | solve_by_elim`.
+fn mk_simple_tac_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    let i = ref_info(c);
+    let rfl = node(&i, TACTIC_RFL.get(), vec![atom(&i, "rfl")]);
+    let assumption = node(&i, ASSUMPTION.get(), vec![atom(&i, "assumption")]);
+    let attempt_all = alts(&i, ATTEMPT_ALL.get(), "attempt_all", &[rfl, assumption]);
+    let paren = node(
+        &i,
+        PAREN.get(),
+        vec![atom(&i, "("), seq1(&i, &attempt_all), atom(&i, ")")],
+    );
+    let solve_by_elim = node(
+        &i,
+        SOLVE_BY_ELIM.get(),
+        vec![
+            atom(&i, "solve_by_elim"),
+            null_node(&i, vec![]),
+            node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+            null_node(&i, vec![]),
+        ],
+    );
+    Ok(tsyntax(alts(
+        &i,
+        FIRST.get(),
+        "first",
+        &[paren, solve_by_elim],
+    )))
+}
+
+/// `(expose_names; tac)`.
+fn expose_names_paren(i: &lean_types::init::prelude::SourceInfo, tac: &TSyntax) -> TSyntax {
+    use crate::quote::{atom, node, null_node};
+    let expose = node(i, EXPOSE_NAMES.get(), vec![atom(i, "expose_names")]);
+    let seq = node(
+        i,
+        TACTIC_SEQ.get(),
+        vec![node(
+            i,
+            TACTIC_SEQ1_INDENTED.get(),
+            vec![null_node(i, vec![expose, atom(i, ";"), raw(tac).clone()])],
+        )],
+    );
+    tsyntax(node(i, PAREN.get(), vec![atom(i, "("), seq, atom(i, ")")]))
+}
+
+/// `fun_induction $e <;> $cont`.
+fn fun_induction_stx(
+    i: &lean_types::init::prelude::SourceInfo,
+    e: Syntax,
+    cont: &TSyntax,
+) -> TSyntax {
+    use crate::quote::{atom, node, null_node};
+    let fi = tsyntax(node(
+        i,
+        FUN_INDUCTION.get(),
+        vec![
+            atom(i, "fun_induction"),
+            e,
+            null_node(i, vec![]),
+            null_node(i, vec![]),
+        ],
+    ));
+    seq_focus(i, &fi, cont)
+}
+
+/// `mkFunIndStx uniques expr cont`: `fun_induction` on the call `expr` (by its function's name when
+/// that is unique), then `cont`.
+fn mk_fun_ind_stx(
+    m: &mut MetaM<'_>,
+    uniques: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    expr: &Expr,
+    cont: &TSyntax,
+) -> MetaResult<TSyntax> {
+    let f = lean_calls::lean::expr::const_name_bang(&lean_calls::lean::expr::get_app_fn(expr));
+    if lean_calls::lean::data::name_map::basic::name_set_contains(uniques, &f) {
+        let id = to_ident(m, &f)?;
+        let i = ref_info(m.inner());
+        return Ok(fun_induction_stx(&i, id, cont));
+    }
+    let is_accessible = is_expr_accessible(m, expr)?;
+    crate::meta::tactic::try_this::with_exposed_names(m, |m| {
+        let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+            m,
+            expr.clone(),
+            {
+                use lean_containers::TreeMapExt;
+                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+            },
+        )?;
+        let i = ref_info(m.inner());
+        let tac1 = fun_induction_stx(&i, raw(&stx).clone(), cont);
+        if is_accessible {
+            Ok(tac1)
+        } else {
+            let i = ref_info(m.inner());
+            let tac2 = expose_names_paren(&i, &tac1);
+            Ok(mk_first_stx(m.inner_mut(), &[tac1, tac2])?)
+        }
+    })
+}
+
+/// `mkAllFunIndStx info cont`.
+fn mk_all_fun_ind_stx(m: &mut MetaM<'_>, info: &TryInfo, cont: &TSyntax) -> MetaResult<TSyntax> {
+    use lean_types::lean::meta::tactic::fun_ind_collect::SeenCallsApi as _;
+    use lean_types::lean::meta::tactic::r#try::collect::ResultApi as _;
+    let uniques =
+        lean_calls::lean::meta::tactic::fun_ind_collect::uniques(info.fun_ind_candidates());
+    let calls: Vec<Expr> = info.fun_ind_candidates().calls().iter().cloned().collect();
+    let mut tacs = Vec::with_capacity(calls.len());
+    for e in &calls {
+        tacs.push(mk_fun_ind_stx(m, &uniques, e, cont)?);
+    }
+    Ok(mk_first_stx(m.inner_mut(), &tacs)?)
+}
+
+/// `mkIndStx cand cont`: `induction` on the candidate, then `cont`.
+fn mk_ind_stx(
+    m: &mut MetaM<'_>,
+    cand: &lean_types::lean::meta::tactic::r#try::collect::InductionCandidate,
+    cont: &TSyntax,
+) -> MetaResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    use lean_types::lean::meta::tactic::r#try::collect::InductionCandidateApi as _;
+    let fvar = Expr::fvar(cand.fvar_id().clone());
+    let is_accessible = is_expr_accessible(m, &fvar)?;
+    crate::meta::tactic::try_this::with_exposed_names(m, |m| {
+        let stx = lean_calls::lean::pretty_printer::delaborator::basic::pretty_printer_delab(
+            m,
+            fvar.clone(),
+            {
+                use lean_containers::TreeMapExt;
+                lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
+            },
+        )?;
+        let i = ref_info(m.inner());
+        let target = node(
+            &i,
+            ELIM_TARGET.get(),
+            vec![null_node(&i, vec![]), raw(&stx).clone()],
+        );
+        let ind = tsyntax(node(
+            &i,
+            INDUCTION.get(),
+            vec![
+                atom(&i, "induction"),
+                null_node(&i, vec![target]),
+                null_node(&i, vec![]),
+                null_node(&i, vec![]),
+                null_node(&i, vec![]),
+            ],
+        ));
+        let tac1 = seq_focus(&i, &ind, cont);
+        if is_accessible {
+            Ok(tac1)
+        } else {
+            let i = ref_info(m.inner());
+            let tac2 = expose_names_paren(&i, &tac1);
+            Ok(mk_first_stx(m.inner_mut(), &[tac1, tac2])?)
+        }
+    })
+}
+
+/// `mkAllIndStx info cont`.
+fn mk_all_ind_stx(m: &mut MetaM<'_>, info: &TryInfo, cont: &TSyntax) -> MetaResult<TSyntax> {
+    use lean_types::lean::meta::tactic::r#try::collect::ResultApi as _;
+    let cands: Vec<_> = info.ind_candidates().iter().cloned().collect();
+    let mut tacs = Vec::with_capacity(cands.len());
+    for c in &cands {
+        tacs.push(mk_ind_stx(m, c, cont)?);
+    }
+    Ok(mk_first_stx(m.inner_mut(), &tacs)?)
+}
+
 /// `toSuggestion t`: the tactic as a suggestion (the `TSyntax` coercion).
 fn to_suggestion(t: &TSyntax) -> Suggestion {
     Suggestion::mk(
@@ -2071,6 +2493,85 @@ pub fn collect_try_core_suggestions(
 pub mod exports {
     use super::*;
     use lean_obj::Obj;
+
+    pub fn to_ident(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::to_ident(m, &decl_name).map(tsyntax)
+    }
+
+    pub fn mk_first_stx(c: &mut CoreM<'_>, tacs: LArray<TSyntax>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_first_stx(c, &vec(&tacs))
+    }
+
+    pub fn set_grind_params(tac: TSyntax, params: LArray<TSyntax>) -> TSyntax {
+        crate::init_ports();
+        let params: Vec<Syntax> = params.iter().map(|p| raw(p).clone()).collect();
+        super::set_grind_params(&tac, &params)
+    }
+
+    pub fn mk_grind_eqn_params(
+        m: &mut MetaM<'_>,
+        decl_names: LArray<Name>,
+    ) -> MetaResult<LArray<TSyntax>> {
+        crate::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_grind_eqn_params(m, &names)
+            .map(|v| LArray::from_vec(v.into_iter().map(tsyntax).collect()))
+    }
+
+    pub fn mk_grind_stx(m: &mut MetaM<'_>, info: TryInfo) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_grind_stx(m, &info)
+    }
+
+    pub fn mk_simp_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_simp_stx(c)
+    }
+
+    pub fn mk_atomic_with_suggestions_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_atomic_with_suggestions_stx(c)
+    }
+
+    pub fn mk_simple_tac_stx(c: &mut CoreM<'_>) -> CoreResult<TSyntax> {
+        crate::init_ports();
+        super::mk_simple_tac_stx(c)
+    }
+
+    pub fn mk_fun_ind_stx(
+        m: &mut MetaM<'_>,
+        uniques: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        expr: Expr,
+        cont: TSyntax,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_fun_ind_stx(m, &uniques, &expr, &cont)
+    }
+
+    pub fn mk_all_fun_ind_stx(
+        m: &mut MetaM<'_>,
+        info: TryInfo,
+        cont: TSyntax,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_all_fun_ind_stx(m, &info, &cont)
+    }
+
+    pub fn mk_ind_stx(
+        m: &mut MetaM<'_>,
+        cand: lean_types::lean::meta::tactic::r#try::collect::InductionCandidate,
+        cont: TSyntax,
+    ) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_ind_stx(m, &cand, &cont)
+    }
+
+    pub fn mk_all_ind_stx(m: &mut MetaM<'_>, info: TryInfo, cont: TSyntax) -> MetaResult<TSyntax> {
+        crate::init_ports();
+        super::mk_all_ind_stx(m, &info, &cont)
+    }
 
     pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
         crate::init_ports();

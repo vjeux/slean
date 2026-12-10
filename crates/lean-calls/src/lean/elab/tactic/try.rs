@@ -469,3 +469,8 @@ lean_obj::global! {
     /// `Lean.Elab.Tactic.Try.instMonadBacktrackSavedStateTryTacticM`
     pub static INST_MONAD_BACKTRACK_SAVED_STATE_TRY_TACTIC_M: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> = "l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.unresolveNameGlobalAvoidingLocals._at_._private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.toIdent.spec_0` (calls-aux.txt)
+    pub fn unresolve_name_global_avoiding_locals_at_to_ident(m: &mut lean_types::monad::MetaM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00__private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_toIdent_spec__0"(n, full_names, m..4);
+}
