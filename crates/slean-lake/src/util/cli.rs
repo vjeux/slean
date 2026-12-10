@@ -300,3 +300,115 @@ pub fn short_option(
         _ => Closure::cast_ref(&long_handle).apply1(opt.into_obj()),
     }
 }
+
+// ----- `processLeadingOption(s)`: options at the front of the argument list
+
+lean_obj::import! {
+    pap fn plo_k_pap(pure: Obj, handle: Obj, set: Obj, bind: Obj) -> Closure = "l_Lake_processLeadingOption___redArg___lam__2" / 5;
+    pap fn plo_handle_pap(handle: Obj, arg: Obj) -> Closure = "l_Lake_processLeadingOption___redArg___lam__1" / 3;
+    pap fn plos_rec_pap(monad: Obj, state: Obj, handle: Obj) -> Closure = "l_Lake_processLeadingOptions___redArg___lam__0" / 4;
+    pap fn plos_k_pap(pure: Obj, set: Obj, bind: Obj, rec: Obj, handle: Obj, rec2: Obj) -> Closure = "l_Lake_processLeadingOptions___redArg___lam__3" / 7;
+    pap fn plos_handle_pap(handle: Obj, arg: Obj, bind: Obj, rec: Obj) -> Closure = "l_Lake_processLeadingOptions___redArg___lam__1" / 5;
+}
+
+fn app(f: &Obj, args: Vec<Obj>) -> Obj {
+    Closure::cast_ref(f).apply(args)
+}
+
+/// The monad's `pure` and `bind`, and the argument list's `get` and `set`.
+fn plo_parts(monad: &Obj, state: &Obj) -> (Obj, Obj, Obj, Obj) {
+    let pure = field(&field(monad, 0), 1);
+    (pure, field(monad, 1), field(state, 0), field(state, 1))
+}
+
+/// An option argument: longer than one character, starting with `-`.
+fn is_option_arg(arg: &str) -> bool {
+    arg.chars().count() > 1 && char_at(arg, 0) == '-'
+}
+
+/// `Lake.processLeadingOption handle`: the first argument handled if it is an option.
+pub fn process_leading_option(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+) -> Obj {
+    let (pure, bind, get, set) = plo_parts(monad.as_obj(), state.as_obj());
+    let k = plo_k_pap(pure, handle, set, bind.clone()).into_obj();
+    app(&bind, vec![Obj::boxed(0), Obj::boxed(0), get, k])
+}
+
+/// `Lake.processLeadingOption._redArg._lam_2`: the step on the argument list.
+pub fn process_leading_option_lam_2(pure: Obj, handle: Obj, set: Obj, bind: Obj, args: Obj) -> Obj {
+    if let Some(c) = args.ctor() {
+        let (arg, rest) = (c.field(0).clone(), c.field(1).clone());
+        if is_option_arg(lean_obj::LString::cast_ref(&arg).as_str()) {
+            let k = plo_handle_pap(handle, arg).into_obj();
+            return app(
+                &bind,
+                vec![Obj::boxed(0), Obj::boxed(0), app(&set, vec![rest]), k],
+            );
+        }
+    }
+    app(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
+}
+
+/// `Lake.processLeadingOption._redArg._lam_1`: `fun _ => handle arg`.
+pub fn process_leading_option_lam_1(handle: Obj, arg: Obj, _u: Obj) -> Obj {
+    app(&handle, vec![arg])
+}
+
+/// `Lake.processLeadingOptions handle`: the leading options handled (empty arguments skipped)
+/// until a non-option.
+pub fn process_leading_options(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+) -> Obj {
+    let (m, st) = (monad.as_obj().clone(), state.as_obj().clone());
+    let (pure, bind, get, set) = plo_parts(&m, &st);
+    let rec = plos_rec_pap(m, st, handle.clone()).into_obj();
+    let k = plos_k_pap(pure, set, bind.clone(), rec.clone(), handle, rec).into_obj();
+    app(&bind, vec![Obj::boxed(0), Obj::boxed(0), get, k])
+}
+
+/// `Lake.processLeadingOptions._redArg._lam_0`: `fun _ => processLeadingOptions handle`.
+pub fn process_leading_options_lam_0(monad: Obj, state: Obj, handle: Obj, _u: Obj) -> Obj {
+    process_leading_options(Value::from_obj(monad), Value::from_obj(state), handle)
+}
+
+/// `Lake.processLeadingOptions._redArg._lam_3`: the step on the argument list.
+#[allow(clippy::too_many_arguments)]
+pub fn process_leading_options_lam_3(
+    pure: Obj,
+    set: Obj,
+    bind: Obj,
+    rec: Obj,
+    handle: Obj,
+    _rec2: Obj,
+    args: Obj,
+) -> Obj {
+    if let Some(c) = args.ctor() {
+        let (arg, rest) = (c.field(0).clone(), c.field(1).clone());
+        let s = lean_obj::LString::cast_ref(&arg).as_str().to_string();
+        if is_option_arg(&s) {
+            let k = plos_handle_pap(handle, arg, bind.clone(), rec).into_obj();
+            return app(
+                &bind,
+                vec![Obj::boxed(0), Obj::boxed(0), app(&set, vec![rest]), k],
+            );
+        }
+        if s.is_empty() {
+            return app(
+                &bind,
+                vec![Obj::boxed(0), Obj::boxed(0), app(&set, vec![rest]), rec],
+            );
+        }
+    }
+    app(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
+}
+
+/// `Lake.processLeadingOptions._redArg._lam_1`: `fun _ => handle arg >>= rec`.
+pub fn process_leading_options_lam_1(handle: Obj, arg: Obj, bind: Obj, rec: Obj, _u: Obj) -> Obj {
+    let h = app(&handle, vec![arg]);
+    app(&bind, vec![Obj::boxed(0), Obj::boxed(0), h, rec])
+}
