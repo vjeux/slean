@@ -10,6 +10,7 @@ pub mod ctor_idx;
 pub mod fin;
 pub mod int;
 pub mod list;
+pub mod method_specs;
 pub mod nat;
 pub mod sint;
 pub mod string;
