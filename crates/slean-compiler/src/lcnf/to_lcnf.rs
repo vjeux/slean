@@ -9,7 +9,7 @@ use lean_calls::lean::compiler::lcnf::to_lcnf as lt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::basic::{Arg, ArgView, LetValue};
+use lean_types::lean::compiler::lcnf::basic::{Arg, ArgView, LetValue, Param};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, Literal};
 use lean_types::monad::ToLcnfM;
@@ -882,4 +882,185 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         });
         Ok(r)
     })
+}
+
+/// `ToLCNF.cleanupBinderName`: a name with macro scopes becomes a fresh binder name for its
+/// erasure.
+pub fn cleanup_binder_name(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    binder_name: Name,
+) -> Res<Name> {
+    if lean_calls::init::prelude::has_macro_scopes(&binder_name) {
+        let n = lean_calls::init::prelude::erase_macro_scopes(&binder_name);
+        return lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, n);
+    }
+    Ok(binder_name)
+}
+
+/// A placeholder for a state field taken out for an in-place update (never seen by Lean).
+fn hole<T: Value>() -> T {
+    T::from_obj(Obj::boxed(0))
+}
+
+/// `ToLCNF.mkParam`: an LCNF parameter at the LCNF form of `type`, its Lean type recorded in the
+/// state's local context.
+pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) -> Res<Param> {
+    use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
+    let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
+    let ty_lcnf = lt::to_lcnf_type(m, ty.clone())?;
+    let p = lean_calls::lean::compiler::lcnf::compiler_m::mk_param(
+        m.inner_mut(),
+        0,
+        binder_name.clone(),
+        ty_lcnf,
+        borrow,
+    )?;
+    let fvar_id = p.fvar_id().clone();
+    m.state().update(|s| {
+        // The state's reference released first, so the local context is extended in place.
+        let lctx = s.lctx().clone();
+        let s = s.with_lctx(hole());
+        s.with_lctx(lean_calls::lean::local_context::mk_local_decl(
+            lctx,
+            fvar_id,
+            binder_name,
+            ty,
+            0,
+            0,
+        ))
+    });
+    Ok(p)
+}
+
+/// `ToLCNF.mkLetDecl`: an LCNF let declaration binding `arg` (a free variable's value, else
+/// erased), recorded in the local context and appended to the sequence.
+pub fn mk_let_decl(
+    m: &mut ToLcnfM<'_>,
+    binder_name: Name,
+    ty: Expr,
+    value: Expr,
+    ty_lcnf: Expr,
+    arg: &Arg,
+) -> Res<lean_types::lean::compiler::lcnf::basic::LetDecl> {
+    use lean_types::lean::compiler::lcnf::to_lcnf::{Element, StateApi};
+    let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
+    let value_lcnf = match arg.view() {
+        ArgView::Fvar { fvar_id } => LetValue::fvar(fvar_id.clone(), LArray::from_vec(Vec::new())),
+        _ => LetValue::erased(),
+    };
+    let decl = lean_calls::lean::compiler::lcnf::compiler_m::mk_let_decl(
+        m.inner_mut(),
+        0,
+        binder_name.clone(),
+        ty_lcnf,
+        value_lcnf,
+    )?;
+    let fvar_id = decl.fvar_id().clone();
+    let elem = Element::r#let(decl.clone());
+    m.state().update(|s| {
+        // The state's references released first, so both are extended in place.
+        let (lctx, seq) = (s.lctx().clone(), s.seq().clone());
+        let s = s.with_lctx(hole()).with_seq(hole());
+        let lctx = lean_calls::lean::local_context::mk_let_decl(
+            lctx,
+            fvar_id,
+            binder_name,
+            ty,
+            value,
+            false,
+            0,
+        );
+        s.with_lctx(lctx).with_seq(seq.push(elem))
+    });
+    Ok(decl)
+}
+
+/// `ToLCNF.visitBoundedLambda`: up to `n` leading binders of `e` as parameters, and the body.
+pub fn visit_bounded_lambda(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+    n: Nat,
+) -> Res<lean_types::Prod<LArray<Param>, Expr>> {
+    let (mut e, mut n) = (e, n);
+    let mut xs: LArray<Expr> = LArray::from_vec(Vec::new());
+    let mut ps: LArray<Param> = LArray::from_vec(Vec::new());
+    while n != Nat::small(0) {
+        let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } = e.view()
+        else {
+            break;
+        };
+        let (binder_name, body) = (binder_name.clone(), body.clone());
+        let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
+        let borrow = lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&ty);
+        let p = mk_param(m, binder_name, ty, borrow)?;
+        xs = xs.push(Expr::fvar(p.fvar_id().clone()));
+        ps = ps.push(p);
+        e = body;
+        n = n.sub(&Nat::small(1));
+    }
+    Ok(lean_types::Prod::new(
+        ps,
+        lean_calls::lean::expr::instantiate_rev(&e, &xs),
+    ))
+}
+
+/// `ToLCNF.visitLambda`: the leading binders of `e` as parameters (borrowed also when the expected
+/// type's binder is), the body, and the body's expected type.
+pub fn visit_lambda_top(
+    m: &mut ToLcnfM<'_>,
+    e: Expr,
+) -> Res<lean_types::Prod<LArray<Param>, lean_types::Prod<Expr, lean_types::Option<Expr>>>> {
+    use lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed;
+    let mut e_type: Option<Expr> = m.ctx().expected_type().get().cloned();
+    let mut e = e;
+    let mut xs: LArray<Expr> = LArray::from_vec(Vec::new());
+    let mut ps: LArray<Param> = LArray::from_vec(Vec::new());
+    loop {
+        let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } = e.view()
+        else {
+            break;
+        };
+        let (binder_name, body) = (binder_name.clone(), body.clone());
+        let ty = lean_calls::lean::expr::instantiate_rev(binder_type, &xs);
+        let forall = e_type.as_ref().and_then(|t| match t.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => Some((binder_type.clone(), body.clone())),
+            _ => None,
+        });
+        let p = match forall {
+            Some((ty2, rest)) => {
+                let borrow = is_marked_borrowed(&ty) || is_marked_borrowed(&ty2);
+                e_type = Some(rest);
+                mk_param(m, binder_name, ty, borrow)?
+            }
+            None => {
+                let borrow = is_marked_borrowed(&ty);
+                e_type = None;
+                mk_param(m, binder_name, ty, borrow)?
+            }
+        };
+        xs = xs.push(Expr::fvar(p.fvar_id().clone()));
+        ps = ps.push(p);
+        e = body;
+    }
+    let body = lean_calls::lean::expr::instantiate_rev(&e, &xs);
+    let e_type = match e_type {
+        Some(t) => lean_types::Option::some(lean_calls::lean::expr::instantiate_rev(&t, &xs)),
+        None => lean_types::Option::none(),
+    };
+    Ok(lean_types::Prod::new(
+        ps,
+        lean_types::Prod::new(body, e_type),
+    ))
 }
