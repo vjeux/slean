@@ -1,5 +1,4 @@
-//! Port of `Lean/Elab/DeclNameGen.lean`: the base names generated for anonymous instances (the
-//! compiled `winnowExpr` strips the type first).
+//! Port of `Lean/Elab/DeclNameGen.lean`: the base names generated for anonymous instances.
 
 use lean_obj::LString;
 use lean_types::Option as LOption;
@@ -153,7 +152,7 @@ fn mk_base_name(m: &mut MetaM<'_>, st: &mut MkNameState, e: Expr) -> Result<Stri
     let e = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, e)?;
     let ns = m.inner().ctx().to_cold().curr_namespace().clone();
     visit_namespace(m, st, ns);
-    let e = lean_calls::lean::elab::decl_name_gen::winnow_expr(m, e)?;
+    let e = winnow_expr(m, e)?;
     Ok(mk_base_name_aux(st, &e))
 }
 
@@ -243,4 +242,305 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
     } else {
         Ok(name)
     }
+}
+
+/// `getParentProjArg e`: the structure projected by `e` when `e` is a full application of a
+/// projection to a parent structure (a subobject field).
+pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>> {
+    let e = e.clone();
+    use lean_types::OptionApi;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
+    let head = lean_calls::lean::expr::get_app_fn(&e);
+    let ExprView::Const { decl_name: c, .. } = head.view() else {
+        return Ok(LOption::none());
+    };
+    let NameView::Str { str: field, .. } = c.view() else {
+        return Ok(LOption::none());
+    };
+    let field = field.clone();
+    let env = m.inner().with_state(|s| s.env().clone());
+    let Some(info) =
+        lean_calls::lean::proj_fns::environment_get_projection_fn_info_q(env.clone(), c.clone())
+            .get()
+            .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    let num_args = lean_calls::lean::expr::get_app_num_args(&e).to_u64();
+    if num_args != info.num_params().to_u64().map(|n| n + 1) {
+        return Ok(LOption::none());
+    }
+    let found = lean_calls::lean::environment::environment_find_q_(
+        env.clone(),
+        info.ctor_name().clone(),
+        false,
+    );
+    let Some(ci) = found.get().cloned() else {
+        return Ok(LOption::none());
+    };
+    let ConstantInfoView::CtorInfo { val: c_val } = ci.view() else {
+        return Ok(LOption::none());
+    };
+    let induct = c_val.induct().clone();
+    if lean_calls::lean::structure::is_subobject_field_q(
+        env,
+        induct,
+        lean_calls::init::prelude::mk_simple(field),
+    )
+    .get()
+    .is_none()
+    {
+        return Ok(LOption::none());
+    }
+    Ok(LOption::some(lean_calls::lean::expr::app_arg_bang(&e)))
+}
+
+/// An expression up to `Expr`'s `BEq` (`eqv`) and `Hashable` instances (a `HashMap Expr _` key).
+struct ExprKey(Expr);
+impl PartialEq for ExprKey {
+    fn eq(&self, o: &Self) -> bool {
+        lean_calls::lean::expr::eqv(&self.0, &o.0)
+    }
+}
+impl Eq for ExprKey {}
+impl std::hash::Hash for ExprKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(lean_types::expr_data::ExprDataApi::hash(&self.0));
+    }
+}
+
+/// `winnowExpr e`: `e` with universes and the arguments that do not matter for naming removed
+/// (proofs and unmentionable subterms become `.bvar 0`; the result may have loose fvars).
+pub fn winnow_expr(m: &mut MetaM<'_>, e: Expr) -> Result<Expr> {
+    let mut cache = std::collections::HashMap::new();
+    winnow_visit(m, &mut cache, &e)
+}
+
+/// `winnowExpr.visit e` (`checkCache` over the `MonadCacheT Expr Expr` cache).
+fn winnow_visit(
+    m: &mut MetaM<'_>,
+    cache: &mut std::collections::HashMap<ExprKey, Expr>,
+    e: &Expr,
+) -> Result<Expr> {
+    if let Some(r) = cache.get(&ExprKey(e.clone())) {
+        return Ok(r.clone());
+    }
+    let r = winnow_visit_core(m, cache, e)?;
+    cache.insert(ExprKey(e.clone()), r.clone());
+    Ok(r)
+}
+
+fn winnow_visit_core(
+    m: &mut MetaM<'_>,
+    cache: &mut std::collections::HashMap<ExprKey, Expr>,
+    e: &Expr,
+) -> Result<Expr> {
+    use lean_types::OptionApi;
+    use lean_types::lean::expr::BinderInfo;
+    let bvar0 = || lean_calls::lean::expr::mk_b_var(lean_obj::Nat::from_u64(0));
+    if lean_calls::lean::meta::infer_type::is_proof(m, e.clone())? {
+        return Ok(bvar0());
+    }
+    match e.view() {
+        ExprView::App { .. } => {
+            if let Some(e2) = get_parent_proj_arg(m, &e.clone())?.get().cloned() {
+                return winnow_visit(m, cache, &e2);
+            }
+            let f = lean_calls::lean::expr::get_app_fn(e);
+            let args = lean_calls::lean::expr::get_app_args(e.clone());
+            let mut fty = lean_calls::lean::meta::basic::infer_type(m, f.clone())?;
+            let mut j: u64 = 0;
+            let mut e2 = winnow_visit(m, cache, &f)?;
+            for (i, arg) in args.iter().enumerate() {
+                if !matches!(fty.view(), ExprView::ForallE { .. }) {
+                    let inst = lean_calls::lean::expr::instantiate_rev_range(
+                        &fty,
+                        &lean_obj::Nat::from_u64(j),
+                        &lean_obj::Nat::from_u64(i as u64),
+                        &args,
+                    );
+                    fty = crate::port_util::whnf_all(m, inst)?;
+                    j = i as u64;
+                }
+                let ExprView::ForallE {
+                    body, binder_info, ..
+                } = fty.view()
+                else {
+                    return crate::port_util::throw_error(m, crate::port_util::text("failed"));
+                };
+                let (body, bi) = (body.clone(), binder_info);
+                fty = body;
+                let relevant = bi == BinderInfo::Default
+                    || (!matches!(arg.view(), ExprView::Sort { .. })
+                        && lean_calls::lean::meta::infer_type::is_type_former(m, arg.clone())?);
+                if relevant && !lean_calls::lean::meta::infer_type::is_proof(m, arg.clone())? {
+                    let a = winnow_visit(m, cache, arg)?;
+                    e2 = lean_calls::lean::expr::mk_app(e2, a);
+                }
+            }
+            Ok(e2)
+        }
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let (n, ty, body, bi) = (
+                binder_name.clone(),
+                binder_type.clone(),
+                body.clone(),
+                binder_info,
+            );
+            let (ctx, arg) =
+                crate::port_util::local_decl_ctx(m, n.clone(), bi as u8, ty.clone(), 0)?;
+            m.with_ctx(&ctx, |m| {
+                let ty2 = if lean_calls::lean::expr::has_loose_b_vars(&body) {
+                    bvar0()
+                } else {
+                    winnow_visit(m, cache, &ty)?
+                };
+                let b = winnow_visit(m, cache, &lean_calls::lean::expr::instantiate1(&body, &arg))?;
+                Ok(lean_calls::lean::expr::mk_forall(n, bi as u8, ty2, b))
+            })
+        }
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            if let Some(e2) = lean_calls::lean::expr::eta_expanded_strict_q(e.clone())
+                .get()
+                .cloned()
+            {
+                return winnow_visit(m, cache, &e2);
+            }
+            let (n, ty, body, bi) = (
+                binder_name.clone(),
+                binder_type.clone(),
+                body.clone(),
+                binder_info,
+            );
+            let (ctx, arg) = crate::port_util::local_decl_ctx(m, n, bi as u8, ty, 0)?;
+            m.with_ctx(&ctx, |m| {
+                winnow_visit(m, cache, &lean_calls::lean::expr::instantiate1(&body, &arg))
+            })
+        }
+        ExprView::LetE { value, body, .. } => {
+            let b = lean_calls::lean::expr::instantiate1(body, value);
+            winnow_visit(m, cache, &b)
+        }
+        ExprView::Sort { u } => {
+            let l = match u.view() {
+                LevelView::Zero => lean_calls::lean::level::LEVEL_ZERO.get().clone(),
+                LevelView::Succ { .. } => lean_calls::lean::level::LEVEL_ONE.get().clone(),
+                _ => lean_calls::lean::level::mk_level_param(Name::str(
+                    Name::anonymous(),
+                    LString::new("u"),
+                )),
+            };
+            Ok(lean_calls::lean::expr::mk_sort(l))
+        }
+        ExprView::Const { decl_name, .. } => Ok(lean_calls::lean::expr::mk_const(
+            decl_name.clone(),
+            lean_types::ListApi::from_vec(Vec::new()),
+        )),
+        ExprView::Mdata { expr, .. } => {
+            let x = expr.clone();
+            winnow_visit(m, cache, &x)
+        }
+        _ => Ok(bvar0()),
+    }
+}
+
+/// `NameGen.mkBaseNameWithSuffix' pre binders type`: `mkBaseNameWithSuffix` on the elaborated
+/// binders and type (a fresh `pre` when they do not elaborate), made unused (`mkUnusedBaseName`).
+pub fn mk_base_name_with_suffix_prime(
+    m: &mut lean_types::monad::TermM<'_>,
+    pre: LString,
+    binders: lean_obj::LArray<lean_types::init::prelude::Syntax>,
+    ty: lean_types::init::prelude::Syntax,
+) -> Result<Name> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::monad::TermFamily;
+    let (pre2, ty2) = (pre.clone(), ty.clone());
+    let attempt = (|| -> Result<Name> {
+        let body = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
+            let (pre3, ty3) = (pre2.clone(), ty2.clone());
+            let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+                let binds = lean_obj::LArray::<Expr>::from_obj(
+                    args.into_iter().next().expect("the binders"),
+                );
+                let ctx = m.ctx().clone().with_err_to_sorry(false);
+                let (pre4, ty4) = (pre3.clone(), ty3.clone());
+                m.with_ctx(&ctx, move |m| {
+                    let t = lean_calls::lean::elab::term::term_elab_m::elab_type(m, ty4)?;
+                    let fty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+                        m.inner_mut(),
+                        &binds,
+                        t,
+                        false,
+                        true,
+                        true,
+                        lean_types::lean::expr::BinderInfo::Implicit as u8,
+                    )?;
+                    mk_base_name_with_suffix(m.inner_mut(), pre4, fty)
+                })
+                .map(|n| n.into_obj())
+                .map_err(|e| e.into_obj())
+            });
+            lean_calls::lean::elab::binders::elab_binders::<Name>(m, binders.clone(), k.into_obj())
+                .map(|n| n.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<Name>(
+            m,
+            body.into_obj(),
+        )
+    })();
+    let name = match attempt {
+        Ok(n) => n,
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                return Err(ex);
+            }
+            let base = lean_calls::init::prelude::mk_simple(pre);
+            lean_calls::lean::core_m::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?
+        }
+    };
+    let action = Closure::from_fn(2, move |args| {
+        let mut it = args.into_iter();
+        let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
+        let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
+        lean_calls::lean::elab::util::mk_unused_base_name(name.clone(), &ctx, st).into_obj()
+    });
+    let r = lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, action.into_obj())?;
+    Ok(Name::from_obj(r))
+}
+
+/// `mkInstanceName binders type`: an instance name from the binders and type, the command state
+/// restored afterwards (`try runTermElabM ... finally set savedState`).
+pub fn mk_instance_name(
+    m: &mut lean_types::monad::CommandM<'_>,
+    binders: lean_obj::LArray<lean_types::init::prelude::Syntax>,
+    ty: lean_types::init::prelude::Syntax,
+) -> Result<Name> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    let saved = m.with_state(|s| s.clone());
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _vars| {
+        mk_base_name_with_suffix_prime(m, LString::new("inst"), binders.clone(), ty.clone())
+            .map(|n| n.into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    let r = lean_calls::lean::elab::command::run_term_elab_m::<Name>(m, k.into_obj());
+    m.state().set(saved);
+    r
 }
