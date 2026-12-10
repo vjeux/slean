@@ -1490,3 +1490,4 @@ Lean.PrettyPrinter.Formatter.mkAntiquot.formatter = gen_pp::extra::mk_antiquot_f
 Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer = gen_pp::extra::mk_antiquot_parenthesizer
 # pending (runtime, pp-gen batch 2): Lean.Parser.sepByElemParser.formatter = pp_hand::sep_by_elem_parser_formatter
 # pending (runtime, pp-gen batch 2): Lean.Parser.sepByElemParser.parenthesizer = pp_hand::sep_by_elem_parser_parenthesizer
+# pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Formatter.parseToken = pp_hand::parse_token

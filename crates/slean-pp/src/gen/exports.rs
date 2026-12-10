@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 67515ac228465aa1
+//! ports.txt fingerprint: f0aa378ac30f460b
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -6762,6 +6762,15 @@ lean_obj::export! {
     port "Lean.Parser.sepByElemParser.parenthesizer" = crate::pp_hand::sep_by_elem_parser_parenthesizer {
         fn l_Lean_Parser_sepByElemParser_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_sepByElemParser_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_prettyprinter_formatter_pending;
+    port "Lean.PrettyPrinter.Formatter.parseToken" = crate::pp_hand::parse_token {
+        fn l_Lean_PrettyPrinter_Formatter_parseToken(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::parser::types::ParserState via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_PrettyPrinter_Formatter_parseToken___boxed;
+        red_arg l_Lean_PrettyPrinter_Formatter_parseToken___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_PrettyPrinter_Formatter_parseToken___redArg___boxed;
     }
 }
 

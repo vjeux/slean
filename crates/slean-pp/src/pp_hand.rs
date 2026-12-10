@@ -55,3 +55,50 @@ pub fn sep_by_elem_parser_parenthesizer(
     });
     with_antiquot_splice_and_suffix_parenthesizer(m, sep_by_kind(), p, sym.into_obj())
 }
+
+/// `Lean.PrettyPrinter.Formatter.parseToken s` (`src/Lean/PrettyPrinter/Formatter.lean`): the
+/// state after parsing whitespace then a token of `s` (comment tokens included), with the
+/// formatter's token table.
+pub fn parse_token(
+    m: &mut FormatterM<'_>,
+    s: LString,
+) -> Result<lean_types::lean::parser::types::ParserState, Exception> {
+    use lean_types::lean::parser::types::{
+        CacheableParserContext, CacheableParserContextApi as _, InputContext, InputContextApi as _,
+        ParserContext, ParserContextApi as _, ParserContextCore, ParserContextCoreApi as _,
+        ParserModuleContext, ParserModuleContextApi as _, ParserStateApi as _,
+    };
+    use slean_core::rt::core_m::CoreOps as _;
+    let file_map = lean_calls::lean::data::position::of_string(LString::new(""));
+    let end = lean_types::init::prelude::PosRaw::from_obj(
+        lean_obj::Nat::small(s.as_str().len()).into_obj(),
+    );
+    let ictx = InputContext::mk(s.clone(), LString::new(""), file_map, end);
+    let pmctx = ParserModuleContext::mk(
+        m.inner().env().clone(),
+        m.inner().options().clone(),
+        Name::anonymous(),
+        lean_types::List::nil(),
+    );
+    let tokens = m.ctx().table().clone();
+    // `ParserFn.run`: `{ pmctx with prec := 0, toInputContext := ictx, tokens }`
+    let cc = CacheableParserContext::mk(
+        lean_obj::Nat::small(0),
+        lean_obj::Nat::small(0),
+        false,
+        lean_types::Option::none(),
+        lean_obj::LArray::new(),
+    );
+    let c = ParserContext::mk(ParserContextCore::mk(ictx, pmctx, cc, tokens));
+    let st = lean_calls::lean::parser::extension::mk_parser_state(&s);
+    // `andthenFn whitespace (tokenFn [])`
+    let st = lean_calls::lean::parser::basic::whitespace(c.clone(), st);
+    if st.error_msg().get().is_some() {
+        return Ok(st);
+    }
+    Ok(lean_calls::lean::parser::basic::token_fn(
+        lean_types::List::nil(),
+        c,
+        st,
+    ))
+}
