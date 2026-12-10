@@ -1807,3 +1807,80 @@ pub fn entry_mk_grind_params(
 ) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
     mk_grind_params(m, config, only, ps, mvar_id, extensions.get().cloned())
 }
+
+slean_sym::name! {
+    K_INIT_GRIND_NORM = "Lean.Parser.Command.initGrindNorm",
+    LEAN_GRIND = "Lean.Grind",
+}
+
+/// `elabInitGrindNorm`: `init_grind_norm pre* | post*`, grind's normalization theorems
+/// registered (exporting, aux declarations named under `Lean.Grind`).
+pub fn elab_init_grind_norm(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
+    use lean_obj::Value;
+    let stx = stx.clone();
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(
+        0,
+        move |c, _| {
+            elab_init_grind_norm_body(c, &stx)
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::tactic::grind::main::command_with_exporting(c, x.into_obj(), true)
+        .map(drop)
+}
+
+/// The `withExporting` body of `elabInitGrindNorm`.
+fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
+    use lean_obj::Value;
+    let pre: Vec<Syntax> = args(&arg(stx, 1)).iter().cloned().collect();
+    let post: Vec<Syntax> = args(&arg(stx, 3)).iter().cloned().collect();
+    if &kind(stx) != K_INIT_GRIND_NORM.get() || !pre.iter().all(slean_tactic::syntax::is_ident) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            let r: Res<()> = (|| {
+                let mut pre_names = Vec::with_capacity(pre.len());
+                for id in &pre {
+                    pre_names.push(lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    m.inner_mut().inner_mut(),
+                    id.clone(),
+                    lean_types::Option::none(),
+                )?);
+                }
+                let mut post_names = Vec::with_capacity(post.len());
+                for id in &post {
+                    post_names.push(lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                    m.inner_mut().inner_mut(),
+                    id.clone(),
+                    lean_types::Option::none(),
+                )?);
+                }
+                let (pre_names, post_names) =
+                    (LArray::from_vec(pre_names), LArray::from_vec(post_names));
+                let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                    0,
+                    move |m, _| {
+                        lean_calls::lean::meta::tactic::grind::simp_util::register_norm_theorems(
+                            m.inner_mut(),
+                            &pre_names,
+                            &post_names,
+                        )
+                        .map(|_| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                    },
+                );
+                lean_calls::lean::elab::tactic::grind::main::term_with_decl_name_for_aux_naming(
+                    m,
+                    LEAN_GRIND.get().clone(),
+                    k.into_obj(),
+                )
+                .map(drop)
+            })();
+            r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(c, x.into_obj()).map(drop)
+}
