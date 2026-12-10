@@ -19,3 +19,7 @@ Lean.Linter.List.stripBinderName = list::entries::strip_binder_name
 Lean.Linter.List.listVariablesLinter._lam_0 = list::list_entries::list_variables_linter_lam_0 (via Lean.Elab.Command.CommandElabM)
 Lean.Linter.getAllLints = persistent_lint_log::entries::get_all_lints
 Lean.Linter.getAllCodeQualityEntries = persistent_lint_log::entries::get_all_code_quality_entries
+Lean.Linter.EnvLinter.isLinterEnabledFor = env_linter_frontend::entries::is_linter_enabled_for
+Lean.Linter.EnvLinter.getDeclsInCurrModule = env_linter_frontend::entries::get_decls_in_curr_module
+Lean.Linter.EnvLinter.getAllDecls = env_linter_frontend::entries::get_all_decls
+Lean.Linter.EnvLinter.getDeclsInPackage = env_linter_frontend::entries::get_decls_in_package

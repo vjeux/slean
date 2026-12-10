@@ -12,6 +12,7 @@ pub mod deprecated;
 pub mod docs_on_alt;
 pub mod dup_namespace;
 pub mod entries;
+pub mod env_linter_frontend;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod global_attribute_in;
