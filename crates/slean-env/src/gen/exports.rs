@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8be71805515ae29c
+//! ports.txt fingerprint: f9f2431917015c8d
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1060,8 +1060,6 @@ lean_obj::export! {
         l_Lean_Environment_Visibility_public_elim___boxed(O, O, O, O) -> O; // Lean.Environment.Visibility.public.elim (boxed)
         l_Lean_Environment_Visibility_public_elim___redArg(O) -> O; // Lean.Environment.Visibility.public.elim._redArg def (@& TObject) : TObject
         l_Lean_Environment_Visibility_public_elim___redArg___boxed(O) -> O; // Lean.Environment.Visibility.public.elim._redArg (boxed)
-        l_Lean_Environment_addConstAsync(O, O, u8, O, u8, u8) -> O; // Lean.Environment.addConstAsync def (Object, TObject, UInt8, TObject, UInt8, UInt8, Void) : Object
-        l_Lean_Environment_addConstAsync___boxed(O, O, O, O, O, O, O) -> O; // Lean.Environment.addConstAsync (boxed)
         l_Lean_Environment_allImportedModuleNames(O) -> O; // Lean.Environment.allImportedModuleNames def (@& Object) : Object
         l_Lean_Environment_allImportedModuleNames___boxed(O) -> O; // Lean.Environment.allImportedModuleNames (boxed)
         l_Lean_Environment_asyncPrefix_x3f(O) -> O; // Lean.Environment.asyncPrefix? def (Object) : TObject
@@ -1651,6 +1649,44 @@ lean_obj::export! {
     port "Lean.setDefHeightOverride" = crate::environment::set_def_height_override {
         fn l_Lean_setDefHeightOverride(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u32) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_setDefHeightOverride___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_0" = crate::environment::aca_lam_0 {
+        fn l_Lean_Environment_addConstAsync___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__0___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_1" = crate::environment::aca_lam_1 {
+        fn l_Lean_Environment_addConstAsync___lam__1(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__1___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_2" = crate::environment::aca_lam_2 {
+        fn l_Lean_Environment_addConstAsync___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__2___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_3" = crate::environment::aca_lam_3 {
+        fn l_Lean_Environment_addConstAsync___lam__3(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__3___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_4" = crate::environment::aca_lam_4 {
+        fn l_Lean_Environment_addConstAsync___lam__4(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__4___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_5" = crate::environment::aca_lam_5 {
+        fn l_Lean_Environment_addConstAsync___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Environment.addConstAsync._lam_6" = crate::environment::aca_lam_6 {
+        fn l_Lean_Environment_addConstAsync___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Environment.addConstAsync._lam_7" = crate::environment::aca_lam_7 {
+        fn l_Lean_Environment_addConstAsync___lam__7(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__7___boxed;
+    }
+    port "Lean.Environment.addConstAsync._lam_8" = crate::environment::aca_lam_8 {
+        fn l_Lean_Environment_addConstAsync___lam__8(x0: lean_obj::Obj, x1: u8, x2: u8, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_addConstAsync___lam__8___boxed;
+    }
+    port "Lean.Environment.addConstAsync" = crate::environment::add_const_async {
+        fn l_Lean_Environment_addConstAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::environment::ConstantKind, x3: lean_types::Option<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>, x4: bool, x5: bool, x6: void) -> eio lean_types::lean::environment::AddConstAsyncResult;
+        boxed l_Lean_Environment_addConstAsync___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
