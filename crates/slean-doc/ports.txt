@@ -235,3 +235,4 @@ Lean.Doc.instHAppendDocCodeString = elab::doc_string::builtin::constants::inst_h
 Lean.Doc.instAppendDocCode = elab::doc_string::builtin::constants::inst_append_doc_code
 Lean.Doc.instFromDocArgOption = elab::doc_string::constants::inst_from_doc_arg_option
 Lean.Doc.instFromDocArgWithSyntax = elab::doc_string::constants::inst_from_doc_arg_with_syntax
+Lean.Doc.withHighlightingInfoTrees = elab::doc_string::builtin::with_highlighting_info_trees_entry

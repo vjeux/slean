@@ -2177,6 +2177,16 @@ pub fn with_highlighting_info_trees<T>(
     Ok((a, trees))
 }
 
+/// `withHighlightingInfoTrees act`, the port entry: `act` a `DocM α` closure.
+pub fn with_highlighting_info_trees_entry(m: &mut DocM<'_>, act: Obj) -> R<Prod<Obj, Trees>> {
+    let (a, trees) = with_highlighting_info_trees(m, |m| {
+        lean_obj::closure::Closure::from_obj(act)
+            .call(m, Vec::new())
+            .map_err(Exception::from_obj)
+    })?;
+    Ok(Prod::new(a, trees))
+}
+
 /// `Block.other (.custom (.mk val)) content`.
 fn block_custom(type_name: &Obj, val: Obj, content: Vec<Blk>) -> Blk {
     use lean_types::lean::doc_string::extension::{ElabBlock, ElabBlockApi};

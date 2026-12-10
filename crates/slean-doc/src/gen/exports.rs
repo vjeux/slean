@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a91389d541520ecb
+//! ports.txt fingerprint: 0e7cf6902e2828ab
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -705,10 +705,6 @@ lean_obj::export! {
         l_Lean_Doc_syntax_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.syntax.getArgs (boxed)
         l_Lean_Doc_tactic_getArgs(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.tactic.getArgs def (Object, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_tactic_getArgs___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.tactic.getArgs (boxed)
-        l_Lean_Doc_withHighlightingInfoTrees(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees def (Erased, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_withHighlightingInfoTrees___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees (boxed)
-        l_Lean_Doc_withHighlightingInfoTrees___redArg(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees._redArg def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Doc_withHighlightingInfoTrees___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees._redArg (boxed)
     ];
     aliases [l_Lean_Doc_Data_instReprAttribute, l_Lean_Doc_Data_instReprAttributes, l_Lean_Doc_Data_instReprConst, l_Lean_Doc_Data_instReprConvTactic, l_Lean_Doc_Data_instReprModuleName, l_Lean_Doc_Data_instReprOption, l_Lean_Doc_Data_instReprSyntax, l_Lean_Doc_Data_instReprSyntaxCat, l_Lean_Doc_Data_instReprTactic, l_Lean_Doc_Data_instTypeNameAttribute, l_Lean_Doc_Data_instTypeNameAttributes, l_Lean_Doc_Data_instTypeNameConst, l_Lean_Doc_Data_instTypeNameConvTactic, l_Lean_Doc_Data_instTypeNameLeanBlock, l_Lean_Doc_Data_instTypeNameLeanTerm, l_Lean_Doc_Data_instTypeNameLocal, l_Lean_Doc_Data_instTypeNameModuleName, l_Lean_Doc_Data_instTypeNameOption, l_Lean_Doc_Data_instTypeNameSetOption, l_Lean_Doc_Data_instTypeNameSyntax, l_Lean_Doc_Data_instTypeNameSyntaxCat, l_Lean_Doc_Data_instTypeNameTactic];
     globals [l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanOutputExt];
@@ -930,6 +926,11 @@ lean_obj::export! {
     }
     global l_Lean_Doc_instHAppendDocCodeString = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string;
     global l_Lean_Doc_instAppendDocCode = crate::elab::doc_string::builtin::constants::inst_append_doc_code;
+    port "Lean.Doc.withHighlightingInfoTrees" = crate::elab::doc_string::builtin::with_highlighting_info_trees_entry {
+        fn l_Lean_Doc_withHighlightingInfoTrees(x0: _ O, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::elab::info_tree::types::InfoTree>> via lean_types::monad::DocM<'_>;
+        boxed l_Lean_Doc_withHighlightingInfoTrees___boxed;
+        red_arg l_Lean_Doc_withHighlightingInfoTrees___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Doc_withHighlightingInfoTrees___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
