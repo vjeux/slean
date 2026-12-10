@@ -5016,3 +5016,99 @@ pub fn locate_error(
     };
     Prod::new(p, Prod::new(LOption::some(pos(stop)), e))
 }
+
+use lean_obj::Obj;
+/// Whether `e` is the pretty printer's backtrack exception (`backtrackExceptionId`).
+fn is_pp_backtrack(e: &lean_types::lean::exception::Exception) -> bool {
+    use lean_types::lean::exception::ExceptionView;
+    match e.view() {
+        ExceptionView::Internal { id, .. } => {
+            id.idx()
+                == lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+                    .get()
+                    .idx()
+        }
+        _ => false,
+    }
+}
+
+/// `f1 <|> f2` at `FormatterM` (`FormatterM.orElse`): `f2` from `f1`'s initial state when `f1`
+/// backtracks.
+fn formatter_or_else(
+    m: &mut lean_types::monad::FormatterM<'_>,
+    f1: Obj,
+    f2: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::exception::Exception;
+    let s = m.get_state();
+    match lean_obj::closure::Closure::from_obj(f1)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)
+    {
+        Err(e) if is_pp_backtrack(&e) => {
+            m.state().set(s);
+            lean_obj::closure::Closure::from_obj(f2)
+                .call(m, Vec::new())
+                .map_err(Exception::from_obj)
+        }
+        r => r,
+    }
+}
+
+/// `p1 <|> p2` at `ParenthesizerM` (`ParenthesizerM.orElse`).
+fn parenthesizer_or_else(
+    m: &mut lean_types::monad::ParenthesizerM<'_>,
+    p1: Obj,
+    p2: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::exception::Exception;
+    let s = m.get_state();
+    match lean_obj::closure::Closure::from_obj(p1)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)
+    {
+        Err(e) if is_pp_backtrack(&e) => {
+            m.state().set(s);
+            lean_obj::closure::Closure::from_obj(p2)
+                .call(m, Vec::new())
+                .map_err(Exception::from_obj)
+        }
+        r => r,
+    }
+}
+
+/// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
+pub fn if_verso_formatter(
+    m: &mut lean_types::monad::FormatterM<'_>,
+    f1: Obj,
+    f2: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    formatter_or_else(m, f1, f2)
+}
+
+/// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
+pub fn if_verso_parenthesizer(
+    m: &mut lean_types::monad::ParenthesizerM<'_>,
+    p1: Obj,
+    p2: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    parenthesizer_or_else(m, p1, p2)
+}
+
+/// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
+pub fn if_verso_module_docs_formatter(
+    m: &mut lean_types::monad::FormatterM<'_>,
+    f1: Obj,
+    f2: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    formatter_or_else(m, f1, f2)
+}
+
+/// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
+pub fn if_verso_module_docs_parenthesizer(
+    m: &mut lean_types::monad::ParenthesizerM<'_>,
+    p1: Obj,
+    p2: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    parenthesizer_or_else(m, p1, p2)
+}

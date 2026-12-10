@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6fb07126333fd220
+//! ports.txt fingerprint: 48618d9cb74b1718
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3289,6 +3289,22 @@ lean_obj::export! {
     port "Lean.Doc.Parser.locateError" = crate::safe::doc::locate_error {
         fn l_Lean_Doc_Parser_locateError(x0: &lean_types::lean::parser::types::InputContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::lean::parser::types::Error) -> lean_types::Prod<lean_types::init::prelude::PosRaw, lean_types::Prod<lean_types::Option<lean_types::init::prelude::PosRaw>, lean_types::lean::parser::types::Error>>;
         boxed l_Lean_Doc_Parser_locateError___boxed;
+    }
+    port "Lean.Doc.Parser.ifVerso.formatter" = crate::safe::doc::if_verso_formatter {
+        fn l_Lean_Doc_Parser_ifVerso_formatter(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_ifVerso_formatter___boxed;
+    }
+    port "Lean.Doc.Parser.ifVerso.parenthesizer" = crate::safe::doc::if_verso_parenthesizer {
+        fn l_Lean_Doc_Parser_ifVerso_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Doc_Parser_ifVerso_parenthesizer___boxed;
+    }
+    port "Lean.Doc.Parser.ifVersoModuleDocs.formatter" = crate::safe::doc::if_verso_module_docs_formatter {
+        fn l_Lean_Doc_Parser_ifVersoModuleDocs_formatter(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Doc_Parser_ifVersoModuleDocs_formatter___boxed;
+    }
+    port "Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer" = crate::safe::doc::if_verso_module_docs_parenthesizer {
+        fn l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Doc_Parser_ifVersoModuleDocs_parenthesizer___boxed;
     }
 }
 
