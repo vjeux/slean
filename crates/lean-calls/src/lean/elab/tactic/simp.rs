@@ -310,3 +310,34 @@ lean_obj::global! {
     /// `Lean.Elab.Tactic.simpOnlyBuiltins`
     pub static SIMP_ONLY_BUILTINS: lean_types::List<lean_types::init::prelude::Name> = "l_Lean_Elab_Tactic_simpOnlyBuiltins";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.getConstVal._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDeclToUnfoldOrTheorem.spec_1` (calls-aux.txt)
+    pub fn get_const_val_at_elab_decl_to_unfold_or_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantVal, lean_types::lean::exception::Exception> = "l_Lean_getConstVal___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDeclToUnfoldOrTheorem_spec__1"(decl_name, m..4);
+    /// `Lean.throwUnknownConstantAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_0._redArg` (calls-aux.txt)
+    pub fn throw_unknown_constant_at_at_elab_simp_arg(m: &mut lean_types::monad::TacticM<'_>, r#ref: &lean_types::init::prelude::Syntax, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownConstantAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__0___redArg"(r#ref, const_name, m..8);
+    /// `Lean.Elab.logException._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_1` (calls-aux.txt)
+    pub fn log_exception_at_elab_simp_arg(m: &mut lean_types::monad::TacticM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__1"(ex, m..8);
+    /// `Lean.mkFreshId._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_2` (calls-aux.txt)
+    pub fn mk_fresh_id_at_elab_simp_arg(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_mkFreshId___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__2"(m..8);
+    /// `Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_3._redArg` (calls-aux.txt)
+    pub fn throw_error_at_at_elab_simp_arg(m: &mut lean_types::monad::TacticM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__3___redArg"(r#ref, msg, m..8);
+    /// `Lean.Meta.SimpTheorems.erase._at_.Lean.Elab.Tactic.elabSimpArgs.spec_1` (calls-aux.txt)
+    pub fn simp_theorems_erase_at_elab_simp_args(m: &mut lean_types::monad::TacticM<'_>, d: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, thm_id: lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> core::result::Result<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, lean_types::lean::exception::Exception> = "l_Lean_Meta_SimpTheorems_erase___at___00Lean_Elab_Tactic_elabSimpArgs_spec__1"(d, thm_id, m..8);
+    /// `Lean.Meta.withTrackingZetaDeltaSet._at_.Lean.Elab.Tactic.elabSimpArgs.spec_4._redArg` (calls-aux.txt)
+    pub fn with_tracking_zeta_delta_set_at_elab_simp_args(m: &mut lean_types::monad::TacticM<'_>, s: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withTrackingZetaDeltaSet___at___00Lean_Elab_Tactic_elabSimpArgs_spec__4___redArg"(s, x, m..8);
+    /// `Lean.Elab.Term.withoutErrToSorry._at_.Lean.Elab.Tactic.elabSimpArgs.spec_5._redArg` (calls-aux.txt)
+    pub fn without_err_to_sorry_at_elab_simp_args(m: &mut lean_types::monad::TacticM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_withoutErrToSorry___at___00Lean_Elab_Tactic_elabSimpArgs_spec__5___redArg"(x, m..8);
+    /// `Lean.isInstanceReducible._at_.Lean.Elab.Tactic.elabSimpLocals.spec_0` (calls-aux.txt)
+    pub fn is_instance_reducible_at_elab_simp_locals(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_isInstanceReducible___at___00Lean_Elab_Tactic_elabSimpLocals_spec__0"(decl_name, m..4);
+    /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.withLoopChecking.go._at_.Lean.Elab.Tactic.evalSimp.spec_0` (calls-aux.txt)
+    pub fn with_loop_checking_go_at_eval_simp(m: &mut lean_types::monad::TacticM<'_>, r: lean_types::lean::elab::tactic::simp::MkSimpContextResult, force: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_withLoopChecking_go___at___00Lean_Elab_Tactic_evalSimp_spec__0"(r, force, m..8);
+    /// `Lean.Linter.getLinterOptions._at_.Lean.Elab.Tactic.evalSimp.spec_1` (calls-aux.txt)
+    pub fn get_linter_options_at_eval_simp(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::lean::linter::init::LinterOptions, lean_types::lean::exception::Exception> = "l_Lean_Linter_getLinterOptions___at___00Lean_Elab_Tactic_evalSimp_spec__1"(m..8);
+    /// `Lean.logInfoAt._at_.Lean.Elab.Tactic.traceSimpCall.spec_0` (calls-aux.txt)
+    pub fn log_info_at_at_trace_simp_call(m: &mut lean_types::monad::MetaM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfoAt___at___00Lean_Elab_Tactic_traceSimpCall_spec__0"(r#ref, msg, m..4);
+    /// `Lean.Elab.Tactic.pushUnusedSimpArgsInfo._at_.Lean.Elab.Tactic.warnUnusedSimpArgs.spec_0` (calls-aux.txt)
+    pub fn push_unused_simp_args_info_at_warn_unused_simp_args(m: &mut lean_types::monad::MetaM<'_>, simp_stx: lean_types::init::prelude::Syntax, mask: lean_obj::LArray<lean_types::Boxed<bool>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo___at___00Lean_Elab_Tactic_warnUnusedSimpArgs_spec__0"(simp_stx, mask, m..4);
+    /// `Lean.unresolveNameGlobalAvoidingLocals._at_.Lean.Elab.Tactic.mkSimpOnly.spec_0` (calls-aux.txt)
+    pub fn unresolve_name_global_avoiding_locals_at_mk_simp_only(m: &mut lean_types::monad::MetaM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00Lean_Elab_Tactic_mkSimpOnly_spec__0"(n, full_names, m..4);
+}

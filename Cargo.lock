@@ -1538,9 +1538,12 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-core",
+ "slean-env",
  "slean-leanobj",
+ "slean-linter",
  "slean-meta",
  "slean-rt",
+ "slean-simp",
 ]
 
 [[package]]

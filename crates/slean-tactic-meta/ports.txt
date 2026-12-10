@@ -192,7 +192,6 @@ Lean.Elab.Tactic.Conv.evalCbv = elab::tactic::conv::cbv::exports::eval_cbv
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.checkTerminalGoals = elab::tactic::r#try::exports::check_terminal_goals
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mergeAll? = elab::tactic::r#try::exports::merge_all_q
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkChainResult = elab::tactic::r#try::exports::mk_chain_result
-# pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkChainResult.go = elab::tactic::r#try::exports::mk_chain_result_go
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestGrindTrace = elab::tactic::r#try::exports::eval_suggest_grind_trace
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestSimpTrace = elab::tactic::r#try::exports::eval_suggest_simp_trace
 # pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestSimpAllTrace = elab::tactic::r#try::exports::eval_suggest_simp_all_trace

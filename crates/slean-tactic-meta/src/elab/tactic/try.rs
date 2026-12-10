@@ -2826,7 +2826,7 @@ pub mod exports {
         super::mk_first_stx(c, &vec(&tacs))
     }
 
-    pub fn set_grind_params(tac: TSyntax, params: LArray<TSyntax>) -> TSyntax {
+    pub fn set_grind_params(tac: TSyntax, params: &LArray<TSyntax>) -> TSyntax {
         crate::init_ports();
         let params: Vec<Syntax> = params.iter().map(|p| raw(p).clone()).collect();
         super::set_grind_params(&tac, &params)
@@ -2864,12 +2864,12 @@ pub mod exports {
 
     pub fn mk_fun_ind_stx(
         m: &mut MetaM<'_>,
-        uniques: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        uniques: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
         expr: Expr,
         cont: TSyntax,
     ) -> MetaResult<TSyntax> {
         crate::init_ports();
-        super::mk_fun_ind_stx(m, &uniques, &expr, &cont)
+        super::mk_fun_ind_stx(m, uniques, &expr, &cont)
     }
 
     pub fn mk_all_fun_ind_stx(
@@ -2947,23 +2947,23 @@ pub mod exports {
 
     pub fn eval_suggest_first(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tacs: LArray<TSyntax>,
+        tacs: &LArray<TSyntax>,
     ) -> TacticResult<TSyntax> {
         let ctx = m.ctx().clone();
         let t = m.inner_mut();
         crate::init_ports();
-        super::eval_suggest_first(t, &ctx, &seqs(&tacs))
+        super::eval_suggest_first(t, &ctx, &seqs(tacs))
     }
 
     pub fn eval_suggest_first_go(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tacs: LArray<TSyntax>,
+        tacs: &LArray<TSyntax>,
         i: lean_obj::Nat,
     ) -> TacticResult<TSyntax> {
         let ctx = m.ctx().clone();
         let t = m.inner_mut();
         crate::init_ports();
-        super::eval_suggest_first_go(t, &ctx, &seqs(&tacs), i.to_small().unwrap_or(usize::MAX))
+        super::eval_suggest_first_go(t, &ctx, &seqs(tacs), i.to_small().unwrap_or(usize::MAX))
     }
 
     pub fn eval_suggest_try(
@@ -2988,7 +2988,7 @@ pub mod exports {
 
     pub fn eval_suggest_attempt_all_go(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tacs: LArray<TSyntax>,
+        tacs: &LArray<TSyntax>,
         i: lean_obj::Nat,
         saved_q: lean_types::Option<TacticSavedState>,
         acc: LArray<TSyntax>,
@@ -3148,12 +3148,12 @@ pub mod exports {
     pub fn eval_suggest_impl_throw_exs(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
-        fs: LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
+        fs: &LArray<lean_types::lean::elab::tactic::basic::EvalTacticFailure>,
     ) -> TacticResult<TSyntax> {
         let _ctx = m.ctx().clone();
         let t = m.inner_mut();
         crate::init_ports();
-        super::eval_suggest_impl_throw_exs(t, &tac, &failures(&fs))
+        super::eval_suggest_impl_throw_exs(t, &tac, &failures(fs))
     }
 
     pub fn eval_suggest_impl_eval(
@@ -3202,13 +3202,13 @@ pub mod exports {
 
     pub fn merge_all_q(
         m: &mut lean_types::monad::TryTacticM<'_>,
-        tacs: LArray<TSyntax>,
+        tacs: &LArray<TSyntax>,
     ) -> TacticResult<lean_types::Option<TSyntax>> {
         let ctx = m.ctx().clone();
         crate::init_ports();
         Ok(lean_types::Option::from_option(super::merge_all_q(
             &ctx,
-            &vec(&tacs),
+            &vec(tacs),
         )))
     }
 
@@ -3245,9 +3245,12 @@ pub mod exports {
         Ok(lean_types::Prod::new(Obj::boxed(0), LArray::from_vec(out)))
     }
 
-    pub fn mk_try_suggestions(t: &mut TacticM<'_>, tacs: LArray<TSyntax>) -> TacticResult<TSyntax> {
+    pub fn mk_try_suggestions(
+        t: &mut TacticM<'_>,
+        tacs: &LArray<TSyntax>,
+    ) -> TacticResult<TSyntax> {
         crate::init_ports();
-        super::mk_try_suggestions(t, &vec(&tacs))
+        super::mk_try_suggestions(t, &vec(tacs))
     }
 
     pub fn get_tac_seq_elems_q(tseq: TSyntax) -> lean_types::Option<LArray<TSyntax>> {
@@ -3267,9 +3270,13 @@ pub mod exports {
         LArray::from_vec(super::append_seq(&vec(&tacs), &tac))
     }
 
-    pub fn mk_seq(c: &mut CoreM<'_>, tacs: LArray<TSyntax>, terminal: bool) -> CoreResult<TSyntax> {
+    pub fn mk_seq(
+        c: &mut CoreM<'_>,
+        tacs: &LArray<TSyntax>,
+        terminal: bool,
+    ) -> CoreResult<TSyntax> {
         crate::init_ports();
-        super::mk_seq(c, &vec(&tacs), terminal)
+        super::mk_seq(c, &vec(tacs), terminal)
     }
 
     pub fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: TSyntax) -> TacticResult<TSyntax> {
