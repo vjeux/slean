@@ -48,9 +48,93 @@ pub fn get_all_code_quality_entries(
     all_module_entries(env, CODE_QUALITY_LOG_EXT.get())
 }
 
+/// `recordLints fileMap env commandLints`: each command's linter messages (those whose data
+/// `isLinterMessage` with a non-anonymous kind), serialized and added to `lintLogExt` with the
+/// position of the command's declaration range (tactic-meta track).
+pub fn record_lints(
+    file_map: &lean_types::lean::data::position::FileMap,
+    env: LeanEnvironment,
+    command_lints: &LArray<
+        Prod<
+            lean_types::Option<lean_types::init::prelude::Syntax>,
+            lean_types::lean::message::MessageLog,
+        >,
+    >,
+) -> LeanEnvironment {
+    use lean_types::lean::data::declaration_range::DeclarationRangeApi as _;
+    use lean_types::lean::linter::persistent_lint_log::LintEntryApi as _;
+    use lean_types::lean::message::BaseMessageApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    let ext =
+        PersistentEnvExtension::<LintEntry, LintEntry, Obj>::from_obj(LINT_LOG_EXT.get().clone());
+    let mut env = env;
+    for p in command_lints.iter() {
+        // `getDeclarationRange? stx`: the range of the command, from its source positions.
+        let position = p.fst().get().and_then(|stx| {
+            lean_calls::lean::syntax::syntax_get_range_q(stx, false)
+                .get()
+                .map(|r| {
+                    lean_calls::lean::data::lsp::utf16::of_string_positions(
+                        file_map.clone(),
+                        r.start(),
+                        r.stop(),
+                    )
+                    .pos()
+                    .clone()
+                })
+        });
+        use lean_containers::persistent_array::PersistentArrayExt as _;
+        let msgs = lean_calls::lean::message::reported_plus_unreported(p.snd().clone());
+        let msgs: Vec<_> = msgs.foldl(Vec::new(), |mut v, x| {
+            v.push(x.clone());
+            v
+        });
+        for m in msgs.iter() {
+            if !lean_calls::lean::linter::init::is_linter_message(m.data().clone()) {
+                continue;
+            }
+            let kind = lean_calls::lean::message::message_data_kind(m.data());
+            if kind == Name::anonymous() {
+                continue;
+            }
+            let sm = lean_calls::lean::message::serialize(m.clone());
+            let entry = LintEntry::mk(
+                kind,
+                sm,
+                lean_types::Option::from_option(position.clone()),
+                m.file_name().clone(),
+            );
+            let mode = ext.to_env_extension().async_mode().clone();
+            env = lean_calls::lean::environment::add_entry(
+                ext.clone(),
+                env,
+                entry,
+                &mode,
+                Name::anonymous(),
+                lean_types::lean::environment::WriteLog::missing(),
+            );
+        }
+    }
+    env
+}
+
 /// Port entries of `Lean.Linter.PersistentLintLog`.
 pub mod entries {
     use super::*;
+
+    /// `recordLints fileMap env commandLints` (`BaseIO`).
+    pub fn record_lints(
+        file_map: &lean_types::lean::data::position::FileMap,
+        env: LeanEnvironment,
+        command_lints: &LArray<
+            Prod<
+                lean_types::Option<lean_types::init::prelude::Syntax>,
+                lean_types::lean::message::MessageLog,
+            >,
+        >,
+    ) -> LeanEnvironment {
+        super::record_lints(file_map, env, command_lints)
+    }
 
     /// `getAllLints`.
     pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
