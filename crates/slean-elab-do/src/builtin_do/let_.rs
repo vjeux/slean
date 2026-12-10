@@ -239,7 +239,7 @@ pub fn elab_do_let_or_reassign(
     if is_kind(&d, &K_LET_DECL) && is_kind(&arg(&d, 0), &K_LET_EQNS_DECL) {
         let inner = arg(&d, 0);
         let i2 = inner.clone();
-        let x = lean_obj::closure::Closure::from_fn(2, move |args| {
+        let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
             lean_calls::lean::elab::binders::expand_let_eqns_decl(
                 &i2,
                 true,

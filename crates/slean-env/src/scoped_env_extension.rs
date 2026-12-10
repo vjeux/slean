@@ -188,7 +188,7 @@ fn modify_scopes(
             env = env::log_decl_change(env, d.clone());
         }
     }
-    let f = Closure::from_fn(1, move |mut args| {
+    let f = Closure::from_fn_local(1, move |mut args| {
         let s = Stack::from_obj(args.pop().expect("one argument"));
         f(s).into_obj()
     });
@@ -356,7 +356,7 @@ pub fn add_local_entry(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnvironmen
     let descr = ext.descr().clone();
     let pext = ext.ext().clone();
     drop(ext);
-    let f = Closure::from_fn(1, move |mut args| {
+    let f = Closure::from_fn_local(1, move |mut args| {
         let s = Stack::from_obj(args.pop().expect("one argument"));
         let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
         s.with_state_stack(stack_modify(&descr, stack, &b))

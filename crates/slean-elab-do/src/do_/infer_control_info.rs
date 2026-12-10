@@ -261,7 +261,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let s = Syntax::from_obj(stx.clone().into_obj());
     let env = term_env(m);
     let (env2, s2) = (env.clone(), s.clone());
-    let x = lean_obj::closure::Closure::from_fn(2, move |args| {
+    let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
         lean_calls::lean::elab::util::expand_macro_impl_q(
             env2.clone(),
             s2.clone(),
@@ -281,7 +281,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     )?);
     if let Some(p) = r.get() {
         let stx_new_q = p.view().1.clone();
-        let y = lean_obj::closure::Closure::from_fn(2, move |args| {
+        let y = lean_obj::closure::Closure::from_fn_local(2, move |args| {
             use lean_types::init::prelude::ResultApi;
             type MR = lean_types::init::prelude::Result<
                 lean_types::init::prelude::Exception,
