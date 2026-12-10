@@ -1159,3 +1159,4 @@ Lean.Elab.Term.expandFun = binders::expand_fun
 Lean.Elab.Term.expandFunBinders = binders::expand_fun_binders
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.expandFunBinders.loop = binders::expand_fun_binders_loop
 _private.Lean.Elab.Binders.0.Lean.Elab.Term.getFunBinderIds? = binders::get_fun_binder_ids_q
+_private.Lean.Elab.Binders.0.Lean.Elab.Term.expandBinderModifier = binders::expand_binder_modifier

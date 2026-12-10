@@ -2190,3 +2190,46 @@ pub fn get_fun_binder_ids_q(
     };
     lean_types::init::prelude::Result::ok(r, st)
 }
+
+/// `expandBinderModifier type optBinderModifier` (private in Lean): `optParam type v` for `:=
+/// v`, `autoParam type tac` for `:= by tac` (the tactic declared as syntax), `type` without one.
+pub fn expand_binder_modifier(
+    m: &mut TermM<'_>,
+    ty: Syntax,
+    opt_binder_modifier: &Syntax,
+) -> TermResult<Syntax> {
+    use crate::quot::{arg, is_none};
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+    if is_none(opt_binder_modifier) {
+        return Ok(ty);
+    }
+    let modifier = arg(opt_binder_modifier, 0);
+    let kind = lean_calls::init::prelude::get_kind(modifier.clone());
+    let app = |q: &crate::quot::Quot, f: &str, a: Syntax| {
+        let n = crate::quot::name(&[f]);
+        let fid = q.ident_pre(
+            f,
+            n.clone(),
+            vec![Preresolved::decl(n, lean_types::List::nil())],
+        );
+        q.node(mt_term_kind("app"), vec![fid, q.null(vec![ty.clone(), a])])
+    };
+    if name_beq(&kind, &mt_term_kind("binderDefault")) {
+        let q = crate::syntax::term_quot(m);
+        return Ok(app(&q, "optParam", arg(&modifier, 1)));
+    }
+    if name_beq(&kind, &mt_term_kind("binderTactic")) {
+        let tac = arg(&modifier, 2);
+        let name = lean_calls::lean::elab::binders::declare_tactic_syntax(
+            m,
+            tac.clone(),
+            LOption::none(),
+        )?;
+        let id = Syntax::from_obj(
+            lean_calls::init::meta::defs::mk_ident_from(&tac, name, false).into_obj(),
+        );
+        let q = crate::syntax::term_quot(m);
+        return Ok(app(&q, "autoParam", id));
+    }
+    Err(crate::exception::unsupported_syntax_exception())
+}
