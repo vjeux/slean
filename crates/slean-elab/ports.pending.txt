@@ -81,3 +81,4 @@ Lean.Elab.Command.mkUnexpander = notation::unexpander_entries::mk_unexpander
 Lean.Elab.Command.elabNotation = notation::en_entries::elab_notation
 _private.Lean.Elab.Syntax.0.Lean.Elab.Command.declareSyntaxCatQuotParser = syntax::cat_entries::declare_syntax_cat_quot_parser
 Lean.Elab.Command.elabDeclareSyntaxCat = syntax::cat_entries::elab_declare_syntax_cat
+Lean.Elab.Command.elabSyntaxAbbrev = syntax::sa_entries::elab_syntax_abbrev
