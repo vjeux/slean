@@ -18,6 +18,7 @@ pub mod global_attribute_in;
 pub mod info_util;
 pub mod init;
 pub mod internal_module;
+pub mod list;
 pub mod missing_docs;
 pub mod omit;
 pub mod unnecessary_seq_focus;
