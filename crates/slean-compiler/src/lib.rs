@@ -32,6 +32,7 @@ pub mod lcnf {
     pub mod live_vars;
     pub mod main_decls;
     pub mod mono_types;
+    pub mod pass_manager;
     pub mod phase_ext;
     pub mod pretty_printer;
     pub mod pull_fun_decls;
