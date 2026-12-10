@@ -916,8 +916,79 @@ pub fn result_add_foralls(m: &mut MetaM<'_>, r: &SimpResult, xs: &[Expr]) -> R<S
     }
 }
 
+/// `Simp.pre e`: the methods' `pre` simproc on `e`.
+pub fn pre(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
+    let f = lean_obj::closure::Closure::cast_ref(m.methods().pre()).clone();
+    let r = f
+        .call(m, vec![e.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    Ok(Step::from_obj(r))
+}
+
+/// `Simp.post e`: the methods' `post` simproc on `e`.
+pub fn post(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
+    let f = lean_obj::closure::Closure::cast_ref(m.methods().post()).clone();
+    let r = f
+        .call(m, vec![e.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    Ok(Step::from_obj(r))
+}
+
+/// `c.setZetaDeltaSet zetaDeltaSet initUsedZetaDelta`.
+pub fn context_set_zeta_delta_set(
+    c: Context,
+    zeta_delta_set: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+    init_used_zeta_delta: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+) -> Context {
+    c.with_zeta_delta_set(zeta_delta_set)
+        .with_init_used_zeta_delta(init_used_zeta_delta)
+}
+
+/// `c.setLctxInitIndices`: the current local context's `numIndices`.
+pub fn context_set_lctx_init_indices(m: &mut MetaM<'_>, c: Context) -> Context {
+    let n = lc::local_context::num_indices(m.lctx().clone());
+    c.with_lctx_init_indices(n)
+}
+
+/// `s.toArray`: the used origins in insertion order (their indices are distinct).
+pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
+    let map =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Origin, Nat>::cast_ref(
+            s.map(),
+        );
+    let mut v: Vec<(Origin, Nat)> = map.foldl(Vec::new(), |mut v, k: &Origin, i: &Nat| {
+        v.push((k.clone(), i.clone()));
+        v
+    });
+    v.sort_by(|a, b| a.1.cmp(&b.1));
+    LArray::from_vec(v.into_iter().map(|(o, _)| o).collect())
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn pre(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
+        super::pre(m, e)
+    }
+    pub fn post(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
+        super::post(m, e)
+    }
+    pub fn context_set_zeta_delta_set(
+        c: Context,
+        zeta_delta_set: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+        init_used_zeta_delta: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
+    ) -> Context {
+        super::context_set_zeta_delta_set(c, zeta_delta_set, init_used_zeta_delta)
+    }
+    pub fn context_set_lctx_init_indices(m: &mut MetaM<'_>, c: Context) -> MetaResult<Context> {
+        Ok(super::context_set_lctx_init_indices(m, c))
+    }
+    pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
+        super::used_simps_to_array(s)
+    }
 
     pub fn used_simps_insert_e(s: UsedSimps, thm_id: Origin) -> UsedSimps {
         super::used_simps_insert_ported(s, thm_id)

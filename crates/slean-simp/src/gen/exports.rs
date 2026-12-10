@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ff8637e90aed7f8d
+//! ports.txt fingerprint: 79346b7f10afce08
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3554,6 +3554,26 @@ lean_obj::export! {
     port "Lean.Meta.Simp.instAndThenDSimproc._lam_0" = crate::inst_globals::lams::and_then_dsimproc {
         fn l_Lean_Meta_Simp_instAndThenDSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_instAndThenDSimproc___lam__0___boxed;
+    }
+    port "Lean.Meta.Simp.pre" = crate::types::exports::pre {
+        fn l_Lean_Meta_Simp_pre(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_pre___boxed;
+    }
+    port "Lean.Meta.Simp.post" = crate::types::exports::post {
+        fn l_Lean_Meta_Simp_post(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_post___boxed;
+    }
+    port "Lean.Meta.Simp.Context.setZetaDeltaSet" = crate::types::exports::context_set_zeta_delta_set {
+        fn l_Lean_Meta_Simp_Context_setZetaDeltaSet(x0: lean_types::lean::meta::tactic::simp::types::Context, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>) -> lean_types::lean::meta::tactic::simp::types::Context;
+    }
+    port "Lean.Meta.Simp.Context.setLctxInitIndices" = crate::types::exports::context_set_lctx_init_indices {
+        fn l_Lean_Meta_Simp_Context_setLctxInitIndices(x0: lean_types::lean::meta::tactic::simp::types::Context, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Simp_Context_setLctxInitIndices___boxed;
+        red_arg l_Lean_Meta_Simp_Context_setLctxInitIndices___redArg(x0, x1 borrowed, void) boxed l_Lean_Meta_Simp_Context_setLctxInitIndices___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.UsedSimps.toArray" = crate::types::exports::used_simps_to_array {
+        fn l_Lean_Meta_Simp_UsedSimps_toArray(x0: &lean_types::lean::meta::tactic::simp::types::UsedSimps) -> lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>;
+        boxed l_Lean_Meta_Simp_UsedSimps_toArray___boxed;
     }
 }
 

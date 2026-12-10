@@ -7,14 +7,13 @@
 #![forbid(unsafe_code)]
 
 use lean_calls::lean as lc;
-use lean_containers::PersistentHashMapExt as _;
-use lean_obj::{LArray, Nat};
+use lean_obj::LArray;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
     Origin, SimpTheorem, SimpTheoremApi as _,
 };
 use lean_types::lean::meta::tactic::simp::types::{
-    Context, ContextApi as _, StateApi as _, UsedSimps, UsedSimpsApi as _,
+    Context, ContextApi as _, StateApi as _, UsedSimps,
 };
 use lean_types::monad::MetaSimpM;
 use slean_core::m;
@@ -28,17 +27,10 @@ use crate::runtime::SimpOps as _;
 
 /// `UsedSimps.toArray`: the origins in insertion order (their indices are distinct).
 fn used_simps_to_array(s: &UsedSimps) -> Vec<Origin> {
-    use lean_obj::Value as _;
-    let map =
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Origin, Nat>::cast_ref(
-            s.map(),
-        );
-    let mut v: Vec<(Origin, Nat)> = map.foldl(Vec::new(), |mut v, k: &Origin, i: &Nat| {
-        v.push((k.clone(), i.clone()));
-        v
-    });
-    v.sort_by(|a, b| a.1.cmp(&b.1));
-    v.into_iter().map(|(o, _)| o).collect()
+    crate::types::used_simps_to_array(s)
+        .iter()
+        .cloned()
+        .collect()
 }
 
 /// `ppOrigins origins`.
