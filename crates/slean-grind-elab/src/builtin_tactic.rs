@@ -251,7 +251,7 @@ pub fn eval_check(
         let Some(msg) = pp(slean_grind::handles::sym(g), &goal)?.get().cloned() else {
             return Ok(());
         };
-        lean_calls::lean::elab::tactic::grind::builtin_tactic::goal_log_info(g, msg).map(drop)
+        crate::log::log_info(g, msg)
     })
 }
 
@@ -883,14 +883,13 @@ pub fn show_state_at(
                 })
             })
         }
-        None => lean_calls::lean::elab::tactic::grind::show_state::grind_tactic_log_at(
+        None => crate::log::log_at(
             t,
             r,
             m!("no grind state"),
-            0,
+            lean_types::lean::message::MessageSeverity::Information,
             true,
-        )
-        .map(drop),
+        ),
     }
 }
 

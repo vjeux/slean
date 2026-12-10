@@ -195,7 +195,7 @@ pub fn log_error_at(
     r: &Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> Res<()> {
-    lean_calls::lean::elab::synthetic_m_vars::term_log_error_at(term(t), r, msg).map(drop)
+    crate::log::log_error_at(t, r, msg)
 }
 
 /// `logError msg`: at the current reference.

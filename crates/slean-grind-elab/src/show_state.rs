@@ -66,7 +66,7 @@ fn elab_filter(t: &mut GrindTacticM<'_>, filter: lean_types::Option<TSyntax>) ->
 
 /// `logInfo msg` at `GrindTacticM`.
 fn log_info(t: &mut GrindTacticM<'_>, msg: MessageData) -> Res<()> {
-    lean_calls::lean::elab::tactic::grind::show_state::grind_tactic_log_info(t, msg).map(drop)
+    crate::log::log_info(t, msg)
 }
 
 /// `e.isTrue` / `e.isFalse`: the constants `True` / `False`.
@@ -328,9 +328,13 @@ pub fn show_state(t: &mut GrindTacticM<'_>, filter: Filter, is_silent: bool) -> 
     let msgs = push_if_some(msgs, pp_eqcs_q(t, filter, false)?);
     let r = core_ctx(t).r#ref().clone();
     let msg = MessageData::trace(trace_data(GRIND.get(), false), m!("Grind state"), msgs);
-    // `MessageSeverity.information`
-    lean_calls::lean::elab::tactic::grind::show_state::grind_tactic_log_at(t, &r, msg, 0, is_silent)
-        .map(drop)
+    crate::log::log_at(
+        t,
+        &r,
+        msg,
+        lean_types::lean::message::MessageSeverity::Information,
+        is_silent,
+    )
 }
 
 /// `evalShowState`.

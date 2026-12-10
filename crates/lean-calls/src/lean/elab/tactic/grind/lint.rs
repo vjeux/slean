@@ -104,10 +104,6 @@ lean_obj::global! {
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
-    /// `Lean.logInfo._at_._private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.analyzeEMatchTheorem.spec_3` (calls-aux.txt)
-    pub fn meta_log_info(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00__private_Lean_Elab_Tactic_Grind_Lint_0__Lean_Elab_Tactic_Grind_analyzeEMatchTheorem_spec__3"(msg, m..4);
-    /// `Lean.logError._at_._private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintCheck.spec_0` (calls-aux.txt)
-    pub fn term_log_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00__private_Lean_Elab_Tactic_Grind_Lint_0__Lean_Elab_Tactic_Grind_elabGrindLintCheck_spec__0"(msg, m..6);
     /// `Lean.mkConstWithLevelParams._at_._private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.thmsToMessageData.spec_1` (calls-aux.txt)
     pub fn meta_mk_const_with_level_params(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkConstWithLevelParams___at___00__private_Lean_Elab_Tactic_Grind_Lint_0__Lean_Elab_Tactic_Grind_thmsToMessageData_spec__1"(decl_name, m..4);
     /// `Lean.throwError._at_._private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.checkEMatchTheorem.spec_0` (calls-aux.txt)

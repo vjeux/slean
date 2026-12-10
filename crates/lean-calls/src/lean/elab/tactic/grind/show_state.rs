@@ -68,10 +68,3 @@ lean_obj::import! {
     #[slot]
     pub fn eval_show_eqcs(m: &mut lean_types::monad::GrindTacticM<'_>, a0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Grind_ShowState_0__Lean_Elab_Tactic_Grind_evalShowEqcs"(a0, m..8);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logInfo._at_._private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowAsserted.spec_0` (calls-aux.txt)
-    pub fn grind_tactic_log_info(m: &mut lean_types::monad::GrindTacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00__private_Lean_Elab_Tactic_Grind_ShowState_0__Lean_Elab_Tactic_Grind_evalShowAsserted_spec__0"(msg, m..8);
-    /// `Lean.logAt._at_.Lean.log._at_.Lean.logInfo._at_._private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowAsserted.spec_0.spec_0.spec_2` (calls-aux.txt)
-    pub fn grind_tactic_log_at(m: &mut lean_types::monad::GrindTacticM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData, severity: u8, is_silent: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logAt___at___00Lean_log___at___00Lean_logInfo___at___00__private_Lean_Elab_Tactic_Grind_ShowState_0__Lean_Elab_Tactic_Grind_evalShowAsserted_spec__0_spec__0_spec__2"(r, msg, severity, is_silent, m..8);
-}

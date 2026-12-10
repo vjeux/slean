@@ -596,7 +596,7 @@ pub fn warn_redundant_e_match_arg(
         kinds,
         "`"
     );
-    lean_calls::lean::elab::tactic::grind::param::meta_log_warning(m, msg).map(drop)
+    crate::log::log_warning(m, msg)
 }
 
 /// `withRef ref x` at `TermElabM`.

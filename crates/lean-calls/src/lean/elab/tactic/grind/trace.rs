@@ -14,8 +14,3 @@ lean_obj::import! {
     #[slot]
     pub fn with_tracing<T0: lean_obj::Value>(m: &mut lean_types::monad::GrindTacticM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Grind_Trace_0__Lean_Elab_Tactic_Grind_withTracing"(_, x1, m..8);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logWarning._at_._private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.evalFinishTrace.spec_2` (calls-aux.txt)
-    pub fn grind_log_warning(m: &mut lean_types::monad::GrindM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00__private_Lean_Elab_Tactic_Grind_Trace_0__Lean_Elab_Tactic_Grind_evalFinishTrace_spec__2"(msg, m..9);
-}

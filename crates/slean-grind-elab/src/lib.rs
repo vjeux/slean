@@ -19,6 +19,7 @@ pub mod have;
 pub mod let_to_have;
 pub mod lift_let;
 pub mod lint;
+pub mod log;
 pub mod main_;
 pub mod norm;
 pub mod param;

@@ -138,12 +138,8 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.Meta.Grind.withProtectedMCtx._at_.Lean.Elab.Tactic.grind.spec_2` (calls-aux.txt)
     pub fn tactic_with_protected_mctx(m: &mut lean_types::monad::TacticM<'_>, config: lean_types::init::grind::config::Config, mvar_id: lean_types::lean::expr::MVarId, k: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_withProtectedMCtx___at___00Lean_Elab_Tactic_grind_spec__2"(_, config, mvar_id, k, m..8);
-    /// `Lean.logWarningAt._at_.Lean.Elab.Tactic.evalGrindCore.spec_0` (calls-aux.txt)
-    pub fn tactic_log_warning_at(m: &mut lean_types::monad::TacticM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarningAt___at___00Lean_Elab_Tactic_evalGrindCore_spec__0"(r, msg, m..8);
     /// `Lean.recordExtraModUse._at_.Lean.Elab.Tactic.evalGrind.spec_0` (calls-aux.txt)
     pub fn tactic_record_extra_mod_use(m: &mut lean_types::monad::TacticM<'_>, mod_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUse___at___00Lean_Elab_Tactic_evalGrind_spec__0"(mod_name, is_meta, m..8);
-    /// `Lean.logWarning._at_.Lean.Elab.Tactic.evalCutsat.spec_0` (calls-aux.txt)
-    pub fn tactic_log_warning(m: &mut lean_types::monad::TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00Lean_Elab_Tactic_evalCutsat_spec__0"(msg, m..8);
     /// `Lean.Meta.forallTelescope._at_._private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.elabGrindPattern.go.spec_2` (calls-aux.txt)
     pub fn term_forall_telescope(m: &mut lean_types::monad::TermM<'_>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj, cleanup_annotations: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallTelescope___at___00__private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_elabGrindPattern_go_spec__2"(_, ty, k, cleanup_annotations, m..6);
     /// `Lean.withExporting._at_.Lean.Elab.Tactic.elabInitGrindNorm.spec_2` (calls-aux.txt)

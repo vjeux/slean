@@ -243,7 +243,7 @@ pub fn eval_finish_trace(
                                         seq,
                                     )?;
                                 let next = Syntax::from_obj(next.into_obj());
-                                lean_calls::lean::elab::tactic::grind::trace::grind_log_warning(
+                                crate::log::log_warning(
                                     g,
                                     m!(
                                         "generated tactic cannot close the goal",
