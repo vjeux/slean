@@ -454,3 +454,8 @@ pub fn congr_placeholder_proof() -> Expr {
 pub fn eq_congr_symm_placeholder_proof() -> Expr {
     EQ_CONGR_SYMM_PLACEHOLDER_PROOF.get().clone()
 }
+
+/// `MethodsRefPointed` (private opaque `NonemptyType`, `Types.lean`): a type witness, erased.
+pub fn methods_ref_pointed() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}

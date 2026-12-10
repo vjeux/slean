@@ -1535,3 +1535,4 @@ Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfNatModuleM = arith::comm_ring::
 # pending: _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.Action.hugeNumber = intro::huge_number
 # pending: Lean.Meta.Grind.Order.instLEWeight = order::order_m::inst_le_weight
 # pending: Lean.Meta.Grind.Order.instLTWeight = order::order_m::inst_lt_weight
+# pending: _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed = types_misc::methods_ref_pointed
