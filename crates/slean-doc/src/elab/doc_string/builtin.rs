@@ -1443,7 +1443,7 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
             None => return Ok(Inl::code(code)),
             Some(e) => exns.push(e),
         }
-        c::throw_or_nest(
+        throw_or_nest(
             m,
             msg::of_str("Couldn't resolve conv tactic"),
             LArray::from_vec(exns),
@@ -1562,7 +1562,7 @@ pub fn attr(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
             }
             Err(e) => exns.push(e),
         }
-        c::throw_or_nest(
+        throw_or_nest(
             m,
             msg::of_str("Couldn't parse attributes"),
             LArray::from_vec(exns),
@@ -2332,7 +2332,7 @@ pub fn option(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
                     },
                     |m, e2: Exception| {
                         let msg = msg::of_str("Expected an option name or a valid `set_option`");
-                        c::throw_or_nest(m, msg, LArray::from_vec(vec![e1.clone(), e2]))
+                        throw_or_nest(m, msg, LArray::from_vec(vec![e1.clone(), e2]))
                     },
                 )
             },
@@ -2945,3 +2945,19 @@ pub fn lean_flag_hint(
 pub mod keywords;
 pub mod parsing;
 pub mod postponed;
+
+/// `throwOrNest msg exns`: the only exception itself, or `msg` with all of them nested.
+pub fn throw_or_nest<T>(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exception>) -> R<T> {
+    if exns.len() == 1 {
+        return Err(exns.iter().next().expect("one exception").clone());
+    }
+    match c::doc_throw_error_with_nested_errors(m, msg, exns) {
+        Err(e) => Err(e),
+        Ok(_) => unreachable!("throwErrorWithNestedErrors throws"),
+    }
+}
+
+/// `throwOrNest`'s entry.
+pub fn throw_or_nest_entry(m: &mut DocM<'_>, msg: MessageData, exns: LArray<Exception>) -> R<Obj> {
+    throw_or_nest(m, msg, exns)
+}
