@@ -1007,3 +1007,65 @@ pub fn entry_norm(m: &mut ACM<'_>, e: AcExpr) -> Res<Seq> {
 
 #[allow(dead_code)]
 fn _unused(_: LOption<Expr>) {}
+
+fn check_result_of(n: u8) -> lean_types::lean::meta::tactic::grind::check_result::CheckResult {
+    use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
+    match n {
+        0 => CheckResult::None,
+        1 => CheckResult::Progress,
+        2 => CheckResult::Propagated,
+        _ => CheckResult::Closed,
+    }
+}
+
+/// `check` (`AC/Eq.lean`): every operator's structure checked (under `profileitM "grind ac"`),
+/// the invariants checked before and after (also when a check throws).
+pub fn check(
+    g: &mut GoalM<'_>,
+) -> Res<lean_types::lean::meta::tactic::grind::check_result::CheckResult> {
+    use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
+    let r = crate::handles::profileit_goal(g, "grind ac", |g| {
+        if crate::ac::util::check_max_steps(g)? {
+            return Ok(lean_types::Boxed::new(CheckResult::None as u8));
+        }
+        let mut result = CheckResult::None;
+        lean_calls::lean::meta::tactic::grind::ac::inv::check_invariants(g)?;
+        let body = (|| -> Res<CheckResult> {
+            let n = {
+                use lean_types::lean::meta::tactic::grind::ac::types::StateApi;
+                crate::ac::util::get_prime(g)?.structs().len()
+            };
+            for op_id in 0..n {
+                let r = crate::ac::util::run(g, Nat::small(op_id), check_struct)?;
+                result = crate::check_result::join(result, r);
+                if crate::goal_types::is_inconsistent(g)? {
+                    return Ok(CheckResult::Closed);
+                }
+            }
+            Ok(result)
+        })();
+        // `finally checkInvariants`.
+        lean_calls::lean::meta::tactic::grind::ac::inv::check_invariants(g)?;
+        Ok(lean_types::Boxed::new(body? as u8))
+    })?;
+    Ok(check_result_of(r.get()))
+}
+
+/// `check'`: whether `check` did anything.
+pub fn check_prime(g: &mut GoalM<'_>) -> Res<bool> {
+    use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
+    Ok(check(g)? != CheckResult::None)
+}
+
+/// `mkEqData e r`: `e`'s normal form `s` as the simplified constraint `s = s`.
+pub fn mk_eq_data(
+    m: &mut ACM<'_>,
+    e: Expr,
+    r: AcExpr,
+) -> Res<lean_types::lean::meta::tactic::grind::ac::eq::EqData> {
+    use lean_types::lean::meta::tactic::grind::ac::eq::{EqData, EqDataApi};
+    let s = norm(m, &r)?;
+    let c = mk_eq_cnstr(m, s.clone(), s.clone(), EqCnstrProof::refl(s))?;
+    let c = simplify_rhs(m, c)?;
+    Ok(EqData::mk(e, r, c))
+}
