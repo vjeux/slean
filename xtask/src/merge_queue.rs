@@ -409,14 +409,19 @@ fn sides(dir: &Path, base: &str, applied: &[(Entry, String)]) -> Result<Vec<Stri
 /// The check of a batch: `cargo xtask pre-push --no-fetch --check-only --batch-sides SIDES` on the
 /// checked-out tree.
 fn pre_push_check(dir: &Path, sides: &[String]) -> Result<(), String> {
-    // A tree from before `--batch-sides` (the batch's own pre-push runs) gets the full check.
+    // The batch's own pre-push when it knows `--batch-sides`; a tree from before it gets this
+    // binary's (the merger is built in its worktree, so its checks run on the checked-out batch).
     let knows_sides = std::fs::read_to_string(dir.join("xtask/src/prepush.rs"))
         .is_ok_and(|s| s.contains("batch-sides"));
-    let mut cmd = std::process::Command::new("cargo");
-    cmd.args(["xtask", "pre-push", "--no-fetch", "--check-only"]);
-    if knows_sides {
-        cmd.arg("--batch-sides").arg(sides.join(","));
-    }
+    let mut cmd = if knows_sides {
+        let mut c = std::process::Command::new("cargo");
+        c.arg("xtask");
+        c
+    } else {
+        std::process::Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+    };
+    cmd.args(["pre-push", "--no-fetch", "--check-only", "--batch-sides"])
+        .arg(sides.join(","));
     let o = cmd
         .current_dir(dir)
         .output()
