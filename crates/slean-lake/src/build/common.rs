@@ -1084,8 +1084,19 @@ pub fn build_file_unless_up_to_date_prime(
     ctx: &Obj,
     state: Obj,
 ) -> Obj {
-    use lean_types::init::system::io::SystemTime;
     let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let r = build_file_prime_in(&mut m, file, build, text);
+    m.finish(r)
+}
+
+/// `buildFileUnlessUpToDate' file build text` within a running port.
+pub(crate) fn build_file_prime_in(
+    m: &mut JobM<'_>,
+    file: FilePath,
+    build: Obj,
+    text: bool,
+) -> Result<Obj, Failed> {
+    use lean_types::init::system::io::SystemTime;
     let trace_file = path(&format!("{}.trace", path_string(&file)));
     let ce = lean_obj::closure::Closure::from_fn(2, |args| {
         let p = FilePath::cast_ref(&args[0]);
@@ -1115,11 +1126,11 @@ pub fn build_file_unless_up_to_date_prime(
         m.finish(r)
     })
     .into_obj();
-    let r = (|| {
+    (|| {
         let dep_trace = m.trace().clone();
         let old = SystemTime::cast_ref(crate::build::trace::fields(&dep_trace).2).clone();
         build_unless_in(
-            &mut m,
+            m,
             &ce,
             &gm,
             &file.clone().into_obj(),
@@ -1129,7 +1140,7 @@ pub fn build_file_unless_up_to_date_prime(
             BUILD,
             &old,
         )?;
-        let hash = fetch_hash_in(&mut m, &file, text)?;
+        let hash = fetch_hash_in(m, &file, text)?;
         let mtime = m.log.io(trace::get_file_m_time(&file))?;
         m.set_trace(trace::trace(
             file.to_string().clone(),
@@ -1138,8 +1149,7 @@ pub fn build_file_unless_up_to_date_prime(
             mtime.into_obj(),
         ));
         Ok(Obj::boxed(0))
-    })();
-    m.finish(r)
+    })()
 }
 
 // ----- Resolving artifacts in the Lake cache (downloading them from their cache service).
@@ -1518,7 +1528,7 @@ fn compute_artifact_in(
 }
 
 /// A `LogIO` result (`EResult`) adopted into the port's log.
-fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
+pub(crate) fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
     let c = r.ctor().expect("an EResult");
     m.log = Log::of(c.field(1).clone());
     if c.tag() == 0 {
@@ -1899,7 +1909,7 @@ pub fn add_pure_trace(
 /// `addPureTrace args caption` of an array of strings within a running port: `Hash.ofHashable`
 /// of the array (`mixHash` from 7 over the strings' hashes, then mixed into `Hash.nil`) and its
 /// `#[a, b]` form.
-fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption: &str) {
+pub(crate) fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption: &str) {
     let arr = args.iter().fold(7u64, |r, s| {
         trace::hash_mix(r, lean_calls::init::prelude::hash(&LString::new(s)))
     });
@@ -1930,18 +1940,18 @@ fn compile_o_in(
 /// The Lean installation of the build (`getLeanInstall`: the workspace's `lakeEnv.lean`).
 /// A `LeanInstall` holds `sysroot`, `githash`, `srcDir`, `leanLibDir`, `includeDir` (4), ...,
 /// `ar` (13), `cc` (14), `cFlags`, `linkStaticFlags`, `linkSharedFlags`, `ccFlags` (18), ...
-fn lean_install(m: &JobM<'_>) -> Obj {
+pub(crate) fn lean_install(m: &JobM<'_>) -> Obj {
     let ws = m.ctx.ctor().expect("a BuildContext").field(1);
     let env = ws.ctor().expect("a Workspace").field(0);
     env.ctor().expect("an Env").field(1).clone()
 }
 
-fn strings(a: &LArray<LString>) -> Vec<String> {
+pub(crate) fn strings(a: &LArray<LString>) -> Vec<String> {
     a.iter().map(|s| s.as_str().to_string()).collect()
 }
 
 /// A `JobM` action (closure of the context, state and world) from a Rust body.
-fn job_action(body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + 'static) -> Obj {
+pub(crate) fn job_action(body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + 'static) -> Obj {
     Closure::from_fn(7, move |args| {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
         let store = Store::cast_ref(&args[3]);
@@ -1954,7 +1964,33 @@ fn job_action(body: impl Fn(&mut JobM<'_>) -> Result<Obj, Failed> + 'static) -> 
 
 /// `srcJob.mapM f` with a Rust body for `f` (kind `FilePath`, default priority, not sync).
 #[allow(clippy::too_many_arguments)]
-fn map_file_job(
+pub(crate) fn map_file_job(
+    job: Obj,
+    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    map_job_kind(
+        DATA_KIND_FILE_PATH_C.get().clone(),
+        job,
+        body,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// `job.mapM f` with a Rust body for `f` (the result of `kind`, default priority, not sync).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn map_job_kind(
+    kind: Obj,
     job: Obj,
     body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
     fetch: Obj,
@@ -1973,7 +2009,7 @@ fn map_file_job(
     })
     .into_obj();
     crate::build::job_monad::map_m(
-        DATA_KIND_FILE_PATH_C.get().clone(),
+        kind,
         job,
         f,
         Nat::from_u64(0),
@@ -2178,7 +2214,7 @@ pub fn build_static_lib(
 // ----- Shared libraries and executables.
 
 /// `sharedLibExt`: `dll`, `dylib` or `so`.
-fn shared_lib_ext() -> &'static str {
+pub(crate) fn shared_lib_ext() -> &'static str {
     if cfg!(windows) {
         "dll"
     } else if cfg!(target_os = "macos") {
@@ -2223,7 +2259,7 @@ fn deployment_target_in(m: &mut JobM<'_>, ver: &LOption<LString>) -> LOption<LSt
 }
 
 /// A `Dynlib` `{name, path, deps, plugin}` (no runtime-only dependencies).
-fn dynlib(name: LString, path: Obj, deps: Obj, plugin: bool) -> Obj {
+pub(crate) fn dynlib(name: LString, path: Obj, deps: Obj, plugin: bool) -> Obj {
     Obj::new_ctor(
         0,
         [path, name.into_obj(), deps, LArray::<Obj>::new().into_obj()],
@@ -2233,7 +2269,7 @@ fn dynlib(name: LString, path: Obj, deps: Obj, plugin: bool) -> Obj {
     .finish()
 }
 
-fn la(v: Vec<String>) -> LArray<LString> {
+pub(crate) fn la(v: Vec<String>) -> LArray<LString> {
     LArray::from_vec(v.iter().map(|s| LString::new(s)).collect())
 }
 
@@ -2442,7 +2478,7 @@ pub fn build_lean_shared_lib_sync(
 
 /// `buildLeanExeSync` within a running port.
 #[allow(clippy::too_many_arguments)]
-fn build_lean_exe_sync_in(
+pub(crate) fn build_lean_exe_sync_in(
     m: &mut JobM<'_>,
     exe_file: &FilePath,
     link_objs: LArray<FilePath>,

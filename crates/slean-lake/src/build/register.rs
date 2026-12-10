@@ -92,15 +92,7 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
 /// thread's standard output and error redirected into a buffer (restored afterwards); on
 /// success, non-empty output is logged as `stdout/stderr:` information.
 #[allow(clippy::too_many_arguments)]
-fn with_logged_io(
-    x: &Obj,
-    fetch: Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    log: Obj,
-) -> Obj {
+fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
     use lean_calls::init::system::io::{of_buffer, set_stderr, set_stdout};
     let empty = Obj::new_ctor(
         0,
@@ -115,16 +107,7 @@ fn with_logged_io(
     let stream = of_buffer(buf.clone());
     let old_out = set_stdout(stream.clone());
     let old_err = set_stderr(stream);
-    let args = vec![
-        fetch,
-        pkg.as_obj().clone(),
-        stack.clone(),
-        store.as_obj().clone(),
-        ctx.clone(),
-        log,
-        Obj::boxed(0),
-    ];
-    let r = Closure::cast_ref(x).apply(args);
+    let r = run(log);
     let _ = set_stdout(old_out);
     let _ = set_stderr(old_err);
     let c = r.ctor().expect("an EResult");
@@ -164,18 +147,9 @@ fn with_logged_io(
 /// `ensureJob x` within a port: `x` with logged IO; the log it adds goes to the job (prepended
 /// to its result), and a failure becomes a failed job (`Job.error`) holding that log.
 #[allow(clippy::too_many_arguments)]
-fn ensure(
-    kind: Obj,
-    x: &Obj,
-    fetch: Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    log: Obj,
-) -> (Obj, Obj) {
+fn ensure(kind: Obj, log: Obj, run: impl FnOnce(Obj) -> Obj) -> (Obj, Obj) {
     let ini = crate::util::log::log_size(&log).into_obj();
-    let r = with_logged_io(x, fetch, pkg, stack, store, ctx, log);
+    let r = with_logged_io(log, run);
     let c = r.ctor().expect("an EResult");
     let log = c.field(1).clone();
     let split = |log: Obj| {
@@ -228,7 +202,9 @@ pub fn ensure_job(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let (job, log) = ensure(kind, &x, fetch, pkg, stack, store, ctx, log);
+    let (job, log) = ensure(kind, log, |log| {
+        run_fetch(&x, fetch, pkg, stack, store, ctx, log)
+    });
     eresult(0, job, log)
 }
 
@@ -246,7 +222,9 @@ pub fn with_register_job(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let (job, log) = ensure(kind, &x, fetch, pkg, stack, store, ctx, log);
+    let (job, log) = ensure(kind, log, |log| {
+        run_fetch(&x, fetch, pkg, stack, store, ctx, log)
+    });
     eresult(0, register(ctx, caption, job, optional), log)
 }
 
@@ -269,4 +247,39 @@ pub fn maybe_register_job(
         job
     };
     eresult(0, job, log)
+}
+
+/// `x.toFn fetch pkg? stack store ctx log` for a `FetchM` action.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_fetch(
+    x: &Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    Closure::cast_ref(x).apply(vec![
+        fetch,
+        pkg.as_obj().clone(),
+        stack.clone(),
+        store.as_obj().clone(),
+        ctx.clone(),
+        log,
+        Obj::boxed(0),
+    ])
+}
+
+/// `withRegisterJob caption x optional` with `x` a Rust body (the log to an `EResult`).
+pub(crate) fn with_register_job_rs(
+    kind: Obj,
+    caption: LString,
+    optional: bool,
+    ctx: &Obj,
+    log: Obj,
+    run: impl FnOnce(Obj) -> Obj,
+) -> Obj {
+    let (job, log) = ensure(kind, log, run);
+    eresult(0, register(ctx, caption, job, optional), log)
 }
