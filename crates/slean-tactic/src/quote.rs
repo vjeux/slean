@@ -1,0 +1,106 @@
+//! The syntax a quotation denotes (Lean's `Lean.Elab.Quotation` expansion), for ports of
+//! quotation-building code.
+//!
+//! A quotation `` `(f $x) `` evaluates to nodes and atoms carrying `SourceInfo.fromRef ref`
+//! (`MonadRef.mkInfoFromRefPos`), identifiers written in the quotation get the current macro scope
+//! (`addMacroScope quotContext n currMacroScope`) and the global names they resolved to where the
+//! quotation was written, and antiquotations are spliced unchanged. Ports build the same tree with
+//! [`Q`]; the expansion of each quotation can be printed from the reference toolchain or read in
+//! the module's generated C.
+
+use lean_obj::{LArray, LString, LeanStatic, Nat, Value};
+use lean_types::List;
+use lean_types::init::prelude::{
+    Name, PosRaw, Preresolved, PreresolvedApi, SourceInfo, SubstringRaw, SubstringRawApi, Syntax,
+    SyntaxApi,
+};
+use lean_types::lean::core_m::{Context as CoreContext, ContextApi};
+use lean_types::prelude::*;
+
+/// The context of one quotation's evaluation.
+pub struct Q {
+    pub info: SourceInfo,
+    quot_context: Name,
+    scope: Nat,
+}
+
+impl Q {
+    /// The quotation's source info and macro scope, read from the core context.
+    pub fn new(core: &CoreContext) -> Q {
+        let cold = core.to_cold();
+        Q {
+            info: lean_calls::init::prelude::from_ref(core.r#ref(), false),
+            quot_context: cold.quot_context().clone(),
+            scope: cold.curr_macro_scope().clone(),
+        }
+    }
+
+    /// `Syntax.node info kind args`.
+    pub fn node(&self, kind: &LeanStatic<Name>, args: Vec<Syntax>) -> Syntax {
+        self.node_of(kind.get(), args)
+    }
+
+    /// `Syntax.node info kind args`, for a kind not in a static.
+    pub fn node_of(&self, kind: &Name, args: Vec<Syntax>) -> Syntax {
+        Syntax::node(self.info.clone(), kind.clone(), LArray::from_vec(args))
+    }
+
+    /// A `null` node.
+    pub fn null(&self, args: Vec<Syntax>) -> Syntax {
+        self.node_of(crate::syntax::null_kind(), args)
+    }
+
+    /// `Syntax.atom info s`.
+    pub fn atom(&self, s: &str) -> Syntax {
+        Syntax::atom(self.info.clone(), LString::new(s))
+    }
+
+    /// An identifier written in the quotation: `raw` is its text, `name` the name it denotes
+    /// (scoped here) and `pre` the declarations and namespaces it resolved to.
+    pub fn ident(&self, raw: &str, name: &Name, pre: Vec<Preresolved>) -> Syntax {
+        let scoped = lean_calls::init::prelude::lean_add_macro_scope(
+            self.quot_context.clone(),
+            name.clone(),
+            self.scope.clone(),
+        );
+        Syntax::ident(
+            self.info.clone(),
+            raw_substring(raw),
+            scoped,
+            List::from_vec(pre),
+        )
+    }
+
+    /// A `hygieneInfo` node (the hygiene of `(`, `fun`, `⟨…⟩` and others): an empty
+    /// identifier carrying the namespaces open where the quotation was written.
+    pub fn hygiene_info(&self, kind: &LeanStatic<Name>, namespaces: &[Name]) -> Syntax {
+        let pre = namespaces
+            .iter()
+            .map(|n| Preresolved::namespace(n.clone()))
+            .collect();
+        let id = self.ident("", &crate::names::anonymous(), pre);
+        self.node(kind, vec![id])
+    }
+}
+
+/// `s.toRawSubstring`.
+pub fn raw_substring(s: &str) -> SubstringRaw {
+    // `String.Pos.Raw` is its byte index.
+    let pos = |n: usize| PosRaw::from_obj(Nat::small(n).into_obj());
+    SubstringRaw::mk(LString::new(s), pos(0), pos(s.len()))
+}
+
+/// `Preresolved.decl n []`.
+pub fn decl(n: &Name) -> Preresolved {
+    Preresolved::decl(n.clone(), List::nil())
+}
+
+/// `mkIdent n`: an identifier without source info or preresolution.
+pub fn mk_ident(n: &Name) -> Syntax {
+    Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n.clone()).into_obj())
+}
+
+/// `mkCIdent n`: a reference to the global `n` that local names cannot capture.
+pub fn mk_c_ident(n: &Name) -> Syntax {
+    Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident(n.clone()).into_obj())
+}
