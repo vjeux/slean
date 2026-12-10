@@ -108,7 +108,7 @@ pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> 
     }
     if !i.is_zero() {
         crate::sym_m::lean_panic(
-            "PANIC at Lean.Elab.PartialFixpoint.mkAdmProj Lean.Elab.PreDefinition.PartialFixpoint.Induction:33:4: assertion violation: i == 0\n    ",
+            "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj Lean.Elab.PreDefinition.PartialFixpoint.Induction:33:4: assertion violation: i == 0\n    ",
         );
     }
     Ok(e.clone())
@@ -128,7 +128,7 @@ pub fn ccpo_prod_projs(n: &Nat, inst: &Expr) -> LArray<Expr> {
                 .as_str()
                 .to_string();
             crate::sym_m::lean_panic(&format!(
-                "PANIC at Lean.Elab.PartialFixpoint.CCPOProdProjs Lean.Elab.PreDefinition.PartialFixpoint.Induction:41:8: isOptionFixpoint: unexpected CCPO instance {s}"
+                "PANIC at _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs Lean.Elab.PreDefinition.PartialFixpoint.Induction:41:8: isOptionFixpoint: unexpected CCPO instance {s}"
             ));
             return LArray::from_vec(Vec::new());
         };
@@ -274,7 +274,7 @@ pub fn mk_is_meet_proof(
     let mut proof = match component_proofs.last() {
         Some(p) => p.clone(),
         None => {
-            crate::sym_m::lean_panic("PANIC at Array.back! Init.GetElem:0:0: index out of bounds");
+            crate::sym_m::lean_panic("Error: index out of bounds");
             crate::elab::pre_definition::util::expr_default()
         }
     };
@@ -333,9 +333,7 @@ pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
         let (ys, r) = match ysr.split_last() {
             Some((r, ys)) => (ys.to_vec(), r.clone()),
             None => {
-                crate::sym_m::lean_panic(
-                    "PANIC at Array.back! Init.GetElem:0:0: index out of bounds",
-                );
+                crate::sym_m::lean_panic("Error: index out of bounds");
                 (
                     Vec::new(),
                     crate::elab::pre_definition::util::expr_default(),

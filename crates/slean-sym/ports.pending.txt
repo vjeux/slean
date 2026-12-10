@@ -1,23 +1,2 @@
 # Ports written on the safe API and switched off until their batch's landing gate (spec 004 FR3):
 # they move to ports.txt in the commit that switches the batch on.
-# Batch P (kernel-perf): WF.GuessLex's measures (the call evaluation, search and explanations stay compiled).
-Lean.Elab.WF.GuessLex.originalVarNames = elab::pre_definition::wf::guess_lex::entry_original_var_names
-Lean.Elab.WF.GuessLex.mayOmitSizeOf = elab::pre_definition::wf::guess_lex::entry_may_omit_size_of
-Lean.Elab.WF.GuessLex.simpleMeasures = elab::pre_definition::wf::guess_lex::entry_simple_measures
-Lean.Elab.WF.GuessLex.isNatCmp = elab::pre_definition::wf::guess_lex::entry_is_nat_cmp
-Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel = elab::pre_definition::wf::guess_lex::entry_to_nat_rel
-Lean.Elab.WF.GuessLex.mkProdElem = elab::pre_definition::wf::guess_lex::entry_mk_prod_elem
-Lean.Elab.WF.GuessLex.toTerminationMeasures = elab::pre_definition::wf::guess_lex::entry_to_termination_measures
-# Batch P (kernel-perf): PartialFixpoint.Induction's building blocks (deriveInduction stays compiled).
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmAnd = elab::pre_definition::partial_fixpoint::induction::entry_mk_adm_and
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj = elab::pre_definition::partial_fixpoint::induction::entry_mk_adm_proj
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs = elab::pre_definition::partial_fixpoint::induction::entry_ccpo_prod_projs
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRel = elab::pre_definition::partial_fixpoint::induction::entry_unfold_pred_rel
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.numberNames = elab::pre_definition::partial_fixpoint::induction::entry_number_names
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkIsMeetProof = elab::pre_definition::partial_fixpoint::induction::entry_mk_is_meet_proof
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkOptionAdm = elab::pre_definition::partial_fixpoint::induction::entry_mk_option_adm
-# Batch P (kernel-perf): PartialFixpoint.Eqns' unfolding steps (mkFixEq, registerEqnsInfo, mkUnfoldEq stay compiled).
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix = elab::pre_definition::partial_fixpoint::eqns::entry_delta_lhs_until_fix
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixUnder = elab::pre_definition::partial_fixpoint::eqns::entry_rw_fix_under
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq = elab::pre_definition::partial_fixpoint::eqns::entry_rw_fix_eq
-_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEqWith = elab::pre_definition::partial_fixpoint::eqns::entry_rw_fix_eq_with

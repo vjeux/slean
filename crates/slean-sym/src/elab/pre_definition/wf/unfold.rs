@@ -39,7 +39,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         let target = lean_calls::lean::meta::tactic::util::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             crate::sym_m::lean_panic(
-                "PANIC at Lean.Elab.WF.rwFixEq Lean.Elab.PreDefinition.WF.Unfold:34:41: unreachable code has been reached",
+                "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq Lean.Elab.PreDefinition.WF.Unfold:34:41: unreachable code has been reached",
             );
             return Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
                 .get()
@@ -155,7 +155,7 @@ pub fn split_match_or_cases_on(
     );
     if !matches!(discr.view(), lean_types::lean::expr::ExprView::Fvar { .. }) {
         crate::sym_m::lean_panic(
-            "PANIC at Lean.Elab.WF.splitMatchOrCasesOn Lean.Elab.PreDefinition.WF.Unfold:79:4: assertion violation: discr.isFVar\n    ",
+            "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn Lean.Elab.PreDefinition.WF.Unfold:79:4: assertion violation: discr.isFVar\n    ",
         );
     }
     let fvar = lean_calls::lean::expr::fvar_id_bang(&discr);

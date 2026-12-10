@@ -572,6 +572,10 @@ Lean.Elab.PreDefinition.WF.Unfold
 Lean.Elab.PreDefinition.WF.Rel
 Lean.Elab.PreDefinition.PartialFixpoint.Induction
 Lean.Elab.PreDefinition.PartialFixpoint.Eqns
+Lean.Elab.PreDefinition.Structural.Main
+Lean.Elab.PreDefinition.Structural.SmartUnfolding
+Lean.Elab.PreDefinition.PartialFixpoint.Main
+Lean.Elab.PreDefinition.WF.Preprocess
 Lean.Elab.PreDefinition.WF.GuessLex
 # olean/db: Lean.Data.JsonRpc (instFromJsonMessage for parseMessageMetaData)
 Lean.Data.JsonRpc
