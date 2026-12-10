@@ -28,3 +28,4 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType = elab::pre_d
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.isIrrelevant = elab::pre_definition::eqns::entry_save_eqn_is_irrelevant
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.pushDecl = elab::pre_definition::eqns::entry_save_eqn_push_decl
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.collectDeps = elab::pre_definition::eqns::entry_save_eqn_collect_deps
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes = elab::pre_definition::eqns::entry_mk_eqn_types

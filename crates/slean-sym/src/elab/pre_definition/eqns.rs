@@ -714,3 +714,147 @@ pub fn entry_save_eqn_collect_deps(
     let (s, v) = save_eqn_collect_deps(m, set, ids.iter().cloned().collect(), ty)?;
     Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
 }
+
+crate::name! {
+    ELAB_DEFINITION_EQNS = "Elab.definition.eqns",
+}
+
+/// The declarations of a local context, in order (gaps skipped).
+fn lctx_decls(lctx: &LocalContext) -> Vec<lean_types::lean::local_context::LocalDecl> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    use lean_types::lean::local_context::LocalContextApi;
+    lctx.decls().foldl(
+        Vec::new(),
+        |mut v, d: &lean_types::Option<lean_types::lean::local_context::LocalDecl>| {
+            if let Some(d) = d.get() {
+                v.push(d.clone());
+            }
+            v
+        },
+    )
+}
+
+/// `mvarId.getType'`: the goal's type in weak head normal form, metavariables instantiated.
+fn get_type_prime(m: &mut MetaM<'_>, g: &MVarId) -> Res<Expr> {
+    let ty = {
+        use lean_types::lean::metavar_context::MetavarDeclApi;
+        slean_meta::imports::mvar_id_get_decl(m, g.clone())?
+            .r#type()
+            .clone()
+    };
+    let ty = m.whnf(ty)?;
+    Ok(m.instantiate_mvars(ty))
+}
+
+/// `saveEqn mvarId`: the goal's equation, closed over the variables it needs, pushed.
+fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::util::collect_f_vars::StateApi;
+    let ty = with_context(m, g, |m| {
+        let target = get_type_prime(m, g)?;
+        let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+            .get()
+            .clone();
+        let mut st = lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, target.clone());
+        let decls = lctx_decls(&m.lctx().clone());
+        for decl in decls.iter().rev() {
+            let id = lean_calls::lean::local_context::fvar_id(decl);
+            if st.fvar_set().contains(fvar_cmp, &id) {
+                let dt = m.instantiate_mvars(lean_calls::lean::local_context::r_type(decl));
+                st = lean_calls::lean::util::collect_f_vars::collect_f_vars(st, dt);
+            }
+        }
+        let mut set: FVarIdSet = st.fvar_set().clone();
+        let found: Vec<FVarId> = set.foldl(Vec::new(), |mut v, k| {
+            v.push(k.clone());
+            v
+        });
+        let sorted = lean_calls::lean::meta::basic::sort_f_var_ids(m, LArray::from_vec(found))?;
+        let mut ids: Vec<FVarId> = sorted.iter().cloned().collect();
+        loop {
+            let mut modified = false;
+            for decl in lctx_decls(&m.lctx().clone()) {
+                let id = lean_calls::lean::local_context::fvar_id(&decl);
+                if set.contains(fvar_cmp, &id) {
+                    continue;
+                }
+                let dty = lean_calls::lean::local_context::r_type(&decl);
+                if slean_meta::infer_type::is_prop(m, &dty)? {
+                    let t = m.instantiate_mvars(dty);
+                    if !save_eqn_is_irrelevant(&set, &t) {
+                        modified = true;
+                        (set, ids) = save_eqn_push_decl(m, set, ids, &decl)?;
+                    }
+                }
+            }
+            if !modified {
+                break;
+            }
+        }
+        let xs: Vec<Expr> = ids.iter().map(|i| Expr::fvar(i.clone())).collect();
+        let ty =
+            crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, &xs, target)?;
+        simp_eqn_type(m, &ty)
+    })?;
+    out.push(ty);
+    Ok(())
+}
+
+/// `mkEqnTypes.go mvarId`.
+fn mk_eqn_types_go(
+    m: &mut MetaM<'_>,
+    decl_names: &LArray<Name>,
+    g: MVarId,
+    out: &mut Vec<Expr>,
+) -> Res<()> {
+    let g2 = g.clone();
+    slean_core::rt::trace::trace(m, ELAB_DEFINITION_EQNS.get(), || {
+        c(
+            of_str("mkEqnTypes step\n"),
+            lean_types::lean::message::MessageData::of_goal(g2),
+        )
+    })?;
+    if let Some(g) = expand_rhs_q(m, &g)? {
+        return mk_eqn_types_go(m, decl_names, g, out);
+    }
+    let ty = get_type_prime(m, &g)?;
+    if should_use_simp_match(m, &ty)? {
+        if let Some(g) =
+            lean_calls::lean::elab::pre_definition::eqns_utils::simp_match_q(m, g.clone())?
+                .get()
+                .cloned()
+        {
+            return mk_eqn_types_go(m, decl_names, g, out);
+        }
+    }
+    if let Some(gs) = lean_calls::lean::elab::pre_definition::eqns::split_match_q(
+        m,
+        g.clone(),
+        decl_names.clone(),
+    )?
+    .get()
+    .cloned()
+    {
+        for g in gs.iter() {
+            mk_eqn_types_go(m, decl_names, g.clone(), out)?;
+        }
+        return Ok(());
+    }
+    save_eqn(m, &g, out)
+}
+
+/// `mkEqnTypes declNames mvarId`: the equation types of the goal's cases.
+pub fn mk_eqn_types(m: &mut MetaM<'_>, decl_names: &LArray<Name>, g: MVarId) -> Res<LArray<Expr>> {
+    let mut out = Vec::new();
+    mk_eqn_types_go(m, decl_names, g, &mut out)?;
+    Ok(LArray::from_vec(out))
+}
+
+/// `mkEqnTypes declNames mvarId`.
+pub fn entry_mk_eqn_types(
+    m: &mut MetaM<'_>,
+    decl_names: LArray<Name>,
+    g: MVarId,
+) -> Res<LArray<Expr>> {
+    mk_eqn_types(m, &decl_names, g)
+}
