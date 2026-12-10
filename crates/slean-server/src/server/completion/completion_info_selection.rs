@@ -246,3 +246,81 @@ pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: Comple
 fn _unused(_: Obj) {
     let _ = support::world;
 }
+
+/// `computePrioritizedCompletionPartitions items` (inlined into its caller by Lean's compiler):
+/// the items grouped by (identifier completion?, size of the info's range), the groups ordered
+/// non-identifier first, ranged before unranged, smaller ranges first.
+fn compute_prioritized_completion_partitions(
+    items: Vec<Prod<ContextualizedCompletionInfo, Nat>>,
+) -> LArray<LArray<Prod<ContextualizedCompletionInfo, Nat>>> {
+    use lean_types::lean::elab::info_tree::types::InfoApi as _;
+    // `items.groupByKey`: every key's items in order. The keys are distinct and the order below
+    // is total on distinct keys, so the hash map's iteration order does not show.
+    let mut partitions: Vec<(
+        (bool, Option<Nat>),
+        Vec<Prod<ContextualizedCompletionInfo, Nat>>,
+    )> = Vec::new();
+    for item in items {
+        let info = item.fst().info().clone();
+        let is_id = matches!(info.view(), CompletionInfoView::Id { .. });
+        let size_q = info_util::size_q(&Info::of_completion_info(info))
+            .get()
+            .map(|p| p.byte_idx().clone());
+        let key = (is_id, size_q);
+        match partitions.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, v)) => v.push(item),
+            None => partitions.push((key, vec![item])),
+        }
+    }
+    let mut lt = |a: &(
+        (bool, Option<Nat>),
+        Vec<Prod<ContextualizedCompletionInfo, Nat>>,
+    ),
+                  b: &(
+        (bool, Option<Nat>),
+        Vec<Prod<ContextualizedCompletionInfo, Nat>>,
+    )| {
+        let ((id1, size1), (id2, size2)) = (&a.0, &b.0);
+        match (size1, size2) {
+            (Some(_), None) => true,
+            (None, Some(_)) => false,
+            _ => match (id1, id2) {
+                (false, true) => true,
+                (true, false) => false,
+                _ => match (size1, size2) {
+                    (Some(s1), Some(s2)) => s1 < s2,
+                    _ => false,
+                },
+            },
+        }
+    };
+    support::qsort(&mut partitions, &mut lt);
+    LArray::from_vec(
+        partitions
+            .into_iter()
+            .map(|(_, v)| LArray::from_vec(v))
+            .collect(),
+    )
+}
+
+/// `Lean.Server.Completion.findPrioritizedCompletionPartitionsAt fileMap hoverPos cmdStx
+/// infoTree`: the completion infos (tagged with their index in `findCompletionInfosAt`'s
+/// result) in partitions of equal priority, highest first, and whether they are complete.
+pub fn find_prioritized_completion_partitions_at(
+    file_map: FileMap,
+    hover_pos: PosRaw,
+    cmd_stx: Syntax,
+    info_tree: InfoTree,
+) -> Prod<LArray<LArray<Prod<ContextualizedCompletionInfo, Nat>>>, Boxed<bool>> {
+    let r = find_completion_infos_at(file_map, hover_pos, cmd_stx, info_tree);
+    let items = r
+        .fst()
+        .iter()
+        .enumerate()
+        .map(|(i, info)| Prod::new(info.clone(), Nat::small(i)))
+        .collect();
+    Prod::new(
+        compute_prioritized_completion_partitions(items),
+        r.snd().clone(),
+    )
+}

@@ -1,8 +1,8 @@
 //! Lean/Data/JsonRpc.lean: JSON-RPC request ids and messages: the order of ids, the
 //! `ofMessage?` views, message metadata (`Message.metaData`, `MessageMetaData.toMessage`, and
 //! `parseMessageMetaData`, the server's partial reader of compressed messages) and message kinds.
-//! Derived instances, the hand-written ones (`ToJson`/`FromJson Message`, ids, error codes) and the
-//! stream functions stay Lean's.
+//! The hand-written instances (`ToJson`/`FromJson Message`, ids, error codes, the `Coe`s) are here
+//! too (the stream functions are `stream_io`'s); the derived instances are lean-derive's.
 
 use super::json_parse::{P, R, error_message, fail};
 use lean_obj::closure::Closure;
@@ -244,4 +244,434 @@ pub fn parse_message_meta_data(input: LString) -> Except<LString, MessageMetaDat
         Ok(m) => Except::ok(m),
         Err(e) => Except::error(LString::new(&error_message(p.pos, e))),
     }
+}
+
+// ## The hand-written instances (their functions; the compiler's lambdas take raw objects)
+
+use lean_obj::{Int, Nat, Obj};
+use lean_types::lean::data::json::basic::{JsonNumber, JsonView, Structured};
+
+use lean_types::lean::data::json::from_to_json::basic::{FromJson, ToJson};
+use lean_types::lean::data::json_rpc::ErrorCode;
+
+/// `ErrorCode`'s JSON numbers, in constructor order.
+const ERROR_CODES: [i64; 12] = [
+    -32700, -32600, -32601, -32602, -32603, -32002, -32001, -32801, -32800, -32900, -32901, -32902,
+];
+
+fn json_int(k: i64) -> Json {
+    Json::num(JsonNumber::mk(Int::from_i64(k), Nat::small(0)))
+}
+
+/// `toJson (o : Option α)` at `ToJson α := inst`: `null` for `none`.
+fn opt_to_json(inst: &Obj, o: &LOption<Obj>) -> Json {
+    match o.get() {
+        Some(v) => Json::from_obj(Closure::cast_ref(inst).apply1(v.clone())),
+        None => Json::null(),
+    }
+}
+
+fn str_except(r: Result<Obj, LString>) -> Obj {
+    match r {
+        Ok(v) => Except::<LString, Obj>::ok(v).into_obj(),
+        Err(e) => Except::<LString, Obj>::error(e).into_obj(),
+    }
+}
+
+/// `Lean.JsonRpc.instOfNatRequestID n`: `⟨RequestID.num n⟩`.
+pub fn inst_of_nat_request_id(n: Nat) -> lean_types::init::prelude::OfNat<RequestID> {
+    Value::from_obj(RequestID::num(JsonNumber::mk(Int::of_nat(&n), Nat::small(0))).into_obj())
+}
+
+/// `Lean.JsonRpc.instToStringRequestID._lam_0`: `"\"s\""`, the number, or `null`.
+pub fn to_string_request_id(rid: Obj) -> Obj {
+    let s = match RequestID::from_obj(rid).view() {
+        RequestIDView::Str { s } => format!("\"{}\"", s.as_str()),
+        RequestIDView::Num { n } => lean_calls::lean::data::json::basic::to_string(n.clone())
+            .as_str()
+            .to_string(),
+        RequestIDView::Null => "null".to_string(),
+        _ => unreachable!(),
+    };
+    LString::new(&s).into_obj()
+}
+
+/// `Lean.JsonRpc.instCoeStringRequestID._lam_0`: `RequestID.str`.
+pub fn coe_string_request_id(s: Obj) -> Obj {
+    RequestID::str(LString::from_obj(s)).into_obj()
+}
+
+/// `Lean.JsonRpc.instCoeJsonNumberRequestID._lam_0`: `RequestID.num`.
+pub fn coe_json_number_request_id(n: Obj) -> Obj {
+    RequestID::num(JsonNumber::from_obj(n)).into_obj()
+}
+
+/// `Lean.JsonRpc.instDecidableLtRequestID a b`: `RequestID.lt a b`.
+pub fn inst_decidable_lt_request_id(a: RequestID, b: RequestID) -> bool {
+    request_id_lt(a, b)
+}
+
+/// `Lean.JsonRpc.instFromJsonErrorCode._lam_0`: the error code of its JSON number.
+pub fn from_json_error_code(j: &Obj) -> Obj {
+    if let JsonView::Num { n } = Json::cast_ref(j).view()
+        && n.exponent().is_zero()
+        && let Some(m) = n.mantissa().to_i64()
+        && let Some(k) = ERROR_CODES.iter().position(|&c| c == m)
+    {
+        return Except::<LString, Obj>::ok(Obj::boxed(k)).into_obj();
+    }
+    str_except(Err(LString::new("expected error code")))
+}
+
+/// `Lean.JsonRpc.instToJsonErrorCode._lam_0`.
+pub fn to_json_error_code(code: u8) -> Obj {
+    json_int(ERROR_CODES[code as usize]).into_obj()
+}
+
+/// `Lean.JsonRpc.instFromJsonRequestID._lam_0`: a string or a number.
+pub fn from_json_request_id(j: Obj) -> Obj {
+    match Json::from_obj(j).view() {
+        JsonView::Str { s } => str_except(Ok(RequestID::str(s.clone()).into_obj())),
+        JsonView::Num { n } => str_except(Ok(RequestID::num(n.clone()).into_obj())),
+        _ => str_except(Err(LString::new(
+            "a request id needs to be a number or a string",
+        ))),
+    }
+}
+
+/// `Lean.JsonRpc.instToJsonRequestID._lam_0`.
+pub fn to_json_request_id(rid: Obj) -> Obj {
+    request_id_to_json(&RequestID::from_obj(rid)).into_obj()
+}
+
+fn request_id_to_json(rid: &RequestID) -> Json {
+    match rid.view() {
+        RequestIDView::Str { s } => Json::str(s.clone()),
+        RequestIDView::Num { n } => Json::num(n.clone()),
+        RequestIDView::Null => Json::null(),
+        _ => unreachable!(),
+    }
+}
+
+fn kv(k: &str, v: Json) -> lean_types::Prod<LString, Json> {
+    lean_types::Prod::new(LString::new(k), v)
+}
+
+/// `Lean.JsonRpc.instToJsonMessage._lam_0 instStructured instJson m`: the message's JSON object,
+/// `"jsonrpc": "2.0"` first, optional fields only when present.
+pub fn to_json_message(_inst_structured: Obj, _inst_json: Obj, m: Obj) -> Obj {
+    message_to_json(&Message::from_obj(m)).into_obj()
+}
+
+pub(crate) fn message_to_json(m: &Message) -> Json {
+    let structured = |p: &LOption<Structured>| {
+        p.get().map(|s| {
+            lean_calls::lean::data::json::from_to_json::basic::structured_to_json(s.clone())
+        })
+    };
+    let mut fields = vec![kv("jsonrpc", Json::str(LString::new("2.0")))];
+    match m.view() {
+        MessageView::Request {
+            id,
+            method,
+            params_q,
+        } => {
+            fields.push(kv("id", request_id_to_json(id)));
+            fields.push(kv("method", Json::str(method.clone())));
+            if let Some(p) = structured(params_q) {
+                fields.push(kv("params", p));
+            }
+        }
+        MessageView::Notification { method, params_q } => {
+            fields.push(kv("method", Json::str(method.clone())));
+            if let Some(p) = structured(params_q) {
+                fields.push(kv("params", p));
+            }
+        }
+        MessageView::Response { id, result } => {
+            fields.push(kv("id", request_id_to_json(id)));
+            fields.push(kv("result", result.clone()));
+        }
+        MessageView::ResponseError {
+            id,
+            code,
+            message,
+            data_q,
+        } => {
+            fields.push(kv("id", request_id_to_json(id)));
+            let mut err = vec![
+                kv("code", json_int(ERROR_CODES[code as usize])),
+                kv("message", Json::str(message.clone())),
+            ];
+            if let Some(d) = data_q.get() {
+                err.push(kv("data", d.clone()));
+            }
+            fields.push(kv(
+                "error",
+                crate::data::json::mk_obj(&lean_types::List::from_vec(err)),
+            ));
+        }
+        _ => unreachable!(),
+    }
+    crate::data::json::mk_obj(&lean_types::List::from_vec(fields))
+}
+
+/// `j.getObjValAs? α k` through `α`'s decoder.
+fn get_as(j: &Json, k: &str, from: impl Fn(Json) -> Result<Obj, LString>) -> Result<Obj, LString> {
+    match crate::data::json::get_obj_val_q(j.clone(), &LString::new(k)).view() {
+        ExceptView::Ok { a0 } => from(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+fn request_id_from_json(j: Json) -> Result<Obj, LString> {
+    match Except::<LString, Obj>::from_obj(from_json_request_id(j.into_obj())).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+fn string_from_json(j: Json) -> Result<Obj, LString> {
+    match crate::data::json::get_str_q(j).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone().into_obj()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+fn structured_from_json(j: Json) -> Result<Obj, LString> {
+    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
+        .get()
+        .clone();
+    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
+        .view()
+    {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.JsonRpc.instFromJsonMessage._lam_0 ... j` (its first four arguments are the decoders it
+/// uses): version 2.0, then a request, a notification, a response or a response error, the first
+/// that decodes.
+pub fn from_json_message(_i1: Obj, _i2: Obj, _i3: Obj, _i4: Obj, j: Obj) -> Obj {
+    str_except(message_from_json(&Json::from_obj(j)).map(Value::into_obj))
+}
+
+pub(crate) fn message_from_json(j: &Json) -> Result<Message, LString> {
+    match crate::data::json::get_obj_val_q(j.clone(), &LString::new("jsonrpc")).view() {
+        ExceptView::Ok { a0 } => {
+            if !matches!(a0.view(), JsonView::Str { s } if s.as_str() == "2.0") {
+                return Err(LString::new("only version 2.0 of JSON RPC is supported"));
+            }
+        }
+        ExceptView::Error { a0 } => return Err(a0.clone()),
+        _ => unreachable!(),
+    }
+    let params = || {
+        get_as(j, "params", structured_from_json)
+            .ok()
+            .map(Structured::from_obj)
+    };
+    let opt = |o: Option<Structured>| match o {
+        Some(s) => LOption::some(s),
+        None => LOption::none(),
+    };
+    let request = || -> Result<Message, LString> {
+        let id = RequestID::from_obj(get_as(j, "id", request_id_from_json)?);
+        let method = LString::from_obj(get_as(j, "method", string_from_json)?);
+        Ok(Message::request(id, method, opt(params())))
+    };
+    let notification = || -> Result<Message, LString> {
+        let method = LString::from_obj(get_as(j, "method", string_from_json)?);
+        Ok(Message::notification(method, opt(params())))
+    };
+    let response = || -> Result<Message, LString> {
+        let id = RequestID::from_obj(get_as(j, "id", request_id_from_json)?);
+        let result = Json::from_obj(get_as(j, "result", |v| Ok(v.into_obj()))?);
+        Ok(Message::response(id, result))
+    };
+    let response_error = || -> Result<Message, LString> {
+        let id = RequestID::from_obj(get_as(j, "id", request_id_from_json)?);
+        let err = Json::from_obj(get_as(j, "error", |v| Ok(v.into_obj()))?);
+        let code = get_as(&err, "code", |v| {
+            match Except::<LString, Obj>::from_obj(from_json_error_code(v.as_obj())).view() {
+                ExceptView::Ok { a0 } => Ok(a0.clone()),
+                ExceptView::Error { a0 } => Err(a0.clone()),
+                _ => unreachable!(),
+            }
+        })?;
+        let message = LString::from_obj(get_as(&err, "message", string_from_json)?);
+        let data = get_as(&err, "data", |v| Ok(v.into_obj()))
+            .ok()
+            .map(Json::from_obj);
+        let data = match data {
+            Some(d) => LOption::some(d),
+            None => LOption::none(),
+        };
+        Ok(Message::response_error(
+            id,
+            ErrorCode::from_repr(code.unbox().unwrap_or(0) as u8),
+            message,
+            data,
+        ))
+    };
+    // `a <|> b`: `b` when `a` fails.
+    request()
+        .or_else(|_| notification())
+        .or_else(|_| response())
+        .or_else(|_| response_error())
+}
+
+/// `toStructured? v |>.toOption` at `ToJson α := inst`.
+fn to_structured_opt(inst: &Obj, v: Obj) -> LOption<Structured> {
+    let r = lean_calls::lean::data::json::from_to_json::basic::to_structured_q::<Obj>(
+        Value::from_obj(inst.clone()),
+        v,
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => LOption::some(a0.clone()),
+        _ => LOption::none(),
+    }
+}
+
+/// `(r : Request α) : Message` (`instCoeOutRequestMessageOfToJson`'s function).
+pub fn coe_out_request_message(inst: Obj, r: Obj) -> Obj {
+    let r = Request::<Obj>::from_obj(r);
+    Message::request(
+        r.id().clone(),
+        r.method().clone(),
+        to_structured_opt(&inst, r.param().clone()),
+    )
+    .into_obj()
+}
+
+/// `(n : Notification α) : Message`.
+pub fn coe_out_notification_message(inst: Obj, n: Obj) -> Obj {
+    let n = Notification::<Obj>::from_obj(n);
+    Message::notification(
+        n.method().clone(),
+        to_structured_opt(&inst, n.param().clone()),
+    )
+    .into_obj()
+}
+
+/// `(r : Response α) : Message`.
+pub fn coe_out_response_message(inst: Obj, r: Obj) -> Obj {
+    let r = Response::<Obj>::from_obj(r);
+    Message::response(
+        r.id().clone(),
+        Json::from_obj(Closure::cast_ref(&inst).apply1(r.result().clone())),
+    )
+    .into_obj()
+}
+
+/// `(r : ResponseError α) : Message`.
+pub fn coe_out_response_error_message(inst: Obj, r: Obj) -> Obj {
+    let r = ResponseError::<Obj>::from_obj(r);
+    let data = match r.data_q().get() {
+        Some(d) => LOption::some(Json::from_obj(Closure::cast_ref(&inst).apply1(d.clone()))),
+        None => LOption::none(),
+    };
+    Message::response_error(r.id().clone(), r.code(), r.message().clone(), data).into_obj()
+}
+
+/// `(r : ResponseError Unit) : Message` (`instCoeOutResponseErrorUnitMessage._lam_0`).
+pub fn coe_out_response_error_unit_message(r: Obj) -> Obj {
+    let r = ResponseError::<Obj>::from_obj(r);
+    Message::response_error(
+        r.id().clone(),
+        r.code(),
+        r.message().clone(),
+        LOption::none(),
+    )
+    .into_obj()
+}
+
+fn coe_closure(inst: Obj, f: fn(Obj, Obj) -> Obj) -> Obj {
+    Closure::from_fn(1, move |a| f(inst.clone(), a[0].clone())).into_obj()
+}
+
+/// `Lean.JsonRpc.instCoeOutRequestMessageOfToJson`.
+pub fn inst_coe_out_request_message(
+    inst: ToJson<Obj>,
+) -> lean_types::init::coe::CoeOut<Request<Obj>> {
+    Value::from_obj(coe_closure(inst.into_obj(), coe_out_request_message))
+}
+pub fn inst_coe_out_request_message_red_arg(inst: Obj) -> Obj {
+    coe_closure(inst, coe_out_request_message)
+}
+
+/// `Lean.JsonRpc.instCoeOutNotificationMessageOfToJson`.
+pub fn inst_coe_out_notification_message(
+    inst: ToJson<Obj>,
+) -> lean_types::init::coe::CoeOut<Notification<Obj>> {
+    Value::from_obj(coe_closure(inst.into_obj(), coe_out_notification_message))
+}
+pub fn inst_coe_out_notification_message_red_arg(inst: Obj) -> Obj {
+    coe_closure(inst, coe_out_notification_message)
+}
+
+/// `Lean.JsonRpc.instCoeOutResponseMessageOfToJson`.
+pub fn inst_coe_out_response_message(
+    inst: ToJson<Obj>,
+) -> lean_types::init::coe::CoeOut<Response<Obj>> {
+    Value::from_obj(coe_closure(inst.into_obj(), coe_out_response_message))
+}
+pub fn inst_coe_out_response_message_red_arg(inst: Obj) -> Obj {
+    coe_closure(inst, coe_out_response_message)
+}
+
+/// `Lean.JsonRpc.instCoeOutResponseErrorMessageOfToJson`.
+pub fn inst_coe_out_response_error_message(
+    inst: ToJson<Obj>,
+) -> lean_types::init::coe::CoeOut<ResponseError<Obj>> {
+    Value::from_obj(coe_closure(inst.into_obj(), coe_out_response_error_message))
+}
+pub fn inst_coe_out_response_error_message_red_arg(inst: Obj) -> Obj {
+    coe_closure(inst, coe_out_response_error_message)
+}
+
+/// `Lean.JsonRpc.instFromJsonNotification._lam_0 instStructured inst j`: a notification message
+/// whose parameters decode.
+pub fn from_json_notification(inst_structured: Obj, inst: Obj, j: Obj) -> Obj {
+    let msg = match message_from_json(&Json::from_obj(j)) {
+        Ok(m) => m,
+        Err(e) => return str_except(Err(e)),
+    };
+    let MessageView::Notification { method, params_q } = msg.view() else {
+        return str_except(Err(LString::new("not a notification")));
+    };
+    let pj = opt_to_json(
+        &inst_structured,
+        &LOption::<Obj>::from_obj(params_q.clone().into_obj()),
+    );
+    match Except::<LString, Obj>::from_obj(Closure::cast_ref(&inst).apply1(pj.into_obj())).view() {
+        ExceptView::Ok { a0 } => {
+            str_except(Ok(
+                Notification::<Obj>::mk(method.clone(), a0.clone()).into_obj()
+            ))
+        }
+        ExceptView::Error { a0 } => str_except(Err(a0.clone())),
+        _ => unreachable!(),
+    }
+}
+
+lean_obj::import! {
+    pap fn structured_to_json_pap() -> Closure = "l_Lean_Json_Structured_toJson" / 1;
+}
+
+/// `Lean.JsonRpc.instFromJsonNotification`.
+pub fn inst_from_json_notification(inst: FromJson<Obj>) -> FromJson<Notification<Obj>> {
+    Value::from_obj(inst_from_json_notification_red_arg(inst.into_obj()))
+}
+pub fn inst_from_json_notification_red_arg(inst: Obj) -> Obj {
+    let s = structured_to_json_pap().into_obj();
+    Closure::from_fn(1, move |a| {
+        from_json_notification(s.clone(), inst.clone(), a[0].clone())
+    })
+    .into_obj()
 }

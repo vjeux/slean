@@ -663,7 +663,14 @@ pub fn register_rpc_procedure(
         DefinitionSafety::Safe,
         lean_types::List::from_vec(vec![wrapped_name.clone()]),
     ));
-    lean_calls::lean::add_decl::add_and_compile(m, decl, true, false)?;
+    // `addDecl decl; modifyEnv (markMeta · wrappedName); compileDecl decl`: the wrapper is `meta`
+    // before it is compiled (it accesses `wrapRpcProcedure`, which a module imports as `meta`).
+    lean_calls::lean::add_decl::lean_add_decl(m, decl.clone(), false)?;
+    {
+        let n = wrapped_name.clone();
+        m.modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
+    }
+    lean_calls::lean::core_m::compile_decl(m, decl, true)?;
     let ext = rh_calls::USER_RPC_PROCEDURES.get().clone();
     m.modify_env(|env| {
         lean_calls::lean::env_extension::insert(ext, env, method, wrapped_name, false)

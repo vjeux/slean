@@ -1,7 +1,8 @@
 //! Port of `Lean.Server.CodeActions.Basic` (`src/Lean/Server/CodeActions/Basic.lean`): code
-//! action providers. The request handlers (they evaluate providers through the monad-generic
-//! `evalCodeActionProvider`), and the attribute registration stay compiled; its `Coe` and
-//! `FileSource` instances are built here, the derived ones are lean-derive's.
+//! action providers and their evaluation (the request handlers are elaborator core's). The
+//! attribute registration and the providers' extension and reference are startup code
+//! (compiler-ir's); its `Coe` and `FileSource` instances are built here, the derived ones are
+//! lean-derive's.
 
 use lean_calls::lean::server::code_actions::basic as ca_calls;
 use lean_obj::monad::LeanRef;
@@ -77,5 +78,30 @@ pub fn inst_file_source_code_action() -> lean_types::lean::server::file_source::
 > {
     lean_types::lean::server::file_source::FileSource::from_obj(
         code_action_get_file_source_bang_pap().into_obj(),
+    )
+}
+
+// ## Evaluating providers
+
+fn code_action_provider_name() -> Name {
+    crate::support::name(&["Lean", "Server", "CodeActionProvider"])
+}
+
+/// `Lean.Server.evalCodeActionProviderUnsafe declName` (monad-generic, over the caller's
+/// dictionaries): `evalConstCheck CodeActionProvider ``CodeActionProvider declName`.
+pub fn eval_code_action_provider_unsafe(
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
+    inst_err: lean_types::lean::exception::MonadError<Obj>,
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    decl_name: Name,
+) -> Obj {
+    lean_calls::lean::monad_env::eval_const_check::<Obj>(
+        inst_monad,
+        inst_env,
+        inst_err,
+        inst_opts,
+        code_action_provider_name(),
+        decl_name,
     )
 }
