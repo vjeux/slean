@@ -336,3 +336,43 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         _ => Ok(Arg::erased()),
     }
 }
+
+/// `mkAuxFunDecl`'s default binder prefix, `_f`.
+fn f_name() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_f")))
+}
+
+/// `toLCNF.visitLambda`: an eta-reducible implicit lambda's body visited (unless it must be
+/// eta-expanded), else an auxiliary function declaration (built in a new scope) bound in the
+/// sequence.
+pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    let b = lt::eta_reduce_implicit(e.clone());
+    let env = m.inner().inner().env();
+    if !matches!(b.view(), ExprView::Lam { .. }) && !lt::must_eta_expand(env, &b) {
+        return lt::visit(m, b);
+    }
+    let scope = Closure::from_monadic_fn::<lean_types::monad::ToLcnfFamily>(0, move |m, _| {
+        (|| -> Res<Obj> {
+            let r = lt::to_lcnf_visit_lambda_private(m, e.clone())?;
+            let ps = r.fst().clone();
+            let (body, e_type) = (r.snd().fst().clone(), r.snd().snd().clone());
+            let arg = with_expected_type(m, e_type, |m| lt::visit(m, body))?;
+            let c = lt::to_code(m, arg)?;
+            let decl = lean_calls::lean::compiler::lcnf::infer_type::mk_aux_fun_decl(
+                m.inner_mut(),
+                ps,
+                c,
+                f_name(),
+            )?;
+            Ok(decl.into_obj())
+        })()
+        .map_err(Value::into_obj)
+    });
+    let decl: lean_types::lean::compiler::lcnf::basic::FunDecl =
+        lt::with_new_scope(m, scope.into_obj())?;
+    lt::push_element(
+        m,
+        lean_types::lean::compiler::lcnf::to_lcnf::Element::r#fun(decl.clone()),
+    )?;
+    Ok(Arg::fvar(decl.fvar_id().clone()))
+}
