@@ -7,7 +7,7 @@
 use crate::options::name_of;
 use crate::term::term_elab_m as tem;
 use lean_calls::lean::message::{indent_expr, string_to_message_data};
-use lean_obj::{LString, LeanLazy, Nat};
+use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::exception::Exception;
@@ -872,4 +872,322 @@ pub fn elab_bad_cdot(
             "invalid occurrence of `·` notation, it must be surrounded by parentheses (e.g. `(· + 1)`)",
         ),
     )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Completion, `value_of%` and instance-implicit resynthesis.
+
+const FIELD_NOTATION_ERROR: &str = "Invalid field notation: Identifier or numeral expected";
+
+/// `elabPipeCompletion`: `e |>.` with nothing after the dot: completion info, then an error.
+pub fn elab_pipe_completion(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    let n = |i: u64| Nat::from_u64(i);
+    let e = tem::elab_term(
+        m,
+        lean_calls::init::prelude::get_arg(&stx, &n(0)),
+        LOption::none(),
+        true,
+        true,
+    )?;
+    if !lean_calls::lean::util::sorry::is_sorry(&e) {
+        tem::add_dot_completion_info(m, stx.clone(), e, expected_type_q)?;
+    }
+    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+        m,
+        &lean_calls::init::prelude::get_arg(&stx, &n(1)),
+        string_to_message_data(LString::new(FIELD_NOTATION_ERROR)),
+    )?;
+    unreachable!("throwErrorAt returns no value")
+}
+
+/// `elabCompletion`: `x.` with nothing after the dot: both identifier and field completion info,
+/// then an error.
+pub fn elab_completion(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let n = |i: u64| Nat::from_u64(i);
+    let a0 = lean_calls::init::prelude::get_arg(&stx, &n(0));
+    if !lean_calls::init::prelude::is_ident(&a0) {
+        return elab_pipe_completion(m, stx, expected_type_q);
+    }
+    let lctx = m.inner().ctx().lctx().clone();
+    let info = CompletionInfo::id(
+        stx.clone(),
+        lean_calls::init::prelude::get_id(&a0),
+        true,
+        lctx,
+        expected_type_q.clone(),
+    );
+    crate::info_tree::main::add_completion_info(m, info);
+    let s = tem::save_state(m)?;
+    let r = (|| -> Result<()> {
+        let e = tem::elab_term(m, a0.clone(), LOption::none(), true, true)?;
+        tem::add_dot_completion_info(m, stx.clone(), e, expected_type_q.clone())
+    })();
+    match r {
+        Ok(()) => {}
+        Err(ex)
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+        {
+            return Err(ex);
+        }
+        Err(_) => tem::saved_state_restore(m, s, false)?,
+    }
+    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+        m,
+        &lean_calls::init::prelude::get_arg(&stx, &n(1)),
+        string_to_message_data(LString::new(FIELD_NOTATION_ERROR)),
+    )?;
+    unreachable!("throwErrorAt returns no value")
+}
+
+/// `resynthInstImplicitArgs type`: `type` with its head's instance-implicit arguments replaced
+/// by fresh instance metavariables.
+pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
+    use lean_types::ProdApi;
+    use lean_types::lean::expr::BinderInfo;
+    let f = lean_calls::lean::expr::get_app_fn(&ty);
+    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(ty.clone())
+        .iter()
+        .cloned()
+        .collect();
+    let fty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), f.clone())?;
+    let r = lean_calls::lean::meta::basic::forall_meta_telescope(m.inner_mut(), fty, 0)?;
+    let mvars = r.fst().clone();
+    let bis = r.snd().fst().clone();
+    for (i, mv) in mvars.iter().enumerate() {
+        let id = lean_calls::lean::expr::mvar_id_bang(mv);
+        if bis
+            .get(i)
+            .map(|b| lean_types::BoxedApi::get(b) == BinderInfo::InstImplicit)
+            .unwrap_or(false)
+        {
+            let t = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), mv.clone())?;
+            let inst =
+                lean_calls::lean::elab::term::term_elab_m::mk_inst_m_var(m, t, LOption::none())?;
+            lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, id, inst)?;
+        } else {
+            let a = args.get(i).cloned().unwrap_or_else(|| {
+                lean_calls::lean::expr::INST_INHABITED_EXPR
+                    .get()
+                    .default()
+                    .clone()
+            });
+            lean_calls::lean::elab::builtin_term::assign_at_elab_synthetic_hole(m, id, a)?;
+        }
+    }
+    let mut all: Vec<Expr> = mvars.iter().cloned().collect();
+    all.extend(args.into_iter().skip(mvars.len()));
+    let e = lean_calls::lean::expr::mk_app_n(f, &lean_obj::LArray::from_vec(all));
+    lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(m, e)
+}
+
+/// `elabValueOf`: `value_of% c`: the value of a definition or local `let`.
+pub fn elab_value_of(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    use lean_types::lean::expr::ExprView;
+    let ident = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(1));
+    let Some(e) = tem::resolve_id_q(m, ident.clone(), LString::new("term"), true)?
+        .get()
+        .cloned()
+    else {
+        lean_calls::lean::elab::builtin_term::throw_unknown_constant_at_elab_value_of(
+            m,
+            &ident,
+            lean_calls::init::prelude::get_id(&ident),
+        )?;
+        unreachable!("throwUnknownConstantAt returns no value");
+    };
+    match e.view() {
+        ExprView::Const { decl_name, us } => {
+            let cinfo = lean_calls::lean::elab::builtin_term::get_const_info_at_elab_value_of(
+                m,
+                decl_name.clone(),
+            )?;
+            if !lean_calls::lean::declaration::has_value(&cinfo, false) {
+                lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                    m,
+                    &ident,
+                    string_to_message_data(LString::new("Constant has no value.")),
+                )?;
+                unreachable!("throwErrorAt returns no value");
+            }
+            Ok(
+                lean_calls::lean::environment::instantiate_value_level_params_bang(
+                    &cinfo,
+                    us.clone(),
+                    false,
+                ),
+            )
+        }
+        ExprView::Fvar { fvar_id } => {
+            match lean_calls::lean::meta::basic::get_value_q(m.inner_mut(), fvar_id.clone(), false)?
+                .get()
+                .cloned()
+            {
+                Some(v) => Ok(v),
+                None => {
+                    lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                        m,
+                        &ident,
+                        string_to_message_data(LString::new("Local declaration has no value.")),
+                    )?;
+                    unreachable!("throwErrorAt returns no value")
+                }
+            }
+        }
+        _ => {
+            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                &LString::new("Lean.Elab.BuiltinTerm"),
+                &LString::new("Lean.Elab.Term.elabValueOf"),
+                Nat::from_u64(333),
+                Nat::from_u64(9),
+                &LString::new("resolveId? returned an unexpected expression"),
+            );
+            let r = lean_calls::lean::elab::builtin_term::panic_at_elab_value_of(m, msg)?;
+            Ok(Expr::from_obj(r))
+        }
+    }
+}
+
+/// `elabClear`: `clear x; e`: `e` without the local `x` in scope, when nothing else depends on it.
+pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let n = |i: u64| Nat::from_u64(i);
+    let a1 = lean_calls::init::prelude::get_arg(stx, &n(1));
+    let fvar_id = match tem::is_local_ident_q(m, a1.clone())?
+        .get()
+        .map(|e| e.view())
+    {
+        Some(ExprView::Fvar { fvar_id }) => fvar_id.clone(),
+        _ => {
+            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                m,
+                &a1,
+                string_to_message_data(LString::new("not in scope")),
+            )?;
+            unreachable!("throwErrorAt returns no value");
+        }
+    };
+    let body = lean_calls::init::prelude::get_arg(stx, &n(3));
+    let can_clear = (|| -> Result<bool> {
+        if let Some(et) = expected_type_q.get().cloned() {
+            if lean_calls::lean::elab::builtin_term::expr_depends_on_at_elab_clear(
+                m,
+                et,
+                fvar_id.clone(),
+            )? {
+                return Ok(false);
+            }
+        }
+        let lctx = m.inner().ctx().lctx().clone();
+        use lean_types::lean::local_context::LocalContextApi as _;
+        let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
+        for decl in decls.iter().filter_map(|d| d.get().cloned()) {
+            if lean_containers::name::quick_cmp(Name::cast_ref(lean_calls::lean::local_context::fvar_id(&decl).as_obj()), Name::cast_ref(fvar_id.as_obj())) != std::cmp::Ordering::Equal
+                && lean_calls::lean::elab::term::term_elab_m::local_decl_depends_on_at_add_auto_bound_implicits_go(m, decl.clone(), fvar_id.clone(), true)?
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    })()?;
+    if !can_clear {
+        return tem::elab_term(m, body, expected_type_q, true, true);
+    }
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            tem::elab_term(m, body.clone(), expected_type_q.clone(), true, true)
+                .map(Value::into_obj)
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let r = lean_calls::lean::elab::builtin_term::with_erased_fvars_at_elab_clear(
+        m,
+        &lean_obj::LArray::from_vec(vec![fvar_id]),
+        k.into_obj(),
+    )?;
+    Ok(Expr::from_obj(r))
+}
+
+/// `elabDoubleQuotedName`: ``` ``c ```: the resolved constant name as an expression (private
+/// names allowed).
+pub fn elab_double_quoted_name(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    _expected_type_q: &LOption<Expr>,
+) -> Result<Expr> {
+    let id = lean_calls::init::prelude::get_arg(stx, &Nat::from_u64(2));
+    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _args| {
+            (|| -> Result<Expr> {
+            let n = crate::info_tree::main::realize_global_const_no_overload_with_info(m.inner_mut().inner_mut(), &id, None)?;
+            lean_calls::lean::elab::builtin_term::record_extra_mod_use_from_decl_at_elab_double_quoted_name(m, n.clone(), false)?;
+            Ok(lean_calls::lean::to_expr::name_to_expr_aux(n))
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+        },
+    );
+    let r = lean_calls::lean::elab::builtin_term::without_exporting_at_elab_double_quoted_name(
+        m,
+        k.into_obj(),
+        true,
+    )?;
+    Ok(Expr::from_obj(r))
+}
+
+static TERM_OPEN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "open"]));
+
+/// `elabOpen`: `open decls in e`: `e` elaborated with the namespaces opened (in a new scope).
+pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), TERM_OPEN.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let decl = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(1));
+    let e = lean_calls::init::prelude::get_arg(&stx, &Nat::from_u64(3));
+    let r = (|| -> Result<Expr> {
+        lean_calls::lean::elab::builtin_term::push_scope_at_elab_open(m)?;
+        let open_decls =
+            lean_calls::lean::elab::builtin_term::elab_open_decl_at_elab_open(m, decl)?;
+        let core_ctx = m.inner().inner().ctx().clone();
+        let cold = core_ctx.to_cold().clone().with_open_decls(open_decls);
+        let core_ctx = core_ctx.with_to_cold(cold);
+        let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+            0,
+            move |m, _args| {
+                tem::elab_term(m, e.clone(), expected_type_q.clone(), true, true)
+                    .map(Value::into_obj)
+                    .map_err(|e| e.into_obj())
+            },
+        );
+        let r = m.with_inner(
+            |meta| meta.map_inner(|core| core.rebind(&core_ctx)),
+            |m| {
+                lean_calls::lean::elab::builtin_term::with_save_info_context_at_elab_open(
+                    m,
+                    k.into_obj(),
+                )
+            },
+        )?;
+        Ok(Expr::from_obj(r))
+    })();
+    lean_calls::lean::elab::builtin_term::pop_scope_at_elab_open(m)?;
+    r
 }

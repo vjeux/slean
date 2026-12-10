@@ -531,3 +531,42 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     lean_calls::lean::elab::builtin_command::log_warning_at_check_deprecated_option(m, msg)?;
     Ok(())
 }
+
+/// `elabChoiceAux choiceStx i`: the first alternative from `i` on whose elaborator accepts it
+/// (recorded as the choice node's resolution).
+pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> CommandResult<()> {
+    use lean_types::lean::elab::info_tree::types::{
+        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
+    };
+    use lean_types::lean::exception::ExceptionView;
+    if !(i < lean_calls::init::prelude::get_num_args(&choice_stx)) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let r = (|| -> CommandResult<()> {
+        lean_calls::lean::elab::command::elab_command(m, get_arg(&choice_stx, &i))?;
+        let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
+            choice_stx.clone(),
+            i.clone(),
+        ));
+        crate::info_tree::main::push_info_leaf(m, info);
+        Ok(())
+    })();
+    match r {
+        Ok(()) => Ok(()),
+        Err(ex) => {
+            let unsupported = !lean_calls::lean::exception::is_interrupt(&ex)
+                && matches!(ex.view(), ExceptionView::Internal { id, .. }
+                    if lean_obj::Value::as_obj(id).unbox() == lean_obj::Value::as_obj(lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID.get()).unbox());
+            if unsupported {
+                elab_choice_aux(m, choice_stx, i.add(&Nat::from_u64(1)))
+            } else {
+                Err(ex)
+            }
+        }
+    }
+}
+
+/// `elabChoice`: a command choice node: its alternatives tried in order.
+pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    elab_choice_aux(m, stx, Nat::from_u64(0))
+}

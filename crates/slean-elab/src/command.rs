@@ -330,3 +330,62 @@ pub fn get_bracketed_binder_ids(
     }
     Err(crate::exception::unsupported_syntax_exception())
 }
+
+/// `visibility.ofBool isPublic`: the `public` or `private` modifier syntax.
+pub fn visibility_of_bool(is_public: bool) -> lean_types::init::prelude::TSyntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    let (kind, atom) = if is_public {
+        (
+            crate::options::name_of(&["Lean", "Parser", "Command", "public"]),
+            "public",
+        )
+    } else {
+        (
+            crate::options::name_of(&["Lean", "Parser", "Command", "private"]),
+            "private",
+        )
+    };
+    // `SourceInfo.fromRef Syntax.missing` is `.none`.
+    let info = SourceInfo::none();
+    let stx = lean_calls::init::prelude::node1(
+        info.clone(),
+        kind,
+        Syntax::atom(info, lean_obj::LString::new(atom)),
+    );
+    lean_types::init::prelude::TSyntax::from_obj(stx.into_obj())
+}
+
+/// `visibility.ofAttrKind attrKind`: `private` for a `local` attribute kind, `public` otherwise.
+pub fn visibility_of_attr_kind(
+    attr_kind: lean_types::init::prelude::TSyntax,
+) -> lean_types::init::prelude::TSyntax {
+    let attr_kind = Syntax::from_obj(attr_kind.into_obj());
+    let n = |i: u64| Nat::from_u64(i);
+    let is_local = lean_calls::init::prelude::is_of_kind(
+        attr_kind.clone(),
+        &crate::options::name_of(&["Lean", "Parser", "Term", "attrKind"]),
+    ) && {
+        let a0 = lean_calls::init::prelude::get_arg(&attr_kind, &n(0));
+        lean_calls::init::prelude::matches_null(a0.clone(), &n(1))
+            && lean_calls::init::prelude::is_of_kind(
+                lean_calls::init::prelude::get_arg(&a0, &n(0)),
+                &crate::options::name_of(&["Lean", "Parser", "Term", "local"]),
+            )
+    };
+    visibility_of_bool(!is_local)
+}
+
+/// `adaptExpander exp`: a command elaborator expanding with `exp`, then elaborating the result
+/// (recorded as a macro expansion).
+pub fn adapt_expander(m: &mut CommandM<'_>, exp: Obj, stx: Syntax) -> CommandResult<()> {
+    let stx2 = Closure::cast_ref(&exp)
+        .call(m, vec![stx.clone().into_obj()])
+        .map_err(Exception::from_obj)?;
+    let stx2 = Syntax::from_obj(stx2);
+    let s3 = stx2.clone();
+    let k = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::command::elab_command(m, s3.clone()).map_err(|e| e.into_obj())
+    });
+    with_macro_expansion(m, stx, stx2, k.into_obj())?;
+    Ok(())
+}

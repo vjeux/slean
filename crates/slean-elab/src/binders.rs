@@ -1185,3 +1185,60 @@ pub fn elab_let_fun_decl(
     let config = LetConfig::mk(true, false, false, false, false, LOption::none());
     lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
 }
+
+/// `elabLetDeclCore stx expectedType? config` with the configuration flags
+/// `(nondep, usedOnly, zeta, postponeValue)`.
+fn elab_let_decl_core_with(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+    flags: (bool, bool, bool, bool),
+) -> TermResult<Expr> {
+    use lean_types::lean::elab::binders::{LetConfig, LetConfigApi};
+    let (nondep, used_only, zeta, postpone_value) = flags;
+    let config = LetConfig::mk(
+        nondep,
+        used_only,
+        zeta,
+        postpone_value,
+        false,
+        LOption::none(),
+    );
+    lean_calls::lean::elab::binders::elab_let_decl_core(m, stx, expected_type_q, config)
+}
+
+/// `elabLetDelayedDecl`: `let_delayed`, whose value is elaborated after the body.
+pub fn elab_let_delayed_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    elab_let_decl_core_with(m, stx, expected_type_q, (false, false, false, true))
+}
+
+/// `elabLetTmpDecl`: `let_tmp`, kept only when used.
+pub fn elab_let_tmp_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    elab_let_decl_core_with(m, stx, expected_type_q, (false, true, false, false))
+}
+
+/// `elabLetIDecl`: `letI`, inlined into the body.
+pub fn elab_let_i_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    elab_let_decl_core_with(m, stx, expected_type_q, (false, false, true, false))
+}
+
+/// `elabHaveIDecl`: `haveI`, a nondependent `letI`.
+pub fn elab_have_i_decl(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> TermResult<Expr> {
+    elab_let_decl_core_with(m, stx, expected_type_q, (true, false, true, false))
+}
