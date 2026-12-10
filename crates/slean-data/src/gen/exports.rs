@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 98bcf7bdbaeb4385
+//! ports.txt fingerprint: 853ede1772ac301d
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -3347,8 +3347,6 @@ lean_obj::export! {
         l_Lean_NameMap_instRepr___redArg(O) -> O; // Lean.NameMap.instRepr._redArg def (Object) : Object
         l_Lean_NameSet_instForInNameOfMonad(O, O) -> O; // Lean.NameSet.instForInNameOfMonad def (Erased, Object) : TObject
         l_Lean_NameSet_instForInNameOfMonad___redArg(O) -> O; // Lean.NameSet.instForInNameOfMonad._redArg def (Object) : TObject
-        l_Lean_NameSet_ofList(O) -> O; // Lean.NameSet.ofList def (@& TObject) : TObject
-        l_Lean_NameSet_ofList___boxed(O) -> O; // Lean.NameSet.ofList (boxed)
         l_Lean_mkNameMap___redArg() -> O; // Lean.mkNameMap._redArg def (Void) : TObject
         l_Lean_mkNameMap___redArg___boxed(O) -> O; // Lean.mkNameMap._redArg (boxed)
         l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg(O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg def (@& TObject, @& TObject) : TObject
@@ -3413,6 +3411,10 @@ lean_obj::export! {
     }
     port "Lean.NameSet.filter" = crate::data::name_map::basic::name_set_filter {
         fn l_Lean_NameSet_filter(x0: lean_obj::Obj, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+    }
+    port "Lean.NameSet.ofList" = crate::data::name_map::basic::name_set_of_list {
+        fn l_Lean_NameSet_ofList(x0: &lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+        boxed l_Lean_NameSet_ofList___boxed;
     }
 }
 
@@ -5570,8 +5572,6 @@ lean_obj::export! {
         l_Lean_Expr_appArg_x21_x27(O) -> O; // Lean.Expr.appArg!' def (@& Object) : Object
         l_Lean_Expr_appArg_x21_x27___boxed(O) -> O; // Lean.Expr.appArg!' (boxed)
         l_Lean_Expr_appFn(O, O) -> O; // Lean.Expr.appFn def (@& Object, Erased) : Object
-        l_Lean_Expr_appFnCleanup(O, O) -> O; // Lean.Expr.appFnCleanup def (Object, Erased) : Object
-        l_Lean_Expr_appFnCleanup___redArg(O) -> O; // Lean.Expr.appFnCleanup._redArg def (Object) : Object
         l_Lean_Expr_appFn___boxed(O, O) -> O; // Lean.Expr.appFn (boxed)
         l_Lean_Expr_appFn___redArg(O) -> O; // Lean.Expr.appFn._redArg def (@& Object) : Object
         l_Lean_Expr_appFn___redArg___boxed(O) -> O; // Lean.Expr.appFn._redArg (boxed)
@@ -5579,6 +5579,7 @@ lean_obj::export! {
         l_Lean_Expr_appFn_x21___boxed(O) -> O; // Lean.Expr.appFn! (boxed)
         l_Lean_Expr_appFn_x21_x27(O) -> O; // Lean.Expr.appFn!' def (@& Object) : Object
         l_Lean_Expr_appFn_x21_x27___boxed(O) -> O; // Lean.Expr.appFn!' (boxed)
+        l_Lean_Expr_app___override(O, O) -> O; // Lean.Expr.app._override def (Object, Object) : Object
         l_Lean_Expr_app_elim(O, O, O, O) -> O; // Lean.Expr.app.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_app_elim___redArg(O, O) -> O; // Lean.Expr.app.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_approxDepth(O) -> u32; // Lean.Expr.approxDepth def (@& Object) : UInt32
@@ -5596,6 +5597,7 @@ lean_obj::export! {
         l_Lean_Expr_bindingName_x21___boxed(O) -> O; // Lean.Expr.bindingName! (boxed)
         l_Lean_Expr_bvarIdx_x21(O) -> O; // Lean.Expr.bvarIdx! def (@& Object) : TObject
         l_Lean_Expr_bvarIdx_x21___boxed(O) -> O; // Lean.Expr.bvarIdx! (boxed)
+        l_Lean_Expr_bvar___override(O) -> O; // Lean.Expr.bvar._override def (TObject) : Object
         l_Lean_Expr_bvar_elim(O, O, O, O) -> O; // Lean.Expr.bvar.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_bvar_elim___redArg(O, O) -> O; // Lean.Expr.bvar.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_constLevels_x21(O) -> O; // Lean.Expr.constLevels! def (@& Object) : TObject
@@ -5606,6 +5608,7 @@ lean_obj::export! {
         l_Lean_Expr_constName_x21___boxed(O) -> O; // Lean.Expr.constName! (boxed)
         l_Lean_Expr_constName_x3f(O) -> O; // Lean.Expr.constName? def (@& Object) : TObject
         l_Lean_Expr_constName_x3f___boxed(O) -> O; // Lean.Expr.constName? (boxed)
+        l_Lean_Expr_const___override(O, O) -> O; // Lean.Expr.const._override def (TObject, TObject) : Object
         l_Lean_Expr_const_elim(O, O, O, O) -> O; // Lean.Expr.const.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_const_elim___redArg(O, O) -> O; // Lean.Expr.const.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_consumeMData(O) -> O; // Lean.Expr.consumeMData def (@& Object) : Object
@@ -5627,6 +5630,8 @@ lean_obj::export! {
         l_Lean_Expr_forallDomain___boxed(O, O) -> O; // Lean.Expr.forallDomain (boxed)
         l_Lean_Expr_forallDomain___redArg(O) -> O; // Lean.Expr.forallDomain._redArg def (@& Object) : Object
         l_Lean_Expr_forallDomain___redArg___boxed(O) -> O; // Lean.Expr.forallDomain._redArg (boxed)
+        l_Lean_Expr_forallE___override(O, O, O, u8) -> O; // Lean.Expr.forallE._override def (TObject, Object, Object, UInt8) : Object
+        l_Lean_Expr_forallE___override___boxed(O, O, O, O) -> O; // Lean.Expr.forallE._override (boxed)
         l_Lean_Expr_forallE_elim(O, O, O, O) -> O; // Lean.Expr.forallE.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_forallE_elim___redArg(O, O) -> O; // Lean.Expr.forallE.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_forallInfo(O, O) -> u8; // Lean.Expr.forallInfo def (@& Object, Erased) : UInt8
@@ -5641,6 +5646,7 @@ lean_obj::export! {
         l_Lean_Expr_fvarId_x21___boxed(O) -> O; // Lean.Expr.fvarId! (boxed)
         l_Lean_Expr_fvarId_x3f(O) -> O; // Lean.Expr.fvarId? def (@& Object) : TObject
         l_Lean_Expr_fvarId_x3f___boxed(O) -> O; // Lean.Expr.fvarId? (boxed)
+        l_Lean_Expr_fvar___override(O) -> O; // Lean.Expr.fvar._override def (TObject) : Object
         l_Lean_Expr_fvar_elim(O, O, O, O) -> O; // Lean.Expr.fvar.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_fvar_elim___redArg(O, O) -> O; // Lean.Expr.fvar.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_getAppArgsN(O, O) -> O; // Lean.Expr.getAppArgsN def (Object, TObject) : Object
@@ -5734,10 +5740,14 @@ lean_obj::export! {
         l_Lean_Expr_isType0(O) -> u8; // Lean.Expr.isType0 def (@& Object) : UInt8
         l_Lean_Expr_isType0___boxed(O) -> O; // Lean.Expr.isType0 (boxed)
         l_Lean_Expr_isType___boxed(O) -> O; // Lean.Expr.isType (boxed)
+        l_Lean_Expr_lam___override(O, O, O, u8) -> O; // Lean.Expr.lam._override def (TObject, Object, Object, UInt8) : Object
+        l_Lean_Expr_lam___override___boxed(O, O, O, O) -> O; // Lean.Expr.lam._override (boxed)
         l_Lean_Expr_lam_elim(O, O, O, O) -> O; // Lean.Expr.lam.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_lam_elim___redArg(O, O) -> O; // Lean.Expr.lam.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_letBody_x21(O) -> O; // Lean.Expr.letBody! def (@& Object) : Object
         l_Lean_Expr_letBody_x21___boxed(O) -> O; // Lean.Expr.letBody! (boxed)
+        l_Lean_Expr_letE___override(O, O, O, O, u8) -> O; // Lean.Expr.letE._override def (TObject, Object, Object, Object, UInt8) : Object
+        l_Lean_Expr_letE___override___boxed(O, O, O, O, O) -> O; // Lean.Expr.letE._override (boxed)
         l_Lean_Expr_letE_elim(O, O, O, O) -> O; // Lean.Expr.letE.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_letE_elim___redArg(O, O) -> O; // Lean.Expr.letE.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_letName_x21(O) -> O; // Lean.Expr.letName! def (@& Object) : TObject
@@ -5751,6 +5761,7 @@ lean_obj::export! {
         l_Lean_Expr_liftLooseBVars___boxed(O, O, O) -> O; // Lean.Expr.liftLooseBVars (boxed)
         l_Lean_Expr_litValue_x21(O) -> O; // Lean.Expr.litValue! def (@& Object) : Object
         l_Lean_Expr_litValue_x21___boxed(O) -> O; // Lean.Expr.litValue! (boxed)
+        l_Lean_Expr_lit___override(O) -> O; // Lean.Expr.lit._override def (Object) : Object
         l_Lean_Expr_lit_elim(O, O, O, O) -> O; // Lean.Expr.lit.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_lit_elim___redArg(O, O) -> O; // Lean.Expr.lit.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_looseBVarRange(O) -> O; // Lean.Expr.looseBVarRange def (@& Object) : TObject
@@ -5760,6 +5771,7 @@ lean_obj::export! {
         l_Lean_Expr_lt___boxed(O, O) -> O; // Lean.Expr.lt (boxed)
         l_Lean_Expr_mdataExpr_x21(O) -> O; // Lean.Expr.mdataExpr! def (@& Object) : Object
         l_Lean_Expr_mdataExpr_x21___boxed(O) -> O; // Lean.Expr.mdataExpr! (boxed)
+        l_Lean_Expr_mdata___override(O, O) -> O; // Lean.Expr.mdata._override def (TObject, Object) : Object
         l_Lean_Expr_mdata_elim(O, O, O, O) -> O; // Lean.Expr.mdata.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_mdata_elim___redArg(O, O) -> O; // Lean.Expr.mdata.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_mkAppData___boxed(O, O) -> O; // Lean.Expr.mkAppData (boxed)
@@ -5770,12 +5782,14 @@ lean_obj::export! {
         l_Lean_Expr_mkData___boxed(O, O, O, O, O, O, O) -> O; // Lean.Expr.mkData (boxed)
         l_Lean_Expr_mvarId_x21(O) -> O; // Lean.Expr.mvarId! def (@& Object) : TObject
         l_Lean_Expr_mvarId_x21___boxed(O) -> O; // Lean.Expr.mvarId! (boxed)
+        l_Lean_Expr_mvar___override(O) -> O; // Lean.Expr.mvar._override def (TObject) : Object
         l_Lean_Expr_mvar_elim(O, O, O, O) -> O; // Lean.Expr.mvar.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_mvar_elim___redArg(O, O) -> O; // Lean.Expr.mvar.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_projExpr_x21(O) -> O; // Lean.Expr.projExpr! def (@& Object) : Object
         l_Lean_Expr_projExpr_x21___boxed(O) -> O; // Lean.Expr.projExpr! (boxed)
         l_Lean_Expr_projIdx_x21(O) -> O; // Lean.Expr.projIdx! def (@& Object) : TObject
         l_Lean_Expr_projIdx_x21___boxed(O) -> O; // Lean.Expr.projIdx! (boxed)
+        l_Lean_Expr_proj___override(O, O, O) -> O; // Lean.Expr.proj._override def (TObject, TObject, Object) : Object
         l_Lean_Expr_proj_elim(O, O, O, O) -> O; // Lean.Expr.proj.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_proj_elim___redArg(O, O) -> O; // Lean.Expr.proj.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_quickComp(O, O) -> u8; // Lean.Expr.quickComp def (@& Object, @& Object) : UInt8
@@ -5786,6 +5800,7 @@ lean_obj::export! {
         l_Lean_Expr_setOption___redArg(O, O, O, O) -> O; // Lean.Expr.setOption._redArg def (Object, TObject, Object, TObject) : Object
         l_Lean_Expr_sortLevel_x21(O) -> O; // Lean.Expr.sortLevel! def (@& Object) : TObject
         l_Lean_Expr_sortLevel_x21___boxed(O) -> O; // Lean.Expr.sortLevel! (boxed)
+        l_Lean_Expr_sort___override(O) -> O; // Lean.Expr.sort._override def (TObject) : Object
         l_Lean_Expr_sort_elim(O, O, O, O) -> O; // Lean.Expr.sort.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Expr_sort_elim___redArg(O, O) -> O; // Lean.Expr.sort.elim._redArg def (Object, TObject) : TObject
         l_Lean_Expr_traverseApp(O, O, O, O) -> O; // Lean.Expr.traverseApp def (Erased, Object, TObject, Object) : TObject
@@ -6346,45 +6361,6 @@ lean_obj::export! {
         fn l_Lean_Literal_lt(x0: &lean_types::lean::expr::Literal, x1: &lean_types::lean::expr::Literal) -> bool;
         boxed l_Lean_Literal_lt___boxed;
     }
-    port "Lean.Expr.bvar._override" = crate::vocab::expr::bvar_override {
-        fn l_Lean_Expr_bvar___override(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.fvar._override" = crate::vocab::expr::fvar_override {
-        fn l_Lean_Expr_fvar___override(x0: lean_types::lean::expr::FVarId) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.mvar._override" = crate::vocab::expr::mvar_override {
-        fn l_Lean_Expr_mvar___override(x0: lean_types::lean::expr::MVarId) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.sort._override" = crate::vocab::expr::sort_override {
-        fn l_Lean_Expr_sort___override(x0: lean_types::lean::level::Level) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.const._override" = crate::vocab::expr::const_override {
-        fn l_Lean_Expr_const___override(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.app._override" = crate::vocab::expr::app_override {
-        fn l_Lean_Expr_app___override(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.lam._override" = crate::vocab::expr::lam_override {
-        fn l_Lean_Expr_lam___override(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::expr::Expr;
-        boxed l_Lean_Expr_lam___override___boxed;
-    }
-    port "Lean.Expr.forallE._override" = crate::vocab::expr::forall_e_override {
-        fn l_Lean_Expr_forallE___override(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::expr::Expr;
-        boxed l_Lean_Expr_forallE___override___boxed;
-    }
-    port "Lean.Expr.letE._override" = crate::vocab::expr::let_e_override {
-        fn l_Lean_Expr_letE___override(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: bool) -> lean_types::lean::expr::Expr;
-        boxed l_Lean_Expr_letE___override___boxed;
-    }
-    port "Lean.Expr.lit._override" = crate::vocab::expr::lit_override {
-        fn l_Lean_Expr_lit___override(x0: lean_types::lean::expr::Literal) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.mdata._override" = crate::vocab::expr::mdata_override {
-        fn l_Lean_Expr_mdata___override(x0: lean_types::lean::data::kv_map::KVMap, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
-    }
-    port "Lean.Expr.proj._override" = crate::vocab::expr::proj_override {
-        fn l_Lean_Expr_proj___override(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
-    }
     port "Lean.FVarIdSet.insert" = crate::vocab::expr::fvar_id_set_insert {
         fn l_Lean_FVarIdSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>, x1: lean_types::lean::expr::FVarId) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
     }
@@ -6409,6 +6385,10 @@ lean_obj::export! {
     }
     port "_private.Lean.Expr.0.Lean.Expr.updateMData!Impl" = crate::vocab::expr::update_m_data_bang_impl {
         fn l___private_Lean_Expr_0__Lean_Expr_updateMData_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.appFnCleanup" = crate::vocab::expr::app_fn_cleanup {
+        fn l_Lean_Expr_appFnCleanup(x0: lean_types::lean::expr::Expr, x1: _ O) -> lean_types::lean::expr::Expr;
+        red_arg l_Lean_Expr_appFnCleanup___redArg(x0);
     }
 }
 
@@ -6508,6 +6488,7 @@ lean_obj::export! {
         l_Lean_Level_hash(O) -> u64; // Lean.Level.hash def (@& TObject) : UInt64
         l_Lean_Level_hashEx___boxed(O) -> O; // Lean.Level.hashEx (boxed)
         l_Lean_Level_hash___boxed(O) -> O; // Lean.Level.hash (boxed)
+        l_Lean_Level_imax___override(O, O) -> O; // Lean.Level.imax._override def (TObject, TObject) : TObject
         l_Lean_Level_imax_elim(O, O, O, O) -> O; // Lean.Level.imax.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Level_imax_elim___redArg(O, O) -> O; // Lean.Level.imax.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Level_instOfNat(O) -> O; // Lean.Level.instOfNat def (@& TObject) : TObject
@@ -6526,17 +6507,21 @@ lean_obj::export! {
         l_Lean_Level_isSucc___boxed(O) -> O; // Lean.Level.isSucc (boxed)
         l_Lean_Level_isZero(O) -> u8; // Lean.Level.isZero def (@& TObject) : UInt8
         l_Lean_Level_isZero___boxed(O) -> O; // Lean.Level.isZero (boxed)
+        l_Lean_Level_max___override(O, O) -> O; // Lean.Level.max._override def (TObject, TObject) : TObject
         l_Lean_Level_max_elim(O, O, O, O) -> O; // Lean.Level.max.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Level_max_elim___redArg(O, O) -> O; // Lean.Level.max.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Level_mkData___boxed(O, O, O, O) -> O; // Lean.Level.mkData (boxed)
         l_Lean_Level_mvarId_x21(O) -> O; // Lean.Level.mvarId! def (@& TObject) : TObject
         l_Lean_Level_mvarId_x21___boxed(O) -> O; // Lean.Level.mvarId! (boxed)
+        l_Lean_Level_mvar___override(O) -> O; // Lean.Level.mvar._override def (TObject) : TObject
         l_Lean_Level_mvar_elim(O, O, O, O) -> O; // Lean.Level.mvar.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Level_mvar_elim___redArg(O, O) -> O; // Lean.Level.mvar.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Level_param___override(O) -> O; // Lean.Level.param._override def (TObject) : TObject
         l_Lean_Level_param_elim(O, O, O, O) -> O; // Lean.Level.param.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Level_param_elim___redArg(O, O) -> O; // Lean.Level.param.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Level_quote(O, O, u8, O) -> O; // Lean.Level.quote def (TObject, @& TObject, UInt8, Object) : TObject
         l_Lean_Level_quote___boxed(O, O, O, O) -> O; // Lean.Level.quote (boxed)
+        l_Lean_Level_succ___override(O) -> O; // Lean.Level.succ._override def (TObject) : TObject
         l_Lean_Level_succ_elim(O, O, O, O) -> O; // Lean.Level.succ.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Level_succ_elim___redArg(O, O) -> O; // Lean.Level.succ.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Level_zero_elim(O, O, O, O) -> O; // Lean.Level.zero.elim def (Erased, TObject, Erased, TObject) : TObject
@@ -6699,21 +6684,6 @@ lean_obj::export! {
     port "Lean.Level.any" = crate::vocab::level::any {
         fn l_Lean_Level_any(x0: lean_types::lean::level::Level, x1: lean_obj::Obj) -> bool;
         boxed l_Lean_Level_any___boxed;
-    }
-    port "Lean.Level.succ._override" = crate::vocab::level::succ_override {
-        fn l_Lean_Level_succ___override(x0: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
-    }
-    port "Lean.Level.max._override" = crate::vocab::level::max_override {
-        fn l_Lean_Level_max___override(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
-    }
-    port "Lean.Level.imax._override" = crate::vocab::level::imax_override {
-        fn l_Lean_Level_imax___override(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
-    }
-    port "Lean.Level.param._override" = crate::vocab::level::param_override {
-        fn l_Lean_Level_param___override(x0: lean_types::init::prelude::Name) -> lean_types::lean::level::Level;
-    }
-    port "Lean.Level.mvar._override" = crate::vocab::level::mvar_override {
-        fn l_Lean_Level_mvar___override(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
     }
 }
 
@@ -9396,6 +9366,76 @@ lean_obj::export! {
     port "Lean.Lsp.Ipc.shutdown" = crate::data::lsp_ipc::shutdown {
         fn l_Lean_Lsp_Ipc_shutdown(x0: lean_obj::Nat, x1: &lean_types::init::system::io::Child, x2: void) -> eio ();
         boxed l_Lean_Lsp_Ipc_shutdown___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_data_name_pending;
+    port "_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl" = crate::data::name::quick_cmp_impl {
+        fn l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_expr_pending;
+    port "Lean.Expr.bvar._override" = crate::vocab::expr::bvar_override {
+        fn l_Lean_Expr_bvar___override(x0: lean_obj::Nat) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.fvar._override" = crate::vocab::expr::fvar_override {
+        fn l_Lean_Expr_fvar___override(x0: lean_types::lean::expr::FVarId) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.mvar._override" = crate::vocab::expr::mvar_override {
+        fn l_Lean_Expr_mvar___override(x0: lean_types::lean::expr::MVarId) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.sort._override" = crate::vocab::expr::sort_override {
+        fn l_Lean_Expr_sort___override(x0: lean_types::lean::level::Level) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.const._override" = crate::vocab::expr::const_override {
+        fn l_Lean_Expr_const___override(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.app._override" = crate::vocab::expr::app_override {
+        fn l_Lean_Expr_app___override(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.lam._override" = crate::vocab::expr::lam_override {
+        fn l_Lean_Expr_lam___override(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_lam___override___boxed;
+    }
+    port "Lean.Expr.forallE._override" = crate::vocab::expr::forall_e_override {
+        fn l_Lean_Expr_forallE___override(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_forallE___override___boxed;
+    }
+    port "Lean.Expr.letE._override" = crate::vocab::expr::let_e_override {
+        fn l_Lean_Expr_letE___override(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: bool) -> lean_types::lean::expr::Expr;
+        boxed l_Lean_Expr_letE___override___boxed;
+    }
+    port "Lean.Expr.lit._override" = crate::vocab::expr::lit_override {
+        fn l_Lean_Expr_lit___override(x0: lean_types::lean::expr::Literal) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.mdata._override" = crate::vocab::expr::mdata_override {
+        fn l_Lean_Expr_mdata___override(x0: lean_types::lean::data::kv_map::KVMap, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Expr.proj._override" = crate::vocab::expr::proj_override {
+        fn l_Lean_Expr_proj___override(x0: lean_types::init::prelude::Name, x1: lean_obj::Nat, x2: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+}
+
+lean_obj::export! {
+    pending lean_level_pending;
+    port "Lean.Level.succ._override" = crate::vocab::level::succ_override {
+        fn l_Lean_Level_succ___override(x0: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.max._override" = crate::vocab::level::max_override {
+        fn l_Lean_Level_max___override(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.imax._override" = crate::vocab::level::imax_override {
+        fn l_Lean_Level_imax___override(x0: lean_types::lean::level::Level, x1: lean_types::lean::level::Level) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.param._override" = crate::vocab::level::param_override {
+        fn l_Lean_Level_param___override(x0: lean_types::init::prelude::Name) -> lean_types::lean::level::Level;
+    }
+    port "Lean.Level.mvar._override" = crate::vocab::level::mvar_override {
+        fn l_Lean_Level_mvar___override(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
     }
 }
 

@@ -139,3 +139,9 @@ pub fn name_set_filter(f: Obj, s: NameSet) -> NameSet {
         }
     })
 }
+
+/// `NameSet.ofList l`: the names of `l` inserted in order.
+pub fn name_set_of_list(l: &lean_types::List<Name>) -> NameSet {
+    l.iter()
+        .fold(NameSet::empty(), |s, n| s.insert(quick_cmp, n.clone()))
+}

@@ -1334,3 +1334,12 @@ pub fn update_m_data_bang_impl(e: Expr, new_expr: Expr) -> Expr {
     };
     mk_mdata(m, new_expr)
 }
+
+/// `Expr.appFnCleanup e h`: the function of an application, without annotations.
+pub fn app_fn_cleanup(e: Expr) -> Expr {
+    match e.view() {
+        ExprView::App { r#fn, .. } => super::expr2::cleanup_annotations(r#fn.clone()),
+        // `h : e.isApp` makes this unreachable.
+        _ => unreachable!("appFnCleanup of a non-application"),
+    }
+}
