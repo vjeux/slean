@@ -202,3 +202,542 @@ pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
 pub fn entry_is_already_norm_q(e: Expr) -> lean_types::Option<Expr> {
     lean_types::Option::from_option(is_already_norm_q(&e))
 }
+
+// ---------------------------------------------------------------------------------------------
+// `introNext`: the next binder of the goal's target introduced (a non-proposition as a local, a
+// proposition preprocessed, a `let` zeta-expanded or introduced).
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    INTRO_WITH_EQ = "Lean.Grind.intro_with_eq",
+    INTRO_WITH_EQ_PRIME = "Lean.Grind.intro_with_eq'",
+    EQ_MPR_PROP = "Eq.mpr_prop",
+}
+
+use lean_types::lean::meta::tactic::grind::intro::{IntroResult, IntroResultApi};
+
+enum Next {
+    Done(IntroResult),
+    Again(lean_types::lean::meta::tactic::grind::types::Goal),
+}
+
+fn get_goal(g: &GoalM<'_>) -> lean_types::lean::meta::tactic::grind::types::Goal {
+    g.with_state(|s| s.clone())
+}
+
+fn set_mvar_id(
+    g: &mut GoalM<'_>,
+    id: lean_types::lean::expr::MVarId,
+) -> lean_types::lean::meta::tactic::grind::types::Goal {
+    get_goal(g).with_mvar_id(id)
+}
+
+fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
+/// `mvarIdNew.withContext do let h ← mkLambdaFVars #[fvar] mvarNew; mvarId.assign (mk h)`.
+fn close_with_lambda(
+    g: &mut GoalM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+    mvar_new: &Expr,
+    fvar: &Expr,
+    mk: impl FnOnce(Expr) -> Expr,
+) -> Res<lean_types::lean::expr::MVarId> {
+    use slean_meta::basic::MetaOps;
+    let ExprView::Mvar { mvar_id: new_id } = mvar_new.view() else {
+        unreachable!("mkFreshExprMVarAt returns a metavariable")
+    };
+    let new_id = new_id.clone();
+    let (mid, mn, fv) = (mvar_id.clone(), mvar_new.clone(), fvar.clone());
+    meta(g).with_mvar_context(&new_id, move |mm| {
+        let xs = lean_obj::LArray::from_vec(vec![fv]);
+        let h = lean_calls::lean::meta::basic::mk_lambda_f_vars(
+            mm, &xs, mn, false, true, false, true, 1,
+        )?;
+        slean_meta::imports::mvar_id_assign(mm, mid, mk(h))
+    })?;
+    Ok(new_id)
+}
+
+/// One step of `introNext goal generation`, inside `GoalM.run goal`.
+fn intro_next_step(
+    g: &mut GoalM<'_>,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+    generation: &Nat,
+) -> Res<Next> {
+    use lean_types::lean::meta::tactic::grind::intro::IntroResult as IR;
+    use slean_meta::basic::MetaOps;
+    let gid = get_goal(g).mvar_id().clone();
+    let target = lean_calls::lean::meta::tactic::util::get_type(meta(g), gid)?;
+    match target.view() {
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let (name, p, q_base, bi) = (
+                binder_name.clone(),
+                binder_type.clone(),
+                body.clone(),
+                binder_info.clone(),
+            );
+            let is_arrow = q_base.loose_bvar_range() == 0;
+            if !is_prop(g, &p)? {
+                let fvar_id = intro1(g)?;
+                return Ok(Next::Done(IR::new_local(fvar_id, get_goal(g))));
+            }
+            let mvar_id = get_goal(g).mvar_id().clone();
+            let tag = lean_calls::lean::meta::tactic::util::get_tag(meta(g), mvar_id.clone())?;
+            let fvar_id = meta(g).mk_fresh_fvar_id();
+            let fvar = Expr::fvar(fvar_id.clone());
+            let r = preprocess_hypothesis(g, p.clone())?;
+            let clean = mk_clean_name(g, name.clone(), r.expr())?;
+            let lctx = meta(g).ctx().lctx().clone();
+            let lctx = lean_calls::lean::local_context::mk_local_decl(
+                lctx,
+                fvar_id.clone(),
+                clean,
+                r.expr().clone(),
+                bi as u8,
+                0,
+            );
+            let mut insts: Vec<lean_types::lean::metavar_context::LocalInstance> =
+                meta(g).ctx().local_instances().iter().cloned().collect();
+            if let Some(class_name) =
+                lean_calls::lean::meta::basic::is_class_q(meta(g), r.expr().clone())?.get()
+            {
+                use lean_types::lean::metavar_context::LocalInstanceApi;
+                insts.push(lean_types::lean::metavar_context::LocalInstance::mk(
+                    class_name.clone(),
+                    fvar.clone(),
+                ));
+            }
+            let insts = lean_obj::LArray::from_vec(insts);
+            let fresh = |g: &mut GoalM<'_>, ty: Expr| {
+                lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+                    meta(g),
+                    lctx.clone(),
+                    insts.clone(),
+                    ty,
+                    2,
+                    tag.clone(),
+                    Nat::small(0),
+                )
+            };
+            let new_id = match r.proof_q().get().cloned() {
+                Some(he) => {
+                    if is_arrow {
+                        let q = q_base.clone();
+                        let u = lean_calls::lean::meta::infer_type::get_level(meta(g), q.clone())?;
+                        let mvar_new = fresh(g, q.clone())?;
+                        let (p2, re) = (p.clone(), r.expr().clone());
+                        close_with_lambda(g, &mvar_id, &mvar_new, &fvar, move |h| {
+                            let c = Expr::r#const(
+                                INTRO_WITH_EQ.get().clone(),
+                                lean_types::List::from_vec(vec![u]),
+                            );
+                            apps(c, [p2, re, q, he, h])
+                        })?
+                    } else {
+                        let q = Expr::lam(name.clone(), p.clone(), q_base.clone(), bi);
+                        let mpr = apps(
+                            Expr::r#const(EQ_MPR_PROP.get().clone(), lean_types::List::nil()),
+                            [p.clone(), r.expr().clone(), he.clone(), fvar.clone()],
+                        );
+                        let q2 = lean_calls::lean::expr::instantiate1(&q_base, &mpr);
+                        let u = lean_calls::lean::meta::infer_type::get_level(meta(g), q2.clone())?;
+                        let mvar_new = fresh(g, q2)?;
+                        let (p2, re) = (p.clone(), r.expr().clone());
+                        close_with_lambda(g, &mvar_id, &mvar_new, &fvar, move |h| {
+                            let c = Expr::r#const(
+                                INTRO_WITH_EQ_PRIME.get().clone(),
+                                lean_types::List::from_vec(vec![u]),
+                            );
+                            apps(c, [p2, re, q, he, h])
+                        })?
+                    }
+                }
+                None => {
+                    let q = if is_arrow {
+                        q_base.clone()
+                    } else {
+                        lean_calls::lean::expr::instantiate1(&q_base, &fvar)
+                    };
+                    let mvar_new = fresh(g, q)?;
+                    close_with_lambda(g, &mvar_id, &mvar_new, &fvar, |h| h)?
+                }
+            };
+            Ok(Next::Done(IR::new_hyp(fvar_id, set_mvar_id(g, new_id))))
+        }
+        ExprView::LetE { .. } => {
+            if config(g).zeta_delta() {
+                let target_new = lean_calls::lean::meta::whnf::expand_let(
+                    &target,
+                    lean_obj::LArray::new(),
+                    true,
+                );
+                let mvar_id = get_goal(g).mvar_id().clone();
+                let mid = mvar_id.clone();
+                let new = meta(g).with_mvar_context(&mvar_id, move |mm| {
+                    let tag = lean_calls::lean::meta::tactic::util::get_tag(mm, mid.clone())?;
+                    let mvar_new =
+                        lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                            mm, target_new, tag,
+                        )?;
+                    slean_meta::imports::mvar_id_assign(mm, mid, mvar_new.clone())?;
+                    Ok(mvar_new)
+                })?;
+                let ExprView::Mvar { mvar_id: new_id } = new.view() else {
+                    unreachable!("mkFreshExprSyntheticOpaqueMVar returns a metavariable")
+                };
+                let new_id = new_id.clone();
+                return Ok(Next::Again(set_mvar_id(g, new_id)));
+            }
+            let fvar_id = intro1(g)?;
+            let mvar_id = get_goal(g).mvar_id().clone();
+            let ctx = meta(g).with_mvar_context(&mvar_id, |mm| Ok(mm.ctx().clone()))?;
+            crate::handles::with_meta_ctx(g, &ctx, |g| {
+                let decl =
+                    lean_calls::lean::meta::basic::f_var_id_get_decl(meta(g), fvar_id.clone())?;
+                let ty = lean_calls::lean::local_context::r_type(&decl);
+                if is_prop(g, &ty)? {
+                    let n = mk_clean_name(g, H.get().clone(), &ty)?;
+                    let mid = get_goal(g).mvar_id().clone();
+                    let new_id = lean_calls::lean::meta::tactic::assert::assert(
+                        meta(g),
+                        mid,
+                        n,
+                        ty,
+                        Expr::fvar(fvar_id.clone()),
+                    )?;
+                    Ok(Next::Done(IR::new_dep_hyp(set_mvar_id(g, new_id))))
+                } else {
+                    let decl =
+                        lean_calls::lean::meta::basic::f_var_id_get_decl(meta(g), fvar_id.clone())?;
+                    let v = lean_calls::lean::local_context::value(&decl, false);
+                    let r = preprocess_hypothesis(g, v)?;
+                    let x = lean_calls::lean::meta::sym::sym_m::share_common(
+                        crate::handles::sym(g),
+                        Expr::fvar(fvar_id.clone()),
+                    )?;
+                    let h =
+                        lean_calls::lean::meta::tactic::simp::types::get_proof(meta(g), r.clone())?;
+                    crate::core::add_new_eq(g, x, r.expr().clone(), h, generation.clone())?;
+                    Ok(Next::Done(IR::new_local(fvar_id.clone(), get_goal(g))))
+                }
+            })
+        }
+        _ => Ok(Next::Done(IR::done(goal.clone()))),
+    }
+}
+
+/// `introNext goal generation` (private).
+pub fn intro_next(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    generation: &Nat,
+) -> Res<IntroResult> {
+    let mut goal = goal;
+    loop {
+        let g0 = goal.clone();
+        let (step, _) =
+            crate::action::goal_m_run(m, goal, |g| intro_next_step(g, &g0, generation))?;
+        match step {
+            Next::Done(r) => return Ok(r),
+            Next::Again(goal2) => goal = goal2,
+        }
+    }
+}
+
+/// `introNext`'s C entry signature.
+pub fn entry_intro_next(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    generation: Nat,
+) -> Res<IntroResult> {
+    intro_next(m, goal, &generation)
+}
+
+// ---------------------------------------------------------------------------------------------
+// `Action.intro`: the next binder introduced, eager cases applied to the new hypothesis, the
+// hypothesis asserted.
+// ---------------------------------------------------------------------------------------------
+
+type GrindMH<'a> = lean_types::monad::GrindM<'a>;
+type GoalT = lean_types::lean::meta::tactic::grind::types::Goal;
+
+fn grind_meta<'b, 'a>(m: &'b mut GrindMH<'a>) -> &'b mut lean_types::monad::MetaM<'a> {
+    m.inner_mut().inner_mut().inner_mut()
+}
+
+fn head_const(e: &Expr) -> Option<Name> {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    match f.view() {
+        ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
+        _ => None,
+    }
+}
+
+/// `isEagerCasesCandidate type` (private).
+fn is_eager_cases_candidate(m: &mut GrindMH<'_>, ty: &Expr) -> Res<bool> {
+    match head_const(ty) {
+        Some(n) => crate::grind_m::is_eager_split(m, &n),
+        None => Ok(false),
+    }
+}
+
+/// `isCheapInductive type` (private): an inductive with at most one constructor.
+fn is_cheap_inductive(m: &mut GrindMH<'_>, ty: &Expr) -> Res<bool> {
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+    let Some(n) = head_const(ty) else {
+        return Ok(false);
+    };
+    let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+    let env = slean_core::rt::core_m::CoreOps::env(core);
+    let Some(info) = lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        .get()
+        .cloned()
+    else {
+        use slean_core::rt::trace::TraceM;
+        let r = slean_core::rt::core_m::CoreOps::ref_(core);
+        let msg = core.add_message_context(m!("Unknown constant `", n.clone(), "`"))?;
+        return Err(lean_types::lean::exception::Exception::error(r, msg));
+    };
+    Ok(match info.view() {
+        ConstantInfoView::InductInfo { val } => val.ctors().iter().count() <= 1,
+        _ => false,
+    })
+}
+
+/// `goal.mvarId.withContext x` from `GrindM`.
+fn with_goal_context<R>(
+    m: &mut GrindMH<'_>,
+    goal: &GoalT,
+    x: impl FnOnce(&mut GrindMH<'_>) -> Res<R>,
+) -> Res<R> {
+    use slean_meta::basic::MetaOps;
+    let id = goal.mvar_id().clone();
+    let ctx = grind_meta(m).with_mvar_context(&id, |mm| Ok(mm.ctx().clone()))?;
+    let mut m2 = m.map_inner(|gctx| gctx.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));
+    x(&mut m2)
+}
+
+/// `exfalsoIfNotProp goal` (private).
+fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
+    with_goal_context(m, &goal.clone(), |m| {
+        let mm = grind_meta(m);
+        let ty = lean_calls::lean::meta::tactic::util::get_type(mm, goal.mvar_id().clone())?;
+        if lean_calls::lean::meta::infer_type::is_prop(mm, ty)? {
+            Ok(goal)
+        } else {
+            let id = lean_calls::lean::meta::tactic::apply::exfalso(mm, goal.mvar_id().clone())?;
+            Ok(goal.with_mvar_id(id))
+        }
+    })
+}
+
+/// `simpTarget goal` (private): the target normalized.
+fn simp_target(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
+    with_goal_context(m, &goal.clone(), |m| {
+        let target =
+            lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), goal.mvar_id().clone())?;
+        let r = crate::simp::simp_core(m, target.clone())?;
+        if lean_calls::lean::expr::eqv(r.expr(), &target) {
+            return Ok(goal);
+        }
+        let mm = grind_meta(m);
+        let id = match r.proof_q().get() {
+            Some(h) => lean_calls::lean::meta::tactic::replace::replace_target_eq(
+                mm,
+                goal.mvar_id().clone(),
+                r.expr().clone(),
+                h.clone(),
+            )?,
+            None => lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+                mm,
+                goal.mvar_id().clone(),
+                r.expr().clone(),
+            )?,
+        };
+        Ok(goal.with_mvar_id(id))
+    })
+}
+
+fn call_k(
+    m: &mut GrindMH<'_>,
+    k: &lean_obj::Obj,
+    goal: GoalT,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    use lean_obj::closure::Closure;
+    let r = Closure::cast_ref(k)
+        .call(m, vec![goal.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
+}
+
+/// `Action.applyCases? goal fvarId generation kp` (private): eager cases on the new local.
+fn apply_cases_q(
+    m: &mut GrindMH<'_>,
+    goal: GoalT,
+    fvar_id: &FVarId,
+    generation: &Nat,
+    kp: &lean_obj::Obj,
+) -> Res<Option<lean_types::lean::meta::tactic::grind::types::ActionResult>> {
+    use lean_types::lean::meta::tactic::grind::types::{
+        ActionResult, ActionResultView, EMatchStateApi,
+    };
+    with_goal_context(m, &goal.clone(), |m| {
+        let fty = lean_calls::lean::meta::basic::get_type(grind_meta(m), fvar_id.clone())?;
+        let ty = lean_calls::lean::meta::basic::whnf(grind_meta(m), fty)?;
+        if !is_eager_cases_candidate(m, &ty)? {
+            return Ok(None);
+        }
+        if crate::grind_m::cheap_cases_only(m)? && !is_cheap_inductive(m, &ty)? {
+            return Ok(None);
+        }
+        let Some(decl_name) = head_const(&ty) else {
+            return Ok(None);
+        };
+        crate::types_ematch::save_cases(m, decl_name.clone())?;
+        let goal = if !crate::cases::is_builtin_eager_cases(&decl_name)
+            && lean_calls::lean::meta::infer_type::is_prop(grind_meta(m), ty.clone())?
+        {
+            let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
+                crate::core::add_hypothesis(g, fvar_id.clone(), generation.clone())?;
+                let t = lean_calls::lean::meta::basic::get_type(meta(g), fvar_id.clone())?;
+                crate::split_info::mark_case_split_as_resolved(g, t)
+            })?;
+            goal
+        } else {
+            goal
+        };
+        if goal.to_goal_state().inconsistent() {
+            return Ok(Some(call_k(m, kp, goal)?));
+        }
+        let ids = crate::cases::cases(
+            grind_meta(m),
+            goal.mvar_id().clone(),
+            Expr::fvar(fvar_id.clone()),
+        )?;
+        let subgoals: Vec<GoalT> = ids
+            .iter()
+            .map(|id| {
+                let gs = goal.to_goal_state().clone();
+                let em = gs.ematch().clone().with_num(Nat::small(0));
+                goal.clone()
+                    .with_mvar_id(id.clone())
+                    .with_to_goal_state(gs.with_ematch(em))
+            })
+            .collect();
+        let mut seq_new = Vec::new();
+        let mut stuck_new = Vec::new();
+        for sub in subgoals {
+            let r = call_k(m, kp, sub)?;
+            match r.view() {
+                ActionResultView::Stuck { gs } => stuck_new.extend(gs.iter().cloned()),
+                ActionResultView::Closed { seq } => seq_new.extend(seq.iter().cloned()),
+            }
+        }
+        if stuck_new.is_empty() {
+            Ok(Some(ActionResult::closed(lean_types::List::from_vec(
+                seq_new,
+            ))))
+        } else {
+            Ok(Some(ActionResult::stuck(lean_types::List::from_vec(
+                stuck_new,
+            ))))
+        }
+    })
+}
+
+/// `Action.intro generation goal kna kp`.
+pub fn action_intro(
+    m: &mut GrindMH<'_>,
+    generation: &Nat,
+    goal: GoalT,
+    kna: &lean_obj::Obj,
+    kp: &lean_obj::Obj,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    use lean_types::lean::meta::tactic::grind::intro::IntroResultView as V;
+    use lean_types::lean::meta::tactic::grind::types::ActionResult;
+    if goal.to_goal_state().inconsistent() {
+        return Ok(ActionResult::closed(lean_types::List::nil()));
+    }
+    let target =
+        lean_calls::lean::meta::tactic::util::get_type(grind_meta(m), goal.mvar_id().clone())?;
+    if lean_calls::lean::expr::is_false(target) {
+        return call_k(m, kna, goal);
+    }
+    let r = intro_next(m, goal, generation)?;
+    match r.view() {
+        V::Done { goal } => {
+            let goal = exfalso_if_not_prop(m, goal.clone())?;
+            let goal = simp_target(m, goal)?;
+            let target = lean_calls::lean::meta::tactic::util::get_type(
+                grind_meta(m),
+                goal.mvar_id().clone(),
+            )?;
+            if matches!(
+                target.view(),
+                ExprView::ForallE { .. } | ExprView::LetE { .. }
+            ) {
+                call_k(m, kp, goal)
+            } else if let Some(id) = lean_calls::lean::meta::tactic::grind::util::by_contra_q(
+                grind_meta(m),
+                goal.mvar_id().clone(),
+            )?
+            .get()
+            {
+                let id = id.clone();
+                call_k(m, kp, goal.with_mvar_id(id))
+            } else {
+                call_k(m, kp, goal)
+            }
+        }
+        V::NewDepHyp { goal } => call_k(m, kp, goal.clone()),
+        V::NewLocal { fvar_id, goal } => {
+            let (fvar_id, goal) = (fvar_id.clone(), goal.clone());
+            match apply_cases_q(m, goal.clone(), &fvar_id, generation, kp)? {
+                Some(r) => Ok(r),
+                None => call_k(m, kp, goal),
+            }
+        }
+        V::NewHyp { fvar_id, goal } => {
+            let (fvar_id, goal) = (fvar_id.clone(), goal.clone());
+            if let Some(id) = crate::injection::injection_q(
+                grind_meta(m),
+                goal.mvar_id().clone(),
+                fvar_id.clone(),
+            )?
+            .get()
+            {
+                let id = id.clone();
+                return call_k(m, kp, goal.with_mvar_id(id));
+            }
+            if let Some(r) = apply_cases_q(m, goal.clone(), &fvar_id, generation, kp)? {
+                return Ok(r);
+            }
+            let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
+                crate::core::add_hypothesis(g, fvar_id.clone(), generation.clone())
+            })?;
+            call_k(m, kp, goal)
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `Action.intro`'s C entry signature.
+pub fn entry_action_intro(
+    m: &mut GrindMH<'_>,
+    generation: Nat,
+    goal: GoalT,
+    kna: lean_obj::Obj,
+    kp: lean_obj::Obj,
+) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
+    action_intro(m, &generation, goal, &kna, &kp)
+}

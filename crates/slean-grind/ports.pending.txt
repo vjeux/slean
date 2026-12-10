@@ -57,3 +57,5 @@ _private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.isCompressibleAlt
 Lean.Meta.Grind.Action.isSorryAlt = split_script::entry_is_sorry_alt
 _private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.mkCasesResultSeq = split_script::entry_mk_cases_result_seq
 Lean.Meta.Grind.Action.splitCore = split_core::entry_split_core
+_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.introNext = intro::entry_intro_next
+Lean.Meta.Grind.Action.intro = intro::entry_action_intro
