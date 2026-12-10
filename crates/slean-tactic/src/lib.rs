@@ -90,6 +90,7 @@ pub fn init_ports() {
         elab::tactic::conv::change::init();
         elab::tactic::conv::congr::init();
         elab::tactic::rewrite::init();
+        elab::tactic::simp::init();
         elab::tactic::split::init();
         elab::tactic::guard::init();
         elab::tactic::congr::init();

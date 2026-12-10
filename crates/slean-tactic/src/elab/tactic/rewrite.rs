@@ -90,9 +90,33 @@ fn with_instances_type_check_note<R>(
 ) -> MetaResult<R> {
     match x(m) {
         Ok(r) => Ok(r),
-        Err(ex) => {
+        Err(ex) => Err(type_check_note(m, e, ex)?),
+    }
+}
+
+/// `withInstancesTypeCheckNote e x` in `TacticM`.
+pub(crate) fn with_instances_type_check_note_tactic<R>(
+    t: &mut lean_types::monad::TacticM<'_>,
+    e: &Expr,
+    x: impl FnOnce(&mut lean_types::monad::TacticM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    match x(t) {
+        Ok(r) => Ok(r),
+        Err(ex) => Err(type_check_note(t.inner_mut().inner_mut(), e, ex)?),
+    }
+}
+
+/// The error `withInstancesTypeCheckNote e` makes of `ex`: an error message gets the lazy note.
+fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exception> {
+    // `Meta.mapError` catches through `Core.tryCatch`, which rethrows runtime exceptions
+    // (`maxRecDepth`, `maxHeartbeats`) untouched: `try` must still see them as runtime errors.
+    if lean_calls::lean::core_m::is_runtime(ex.clone()) {
+        return Ok(ex);
+    }
+    {
+        {
             let ExceptionView::Error { r#ref, msg } = ex.view() else {
-                return Err(ex);
+                return Ok(ex);
             };
             let e2 = e.clone();
             let lazy = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
@@ -125,7 +149,7 @@ fn with_instances_type_check_note<R>(
             // `mapErrorImp`: the composed message gets the current message context.
             use slean_core::rt::trace::TraceM;
             let msg2 = m.add_message_context(calls::message_append(msg.clone(), note))?;
-            Err(Exception::error(r#ref.clone(), msg2))
+            Ok(Exception::error(r#ref.clone(), msg2))
         }
     }
 }
