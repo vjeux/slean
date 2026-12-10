@@ -1016,3 +1016,47 @@ pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOpti
         _ => LOption::none(),
     }
 }
+
+/// `LocalContext.replaceFVarId fvarId e lctx` (src/Lean/LocalContext.lean): `fvarId` erased, then
+/// every declaration's type and value with `fvarId` replaced by `e`, in the map and the array
+/// (both mapped in place of their shapes). The mapping closures capture `fvarId` and `e` as fixed
+/// arguments (spec 003 FR13).
+pub fn lctx_replace_fvar_id(fvar_id_: FVarId, e: Expr, l: LocalContext) -> LocalContext {
+    use lean_obj::closure::Closure;
+    let l = erase(l, &fvar_id_);
+    let caps = vec![fvar_id_.into_obj(), e.into_obj()];
+    let fd = Closure::from_fn_with(caps.clone(), 1, |c, a| {
+        local_decl_replace_fvar_id(
+            FVarId::cast_ref(&c[0]),
+            Expr::cast_ref(&c[1]),
+            LocalDecl::from_obj(a[0].clone()),
+        )
+        .into_obj()
+    });
+    let fo = Closure::from_fn_with(caps, 1, |c, a| {
+        match LOption::<LocalDecl>::cast_ref(&a[0]).get() {
+            Some(d) => LOption::some(local_decl_replace_fvar_id(
+                FVarId::cast_ref(&c[0]),
+                Expr::cast_ref(&c[1]),
+                d.clone(),
+            ))
+            .into_obj(),
+            None => a[0].clone(),
+        }
+    });
+    update_fields(l, |m, d, a| {
+        let unit = Obj::boxed(0);
+        let m = crate::data::persistent_hash_map::map(
+            lean_types::init::prelude::BEq::<Obj>::cast_ref(&unit),
+            lean_types::init::prelude::Hashable::<Obj>::cast_ref(&unit),
+            Value::from_obj(m.into_obj()),
+            fd.into_obj(),
+        );
+        let d = crate::data::persistent_array::map(fo.into_obj(), Value::from_obj(d.into_obj()));
+        (
+            Map::from_obj(m.into_obj()),
+            Decls::from_obj(d.into_obj()),
+            a,
+        )
+    })
+}
