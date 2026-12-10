@@ -73,7 +73,7 @@ pub fn message_id_q(msg: &Message) -> LOption<RequestID> {
 
 fn string_set_contains(set: &Obj, s: &LString) -> bool {
     static BEQ: LeanLazy<Obj> = LeanLazy::new(|| {
-        Closure::from_fn(2, |a| {
+        crate::support::closure_fn(2, |a| {
             crate::support::of_bool(
                 LString::cast_ref(&a[0]).as_bytes() == LString::cast_ref(&a[1]).as_bytes(),
             )

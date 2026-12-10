@@ -1232,7 +1232,7 @@ pub fn forward_messages(
         lean_obj::Shared::new(fw),
         lean_obj::Shared::new(ctx.clone()),
     );
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         lean_obj::closure::est_out(
             forward_messages_loop(fw.get().clone(), ctx.get())
                 .map(Value::into_obj)
@@ -1240,7 +1240,7 @@ pub fn forward_messages(
         )
     });
     let task = crate::server::server_task::io_as_task(act.into_obj());
-    let f = Closure::from_fn(1, |a| {
+    let f = crate::support::closure_fn(1, |a| {
         let r = crate::support::arg1(a);
         match Except::<IoError, WorkerEvent>::cast_ref(&r).view() {
             ExceptView::Ok { a0 } => a0.clone().into_obj(),
@@ -1490,12 +1490,12 @@ pub fn handle_query_module(
         lean_obj::Shared::new(refs),
         lean_obj::Shared::new(cancel_tk.clone()),
     );
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         let r: Result<Obj, IoError> = (|| {
             let mut query_results = Vec::new();
             for query in params.get().queries().iter() {
                 let q = lean_obj::Shared::new(query.clone());
-                let filter_map_ident = Closure::from_fn(1, move |a| {
+                let filter_map_ident = crate::support::closure_fn(1, move |a| {
                     match_against_query_q(q.get(), Name::from_obj(crate::support::arg1(a)))
                         .into_obj()
                 });
@@ -1559,7 +1559,7 @@ pub fn handle_query_module(
         lean_obj::closure::est_out(r.map_err(Value::into_obj))
     });
     let task = crate::server::server_task::io_as_task(act.into_obj());
-    let to_unit = Closure::from_fn(1, |_| Obj::boxed(0));
+    let to_unit = crate::support::closure_fn(1, |_| Obj::boxed(0));
     let task = crate::server::server_task::map_cheap(to_unit.into_obj(), task);
     Ok(Prod::new(ServerTask::from_obj(task.into_obj()), cancel_tk))
 }
@@ -2479,7 +2479,7 @@ pub fn shutdown(ctx: &ServerContext) -> Result<Obj, IoError> {
 /// `Lean.Server.Watchdog.runClientTask` (ServerM): a task reading the client's next message.
 pub fn run_client_task(ctx: &ServerContext) -> Result<ServerTask<ServerEvent>, IoError> {
     let st = lean_obj::Shared::new(ctx.clone());
-    let read_msg = Closure::from_fn(1, move |_| {
+    let read_msg = crate::support::closure_fn(1, move |_| {
         lean_obj::closure::est_out(
             read_message(st.get())
                 .map(|msg| ServerEvent::client_msg(msg).into_obj())
@@ -2487,7 +2487,7 @@ pub fn run_client_task(ctx: &ServerContext) -> Result<ServerTask<ServerEvent>, I
         )
     });
     let task = crate::server::server_task::io_as_task(read_msg.into_obj());
-    let f = Closure::from_fn(1, |a| {
+    let f = crate::support::closure_fn(1, |a| {
         let r = crate::support::arg1(a);
         match Except::<IoError, ServerEvent>::cast_ref(&r).view() {
             ExceptView::Ok { a0 } => a0.clone().into_obj(),
@@ -2521,7 +2521,7 @@ pub fn main_loop(
                 continue;
             }
             let fw = lean_obj::Shared::new(fw);
-            let to_event = Closure::from_fn(1, move |a| {
+            let to_event = crate::support::closure_fn(1, move |a| {
                 ServerEvent::worker_event(
                     fw.get().clone(),
                     WorkerEvent::from_obj(crate::support::arg1(a)),
@@ -2693,7 +2693,7 @@ pub fn handle_workspace_symbol(
         return Ok(lean_obj::LArray::new());
     }
     let query = lean_obj::Shared::new(p.query().clone());
-    let filter_map_ident = Closure::from_fn(1, move |a| {
+    let filter_map_ident = crate::support::closure_fn(1, move |a| {
         let ident = Name::from_obj(crate::support::arg1(a));
         let ident = lean_calls::lean::private_name::private_to_user_name_q(ident.clone())
             .get()
@@ -2881,7 +2881,7 @@ pub fn start_loading_references(
     >,
 ) -> Result<Obj, IoError> {
     let rd_mutex = lean_obj::Shared::new(reference_data.clone());
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         let r: Result<Obj, IoError> = (|| {
             let olean_search_path =
                 lean_types::List::<lean_types::init::system::file_path::FilePath>::from_obj(
@@ -2920,7 +2920,7 @@ pub fn start_loading_references(
         lean_obj::closure::est_out(r.map_err(Value::into_obj))
     });
     let task = crate::server::server_task::io_as_task(act.into_obj());
-    let to_unit = Closure::from_fn(1, |_| Obj::boxed(0));
+    let to_unit = crate::support::closure_fn(1, |_| Obj::boxed(0));
     let loading = crate::server::server_task::map_cheap(to_unit.into_obj(), task);
     atomically(&reference_data, |r| {
         r.modify(|rd| rd.with_loading_task(ServerTask::from_obj(loading.into_obj())))
@@ -2933,7 +2933,7 @@ pub fn start_loading_references(
 
 /// A `α → ReaderT ReferenceRequestContext IO β` handler closure of a Rust function.
 fn ref_handler(f: fn(Obj, &ReferenceRequestContext) -> Result<Obj, IoError>) -> Obj {
-    Closure::from_fn(3, move |args| {
+    crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let p = a.next().unwrap();
         let rctx = ReferenceRequestContext::from_obj(a.next().unwrap());
@@ -2984,7 +2984,7 @@ pub fn handle_reference_request(
         lean_obj::Shared::new(file_worker_mods),
         lean_obj::Shared::new(references),
     );
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         let (ctx, from_json, to_json) = (ctx.get(), from_json.get(), to_json.get());
         let (id, params, handler) = (id.get(), params.get(), handler.get());
         let (file_worker_mods, references) = (file_worker_mods.get(), references.get());
@@ -3491,7 +3491,7 @@ pub fn run_message_logging_task(
         return Ok(Obj::boxed(0));
     };
     let (log_data, ch) = (lean_obj::Shared::new(log_data), lean_obj::Shared::new(ch));
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         let r: Result<Obj, IoError> = (|| {
             let (log_data, ch) = (log_data.get(), ch.get());
             // `FS.Mode.append`.
@@ -3766,12 +3766,13 @@ fn request_queue_map_for_in(
 pub fn request_queue_map_inst_for_in(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
 ) -> lean_types::init::core::ForIn<Obj, lean_types::lean::server::watchdog::RequestQueueMap> {
-    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let inst = lean_obj::Shared::new(inst_monad);
     // `forIn {β} map init f`.
-    let f = lean_obj::closure::Closure::from_fn(4, move |args| {
+    let f = crate::support::closure_fn(4, move |args| {
         let mut a = args.into_iter().skip(1);
         let (map, init, f) = (a.next().unwrap(), a.next().unwrap(), a.next().unwrap());
-        request_queue_map_for_in(d.clone(), map, init, f)
+        let d = std::rc::Rc::new(slean_data::monad::Dict::new(inst.get()));
+        request_queue_map_for_in(d, map, init, f)
     });
     Value::from_obj(f.into_obj())
 }
@@ -4002,7 +4003,7 @@ pub mod hashed {
     pub fn collapse_same_incoming_calls(
         incoming_calls: &LArray<CallHierarchyIncomingCall>,
     ) -> LArray<CallHierarchyIncomingCall> {
-        let key = Closure::from_fn(1, |a| {
+        let key = crate::support::closure_fn(1, |a| {
             CallHierarchyIncomingCall::cast_ref(&a[0])
                 .from()
                 .clone()
@@ -4030,7 +4031,7 @@ pub mod hashed {
     pub fn collapse_same_outgoing_calls(
         outgoing_calls: &LArray<CallHierarchyOutgoingCall>,
     ) -> LArray<CallHierarchyOutgoingCall> {
-        let key = Closure::from_fn(1, |a| {
+        let key = crate::support::closure_fn(1, |a| {
             CallHierarchyOutgoingCall::cast_ref(&a[0])
                 .to()
                 .clone()
@@ -4078,7 +4079,7 @@ pub mod hashed {
                 None => LArray::new(),
             };
         // `directImports.groupByKey (·.module) |>.valuesArray`
-        let key = Closure::from_fn(1, |a| {
+        let key = crate::support::closure_fn(1, |a| {
             ModuleImport::cast_ref(&a[0]).module().clone().into_obj()
         });
         let grouped =

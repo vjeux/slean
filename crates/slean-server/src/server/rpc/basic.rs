@@ -41,14 +41,14 @@ fn rpc_ref_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
 /// `instBEqOfDecidableEq` at `USize` and `instHashableUSize` (`hash n := n.toUInt64`).
 pub(crate) fn usize_instances() -> (BEq<Boxed<usize>>, Hashable<Boxed<usize>>) {
     static BEQ: LeanLazy<Obj> = LeanLazy::new(|| {
-        Closure::from_fn(2, |a| {
+        crate::support::closure_fn(2, |a| {
             let eq = Boxed::<usize>::cast_ref(&a[0]).get() == Boxed::<usize>::cast_ref(&a[1]).get();
             Obj::boxed(usize::from(eq))
         })
         .into_obj()
     });
     static HASH: LeanLazy<Obj> = LeanLazy::new(|| {
-        Closure::from_fn(1, |a| {
+        crate::support::closure_fn(1, |a| {
             Boxed::<u64>::new(Boxed::<usize>::cast_ref(&a[0]).get() as u64).into_obj()
         })
         .into_obj()
@@ -224,13 +224,13 @@ pub fn inst_rpc_encodable_of_from_json_of_to_json(
 ) -> RpcEncodable<Obj> {
     let to_json = lean_obj::Shared::new(to_json.into_obj());
     let from_json = lean_obj::Shared::new(from_json.into_obj());
-    let encode = Closure::from_fn(2, move |a| {
+    let encode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (x, st) = (a.next().unwrap(), a.next().unwrap());
         let j = Closure::from_obj(to_json.get().clone()).apply1(x);
         Prod::<Obj, Obj>::new(j, st).into_obj()
     });
-    let decode = Closure::from_fn(2, move |a| {
+    let decode = crate::support::closure_fn(2, move |a| {
         let j = a.into_iter().next().unwrap();
         Closure::from_obj(from_json.get().clone()).apply1(j)
     });
@@ -256,7 +256,7 @@ fn decode_with(inst: &Obj, j: Obj, st: Obj) -> Except<LString, Obj> {
 pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
-    let encode = Closure::from_fn(2, move |a| {
+    let encode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (v, st) = (a.next().unwrap(), a.next().unwrap());
         match LOption::<Obj>::cast_ref(&v).get() {
@@ -268,7 +268,7 @@ pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
             }
         }
     });
-    let decode = Closure::from_fn(2, move |a| {
+    let decode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         // `fromJson? j : Except String (Option Json)` (`Option.fromJson?`).
@@ -302,7 +302,7 @@ pub fn inst_rpc_encodable_option(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
 pub fn inst_rpc_encodable_array(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
-    let encode = Closure::from_fn(2, move |a| {
+    let encode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (xs, mut st) = (a.next().unwrap(), a.next().unwrap());
         let mut out = Vec::new();
@@ -314,7 +314,7 @@ pub fn inst_rpc_encodable_array(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
         let j = Json::arr(LArray::from_vec(out));
         Prod::<Obj, Obj>::new(j.into_obj(), st).into_obj()
     });
-    let decode = Closure::from_fn(2, move |a| {
+    let decode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         // `fromJson? b : Except String (Array Json)` (`Array.fromJson?`).
@@ -353,7 +353,7 @@ pub fn inst_rpc_encodable_prod(
         lean_obj::Shared::new(inst_b.into_obj()),
     );
     let (ia2, ib2) = (ia.clone(), ib.clone());
-    let encode = Closure::from_fn(2, move |a| {
+    let encode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (p, st) = (a.next().unwrap(), a.next().unwrap());
         let (x, y) = Prod::<Obj, Obj>::cast_ref(&p).view();
@@ -366,7 +366,7 @@ pub fn inst_rpc_encodable_prod(
         ]));
         Prod::<Obj, Obj>::new(j.into_obj(), st).into_obj()
     });
-    let decode = Closure::from_fn(2, move |a| {
+    let decode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         // `fromJson? j : Except String (Json × Json)` (`instFromJsonProd`).
@@ -409,7 +409,7 @@ pub fn inst_rpc_encodable_prod(
 pub fn inst_rpc_encodable_state_m_rpc_object_store(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
     let inst = lean_obj::Shared::new(inst.into_obj());
     let inst2 = inst.clone();
-    let encode = Closure::from_fn(2, move |a| {
+    let encode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (f, st) = (a.next().unwrap(), a.next().unwrap());
         let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).apply1(st));
@@ -417,14 +417,14 @@ pub fn inst_rpc_encodable_state_m_rpc_object_store(inst: RpcEncodable<Obj>) -> R
         let (j, st) = encode_with(inst.get(), x.clone(), st.clone());
         Prod::<Obj, Obj>::new(j, st).into_obj()
     });
-    let decode = Closure::from_fn(2, move |a| {
+    let decode = crate::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (j, st) = (a.next().unwrap(), a.next().unwrap());
         match decode_with(inst2.get(), j, st).view() {
             ExceptView::Ok { a0 } => {
                 let a0 = lean_obj::Shared::new(a0.clone());
                 // `return a : StateM RpcObjectStore α`: `fun s => (a, s)`.
-                let ret = Closure::from_fn(1, move |s| {
+                let ret = crate::support::closure_fn(1, move |s| {
                     Prod::<Obj, Obj>::new(a0.get().clone(), s.into_iter().next().unwrap())
                         .into_obj()
                 });

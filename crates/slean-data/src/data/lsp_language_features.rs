@@ -634,8 +634,8 @@ pub fn inst_to_json_symbol_tag() -> lean_obj::Obj {
 
 // ### Instance constants closed over other values, and the token name arrays.
 
-fn closure1(f: impl Fn(Obj) -> Obj + 'static) -> Obj {
-    lean_obj::closure::Closure::from_fn(1, move |a| f(a[0].clone())).into_obj()
+fn closure1(f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
+    crate::data::lsp::closure_fn(1, move |a| f(a[0].clone())).into_obj()
 }
 
 /// `Lean.Lsp.instFromJsonResolvableCompletionItemData`: its function's closure (the `Inhabited
@@ -651,8 +651,8 @@ pub fn inst_to_json_document_symbol() -> Obj {
 
 /// `Lean.Lsp.instToJsonDocumentSymbolResult`: its function closed over `ToJson DocumentSymbol`.
 pub fn inst_to_json_document_symbol_result() -> Obj {
-    let inst = inst_to_json_document_symbol();
-    closure1(move |dsr| to_json_document_symbol_result(inst.clone(), dsr))
+    let inst = lean_obj::Shared::new(inst_to_json_document_symbol());
+    closure1(move |dsr| to_json_document_symbol_result(inst.get().clone(), dsr))
 }
 
 /// `Lean.Lsp.instFromJsonInlayHintLabel`: its function closed over `FromJson InlayHintLabelPart`.
@@ -661,7 +661,8 @@ pub fn inst_from_json_inlay_hint_label() -> Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |j| from_json_inlay_hint_label(inst.clone(), j))
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |j| from_json_inlay_hint_label(inst.get().clone(), j))
 }
 
 /// `Lean.Lsp.instToJsonInlayHintLabel`: its function closed over `ToJson InlayHintLabelPart`.
@@ -670,7 +671,8 @@ pub fn inst_to_json_inlay_hint_label() -> Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |l| to_json_inlay_hint_label(inst.clone(), l))
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |l| to_json_inlay_hint_label(inst.get().clone(), l))
 }
 
 /// `Lean.Lsp.SemanticTokenType.names`.

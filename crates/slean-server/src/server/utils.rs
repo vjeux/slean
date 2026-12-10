@@ -57,13 +57,13 @@ pub fn chain_right(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
     let (sa, sb) = (Shared::new(a.clone()), Shared::new(b));
     let flush = {
         let (sa, sb) = (sa.clone(), sb.clone());
-        Closure::from_fn(1, move |_| {
+        crate::support::closure_fn(1, move |_| {
             est_out(run_io(sa.get().flush(), vec![]).and_then(|_| run_io(sb.get().flush(), vec![])))
         })
     };
     let read = {
         let (sa, sb) = (sa.clone(), sb.clone());
-        Closure::from_fn(2, move |args| {
+        crate::support::closure_fn(2, move |args| {
             let sz = args.into_iter().next().unwrap();
             est_out((|| {
                 let bs = run_io(sa.get().read(), vec![sz])?;
@@ -77,7 +77,7 @@ pub fn chain_right(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
     };
     let get_line = {
         let (sa, sb) = (sa.clone(), sb.clone());
-        Closure::from_fn(1, move |_| {
+        crate::support::closure_fn(1, move |_| {
             est_out((|| {
                 let ln = run_io(sa.get().get_line(), vec![])?;
                 run_io(sb.get().put_str(), vec![ln.clone()])?;
@@ -99,13 +99,13 @@ pub fn chain_left(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
     let (sa, sb) = (Shared::new(a), Shared::new(b.clone()));
     let flush = {
         let (sa, sb) = (sa.clone(), sb.clone());
-        Closure::from_fn(1, move |_| {
+        crate::support::closure_fn(1, move |_| {
             est_out(run_io(sa.get().flush(), vec![]).and_then(|_| run_io(sb.get().flush(), vec![])))
         })
     };
     let write = {
         let (sa, sb) = (sa.clone(), sb.clone());
-        Closure::from_fn(2, move |args| {
+        crate::support::closure_fn(2, move |args| {
             let bs = args.into_iter().next().unwrap();
             est_out((|| {
                 run_io(sa.get().write(), vec![bs.clone()])?;
@@ -118,7 +118,7 @@ pub fn chain_left(a: Stream, b: Stream, flush_eagerly: bool) -> Stream {
     };
     let put_str = {
         let (sa, sb) = (sa.clone(), sb.clone());
-        Closure::from_fn(2, move |args| {
+        crate::support::closure_fn(2, move |args| {
             let s = args.into_iter().next().unwrap();
             est_out((|| {
                 run_io(sa.get().put_str(), vec![s.clone()])?;
@@ -140,7 +140,7 @@ pub fn with_prefix(a: Stream, pre: LString) -> Stream {
     let pre = Shared::new(pre);
     let write = {
         let (sa, pre) = (sa.clone(), pre.clone());
-        Closure::from_fn(2, move |args| {
+        crate::support::closure_fn(2, move |args| {
             let bs = args.into_iter().next().unwrap();
             est_out((|| {
                 run_io(sa.get().put_str(), vec![pre.get().clone().into_obj()])?;
@@ -150,7 +150,7 @@ pub fn with_prefix(a: Stream, pre: LString) -> Stream {
     };
     let put_str = {
         let (sa, pre) = (sa.clone(), pre.clone());
-        Closure::from_fn(2, move |args| {
+        crate::support::closure_fn(2, move |args| {
             let s = LString::from_obj(args.into_iter().next().unwrap());
             let s = pre.get().clone().append(s.as_str());
             est_out(run_io(sa.get().put_str(), vec![s.into_obj()]))

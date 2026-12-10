@@ -852,7 +852,6 @@ pub fn text_edit_batch_append(x: LArray<TextEdit>, y: &LArray<TextEdit>) -> LArr
 mod ilean_json {
     use super::*;
     use lean_obj::Obj;
-    use lean_obj::closure::Closure;
     use lean_types::init::prelude::{Except, ExceptView};
     use lean_types::lean::data::json::basic::{Json, JsonNumber, JsonView};
     use lean_types::lean::data::lsp::internal::{Location, RefIdentView, RefInfo};
@@ -1079,8 +1078,8 @@ mod ilean_json {
         )
     }
 
-    pub(super) fn closure(f: impl Fn(Obj) -> Obj + 'static) -> Obj {
-        Closure::from_fn(1, move |a| f(a[0].clone())).into_obj()
+    pub(super) fn closure(f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
+        crate::data::lsp::closure_fn(1, move |a| f(a[0].clone())).into_obj()
     }
 }
 
@@ -1182,7 +1181,7 @@ pub fn workspace_edit_append(x: WorkspaceEdit, y: WorkspaceEdit) -> WorkspaceEdi
 
 /// `Lean.Lsp.WorkspaceEdit.instAppend`.
 pub fn workspace_edit_inst_append() -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_fn(2, |a| {
+    crate::data::lsp::closure_fn(2, |a| {
         workspace_edit_append(Value::from_obj(a[0].clone()), Value::from_obj(a[1].clone()))
             .into_obj()
     })
@@ -1236,7 +1235,7 @@ pub fn document_change_from_json(
 
 /// `Lean.Lsp.instFromJsonDocumentChange`.
 pub fn inst_from_json_document_change() -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_fn(1, |a| {
+    crate::data::lsp::closure_fn(1, |a| {
         use lean_types::init::prelude::Except;
         match document_change_from_json(&Value::from_obj(a[0].clone())) {
             Ok(c) => Except::<LString, lean_obj::Obj>::ok(c.into_obj()).into_obj(),
@@ -1258,19 +1257,19 @@ pub fn inst_to_json_hash_set(
     lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>,
 > {
     let (beq, hashable, inst) = (
-        beq.clone().into_obj(),
-        hashable.clone().into_obj(),
-        inst.into_obj(),
+        lean_obj::Shared::new(beq.clone().into_obj()),
+        lean_obj::Shared::new(hashable.clone().into_obj()),
+        lean_obj::Shared::new(inst.into_obj()),
     );
     Value::from_obj(
-        lean_obj::closure::Closure::from_fn(1, move |a| {
+        crate::data::lsp::closure_fn(1, move |a| {
             use lean_types::lean::data::json::basic::{Json, JsonApi as _};
             let arr = lean_calls::lean_std::data::hash_set::basic::to_array::<lean_obj::Obj>(
-                &Value::from_obj(beq.clone()),
-                &Value::from_obj(hashable.clone()),
+                &Value::from_obj(beq.get().clone()),
+                &Value::from_obj(hashable.get().clone()),
                 Value::from_obj(a[0].clone()),
             );
-            let f = lean_obj::closure::Closure::cast_ref(&inst);
+            let f = lean_obj::closure::Closure::cast_ref(inst.get());
             Json::arr(LArray::from_vec(
                 arr.iter()
                     .map(|x| Json::from_obj(f.apply1(x.clone())))
@@ -1291,16 +1290,20 @@ pub fn inst_from_json_hash_set(
 ) -> lean_types::lean::data::json::from_to_json::basic::FromJson<
     lean_types::lean_std::data::hash_set::basic::HashSet<lean_obj::Obj>,
 > {
-    let (beq, hashable, inst) = (beq.into_obj(), hashable.into_obj(), inst.into_obj());
+    let (beq, hashable, inst) = (
+        lean_obj::Shared::new(beq.into_obj()),
+        lean_obj::Shared::new(hashable.into_obj()),
+        lean_obj::Shared::new(inst.into_obj()),
+    );
     Value::from_obj(
-        lean_obj::closure::Closure::from_fn(1, move |a| {
+        crate::data::lsp::closure_fn(1, move |a| {
             use lean_types::init::prelude::{Except, ExceptView};
             use lean_types::lean::data::json::basic::{Json, JsonView};
             let j = Json::from_obj(a[0].clone());
             let JsonView::Arr { elems } = j.view() else {
                 return err("Expected array when converting JSON to Std.HashSet".to_string());
             };
-            let f = lean_obj::closure::Closure::cast_ref(&inst);
+            let f = lean_obj::closure::Closure::cast_ref(inst.get());
             let mut xs = Vec::with_capacity(elems.len());
             for e in elems.iter() {
                 match Except::<LString, lean_obj::Obj>::from_obj(f.apply1(e.clone().into_obj()))
@@ -1314,8 +1317,8 @@ pub fn inst_from_json_hash_set(
                 }
             }
             let s = lean_calls::lean_std::data::hash_set::basic::of_array::<lean_obj::Obj>(
-                Value::from_obj(beq.clone()),
-                Value::from_obj(hashable.clone()),
+                Value::from_obj(beq.get().clone()),
+                Value::from_obj(hashable.get().clone()),
                 LArray::from_vec(xs),
             );
             ok(s.into_obj())
@@ -1664,8 +1667,8 @@ fn array_from_json(inst: &lean_obj::Obj, j: lean_obj::Obj) -> lean_obj::Obj {
     ok(LArray::from_vec(out).into_obj())
 }
 
-fn closure1(f: impl Fn(lean_obj::Obj) -> lean_obj::Obj + 'static) -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_fn(1, move |a| f(a[0].clone())).into_obj()
+fn closure1(f: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static) -> lean_obj::Obj {
+    crate::data::lsp::closure_fn(1, move |a| f(a[0].clone())).into_obj()
 }
 
 /// `Lean.Lsp.instToJsonTextEditBatch`: `⟨@toJson (Array TextEdit) _⟩`.
@@ -1674,7 +1677,8 @@ pub fn inst_to_json_text_edit_batch() -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |a| array_to_json(&inst, a))
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |a| array_to_json(inst.get(), a))
 }
 /// `Lean.Lsp.instFromJsonTextEditBatch`: `⟨@fromJson? (Array TextEdit) _⟩`.
 pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
@@ -1682,7 +1686,8 @@ pub fn inst_from_json_text_edit_batch() -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |j| array_from_json(&inst, j))
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |j| array_from_json(inst.get(), j))
 }
 /// `Lean.Lsp.instToJsonDocumentSelector`: `⟨@toJson (Array DocumentFilter) _⟩`.
 pub fn inst_to_json_document_selector() -> lean_obj::Obj {
@@ -1690,7 +1695,8 @@ pub fn inst_to_json_document_selector() -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |a| array_to_json(&inst, a))
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |a| array_to_json(inst.get(), a))
 }
 /// `Lean.Lsp.instFromJsonDocumentSelector`: `⟨@fromJson? (Array DocumentFilter) _⟩`.
 pub fn inst_from_json_document_selector() -> lean_obj::Obj {
@@ -1698,7 +1704,8 @@ pub fn inst_from_json_document_selector() -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |j| array_from_json(&inst, j))
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |j| array_from_json(inst.get(), j))
 }
 /// `Lean.Lsp.instEmptyCollectionTextEditBatch`: `⟨#[]⟩`.
 pub fn inst_empty_collection_text_edit_batch() -> LArray<TextEdit> {
@@ -1735,7 +1742,10 @@ pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    closure1(move |j| from_json_text_document_content_change_event(s.clone(), r.clone(), j))
+    let (s, r) = (lean_obj::Shared::new(s), lean_obj::Shared::new(r));
+    closure1(move |j| {
+        from_json_text_document_content_change_event(s.get().clone(), r.get().clone(), j)
+    })
 }
 
 /// `Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad`: `forIn` over the underlying
@@ -1746,8 +1756,9 @@ pub fn inst_for_in_module_refs(
 ) -> lean_obj::Obj {
     use lean_obj::Obj;
     use std::rc::Rc;
-    let d = Rc::new(crate::monad::Dict::new(&inst));
-    lean_obj::closure::Closure::from_fn(4, move |a| {
+    let inst = lean_obj::Shared::new(inst);
+    crate::data::lsp::closure_fn(4, move |a| {
+        let d = Rc::new(crate::monad::Dict::new(inst.get()));
         let entries: Rc<Vec<Obj>> = Rc::new(lean_containers::tree_map::raw::foldl(
             &a[1],
             Vec::new(),
@@ -1816,17 +1827,28 @@ pub fn inst_from_json_initialize_params() -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    let folders = closure1(move |j| array_from_json(&folder, j));
+    let folder = lean_obj::Shared::new(folder);
+    let folders = closure1(move |j| array_from_json(folder.get(), j));
     let trace = inst_from_json_trace();
+    let decoders = lean_obj::Shared::new(LArray::<lean_obj::Obj>::from_vec(vec![
+        int,
+        client_info,
+        string,
+        init_options,
+        capabilities,
+        folders,
+        trace,
+    ]));
     closure1(move |j| {
+        let d: Vec<lean_obj::Obj> = decoders.get().iter().cloned().collect();
         from_json_initialize_params(
-            int.clone(),
-            client_info.clone(),
-            string.clone(),
-            init_options.clone(),
-            capabilities.clone(),
-            folders.clone(),
-            trace.clone(),
+            d[0].clone(),
+            d[1].clone(),
+            d[2].clone(),
+            d[3].clone(),
+            d[4].clone(),
+            d[5].clone(),
+            d[6].clone(),
             j,
         )
     })
@@ -1856,4 +1878,15 @@ pub fn inst_lt_range() -> lean_obj::Obj {
 /// `Lean.Lsp.instLERange`: `leOfOrd` (erased).
 pub fn inst_le_range() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
+}
+
+/// `Closure::from_fn` with the `Send + Sync` bound that lean-obj's `from_fn` will get (elab-do's
+/// tier-1 fix). A Rust closure crosses threads inside its Lean closure object, and
+/// `lean_mark_mt` cannot see what the Rust closure captures, so every Lean value it captures must
+/// be a `lean_obj::Shared` (marked multi-threaded when captured).
+pub(crate) fn closure_fn(
+    arity: usize,
+    f: impl Fn(Vec<lean_obj::Obj>) -> lean_obj::Obj + Send + Sync + 'static,
+) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn(arity, f)
 }

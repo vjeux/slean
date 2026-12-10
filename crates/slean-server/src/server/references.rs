@@ -1278,10 +1278,10 @@ pub mod combine {
         let monad = lean_calls::init::control::state::inst_monad(
             lean_calls::init::control::id::INST_MONAD.get().clone(),
         );
-        let pre = Closure::from_fn(4, |a| {
+        let pre = crate::support::closure_fn(4, |a| {
             Prod::<Obj, Obj>::new(support::of_bool(true), a[3].clone()).into_obj()
         });
-        let post = Closure::from_fn(4, move |a| {
+        let post = crate::support::closure_fn(4, move |a| {
             let (beq, hash) = ref_ident_ops();
             let ops = Instances {
                 beq: &beq,

@@ -47,7 +47,7 @@ pub fn wait_until(p: Obj, xs: AL) -> ServerTask<Obj> {
         AsyncListView::Cons { hd, tl } => {
             if !test(&p, hd) {
                 let hd = Shared::new(hd.clone());
-                let k = Closure::from_fn(1, move |args| {
+                let k = crate::support::closure_fn(1, move |args| {
                     let r = Prod::<List<Obj>, Obj>::from_obj(args.into_iter().next().unwrap());
                     let (l, e) = r.view();
                     pair(List::cons(hd.get().clone(), l.clone()), e.clone())
@@ -63,7 +63,7 @@ pub fn wait_until(p: Obj, xs: AL) -> ServerTask<Obj> {
         AsyncListView::Nil => server_task::pure(pair(List::<Obj>::nil(), LOption::<Obj>::none())),
         AsyncListView::Delayed { tl } => {
             let p = Shared::new(p);
-            let k = Closure::from_fn(1, move |args| {
+            let k = crate::support::closure_fn(1, move |args| {
                 let r = Except::<Obj, AL>::from_obj(args.into_iter().next().unwrap());
                 match r.view() {
                     ExceptView::Ok { a0 } => wait_until(p.get().clone(), a0.clone()).into_obj(),
@@ -82,7 +82,7 @@ pub fn wait_until(p: Obj, xs: AL) -> ServerTask<Obj> {
 
 /// `Lean.AsyncList.waitAll`: `waitUntil (fun _ => false)`.
 pub fn wait_all(xs: AL) -> ServerTask<Obj> {
-    let never = Closure::from_fn(1, |_| Obj::boxed(0));
+    let never = crate::support::closure_fn(1, |_| Obj::boxed(0));
     wait_until(never.into_obj(), xs)
 }
 
@@ -104,7 +104,7 @@ pub fn wait_find_q(p: Obj, xs: AL) -> ServerTask<Obj> {
         }
         AsyncListView::Delayed { tl } => {
             let p = Shared::new(p);
-            let k = Closure::from_fn(1, move |args| {
+            let k = crate::support::closure_fn(1, move |args| {
                 let r = Except::<Obj, AL>::from_obj(args.into_iter().next().unwrap());
                 match r.view() {
                     ExceptView::Ok { a0 } => wait_find_q(p.get().clone(), a0.clone()).into_obj(),
@@ -167,7 +167,7 @@ pub fn get_finished_prefix_with_timeout(
     let timeout_task = if timeout_ms == 0 {
         server_task::pure(Sum::<Obj, Obj>::inl(Obj::boxed(0)).into_obj())
     } else {
-        let act = Closure::from_fn(1, move |_world| {
+        let act = crate::support::closure_fn(1, move |_world| {
             let _ = io_calls::sleep(timeout_ms);
             Sum::<Obj, Obj>::inl(Obj::boxed(0)).into_obj()
         });
@@ -205,13 +205,13 @@ pub fn get_finished_prefix_with_timeout_go(
                         _ => unreachable!(),
                     }
                 } else {
-                    let inr = Closure::from_fn(1, |a| {
+                    let inr = crate::support::closure_fn(1, |a| {
                         Sum::<Obj, Obj>::inr(a.into_iter().next().unwrap()).into_obj()
                     });
                     let tl = map_cheap(inr.into_obj(), tl);
                     let mut tasks = vec![tl];
                     for tk in cancel_tks.iter() {
-                        let inl = Closure::from_fn(1, |a| {
+                        let inl = crate::support::closure_fn(1, |a| {
                             Sum::<Obj, Obj>::inl(a.into_iter().next().unwrap()).into_obj()
                         });
                         tasks.push(map_cheap(inl.into_obj(), tk.clone()));
@@ -277,7 +277,7 @@ pub fn get_finished_prefix_with_consistent_latency_sleep_with_cancellation(
     if cancel_tks.iter().any(has_finished) {
         return;
     }
-    let act = Closure::from_fn(1, move |_world| io_calls::sleep(sleep_duration_ms));
+    let act = crate::support::closure_fn(1, move |_world| io_calls::sleep(sleep_duration_ms));
     let sleep_task = base_io_as_task(act.into_obj());
     let mut tasks = vec![sleep_task];
     tasks.extend(cancel_tks.iter().cloned());

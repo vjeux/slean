@@ -215,7 +215,7 @@ pub fn advance_tagged_text_highlight_state(
     let p = s.p().clone();
     let ms = s.ms().clone();
     let n = ms.len();
-    let map_idx = Closure::from_fn(1, move |a| {
+    let map_idx = crate::support::closure_fn(1, move |a| {
         let i = Nat::from_obj(crate::support::arg1(a));
         Nat::small(n).sub(&i).sub(&Nat::small(1)).into_obj()
     });
@@ -250,7 +250,7 @@ pub mod popups {
         use lean_types::lean::server::rpc::basic::WithRpcRefApi;
         // `let i := i.val`
         let i = Shared::new(i.val().clone());
-        let body = Closure::from_fn(2, move |args| {
+        let body = crate::support::closure_fn(2, move |args| {
             let (rc, _w) = support::arg2(args);
             let _rc = RequestContext::from_obj(rc);
             let i = i.get().clone();
@@ -266,39 +266,40 @@ pub mod popups {
         let info = i.info().clone();
         let lctx = info_tree_util::lctx(&info);
         let info2 = Shared::new(info.clone());
-        let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            let info = info2.get().clone();
-            let r = (|| -> Result<InfoPopup, Exception> {
-                let type_q = match info_tree_util::type_q(m, info.clone())?.get() {
-                    Some(t) => LOption::some(interactive_code::pp_expr_tagged(
-                        m,
-                        t.clone(),
-                        default_delab(),
-                    )?),
-                    None => LOption::none(),
-                };
-                let expr_explicit_q = match info.view() {
-                    InfoView::OfTermInfo { i: ti } => {
-                        LOption::some(pp_expr_for_popup(m, ti.expr().clone(), true)?)
-                    }
-                    InfoView::OfDelabTermInfo { i: dti } => {
-                        let ti = dti.to_term_info();
-                        LOption::some(pp_expr_for_popup(m, ti.expr().clone(), dti.explicit())?)
-                    }
-                    InfoView::OfFieldInfo { i: fi } => {
-                        let s = lean_calls::init::data::to_string::name::to_string(
-                            fi.field_name().clone(),
-                            true,
-                        );
-                        LOption::some(TaggedText::text(s))
-                    }
-                    _ => LOption::none(),
-                };
-                let doc = info_tree_util::doc_string_q(m, info.clone())?;
-                Ok(InfoPopup::mk(type_q, expr_explicit_q, doc))
-            })();
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
+        let act =
+            crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                let info = info2.get().clone();
+                let r = (|| -> Result<InfoPopup, Exception> {
+                    let type_q = match info_tree_util::type_q(m, info.clone())?.get() {
+                        Some(t) => LOption::some(interactive_code::pp_expr_tagged(
+                            m,
+                            t.clone(),
+                            default_delab(),
+                        )?),
+                        None => LOption::none(),
+                    };
+                    let expr_explicit_q = match info.view() {
+                        InfoView::OfTermInfo { i: ti } => {
+                            LOption::some(pp_expr_for_popup(m, ti.expr().clone(), true)?)
+                        }
+                        InfoView::OfDelabTermInfo { i: dti } => {
+                            let ti = dti.to_term_info();
+                            LOption::some(pp_expr_for_popup(m, ti.expr().clone(), dti.explicit())?)
+                        }
+                        InfoView::OfFieldInfo { i: fi } => {
+                            let s = lean_calls::init::data::to_string::name::to_string(
+                                fi.field_name().clone(),
+                                true,
+                            );
+                            LOption::some(TaggedText::text(s))
+                        }
+                        _ => LOption::none(),
+                    };
+                    let doc = info_tree_util::doc_string_q(m, info.clone())?;
+                    Ok(InfoPopup::mk(type_q, expr_explicit_q, doc))
+                })();
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            });
         let r: InfoPopup =
             info_tree_main::context_info_run_meta_m(i.ctx().clone(), lctx, act.into_obj())
                 .map_err(requests::request_error_of_io_error)?;
@@ -341,24 +342,25 @@ pub mod popups {
         e: Expr,
         explicit: bool,
     ) -> Result<CodeWithInfos, Exception> {
-        let delab = Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(0, move |m, _| {
-            let r = if explicit {
-                with_options_at_curr_pos(
-                    m,
-                    &[
-                        PP_TAG_APP_FNS.get(),
-                        PP_EXPLICIT.get(),
-                        PP_MVARS_ANONYMOUS.get(),
-                    ],
-                    |m| lean_calls::lean::pretty_printer::delaborator::builtins::delab_app(m),
-                )
-            } else {
-                with_options_at_curr_pos(m, &[PP_PROOFS.get(), PP_SORRY_SOURCE.get()], |m| {
-                    lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
-                })
-            };
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
+        let delab =
+            crate::support::closure_monadic_fn::<lean_types::monad::DelabFamily>(0, move |m, _| {
+                let r = if explicit {
+                    with_options_at_curr_pos(
+                        m,
+                        &[
+                            PP_TAG_APP_FNS.get(),
+                            PP_EXPLICIT.get(),
+                            PP_MVARS_ANONYMOUS.get(),
+                        ],
+                        |m| lean_calls::lean::pretty_printer::delaborator::builtins::delab_app(m),
+                    )
+                } else {
+                    with_options_at_curr_pos(m, &[PP_PROOFS.get(), PP_SORRY_SOURCE.get()], |m| {
+                        lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
+                    })
+                };
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            });
         let tt = interactive_code::pp_expr_tagged(m, e, delab.into_obj())?;
         Ok(maybe_without_top_level_highlight(explicit, tt))
     }
@@ -372,13 +374,17 @@ pub mod popups {
         let Some((first, rest)) = names.split_first() else {
             return k(m);
         };
-        let rest: Vec<Name> = rest.iter().map(|n| (*n).clone()).collect();
-        let inner = Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(0, move |m, _| {
-            let refs: Vec<&Name> = rest.iter().collect();
-            with_options_at_curr_pos(m, &refs, k)
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        });
+        let rest: Vec<lean_obj::Shared<Name>> = rest
+            .iter()
+            .map(|n| lean_obj::Shared::new((*n).clone()))
+            .collect();
+        let inner =
+            crate::support::closure_monadic_fn::<lean_types::monad::DelabFamily>(0, move |m, _| {
+                let refs: Vec<&Name> = rest.iter().map(|n| n.get()).collect();
+                with_options_at_curr_pos(m, &refs, k)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            });
         lean_calls::lean::pretty_printer::delaborator::basic::with_option_at_curr_pos(
             m,
             (*first).clone(),
@@ -401,7 +407,7 @@ pub mod popups {
             LazyTraceChildren, LazyTraceChildrenApi,
         };
         let children = Shared::new(children);
-        let body = Closure::from_fn(2, move |_args| {
+        let body = crate::support::closure_fn(2, move |_args| {
             let c: WithRpcRef<LazyTraceChildren> = Value::from_obj(children.get().clone());
             let v = c.val().clone();
             let indent = v.indent().clone();
@@ -945,10 +951,10 @@ pub fn rpc_decode_highlighted_subexpr_info(
 
 /// `Lean.Widget.instRpcEncodableHighlightedSubexprInfo`: `RpcEncodable.mk` of the two.
 pub fn inst_rpc_encodable_highlighted_subexpr_info() -> lean_obj::Obj {
-    let enc = lean_obj::closure::Closure::from_fn(2, |a| {
+    let enc = crate::support::closure_fn(2, |a| {
         rpc_encode_highlighted_subexpr_info(a[0].clone(), a[1].clone())
     });
-    let dec = lean_obj::closure::Closure::from_fn(2, |a| {
+    let dec = crate::support::closure_fn(2, |a| {
         rpc_decode_highlighted_subexpr_info(a[0].clone(), &a[1])
     });
     lean_obj::Obj::new_ctor(0, [enc.into_obj(), dec.into_obj()], 0).finish()

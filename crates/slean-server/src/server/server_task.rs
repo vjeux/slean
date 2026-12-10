@@ -8,7 +8,6 @@
 //! `IO α`) and continuations are the Lean closures the caller passed.
 
 use lean_calls::init::system::io as io_calls;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi};
 use lean_types::{List, Task};
@@ -82,9 +81,9 @@ pub fn join(ts: &LArray<ServerTask<Obj>>) -> ServerTask<LArray<Obj>> {
     let mut r = pure(LArray::<Obj>::new().into_obj());
     for t in ts.iter() {
         let t = Shared::new(t.clone());
-        let k = Closure::from_fn(1, move |args| {
+        let k = crate::support::closure_fn(1, move |args| {
             let acc = Shared::new(args.into_iter().next().expect("one argument"));
-            let push = Closure::from_fn(1, move |a| {
+            let push = crate::support::closure_fn(1, move |a| {
                 let acc = LArray::<Obj>::from_obj(acc.get().clone());
                 acc.push(a.into_iter().next().expect("one argument"))
                     .into_obj()
@@ -355,7 +354,7 @@ pub fn as_server_task_red_arg(t: &Obj) -> Obj {
 /// `Lean.Server.instCoeTaskServerTask`: `⟨fun t => ⟨t⟩⟩` (a one-field structure: the task itself).
 pub fn inst_coe_task_server_task() -> lean_types::init::coe::Coe<ServerTask<Obj>> {
     static COE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        Closure::from_fn(1, |mut a| a.pop().expect("the task")).into_obj()
+        crate::support::closure_fn(1, |mut a| a.pop().expect("the task")).into_obj()
     });
     lean_types::init::coe::Coe::from_obj(COE.get().clone())
 }

@@ -841,7 +841,6 @@ pub fn derive_inductive_instance(
     params: LArray<Expr>,
     enc_inst_binders: &LArray<TSyntax>,
 ) -> Result<TSyntax> {
-    use lean_obj::closure::Closure;
     use lean_types::lean::declaration::ConstructorValApi as _;
     let ind_name = ind_val.to_constant_val().name().clone();
     let cls = name(&["Elab", "Deriving", "RpcEncodable"]);
@@ -869,13 +868,16 @@ pub fn derive_inductive_instance(
             info.to_constant_val().r#type().clone(),
             &params,
         )?;
-        let cn = ctor_name.clone();
-        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
-            let arg_vars = LArray::<Expr>::cast_ref(&a[0]).clone();
-            derive_inductive_ctor(m, &cn, &arg_vars)
-                .map(|(c, e, d)| lean_types::Prod::new(c, lean_types::Prod::new(e, d)).into_obj())
-                .map_err(Value::into_obj)
-        });
+        let cn = lean_obj::Shared::new(ctor_name.clone());
+        let k =
+            crate::support::closure_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
+                let arg_vars = LArray::<Expr>::cast_ref(&a[0]).clone();
+                derive_inductive_ctor(m, cn.get(), &arg_vars)
+                    .map(|(c, e, d)| {
+                        lean_types::Prod::new(c, lean_types::Prod::new(e, d)).into_obj()
+                    })
+                    .map_err(Value::into_obj)
+            });
         let r = lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
             m,
             ctor_ty,
@@ -1264,7 +1266,6 @@ pub fn derive_instance(
     m: &mut lean_types::monad::CommandM<'_>,
     decl_names: &LArray<Name>,
 ) -> Result<bool> {
-    use lean_obj::closure::Closure;
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::elab::command::StateApi as _;
     let names: Vec<Name> = decl_names.iter().cloned().collect();
@@ -1309,25 +1310,32 @@ pub fn derive_instance(
     if *ind_val.num_indices() != Nat::small(0) {
         return throw(m, text("indexed inductive families are not supported"));
     }
-    let (tn, iv) = (type_name.clone(), ind_val.clone());
-    let action = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        let ty = iv.to_constant_val().r#type().clone();
-        let (tn, iv) = (tn.clone(), iv.clone());
-        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, a| {
-            let params = LArray::<Expr>::cast_ref(&a[0]).clone();
-            derive_instance_body(m, &tn, &iv, params)
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
+    let (tn, iv) = (
+        lean_obj::Shared::new(type_name.clone()),
+        lean_obj::Shared::new(ind_val.clone()),
+    );
+    let action =
+        crate::support::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            let ty = iv.get().to_constant_val().r#type().clone();
+            let (tn, iv) = (tn.clone(), iv.clone());
+            let k = crate::support::closure_monadic_fn::<lean_types::monad::TermFamily>(
+                2,
+                move |m, a| {
+                    let params = LArray::<Expr>::cast_ref(&a[0]).clone();
+                    derive_instance_body(m, tn.get(), iv.get(), params)
+                        .map(Value::into_obj)
+                        .map_err(Value::into_obj)
+                },
+            );
+            lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
+                m,
+                ty,
+                k.into_obj(),
+                false,
+                false,
+            )
+            .map_err(Value::into_obj)
         });
-        lean_calls::lean::elab::app::forall_telescope_reducing_at_elab_as_elim_q(
-            m,
-            ty,
-            k.into_obj(),
-            false,
-            false,
-        )
-        .map_err(Value::into_obj)
-    });
     let cmd: TSyntax = lean_calls::lean::elab::command::lift_term_elab_m(m, action.into_obj())?;
     lean_calls::lean::elab::command::elab_command(m, Syntax::from_obj(cmd.into_obj()))?;
     Ok(true)
@@ -1348,5 +1356,5 @@ pub fn coe_match_alt_term(s: &lean_obj::Obj) -> lean_obj::Obj {
 
 /// The `Coe (TSyntax ``matchAltTerm) (TSyntax ``Parser.Term.matchAlt)` instance.
 pub fn inst_coe_match_alt_term() -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_fn(1, |a| coe_match_alt_term(&a[0])).into_obj()
+    crate::support::closure_fn(1, |a| coe_match_alt_term(&a[0])).into_obj()
 }

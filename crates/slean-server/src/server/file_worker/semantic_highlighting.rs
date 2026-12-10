@@ -11,7 +11,7 @@ use crate::server::snapshots::{snapshot_end_pos, snapshot_info_tree};
 use crate::support;
 use lean_calls::lean::data::lsp::utf16;
 use lean_calls::lean::server::file_worker::semantic_highlighting as sh_calls;
-use lean_obj::closure::{Closure, est_out};
+use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::lsp::basic_aux::Position;
@@ -395,7 +395,7 @@ pub fn handle_semantic_tokens_range(
     let begin_pos = utf16::lsp_pos_to_utf8_pos(&text, p.range().start().clone());
     let end_pos = utf16::lsp_pos_to_utf8_pos(&text, p.range().end().clone());
     let ep = Shared::new(end_pos.clone());
-    let pred = Closure::from_fn(1, move |a| {
+    let pred = crate::support::closure_fn(1, move |a| {
         let s = Snapshot::from_obj(support::arg1(a));
         support::of_bool(byte(&snapshot_end_pos(&s)) >= byte(ep.get()))
     });
@@ -405,7 +405,7 @@ pub fn handle_semantic_tokens_range(
         Shared::new(begin_pos),
         Shared::new(end_pos),
     );
-    let k = Closure::from_fn(3, move |args| {
+    let k = crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (pr, rc) = (
             Prod::<List<Snapshot>, Obj>::from_obj(a.next().unwrap()),
@@ -476,7 +476,7 @@ pub fn collect_syntax_based_semantic_tokens(
             &support::name(&["Lean", "Parser", "Command", "versoCommentBody"]),
         ) {
             let text = Shared::new(text);
-            let get_tokens = Closure::from_fn(1, move |a| {
+            let get_tokens = crate::support::closure_fn(1, move |a| {
                 collect_syntax_based_semantic_tokens(
                     text.get().clone(),
                     Syntax::from_obj(support::arg1(a)),
@@ -530,7 +530,7 @@ pub fn collect_syntax_based_semantic_tokens(
 pub fn collect_info_based_semantic_tokens(
     i: lean_types::lean::elab::info_tree::types::InfoTree,
 ) -> LArray<LeanSemanticToken> {
-    let p = Closure::from_fn(3, |args| {
+    let p = crate::support::closure_fn(3, |args| {
         let mut a = args.into_iter();
         let _ctx = a.next();
         let info = lean_types::lean::elab::info_tree::types::Info::from_obj(a.next().unwrap());

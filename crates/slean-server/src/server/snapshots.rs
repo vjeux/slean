@@ -6,7 +6,6 @@ use lean_calls::lean::elab::command as command_calls;
 use lean_calls::lean::elab::info_tree::basic as info_basic;
 use lean_calls::lean::parser::module as module_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
-use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
@@ -123,9 +122,10 @@ pub fn snapshot_run_command_elab_m(
 /// `snap.runCommandElabM doc (Command.liftCoreM c)`.
 pub fn snapshot_run_core_m(snap: Snapshot, doc: &DocumentMeta, c: Obj) -> Result<Obj, Exception> {
     let c = lean_obj::Shared::new(c);
-    let lifted = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-        command_calls::lift_core_m::<Obj>(m, c.get().clone()).map_err(Value::into_obj)
-    });
+    let lifted =
+        crate::support::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
+            command_calls::lift_core_m::<Obj>(m, c.get().clone()).map_err(Value::into_obj)
+        });
     snapshot_run_command_elab_m(snap, doc, lifted.into_obj())
 }
 
@@ -137,8 +137,9 @@ pub fn snapshot_run_term_elab_m(
     c: Obj,
 ) -> Result<Obj, Exception> {
     let c = lean_obj::Shared::new(c);
-    let lifted = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-        command_calls::lift_term_elab_m::<Obj>(m, c.get().clone()).map_err(Value::into_obj)
-    });
+    let lifted =
+        crate::support::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
+            command_calls::lift_term_elab_m::<Obj>(m, c.get().clone()).map_err(Value::into_obj)
+        });
     snapshot_run_command_elab_m(snap, doc, lifted.into_obj())
 }

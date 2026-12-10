@@ -16,7 +16,6 @@ use lean_calls::init::system::io as io_calls;
 use lean_calls::lean::data::persistent_hash_map as phm;
 use lean_calls::lean_std::sync::mutex as mutex_calls;
 use lean_containers::persistent_array::PersistentArrayExt;
-use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptApi};
@@ -67,7 +66,7 @@ pub fn mk_cmd_snaps(init_snap: HeaderParsedSnapshot) -> Cmds {
     };
     let stx = Shared::new(init_snap.stx().clone());
     let mp_state = Shared::new(header_parsed.parser_state().clone());
-    let k = Closure::from_fn(1, move |a| {
+    let k = crate::support::closure_fn(1, move |a| {
         let header_processed =
             lean_types::lean::language::lean::types::HeaderProcessedSnapshot::from_obj(
                 support::arg1(a),
@@ -80,7 +79,7 @@ pub fn mk_cmd_snaps(init_snap: HeaderParsedSnapshot) -> Cmds {
             mp_state.get().clone(),
             header_success.cmd_state().clone(),
         );
-        let go = Closure::from_fn(1, |a| {
+        let go = crate::support::closure_fn(1, |a| {
             mk_cmd_snaps_go(CommandParsedSnapshot::from_obj(support::arg1(a))).into_obj()
         });
         let rest = Cmds::delayed(ServerTask::from_obj(
@@ -100,7 +99,7 @@ pub fn mk_cmd_snaps(init_snap: HeaderParsedSnapshot) -> Cmds {
 /// there, then the next command's.
 pub fn mk_cmd_snaps_go(cmd_parsed: CommandParsedSnapshot) -> ServerTask<Obj> {
     let cmd = Shared::new(cmd_parsed.clone());
-    let k = Closure::from_fn(1, move |a| {
+    let k = crate::support::closure_fn(1, move |a| {
         let result = lean_types::lean::language::lean::types::CommandResultSnapshot::from_obj(
             support::arg1(a),
         );
@@ -112,7 +111,7 @@ pub fn mk_cmd_snaps_go(cmd_parsed: CommandParsedSnapshot) -> ServerTask<Obj> {
         );
         let rest = match cmd_parsed.next_cmd_snap_q().get() {
             Some(next) => {
-                let go = Closure::from_fn(1, |a| {
+                let go = crate::support::closure_fn(1, |a| {
                     mk_cmd_snaps_go(CommandParsedSnapshot::from_obj(support::arg1(a))).into_obj()
                 });
                 Cmds::delayed(ServerTask::from_obj(

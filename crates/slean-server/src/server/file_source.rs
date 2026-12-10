@@ -77,12 +77,11 @@ fn _unused(_: Obj, _: Json) {
 
 // The `FileSource` instances: `FileSource` has one field, so an instance is its function.
 
-use lean_obj::closure::Closure;
 use lean_types::lean::server::file_source::FileSource;
 
 /// An instance of `fun x => uri x`.
 fn instance<T: Value>(uri: fn(&T) -> LString) -> FileSource<T> {
-    let f = Closure::from_fn(1, move |mut args| {
+    let f = crate::support::closure_fn(1, move |mut args| {
         let x = T::from_obj(args.pop().expect("the value"));
         uri(&x).into_obj()
     });

@@ -81,7 +81,7 @@ fn find_user(env: lean_types::lean::environment::LeanEnvironment, method: &Name)
 pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, RequestError> {
     if let Some(proc_) = find_builtin(p.method()) {
         let (proc_, p2) = (Shared::new(proc_), Shared::new(p.clone()));
-        let act = Closure::from_fn(2, move |args| {
+        let act = crate::support::closure_fn(2, move |args| {
             let rc = RequestContext::from_obj(args.into_iter().next().expect("the context"));
             let p = p2.get();
             let r = (|| {
@@ -120,12 +120,12 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
     let nf = Shared::new(not_found_err);
     let throw_not_found = {
         let nf = nf.clone();
-        Closure::from_fn(2, move |_| est_out(Err(nf.get().clone().into_obj())))
+        crate::support::closure_fn(2, move |_| est_out(Err(nf.get().clone().into_obj())))
     };
     let method = Shared::new(p.method().clone());
     let pred = {
         let (method, call_pos) = (method.clone(), Shared::new(call_pos));
-        Closure::from_fn(1, move |a| {
+        crate::support::closure_fn(1, move |a| {
             let s = Snapshot::from_obj(support::arg1(a));
             support::of_bool(
                 snapshot_end_pos(&s).byte_idx() >= call_pos.get().byte_idx()
@@ -134,7 +134,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
         })
     };
     let p = Shared::new(p);
-    let x = Closure::from_fn(3, move |args| {
+    let x = crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (snap, rc) = (
             Snapshot::from_obj(a.next().unwrap()),
@@ -209,7 +209,7 @@ pub fn wrap_rpc_procedure(
         Shared::new(inst_resp.rpc_encode().clone()),
         Shared::new(handler),
     );
-    let wrapper = Closure::from_fn(4, move |args| {
+    let wrapper = crate::support::closure_fn(4, move |args| {
         let mut a = args.into_iter();
         let (sesh_id, j, rc) = (
             Boxed::<u64>::from_obj(a.next().unwrap()).get(),
@@ -254,7 +254,7 @@ pub fn wrap_rpc_procedure(
             };
             let t = run_request(handler.get(), vec![v], &rc)?;
             let (enc, sesh_obj) = (enc.clone(), Shared::new(sesh_ref.as_obj().clone()));
-            let k = Closure::from_fn(3, move |args| {
+            let k = crate::support::closure_fn(3, move |args| {
                 let mut a = args.into_iter();
                 let x = a.next().unwrap();
                 match Except::<Obj, Obj>::cast_ref(&x).view() {
@@ -450,7 +450,7 @@ fn default_term_context_without_err_to_sorry() -> lean_types::lean::elab::term::
         use lean_containers::tree_map::TreeMapExt as _;
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Nat, Obj>::empty().into_obj()
     };
-    let forbidden = lean_obj::closure::Closure::from_fn(1, |_| support::of_bool(false));
+    let forbidden = crate::support::closure_fn(1, |_| support::of_bool(false));
     Context::mk(
         LOption::none(),
         lean_types::List::nil(),
@@ -574,10 +574,13 @@ pub fn register_rpc_procedure(
         support::name(&["Lean", "Server", "RpcProcedure"]),
         lean_types::List::nil(),
     );
-    let (meth, pt) = (method.clone(), proc_t.clone());
-    let action = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-        0,
-        move |m, _| {
+    let (meth_s, pt_s) = (
+        lean_obj::Shared::new(method.clone()),
+        lean_obj::Shared::new(proc_t.clone()),
+    );
+    let action =
+        crate::support::closure_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            let (meth, pt) = (meth_s.get().clone(), pt_s.get().clone());
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             use slean_elab::quot::Quot;
             let q = {
@@ -632,22 +635,18 @@ pub fn register_rpc_procedure(
                 )
             })();
             r.map(Value::into_obj).map_err(Value::into_obj)
-        },
-    );
+        });
     let meta_action = {
-        let action = action.clone();
-        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
-            0,
-            move |m, _| {
-                lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
-                    m,
-                    action.clone().into_obj(),
-                    default_term_context_without_err_to_sorry(),
-                    default_term_state(),
-                )
-                .map_err(Value::into_obj)
-            },
-        )
+        let action = lean_obj::Shared::new(action.clone().into_obj());
+        crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+            lean_calls::lean::elab::term::term_elab_m::run_prime::<Obj>(
+                m,
+                action.get().clone(),
+                default_term_context_without_err_to_sorry(),
+                default_term_state(),
+            )
+            .map_err(Value::into_obj)
+        })
     };
     let proc_ =
         lean_types::lean::expr::Expr::from_obj(lean_calls::lean::meta::basic::run_prime::<Obj>(

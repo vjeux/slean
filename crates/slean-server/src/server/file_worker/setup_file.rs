@@ -9,7 +9,7 @@ use lean_calls::lean::data::json::printer as printer_calls;
 use lean_calls::lean::load_dynlib as dynlib_calls;
 use lean_calls::lean::setup as setup_calls;
 use lean_calls::lean::util::lake_path as lake_path_calls;
-use lean_obj::closure::{Closure, est_out};
+use lean_obj::closure::est_out;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::file_path::FilePath;
@@ -74,7 +74,7 @@ pub fn run_lake_setup_file(
         Shared::new(args.clone()),
         Shared::new(lake_proc.clone()),
     );
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         est_out(
             run_lake_setup_file_process_stderr(
                 lp.get(),

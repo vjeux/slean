@@ -145,7 +145,7 @@ fn eio_of(t: Obj, rc: &RequestContext) -> Obj {
 /// `(f · rc)`: the `α → EIO RequestError β` of a continuation `α → RequestM β`.
 fn cont_of(f: Obj, rc: &RequestContext) -> Obj {
     let (f, rc) = (Shared::new(f), Shared::new(rc.clone()));
-    Closure::from_fn(2, move |args| {
+    crate::support::closure_fn(2, move |args| {
         let (a, w) = support::arg2(args);
         Closure::from_obj(f.get().clone()).apply(vec![a, rc.get().clone().into_obj(), w])
     })
@@ -202,7 +202,7 @@ pub fn request_m_bind_task_costly(
 /// `fun | .error e => throw e | .ok r => f r`: a continuation on a `RequestTask`'s result.
 fn on_ok(f: Obj) -> Obj {
     let f = Shared::new(f);
-    Closure::from_fn(3, move |args| {
+    crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (x, rc, w) = (a.next().unwrap(), a.next().unwrap(), a.next().unwrap());
         match Except::<Obj, Obj>::cast_ref(&x).view() {
@@ -296,7 +296,7 @@ pub fn request_m_wait_find_snap_aux(
 /// `waitFindSnapAux notFoundX x` as a continuation `Except IO.Error (Option Snapshot) → RequestM β`.
 fn wait_find_snap_aux_cont(not_found_x: Obj, x: Obj) -> Obj {
     let (nf, x) = (Shared::new(not_found_x), Shared::new(x));
-    Closure::from_fn(3, move |args| {
+    crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (r, rc, _w) = (a.next().unwrap(), a.next().unwrap(), a.next().unwrap());
         let rc = RequestContext::from_obj(rc);
@@ -371,7 +371,7 @@ pub fn request_m_with_wait_find_snap_at_pos(
     let text = doc.to_editable_document_core().meta().text().clone();
     let pos = utf16::lsp_pos_to_utf8_pos(&text, lsp_pos.clone());
     let pos = Shared::new(pos);
-    let p = Closure::from_fn(1, move |a| {
+    let p = crate::support::closure_fn(1, move |a| {
         let s = Snapshot::from_obj(support::arg1(a));
         support::of_bool(snapshot_end_pos(&s).byte_idx() >= pos.get().byte_idx())
     });
@@ -385,7 +385,8 @@ pub fn request_m_with_wait_find_snap_at_pos(
         )),
     );
     let err = Shared::new(err);
-    let not_found = Closure::from_fn(2, move |_| est_out(Err(err.get().clone().into_obj())));
+    let not_found =
+        crate::support::closure_fn(2, move |_| est_out(Err(err.get().clone().into_obj())));
     request_m_with_wait_find_snap(doc, p.into_obj(), not_found.into_obj(), f, rc)
 }
 
@@ -463,7 +464,7 @@ pub fn serialized_lsp_response_to_serialized_message(
 /// `BEq String` (`instBEqOfDecidableEq` at `String`) and `instHashableString`.
 fn string_instances() -> (BEq<LString>, Hashable<LString>) {
     static BEQ: LeanLazy<Obj> = LeanLazy::new(|| {
-        Closure::from_fn(2, |a| {
+        crate::support::closure_fn(2, |a| {
             support::of_bool(
                 LString::cast_ref(&a[0]).as_bytes() == LString::cast_ref(&a[1]).as_bytes(),
             )
@@ -644,7 +645,7 @@ fn to_json_with(inst: &Obj, a: Obj) -> Json {
 
 /// `fun j => parseRequestParams paramType j |>.map Lsp.fileSource`.
 fn file_source_closure(from_json: Shared<Obj>, file_source: Shared<Obj>) -> Obj {
-    Closure::from_fn(1, move |a| {
+    crate::support::closure_fn(1, move |a| {
         let j = Json::from_obj(support::arg1(a));
         let r = parse_request_params(FromJson::from_obj(from_json.get().clone()), j);
         match r.view() {
@@ -666,8 +667,8 @@ fn serialize_json(to_json: &Obj, r: Obj) -> SerializedLspResponse {
 }
 
 /// `t.mapCheap (Except.map f)` for a request task.
-fn map_ok_cheap(t: Obj, f: impl Fn(Obj) -> Obj + 'static) -> Obj {
-    let g = Closure::from_fn(1, move |a| {
+fn map_ok_cheap(t: Obj, f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
+    let g = crate::support::closure_fn(1, move |a| {
         let x = support::arg1(a);
         match Except::<Obj, Obj>::cast_ref(&x).view() {
             ExceptView::Ok { a0 } => Except::<Obj, Obj>::ok(f(a0.clone())).into_obj(),
@@ -704,7 +705,7 @@ pub fn register_lsp_request_handler(
     let fs = file_source_closure(from_json.clone(), Shared::new(file_source.into_obj()));
     let (to_json, handler) = (Shared::new(to_json.into_obj()), Shared::new(handler));
     let serialize = Shared::new(serialize_q.into_obj());
-    let handle = Closure::from_fn(3, move |args| {
+    let handle = crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (j, rc) = (
             a.next().unwrap(),
@@ -766,7 +767,7 @@ pub fn chain_lsp_request_handler(
         Shared::new(handler),
     );
     let method_s = Shared::new(method.clone());
-    let handle = Closure::from_fn(3, move |args| {
+    let handle = crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (j, rc) = (
             a.next().unwrap(),
@@ -777,7 +778,7 @@ pub fn chain_lsp_request_handler(
             let (fjr, method_s) = (fjr.clone(), method_s.clone());
             // `t.mapCheap fun x => x.bind fun j => ...`: the old response parsed.
             let t = {
-                let g = Closure::from_fn(1, move |a| {
+                let g = crate::support::closure_fn(1, move |a| {
                     let x = support::arg1(a);
                     let ok = match Except::<Obj, Obj>::cast_ref(&x).view() {
                         ExceptView::Ok { a0 } => SerializedLspResponse::cast_ref(a0).clone(),
@@ -927,7 +928,7 @@ pub fn override_stateful_lsp_request_handler(
             handler.clone(),
             method_s.clone(),
         );
-        Closure::from_fn(4, move |args| {
+        crate::support::closure_fn(4, move |args| {
             let mut a = args.into_iter();
             let (param, state, rc) = (
                 a.next().unwrap(),
@@ -969,7 +970,7 @@ pub fn override_stateful_lsp_request_handler(
     let handle = {
         let (pure_handle, mutex, state_obj) =
             (pure_handle.clone(), mutex.clone(), state_obj.clone());
-        Closure::from_fn(3, move |args| {
+        crate::support::closure_fn(3, move |args| {
             let mut a = args.into_iter();
             let (param, rc) = (
                 a.next().unwrap(),
@@ -980,7 +981,7 @@ pub fn override_stateful_lsp_request_handler(
                 let last_task = ServerTask::<Obj>::from_obj(last.get());
                 let (pure_handle, state_obj, param) =
                     (pure_handle.clone(), state_obj.clone(), Shared::new(param));
-                let f = Closure::from_fn(3, move |args| {
+                let f = crate::support::closure_fn(3, move |args| {
                     let mut a = args.into_iter();
                     let (_unit, rc) = (
                         a.next().unwrap(),
@@ -1001,7 +1002,7 @@ pub fn override_stateful_lsp_request_handler(
                     est_out(r.map_err(|e: RequestError| e.into_obj()))
                 });
                 let request_task = request_m_map_task_costly(last_task, f.into_obj(), &rc)?;
-                let unit = Closure::from_fn(1, |_| Obj::boxed(0));
+                let unit = crate::support::closure_fn(1, |_| Obj::boxed(0));
                 last.set(
                     server_task::map_cheap(
                         unit.into_obj(),
@@ -1019,7 +1020,7 @@ pub fn override_stateful_lsp_request_handler(
     let pure_on_did_change = {
         let (type_name, on_did_change, method_s) =
             (type_name.clone(), on_did_change.clone(), method_s.clone());
-        Closure::from_fn(4, move |args| {
+        crate::support::closure_fn(4, move |args| {
             let mut a = args.into_iter();
             let (param, state, rc) = (
                 a.next().unwrap(),
@@ -1050,7 +1051,7 @@ pub fn override_stateful_lsp_request_handler(
             mutex.clone(),
             state_obj.clone(),
         );
-        Closure::from_fn(3, move |args| {
+        crate::support::closure_fn(3, move |args| {
             let mut a = args.into_iter();
             let (param, rc) = (
                 a.next().unwrap(),
@@ -1060,7 +1061,7 @@ pub fn override_stateful_lsp_request_handler(
             let r = atomically_request(&m, |last| {
                 let last_task = ServerTask::<Obj>::from_obj(last.get());
                 let (pod, state_obj, param) = (pod.clone(), state_obj.clone(), Shared::new(param));
-                let f = Closure::from_fn(3, move |args| {
+                let f = crate::support::closure_fn(3, move |args| {
                     let mut a = args.into_iter();
                     let (_unit, rc) = (
                         a.next().unwrap(),
@@ -1081,7 +1082,7 @@ pub fn override_stateful_lsp_request_handler(
                     est_out(r.map_err(|e: RequestError| e.into_obj()))
                 });
                 let did_change_task = request_m_map_task_costly(last_task, f.into_obj(), &rc)?;
-                let unit = Closure::from_fn(1, |_| Obj::boxed(0));
+                let unit = crate::support::closure_fn(1, |_| Obj::boxed(0));
                 last.set(
                     server_task::map_cheap(unit.into_obj(), ServerTask::from_obj(did_change_task))
                         .into_obj(),
@@ -1154,7 +1155,7 @@ pub fn register_complete_stateful_lsp_request_handler(
     on_did_change: Obj,
 ) -> Result<Obj, IoError> {
     let handler = Shared::new(handler);
-    let wrapped = Closure::from_fn(4, move |args| {
+    let wrapped = crate::support::closure_fn(4, move |args| {
         let mut a = args.into_iter();
         let (p, s, rc) = (
             a.next().unwrap(),
@@ -1227,7 +1228,7 @@ pub fn request_m_send_server_request(
         vec![method.into_obj(), j.into_obj()],
     );
     let from_json = Shared::new(from_json.into_obj());
-    let g = Closure::from_fn(1, move |a| {
+    let g = crate::support::closure_fn(1, move |a| {
         use lean_types::lean::server::requests::{
             ServerRequestResponse, ServerRequestResponseView,
         };
@@ -1303,7 +1304,7 @@ pub fn chain_stateful_lsp_request_handler(
     );
     let handle = {
         let (old_handle, tn, method_s) = (old_handle.clone(), tn.clone(), method_s.clone());
-        Closure::from_fn(4, move |args| {
+        crate::support::closure_fn(4, move |args| {
             let mut a = args.into_iter();
             let (p, s, rc) = (
                 a.next().unwrap(),
@@ -1351,7 +1352,7 @@ pub fn chain_stateful_lsp_request_handler(
     let on_did_change_c = {
         let (tn, method_s, on_did_change) =
             (tn.clone(), method_s.clone(), Shared::new(on_did_change));
-        Closure::from_fn(4, move |args| {
+        crate::support::closure_fn(4, move |args| {
             let mut a = args.into_iter();
             let (p, s, rc) = (
                 a.next().unwrap(),
@@ -1413,7 +1414,7 @@ pub fn request_error_rpc_needs_reconnect() -> RequestError {
 fn monad_lift_instance(
     lift: fn(Obj, &RequestContext) -> Result<Obj, RequestError>,
 ) -> lean_types::init::prelude::MonadLift<Obj> {
-    let f = Closure::from_fn(4, move |args| {
+    let f = crate::support::closure_fn(4, move |args| {
         let mut a = args.into_iter();
         let (_ty, x, rc) = (a.next(), a.next().unwrap(), a.next().unwrap());
         let rc = RequestContext::from_obj(rc);

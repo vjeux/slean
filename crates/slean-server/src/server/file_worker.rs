@@ -138,7 +138,7 @@ pub fn worker_context_init_pending_server_request(
     pending_server_requests_ref(ctx).modify(|m| m.insert(cmp_id, id, promise.clone()));
     let task = lean_calls::init::system::promise::result_bang(&promise);
     let from_json = Shared::new(from_json.into_obj());
-    let f = Closure::from_fn(1, move |a| {
+    let f = crate::support::closure_fn(1, move |a| {
         let r = ServerRequestResponse::<Json>::from_obj(crate::support::arg1(a));
         match r.view() {
             ServerRequestResponseView::Success { response } => {
@@ -413,7 +413,7 @@ pub fn update_document(
 /// `sendUntypedServerRequest ctx`: the context's server request emitter.
 fn server_request_emitter(ctx: &WorkerContext) -> Obj {
     let ctx = Shared::new(ctx.clone());
-    Closure::from_fn(3, move |args| {
+    crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let (method, param) = (
             LString::from_obj(a.next().unwrap()),
@@ -830,7 +830,7 @@ pub fn publish_diagnostics(
             ctx.init_params().capabilities(),
         );
     let ctx_s = Shared::new(ctx);
-    let write = Closure::from_fn(2, move |args| {
+    let write = crate::support::closure_fn(2, move |args| {
         let notif = Notification::<
             lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
         >::from_obj(args.into_iter().next().unwrap());
@@ -975,7 +975,7 @@ pub fn emit_request_response(
                 Shared::new(id),
                 Shared::new(method),
             );
-            let f = Closure::from_fn(2, move |args| {
+            let f = crate::support::closure_fn(2, move |args| {
                 let r = Except::<
                     lean_types::lean::server::requests::RequestError,
                     SerializedLspResponse,
@@ -1316,7 +1316,7 @@ pub fn report_snapshots(
     cancel_tk: lean_types::init::system::cancel_token::CancelToken,
 ) -> ServerTask<Obj> {
     let (ctx, doc, cancel_tk) = (Shared::new(ctx), Shared::new(doc), Shared::new(cancel_tk));
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         let (ctx, doc, cancel_tk) = (ctx.get(), doc.get(), cancel_tk.get());
         // "Debouncing 1."
         let delay = crate::support::get_nat(
@@ -1504,7 +1504,7 @@ pub fn handle_import_completion_request(
     );
     match task {
         None => {
-            let act = Closure::from_fn(1, move |_| {
+            let act = crate::support::closure_fn(1, move |_| {
                 let r: Result<AvailableImportsCache, IoError> = (|| {
                     let available = lean_calls::lean::server::completion::import_completion::collect_available_imports()?;
                     let last = lean_calls::init::system::io::mono_ms_now();
@@ -1518,7 +1518,7 @@ pub fn handle_import_completion_request(
             ))
         }
         Some(task) => {
-            let f = Closure::from_fn(2, move |args| {
+            let f = crate::support::closure_fn(2, move |args| {
                 let result = Except::<IoError, AvailableImportsCache>::from_obj(
                     args.into_iter().next().unwrap(),
                 );
@@ -1789,7 +1789,7 @@ pub fn handle_pre_request_special_cases_q(
                     Shared::new(id),
                     Shared::new(action),
                 );
-                let act = Closure::from_fn(2, move |args| {
+                let act = crate::support::closure_fn(2, move |args| {
                     let rc = RequestContext::from_obj(args.into_iter().next().unwrap());
                     let r: Result<SerializedLspResponse, RequestError> = (|| {
                         let ranges =
@@ -1848,7 +1848,7 @@ pub fn handle_post_request_special_cases(
         _ => return Ok(task),
     };
     let (doc, id, params) = (Shared::new(doc), Shared::new(id), Shared::new(params));
-    let f = Closure::from_fn(3, move |args| {
+    let f = crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let r = SerializedLspResponse::from_obj(a.next().unwrap());
         let rc = RequestContext::from_obj(a.next().unwrap());
@@ -2064,7 +2064,7 @@ pub fn run_refresh_tasks(
             Shared::new(refresh_interval_ms.clone()),
             Shared::new(max_successive_refresh_attempts.clone()),
         );
-        let act = Closure::from_fn(1, move |_| {
+        let act = crate::support::closure_fn(1, move |_| {
             let (ctx, method, refresh_method, interval, max) = (
                 ctx.get(),
                 method.get(),
@@ -2402,7 +2402,7 @@ pub fn initialize_worker_mk_lsp_output_channel(
 ) -> Result<lean_types::lean_std::sync::channel::Channel<OutputMessage>, IoError> {
     let chan_out = channel_new_::<OutputMessage>(LOption::none());
     let (o, max_doc_version) = (Shared::new(o), Shared::new(max_doc_version));
-    let f = Closure::from_fn(2, move |args| {
+    let f = crate::support::closure_fn(2, move |args| {
         let m = OutputMessage::from_obj(args.into_iter().next().unwrap());
         if let Some(version) = notification_version(m.msg_q()) {
             let max = LeanRef::<lean_obj::Int>::new(max_doc_version.get().clone())
@@ -2502,7 +2502,7 @@ pub fn initialize_worker(
         Shared::new(init_snap.clone()),
         Shared::new(chan_out.clone()),
     );
-    let act = Closure::from_fn(1, move |_| {
+    let act = crate::support::closure_fn(1, move |_| {
         let r: Result<Obj, IoError> = (|| {
             let closure = initialize_worker_get_import_closure_q(snap_s.get().clone());
             let mut uris = Vec::new();
@@ -2571,7 +2571,7 @@ pub mod setup {
     //! `setupImports`: the header processing of the file worker's incremental processor.
 
     use super::{channel_sync, channel_sync_send};
-    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::closure::est_out;
     use lean_obj::monad::LeanRef;
     use lean_obj::{LArray, LString, Nat, Obj, Value};
     use lean_types::init::prelude::{Except, TSyntax};
@@ -2698,7 +2698,7 @@ pub mod setup {
             lean_obj::Shared::new(doc.clone()),
             lean_obj::Shared::new(chan_out.clone()),
         );
-        let handle_stderr = Closure::from_fn(2, move |args| {
+        let handle_stderr = crate::support::closure_fn(2, move |args| {
             let line = LString::from_obj(args.into_iter().next().unwrap());
             let doc = doc2.get();
             let text = doc.text().clone();
@@ -2772,7 +2772,7 @@ pub mod setup {
             _ => unreachable!(),
         };
         // File options override the command line's.
-        let keep_file = Closure::from_fn(3, |args| args.into_iter().nth(2).unwrap());
+        let keep_file = crate::support::closure_fn(3, |args| args.into_iter().nth(2).unwrap());
         let opts = lean_calls::lean::data::options::merge_by(
             keep_file.into_obj(),
             cmdline_opts,

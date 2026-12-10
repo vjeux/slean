@@ -136,7 +136,7 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
     };
     // `ToJson Json` is `id`.
     let json_inst = ToJson::<Obj>::from_obj(
-        lean_obj::closure::Closure::from_fn(1, |mut args| args.pop().expect("the JSON")).into_obj(),
+        crate::data::lsp::closure_fn(1, |mut args| args.pop().expect("the JSON")).into_obj(),
     );
     write_lsp_request(
         json_inst.clone(),

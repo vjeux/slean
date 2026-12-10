@@ -43,7 +43,7 @@ pub fn request_cancellation_token_cancel_by_edit(tk: &RequestCancellationToken) 
 
 /// `promise.resultD ()`: `promise.result?.map (sync := true) (·.getD ())`.
 fn result_d_unit(p: &Promise<Obj>) -> ServerTask<Obj> {
-    let get_d = Closure::from_fn(1, |a| match LOption::<Obj>::cast_ref(&a[0]).get() {
+    let get_d = crate::support::closure_fn(1, |a| match LOption::<Obj>::cast_ref(&a[0]).get() {
         Some(x) => x.clone(),
         None => Obj::boxed(0),
     });

@@ -214,3 +214,25 @@ pub fn rpc_encodable<T: lean_obj::Value>(
     use lean_types::lean::server::rpc::basic::{RpcEncodable, RpcEncodableApi as _};
     RpcEncodable::mk(enc.into_obj(), dec.into_obj())
 }
+
+/// `Closure::from_fn` with the `Send + Sync` bound that lean-obj's `from_fn` will get (elab-do's
+/// tier-1 fix). A Rust closure crosses threads inside its Lean closure object, and
+/// `lean_mark_mt` cannot see what the Rust closure captures, so every Lean value it captures must
+/// be a `lean_obj::Shared` (marked multi-threaded when captured).
+pub fn closure_fn(
+    arity: usize,
+    f: impl Fn(Vec<lean_obj::Obj>) -> lean_obj::Obj + Send + Sync + 'static,
+) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn(arity, f)
+}
+
+/// `Closure::from_monadic_fn` with the `Send + Sync` bound (see [`closure_fn`]).
+pub fn closure_monadic_fn<M: lean_obj::closure::MonadFamily>(
+    arity: usize,
+    f: impl Fn(&mut M::Handle<'_>, Vec<lean_obj::Obj>) -> Result<lean_obj::Obj, lean_obj::Obj>
+    + Send
+    + Sync
+    + 'static,
+) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_monadic_fn::<M>(arity, f)
+}

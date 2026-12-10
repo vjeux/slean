@@ -5,7 +5,7 @@ use crate::server::requests::{
 };
 use crate::support;
 use lean_calls::init::prelude as p;
-use lean_obj::closure::{Closure, est_out};
+use lean_obj::closure::est_out;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::data::lsp::language_features::{FoldingRange, FoldingRangeKind};
@@ -329,7 +329,7 @@ pub fn handle_folding_range(
             .into_obj(),
     ));
     let text = Shared::new(doc.to_editable_document_core().meta().text().clone());
-    let f = Closure::from_fn(3, move |args| {
+    let f = crate::support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
         let pair = Prod::<List<lean_types::lean::server::snapshots::Snapshot>, Obj>::from_obj(
             a.next().unwrap(),
@@ -378,7 +378,7 @@ pub fn handle_wait_for_diagnostics(
     rc: &RequestContext,
 ) -> Result<Obj, RequestError> {
     let p = Shared::new(p);
-    let wait_loop = Closure::from_fn(2, move |args| {
+    let wait_loop = crate::support::closure_fn(2, move |args| {
         let rc = RequestContext::from_obj(args.into_iter().next().unwrap());
         est_out(
             handle_wait_for_diagnostics_wait_loop(p.get(), &rc)
@@ -387,7 +387,7 @@ pub fn handle_wait_for_diagnostics(
         )
     });
     let t = crate::server::requests::request_m_as_task(wait_loop.into_obj(), rc)?;
-    let f = Closure::from_fn(3, |args| {
+    let f = crate::support::closure_fn(3, |args| {
         let doc_q = lean_types::init::prelude::Except::<RequestError, EditableDocument>::from_obj(
             args.into_iter().next().unwrap(),
         );
@@ -406,7 +406,7 @@ pub fn handle_wait_for_diagnostics(
                 .clone()
                 .into_obj(),
         );
-        let wait_all = Closure::from_fn(1, move |_| {
+        let wait_all = crate::support::closure_fn(1, move |_| {
             crate::server::async_list::wait_all(
                 lean_types::lean::server::async_list::AsyncList::from_obj(snaps.get().clone()),
             )
@@ -416,7 +416,7 @@ pub fn handle_wait_for_diagnostics(
             ServerTask::from_obj(doc.reporter().clone().into_obj()),
             wait_all.into_obj(),
         );
-        let done = Closure::from_fn(1, |_| {
+        let done = crate::support::closure_fn(1, |_| {
             lean_types::init::prelude::Except::<RequestError, Obj>::ok(Obj::boxed(0)).into_obj()
         });
         est_out(Ok(crate::server::server_task::map_cheap(
@@ -551,7 +551,7 @@ pub mod handlers {
 
     /// `hoverableInfoAtM?`'s default filter at `Id`: `fun _ _ _ results => pure results`.
     pub(crate) fn default_hover_filter_id() -> Obj {
-        Closure::from_fn(4, |args| args.into_iter().nth(3).unwrap()).into_obj()
+        crate::support::closure_fn(4, |args| args.into_iter().nth(3).unwrap()).into_obj()
     }
 
     /// `t.hoverableInfoAtM? (m := IO) hoverPos includeStop filter`.
@@ -576,7 +576,7 @@ pub mod handlers {
     /// `handleDefinition`'s filter: drops the instance-projection infos below a term info.
     pub(crate) fn definition_filter(kind: u8) -> Obj {
         use lean_types::lean::elab::info_tree::types::InfoView;
-        Closure::from_fn(5, move |args| {
+        crate::support::closure_fn(5, move |args| {
             let mut a = args.into_iter();
             let (ctx, info, _cs, results) = (
                 a.next().unwrap(),
@@ -591,12 +591,14 @@ pub mod handlers {
             };
             let ti = Shared::new(ti.clone());
             let results = Shared::new(results);
-            let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-                // `results : List (HoverableInfoPrio × InfoWithCtx)`; `List.filterM` keeps the order.
-                let rs: List<Prod<Obj, InfoWithCtx>> = Value::from_obj(results.get().clone());
-                let mut out = Vec::new();
-                for r in rs.iter() {
-                    let keep = match r.snd().info().view() {
+            let act = crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(
+                0,
+                move |m, _| {
+                    // `results : List (HoverableInfoPrio × InfoWithCtx)`; `List.filterM` keeps the order.
+                    let rs: List<Prod<Obj, InfoWithCtx>> = Value::from_obj(results.get().clone());
+                    let mut out = Vec::new();
+                    for r in rs.iter() {
+                        let keep = match r.snd().info().view() {
                         InfoView::OfTermInfo { i: child_ti } => {
                             match lean_calls::lean::server::go_to::is_instance_projection_info_for(
                                 m,
@@ -610,12 +612,13 @@ pub mod handlers {
                         }
                         _ => true,
                     };
-                    if keep {
-                        out.push(r.clone());
+                        if keep {
+                            out.push(r.clone());
+                        }
                     }
-                }
-                Ok(List::from_vec(out).into_obj())
-            });
+                    Ok(List::from_vec(out).into_obj())
+                },
+            );
             let lctx = lean_calls::lean::elab::info_tree::util::lctx(&info);
             let r: Result<Obj, IoError> =
                 lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
@@ -716,7 +719,7 @@ pub mod handlers {
 
     /// `ppExprTagged`'s default delaborator, `Delaborator.delab`.
     pub(crate) fn default_delab() -> Obj {
-        Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(0, |m, _| {
+        crate::support::closure_monadic_fn::<lean_types::monad::DelabFamily>(0, |m, _| {
             lean_calls::lean::pretty_printer::delaborator::basic::delaborator_delab(m)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
@@ -751,9 +754,9 @@ pub mod handlers {
     /// A `RequestM` continuation `α → RequestM β` from a Rust body: the closure takes the argument,
     /// the request context and the world.
     pub(crate) fn request_cont1(
-        f: impl Fn(Obj, &RequestContext) -> Result<Obj, RequestError> + 'static,
+        f: impl Fn(Obj, &RequestContext) -> Result<Obj, RequestError> + Send + Sync + 'static,
     ) -> Obj {
-        Closure::from_fn(3, move |args| {
+        crate::support::closure_fn(3, move |args| {
             let mut a = args.into_iter();
             let (x, rc) = (a.next().unwrap(), a.next().unwrap());
             let rc = RequestContext::from_obj(rc);
@@ -764,9 +767,9 @@ pub mod handlers {
 
     /// A `RequestM β` action from a Rust body (the closure takes the request context and the world).
     pub(crate) fn request_act(
-        f: impl Fn(&RequestContext) -> Result<Obj, RequestError> + 'static,
+        f: impl Fn(&RequestContext) -> Result<Obj, RequestError> + Send + Sync + 'static,
     ) -> Obj {
-        Closure::from_fn(2, move |args| {
+        crate::support::closure_fn(2, move |args| {
             let mut a = args.into_iter();
             let rc = RequestContext::from_obj(a.next().unwrap());
             est_out(f(&rc).map_err(Value::into_obj))
@@ -910,7 +913,7 @@ pub mod handlers {
             p.to_text_document_position_params().position().clone(),
         );
         let hp = Shared::new(hover_pos.clone());
-        let pred = Closure::from_fn(1, move |args| {
+        let pred = crate::support::closure_fn(1, move |args| {
             let s = Snapshot::from_obj(support::arg1(args));
             support::of_bool(snapshots::snapshot_end_pos(&s).byte_idx() > hp.get().byte_idx())
         });
@@ -944,7 +947,7 @@ pub mod handlers {
         use lean_types::init::prelude::SyntaxView;
         let hp = Shared::new(hover_pos.clone());
         // `snap.stx.findStack? (·.getRange?.any (·.contains hoverPos))`
-        let visit = Closure::from_fn(1, move |args| {
+        let visit = crate::support::closure_fn(1, move |args| {
             let stx = Syntax::from_obj(support::arg1(args));
             let r = match lean_calls::lean::syntax::syntax_get_range_q(&stx, false).get() {
                 Some(range) => range_contains(range, hp.get(), false),
@@ -954,7 +957,7 @@ pub mod handlers {
         })
         .into_obj();
         // `accept` defaults to `fun stx => !stx.hasArgs`.
-        let accept = Closure::from_fn(1, |args| {
+        let accept = crate::support::closure_fn(1, |args| {
             let stx = Syntax::from_obj(support::arg1(args));
             let has_args = match stx.view() {
                 SyntaxView::Node { args, .. } => args.len() > 0,
@@ -1036,7 +1039,7 @@ pub mod handlers {
         let text = doc.to_editable_document_core().meta().text().clone();
         let hover_pos = utf16::lsp_pos_to_utf8_pos(&text, p.position().clone());
         let hp = Shared::new(hover_pos.clone());
-        let pred = Closure::from_fn(1, move |args| {
+        let pred = crate::support::closure_fn(1, move |args| {
             let s = Snapshot::from_obj(support::arg1(args));
             support::of_bool(snapshots::snapshot_end_pos(&s).byte_idx() >= hp.get().byte_idx())
         });
@@ -1125,17 +1128,18 @@ pub mod handlers {
         let ti = ti.clone();
         let lctx = lean_calls::lean::elab::info_tree::util::lctx(&i);
         let ti2 = Shared::new(ti.clone());
-        let ty_act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            let ti = ti2.get();
-            // `ti.expectedType?.getD (← Meta.inferType ti.expr)`: the `inferType` runs first, always.
-            let r = (|| -> Result<Expr, Exception> {
-                use slean_meta::basic::MetaOps;
-                let inferred = m.infer_type(ti.expr().clone())?;
-                let t = ti.expected_type_q().get().cloned().unwrap_or(inferred);
-                Ok(m.instantiate_mvars(t))
-            })();
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
+        let ty_act =
+            crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                let ti = ti2.get();
+                // `ti.expectedType?.getD (← Meta.inferType ti.expr)`: the `inferType` runs first, always.
+                let r = (|| -> Result<Expr, Exception> {
+                    use slean_meta::basic::MetaOps;
+                    let inferred = m.infer_type(ti.expr().clone())?;
+                    let t = ti.expected_type_q().get().cloned().unwrap_or(inferred);
+                    Ok(m.instantiate_mvars(t))
+                })();
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            });
         let ty: Expr = lift_io(
             lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
                 ci.clone(),
@@ -1149,21 +1153,22 @@ pub mod handlers {
             lctx
         };
         let ty = Shared::new(ty);
-        let goal_act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            let r = (|| -> Result<InteractiveGoal, Exception> {
-                let mv = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
-                    m,
-                    LOption::some(ty.get().clone()),
-                    0,
-                    Name::from_obj(Obj::boxed(0)),
-                )?;
-                lean_calls::lean::widget::interactive_goal::goal_to_interactive(
-                    m,
-                    mvar_id_bang(&mv),
-                )
-            })();
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
+        let goal_act =
+            crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                let r = (|| -> Result<InteractiveGoal, Exception> {
+                    let mv = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                        m,
+                        LOption::some(ty.get().clone()),
+                        0,
+                        Name::from_obj(Obj::boxed(0)),
+                    )?;
+                    lean_calls::lean::widget::interactive_goal::goal_to_interactive(
+                        m,
+                        mvar_id_bang(&mv),
+                    )
+                })();
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            });
         let goal: InteractiveGoal = lift_io(
             lean_calls::lean::elab::info_tree::main::context_info_run_meta_m(
                 ci,
@@ -1198,7 +1203,7 @@ pub mod handlers {
     ) -> Result<Obj, RequestError> {
         let t = ServerTask::<Obj>::from_obj(get_interactive_term_goal(p, rc)?);
         // `t.mapCheap <| Except.map <| Option.map fun goal => …`
-        let f = Closure::from_fn(1, |args| {
+        let f = crate::support::closure_fn(1, |args| {
             let r: Except<RequestError, LOption<InteractiveTermGoal>> =
                 Value::from_obj(support::arg1(args));
             let r = match r.view() {
@@ -1272,7 +1277,7 @@ pub mod handlers {
             hover_pos.clone(),
         );
         let (text, hover_pos) = (Shared::new(text), Shared::new(hover_pos));
-        let f = Closure::from_fn(1, move |args| {
+        let f = crate::support::closure_fn(1, move |args| {
             let cmd_parsed: LOption<CommandParsedSnapshot> = Value::from_obj(support::arg1(args));
             let Some(cmd_parsed) = cmd_parsed.get() else {
                 return st::pure(LOption::<Obj>::none().into_obj()).into_obj();
@@ -1284,7 +1289,7 @@ pub mod handlers {
                 cmd_parsed.elab_snap().clone(),
             );
             let (text, hover_pos) = (text.clone(), hover_pos.clone());
-            let fold = Closure::from_fn(2, move |args| {
+            let fold = crate::support::closure_fn(2, move |args| {
                 let mut a = args.into_iter();
                 let (snap, old_goals) = (a.next().unwrap(), a.next().unwrap());
                 let snap: SnapshotTask<SnapshotTree> = Value::from_obj(snap);
@@ -1296,7 +1301,7 @@ pub mod handlers {
                 fold.into_obj(),
             );
             // `t.asServerTask.mapCheap fun | [] => none | goals => goals`
-            let g = Closure::from_fn(1, |args| {
+            let g = crate::support::closure_fn(1, |args| {
                 let goals: List<Obj> = Value::from_obj(support::arg1(args));
                 if goals.is_nil() {
                     LOption::<Obj>::none().into_obj()
@@ -1345,7 +1350,7 @@ pub mod handlers {
             Shared::new(old_goals),
         );
         let (pos, tail_pos) = (Shared::new(pos), Shared::new(tail_pos));
-        let k = Closure::from_fn(1, move |args| {
+        let k = crate::support::closure_fn(1, move |args| {
             let tree = SnapshotTree::from_obj(support::arg1(args));
             let Some(info_tree) = tree.element().info_tree_q().get() else {
                 return Prod::<Obj, FoldControl>::new(
@@ -1422,45 +1427,49 @@ pub mod handlers {
         };
         let empty_lctx = lean_calls::lean::local_context::EMPTY.get().clone();
         let ti2 = Shared::new(ti.clone());
-        let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            let ti = ti2.get();
-            let mvars = if use_after {
-                ti.goals_after().clone()
-            } else {
-                ti.goals_before().clone()
-            };
-            let mut out = Vec::new();
-            for g in mvars.iter() {
-                match lean_calls::lean::widget::interactive_goal::goal_to_interactive(m, g.clone())
-                {
-                    Ok(ig) => out.push(ig),
-                    Err(e) => return Err(e.into_obj()),
+        let act =
+            crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                let ti = ti2.get();
+                let mvars = if use_after {
+                    ti.goals_after().clone()
+                } else {
+                    ti.goals_before().clone()
+                };
+                let mut out = Vec::new();
+                for g in mvars.iter() {
+                    match lean_calls::lean::widget::interactive_goal::goal_to_interactive(
+                        m,
+                        g.clone(),
+                    ) {
+                        Ok(ig) => out.push(ig),
+                        Err(e) => return Err(e.into_obj()),
+                    }
                 }
-            }
-            Ok(InteractiveGoals::mk(LArray::from_vec(out)).into_obj())
-        });
+                Ok(InteractiveGoals::mk(LArray::from_vec(out)).into_obj())
+            });
         let goals: InteractiveGoals = lift_io(info_tree_main::context_info_run_meta_m(
             ci,
             empty_lctx.clone(),
             act.into_obj(),
         ))?;
         let (ti3, goals2) = (Shared::new(ti), Shared::new(goals));
-        let diff = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            // `try Widget.diffInteractiveGoals useAfter ti goals catch _ => return goals`
-            let r = lean_obj::except::try_catch(
-                m,
-                |m| {
-                    lean_calls::lean::widget::diff::diff_interactive_goals(
-                        m,
-                        use_after,
-                        ti3.get().clone(),
-                        goals2.get().clone(),
-                    )
-                },
-                |_, _| Ok(goals2.get().clone()),
-            );
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
+        let diff =
+            crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                // `try Widget.diffInteractiveGoals useAfter ti goals catch _ => return goals`
+                let r = lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        lean_calls::lean::widget::diff::diff_interactive_goals(
+                            m,
+                            use_after,
+                            ti3.get().clone(),
+                            goals2.get().clone(),
+                        )
+                    },
+                    |_, _| Ok(goals2.get().clone()),
+                );
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            });
         lift_io(info_tree_main::context_info_run_meta_m(
             ci_after,
             empty_lctx,
@@ -1471,7 +1480,7 @@ pub mod handlers {
     /// `handlePlainGoal p`: the goals at the cursor as text.
     pub fn handle_plain_goal(p: PlainGoalParams, rc: &RequestContext) -> Result<Obj, RequestError> {
         let t = ServerTask::<Obj>::from_obj(get_interactive_goals(p, rc)?);
-        let f = Closure::from_fn(1, |args| {
+        let f = crate::support::closure_fn(1, |args| {
             let r: Except<RequestError, LOption<InteractiveGoals>> =
                 Value::from_obj(support::arg1(args));
             let r = match r.view() {
@@ -1523,7 +1532,7 @@ pub mod handlers {
         let position = p.to_text_document_position_params().position().clone();
         let pos = utf16::lsp_pos_to_utf8_pos(&text, position.clone());
         let pp = Shared::new(pos.clone());
-        let pred = Closure::from_fn(1, move |args| {
+        let pred = crate::support::closure_fn(1, move |args| {
             let s = Snapshot::from_obj(support::arg1(args));
             support::of_bool(snapshot_end_pos(&s).byte_idx() >= pp.get().byte_idx())
         });

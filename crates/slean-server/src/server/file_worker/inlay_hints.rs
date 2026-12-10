@@ -308,12 +308,12 @@ pub mod hints {
     pub(crate) fn collect_new_inlay_hints(
         snaps: &[Snapshot],
     ) -> Result<Vec<InlayHintInfo>, RequestError> {
-        use std::cell::RefCell;
-        use std::rc::Rc;
-        let acc: Rc<RefCell<Vec<InlayHintInfo>>> = Rc::new(RefCell::new(Vec::new()));
+        use std::sync::{Arc, Mutex};
+        // The post-visitor is a Lean closure, so its accumulator is `Send`.
+        let acc: Arc<Mutex<Vec<Shared<InlayHintInfo>>>> = Arc::new(Mutex::new(Vec::new()));
         for s in snaps {
             let acc2 = acc.clone();
-            let post = Closure::from_fn(4, move |args| {
+            let post = crate::support::closure_fn(4, move |args| {
                 use lean_types::lean::elab::info_tree::types::InfoView;
                 let mut a = args.into_iter();
                 let (ci, i) = (
@@ -332,26 +332,30 @@ pub mod hints {
                 };
                 let lctx = ih.lctx().clone();
                 let ih2 = Shared::new(ih);
-                let act =
-                    Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+                let act = crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(
+                    0,
+                    move |m, _| {
                         lean_calls::lean::elab::info_tree::inlay_hints::resolve_deferred(
                             m,
                             ih2.get().clone(),
                         )
                         .map(Value::into_obj)
                         .map_err(Value::into_obj)
-                    });
+                    },
+                );
                 let r: Result<InlayHint0, IoError> =
                     info_tree_main::context_info_run_meta_m(ci, lctx, act.into_obj());
                 match r {
                     Ok(ih) => {
-                        acc2.borrow_mut().push(ih.to_inlay_hint_info().clone());
+                        acc2.lock()
+                            .expect("the inlay hints")
+                            .push(Shared::new(ih.to_inlay_hint_info().clone()));
                         est_out(Ok(Obj::boxed(0)))
                     }
                     Err(e) => est_out(Err(e.into_obj())),
                 }
             });
-            let pre = Closure::from_fn(4, |_| est_out(Ok(support::of_bool(true))));
+            let pre = crate::support::closure_fn(4, |_| est_out(Ok(support::of_bool(true))));
             let act: Obj = info_tree_util::visit_m_prime(
                 lean_calls::init::system::io::inst_monad_eio(),
                 pre.into_obj(),
@@ -361,7 +365,12 @@ pub mod hints {
             );
             lift_io(support::run_io(&act, vec![]).map_err(IoError::from_obj))?;
         }
-        let v = acc.borrow().clone();
+        let v = acc
+            .lock()
+            .expect("the inlay hints")
+            .iter()
+            .map(|s| s.get().clone())
+            .collect();
         Ok(v)
     }
 

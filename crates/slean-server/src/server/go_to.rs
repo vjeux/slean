@@ -386,7 +386,7 @@ pub fn location_links_from_binder_binder_info_q(
         return Ok(LOption::none());
     };
     let id = Shared::new(id);
-    let p = Closure::from_fn(1, move |a| {
+    let p = crate::support::closure_fn(1, move |a| {
         let i = Info::from_obj(support::arg1(a));
         let r = match i.view() {
             InfoView::OfTermInfo { i: ti } if ti.is_binder() => match ti.expr().view() {
@@ -693,38 +693,45 @@ pub fn location_links_of_info(
     );
     let lctx = info_util::lctx(&info);
     let (ctx_s, info_s) = (Shared::new(ctx.clone()), Shared::new(info));
-    let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        let ctx = ctx_s.get();
-        let mut gm: GoToM<'_> = ReaderLayer::new(ctx, m.reborrow());
-        let r = (|| {
-            let ll = match info_s.get().view() {
-                InfoView::OfTermInfo { i } => location_links_from_term_info(&mut gm, i.clone())?,
-                InfoView::OfDelabTermInfo { i } => {
-                    location_links_from_delab_term_info(&mut gm, i.clone())?
+    let act =
+        crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+            let ctx = ctx_s.get();
+            let mut gm: GoToM<'_> = ReaderLayer::new(ctx, m.reborrow());
+            let r = (|| {
+                let ll = match info_s.get().view() {
+                    InfoView::OfTermInfo { i } => {
+                        location_links_from_term_info(&mut gm, i.clone())?
+                    }
+                    InfoView::OfDelabTermInfo { i } => {
+                        location_links_from_delab_term_info(&mut gm, i.clone())?
+                    }
+                    InfoView::OfFieldInfo { i } => {
+                        location_links_from_field_info(&mut gm, i.clone())?
+                    }
+                    InfoView::OfOptionInfo { i } => {
+                        location_links_from_option_info(&mut gm, i.clone())?
+                    }
+                    InfoView::OfCommandInfo { i } => {
+                        location_links_from_command_info(&mut gm, i.clone())?
+                    }
+                    InfoView::OfErrorNameInfo { i } => {
+                        location_links_from_error_name_info(&mut gm, i)?
+                    }
+                    InfoView::OfDocElabInfo { i } => {
+                        location_links_from_decl(&mut gm, i.name().clone())?
+                    }
+                    _ => LArray::new(),
+                };
+                if kind == GoToKind::Declaration || ll.is_empty() {
+                    let d = location_links_default(&mut gm)?;
+                    let mut out: Vec<LeanLocationLink> = ll.iter().cloned().collect();
+                    out.extend(d.iter().cloned());
+                    return Ok(LArray::from_vec(out));
                 }
-                InfoView::OfFieldInfo { i } => location_links_from_field_info(&mut gm, i.clone())?,
-                InfoView::OfOptionInfo { i } => {
-                    location_links_from_option_info(&mut gm, i.clone())?
-                }
-                InfoView::OfCommandInfo { i } => {
-                    location_links_from_command_info(&mut gm, i.clone())?
-                }
-                InfoView::OfErrorNameInfo { i } => location_links_from_error_name_info(&mut gm, i)?,
-                InfoView::OfDocElabInfo { i } => {
-                    location_links_from_decl(&mut gm, i.name().clone())?
-                }
-                _ => LArray::new(),
-            };
-            if kind == GoToKind::Declaration || ll.is_empty() {
-                let d = location_links_default(&mut gm)?;
-                let mut out: Vec<LeanLocationLink> = ll.iter().cloned().collect();
-                out.extend(d.iter().cloned());
-                return Ok(LArray::from_vec(out));
-            }
-            Ok(ll)
-        })();
-        r.map(Value::into_obj).map_err(|e: Exception| e.into_obj())
-    });
+                Ok(ll)
+            })();
+            r.map(Value::into_obj).map_err(|e: Exception| e.into_obj())
+        });
     info_main::context_info_run_meta_m(ictx.ctx().clone(), lctx, act.into_obj())
 }
 

@@ -592,7 +592,8 @@ pub fn coe_out_response_error_unit_message(r: Obj) -> Obj {
 }
 
 fn coe_closure(inst: Obj, f: fn(Obj, Obj) -> Obj) -> Obj {
-    Closure::from_fn(1, move |a| f(inst.clone(), a[0].clone())).into_obj()
+    let inst = lean_obj::Shared::new(inst);
+    crate::data::lsp::closure_fn(1, move |a| f(inst.get().clone(), a[0].clone())).into_obj()
 }
 
 /// `Lean.JsonRpc.instCoeOutRequestMessageOfToJson`.
@@ -669,9 +670,12 @@ pub fn inst_from_json_notification(inst: FromJson<Obj>) -> FromJson<Notification
     Value::from_obj(inst_from_json_notification_red_arg(inst.into_obj()))
 }
 pub fn inst_from_json_notification_red_arg(inst: Obj) -> Obj {
-    let s = structured_to_json_pap().into_obj();
-    Closure::from_fn(1, move |a| {
-        from_json_notification(s.clone(), inst.clone(), a[0].clone())
+    let (s, inst) = (
+        lean_obj::Shared::new(structured_to_json_pap().into_obj()),
+        lean_obj::Shared::new(inst),
+    );
+    crate::data::lsp::closure_fn(1, move |a| {
+        from_json_notification(s.get().clone(), inst.get().clone(), a[0].clone())
     })
     .into_obj()
 }
@@ -746,7 +750,7 @@ pub fn inst_to_string_request_id() -> lean_obj::Obj {
 /// `Lean.JsonRpc.instToJsonMessage`: its function's closure (the instances it is closed over are
 /// `Structured`'s and `Json`'s, which the function inlines).
 pub fn inst_to_json_message() -> lean_obj::Obj {
-    Closure::from_fn(1, |a| {
+    crate::data::lsp::closure_fn(1, |a| {
         message_to_json(&Message::from_obj(a[0].clone())).into_obj()
     })
     .into_obj()
@@ -754,7 +758,7 @@ pub fn inst_to_json_message() -> lean_obj::Obj {
 
 /// `Lean.JsonRpc.instFromJsonMessage`: its function's closure.
 pub fn inst_from_json_message() -> lean_obj::Obj {
-    Closure::from_fn(1, |a| {
+    crate::data::lsp::closure_fn(1, |a| {
         str_except(message_from_json(&Json::from_obj(a[0].clone())).map(Value::into_obj))
     })
     .into_obj()

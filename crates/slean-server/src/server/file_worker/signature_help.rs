@@ -156,7 +156,7 @@ pub mod search {
     ) -> Result<LOption<SignatureHelp>, IoError> {
         use lean_types::lean::elab::info_tree::types::{ElabInfoApi, InfoView, TermInfoApi};
         let target = Shared::new(app_stx);
-        let pred = Closure::from_fn(1, move |args| {
+        let pred = crate::support::closure_fn(1, move |args| {
             let i = Info::from_obj(support::arg1(args));
             let r = match i.view() {
                 InfoView::OfTermInfo { i: ti } => {
@@ -181,42 +181,45 @@ pub mod search {
         };
         let app_info = app_info.clone();
         let app = Shared::new(app_info.expr().clone());
-        let act = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-            let r = (|| -> Result<LOption<Format>, Exception> {
-                use slean_meta::basic::MetaOps;
-                let t = m.infer_type(app.get().clone())?;
-                let app_type = m.instantiate_mvars(t);
-                if !matches!(
-                    app_type.view(),
-                    lean_types::lean::expr::ExprView::ForallE { .. }
-                ) {
-                    return Ok(LOption::none());
-                }
-                let delab = Closure::from_monadic_fn::<lean_types::monad::DelabFamily>(
-                    0,
-                    |m, _| {
-                        lean_calls::lean::pretty_printer::delaborator::builtins::delab_forall_with_signature(m)
+        let act = crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(
+            0,
+            move |m, _| {
+                let r = (|| -> Result<LOption<Format>, Exception> {
+                    use slean_meta::basic::MetaOps;
+                    let t = m.infer_type(app.get().clone())?;
+                    let app_type = m.instantiate_mvars(t);
+                    if !matches!(
+                        app_type.view(),
+                        lean_types::lean::expr::ExprView::ForallE { .. }
+                    ) {
+                        return Ok(LOption::none());
+                    }
+                    let delab = crate::support::closure_monadic_fn::<lean_types::monad::DelabFamily>(
+                        0,
+                        |m, _| {
+                            lean_calls::lean::pretty_printer::delaborator::builtins::delab_forall_with_signature(m)
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
-                    },
-                );
-                let r: lean_types::Prod<Syntax, Obj> =
-                    lean_calls::lean::pretty_printer::delaborator::basic::delab_core(
-                        m,
-                        app_type,
-                        // `optionsPerPos := {}` (an empty `Std.TreeMap`)
-                        Value::from_obj(lean_containers::tree_map::raw::empty()),
-                        delab.into_obj(),
+                        },
+                    );
+                    let r: lean_types::Prod<Syntax, Obj> =
+                        lean_calls::lean::pretty_printer::delaborator::basic::delab_core(
+                            m,
+                            app_type,
+                            // `optionsPerPos := {}` (an empty `Std.TreeMap`)
+                            Value::from_obj(lean_containers::tree_map::raw::empty()),
+                            delab.into_obj(),
+                        )?;
+                    let stx = r.fst().clone();
+                    let fmt = lean_calls::lean::pretty_printer::pp_term(
+                        m.inner_mut(),
+                        Value::from_obj(stx.into_obj()),
                     )?;
-                let stx = r.fst().clone();
-                let fmt = lean_calls::lean::pretty_printer::pp_term(
-                    m.inner_mut(),
-                    Value::from_obj(stx.into_obj()),
-                )?;
-                Ok(LOption::some(fmt))
-            })();
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
+                    Ok(LOption::some(fmt))
+                })();
+                r.map(Value::into_obj).map_err(Value::into_obj)
+            },
+        );
         let fmt: LOption<Format> = info_tree_main::context_info_run_meta_m(
             app_ctx,
             app_info.lctx().clone(),
@@ -247,7 +250,7 @@ pub mod search {
             return Ok(LOption::none());
         }
         let rp = Shared::new(requested_pos.clone());
-        let visit = Closure::from_fn(1, move |args| {
+        let visit = crate::support::closure_fn(1, move |args| {
             let stx = Syntax::from_obj(support::arg1(args));
             let r = match syntax_calls::syntax_get_range_with_trailing_q(&stx, true).get() {
                 None => false,
@@ -257,7 +260,7 @@ pub mod search {
         });
         let visit = visit.into_obj();
         // `accept` defaults to `fun stx => !stx.hasArgs`.
-        let accept = Closure::from_fn(1, |args| {
+        let accept = crate::support::closure_fn(1, |args| {
             let stx = Syntax::from_obj(support::arg1(args));
             let has_args = match stx.view() {
                 lean_types::init::prelude::SyntaxView::Node { args, .. } => args.len() > 0,
