@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2af3a7cc56fe802f
+//! ports.txt fingerprint: 3a0b098be46ca201
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5307,6 +5307,51 @@ lean_obj::export! {
         fn l_Lean_Meta_throwIsDefEqStuck(x0: _ O, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_throwIsDefEqStuck___boxed;
         red_arg l_Lean_Meta_throwIsDefEqStuck___redArg(void) boxed l_Lean_Meta_throwIsDefEqStuck___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withMVarContextImp" = crate::scoped::exports::with_mvar_context_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp(x0: _ O, x1: lean_types::lean::expr::MVarId, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withNewMCtxDepthImp" = crate::scoped::exports::with_new_mctx_depth_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp(x0: _ O, x1: bool, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingImp" = crate::scoped::exports::forall_telescope_reducing_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: bool, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux" = crate::scoped::exports::forall_telescope_reducing_aux_aux {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux(x0: _ O, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: bool, x6: bool, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.lambdaTelescopeImp" = crate::scoped::exports::lambda_telescope_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp(x0: _ O, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: bool, x5: bool, x6: &lean_types::Option<lean_obj::Nat>, x7: lean_obj::Obj, x8: bool, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withLocalDeclImp" = crate::scoped::exports::with_local_decl_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp(x0: _ O, x1: lean_types::init::prelude::Name, x2: u8 as lean_types::lean::expr::BinderInfo, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: u8 as lean_types::lean::local_context::LocalDeclKind, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp___redArg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withLetDeclImp" = crate::scoped::exports::with_let_decl_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: lean_obj::Obj, x5: bool, x6: u8 as lean_types::lean::local_context::LocalDeclKind, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp___redArg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withNewFVar" = crate::scoped::exports::with_new_fvar {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar___redArg___boxed;
+    }
+    port "Lean.Meta.instantiateMVarsIfMVarApp" = crate::scoped::exports::instantiate_mvars_if_mvar_app {
+        fn l_Lean_Meta_instantiateMVarsIfMVarApp(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_instantiateMVarsIfMVarApp___boxed;
+        red_arg l_Lean_Meta_instantiateMVarsIfMVarApp___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_instantiateMVarsIfMVarApp___redArg___boxed;
     }
 }
 

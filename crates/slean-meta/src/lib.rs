@@ -81,6 +81,7 @@ pub mod prod_n;
 pub mod recursor_info;
 pub mod reduce;
 pub mod reduce_eval;
+pub mod scoped;
 pub mod small_utils;
 pub mod small_utils2;
 pub mod sorry;

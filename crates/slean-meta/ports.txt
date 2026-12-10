@@ -794,3 +794,12 @@ _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubst
 # pending (batch off until the landing gate): Lean.Meta.getLitValueModulus? = lit_values::exports::get_lit_value_modulus_q
 # pending (batch off until the landing gate): _private.Lean.Meta.LitValues.0.Lean.Meta.getBoolLit? = lit_values::exports::get_bool_lit_q
 # pending (batch off until the landing gate): Lean.Meta.litToCtor = lit_values::exports::lit_to_ctor
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withMVarContextImp = scoped::exports::with_mvar_context_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withNewMCtxDepthImp = scoped::exports::with_new_mctx_depth_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingImp = scoped::exports::forall_telescope_reducing_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux = scoped::exports::forall_telescope_reducing_aux_aux
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.lambdaTelescopeImp = scoped::exports::lambda_telescope_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withLocalDeclImp = scoped::exports::with_local_decl_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withLetDeclImp = scoped::exports::with_let_decl_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withNewFVar = scoped::exports::with_new_fvar
+# pending (batch off until the landing gate): Lean.Meta.instantiateMVarsIfMVarApp = scoped::exports::instantiate_mvars_if_mvar_app
