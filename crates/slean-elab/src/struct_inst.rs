@@ -3719,7 +3719,7 @@ pub fn expand_struct_inst_fields(
     let mut st = st;
     let mut fields_q: Vec<Option<Syntax>> = Vec::new();
     for f in fields.iter() {
-        let r = lean_calls::lean::elab::struct_inst::expand_struct_inst_field(f.clone(), ctx, st);
+        let r = expand_struct_inst_field(f.clone(), ctx, st);
         match r.view() {
             ResultView::Ok { a0, a1 } => {
                 fields_q.push(a0.get().cloned());
@@ -3850,4 +3850,149 @@ pub fn elab_struct_inst(
         true,
         "",
     )
+}
+
+/// `expandStructInstField stx`: a field with binders, a type, a `private` marker or match
+/// alternatives (or an abbreviation `x`) rewritten as `lval := val`; `none` for a field already
+/// in that form.
+pub fn expand_struct_inst_field(
+    stx: Syntax,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<LOption<Syntax>> {
+    use lean_types::init::prelude::{ContextApi as _, ResultApi as _, ResultView};
+    let unsupported = |st: MacroState| MacroResult::error(MacroException::unsupported_syntax(), st);
+    let term = |s: &str| name_of(&["Lean", "Parser", "Term", s]);
+    let is = |s: &Syntax, k: &Name| lean_calls::init::prelude::is_of_kind(s.clone(), k);
+    let null_n = |s: &Syntax, n: u64| {
+        lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n as usize))
+    };
+    if !is(&stx, &term("structInstField")) {
+        return unsupported(st);
+    }
+    let lval = sarg(&stx, 0);
+    if !is(&lval, &term("structInstLVal")) {
+        return unsupported(st);
+    }
+    // `withRef stx`
+    let ctx = ctx
+        .clone()
+        .with_ref(lean_calls::init::prelude::replace_ref(&stx, ctx.r#ref()));
+    let ctx = &ctx;
+    let some =
+        |r: MacroResult<lean_types::init::prelude::TSyntax>| -> MacroResult<LOption<Syntax>> {
+            match r.view() {
+                ResultView::Ok { a0, a1 } => MacroResult::ok(
+                    LOption::some(Syntax::from_obj(a0.clone().into_obj())),
+                    a1.clone(),
+                ),
+                ResultView::Error { a0, a1 } => MacroResult::error(a0.clone(), a1.clone()),
+                _ => unreachable!("EStateM.Result has two constructors"),
+            }
+        };
+    let opt = sarg(&stx, 1);
+    if null_n(&opt, 3) {
+        let (binders, ty, decl) = (sarg(&opt, 0), sarg(&opt, 1), sarg(&opt, 2));
+        // `$_:structInstLVal := $_`: already expanded.
+        if null_n(&binders, 0)
+            && null_n(&ty, 0)
+            && is(&decl, &term("structInstFieldDef"))
+            && null_n(&sarg(&decl, 1), 0)
+        {
+            return MacroResult::ok(LOption::none(), st);
+        }
+        let binders = lean_calls::init::prelude::get_args(&binders);
+        let ty_q: LOption<lean_types::init::prelude::TSyntax> =
+            if lean_calls::init::meta::defs::is_none(&ty) {
+                LOption::none()
+            } else if null_n(&ty, 1) && is(&sarg(&ty, 0), &term("typeSpec")) {
+                LOption::some(lean_types::init::prelude::TSyntax::from_obj(
+                    sarg(&sarg(&ty, 0), 1).into_obj(),
+                ))
+            } else {
+                return unsupported(st);
+            };
+        // `$[private%$privateTk?]?` at `decl[i]`.
+        let private_at = |i: u64| -> Option<bool> {
+            let p = sarg(&decl, i);
+            if lean_calls::init::meta::defs::is_none(&p) {
+                Some(false)
+            } else if null_n(&p, 1) {
+                Some(true)
+            } else {
+                None
+            }
+        };
+        let lval_t = lean_types::init::prelude::TSyntax::from_obj(lval.clone().into_obj());
+        if is(&decl, &term("structInstFieldDef")) {
+            let Some(is_private) = private_at(1) else {
+                return unsupported(st);
+            };
+            let val = lean_types::init::prelude::TSyntax::from_obj(sarg(&decl, 2).into_obj());
+            return some(mk_struct_inst_field(
+                lval_t,
+                binders.as_obj(),
+                ty_q,
+                is_private,
+                val,
+                ctx,
+                st,
+            ));
+        }
+        if is(&decl, &term("structInstFieldEqns")) {
+            let Some(is_private) = private_at(0) else {
+                return unsupported(st);
+            };
+            let alts = sarg(&decl, 1);
+            if !is(&alts, &term("matchAlts")) {
+                return unsupported(st);
+            }
+            let r = lean_calls::lean::elab::binders::expand_match_alts_into_match(
+                &stx, alts, false, ctx, st,
+            );
+            return match r.view() {
+                ResultView::Ok { a0, a1 } => some(mk_struct_inst_field(
+                    lval_t,
+                    binders.as_obj(),
+                    ty_q,
+                    is_private,
+                    lean_types::init::prelude::TSyntax::from_obj(a0.clone().into_obj()),
+                    ctx,
+                    a1.clone(),
+                )),
+                ResultView::Error { a0, a1 } => MacroResult::error(a0.clone(), a1.clone()),
+                _ => unreachable!("EStateM.Result has two constructors"),
+            };
+        }
+        return unsupported(st);
+    }
+    if null_n(&opt, 0) {
+        // An abbreviation: `x` stands for `x := x`.
+        let id = sarg(&lval, 0);
+        if is(&id, &name_of(&["ident"])) && null_n(&sarg(&lval, 1), 0) {
+            let lval_t = lean_types::init::prelude::TSyntax::from_obj(lval.into_obj());
+            let empty: lean_obj::LArray<Syntax> = lean_obj::LArray::from_vec(vec![]);
+            let id_t = lean_types::init::prelude::TSyntax::from_obj(id.into_obj());
+            return some(mk_struct_inst_field(
+                lval_t,
+                empty.as_obj(),
+                LOption::none(),
+                false,
+                id_t,
+                ctx,
+                st,
+            ));
+        }
+        let r = lean_calls::init::prelude::replace_ref(&lval, ctx.r#ref());
+        return MacroResult::error(
+            MacroException::error(
+                r,
+                lean_obj::LString::new(
+                    "unsupported structure instance field abbreviation, expecting identifier",
+                ),
+            ),
+            st,
+        );
+    }
+    unsupported(st)
 }
