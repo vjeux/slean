@@ -909,4 +909,3 @@ Lean.Meta.IndPredBelow
 Lean.Elab.DeclarationRange
 Lean.Meta.Constructions.CasesOn
 Lean.Elab.Term
-Lean.Compiler.NoncomputableAttr
