@@ -304,3 +304,72 @@ pub fn entry_get_false_proof_q(
 ) -> Res<LOption<Expr>> {
     Ok(LOption::from_option(get_false_proof_q(m, &mvar_id)?))
 }
+
+/// `getLocalTheoremAnchors goal` (`EMatchTheoremParam.lean`): the anchors of the goal's local
+/// (non-declaration) E-matching theorems, one per origin, active theorems first.
+pub fn get_local_theorem_anchors(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<Vec<lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchor>> {
+    use lean_containers::PersistentArrayExt;
+    use lean_types::lean::meta::tactic::grind::anchor::{ExprWithAnchor, ExprWithAnchorApi};
+    use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+    use lean_types::lean::meta::tactic::grind::theorems::OriginView;
+    use lean_types::lean::meta::tactic::grind::types::{EMatchStateApi, GoalApi, GoalStateApi};
+    let em = goal.to_goal_state().ematch().clone();
+    let mut found: Vec<lean_types::lean::meta::tactic::grind::theorems::Origin> = Vec::new();
+    let mut result = Vec::new();
+    for arr in [em.thms(), em.new_thms()] {
+        let thms: Vec<EMatchTheorem> = lean_types::lean::data::persistent_array::PersistentArray::<
+            EMatchTheorem,
+        >::cast_ref(arr)
+        .foldl(Vec::new(), |mut v, t| {
+            v.push(t.clone());
+            v
+        });
+        for thm in thms {
+            if matches!(thm.origin().view(), OriginView::Decl { .. }) {
+                continue;
+            }
+            let k = crate::theorems::key(thm.origin());
+            if found.iter().any(|o| crate::theorems::key(o) == k) {
+                continue;
+            }
+            found.push(thm.origin().clone());
+            let meta = m.inner_mut().inner_mut().inner_mut();
+            let ty = lean_calls::lean::meta::basic::infer_type(meta, thm.proof().clone())?;
+            let anchor = crate::anchor::get_anchor(m, ty.clone())?;
+            result.push(ExprWithAnchor::mk(ty, anchor));
+        }
+    }
+    Ok(result)
+}
+
+/// `getNumDigitsForLocalTheoremAnchors goal`.
+pub fn get_num_digits_for_local_theorem_anchors(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<Nat> {
+    use lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchorApi;
+    let anchors: Vec<u64> = get_local_theorem_anchors(m, goal)?
+        .iter()
+        .map(|a| a.anchor())
+        .collect();
+    Ok(Nat::from_u64(num_digits_for_anchors(&anchors) as u64))
+}
+
+/// `getLocalTheoremAnchors`'s C entry signature.
+pub fn entry_get_local_theorem_anchors(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<LArray<lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchor>> {
+    Ok(LArray::from_vec(get_local_theorem_anchors(m, &goal)?))
+}
+
+/// `getNumDigitsForLocalTheoremAnchors`'s C entry signature.
+pub fn entry_get_num_digits_for_local_theorem_anchors(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<Nat> {
+    get_num_digits_for_local_theorem_anchors(m, &goal)
+}

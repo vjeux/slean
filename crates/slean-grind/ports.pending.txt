@@ -194,3 +194,5 @@ Lean.Meta.Grind.Arith.Linear.getRingCore? = arith::linear::linear_m::entry_get_r
 Lean.Meta.Grind.Arith.Linear.getRing? = arith::linear::linear_m::entry_get_ring_q
 Lean.Meta.Grind.Arith.Linear.LinearM.getRing = arith::linear::linear_m::linear_m_get_ring
 Lean.Meta.Grind.getNormTheorems = simp_util::get_norm_theorems
+Lean.Meta.Grind.getLocalTheoremAnchors = split_anchor::entry_get_local_theorem_anchors
+Lean.Meta.Grind.getNumDigitsForLocalTheoremAnchors = split_anchor::entry_get_num_digits_for_local_theorem_anchors
