@@ -2,9 +2,9 @@
 //! with its splitter theorem (`applyMatchSplitter`, `splitMatch`), and `splitTarget?` /
 //! `splitLocalDecl?` for the `split` tactic.
 //!
-//! Not ported (the compiled originals run): the `match` simplification (`getSimpMatchContext`,
-//! `simpMatch`, `simpMatchCore`, which build `SimpM` methods), `withEqs` and
-//! `generalizeMatchDiscrs` (a `transform` with an `IO.Ref`).
+//! `getSimpMatchContext` is the tactic-meta track's (the module moved from tactics). Not ported yet
+//! (the compiled originals run): `simpMatch`, `simpMatchCore` (they build `SimpM` methods),
+//! `withEqs` and `generalizeMatchDiscrs` (a `transform` with an `IO.Ref`).
 
 use crate::calls;
 use crate::meta::tactic::split_if::{SplitKind, find_split, split_if_local_decl, split_if_target};
@@ -595,8 +595,39 @@ pub fn split_local_decl(
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `getSimpMatchContext`: no simp theorems, all congruence theorems, `Simp.neutralConfig` without
+/// `dsimp`, with `etaStruct := .none` and `letToHave` (tactic-meta track, from tactics).
+pub fn get_simp_match_context(
+    m: &mut MetaM<'_>,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+        m.inner_mut(),
+    )?;
+    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+        .get()
+        .clone()
+        .with_dsimp(false)
+        .with_eta_struct(lean_types::init::meta_types::EtaStructMode::None)
+        .with_let_to_have(true);
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::new(),
+        congr,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn get_simp_match_context(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+        crate::init_ports();
+        super::get_simp_match_context(m)
+    }
 
     pub fn split_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> MetaResult<List<MVarId>> {
         crate::init_ports();

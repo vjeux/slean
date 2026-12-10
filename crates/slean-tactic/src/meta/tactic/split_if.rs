@@ -1,9 +1,9 @@
 //! `Lean.Meta.Tactic.SplitIf` (`Lean/Meta/Tactic/SplitIf.lean`): finding the `if-then-else` or
 //! `match` to split (`findSplit?`), and splitting an `if` in the target or a hypothesis.
 //!
-//! Not ported (the compiled originals run): the simp contexts, simprocs and discharger the
-//! `split` simplification uses (`getSimpContext`, `getSimpContext'`, `discharge?`,
-//! `reduceIte'`, `reduceDIte'`, `getSimprocs`, `mkDischarge?`).
+//! `getSimpContext`, `discharge?` and `mkDischarge?` are the tactic-meta track's (the module moved
+//! from tactics). Not ported yet (the compiled originals run): `getSimpContext'`, the simprocs
+//! `reduceIte'`/`reduceDIte'` and `getSimprocs`.
 
 use crate::calls;
 use crate::meta::tactic::cases::by_cases_dec;
@@ -49,6 +49,7 @@ pub fn init() {
     TRACE_SPLIT_DEBUG.set(dotted(&["split", "debug"]));
     TRACE_SPLIT_IF.set(dotted(&["Meta", "Tactic", "splitIf"]));
     TRACE_SPLIT_FAILURE.set(dotted(&["split", "failure"]));
+    init_discharge_names();
 }
 
 /// `SplitKind` (`ite`, `match`, `both`).
@@ -506,9 +507,200 @@ pub fn split_if_local_decl(
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+// ---------------------------------------------------------------------------------------------
+// The simp contexts and discharger (tactic-meta track, from tactics).
+
+static N_ITE_EQ_LEFT: LeanStatic<Name> = LeanStatic::new();
+static N_ITE_EQ_RIGHT: LeanStatic<Name> = LeanStatic::new();
+static N_DITE_EQ_LEFT: LeanStatic<Name> = LeanStatic::new();
+static N_DITE_EQ_RIGHT: LeanStatic<Name> = LeanStatic::new();
+static N_TRUE_BOOL: LeanStatic<Name> = LeanStatic::new();
+static N_OF_DECIDE_EQ_TRUE: LeanStatic<Name> = LeanStatic::new();
+static N_NOT_NOT_INTRO: LeanStatic<Name> = LeanStatic::new();
+
+fn init_discharge_names() {
+    N_ITE_EQ_LEFT.set(names::simple("ite_eq_left"));
+    N_ITE_EQ_RIGHT.set(names::simple("ite_eq_right"));
+    N_DITE_EQ_LEFT.set(names::simple("dite_eq_left"));
+    N_DITE_EQ_RIGHT.set(names::simple("dite_eq_right"));
+    N_TRUE_BOOL.set(dotted(&["Bool", "true"]));
+    N_OF_DECIDE_EQ_TRUE.set(names::simple("of_decide_eq_true"));
+    N_NOT_NOT_INTRO.set(names::simple("not_not_intro"));
+}
+
+/// `getSimpContext`: the `ite`/`dite` reduction theorems, all congruence theorems,
+/// `Simp.neutralConfig` without `dsimp` and with `letToHave`.
+pub fn get_simp_context(
+    m: &mut MetaM<'_>,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    let mut s =
+        lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
+            .get()
+            .clone();
+    for n in [
+        &N_ITE_EQ_LEFT,
+        &N_ITE_EQ_RIGHT,
+        &N_DITE_EQ_LEFT,
+        &N_DITE_EQ_RIGHT,
+    ] {
+        s = lean_calls::lean::meta::tactic::simp::simp_theorems::add_const(
+            m,
+            s,
+            n.get().clone(),
+            true,
+            false,
+            lean_obj::Nat::small(1000),
+        )?;
+    }
+    let congr = lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+        m.inner_mut(),
+    )?;
+    let config = lean_calls::init::meta_types::NEUTRAL_CONFIG
+        .get()
+        .clone()
+        .with_dsimp(false)
+        .with_let_to_have(true);
+    lean_calls::lean::meta::tactic::simp::types::mk_context(
+        m,
+        config,
+        LArray::from_vec(vec![s]),
+        congr,
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+    )
+}
+
+/// `discharge? numIndices useDecide prop`: `prop` closed by `decide` (with `useDecide`, when it
+/// has no free or meta variables), else by the last hypothesis older than `numIndices` (not an
+/// auxiliary declaration) proving it or its double negation's argument.
+pub fn discharge(
+    m: &mut MetaM<'_>,
+    num_indices: &lean_obj::Nat,
+    use_decide: bool,
+    prop: Expr,
+) -> MetaResult<Option<Expr>> {
+    use lean_types::lean::expr::ExprApi as _;
+    use slean_meta::basic::LocalDeclExt as _;
+    let prop = m.instantiate_mvars(prop);
+    slean_core::rt::trace::trace(m, TRACE_SPLIT_IF.get(), || {
+        let not_not = match lean_calls::lean::util::recognizers::not_not_q(&prop).get() {
+            Some(a) => lean_calls::lean::message::of_expr(a.clone()),
+            None => lean_calls::lean::message::of_format(
+                lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
+                    "<not-available>",
+                )),
+            ),
+        };
+        m!(
+            "discharge? ",
+            lean_calls::lean::message::of_expr(prop.clone()),
+            ", ",
+            not_not
+        )
+    })?;
+    if use_decide {
+        let p = m.instantiate_mvars(prop.clone());
+        if !p.has_fvar() && !(p.has_expr_mvar() || p.has_level_mvar()) {
+            let d = lean_calls::lean::meta::app_builder::mk_decide(m, p.clone())?;
+            let r = m.with_transparency(
+                lean_types::init::meta_types::TransparencyMode::Default,
+                |m| m.whnf(d.clone()),
+            )?;
+            if lean_calls::lean::expr::is_const_of(&r, N_TRUE_BOOL.get()) {
+                let tru = Expr::r#const(N_TRUE_BOOL.get().clone(), lean_types::List::nil());
+                let rfl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, tru)?;
+                let f = Expr::r#const(N_OF_DECIDE_EQ_TRUE.get().clone(), lean_types::List::nil());
+                let arg = lean_calls::lean::expr::app_arg_bang(&d);
+                return Ok(Some(lean_calls::lean::expr::mk_app3(f, p, arg, rfl)));
+            }
+        }
+    }
+    for decl in calls::lctx_decls(m.lctx()).iter().rev() {
+        if lean_calls::lean::local_context::index(decl) >= *num_indices
+            || lean_calls::lean::local_context::is_aux_decl(decl)
+        {
+            continue;
+        }
+        let ty = decl.type_().clone();
+        if m.is_def_eq(prop.clone(), ty.clone())? {
+            return Ok(Some(Expr::fvar(decl.fvar_id().clone())));
+        }
+        if let Some(arg) = lean_calls::lean::util::recognizers::not_not_q(&prop)
+            .get()
+            .cloned()
+        {
+            if m.is_def_eq(arg.clone(), ty)? {
+                let f = Expr::r#const(N_NOT_NOT_INTRO.get().clone(), lean_types::List::nil());
+                return Ok(Some(lean_calls::lean::expr::mk_app2(
+                    f,
+                    arg,
+                    Expr::fvar(decl.fvar_id().clone()),
+                )));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// `mkDischarge? useDecide`: `discharge?` over the hypotheses there now (`numIndices` of the
+/// current local context), as a `Simp.Discharge` closure.
+pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let num_indices = lean_calls::lean::local_context::num_indices(m.lctx().clone());
+    let num_indices = lean_obj::Shared::new(num_indices);
+    Ok(
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
+            1,
+            move |s, mut args| {
+                let prop = Expr::from_obj(args.pop().expect("one argument"));
+                let r = discharge(
+                    s.inner_mut().inner_mut(),
+                    num_indices.get(),
+                    use_decide,
+                    prop,
+                )
+                .map_err(|e| e.into_obj())?;
+                Ok(match r {
+                    Some(e) => lean_types::Option::some(e),
+                    None => lean_types::Option::none(),
+                }
+                .into_obj())
+            },
+        )
+        .into_obj(),
+    )
+}
+
 pub mod exports {
     use super::*;
     use lean_obj::Value;
+
+    pub fn get_simp_context(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
+        crate::init_ports();
+        super::get_simp_context(m)
+    }
+
+    pub fn discharge_q(
+        s: &mut lean_types::monad::MetaSimpM<'_>,
+        num_indices: &lean_obj::Nat,
+        use_decide: bool,
+        prop: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        crate::init_ports();
+        super::discharge(s.inner_mut().inner_mut(), num_indices, use_decide, prop).map(
+            |r| match r {
+                Some(e) => lean_types::Option::some(e),
+                None => lean_types::Option::none(),
+            },
+        )
+    }
+
+    pub fn mk_discharge_q(m: &mut MetaM<'_>, use_decide: bool) -> MetaResult<lean_obj::Obj> {
+        crate::init_ports();
+        super::mk_discharge_q(m, use_decide)
+    }
 
     pub fn find_split_q(
         m: &mut MetaM<'_>,
