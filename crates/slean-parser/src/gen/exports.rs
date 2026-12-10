@@ -53,16 +53,8 @@ lean_obj::export! {
         l_Lean_addDocStringCore_x27___redArg(O, O, O, O, O) -> O; // Lean.addDocStringCore'._redArg def (Object, Object, Object, TObject, TObject) : TObject
         l_Lean_addInheritedDocString(O, O, O, O, O, O, O) -> O; // Lean.addInheritedDocString def (Erased, Object, Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_addInheritedDocString___redArg(O, O, O, O, O, O) -> O; // Lean.addInheritedDocString._redArg def (Object, Object, Object, TObject, TObject, TObject) : TObject
-        l_Lean_addMainModuleDoc(O, O) -> O; // Lean.addMainModuleDoc def (Object, Object) : Object
-        l_Lean_addVersoModuleDocSnippet(O, O) -> O; // Lean.addVersoModuleDocSnippet def (Object, Object) : Object
         l_Lean_getDocStringText(O, O, O, O) -> O; // Lean.getDocStringText def (Erased, Object, Object, TObject) : TObject
         l_Lean_getDocStringText___redArg(O, O, O) -> O; // Lean.getDocStringText._redArg def (Object, Object, TObject) : TObject
-        l_Lean_getMainModuleDoc(O) -> O; // Lean.getMainModuleDoc def (Object) : Object
-        l_Lean_getMainVersoModuleDocs(O) -> O; // Lean.getMainVersoModuleDocs def (Object) : Object
-        l_Lean_getModuleDoc_x3f(O, O) -> O; // Lean.getModuleDoc? def (@& Object, @& TObject) : TObject
-        l_Lean_getModuleDoc_x3f___boxed(O, O) -> O; // Lean.getModuleDoc? (boxed)
-        l_Lean_getVersoModuleDoc_x3f(O, O) -> O; // Lean.getVersoModuleDoc? def (@& Object, @& TObject) : TObject
-        l_Lean_getVersoModuleDoc_x3f___boxed(O, O) -> O; // Lean.getVersoModuleDoc? (boxed)
         l_Lean_getVersoModuleDocs(O) -> O; // Lean.getVersoModuleDocs def (Object) : Object
         l_Lean_removeDocStringCore(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore def (Erased, Object, Object, Object, @& TObject, TObject) : TObject
         l_Lean_removeDocStringCore___boxed(O, O, O, O, O, O) -> O; // Lean.removeDocStringCore (boxed)
@@ -146,6 +138,26 @@ lean_obj::export! {
     port "Lean.VersoModuleDocs.assemble" = crate::safe::doc_extension::rest::assemble {
         fn l_Lean_VersoModuleDocs_assemble(x0: &lean_types::lean::doc_string::extension::VersoModuleDocs) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::doc_string::extension::VersoDocString>;
         boxed l_Lean_VersoModuleDocs_assemble___boxed;
+    }
+    port "Lean.addMainModuleDoc" = crate::safe::doc_extension::rest::add_main_module_doc {
+        fn l_Lean_addMainModuleDoc(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::doc_string::extension::ModuleDoc) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.getMainModuleDoc" = crate::safe::doc_extension::rest::get_main_module_doc {
+        fn l_Lean_getMainModuleDoc(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::doc_string::extension::ModuleDoc>;
+    }
+    port "Lean.getModuleDoc?" = crate::safe::doc_extension::rest::get_module_doc_q {
+        fn l_Lean_getModuleDoc_x3f(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_types::lean::doc_string::extension::ModuleDoc>>;
+        boxed l_Lean_getModuleDoc_x3f___boxed;
+    }
+    port "Lean.getMainVersoModuleDocs" = crate::safe::doc_extension::rest::get_main_verso_module_docs {
+        fn l_Lean_getMainVersoModuleDocs(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::doc_string::extension::VersoModuleDocs;
+    }
+    port "Lean.getVersoModuleDoc?" = crate::safe::doc_extension::rest::get_verso_module_doc_q {
+        fn l_Lean_getVersoModuleDoc_x3f(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::LArray<lean_types::lean::doc_string::extension::Snippet>>;
+        boxed l_Lean_getVersoModuleDoc_x3f___boxed;
+    }
+    port "Lean.addVersoModuleDocSnippet" = crate::safe::doc_extension::rest::add_verso_module_doc_snippet {
+        fn l_Lean_addVersoModuleDocSnippet(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::doc_string::extension::Snippet) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
     }
 }
 

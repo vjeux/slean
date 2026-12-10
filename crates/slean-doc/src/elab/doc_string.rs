@@ -1700,7 +1700,7 @@ fn elab_inline_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Inl> {
             let code = dsyn::get_verso_code(view_.content());
             if suggestions_enabled(&get_options(m)) {
                 if let Some((b, e)) = get_range(stx.raw()) {
-                    let suggesters = lift(m, |t| c::code_suggestions_unsafe(t))?;
+                    let suggesters = lift(m, |t| code_suggestions_unsafe(t))?;
                     let mut suggestions: Vec<Obj> = Vec::new();
                     for suggest in suggesters.iter() {
                         let suggest = suggest.clone();
@@ -1736,7 +1736,7 @@ fn elab_inline_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Inl> {
             let name = view_.name().clone();
             let expanders = {
                 let name = name.clone();
-                lift(m, |t| c::role_expanders_for_unsafe(t, name))?
+                lift(m, |t| role_expanders_for_unsafe(t, name))?
             };
             let args = vec![view_.content().clone(), view_.args().clone()];
             if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Role)? {
@@ -1938,7 +1938,7 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
             let name = view_.name().clone();
             let expanders = {
                 let name = name.clone();
-                lift(m, |t| c::directive_expanders_for_unsafe(t, name))?
+                lift(m, |t| directive_expanders_for_unsafe(t, name))?
             };
             let args = vec![view_.content().clone(), view_.args().clone()];
             if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Directive)? {
@@ -1954,7 +1954,7 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
                 let content = view_.content().clone();
                 if suggestions_enabled(&get_options(m)) {
                     if let Some((b, e)) = get_range(opener.raw()) {
-                        let suggesters = lift(m, |t| c::code_block_suggestions_unsafe(t))?;
+                        let suggesters = lift(m, |t| code_block_suggestions_unsafe(t))?;
                         let mut suggestions: Vec<Obj> = Vec::new();
                         for suggest in suggesters.iter() {
                             let suggest = suggest.clone();
@@ -1986,7 +1986,7 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
                 let name = name.clone();
                 let expanders = {
                     let name = name.clone();
-                    lift(m, |t| c::code_block_expanders_for_unsafe(t, name))?
+                    lift(m, |t| code_block_expanders_for_unsafe(t, name))?
                 };
                 let args = vec![view_.content().clone().into_obj(), view_.args().clone()];
                 if let Some(res) =
@@ -2003,7 +2003,7 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
             let name = view_.name().clone();
             let expanders = {
                 let name = name.clone();
-                lift(m, |t| c::command_expanders_for_unsafe(t, name))?
+                lift(m, |t| command_expanders_for_unsafe(t, name))?
             };
             let args = vec![view_.args().clone()];
             if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Command)? {
@@ -3779,4 +3779,256 @@ pub fn add_builtin_command_expander(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     builtin_alter_push(c::BUILTIN_DOC_COMMANDS.get(), command_name, wrapper, imp);
     Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// The registered extensions, looked up by name (`*Unsafe`, the implementations of the opaque
+// `codeSuggestions`, `roleExpandersFor`, ...: `evalConst` stays in their compiled `mapM`).
+
+/// The environment of a `TermElabM` handle.
+fn term_env(t: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    use slean_core::rt::CoreOps;
+    t.inner().inner().env()
+}
+
+/// `s.toArray` for a `NameSet`: its names in order.
+fn name_set_to_array(s: &Obj) -> LArray<Name> {
+    lean_containers::tree_map::raw::foldl(s, LArray::new(), |acc: LArray<Name>, k, _| {
+        acc.push(Name::cast_ref(k).clone())
+    })
+}
+
+/// `(← r.get).map (·.2)` for a builtin `IO.Ref (Array (Name × α))`.
+fn builtin_values(r: &Obj) -> LArray<Obj> {
+    let a = LArray::<Prod<Name, Obj>>::from_obj(builtin_ref_get(r));
+    LArray::from_vec(a.iter().map(|p| p.snd().clone()).collect())
+}
+
+/// `codeSuggestionsUnsafe`: the suggesters registered in the environment, evaluated, then the
+/// builtin ones.
+pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
+    let names = name_set_to_array(&scoped_state(c::CODE_SUGGESTION_EXT.get(), term_env(t)));
+    let sz = names.len();
+    let evaluated = c::term_eval_const_code_suggestions(t, sz, 0, names)?;
+    let builtins = builtin_values(c::BUILTIN_CODE_SUGGESTIONS.get());
+    Ok(lean_calls::init::data::array::basic::append(
+        evaluated, &builtins,
+    ))
+}
+
+/// `codeBlockSuggestionsUnsafe`: the code block suggesters registered in the environment,
+/// evaluated, then the builtin ones.
+pub fn code_block_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
+    let names = name_set_to_array(&scoped_state(
+        c::CODE_BLOCK_SUGGESTION_EXT.get(),
+        term_env(t),
+    ));
+    let sz = names.len();
+    let evaluated = c::term_eval_const_code_block_suggestions(t, sz, 0, names)?;
+    let builtins = builtin_values(c::BUILTIN_CODE_BLOCK_SUGGESTIONS.get());
+    Ok(lean_calls::init::data::array::basic::append(
+        evaluated, &builtins,
+    ))
+}
+
+/// `try some <$> realizeGlobalConstNoOverload x catch | _ => pure none`.
+fn try_realize(t: &mut TermM<'_>, x: &TSyntax) -> R<Option<Name>> {
+    let id = x.raw().clone();
+    try_catch(
+        t,
+        |t| {
+            lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                t.inner_mut().inner_mut(),
+                id,
+            )
+            .map(Some)
+        },
+        |_, _| Ok(None),
+    )
+}
+
+/// The `x?.getD #[]` of a `NameMap (Array β)` lookup.
+fn name_map_get_or_empty<V: Value>(m: &Obj, k: &Name) -> LArray<V> {
+    name_map_get(m, k)
+        .map(|v| LArray::<V>::cast_ref(v).clone())
+        .unwrap_or_else(LArray::new)
+}
+
+/// `roleExpandersForUnsafe` and the code block and directive ones: the expanders registered for
+/// the resolved name (evaluated by `eval`), then the builtin ones; a name that does not resolve is
+/// looked up among the builtins by its plain name (`resolveBuiltinDocName`).
+fn expanders_for(
+    t: &mut TermM<'_>,
+    name: &TSyntax,
+    ext: &Obj,
+    builtins: &Obj,
+    eval: impl FnOnce(&mut TermM<'_>, usize, LArray<Name>) -> R<LArray<Prod<Name, Obj>>>,
+) -> R<LArray<Prod<Name, Obj>>> {
+    if let Some(x) = try_realize(t, name)? {
+        let names: LArray<Name> = name_map_get_or_empty(&scoped_state(ext, term_env(t)), &x);
+        let builtins: LArray<Prod<Name, Obj>> =
+            name_map_get_or_empty(&builtin_ref_get(builtins), &x);
+        let sz = names.len();
+        let evaluated = eval(t, sz, names)?;
+        Ok(lean_calls::init::data::array::basic::append(
+            evaluated, &builtins,
+        ))
+    } else {
+        let x = lean_calls::init::prelude::erase_macro_scopes(
+            &lean_calls::init::meta::defs::get_id(name),
+        );
+        let found = resolve_builtin_doc_name(t, &builtin_ref_get(builtins), x)?;
+        Ok(match found.get() {
+            Some(a) => LArray::<Prod<Name, Obj>>::cast_ref(a).clone(),
+            None => LArray::new(),
+        })
+    }
+}
+
+/// `roleExpandersForUnsafe roleName`.
+pub fn role_expanders_for_unsafe(
+    t: &mut TermM<'_>,
+    role_name: TSyntax,
+) -> R<LArray<Prod<Name, Obj>>> {
+    expanders_for(
+        t,
+        &role_name,
+        c::DOC_ROLE_EXT.get(),
+        c::BUILTIN_DOC_ROLES.get(),
+        |t, sz, names| c::term_eval_const_role_expanders(t, sz, 0, names),
+    )
+}
+
+/// `codeBlockExpandersForUnsafe codeBlockName`.
+pub fn code_block_expanders_for_unsafe(
+    t: &mut TermM<'_>,
+    code_block_name: TSyntax,
+) -> R<LArray<Prod<Name, Obj>>> {
+    expanders_for(
+        t,
+        &code_block_name,
+        c::DOC_CODE_BLOCK_EXT.get(),
+        c::BUILTIN_DOC_CODE_BLOCKS.get(),
+        |t, sz, names| c::term_eval_const_code_block_expanders(t, sz, 0, names),
+    )
+}
+
+/// `directiveExpandersForUnsafe directiveName`.
+pub fn directive_expanders_for_unsafe(
+    t: &mut TermM<'_>,
+    directive_name: TSyntax,
+) -> R<LArray<Prod<Name, Obj>>> {
+    expanders_for(
+        t,
+        &directive_name,
+        c::DOC_DIRECTIVE_EXT.get(),
+        c::BUILTIN_DOC_DIRECTIVES.get(),
+        |t, sz, names| c::term_eval_const_directive_expanders(t, sz, 0, names),
+    )
+}
+
+/// `commandExpandersForUnsafe commandName`: as the others, except that a name that does not
+/// resolve is looked up among the builtins as itself or under `Lean.Doc` only.
+pub fn command_expanders_for_unsafe(
+    t: &mut TermM<'_>,
+    command_name: TSyntax,
+) -> R<LArray<Prod<Name, Obj>>> {
+    if let Some(x) = try_realize(t, &command_name)? {
+        let names: LArray<Name> =
+            name_map_get_or_empty(&scoped_state(c::DOC_COMMAND_EXT.get(), term_env(t)), &x);
+        let builtins: LArray<Prod<Name, Obj>> =
+            name_map_get_or_empty(&builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get()), &x);
+        let sz = names.len();
+        let evaluated = c::term_eval_const_command_expanders(t, sz, 0, names)?;
+        Ok(lean_calls::init::data::array::basic::append(
+            evaluated, &builtins,
+        ))
+    } else {
+        let x = lean_calls::init::prelude::erase_macro_scopes(
+            &lean_calls::init::meta::defs::get_id(&command_name),
+        );
+        let b1 = builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get());
+        let found = match name_map_get(&b1, &x) {
+            Some(v) => Some(v.clone()),
+            None => {
+                let b2 = builtin_ref_get(c::BUILTIN_DOC_COMMANDS.get());
+                name_map_get(&b2, &name_append(LEAN_DOC.get(), &x)).cloned()
+            }
+        };
+        Ok(match found {
+            Some(a) => LArray::<Prod<Name, Obj>>::from_obj(a),
+            None => LArray::new(),
+        })
+    }
+}
+
+/// `elabBlocks' level`'s entry (`StateT (TSyntaxArray ``Parser.block) DocM`): the blocks as the
+/// state, in and out.
+pub fn elab_blocks_prime_entry(
+    m: &mut DocM<'_>,
+    level: &Nat,
+    blocks: Obj,
+) -> R<Prod<Prod<LArray<Blk>, LArray<Prt>>, LArray<TSyntax>>> {
+    let blocks = LArray::<TSyntax>::from_obj(blocks);
+    let mut st: Vec<TSyntax> = blocks.iter().cloned().collect();
+    // A header's level is a small number; a level past `usize` is deeper than any header.
+    let level = level.to_small().unwrap_or(usize::MAX);
+    let (bs, ps) = elab_blocks_prime(m, level, &mut st)?;
+    Ok(Prod::new(
+        Prod::new(LArray::from_vec(bs), LArray::from_vec(ps)),
+        LArray::from_vec(st),
+    ))
+}
+
+/// `takeFirst? xs`'s entry.
+pub fn take_first_q_entry(xs: &LArray<Obj>) -> LOption<Prod<Obj, LArray<Obj>>> {
+    match xs.iter().next() {
+        Some(x) => LOption::some(Prod::new(
+            x.clone(),
+            LArray::from_vec(xs.iter().skip(1).cloned().collect()),
+        )),
+        None => LOption::none(),
+    }
+}
+
+/// `fixupInline.getCustom i`'s entry.
+pub fn fixup_inline_get_custom_entry(i: ElabInline) -> LOption<Obj> {
+    match fixup_inline_get_custom(&i) {
+        Some(v) => LOption::some(v),
+        None => LOption::none(),
+    }
+}
+
+/// `toString stx` (`instToStringSyntax`: `formatStx stx`, pretty-printed at the default width).
+fn syntax_to_string(stx: &lean_types::init::prelude::Syntax) -> LString {
+    let f = lean_calls::init::data::format::syntax::format_stx(stx.clone(), LOption::none(), false);
+    lean_calls::init::data::format::basic::pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
+}
+
+/// `sortSuggestions ss`: by their texts, the strings first and in order, then syntax by its
+/// printed form (`Array.qsort`, not stable).
+pub fn sort_suggestions(
+    ss: LArray<lean_types::lean::meta::hint::Suggestion>,
+) -> LArray<lean_types::lean::meta::hint::Suggestion> {
+    use lean_types::lean::meta::hint::SuggestionApi as _;
+    use lean_types::lean::meta::try_this::{
+        SuggestionApi as _, SuggestionText, SuggestionTextView as V,
+    };
+    let lt = |x: &SuggestionText, y: &SuggestionText| match (x.view(), y.view()) {
+        (V::String { a0: s1 }, V::String { a0: s2 }) => s1.as_str() < s2.as_str(),
+        (V::String { .. }, _) => true,
+        (V::Tsyntax { .. }, V::String { .. }) => false,
+        (V::Tsyntax { a1: s1, .. }, V::Tsyntax { a1: s2, .. }) => {
+            syntax_to_string(s1.raw()).as_str() < syntax_to_string(s2.raw()).as_str()
+        }
+        _ => unreachable!("a suggestion text is a string or syntax"),
+    };
+    let mut v: Vec<lean_types::lean::meta::hint::Suggestion> = ss.iter().cloned().collect();
+    qsort(&mut v, &mut |x, y| {
+        lt(
+            x.to_try_this_suggestion().suggestion(),
+            y.to_try_this_suggestion().suggestion(),
+        )
+    });
+    LArray::from_vec(v)
 }
