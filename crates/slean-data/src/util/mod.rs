@@ -11,6 +11,7 @@ pub mod find_mvar;
 pub mod fold_consts;
 pub mod fvar_subset;
 pub mod has_const_cache;
+pub mod heartbeats;
 pub mod lean_options;
 pub mod misc;
 pub mod num_objs;
