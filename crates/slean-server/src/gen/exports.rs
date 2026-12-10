@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 38ce137c53c7cb25
+//! ports.txt fingerprint: aa7802f2f811d4e7
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -2557,7 +2557,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_matchAltTerm];
+    globals [];
     scalar_globals [];
     port "Lean.Server.RpcEncodable.isOptField" = crate::server::rpc::deriving::is_opt_field {
         fn l_Lean_Server_RpcEncodable_isOptField(x0: lean_types::init::prelude::Name) -> bool;
@@ -2575,6 +2575,7 @@ lean_obj::export! {
         fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_deriveInstance___boxed;
     }
+    global l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_matchAltTerm = crate::server::rpc::deriving::match_alt_term;
 }
 
 lean_obj::export! {
