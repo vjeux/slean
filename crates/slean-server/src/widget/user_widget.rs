@@ -2,9 +2,9 @@
 //! SAFETY.md's safe API, first part: the widget module registry and panel widgets
 //! (`addBuiltinModule`, `evalPanelWidgets`, `WidgetInstance.ofHash`, `savePanelWidgetInfo`,
 //! `widgetInfosAt?`), the RPC procedures `getWidgetSource` and `getWidgets` (with
-//! `evalUserWidgetDefinition` in `MetaM`) and `WidgetSource`'s derived JSON instances (lean-derive
-//! generates `GetWidgetSourceParams`' and `UserWidgetDefinition`'s). The attributes, the RPC
-//! instances and the monad-generic panel widget helpers stay compiled.
+//! `evalUserWidgetDefinition` in `MetaM`) and the derived JSON instances of `WidgetSource`,
+//! `GetWidgetSourceParams` and `UserWidgetDefinition`. The attributes, the RPC instances and the
+//! monad-generic panel widget helpers stay compiled.
 
 #![forbid(unsafe_code)]
 
@@ -270,7 +270,9 @@ pub fn get_widget_source(
 use crate::server::code_actions::handlers::derived_field;
 use lean_calls::lean::data::json::from_to_json::basic as fj;
 use lean_types::lean::data::json::basic::Json;
-use lean_types::lean::widget::user_widget::{UserWidgetDefinition, WidgetSource};
+use lean_types::lean::widget::user_widget::{
+    GetWidgetSourceParams, UserWidgetDefinition, WidgetSource,
+};
 
 fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
     let l = List::from_vec(
@@ -297,6 +299,67 @@ pub fn widget_source_from_json(json: &Json) -> Result<WidgetSource, LString> {
         "sourcetext",
     )?;
     Ok(WidgetSource::mk(s))
+}
+
+/// `instToJsonGetWidgetSourceParams.toJson`: the hash as `bignumToJson`.
+pub fn get_widget_source_params_to_json(x: &GetWidgetSourceParams) -> Json {
+    mk_obj(vec![
+        ("hash", fj::bignum_to_json(Nat::from_u64(x.hash()))),
+        (
+            "pos",
+            lean_calls::lean::data::lsp::basic_aux::inst_to_json_position_to_json(x.pos().clone()),
+        ),
+    ])
+}
+
+/// `instFromJsonGetWidgetSourceParams.fromJson`.
+pub fn get_widget_source_params_from_json(json: &Json) -> Result<GetWidgetSourceParams, LString> {
+    const IND: &str = "Lean.Widget.GetWidgetSourceParams";
+    let hash = derived_field(
+        json,
+        fj::INST_FROM_JSON_U_INT64.get().clone(),
+        IND,
+        "hash",
+        "hash",
+    )?;
+    let pos = derived_field(
+        json,
+        lean_calls::lean::data::lsp::basic_aux::INST_FROM_JSON_POSITION
+            .get()
+            .clone(),
+        IND,
+        "pos",
+        "pos",
+    )?;
+    Ok(GetWidgetSourceParams::mk(hash.get(), pos))
+}
+
+/// `instToJsonUserWidgetDefinition.toJson`.
+pub fn user_widget_definition_to_json(x: &UserWidgetDefinition) -> Json {
+    mk_obj(vec![
+        ("name", Json::str(x.name().clone())),
+        ("javascript", Json::str(x.javascript().clone())),
+    ])
+}
+
+/// `instFromJsonUserWidgetDefinition.fromJson`.
+pub fn user_widget_definition_from_json(json: &Json) -> Result<UserWidgetDefinition, LString> {
+    const IND: &str = "Lean.Widget.UserWidgetDefinition";
+    let name = derived_field(
+        json,
+        fj::INST_FROM_JSON_STRING.get().clone(),
+        IND,
+        "name",
+        "name",
+    )?;
+    let javascript = derived_field(
+        json,
+        fj::INST_FROM_JSON_STRING.get().clone(),
+        IND,
+        "javascript",
+        "javascript",
+    )?;
+    Ok(UserWidgetDefinition::mk(name, javascript))
 }
 
 fn except<T: Value>(r: Result<T, LString>) -> lean_types::init::prelude::Except<LString, T> {
@@ -477,6 +540,22 @@ pub mod exports {
         json: Json,
     ) -> lean_types::init::prelude::Except<LString, WidgetSource> {
         except(super::widget_source_from_json(&json))
+    }
+    pub fn get_widget_source_params_to_json(x: GetWidgetSourceParams) -> Json {
+        super::get_widget_source_params_to_json(&x)
+    }
+    pub fn get_widget_source_params_from_json(
+        json: Json,
+    ) -> lean_types::init::prelude::Except<LString, GetWidgetSourceParams> {
+        except(super::get_widget_source_params_from_json(&json))
+    }
+    pub fn user_widget_definition_to_json(x: UserWidgetDefinition) -> Json {
+        super::user_widget_definition_to_json(&x)
+    }
+    pub fn user_widget_definition_from_json(
+        json: Json,
+    ) -> lean_types::init::prelude::Except<LString, UserWidgetDefinition> {
+        except(super::user_widget_definition_from_json(&json))
     }
 
     pub fn get_widget_source(
