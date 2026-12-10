@@ -1071,3 +1071,6 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppArgs.elabAsElim? = app::elab_app_
 _private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux = app::resolve_lval_aux
 _private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.paramIdx = app::elab_app_args_state_param_idx
 _private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.State.getFType = app::elab_app_args_state_get_f_type
+Lean.Elab.Term.expandParen = builtin_notation::expand_paren
+Lean.Elab.Term.expandTypeAscription = builtin_notation::expand_type_ascription
+Lean.Elab.Term.expandShow = builtin_notation::expand_show

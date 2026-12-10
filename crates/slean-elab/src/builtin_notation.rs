@@ -1320,3 +1320,155 @@ pub fn elab_trailing_parser_macro(
     );
     crate::term::term_elab_m::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
 }
+
+// Macros of Lean.Elab.BuiltinNotation, as `MacroM` entries (crate::macro_m): each builds the
+// syntax its quotation denotes. Quotations here see the namespaces `Lean.Elab.Term` and
+// `Lean.Meta` (`namespace Lean.Elab.Term` / `open Meta`).
+const QUOT_NAMESPACES: &[&[&str]] = &[&["Lean", "Elab", "Term"], &["Lean", "Meta"]];
+
+fn term_kind(k: &str) -> Name {
+    crate::quot::name(&["Lean", "Parser", "Term", k])
+}
+
+/// `(($h:hygieneInfo $e ...` matched: the paren-like node's hygiene info (its `hygienicLParen`'s
+/// second argument), or `None` when `stx[0]` is not a hygienic `(`.
+fn hygienic_lparen_info(stx: &Syntax) -> Option<Name> {
+    use crate::quot::{arg, is_of_kind, name};
+    let lp = arg(stx, 0);
+    if !is_of_kind(&lp, &term_kind("hygienicLParen")) {
+        return None;
+    }
+    let h = arg(&lp, 1);
+    if !is_of_kind(&h, &name(&["hygieneInfo"])) {
+        return None;
+    }
+    Some(lean_calls::init::meta::defs::get_hygiene_info(
+        &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
+    ))
+}
+
+/// `expandParen`: `($e)` is `e` with its `·` expanded (`expandCDot?`).
+pub fn expand_paren(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, is_of_kind};
+    let mut m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("paren")) {
+            return m.throw_unsupported();
+        }
+        let Some(hyg) = hygienic_lparen_info(&stx) else {
+            return m.throw_unsupported();
+        };
+        let e = arg(&stx, 1);
+        let te = lean_types::init::prelude::TSyntax::from_obj(e.clone().into_obj());
+        let expanded = m.call(|c, s| {
+            lean_calls::lean::elab::builtin_notation::expand_c_dot_q(te, &LOption::some(hyg), c, s)
+        })?;
+        Ok(expanded
+            .get()
+            .map(|t| Syntax::from_obj(t.clone().into_obj()))
+            .unwrap_or(e))
+    })();
+    m.finish(r)
+}
+
+/// `expandTypeAscription`: `($e : $type)` with `·` in `e` is `(fun x => e[x/·] : type)`.
+pub fn expand_type_ascription(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, get_optional, is_of_kind, name};
+    let mut m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("typeAscription")) {
+            return m.throw_unsupported();
+        }
+        let Some(hyg) = hygienic_lparen_info(&stx) else {
+            return m.throw_unsupported();
+        };
+        let e = arg(&stx, 1);
+        let ty = get_optional(&arg(&stx, 3));
+        let te = lean_types::init::prelude::TSyntax::from_obj(e.into_obj());
+        let expanded = m.call(|c, s| {
+            lean_calls::lean::elab::builtin_notation::expand_c_dot_q(te, &LOption::some(hyg), c, s)
+        })?;
+        let Some(e) = expanded
+            .get()
+            .map(|t| Syntax::from_obj(t.clone().into_obj()))
+        else {
+            return m.throw_unsupported();
+        };
+        let q = m.quot();
+        let lp = q.node(
+            term_kind("hygienicLParen"),
+            vec![
+                q.atom("("),
+                q.node(
+                    name(&["hygieneInfo"]),
+                    vec![q.hygiene_ident(QUOT_NAMESPACES)],
+                ),
+            ],
+        );
+        Ok(q.node(
+            term_kind("typeAscription"),
+            vec![
+                lp,
+                e,
+                q.atom(":"),
+                q.null(ty.into_iter().collect()),
+                q.atom(")"),
+            ],
+        ))
+    })();
+    m.finish(r)
+}
+
+/// `expandShow`: `show t by tac` is `show t from by tac`.
+pub fn expand_show(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, is_of_kind};
+    let m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("show")) {
+            return m.throw_unsupported();
+        }
+        let rhs = arg(&stx, 2);
+        if !is_of_kind(&rhs, &term_kind("byTactic'")) {
+            return m.throw_unsupported();
+        }
+        let ty = arg(&stx, 1);
+        let (b, tac) = (arg(&rhs, 0), arg(&rhs, 1));
+        let q = m.quot();
+        // `by%$b`: the `by` atom carries `b`'s position.
+        let by = Syntax::atom(
+            lean_calls::init::prelude::from_ref(&b, true),
+            LString::new("by"),
+        );
+        let by_tac = q.node(term_kind("byTactic"), vec![by, tac]);
+        let from = q.node(term_kind("fromTerm"), vec![q.atom("from"), by_tac]);
+        Ok(q.node(term_kind("show"), vec![q.atom("show"), ty, from]))
+    })();
+    m.finish(r)
+}
