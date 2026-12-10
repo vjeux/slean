@@ -192,6 +192,28 @@ impl NoImplLink {
     }
 }
 
+/// The originals a test's output names as missing: `the original of X (slean_lean_X) is not
+/// linked` (a forwarder) and `slean: slean_lean_X is not linked` (a module initializer the
+/// root module runs, Dec 10), each as `slean_lean_X`.
+fn missing_originals(detail: &str) -> Vec<String> {
+    let mut out = vec![];
+    for (i, _) in detail.match_indices(" is not linked") {
+        let line = &detail[detail[..i].rfind('\n').map_or(0, |p| p + 1)..i];
+        let sym: String = if let Some(open) = line.rfind("(slean_lean_") {
+            line[open + 1..].chars().take_while(|c| *c != ')').collect()
+        } else if let Some(p) = line.rfind("slean_lean_") {
+            line[p..]
+                .chars()
+                .take_while(|c| !c.is_whitespace())
+                .collect()
+        } else {
+            continue;
+        };
+        out.push(sym);
+    }
+    out
+}
+
 /// Whether a symbol is a module initializer (`initialize_<M>`, `runtime_initialize_<M>`,
 /// `meta_initialize_<M>`): its stub returns an `IO` success so the binary starts.
 fn is_initializer(s: &str) -> bool {
@@ -653,14 +675,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             seen.insert(sym);
         }
         // A forwarder resolves its original at run time (dlsym) and names it when it is missing.
-        for (i, _) in detail.match_indices("is not linked") {
-            if let Some(open) = detail[..i].rfind("(slean_lean_") {
-                let sym: String = detail[open + 1..i]
-                    .chars()
-                    .take_while(|c| *c != ')')
-                    .collect();
-                seen.insert(sym);
-            }
+        for sym in missing_originals(detail) {
+            seen.insert(sym);
         }
         if seen.is_empty() {
             crashed += 1;
@@ -703,6 +719,19 @@ mod tests {
     use super::*;
 
     /// spec 040 FR27: the link command is parsed from rustc's printed form, lld's undefined
+    /// spec 040 FR27: both forms of a missing original in a test's output are counted.
+    #[test]
+    fn missing_originals_are_read_in_both_forms() {
+        let d = "+slean: slean_lean_runtime_initialize_Lean_Data_PrefixTree is not linked\nslean: the original of l_x (slean_lean_l_x) is not linked\n";
+        assert_eq!(
+            missing_originals(d),
+            vec![
+                "slean_lean_runtime_initialize_Lean_Data_PrefixTree".to_string(),
+                "slean_lean_l_x".to_string()
+            ]
+        );
+    }
+
     /// symbols are read from its errors, and the stubs give each kind of symbol its definition.
     #[test]
     fn link_commands_and_undefined_symbols_are_read() {
