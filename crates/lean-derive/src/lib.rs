@@ -810,6 +810,20 @@ fn api_path(rust: &Path) -> Path {
 }
 
 /// `|o, v| { config with field := v }` through the field's getter path.
+/// `|o| config.field` through the field's getter path, as an object.
+fn config_getter(rust: &Path, f: &Field) -> Tokens {
+    let rt = quote!(crate::derive_config);
+    let o = hyg("o");
+    let get = access(quote!(<#rust as lean_obj::Value>::cast_ref(#o)), f);
+    quote! {
+        |#o: &lean_obj::Obj| -> lean_obj::Obj {
+            #[allow(unused_imports)]
+            use crate::prelude::*;
+            #rt::IntoConfigValue::into_config_value(#get)
+        }
+    }
+}
+
 fn config_setter(rust: &Path, f: &Field) -> Tokens {
     let rt = quote!(crate::derive_config);
     let ty = &f.ty;
@@ -847,6 +861,7 @@ fn lean_config(info: &Info) -> Tokens {
     let name = lit(&info.name);
     let vs = hyg("vs");
     let it = hyg("it");
+    let mut extra = quote!();
     let (ctors, structure, desc) = match &info.shape {
         Shape::Structure { fields, .. } => {
             let fs: Vec<Tokens> = fields
@@ -863,11 +878,13 @@ fn lean_config(info: &Info) -> Tokens {
                     let proj = lit(&proj);
                     let ty = &f.ty;
                     let set = config_setter(rust, f);
+                    let get = config_getter(rust, f);
                     quote! {
                         #rt::ConfigField {
                             name: #fname,
                             proj: #proj,
                             ty: <#ty as #rt::LeanConfigTy>::TY,
+                            get: #get,
                             set: #set,
                         }
                     }
@@ -882,13 +899,11 @@ fn lean_config(info: &Info) -> Tokens {
             let mk_args = info.config.args.iter().map(|(_, t)| {
                 quote!(<#t as #rt::FromConfigValue>::from_config_value(#it.next().expect("a field")))
             });
-            let ctor = lit(
-                &info
-                    .config
-                    .struct_ctor
-                    .clone()
-                    .unwrap_or_else(|| format!("{}.mk", info.name)),
-            );
+            let ctor = lit(&info
+                .config
+                .struct_ctor
+                .clone()
+                .unwrap_or_else(|| format!("{}.mk", info.name)));
             let ctors = quote! {
                 &[#rt::ConfigCtor {
                     name: #ctor,
@@ -920,6 +935,18 @@ fn lean_config(info: &Info) -> Tokens {
             )
         }
         Shape::Enumeration { ctors } => {
+            extra = quote! {
+                impl #rt::FromConfigValue for #rust {
+                    fn from_config_value(v: lean_obj::Obj) -> Self {
+                        <#rust as lean_obj::Value>::from_obj(v)
+                    }
+                }
+                impl #rt::IntoConfigValue for #rust {
+                    fn into_config_value(self) -> lean_obj::Obj {
+                        lean_obj::Value::into_obj(self)
+                    }
+                }
+            };
             let cs = ctors.iter().map(|(variant, short, _)| {
                 let full = lit(&format!("{}.{}", info.name, short));
                 quote! {
@@ -937,13 +964,10 @@ fn lean_config(info: &Info) -> Tokens {
         Shape::Inductive { ctors, .. } => {
             let cs = ctors.iter().map(|c| {
                 let full = lit(&format!("{}.{}", info.name, c.name));
-                let tys = c
-                    .args
-                    .iter()
-                    .map(|a| {
-                        let t = &a.ty;
-                        quote!(<#t as #rt::LeanConfigTy>::TY)
-                    });
+                let tys = c.args.iter().map(|a| {
+                    let t = &a.ty;
+                    quote!(<#t as #rt::LeanConfigTy>::TY)
+                });
                 let binds = c.args.iter().map(|a| {
                     let (id, t) = (&a.ident, &a.ty);
                     quote! {
@@ -973,6 +997,7 @@ fn lean_config(info: &Info) -> Tokens {
     };
     quote! {
         #desc
+        #extra
         impl #rt::LeanConfigTy for #rust {
             const TY: #rt::ConfigTy = #rt::ConfigTy::Ind({
                 fn ind() -> &'static #rt::ConfigInd {

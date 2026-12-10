@@ -11,6 +11,7 @@ pub mod derive_eval_expr;
 pub mod derive_eval_term;
 pub mod derive_helpers;
 pub mod engine;
+pub mod engine_desc;
 pub mod extra;
 pub mod instances;
 pub mod util;

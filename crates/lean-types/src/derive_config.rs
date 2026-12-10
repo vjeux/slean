@@ -64,6 +64,8 @@ pub struct ConfigField {
     /// Its projection function (in the structure that declares the field).
     pub proj: &'static str,
     pub ty: ConfigTy,
+    /// `config.field` (for a structure-valued field, the structure its own keys update).
+    pub get: fn(&Obj) -> Obj,
     /// `{ config with field := value }`.
     pub set: fn(Obj, Obj) -> Obj,
 }
@@ -120,8 +122,52 @@ impl LeanConfigTy for Obj {
 pub trait FromConfigValue: Sized {
     fn from_config_value(v: Obj) -> Self;
 }
-impl<T: Value> FromConfigValue for T {
+/// A field value as its view's getter returns it (a reference to an object, or a scalar).
+pub trait IntoConfigValue {
+    fn into_config_value(self) -> Obj;
+}
+impl FromConfigValue for bool {
     fn from_config_value(v: Obj) -> Self {
-        T::from_obj(v)
+        v.unbox() == Some(1)
+    }
+}
+impl IntoConfigValue for bool {
+    fn into_config_value(self) -> Obj {
+        Obj::boxed(self as usize)
+    }
+}
+macro_rules! object_values {
+    ($($t:ty),*) => {$(
+        impl FromConfigValue for $t {
+            fn from_config_value(v: Obj) -> Self {
+                <$t as Value>::from_obj(v)
+            }
+        }
+        impl IntoConfigValue for &$t {
+            fn into_config_value(self) -> Obj {
+                self.clone().into_obj()
+            }
+        }
+    )*};
+}
+object_values!(Nat, Int, LString, Obj);
+impl<K: lean_obj::Kind> FromConfigValue for lean_obj::Lean<K> {
+    fn from_config_value(v: Obj) -> Self {
+        lean_obj::Lean::from_obj(v)
+    }
+}
+impl<K: lean_obj::Kind> IntoConfigValue for &lean_obj::Lean<K> {
+    fn into_config_value(self) -> Obj {
+        self.clone().into_obj()
+    }
+}
+impl<T: Value> FromConfigValue for LArray<T> {
+    fn from_config_value(v: Obj) -> Self {
+        LArray::from_obj(v)
+    }
+}
+impl<T: Value> IntoConfigValue for &LArray<T> {
+    fn into_config_value(self) -> Obj {
+        self.clone().into_obj()
     }
 }
