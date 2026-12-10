@@ -461,6 +461,7 @@ Lean.FuzzyMatching.charType = data::fuzzy_matching::char_type
 Lean.FuzzyMatching.fuzzyMatchScore? = data::fuzzy_matching::fuzzy_match_score_q
 Lean.FuzzyMatching.fuzzyMatchScoreWithThreshold? = data::fuzzy_matching::fuzzy_match_score_with_threshold_q
 Lean.FuzzyMatching.fuzzyMatch = data::fuzzy_matching::fuzzy_match
+Lean.String.charactersIn = data::fuzzy_matching::characters_in
 Lean.Char.utf16Size = data::lsp_utf16::utf16_size
 Lean.String.utf16Length = data::lsp_utf16::utf16_length
 Lean.String.codepointPosToUtf16PosFrom = data::lsp_utf16::codepoint_pos_to_utf16_pos_from
