@@ -559,7 +559,90 @@ pub fn is_instance_core(
 }
 
 /// The compiled entries.
+
+/// `addDefaultInstance declName prio`: the class at the head of the declaration's type (inside
+/// its telescope) gets `declName` as a default instance at `prio`; an unknown constant or a
+/// non-class head throws Lean's messages.
+pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> MetaResult<()> {
+    let Some(info) = crate::imports::environment_find_q(&m.env(), decl_name) else {
+        return crate::imports::throw_error_meta(
+            m,
+            m!(
+                "Unknown constant `",
+                lc::message::of_const_name(decl_name.clone(), false),
+                "`"
+            ),
+        );
+    };
+    let ty = lc::declaration::r_type(&info);
+    m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
+        let head = lc::expr::get_app_fn(&ty);
+        let ExprView::Const {
+            decl_name: class_name,
+            ..
+        } = head.view()
+        else {
+            return crate::imports::throw_error_meta(
+                m,
+                m!(
+                    "invalid default instance `",
+                    lc::message::of_const_name(decl_name.clone(), false),
+                    "`, type must be of the form `(C ...)` where `C` is a type class"
+                ),
+            );
+        };
+        let class_name = class_name.clone();
+        if !lc::class::is_class(m.env(), &class_name) {
+            return crate::imports::throw_error_meta(
+                m,
+                m!(
+                    "invalid default instance `",
+                    lc::message::of_const_name(decl_name.clone(), false),
+                    "`, it has type `(",
+                    class_name.clone(),
+                    " ...)`, but `",
+                    lc::message::of_const_name(class_name.clone(), false),
+                    "` is not a type class"
+                ),
+            );
+        }
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        use lean_types::lean::meta::instances::DefaultInstanceEntryApi as _;
+        let entry = lean_types::lean::meta::instances::DefaultInstanceEntry::mk(
+            class_name,
+            decl_name.clone(),
+            prio,
+        );
+        let ext = <lean_types::lean::environment::PersistentEnvExtension<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        > as lean_obj::Value>::cast_ref(
+            lc::meta::instances::DEFAULT_INSTANCE_EXTENSION.get()
+        )
+        .clone();
+        let am = ext.to_env_extension().async_mode().clone();
+        let env = lc::environment::add_entry(
+            ext,
+            m.env(),
+            lean_obj::Value::into_obj(entry),
+            &am,
+            Name::anonymous(),
+            {
+                use lean_types::lean::environment::WriteLogApi;
+                lean_types::lean::environment::WriteLog::missing()
+            },
+        );
+        crate::imports::meta_modify_env(m, |_| env);
+        Ok(())
+    })
+}
 pub mod exports {
+
+    /// `addDefaultInstance declName prio`.
+    pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: Name, prio: Nat) -> MetaResult<()> {
+        super::add_default_instance(m, &decl_name, prio)
+    }
 
     pub fn add_default_instance_entry(
         d: lean_types::lean::meta::instances::DefaultInstances,
