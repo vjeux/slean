@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6829bfa3b541d423
+//! ports.txt fingerprint: c55047662a2cdf6b
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5738,6 +5738,13 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_discrtree_basic_pending;
+    global l_Lean_Meta_DiscrTree_instLTKey = crate::inst_globals::inst_lt_key;
+    global l_Lean_Meta_DiscrTree_instToFormatKey = crate::inst_globals::inst_to_format_key;
+    global l_Lean_Meta_DiscrTree_instToExprKey = crate::inst_globals::inst_to_expr_key;
+}
+
+lean_obj::export! {
     pending lean_meta_discrtree_main_pending;
     global l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpStar = crate::closed_terms::discr_tree_tmp_star;
     global l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_initCapacity = crate::closed_terms::discr_tree_init_capacity;
@@ -5850,6 +5857,7 @@ lean_obj::export! {
     port "Lean.Meta.addDefaultInstanceEntry" = crate::instances::exports::add_default_instance_entry {
         fn l_Lean_Meta_addDefaultInstanceEntry(x0: lean_types::lean::meta::instances::DefaultInstances, x1: lean_types::lean::meta::instances::DefaultInstanceEntry) -> lean_types::lean::meta::instances::DefaultInstances;
     }
+    global l_Lean_Meta_instToFormatInstanceEntry = crate::inst_globals::inst_to_format_instance_entry;
 }
 
 lean_obj::export! {
@@ -6025,6 +6033,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_recursorinfo_pending;
+    global l_Lean_Meta_instToStringRecursorUnivLevelPos = crate::inst_globals::inst_to_string_recursor_univ_level_pos;
+}
+
+lean_obj::export! {
     pending lean_meta_sorry_pending;
     port "Lean.Meta.mkSorry" = crate::sorry::exports::mk_sorry {
         fn l_Lean_Meta_mkSorry(x0: lean_types::lean::expr::Expr, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
@@ -6049,11 +6062,17 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_transparencymode_pending;
+    global l_Lean_Meta_TransparencyMode_instToString__lean = crate::inst_globals::transparency_mode_inst_to_string;
+}
+
+lean_obj::export! {
     pending lean_meta_unificationhint_pending;
     port "Lean.Meta.UnificationHints.add" = crate::unification_hint::exports::unification_hints_add {
         fn l_Lean_Meta_UnificationHints_add(x0: lean_types::lean::meta::unification_hint::UnificationHints, x1: lean_types::lean::meta::unification_hint::UnificationHintEntry) -> lean_types::lean::meta::unification_hint::UnificationHints;
     }
     global l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config = crate::closed_terms::unification_hint_config;
+    global l_Lean_Meta_instToFormatUnificationHints = crate::inst_globals::inst_to_format_unification_hints;
 }
 
 lean_obj::export! {

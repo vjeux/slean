@@ -59,6 +59,7 @@ pub mod hint;
 pub mod imports;
 pub mod infer_type;
 pub mod injective;
+pub mod inst_globals;
 pub mod inst_testers;
 pub mod instances;
 pub mod iterator;
