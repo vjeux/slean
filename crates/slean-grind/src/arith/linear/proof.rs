@@ -1693,15 +1693,47 @@ struct DecVars {
     found: Vec<lean_types::lean::expr::FVarId>,
 }
 
-impl DecVars {
+/// The `CollectDecVarsM` state the walk threads: `alreadyVisited` and `markAsFound`.
+pub(crate) trait DecVarsSink {
     /// `alreadyVisited c`.
+    fn already_visited(&mut self, o: &lean_obj::Obj) -> bool;
+    /// `markAsFound h`.
+    fn mark_as_found(&mut self, h: &lean_types::lean::expr::FVarId);
+}
+
+impl DecVarsSink for DecVars {
     fn already_visited(&mut self, o: &lean_obj::Obj) -> bool {
         !self.visited.insert(o.addr())
+    }
+    fn mark_as_found(&mut self, h: &lean_types::lean::expr::FVarId) {
+        self.found.push(h.clone())
+    }
+}
+
+/// Lean's `CollectDecVars.State` (`visited` addresses `>>> 2`, `found` an `FVarIdSet`).
+pub(crate) struct LeanDecVars(pub lean_types::lean::meta::tactic::grind::arith::util::State);
+
+impl DecVarsSink for LeanDecVars {
+    fn already_visited(&mut self, o: &lean_obj::Obj) -> bool {
+        use lean_containers::HashSetExt;
+        use lean_types::lean::meta::tactic::grind::arith::util::StateApi;
+        let addr = lean_types::Boxed::<u64>::new((o.addr() as u64) >> 2);
+        if self.0.visited().contains(&addr) {
+            return true;
+        }
+        let visited = self.0.visited().clone().insert(addr);
+        self.0 = self.0.clone().with_visited(visited);
+        false
+    }
+    fn mark_as_found(&mut self, h: &lean_types::lean::expr::FVarId) {
+        use lean_types::lean::meta::tactic::grind::arith::util::StateApi;
+        let found = lean_calls::lean::expr::f_var_id_set_insert(self.0.found().clone(), h.clone());
+        self.0 = self.0.clone().with_found(found);
     }
 }
 
 /// `IneqCnstr.collectDecVars c`.
-fn ineq_collect(c: &IneqCnstr, st: &mut DecVars) {
+pub(crate) fn ineq_collect<S: DecVarsSink>(c: &IneqCnstr, st: &mut S) {
     if st.already_visited(c.obj()) {
         return;
     }
@@ -1711,9 +1743,11 @@ fn ineq_collect(c: &IneqCnstr, st: &mut DecVars) {
             ineq_collect(c2, st);
         }
         IneqCnstrProofView::Norm { c1, .. } => ineq_collect(c1, st),
-        IneqCnstrProofView::Dec { h } => st.found.push(h.clone()),
+        IneqCnstrProofView::Dec { h } => st.mark_as_found(h),
         IneqCnstrProofView::OfDiseqSplit { dec_vars, .. } => {
-            st.found.extend(dec_vars.iter().cloned())
+            for h in dec_vars.iter() {
+                st.mark_as_found(h);
+            }
         }
         IneqCnstrProofView::Subst { c1, c2, .. } => {
             eq_collect(c1, st);
@@ -1724,7 +1758,7 @@ fn ineq_collect(c: &IneqCnstr, st: &mut DecVars) {
 }
 
 /// `DiseqCnstr.collectDecVars c`.
-fn diseq_collect(c: &DiseqCnstr, st: &mut DecVars) {
+pub(crate) fn diseq_collect<S: DecVarsSink>(c: &DiseqCnstr, st: &mut S) {
     if st.already_visited(c.obj()) {
         return;
     }
@@ -1739,7 +1773,7 @@ fn diseq_collect(c: &DiseqCnstr, st: &mut DecVars) {
 }
 
 /// `EqCnstr.collectDecVars c`.
-fn eq_collect(c: &EqCnstr, st: &mut DecVars) {
+pub(crate) fn eq_collect<S: DecVarsSink>(c: &EqCnstr, st: &mut S) {
     if st.already_visited(c.obj()) {
         return;
     }
@@ -1827,4 +1861,49 @@ pub fn entry_mk_ring_expr_decl(
 /// `mkRingVarDecl`'s C entry signature.
 pub fn entry_mk_ring_var_decl(m: &mut LinearProofM<'_>, x: Nat) -> Res<Expr> {
     mk_ring_var_decl(m, &x)
+}
+
+fn collect_out(st: LeanDecVars) -> lean_obj::Obj {
+    use lean_obj::Value;
+    use lean_types::ProdApi;
+    lean_types::Prod::<lean_obj::Obj, lean_types::lean::meta::tactic::grind::arith::util::State>::new(
+        lean_obj::Obj::boxed(0),
+        st.0,
+    )
+    .into_obj()
+}
+
+type DecVarSet = lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+type CollectState = lean_types::lean::meta::tactic::grind::arith::util::State;
+
+/// `IneqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables
+/// read, the state threaded).
+pub fn entry_ineq_collect_dec_vars(c: IneqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+    let mut st = LeanDecVars(s);
+    ineq_collect(&c, &mut st);
+    collect_out(st)
+}
+
+/// `DiseqCnstr.collectDecVars`'s C entry signature.
+pub fn entry_diseq_collect_dec_vars(c: DiseqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+    let mut st = LeanDecVars(s);
+    diseq_collect(&c, &mut st);
+    collect_out(st)
+}
+
+/// `EqCnstr.collectDecVars`'s C entry signature.
+pub fn entry_eq_collect_dec_vars(c: EqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+    let mut st = LeanDecVars(s);
+    eq_collect(&c, &mut st);
+    collect_out(st)
+}
+
+/// `UnsatProof.collectDecVars`'s C entry signature.
+pub fn entry_unsat_proof_collect_dec_vars(h: UnsatProof, _dec_vars: &DecVarSet, s: CollectState) -> lean_obj::Obj {
+    let mut st = LeanDecVars(s);
+    match h.view() {
+        UnsatProofView::Lt { c } => ineq_collect(c, &mut st),
+        UnsatProofView::Diseq { c } => diseq_collect(c, &mut st),
+    }
+    collect_out(st)
 }

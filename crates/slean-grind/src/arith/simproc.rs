@@ -550,3 +550,38 @@ pub fn norm_field_inv(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     lean_calls::lean::meta::check::check_with_kernel(meta(m), h.clone())?;
     Ok(step_done(expr, Some(h)))
 }
+
+name! {
+    NPRI_HPOW = "HPow.hPow",
+}
+
+/// `normPowRatInt` (dsimproc): a rational numeral to a nonnegative integer numeral power
+/// evaluated (`toExpr (v₁ ^ v₂)`), when `checkExponent` allows the exponent.
+pub fn norm_pow_rat_int(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    let cont = || Ok(TransformStep::r#continue(LOption::none()));
+    // The monadic `let_expr`: `instantiateMVarsIfMVarApp`.
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(m), &e);
+    let (h, args) = spine(&e);
+    let Some([_, _, _, _, a, b]) = app_of(&h, &args, NPRI_HPOW.get(), 6) else {
+        return cont();
+    };
+    let (a, b) = (a.clone(), b.clone());
+    let Some(v1) = lean_calls::lean::meta::lit_values::get_rat_value_q(meta(m), a)?.get().cloned() else {
+        return cont();
+    };
+    let Some(v2) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), b)?.get().cloned() else {
+        return cont();
+    };
+    let warning = m.inner().ctx().config().warn_exponents();
+    if !lean_calls::lean::util::safe_exponentiation::check_exponent(meta(m).inner_mut(), v2.nat_abs(), warning)? {
+        return cont();
+    }
+    if v2 < lean_obj::Int::from_i64(0) {
+        // `Rat.zpow_neg` is a normalization rule.
+        return cont();
+    }
+    let p = lean_calls::init::data::rat::basic::pow(v1, &v2.nat_abs());
+    Ok(TransformStep::done(crate::arith::field_norm_num::rat_to_expr(&p)))
+}

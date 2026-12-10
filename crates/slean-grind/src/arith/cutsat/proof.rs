@@ -1686,14 +1686,19 @@ mod dec_vars {
         pub found: Vec<FVarId>,
     }
 
-    impl St {
-        fn visit(&mut self, o: &lean_obj::Obj) -> bool {
+    pub(crate) use crate::arith::linear::proof::DecVarsSink as Sink;
+
+    impl Sink for St {
+        fn already_visited(&mut self, o: &lean_obj::Obj) -> bool {
             !self.visited.insert(o.addr())
+        }
+        fn mark_as_found(&mut self, h: &FVarId) {
+            self.found.push(h.clone())
         }
     }
 
-    pub fn eq(c: &EqCnstr, st: &mut St) {
-        if st.visit(c.obj()) {
+    pub fn eq<S: Sink>(c: &EqCnstr, st: &mut S) {
+        if st.already_visited(c.obj()) {
             return;
         }
         use EqCnstrProofView as V;
@@ -1730,8 +1735,8 @@ mod dec_vars {
         }
     }
 
-    pub fn cooper(s: &CooperSplit, st: &mut St) {
-        if st.visit(s.obj()) {
+    pub fn cooper<S: Sink>(s: &CooperSplit, st: &mut S) {
+        if st.already_visited(s.obj()) {
             return;
         }
         let pred = s.pred();
@@ -1741,15 +1746,15 @@ mod dec_vars {
             dvd(c3, st);
         }
         match s.h().view() {
-            CooperSplitProofView::Dec { h } => st.found.push(h.clone()),
+            CooperSplitProofView::Dec { h } => st.mark_as_found(h),
             CooperSplitProofView::Last { dec_vars, .. } => {
-                st.found.extend(dec_vars.iter().cloned())
+                dec_vars.iter().for_each(|h| st.mark_as_found(h))
             }
         }
     }
 
-    pub fn dvd(c: &DvdCnstr, st: &mut St) {
-        if st.visit(c.obj()) {
+    pub fn dvd<S: Sink>(c: &DvdCnstr, st: &mut S) {
+        if st.already_visited(c.obj()) {
             return;
         }
         use DvdCnstrProofView as V;
@@ -1773,13 +1778,13 @@ mod dec_vars {
         }
     }
 
-    pub fn le(c: &LeCnstr, st: &mut St) {
-        if st.visit(c.obj()) {
+    pub fn le<S: Sink>(c: &LeCnstr, st: &mut S) {
+        if st.already_visited(c.obj()) {
             return;
         }
         use LeCnstrProofView as V;
         match c.h().view() {
-            V::Dec { h } => st.found.push(h.clone()),
+            V::Dec { h } => st.mark_as_found(h),
             V::CommRingNorm { c, .. } | V::Reorder { c } | V::Norm { c } | V::DivCoeffs { c } => {
                 le(c, st)
             }
@@ -1800,13 +1805,13 @@ mod dec_vars {
                 le(c1, st);
                 diseq(c2, st);
             }
-            V::OfDiseqSplit { dec_vars, .. } => st.found.extend(dec_vars.iter().cloned()),
+            V::OfDiseqSplit { dec_vars, .. } => dec_vars.iter().for_each(|h| st.mark_as_found(h)),
             _ => {}
         }
     }
 
-    pub fn diseq(c: &DiseqCnstr, st: &mut St) {
-        if st.visit(c.obj()) {
+    pub fn diseq<S: Sink>(c: &DiseqCnstr, st: &mut S) {
+        if st.already_visited(c.obj()) {
             return;
         }
         use DiseqCnstrProofView as V;
@@ -1824,23 +1829,28 @@ mod dec_vars {
         }
     }
 
+    /// `UnsatProof.collectDecVars h`.
+    pub fn unsat_into<S: Sink>(h: &UnsatProof, st: &mut S) {
+        match h.view() {
+            UnsatProofView::Le { c } => le(c, st),
+            UnsatProofView::Dvd { c } => dvd(c, st),
+            UnsatProofView::Eq { c } => eq(c, st),
+            UnsatProofView::Diseq { c } => diseq(c, st),
+            UnsatProofView::Cooper { c1, c2, c3 } => {
+                le(c1, st);
+                le(c2, st);
+                dvd(c3, st);
+            }
+        }
+    }
+
     /// `UnsatProof.collectDecVars h`, run from an empty state.
     pub fn unsat(h: &UnsatProof) -> Vec<FVarId> {
         let mut st = St {
             visited: std::collections::HashSet::new(),
             found: Vec::new(),
         };
-        match h.view() {
-            UnsatProofView::Le { c } => le(c, &mut st),
-            UnsatProofView::Dvd { c } => dvd(c, &mut st),
-            UnsatProofView::Eq { c } => eq(c, &mut st),
-            UnsatProofView::Diseq { c } => diseq(c, &mut st),
-            UnsatProofView::Cooper { c1, c2, c3 } => {
-                le(c1, &mut st);
-                le(c2, &mut st);
-                dvd(c3, &mut st);
-            }
-        }
+        unsat_into(h, &mut st);
         st.found
     }
 }
@@ -2174,4 +2184,45 @@ pub fn entry_to_context_expr_core(
 pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
     let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(crate::handles::sym(g))?;
     crate::arith::comm_ring::ring_id::get_comm_ring_id(g, int)
+}
+
+type DecVarSet = lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
+type CollectState = lean_types::lean::meta::tactic::grind::arith::util::State;
+
+fn collect_entry(s: CollectState, f: impl FnOnce(&mut crate::arith::linear::proof::LeanDecVars)) -> Obj {
+    use lean_types::ProdApi;
+    let mut st = crate::arith::linear::proof::LeanDecVars(s);
+    f(&mut st);
+    lean_types::Prod::<Obj, CollectState>::new(Obj::boxed(0), st.0).into_obj()
+}
+
+/// `EqCnstr.collectDecVars`'s C entry signature (`CollectDecVarsM`: the decision variables read,
+/// the state threaded).
+pub fn entry_eq_collect_dec_vars(c: EqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+    collect_entry(s, |st| dec_vars::eq(&c, st))
+}
+
+/// `CooperSplit.collectDecVars`'s C entry signature.
+pub fn entry_cooper_collect_dec_vars(c: CooperSplit, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+    collect_entry(s, |st| dec_vars::cooper(&c, st))
+}
+
+/// `DvdCnstr.collectDecVars`'s C entry signature.
+pub fn entry_dvd_collect_dec_vars(c: DvdCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+    collect_entry(s, |st| dec_vars::dvd(&c, st))
+}
+
+/// `LeCnstr.collectDecVars`'s C entry signature.
+pub fn entry_le_collect_dec_vars(c: LeCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+    collect_entry(s, |st| dec_vars::le(&c, st))
+}
+
+/// `DiseqCnstr.collectDecVars`'s C entry signature.
+pub fn entry_diseq_collect_dec_vars(c: DiseqCnstr, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+    collect_entry(s, |st| dec_vars::diseq(&c, st))
+}
+
+/// `UnsatProof.collectDecVars`'s C entry signature.
+pub fn entry_unsat_proof_collect_dec_vars(h: UnsatProof, _dec_vars: &DecVarSet, s: CollectState) -> Obj {
+    collect_entry(s, |st| dec_vars::unsat_into(&h, st))
 }
