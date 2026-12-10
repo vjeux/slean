@@ -219,12 +219,13 @@ pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
 name! {
     K_SYM_INTRO = "Lean.Parser.Tactic.Grind.symIntro",
     K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros",
-    ATOM_FALSE = "false",
-    ATOM_TRUE = "true",
+    ATOM_FALSE = "token.false",
+    ATOM_TRUE = "token.true",
 }
 
 /// The `(internalize := b)` option of `intro`/`intros`: `Some(true)` when absent, `None` when the
-/// syntax matches no pattern (the matcher compares the atom's pseudo-kind).
+/// syntax matches no pattern (the matcher compares the kind of the `token.false`/`token.true` node the
+/// non-reserved symbol parses to).
 fn internalize_option(opt: &Syntax) -> Option<bool> {
     use crate::runtime::stx_is_of_kind;
     // `matchesNull opt n`

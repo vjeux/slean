@@ -72,7 +72,7 @@ fn ext(o: &Obj) -> Ext {
 
 /// `ext.getState env` of a `SimplePersistentEnvExtension Name NameSet` (the second component of
 /// the persistent state, at the extension's own async mode).
-fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
+pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     let e = ext(o);
     let mode = e.to_env_extension().async_mode().clone();
@@ -110,7 +110,7 @@ fn ext_add_entry(o: &Obj, env: LeanEnvironment, n: Name) -> LeanEnvironment {
     )
 }
 
-fn name_set_contains(s: &NameSet, n: &Name) -> bool {
+pub(crate) fn name_set_contains(s: &NameSet, n: &Name) -> bool {
     lean_calls::lean::data::name_map::basic::name_set_contains(s, n)
 }
 

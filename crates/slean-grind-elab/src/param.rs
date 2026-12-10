@@ -1277,11 +1277,8 @@ pub fn with_params<R>(
                 let thms = filter_thms(g, em.thms())?;
                 let new_thms = filter_thms(g, em.new_thms())?;
                 let em = em
-                    .with_thm_map(
-                        lean_calls::lean::meta::tactic::grind::theorems::mk_empty::<EMatchTheorem>(
-                        )
-                        .into_obj(),
-                    )
+                    // `ematch.thmMap := {}`: an `EMatchTheoremsArray`, so the empty array.
+                    .with_thm_map(LArray::<Obj>::new().into_obj())
                     .with_thms(thms)
                     .with_new_thms(new_thms);
                 Ok(goal.with_to_goal_state(gs.with_ematch(em)))
