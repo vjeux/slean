@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9fae02665f4df457
+//! ports.txt fingerprint: 2ee256ad30c7f2d9
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -129,10 +129,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Requests] meta [];
     forward [
-        l_Lean_Server_handleCodeAction(O, O) -> O; // Lean.Server.handleCodeAction def (Object, @& Object, Void) : Object
-        l_Lean_Server_handleCodeActionResolve(O, O) -> O; // Lean.Server.handleCodeActionResolve def (Object, @& Object, Void) : Object
-        l_Lean_Server_handleCodeActionResolve___boxed(O, O, O) -> O; // Lean.Server.handleCodeActionResolve (boxed)
-        l_Lean_Server_handleCodeAction___boxed(O, O, O) -> O; // Lean.Server.handleCodeAction (boxed)
         l_Lean_Server_instFromJsonCodeActionResolveData_fromJson(O) -> O; // Lean.Server.instFromJsonCodeActionResolveData.fromJson def (TObject) : Object
         l_Lean_Server_instToJsonCodeActionResolveData_toJson(O) -> O; // Lean.Server.instToJsonCodeActionResolveData.toJson def (Object) : TObject
     ];
@@ -145,6 +141,18 @@ lean_obj::export! {
     port "Lean.Server.addBuiltinCodeActionProvider" = crate::server::code_actions::basic::add_builtin_code_action_provider {
         fn l_Lean_Server_addBuiltinCodeActionProvider(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: void) -> eio ();
         boxed l_Lean_Server_addBuiltinCodeActionProvider___boxed;
+    }
+    port "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.evalCodeActionProviderUnsafe" = crate::server::code_actions::basic::eval_code_action_provider_unsafe {
+        fn l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_evalCodeActionProviderUnsafe(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x3: lean_types::lean::exception::MonadError<lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_evalCodeActionProviderUnsafe___redArg(x1, x2, x3, x4, x5);
+    }
+    port "Lean.Server.handleCodeAction" = crate::server::code_actions::basic::handle_code_action {
+        fn l_Lean_Server_handleCodeAction(x0: lean_types::lean::data::lsp::code_actions::CodeActionParams, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_handleCodeAction___boxed;
+    }
+    port "Lean.Server.handleCodeActionResolve" = crate::server::code_actions::basic::handle_code_action_resolve {
+        fn l_Lean_Server_handleCodeActionResolve(x0: lean_types::lean::data::lsp::code_actions::CodeAction, x1: &lean_types::lean::server::requests::RequestContext, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Server_handleCodeActionResolve___boxed;
     }
 }
 
