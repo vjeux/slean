@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Core.lean`, in part: the congruence
 //! closure's merge step (`addEqStep`: proof-forest inversion, root updates, congruence-table
 //! maintenance, parent propagation), the processing loop (`processToDoImpl`, Lean's
-//! `lean_grind_process_to_do`), and the assertion of facts and equalities. `propagateBeta` and
-//! `propagateUnitConstFuns` stay Lean's.
+//! `lean_grind_process_to_do`), the assertion of facts and equalities, `propagateBeta` and
+//! `propagateUnitConstFuns`.
 //!
 //! Safe code over lean-types handles and lean-containers; entries from export!.
 
@@ -411,8 +411,8 @@ fn add_eq_go(
         .with_has_lambdas(rhs_root.has_lambdas() || lhs_root.has_lambdas())
         .with_heq_proofs(is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs());
     set_enode(g, rhs_node.root().clone(), new_rhs)?;
-    lean_calls::lean::meta::tactic::grind::core::propagate_beta(g, lams1.clone(), fns1)?;
-    lean_calls::lean::meta::tactic::grind::core::propagate_beta(g, lams2.clone(), fns2)?;
+    propagate_beta(g, &lams1, &fns1)?;
+    propagate_beta(g, &lams2, &fns2)?;
     let to_propagate_solvers = solvers_merge_terms(g, &rhs_root, &lhs_root)?;
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
@@ -426,7 +426,7 @@ fn add_eq_go(
         for e in &to_propagate_down {
             propagate_down(g, e.clone())?;
         }
-        lean_calls::lean::meta::tactic::grind::core::propagate_unit_const_funs(g, &lams1, &lams2)?;
+        propagate_unit_const_funs(g, &lams1, &lams2)?;
         propagate_pending(g, to_propagate_solvers)?;
         if expr_is_true(rhs_node.root()) {
             check_delayed_thm_insts(g, &to_propagate_down)?;
@@ -855,4 +855,184 @@ pub fn entry_invert_trans(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 /// `isMorallyIff`'s C entry signature.
 pub fn entry_is_morally_iff(e: Expr) -> bool {
     is_morally_iff(&e)
+}
+
+// ---------------------------------------------------------------------------------------------
+// `propagateBeta` and `propagateUnitConstFuns` (`Core.lean`).
+// ---------------------------------------------------------------------------------------------
+
+name! {
+    CLS_DEBUG_BETA = "grind.debug.beta",
+    C_INHABITED = "Inhabited",
+    C_SUBSINGLETON = "Subsingleton",
+    C_DEFAULT = "Inhabited.default",
+}
+
+fn exprs_msg(es: &[Expr]) -> lean_types::lean::message::MessageData {
+    slean_core::rt::message::of_list(List::from_vec(es.iter().map(|e| m!(e.clone())).collect()))
+}
+
+/// `propagateBeta lams fns`: for each application of the functions `fns` (through their partial
+/// applications, each internalized), the beta-reduction equalities when it meets the lambdas'
+/// class.
+pub fn propagate_beta(g: &mut GoalM<'_>, lams: &LArray<Expr>, fns: &LArray<Expr>) -> Res<()> {
+    let lams_v: Vec<Expr> = lams.iter().cloned().collect();
+    let Some(last) = lams_v.last() else {
+        return Ok(());
+    };
+    let lam_root = get_root_e(g, last)?;
+    let fns_v: Vec<Expr> = fns.iter().cloned().collect();
+    {
+        let (f, l) = (fns_v.clone(), lams_v.clone());
+        trace_goal(g, CLS_DEBUG_BETA.get(), |_| {
+            Ok(m!("fns: ", exprs_msg(&f), ", lams: ", exprs_msg(&l)))
+        })?;
+    }
+    for f in fns_v.iter() {
+        if is_tracing_enabled(g, CLS_DEBUG_BETA.get()) {
+            let ps: Vec<Expr> = crate::goal_types::get_parents(g, f)?
+                .parents()
+                .iter()
+                .cloned()
+                .collect();
+            let f2 = f.clone();
+            trace_goal(g, CLS_DEBUG_BETA.get(), |_| {
+                Ok(m!("fn: ", f2, ", parents: ", exprs_msg(&ps)))
+            })?;
+        }
+        let parents: Vec<Expr> = crate::goal_types::get_parents(g, f)?
+            .parents()
+            .iter()
+            .cloned()
+            .collect();
+        for parent in parents {
+            let mut args: Vec<Expr> = Vec::new();
+            let mut curr = parent.clone();
+            {
+                let p = parent.clone();
+                trace_goal(g, CLS_DEBUG_BETA.get(), |_| Ok(m!("parent: ", p)))?;
+            }
+            loop {
+                {
+                    let c = curr.clone();
+                    trace_goal(g, CLS_DEBUG_BETA.get(), |_| Ok(m!("curr: ", c)))?;
+                }
+                if crate::goal_types::is_eqv(g, &curr, &lam_root)? {
+                    let rev: LArray<Expr> = args.iter().rev().cloned().collect();
+                    crate::beta::propagate_beta_eqs(g, lams, curr.clone(), &rev)?;
+                }
+                let ExprView::App { r#fn, arg } = curr.view() else {
+                    break;
+                };
+                let (f1, a1) = (r#fn.clone(), arg.clone());
+                let generation = crate::goal_types::get_generation(g, &parent)?;
+                grind_internalize(g, curr.clone(), generation, LOption::none())?;
+                args.push(a1);
+                curr = f1;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn get_root_e(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
+    crate::goal_types::get_root(g, e)
+}
+
+/// `propagateUnitConstFuns lams₁ lams₂` (private): for a lambda of `lams₁` over an inhabited
+/// domain whose body is constant or whose domain is a subsingleton, the instances at `default` of
+/// it and of the lambda of `lams₂` with the same domain are equal.
+pub fn propagate_unit_const_funs(
+    g: &mut GoalM<'_>,
+    lams1: &LArray<Expr>,
+    lams2: &LArray<Expr>,
+) -> Res<()> {
+    let l1: Vec<Expr> = lams1.iter().cloned().collect();
+    let l2: Vec<Expr> = lams2.iter().cloned().collect();
+    if l1.is_empty() || l2.is_empty() {
+        return Ok(());
+    }
+    for lam1 in l1.iter() {
+        let ExprView::Lam {
+            binder_type: d1,
+            body: b1,
+            ..
+        } = lam1.view()
+        else {
+            continue;
+        };
+        let (d1, b1) = (d1.clone(), b1.clone());
+        let u = lean_calls::lean::meta::infer_type::get_level(meta(g), d1.clone())?;
+        let us = List::from_vec(vec![u]);
+        let inh = Expr::app(
+            Expr::r#const(C_INHABITED.get().clone(), us.clone()),
+            d1.clone(),
+        );
+        let Some(inh_inst) = lean_calls::lean::meta::synth_instance::synth_instance_q(
+            meta(g),
+            inh,
+            LOption::none(),
+        )?
+        .get()
+        .cloned() else {
+            continue;
+        };
+        let is_target = if b1.loose_bvar_range() == 0 {
+            true
+        } else {
+            let sub = Expr::app(
+                Expr::r#const(C_SUBSINGLETON.get().clone(), us.clone()),
+                d1.clone(),
+            );
+            lean_calls::lean::meta::synth_instance::synth_instance_q(meta(g), sub, LOption::none())?
+                .get()
+                .is_some()
+        };
+        if !is_target {
+            continue;
+        }
+        // `getFunWithGivenDomain? lams₂ d₁`: the first lambda of `lams₂` whose domain is `d₁`
+        // (pointer equality).
+        let Some(lam2) = l2.iter().find(
+            |l| matches!(l.view(), ExprView::Lam { binder_type, .. } if binder_type.ptr_eq(&d1)),
+        ) else {
+            continue;
+        };
+        let ExprView::Lam {
+            binder_type: d1b,
+            body: b2,
+            ..
+        } = lam2.view()
+        else {
+            continue;
+        };
+        let (d1b, b2) = (d1b.clone(), b2.clone());
+        let dv = Expr::app(
+            Expr::app(Expr::r#const(C_DEFAULT.get().clone(), us.clone()), d1b),
+            inh_inst,
+        );
+        let val = crate::simp::preprocess_light(g, dv)?;
+        let lhs = lean_calls::lean::expr::instantiate1(&b1, &val);
+        let rhs = lean_calls::lean::expr::instantiate1(&b2, &val);
+        let h = mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
+        let cf = lean_calls::lean::meta::app_builder::mk_congr_fun(meta(g), h, val)?;
+        let eq = mk_eq(meta(g), lhs, rhs)?;
+        let p = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(cf, eq);
+        crate::simp::push_new_fact(g, p, Nat::small(0))?;
+    }
+    Ok(())
+}
+
+/// `propagateBeta`'s C entry signature.
+pub fn entry_propagate_beta(g: &mut GoalM<'_>, lams: &LArray<Expr>, fns: &LArray<Expr>) -> Res<()> {
+    propagate_beta(g, lams, fns)
+}
+
+/// `propagateUnitConstFuns`' C entry signature.
+pub fn entry_propagate_unit_const_funs(
+    g: &mut GoalM<'_>,
+    lams1: &LArray<Expr>,
+    lams2: &LArray<Expr>,
+) -> Res<()> {
+    propagate_unit_const_funs(g, lams1, lams2)
 }
