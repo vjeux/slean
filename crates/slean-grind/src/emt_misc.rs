@@ -240,3 +240,96 @@ pub fn entry_ematch_theorems_get_kinds_for(
 pub fn entry_is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
     is_match_congr_eq_decl_name(m, &decl_name)
 }
+
+// `EMatchTheoremKind.toSyntax`: the `grindMod` quotations, built as Lean elaborates them (kinds
+// and atoms from the compiled closed constants; atoms at `SourceInfo.fromRef ref false`).
+
+name! {
+    K_GRIND_MOD = "Lean.Parser.Attr.grindMod",
+    K_GRIND_EQ = "Lean.Parser.Attr.grindEq",
+    K_GRIND_GEN = "Lean.Parser.Attr.grindGen",
+    K_GRIND_EQ_RHS = "Lean.Parser.Attr.grindEqRhs",
+    K_GRIND_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth",
+    K_GRIND_EQ_BWD = "Lean.Parser.Attr.grindEqBwd",
+    K_GRIND_FWD = "Lean.Parser.Attr.grindFwd",
+    K_GRIND_BWD = "Lean.Parser.Attr.grindBwd",
+    K_GRIND_LR = "Lean.Parser.Attr.grindLR",
+    K_GRIND_RL = "Lean.Parser.Attr.grindRL",
+    K_GRIND_DEF = "Lean.Parser.Attr.grindDef",
+    K_NULL = "null",
+    K_PATTERN_IGNORE = "patternIgnore",
+    K_GROUP = "group",
+}
+
+fn tok_kind(s: &str) -> Name {
+    // `token.«s»`: the kind of a token alternative inside `patternIgnore`.
+    let tok = Name::str(Name::anonymous(), lean_obj::LString::new("token"));
+    Name::str(tok, lean_obj::LString::new(s))
+}
+
+/// `EMatchTheoremKind.toSyntax kind`: the attribute modifier of the kind.
+pub fn ematch_theorem_kind_to_syntax(
+    m: &mut CoreM<'_>,
+    kind: &EMatchTheoremKind,
+) -> Res<lean_types::init::prelude::Syntax> {
+    use lean_types::init::prelude::{Syntax, SyntaxApi};
+    use lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKindView as K;
+    let r = slean_core::rt::core_m::CoreOps::ref_(m);
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let node =
+        |k: &Name, args: Vec<Syntax>| Syntax::node(info.clone(), k.clone(), LArray::from_vec(args));
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let opt = |g: bool| {
+        if g {
+            node(
+                K_NULL.get(),
+                vec![node(K_GRIND_GEN.get(), vec![atom("gen")])],
+            )
+        } else {
+            node(K_NULL.get(), Vec::new())
+        }
+    };
+    let ignore = |s: &str| {
+        node(
+            K_PATTERN_IGNORE.get(),
+            vec![node(&tok_kind(s), vec![atom(s)])],
+        )
+    };
+    let inner = match kind.view() {
+        K::EqLhs { r#gen } => node(K_GRIND_EQ.get(), vec![atom("="), opt(r#gen)]),
+        K::EqRhs { r#gen } => node(K_GRIND_EQ_RHS.get(), vec![atom("="), atom("_"), opt(r#gen)]),
+        K::EqBoth { r#gen } => {
+            let u = atom("_");
+            node(
+                K_GRIND_EQ_BOTH.get(),
+                vec![u.clone(), atom("="), u, opt(r#gen)],
+            )
+        }
+        K::EqBwd => node(
+            K_GRIND_EQ_BWD.get(),
+            vec![node(
+                K_PATTERN_IGNORE.get(),
+                vec![node(K_GROUP.get(), vec![atom("←"), atom("=")])],
+            )],
+        ),
+        K::Fwd => node(K_GRIND_FWD.get(), vec![ignore("→")]),
+        K::Bwd { r#gen } => node(K_GRIND_BWD.get(), vec![ignore("←"), opt(r#gen)]),
+        K::LeftRight => node(K_GRIND_LR.get(), vec![ignore("=>")]),
+        K::RightLeft => node(K_GRIND_RL.get(), vec![ignore("<=")]),
+        K::Default { r#gen } => node(K_GRIND_DEF.get(), vec![ignore("."), opt(r#gen)]),
+        _ => {
+            use slean_core::rt::trace::TraceM;
+            let msg = m.add_message_context(of_str("`grind` theorem kind is not a modifier"))?;
+            return Err(lean_types::lean::exception::Exception::error(r, msg));
+        }
+    };
+    Ok(node(K_GRIND_MOD.get(), vec![inner]))
+}
+
+/// `EMatchTheoremKind.toSyntax`'s C entry signature.
+pub fn entry_ematch_theorem_kind_to_syntax(
+    m: &mut CoreM<'_>,
+    kind: EMatchTheoremKind,
+) -> Res<lean_types::init::prelude::Syntax> {
+    ematch_theorem_kind_to_syntax(m, &kind)
+}
