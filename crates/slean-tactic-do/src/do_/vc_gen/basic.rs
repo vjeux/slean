@@ -289,10 +289,8 @@ pub mod exports {
         super::is_jp(n)
     }
 
-    pub fn get_num_join_params(m: &mut MetaM<'_>, join_ty: Expr, res_ty: Expr) -> MetaResult<Nat> {
-        Ok(Nat::small(super::get_num_join_params(
-            m, &join_ty, &res_ty,
-        )?))
+    pub fn get_num_join_params(m: &mut MetaM<'_>, join_ty: Expr, res_ty: &Expr) -> MetaResult<Nat> {
+        Ok(Nat::small(super::get_num_join_params(m, &join_ty, res_ty)?))
     }
 
     pub fn reduce_proj_beta_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {

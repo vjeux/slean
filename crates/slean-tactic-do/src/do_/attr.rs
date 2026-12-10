@@ -40,7 +40,7 @@ use slean_tactic::meta::tactic::util::throw_error;
 name! {
     TRIPLE = "Std.WP.Triple",
     TRIPLE_LE_WP = "Std.WP.Triple.le_wp",
-    WP = "Std.WP.wp",
+    WP = "Std.WP.WP.wp",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     EQ = "Eq",
     X = "x",
@@ -604,7 +604,8 @@ fn has_overlap_hypothesis(e: &Expr) -> bool {
 
 /// The key of an equation: its left-hand side, with the equation's type and right-hand side.
 fn eq_key(m: &mut MetaM<'_>, body: &Expr) -> MetaResult<(Expr, (Expr, Expr))> {
-    let Some(args) = match_expr_meta(m, body, EQ.get(), 3) else {
+    // `let_expr` (unlike `match_expr`) does not instantiate a metavariable head first.
+    let Some(args) = match_expr(body, EQ.get(), 3) else {
         return throw_error(
             m,
             m!(

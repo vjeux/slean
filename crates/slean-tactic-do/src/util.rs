@@ -338,3 +338,60 @@ pub fn try_synth_instance(
         _ => TrySynth::Undef,
     })
 }
+
+/// `u matches .zero` (the constructor itself, not `Level.isZero`'s normalization).
+pub fn level_is_zero(u: &lean_types::lean::level::Level) -> bool {
+    matches!(u.view(), lean_types::lean::level::LevelView::Zero)
+}
+
+/// `withConfig f k` at `MetaM`: `k` with the configuration replaced by `f config` (its key
+/// recomputed by `Config.toConfigWithKey`).
+pub fn with_config<R>(
+    m: &mut MetaM<'_>,
+    f: impl FnOnce(lean_types::lean::meta::basic::Config) -> lean_types::lean::meta::basic::Config,
+    k: impl FnOnce(&mut MetaM<'_>) -> R,
+) -> R {
+    use lean_types::lean::meta::basic::{ConfigWithKeyApi, ContextApi};
+    let config = m.ctx().keyed_config().config().clone();
+    let keyed = lean_calls::lean::meta::basic::to_config_with_key(f(config));
+    let ctx = slean_core::rt::core_m::copy_of(m.ctx()).with_keyed_config(keyed);
+    m.with_ctx(&ctx, k)
+}
+
+/// `approxDefEq k` at `MetaM`: `foApprox`, `ctxApprox` and `quasiPatternApprox` on.
+pub fn approx_def_eq<R>(m: &mut MetaM<'_>, k: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    use lean_types::lean::meta::basic::ConfigApi;
+    with_config(
+        m,
+        |c| {
+            c.with_fo_approx(true)
+                .with_ctx_approx(true)
+                .with_quasi_pattern_approx(true)
+        },
+        k,
+    )
+}
+
+/// `fullApproxDefEq k` at `MetaM`: `approxDefEq` and `constApprox` on.
+pub fn full_approx_def_eq<R>(m: &mut MetaM<'_>, k: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    use lean_types::lean::meta::basic::ConfigApi;
+    with_config(
+        m,
+        |c| {
+            c.with_fo_approx(true)
+                .with_ctx_approx(true)
+                .with_quasi_pattern_approx(true)
+                .with_const_approx(true)
+        },
+        k,
+    )
+}
+
+/// `e.app4? c`: the four arguments of `c a b c' d`.
+pub fn app_q4(e: &Expr, c: &Name) -> Option<(Expr, Expr, Expr, Expr)> {
+    if !is_app_of_arity(e, c, 4) {
+        return None;
+    }
+    let a = get_app_args(e);
+    Some((a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone()))
+}

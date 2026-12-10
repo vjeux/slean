@@ -4,4 +4,5 @@ pub mod attr;
 pub mod conjunctive_pre;
 pub mod let_elim;
 pub mod proof_mode;
+pub mod spec;
 pub mod vc_gen;

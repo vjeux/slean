@@ -73,7 +73,7 @@ pub fn m_revert(
 }
 
 /// `withLocalDeclsDND declInfos k`.
-fn with_local_decls_dnd<R>(
+pub fn with_local_decls_dnd<R>(
     m: &mut MetaM<'_>,
     decl_infos: &[(Name, Expr)],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> MetaResult<R>,

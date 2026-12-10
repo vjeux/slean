@@ -16,7 +16,7 @@ use slean_meta::imports::MetaResult;
 
 name! {
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    WP = "Std.WP.wp",
+    WP = "Std.WP.WP.wp",
     TRIPLE = "Std.WP.Triple",
     MEET = "Lean.Order.meet",
     AND = "And",

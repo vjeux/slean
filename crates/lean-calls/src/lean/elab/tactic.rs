@@ -28,3 +28,4 @@ pub mod simpa;
 pub mod solve_by_elim;
 pub mod split;
 pub mod r#try;
+pub mod vc_gen;
