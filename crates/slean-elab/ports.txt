@@ -1139,3 +1139,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.mkStructInstField = st
 Lean.Elab.Term.StructInst.expandStructInstFields = struct_inst::expand_struct_inst_fields
 _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.typelessBinder? = builtin_command::typeless_binder_q
 Lean.Elab.Term.StructInst.elabStructInst = struct_inst::elab_struct_inst
+Lean.Elab.Command.mkDefViewOfInstance = def_view::mk_def_view_of_instance

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c234c39d9bb453ac
+//! ports.txt fingerprint: 747f616356c3c593
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -2644,8 +2644,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_DeclNameGen, runtime_initialize_Lean_Elab_DeclUtil] meta [];
     forward [
-        l_Lean_Elab_Command_mkDefViewOfInstance(O, O, O, O) -> O; // Lean.Elab.Command.mkDefViewOfInstance def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Command_mkDefViewOfInstance___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.mkDefViewOfInstance (boxed)
         l_Lean_Elab_DefKind_abbrev_elim(O, u8, O, O) -> O; // Lean.Elab.DefKind.abbrev.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_Elab_DefKind_abbrev_elim___boxed(O, O, O, O) -> O; // Lean.Elab.DefKind.abbrev.elim (boxed)
         l_Lean_Elab_DefKind_abbrev_elim___redArg(O) -> O; // Lean.Elab.DefKind.abbrev.elim._redArg def (@& TObject) : TObject
@@ -2718,6 +2716,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.mkDefViewOfOpaque" = crate::def_view::mk_def_view_of_opaque {
         fn l_Lean_Elab_Command_mkDefViewOfOpaque(x0: lean_types::lean::elab::decl_modifiers::Modifiers, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::elab::def_view::DefView via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_mkDefViewOfOpaque___boxed;
+    }
+    port "Lean.Elab.Command.mkDefViewOfInstance" = crate::def_view::mk_def_view_of_instance {
+        fn l_Lean_Elab_Command_mkDefViewOfInstance(x0: lean_types::lean::elab::decl_modifiers::Modifiers, x1: lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::elab::def_view::DefView via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_mkDefViewOfInstance___boxed;
     }
 }
 

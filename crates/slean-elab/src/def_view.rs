@@ -334,3 +334,171 @@ pub fn mk_def_view_of_opaque(
         LOption::none(),
     ))
 }
+
+// ---------------------------------------------------------------------------------------------
+// `mkDefViewOfInstance` (docstring track).
+
+mod instance_imports {
+    lean_obj::import! {
+        /// `liftMacroM x` at `CommandElabM`, as compiled `elabSyntax` specializes it.
+        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Command_elabSyntax_spec__2___redArg"(x, m..2);
+        /// `addTrace cls msg` at `CommandElabM`.
+        pub fn add_trace(m: &mut lean_types::monad::CommandM<'_>, cls: lean_types::init::prelude::Name, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_addTrace___at___00Lean_Elab_Command_elabSyntax_spec__3"(cls, msg, m..2);
+        /// `checkTraceOption.go inherited opts opt` (private).
+        pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
+            "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
+        /// `toAttributeKind stx`, as a MacroM closure.
+        pub pap fn to_attribute_kind(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_toAttributeKind___boxed" / 3;
+        /// `expandOptNamedPrio stx`, as a MacroM closure.
+        pub pap fn expand_opt_named_prio(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_expandOptNamedPrio___boxed" / 3;
+    }
+    lean_obj::global! {
+        /// `Lean.inheritedTraceOptions : IO.Ref (Std.HashSet Name)`.
+        pub static INHERITED_TRACE_OPTIONS: lean_obj::Obj = "l_Lean_inheritedTraceOptions";
+    }
+}
+
+static ATTR_INSTANCE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Attr", "instance"]));
+static MK_INSTANCE_NAME: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Elab", "instance", "mkInstanceName"]));
+static TRACE_MK_INSTANCE_NAME: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["trace", "Elab", "instance", "mkInstanceName"]));
+
+/// `isTracingEnabledFor cls` at `CommandElabM`: the scope's options name the class (or an
+/// inherited ancestor).
+fn cmd_tracing_enabled(m: &mut CommandM<'_>, opt: &Name) -> CommandResult<bool> {
+    use lean_types::lean::data::options::OptionsApi as _;
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    let opts = crate::command::get_scope(m)?.opts().clone();
+    if !opts.has_trace() {
+        return Ok(false);
+    }
+    let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
+        instance_imports::INHERITED_TRACE_OPTIONS.get().clone(),
+    )
+    .expect("IO.Ref");
+    Ok(instance_imports::check_trace_option_go(
+        &r.get(),
+        &opts,
+        opt.clone(),
+    ))
+}
+
+/// `m!"generated {(← getCurrNamespace) ++ id}"`, with ` for {declId}` when given.
+fn generated_msg(
+    m: &mut CommandM<'_>,
+    id: &Name,
+    decl_id: Option<&Syntax>,
+) -> CommandResult<lean_types::lean::message::MessageData> {
+    use lean_types::lean::elab::command::scope::ScopeApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let s = |t: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(t));
+    let ns = crate::command::get_scope(m)?.curr_namespace().clone();
+    let full = lean_calls::init::prelude::name_append(ns, id.clone());
+    let msg = MessageData::compose(s("generated "), lean_calls::lean::message::of_name(full));
+    Ok(match decl_id {
+        Some(d) => MessageData::compose(
+            MessageData::compose(msg, s(" for ")),
+            lean_calls::lean::message::of_syntax(d.clone()),
+        ),
+        None => msg,
+    })
+}
+
+/// `mkDefViewOfInstance modifiers stx`: an instance is a definition with the `instance` attribute
+/// at its priority, named by `mkInstanceName` when it has no name.
+pub fn mk_def_view_of_instance(
+    m: &mut CommandM<'_>,
+    modifiers: Modifiers,
+    stx: Syntax,
+) -> CommandResult<DefView> {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, SyntaxApi as _};
+    let stx = &stx;
+    // leading_parser Term.attrKind >> "instance " >> optNamedPrio >> optional declId >> declSig >> declVal
+    let attr_kind = instance_imports::lift_macro_m(
+        m,
+        instance_imports::to_attribute_kind(arg(stx, 0)).into_obj(),
+    )?;
+    let attr_kind = {
+        use lean_types::BoxedApi as _;
+        lean_types::Boxed::<AttributeKind>::from_obj(attr_kind).get()
+    };
+    let prio = Nat::from_obj(instance_imports::lift_macro_m(
+        m,
+        instance_imports::expand_opt_named_prio(arg(stx, 2)).into_obj(),
+    )?);
+    // `(attr| instance $(quote prio):num)`
+    let r = crate::command::get_ref(m)?;
+    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let num = lean_calls::init::meta::defs::mk_num_lit(
+        lean_obj::LString::new(&prio.to_string()),
+        SourceInfo::none(),
+    )
+    .raw()
+    .clone();
+    let attr_stx = Syntax::node(
+        info.clone(),
+        ATTR_INSTANCE.get().clone(),
+        LArray::from_vec(vec![
+            Syntax::atom(info.clone(), lean_obj::LString::new("instance")),
+            Syntax::node(info, NULL_KIND.get().clone(), LArray::from_vec(vec![num])),
+        ]),
+    );
+    let modifiers = lean_calls::lean::elab::decl_modifiers::add_attr(
+        modifiers,
+        Attribute::mk(attr_kind, INSTANCE.get().clone(), attr_stx),
+    );
+    let sig = expand_decl_sig(&arg(stx, 4));
+    let (binders, ty) = (sig.fst().clone(), sig.snd().clone());
+    let decl_id = match lean_calls::init::prelude::get_optional_q(&arg(stx, 3))
+        .get()
+        .cloned()
+    {
+        Some(decl_id) => {
+            if cmd_tracing_enabled(m, TRACE_MK_INSTANCE_NAME.get())? {
+                let id = lean_calls::lean::elab::decl_name_gen::mk_instance_name(
+                    m,
+                    lean_calls::init::prelude::get_args(&binders),
+                    ty.clone(),
+                )?;
+                let msg = generated_msg(m, &id, Some(&decl_id))?;
+                instance_imports::add_trace(m, MK_INSTANCE_NAME.get().clone(), msg)?;
+            }
+            decl_id
+        }
+        None => {
+            let id = lean_calls::lean::elab::decl_name_gen::mk_instance_name(
+                m,
+                lean_calls::init::prelude::get_args(&binders),
+                ty.clone(),
+            )?;
+            if cmd_tracing_enabled(m, TRACE_MK_INSTANCE_NAME.get())? {
+                let msg = generated_msg(m, &id, None)?;
+                instance_imports::add_trace(m, MK_INSTANCE_NAME.get().clone(), msg)?;
+            }
+            let ident = lean_calls::init::meta::defs::mk_ident_from(&arg(stx, 1), id, true);
+            Syntax::node(
+                SourceInfo::none(),
+                DECL_ID.get().clone(),
+                LArray::from_vec(vec![
+                    ident.raw().clone(),
+                    mk_null_node(LArray::from_vec(vec![])),
+                ]),
+            )
+        }
+    };
+    Ok(def_view(
+        DefKind::Instance,
+        stx,
+        5,
+        modifiers,
+        decl_id,
+        binders,
+        LOption::some(ty),
+        arg(stx, 5),
+        LOption::none(),
+    ))
+}
