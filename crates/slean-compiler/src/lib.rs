@@ -10,6 +10,7 @@ pub mod lcnf {
     pub mod alpha_eqv;
     pub mod basic;
     pub mod bind;
+    pub mod check;
     pub mod closure;
     pub mod compatible_types;
     pub mod compiler_m;

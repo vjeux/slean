@@ -185,3 +185,5 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.instHashableDeclValue.hash = lcnf::decl_hash::entries::decl_value_hash
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.instHashableSignature.hash = lcnf::decl_hash::entries::signature_hash
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.instHashableDecl.hash = lcnf::decl_hash::entries::decl_hash
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Decl.check = lcnf::check::entries::decl_check
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Check.Pure.isCtorParam = lcnf::check::entries::is_ctor_param
