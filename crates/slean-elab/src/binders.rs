@@ -2299,3 +2299,8 @@ pub fn elab_fun(
     let r = elab_fun_binders(m, &binders, expected_type_q, k.into_obj())?;
     Ok(Expr::from_obj(r))
 }
+
+/// `failedToInferBinderTypeErrorName`: `lean.inferBinderTypeFailed`.
+pub fn failed_to_infer_binder_type_error_name() -> Name {
+    crate::quot::name(&["lean", "inferBinderTypeFailed"])
+}
