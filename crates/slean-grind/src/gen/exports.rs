@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9f964dcb3935c61e
+//! ports.txt fingerprint: c237cff52d0f7656
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -5980,32 +5980,14 @@ lean_obj::export! {
         l_Lean_Meta_Grind_GrindM_run___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.GrindM.run._redArg (boxed)
         l_Lean_Meta_Grind_checkUnusedActivations(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.checkUnusedActivations def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Grind_checkUnusedActivations___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.checkUnusedActivations (boxed)
-        l_Lean_Meta_Grind_getDefaultExtensionState(O, O, O, O) -> O; // Lean.Meta.Grind.getDefaultExtensionState def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_getDefaultExtensionState___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.getDefaultExtensionState (boxed)
-        l_Lean_Meta_Grind_getDefaultExtensionState___redArg(O) -> O; // Lean.Meta.Grind.getDefaultExtensionState._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Grind_getDefaultExtensionState___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.getDefaultExtensionState._redArg (boxed)
-        l_Lean_Meta_Grind_getLiaExtensions(O, O, O, O) -> O; // Lean.Meta.Grind.getLiaExtensions def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_getLiaExtensions___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.getLiaExtensions (boxed)
-        l_Lean_Meta_Grind_getLiaExtensions___redArg(O) -> O; // Lean.Meta.Grind.getLiaExtensions._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Grind_getLiaExtensions___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.getLiaExtensions._redArg (boxed)
-        l_Lean_Meta_Grind_getOnlyExtensionState(O, O, O, O) -> O; // Lean.Meta.Grind.getOnlyExtensionState def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_getOnlyExtensionState___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.getOnlyExtensionState (boxed)
-        l_Lean_Meta_Grind_getOnlyExtensionState___redArg(O) -> O; // Lean.Meta.Grind.getOnlyExtensionState._redArg def (@& TObject, Void) : Object
-        l_Lean_Meta_Grind_getOnlyExtensionState___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.getOnlyExtensionState._redArg (boxed)
         l_Lean_Meta_Grind_main(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.main def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Grind_main___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.main (boxed)
-        l_Lean_Meta_Grind_mkDefaultParams(O, O, O, O, O) -> O; // Lean.Meta.Grind.mkDefaultParams def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_mkDefaultParams___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkDefaultParams (boxed)
         l_Lean_Meta_Grind_mkGoalCore(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkGoalCore def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Grind_mkGoalCore___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkGoalCore (boxed)
         l_Lean_Meta_Grind_mkMethods(O, O, O) -> O; // Lean.Meta.Grind.mkMethods def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Grind_mkMethods___boxed(O, O, O, O) -> O; // Lean.Meta.Grind.mkMethods (boxed)
         l_Lean_Meta_Grind_mkMethods___redArg(O) -> O; // Lean.Meta.Grind.mkMethods._redArg def (TObject, Void) : Object
         l_Lean_Meta_Grind_mkMethods___redArg___boxed(O, O) -> O; // Lean.Meta.Grind.mkMethods._redArg (boxed)
-        l_Lean_Meta_Grind_mkOnlyParams(O, O, O, O, O) -> O; // Lean.Meta.Grind.mkOnlyParams def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_mkOnlyParams___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkOnlyParams (boxed)
-        l_Lean_Meta_Grind_mkParams(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkParams def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Grind_mkParams___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkParams (boxed)
         l_Lean_Meta_Grind_mkResult(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkResult def (@& Object, TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Grind_mkResult___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mkResult (boxed)
         l_Lean_Meta_Grind_traceEMatchDiagsCompact(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Grind.traceEMatchDiagsCompact def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -6064,6 +6046,33 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initCore" = crate::main_hyps::entry_init_core {
         fn l___private_Lean_Meta_Tactic_Grind_Main_0__Lean_Meta_Grind_initCore(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::types::Goal via lean_types::monad::GrindM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Main_0__Lean_Meta_Grind_initCore___boxed;
+    }
+    port "Lean.Meta.Grind.getDefaultExtensionState" = crate::main_driver::exports::get_default_extension_state {
+        fn l_Lean_Meta_Grind_getDefaultExtensionState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::extension::ExtensionState via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_getDefaultExtensionState___boxed;
+        red_arg l_Lean_Meta_Grind_getDefaultExtensionState___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getDefaultExtensionState___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.getOnlyExtensionState" = crate::main_driver::exports::get_only_extension_state {
+        fn l_Lean_Meta_Grind_getOnlyExtensionState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::extension::ExtensionState via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_getOnlyExtensionState___boxed;
+        red_arg l_Lean_Meta_Grind_getOnlyExtensionState___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getOnlyExtensionState___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.getLiaExtensions" = crate::main_driver::exports::get_lia_extensions {
+        fn l_Lean_Meta_Grind_getLiaExtensions(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_getLiaExtensions___boxed;
+        red_arg l_Lean_Meta_Grind_getLiaExtensions___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getLiaExtensions___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.mkParams" = crate::main_driver::exports::mk_params {
+        fn l_Lean_Meta_Grind_mkParams(x0: lean_types::init::grind::config::Config, x1: lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_mkParams___boxed;
+    }
+    port "Lean.Meta.Grind.mkDefaultParams" = crate::main_driver::exports::mk_default_params {
+        fn l_Lean_Meta_Grind_mkDefaultParams(x0: lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_mkDefaultParams___boxed;
+    }
+    port "Lean.Meta.Grind.mkOnlyParams" = crate::main_driver::exports::mk_only_params {
+        fn l_Lean_Meta_Grind_mkOnlyParams(x0: lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_mkOnlyParams___boxed;
     }
 }
 
@@ -8645,37 +8654,6 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_main_pending;
-    port "Lean.Meta.Grind.getDefaultExtensionState" = crate::main_driver::exports::get_default_extension_state {
-        fn l_Lean_Meta_Grind_getDefaultExtensionState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::extension::ExtensionState via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_getDefaultExtensionState___boxed;
-        red_arg l_Lean_Meta_Grind_getDefaultExtensionState___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getDefaultExtensionState___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.getOnlyExtensionState" = crate::main_driver::exports::get_only_extension_state {
-        fn l_Lean_Meta_Grind_getOnlyExtensionState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::grind::extension::ExtensionState via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_getOnlyExtensionState___boxed;
-        red_arg l_Lean_Meta_Grind_getOnlyExtensionState___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getOnlyExtensionState___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.getLiaExtensions" = crate::main_driver::exports::get_lia_extensions {
-        fn l_Lean_Meta_Grind_getLiaExtensions(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_getLiaExtensions___boxed;
-        red_arg l_Lean_Meta_Grind_getLiaExtensions___redArg(x3 borrowed, void) boxed l_Lean_Meta_Grind_getLiaExtensions___redArg___boxed;
-    }
-    port "Lean.Meta.Grind.mkParams" = crate::main_driver::exports::mk_params {
-        fn l_Lean_Meta_Grind_mkParams(x0: lean_types::init::grind::config::Config, x1: lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_mkParams___boxed;
-    }
-    port "Lean.Meta.Grind.mkDefaultParams" = crate::main_driver::exports::mk_default_params {
-        fn l_Lean_Meta_Grind_mkDefaultParams(x0: lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_mkDefaultParams___boxed;
-    }
-    port "Lean.Meta.Grind.mkOnlyParams" = crate::main_driver::exports::mk_only_params {
-        fn l_Lean_Meta_Grind_mkOnlyParams(x0: lean_types::init::grind::config::Config, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::tactic::grind::main::Params via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Grind_mkOnlyParams___boxed;
     }
 }
 

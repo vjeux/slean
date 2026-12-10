@@ -571,4 +571,4 @@ Lean.Elab.Tactic.evalSimpAll = elab::tactic::simp::exports::eval_simp_all
 Lean.Elab.Tactic.elabSimpLocals = elab::tactic::simp::exports::elab_simp_locals
 Lean.Elab.Tactic.tacticToDischarge = elab::tactic::simp::exports::tactic_to_discharge
 Lean.Elab.Tactic.elabSimpConfig = elab::tactic::simp::exports::elab_simp_config
-# pending (batch off until the landing gate): _private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt = elab::tactic::ext::exports::eval_ext
+_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt = elab::tactic::ext::exports::eval_ext

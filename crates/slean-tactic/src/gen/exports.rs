@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3370fd2e088155f5
+//! ports.txt fingerprint: 24cbadc93a117c32
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -1588,6 +1588,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Ext.extCore" = crate::elab::tactic::ext::exports::ext_core {
         fn l_Lean_Elab_Tactic_Ext_extCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::List<lean_types::init::prelude::TSyntax>, x2: &lean_obj::Nat, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::Nat, lean_obj::LArray<lean_types::Prod<lean_types::lean::expr::MVarId, lean_types::List<lean_types::init::prelude::TSyntax>>>> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Tactic_Ext_extCore___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt" = crate::elab::tactic::ext::exports::eval_ext {
+        fn l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt___boxed;
     }
 }
 
@@ -4863,14 +4867,6 @@ lean_obj::export! {
     port "Lean.MVarId.isSubsingleton" = crate::meta::tactic::util::exports::is_subsingleton {
         fn l_Lean_MVarId_isSubsingleton(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_isSubsingleton___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_ext_pending;
-    port "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalExt" = crate::elab::tactic::ext::exports::eval_ext {
-        fn l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
-        boxed l___private_Lean_Elab_Tactic_Ext_0__Lean_Elab_Tactic_Ext_evalExt___boxed;
     }
 }
 
