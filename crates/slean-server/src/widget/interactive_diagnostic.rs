@@ -1,8 +1,7 @@
 //! Port of `Lean.Widget.InteractiveDiagnostic` (`src/Lean/Widget/InteractiveDiagnostic.lean`):
 //! messages as interactive text whose embeds (expressions, goals, widgets, traces) the infoview
-//! renders, and their LSP diagnostics. The derived instances (`StrictOrLazy`'s, `MsgEmbed`'s and
-//! `DiagnosticWith`'s `RpcEncodable`, `Inhabited`, `TypeName`) and the instance constants stay
-//! compiled.
+//! renders, and their LSP diagnostics. The instance objects are built
+//! here; the functions `deriving RpcEncodable` generated (and their packets' JSON) stay compiled.
 
 use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;

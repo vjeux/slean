@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.Requests` (`src/Lean/Server/Requests.lean`): request errors, the
-//! `RequestM` monad's combinators and the global tables of LSP request handlers. The derived
-//! `Inhabited` instances, the constants (`RequestError.fileChanged` and its siblings, the handler
-//! tables, the `MonadLift` instances) and the monad-generic `readDoc` stay compiled.
+//! `RequestM` monad's combinators and the global tables of LSP request handlers. Its constants
+//! and instances (`RequestError.fileChanged` and its siblings, the `MonadLift` instances, the
+//! derived `Inhabited`s) are built here (spec 002 FR16); the handler tables are startup code.
 //!
 //! `RequestM α` (`ReaderT RequestContext (EIO RequestError)`) functions take the context last,
 //! borrowed, and return `Result<α, RequestError>`; `RequestM` actions handed in are closures

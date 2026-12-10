@@ -1,6 +1,7 @@
 //! Port of `Lean.Server.GoTo` (`src/Lean/Server/GoTo.lean`): the targets of go-to-definition,
 //! go-to-declaration and go-to-type-definition for an info node. `locationLinksFromImport` (it
-//! matches a syntax quotation) and the derived `GoToKind` instances stay compiled.
+//! matches a syntax quotation) stays compiled; the derived `GoToKind` functions are generated
+//! (src/gen/derived.rs).
 //!
 //! `GoToM := ReaderT GoToContext MetaM` is the handle `lean_types::monad::GoToM`.
 

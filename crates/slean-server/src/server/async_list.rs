@@ -1,6 +1,6 @@
 //! Port of `Lean.Server.AsyncList` (`src/Lean/Server/AsyncList.lean`): lists whose `delayed`
-//! suffixes are server tasks being evaluated asynchronously, ending in an `ε` on failure. The
-//! `Inhabited` and `Coe` instances stay compiled.
+//! suffixes are server tasks being evaluated asynchronously, ending in an `ε` on failure, with
+//! its `Inhabited` and `Coe` instances.
 //!
 //! Type parameters are erased (`ε` and `α` values are `Obj`); predicates are the caller's Lean
 //! closures (`α → Bool`, the result boxed). Continuations handed to tasks capture

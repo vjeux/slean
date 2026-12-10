@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.Rpc.Basic` (`src/Lean/Server/Rpc/Basic.lean`): RPC references, the
-//! per-session object store and the `RpcEncodable` instances of the server's containers. The
-//! derived instances (`Inhabited`, `BEq`, `Hashable` of `RpcRef`, `ToJson`/`FromJson` of
-//! `RpcWireFormat`) and the instance constants stay compiled.
+//! per-session object store and the `RpcEncodable` instances of the server's containers. Its
+//! instances are built here; the derived functions of `RpcRef` (`BEq`, `Hashable`) stay compiled,
+//! `RpcWireFormat`'s JSON is generated (src/gen/derived.rs).
 //!
 //! `StateM RpcObjectStore α` functions take the store last and return `(a, store)`;
 //! `ReaderT RpcObjectStore (ExceptT String Id) α` ones take it borrowed and return an

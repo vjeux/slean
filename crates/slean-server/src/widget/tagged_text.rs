@@ -1,8 +1,7 @@
 //! Port of `Lean.Widget.TaggedText` (`src/Lean/Widget/TaggedText.lean`): strings with tagged
-//! substrings, the output of pretty-printing with tags. The derived instances (`Inhabited`,
-//! `BEq`, `Repr`, `FromJson`, `ToJson`), the monad-generic traversals (`mapM`, `forM`,
-//! `rewriteM`) and the instance constants (the private `MonadPrettyFormat (StateM TaggedState)`)
-//! stay compiled.
+//! substrings, the output of pretty-printing with tags. The derived `BEq`, `Repr`,
+//! `FromJson` and `ToJson` functions and the private `MonadPrettyFormat (StateM TaggedState)`
+//! instance stay compiled; the instances and the monad-generic traversals are here.
 //!
 //! Tags are erased (`α` values are `Obj`); the functions `map` and `rewrite` take are Lean
 //! closures.
@@ -337,13 +336,27 @@ pub fn inst_from_json_tagged_text_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj 
 type Dict = std::rc::Rc<slean_data::monad::Dict>;
 
 /// `Array.mapM g items` from `i` on, the results pushed onto `acc`: effects left to right.
-fn array_map_m(d: &Dict, items: std::rc::Rc<Vec<TT>>, i: usize, acc: LArray<TT>, g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj>) -> Obj {
+fn array_map_m(
+    d: &Dict,
+    items: std::rc::Rc<Vec<TT>>,
+    i: usize,
+    acc: LArray<TT>,
+    g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj>,
+) -> Obj {
     if i >= items.len() {
         return d.pure(acc.into_obj());
     }
     let x = g(d, items[i].clone());
     let d2 = d.clone();
-    d.bind(x, move |y| array_map_m(&d2, items.clone(), i + 1, acc.clone().push(TT::from_obj(y)), g.clone()))
+    d.bind(x, move |y| {
+        array_map_m(
+            &d2,
+            items.clone(),
+            i + 1,
+            acc.clone().push(TT::from_obj(y)),
+            g.clone(),
+        )
+    })
 }
 
 fn map_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
@@ -352,7 +365,8 @@ fn map_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
         TaggedTextView::Append { a0 } => {
             let items = std::rc::Rc::new(a0.iter().cloned().collect::<Vec<TT>>());
             let f = f.clone();
-            let g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj> = std::rc::Rc::new(move |d, x| map_m_go(d, &f, x));
+            let g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj> =
+                std::rc::Rc::new(move |d, x| map_m_go(d, &f, x));
             let d2 = d.clone();
             d.bind(array_map_m(d, items, 0, LArray::new(), g), move |arr| {
                 d2.pure(TT::append(LArray::from_obj(arr)).into_obj())
@@ -395,7 +409,9 @@ fn for_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
         }
         TaggedTextView::Tag { a0, a1 } => {
             let (d2, f2, a) = (d.clone(), f.clone(), a1.clone());
-            d.bind(f.apply2(a0.clone(), a1.clone().into_obj()), move |_| for_m_go(&d2, &f2, a.clone()))
+            d.bind(f.apply2(a0.clone(), a1.clone().into_obj()), move |_| {
+                for_m_go(&d2, &f2, a.clone())
+            })
         }
         _ => unreachable!(),
     }
@@ -413,7 +429,8 @@ fn rewrite_m_go(d: &Dict, f: &Closure, t: TT) -> Obj {
         TaggedTextView::Append { a0 } => {
             let items = std::rc::Rc::new(a0.iter().cloned().collect::<Vec<TT>>());
             let f = f.clone();
-            let g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj> = std::rc::Rc::new(move |d, x| rewrite_m_go(d, &f, x));
+            let g: std::rc::Rc<dyn Fn(&Dict, TT) -> Obj> =
+                std::rc::Rc::new(move |d, x| rewrite_m_go(d, &f, x));
             let d2 = d.clone();
             d.bind(array_map_m(d, items, 0, LArray::new(), g), move |arr| {
                 d2.pure(TT::append(LArray::from_obj(arr)).into_obj())

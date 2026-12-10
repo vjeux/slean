@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.Watchdog` (`src/Lean/Server/Watchdog.lean`): the language server's main
 //! process, which starts a file worker per document and routes messages between the client and
 //! them. Its constants (`workerCfg`, `RequestQueueMap.empty`, `RequestData.empty`, the server
-//! capabilities), built here too (spec 002 FR16).
+//! capabilities) are built here too (spec 002 FR16).
 //!
 //! `ServerM := ReaderT ServerContext IO` functions take the context last, borrowed.
 
@@ -3773,40 +3773,58 @@ pub fn reference_data_modify_references_m(
     let refs = rd.references().clone();
     let rd = rd.with_references(crate::server::references::references_empty());
     let d2 = d.clone();
-    d.bind(lean_obj::closure::Closure::from_obj(f).apply1(refs.into_obj()), move |refs| {
-        d2.pure(
-            rd.clone()
-                .with_references(lean_types::lean::server::references::References::from_obj(refs))
-                .into_obj(),
-        )
-    })
+    d.bind(
+        lean_obj::closure::Closure::from_obj(f).apply1(refs.into_obj()),
+        move |refs| {
+            d2.pure(
+                rd.clone()
+                    .with_references(lean_types::lean::server::references::References::from_obj(
+                        refs,
+                    ))
+                    .into_obj(),
+            )
+        },
+    )
 }
 
 /// The `forIn` of `RequestQueueMap.instForIn…`: `map.queue.forIn (fun _ a b => f a b) init`, the
 /// queue's entries in key order until `f` answers `.done`.
-fn request_queue_map_for_in(d: std::rc::Rc<slean_data::monad::Dict>, map: Obj, init: Obj, f: Obj) -> Obj {
+fn request_queue_map_for_in(
+    d: std::rc::Rc<slean_data::monad::Dict>,
+    map: Obj,
+    init: Obj,
+    f: Obj,
+) -> Obj {
     use lean_types::lean::server::watchdog::{RequestQueueMap, RequestQueueMapApi as _};
-    let entries: Vec<Obj> = RequestQueueMap::from_obj(map)
-        .queue()
-        .foldl(Vec::new(), |mut acc, _, a| {
-            acc.push(a.clone().into_obj());
-            acc
-        });
-    fn go(d: std::rc::Rc<slean_data::monad::Dict>, entries: std::rc::Rc<Vec<Obj>>, i: usize, b: Obj, f: Obj) -> Obj {
+    let entries: Vec<Obj> =
+        RequestQueueMap::from_obj(map)
+            .queue()
+            .foldl(Vec::new(), |mut acc, _, a| {
+                acc.push(a.clone().into_obj());
+                acc
+            });
+    fn go(
+        d: std::rc::Rc<slean_data::monad::Dict>,
+        entries: std::rc::Rc<Vec<Obj>>,
+        i: usize,
+        b: Obj,
+        f: Obj,
+    ) -> Obj {
         if i >= entries.len() {
             return d.pure(b);
         }
         let step = lean_obj::closure::Closure::cast_ref(&f).apply2(entries[i].clone(), b);
         let d2 = d.clone();
-        d.bind(step, move |step| {
-            match lean_types::init::core::ForInStep::<Obj>::cast_ref(&step).view() {
+        d.bind(
+            step,
+            move |step| match lean_types::init::core::ForInStep::<Obj>::cast_ref(&step).view() {
                 lean_types::init::core::ForInStepView::Done { a0 } => d2.pure(a0.clone()),
                 lean_types::init::core::ForInStepView::Yield { a0 } => {
                     go(d2.clone(), entries.clone(), i + 1, a0.clone(), f.clone())
                 }
                 _ => unreachable!(),
-            }
-        })
+            },
+        )
     }
     go(d, std::rc::Rc::new(entries), 0, init, f)
 }

@@ -1,6 +1,6 @@
 //! Port of `Lean.Server.CodeActions.Basic` (`src/Lean/Server/CodeActions/Basic.lean`): code
 //! action providers. The request handlers (they evaluate providers through the monad-generic
-//! `evalCodeActionProvider`), the attribute registration and the instances stay compiled.
+//! `evalCodeActionProvider`), and the attribute registration stay compiled; the instances are built here.
 
 use lean_calls::lean::server::code_actions::basic as ca_calls;
 use lean_obj::monad::LeanRef;

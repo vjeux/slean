@@ -1,7 +1,7 @@
 //! Port of `Lean.Widget.InteractiveGoal` (`src/Lean/Widget/InteractiveGoal.lean`): tactic-mode
-//! and term-mode goals with embedded `CodeWithInfos`. The derived instances (`Inhabited`,
-//! `RpcEncodable`), the instance constants (`Append`, `EmptyCollection`) and the monad-generic
-//! `withGoalCtx` stay compiled (its `MetaM` instance is inlined into `goalToInteractive` here).
+//! and term-mode goals with embedded `CodeWithInfos`. The instances are built here;
+//! the functions `deriving RpcEncodable` generated stay compiled. `withGoalCtx` is here twice:
+//! over the caller's dictionaries, and at `MetaM` for `goalToInteractive`.
 
 use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;
@@ -503,26 +503,39 @@ pub fn with_goal_ctx_generic(
 ) -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::lean::data::options::MonadOptionsApi as _;
-    use lean_types::lean::metavar_context::{MetavarContext, MetavarDeclApi as _, MonadMCtxApi as _};
+    use lean_types::lean::metavar_context::{
+        MetavarContext, MetavarDeclApi as _, MonadMCtxApi as _,
+    };
     let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
     let get_mctx = inst_mctx.get_m_ctx().clone();
     let d2 = d.clone();
     d.bind(get_mctx, move |mctx| {
         let mctx = MetavarContext::from_obj(mctx);
-        match lean_calls::lean::metavar_context::find_decl_q(&mctx, &goal).get().cloned() {
+        match lean_calls::lean::metavar_context::find_decl_q(&mctx, &goal)
+            .get()
+            .cloned()
+        {
             Some(mvar_decl) => {
-                let (inst_control, inst_monad, action) = (inst_control.clone(), inst_monad.clone(), action.clone());
+                let (inst_control, inst_monad, action) =
+                    (inst_control.clone(), inst_monad.clone(), action.clone());
                 d2.bind(inst_options.get_options().clone(), move |opts| {
-                    use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi as _};
+                    use lean_types::lean::hygiene::{
+                        NameSanitizerState, NameSanitizerStateApi as _,
+                    };
                     let st = NameSanitizerState::mk(
                         lean_types::lean::data::options::Options::from_obj(opts),
                         lean_containers::tree_map::raw::empty(),
                         lean_containers::tree_map::raw::empty(),
                     );
                     // `(lctx.sanitizeNames).run' st`.
-                    let r = lean_calls::lean::local_context::sanitize_names(mvar_decl.lctx().clone(), st);
+                    let r = lean_calls::lean::local_context::sanitize_names(
+                        mvar_decl.lctx().clone(),
+                        st,
+                    );
                     let lctx = lean_types::lean::local_context::LocalContext::from_obj(
-                        lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r).fst().clone(),
+                        lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(r)
+                            .fst()
+                            .clone(),
                     );
                     let x = lean_obj::closure::Closure::cast_ref(&action)
                         .apply2(lctx.clone().into_obj(), mvar_decl.clone().into_obj());
@@ -538,10 +551,16 @@ pub fn with_goal_ctx_generic(
             None => {
                 use lean_types::lean::message::{MessageData, MessageDataApi as _};
                 let msg = MessageData::compose(
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("unknown goal ")),
+                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                        "unknown goal ",
+                    )),
                     lean_calls::lean::message::of_name(goal.name().clone()),
                 );
-                lean_calls::lean::exception::throw_error(inst_monad.clone(), inst_error.clone(), msg)
+                lean_calls::lean::exception::throw_error(
+                    inst_monad.clone(),
+                    inst_error.clone(),
+                    msg,
+                )
             }
         }
     })

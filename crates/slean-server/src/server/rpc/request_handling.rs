@@ -1,8 +1,7 @@
 //! Port of `Lean.Server.Rpc.RequestHandling` (`src/Lean/Server/Rpc/RequestHandling.lean`): RPC
 //! procedures (builtin ones in a table, users' in an environment extension) and the
-//! `$/lean/rpc/call` request. `registerRpcProcedure` (it builds its wrapper with a syntax
-//! quotation), the tables, the derived `Inhabited` instance and the `implemented_by` evaluation
-//! stay compiled.
+//! `$/lean/rpc/call` request. The tables (startup code) and the `implemented_by`
+//! evaluation stay compiled; the derived `Inhabited` instance is built here.
 
 use crate::server::requests::{
     request_m_as_task, request_m_bind_wait_find_snap, request_m_map_task_cheap, run_request,

@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.ServerTask` (`src/Lean/Server/ServerTask.lean`): the thin wrapper over
 //! the `Task` API that every task of the language server goes through. New tasks are dedicated
 //! (`Task.Priority.dedicated`) so the elaborator cannot starve them; cheap continuations run
-//! with `sync := true`. The derived `Inhabited` instance and the `Coe` instance stay compiled.
+//! with `sync := true`. Its `Inhabited` and `Coe` instances are built here.
 //!
 //! Type parameters are erased: values of type `α` are `Obj`, actions (`BaseIO α`, `EIO ε α`,
 //! `IO α`) and continuations are the Lean closures the caller passed.

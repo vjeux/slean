@@ -1,8 +1,8 @@
 //! Port of `Lean.Server.FileWorker.SemanticHighlighting`
 //! (`src/Lean/Server/FileWorker/SemanticHighlighting.lean`): semantic tokens with LSP positions,
 //! made non-overlapping and delta-encoded, and the semantic token requests. The token collectors
-//! (they match syntax quotations), the Verso docstring tokens, the constants and the derived
-//! instances stay compiled.
+//! (they match syntax quotations) and the Verso docstring tokens stay compiled; the constants
+//! and instances are built here and the derived functions generated (src/gen/derived.rs).
 
 use crate::server::async_list::{get_finished_prefix_with_timeout, wait_until};
 use crate::server::request_cancellation::request_cancellation_token_cancellation_tasks;

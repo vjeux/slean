@@ -1,7 +1,7 @@
 //! Port of `Lean.Widget.InteractiveCode` (`src/Lean/Widget/InteractiveCode.lean`): code
 //! fragments (usually expressions) pretty-printed with the infos of their subexpressions for
-//! the infoview. The derived instances (`DiffTag`'s JSON, `SubexprInfo`'s `RpcEncodable`) and the
-//! monad-generic `CodeWithInfos.mergePosMap` stay compiled.
+//! the infoview. The instance objects are built
+//! here; the functions `deriving RpcEncodable` generated for `SubexprInfo` stay compiled.
 
 use crate::server::rpc::basic::with_rpc_ref_mk;
 use crate::support;
@@ -193,7 +193,9 @@ pub fn code_with_infos_merge_pos_map(
     let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
         let info = SubexprInfo::from_obj(args.pop().expect("the info"));
         match pos_map_get(&pm, info.subexpr_pos()) {
-            Some(a) => lean_obj::closure::Closure::cast_ref(&merger).apply2(info.into_obj(), a.clone()),
+            Some(a) => {
+                lean_obj::closure::Closure::cast_ref(&merger).apply2(info.into_obj(), a.clone())
+            }
             None => d.pure(info.into_obj()),
         }
     });

@@ -1,6 +1,6 @@
 //! Port of `Lean.Server.Utils` (`src/Lean/Server/Utils.lean`): stream combinators, document
-//! metadata and edits, notification builders and the module/URI mapping. The derived
-//! `Inhabited DocumentMeta` stays compiled.
+//! metadata and edits, notification builders and the module/URI mapping. Its derived
+//! `Inhabited DocumentMeta` is built here.
 
 use lean_calls::init::data::string::basic as string_calls;
 use lean_calls::init::data::string::extra as string_extra;
