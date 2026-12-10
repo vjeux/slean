@@ -1,0 +1,24 @@
+[package]
+name = "slean-elab-decl"
+description = "Lean's declaration elaborators (Lean.Elab.Structure, Inductive, MutualInductive, ComputedFields, PatternVar) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; elab-decl track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# Messages (`m!`), traces and the core monad helpers.
+slean-core = { path = "../slean-core" }
+# The term elaborator's helpers (TermElabM plumbing).
+slean-elab = { path = "../slean-elab" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

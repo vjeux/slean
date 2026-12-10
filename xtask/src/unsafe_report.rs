@@ -20,6 +20,7 @@ const PORTING_CRATES: &[&str] = &[
     "slean-grind",
     "slean-grind-elab",
     "slean-sym",
+    "slean-elab-decl",
     "slean-parser",
     "slean-pp",
     "slean-linter",
@@ -286,6 +287,7 @@ pub(crate) const FORBID: &[&str] = &[
     "lean-containers",
     "slean-sym",
     "slean-grind-elab",
+    "slean-elab-decl",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
