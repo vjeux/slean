@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 896b9dd460ff0862
+//! ports.txt fingerprint: d582cb48a97ad065
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9149,6 +9149,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_extension_pending;
+    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind_default = crate::emt_misc::inst_inhabited_ematch_theorem_kind_default;
+    global l_Lean_Meta_Grind_instInhabitedEMatchTheoremKind = crate::emt_misc::inst_inhabited_ematch_theorem_kind_default;
+    global l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default = crate::emt_misc::inst_inhabited_ematch_theorem_default;
+    global l_Lean_Meta_Grind_instInhabitedEMatchTheorem = crate::emt_misc::inst_inhabited_ematch_theorem_default;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_filter_pending;
     port "_private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.Filter.eval.go" = crate::filter::entry_filter_eval_go {
         fn l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::GoalM<'_>;
@@ -9161,6 +9169,12 @@ lean_obj::export! {
     pending lean_meta_tactic_grind_order_types_pending;
     global l_Lean_Meta_Grind_Order_instInhabitedStruct_default = crate::order::order_m::inst_inhabited_struct_default;
     global l_Lean_Meta_Grind_Order_instInhabitedStruct = crate::order::order_m::inst_inhabited_struct_default;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_theorems_pending;
+    global l_Lean_Meta_Grind_instInhabitedOrigin_default = crate::emt_misc::inst_inhabited_origin_default;
+    global l_Lean_Meta_Grind_instInhabitedOrigin = crate::emt_misc::inst_inhabited_origin_default;
 }
 
 lean_obj::export! {
