@@ -2533,3 +2533,89 @@ pub fn precheck_fun(
     qp::with_new_locals::<Obj>(m, &ids, k.into_obj())?;
     Ok(())
 }
+
+/// The constants `quoteAutoTactic` builds its `Syntax` expression from.
+static QAT_CONSTS: lean_obj::LeanLazy<LArray<Expr>> = lean_obj::LeanLazy::new(|| {
+    use lean_calls::lean::expr::{mk_app, mk_const};
+    use lean_types::lean::level::{Level, LevelApi as _};
+    let c =
+        |n: &[&str], us: Vec<Level>| mk_const(crate::quot::name(n), lean_types::List::from_vec(us));
+    let z = || vec![Level::zero()];
+    let syntax = c(&["Lean", "Syntax"], vec![]);
+    let preresolved = c(&["Lean", "Syntax", "Preresolved"], vec![]);
+    LArray::from_vec(vec![
+        c(&["Lean", "Syntax", "ident"], vec![]),
+        c(&["Lean", "SourceInfo", "none"], vec![]),
+        c(&["String", "toRawSubstring"], vec![]),
+        mk_app(c(&["Array", "empty"], z()), syntax.clone()),
+        c(&["Array", "push"], z()),
+        c(&["Lean", "Syntax", "node"], vec![]),
+        c(&["Lean", "mkAtom"], vec![]),
+        mk_app(c(&["List", "nil"], z()), preresolved.clone()),
+        mk_app(c(&["List", "cons"], z()), preresolved),
+    ])
+});
+
+/// `quoteAutoTactic stx`: the expression of the `Syntax` value `stx` (an auto-param tactic); no
+/// antiquotations, no missing syntax.
+pub fn quote_auto_tactic(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: Syntax,
+) -> core::result::Result<Expr, lean_types::lean::exception::Exception> {
+    use lean_calls::lean::expr::{mk_app, mk_app3, mk_app4, mk_str_lit};
+    use lean_calls::lean::to_expr::name_to_expr_aux;
+    use lean_types::init::prelude::SyntaxView;
+    let k: Vec<Expr> = QAT_CONSTS.get().iter().cloned().collect();
+    let text = |s: &str| string_to_message_data(LString::new(s));
+    match stx.view() {
+        SyntaxView::Ident {
+            val, preresolved, ..
+        } => {
+            let s = lean_calls::init::data::to_string::name::to_string(val.clone(), true);
+            let pre = lean_calls::lean::elab::binders::list_to_expr_aux_at_quote_auto_tactic(
+                &k[7],
+                k[8].clone(),
+                preresolved.clone(),
+            );
+            Ok(mk_app4(
+                k[0].clone(),
+                k[1].clone(),
+                mk_app(k[2].clone(), mk_str_lit(s)),
+                name_to_expr_aux(val.clone()),
+                pre,
+            ))
+        }
+        SyntaxView::Node { kind, args, .. } => {
+            if lean_calls::lean::syntax::is_antiquot(&stx) {
+                lean_calls::lean::elab::binders::throw_error_at_quote_auto_tactic(
+                    m,
+                    &stx,
+                    text("invalid auto tactic, antiquotation is not allowed"),
+                )?;
+                unreachable!("throwErrorAt returns no value")
+            }
+            let quoted = lean_calls::lean::elab::binders::quote_auto_tactic_args_loop(
+                m,
+                kind,
+                args,
+                args.len(),
+                0,
+                k[3].clone(),
+            )?;
+            Ok(mk_app3(
+                k[5].clone(),
+                k[1].clone(),
+                name_to_expr_aux(kind.clone()),
+                quoted,
+            ))
+        }
+        SyntaxView::Atom { val, .. } => Ok(mk_app(k[6].clone(), mk_str_lit(val.clone()))),
+        _ => {
+            lean_calls::lean::elab::binders::throw_error_at_quote_auto_tactic_missing(
+                m,
+                text("invalid auto tactic, tactic is missing"),
+            )?;
+            unreachable!("throwError returns no value")
+        }
+    }
+}
