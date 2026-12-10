@@ -869,3 +869,9 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: Lean.Meta.Sym.foldProjs = sym_m::entry_fold_projs
 # Batch T (kernel-perf): Sym.Util's normalizeLevels over the Rust Core.transform.
 # pending: Lean.Meta.Sym.normalizeLevels = util::entry_normalize_levels
+# Batch T (kernel-perf): SymM's extension states, withNewIssueContext and runShareCommonM.
+# pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl = sym_m::entry_sym_extension_get_state_core_impl
+# pending: Lean.Meta.Sym.SymExtension.getState = sym_m::entry_sym_extension_get_state
+# pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl = sym_m::entry_sym_extension_modify_state_impl
+# pending: Lean.Meta.Sym.withNewIssueContext = sym_m::entry_with_new_issue_context
+# pending: Lean.Meta.Sym.runShareCommonM = sym_m::entry_run_share_common_m

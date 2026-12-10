@@ -901,3 +901,150 @@ pub fn entry_unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 pub fn entry_fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     fold_projs(m, e)
 }
+
+// ----- The extension states, `withNewIssueContext` and `runShareCommonM`.
+
+/// `ext.getStateCore extensions` (`SymExtension.getStateCoreImpl`, private): the extension's
+/// state, `extensions[ext.id]!` (the default state, after Lean's panic, when out of range).
+pub fn sym_extension_get_state_core(
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    extensions: &lean_obj::LArray<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::SymExtensionApi;
+    let found = ext
+        .id()
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .and_then(|i| extensions.get(i).cloned());
+    match found {
+        Some(st) => st,
+        None => {
+            lean_panic("Error: index out of bounds");
+            // `instInhabitedSymExtensionState`'s `default`: `()`.
+            lean_obj::Obj::boxed(0)
+        }
+    }
+}
+
+/// `ext.getState`: the extension's state in the current `SymM` state.
+pub fn sym_extension_get_state(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::SymStateApi;
+    let extensions = s.with_state(|st| st.extensions().clone());
+    sym_extension_get_state_core(ext, &extensions)
+}
+
+/// `ext.modifyState f` (`SymExtension.modifyStateImpl`, private): the extension's state replaced
+/// by `f` of it (`Array.modify`: nothing when out of range).
+pub fn sym_extension_modify_state(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+) {
+    use lean_types::lean::meta::sym::sym_m::{SymExtensionApi, SymStateApi};
+    let Some(i) = ext.id().to_u64().and_then(|i| usize::try_from(i).ok()) else {
+        return;
+    };
+    s.state().update(|st| {
+        let exts = st.extensions().clone();
+        match exts.get(i).cloned() {
+            Some(old) => {
+                // `Array.modify`: the slot emptied while `f` runs.
+                let st = st.with_extensions(lean_obj::LArray::new());
+                let exts = exts.set(i, lean_obj::Obj::boxed(0));
+                let new = f(old);
+                st.with_extensions(exts.set(i, new))
+            }
+            None => st,
+        }
+    });
+}
+
+/// `withNewIssueContext x`: `x` with an empty issue list, its issues then put before the saved
+/// ones (also when `x` fails).
+pub fn with_new_issue_context<R>(
+    s: &mut SymM<'_>,
+    f: impl FnOnce(&mut SymM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::sym::sym_m::SymStateApi;
+    let saved = s.with_state(|st| st.issues().clone());
+    s.state()
+        .update(|st| st.with_issues(lean_types::List::nil()));
+    let r = f(s);
+    s.state().update(|st| {
+        let issues: Vec<MessageData> = st.issues().iter().cloned().collect();
+        let all = issues
+            .into_iter()
+            .rev()
+            .fold(saved, |l, m| lean_types::List::cons(m, l));
+        st.with_issues(all)
+    });
+    r
+}
+
+/// `SymExtension.getStateCoreImpl ext extensions`.
+pub fn entry_sym_extension_get_state_core_impl(
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    extensions: &lean_obj::LArray<lean_obj::Obj>,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    Ok(sym_extension_get_state_core(ext, extensions))
+}
+
+/// `ext.getState`.
+pub fn entry_sym_extension_get_state(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+) -> Res<lean_obj::Obj> {
+    Ok(sym_extension_get_state(s, ext))
+}
+
+/// `SymExtension.modifyStateImpl ext f` for a compiled `f`.
+pub fn entry_sym_extension_modify_state_impl(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    f: lean_obj::Obj,
+) -> Res<()> {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    sym_extension_modify_state(s, ext, |st| f.apply1(st));
+    Ok(())
+}
+
+/// `withNewIssueContext x` for a compiled `x`.
+pub fn entry_with_new_issue_context(s: &mut SymM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    let x = lean_obj::closure::Closure::from_obj(x);
+    with_new_issue_context(s, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `runShareCommonM k ctx` for a compiled `k`: `k ctx` on the hash-consing state (taken out of
+/// the `SymM` state for the run), `.error cache` when a check fails.
+pub fn entry_run_share_common_m(
+    s: &mut SymM<'_>,
+    k: lean_obj::Obj,
+    ctx: ShareCtx,
+) -> Res<lean_types::init::prelude::Except<Cache, lean_obj::Obj>> {
+    use lean_types::lean::meta::sym::sym_m::SymStateApi;
+    let k = lean_obj::closure::Closure::from_obj(k);
+    let mut share = None;
+    s.state().update(|st| {
+        share = Some(st.share().clone());
+        st.with_share(empty_share_state())
+    });
+    let share = share.expect("the state was read");
+    let r: EResult<Cache, AlphaShareCommonState, lean_obj::Obj> =
+        lean_obj::Value::from_obj(k.apply2(ctx.into_obj(), share.into_obj()));
+    let (r, share) = match r.view() {
+        ResultView::Ok { a0, a1 } => (
+            lean_types::init::prelude::Except::ok(a0.clone()),
+            a1.clone(),
+        ),
+        ResultView::Error { a0, a1 } => (
+            lean_types::init::prelude::Except::error(a0.clone()),
+            a1.clone(),
+        ),
+        ResultView::_Phantom(..) => unreachable!(),
+    };
+    s.state().update(|st| st.with_share(share));
+    Ok(r)
+}

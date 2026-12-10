@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: df90fb1a0958b01d
+//! ports.txt fingerprint: 0526d7d33438802f
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6225,6 +6225,31 @@ lean_obj::export! {
     port "Lean.Meta.Sym.foldProjs" = crate::sym_m::entry_fold_projs {
         fn l_Lean_Meta_Sym_foldProjs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_foldProjs___boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.getStateCoreImpl" = crate::sym_m::entry_sym_extension_get_state_core_impl {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>, x2: &lean_obj::LArray<lean_obj::Obj>, x3: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl___boxed;
+        red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl___redArg(x1 borrowed, x2 borrowed, void) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_getStateCoreImpl___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.SymExtension.getState" = crate::sym_m::entry_sym_extension_get_state {
+        fn l_Lean_Meta_Sym_SymExtension_getState(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_SymExtension_getState___boxed;
+        red_arg l_Lean_Meta_Sym_SymExtension_getState___redArg(x1 borrowed, x3 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Sym_SymExtension_getState___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl" = crate::sym_m::entry_sym_extension_modify_state_impl {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::SymM<'_>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl___boxed;
+        red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl___redArg(x1 borrowed, x2, x4 borrowed, void) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_SymExtension_modifyStateImpl___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.withNewIssueContext" = crate::sym_m::entry_with_new_issue_context {
+        fn l_Lean_Meta_Sym_withNewIssueContext(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot restored, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_withNewIssueContext___boxed;
+        red_arg l_Lean_Meta_Sym_withNewIssueContext___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Meta_Sym_withNewIssueContext___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.runShareCommonM" = crate::sym_m::entry_run_share_common_m {
+        fn l_Lean_Meta_Sym_runShareCommonM(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::meta::sym::alpha_share_common::Context, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::init::prelude::Except<lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::meta::sym::expr_ptr::ExprPtr, lean_types::lean::expr::Expr>, lean_obj::Obj> via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_runShareCommonM___boxed;
+        red_arg l_Lean_Meta_Sym_runShareCommonM___redArg(x1, x2, x4 borrowed, void) boxed l_Lean_Meta_Sym_runShareCommonM___redArg___boxed;
     }
 }
 
