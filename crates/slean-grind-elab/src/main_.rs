@@ -1281,7 +1281,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `elabResetGrindAttrs`: `reset_grind_attrs%`, grind's `cases` types, injectivity and
 /// E-matching theorems emptied (symbol priorities and homomorphisms kept).
-pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: Syntax) -> Res<()> {
+pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Syntax) -> Res<()> {
     use lean_obj::Value;
     use lean_types::lean::meta::tactic::grind::extension::{ExtensionState, ExtensionStateApi};
     let x = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(

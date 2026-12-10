@@ -33,3 +33,12 @@ lean_obj::global! {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM`
     pub static INST_MONAD_GET_VAR_M: lean_types::lean::meta::sym::arith::monad_var::MonadGetVar<lean_obj::Obj> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.denoteExpr._at_._private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppBasis?.spec_0` (calls-aux.txt)
+    pub fn pp_eq_cnstr_denote_expr(m: &mut lean_types::monad::MetaM<'_>, c: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr, s: lean_obj::Obj) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_denoteExpr___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_ppBasis_x3f_spec__0"(c, s, m..4);
+    /// `Lean.Meta.Grind.Arith.CommRing.DiseqCnstr.denoteExpr._at_._private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppDiseqs?.spec_0` (calls-aux.txt)
+    pub fn pp_diseq_cnstr_denote_expr(m: &mut lean_types::monad::MetaM<'_>, c: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::DiseqCnstr, s: lean_obj::Obj) -> core::result::Result<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_DiseqCnstr_denoteExpr___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_ppDiseqs_x3f_spec__0"(c, s, m..4);
+    /// `Lean.toTraceElem._at_._private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.ppBasis?.spec_1` (calls-aux.txt)
+    pub fn pp_to_trace_elem(e: lean_types::lean::expr::Expr, cls: lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData = "l_Lean_toTraceElem___at___00__private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_ppBasis_x3f_spec__1"(e, cls);
+}

@@ -5,6 +5,7 @@ pub mod internalize;
 pub mod inv;
 pub mod non_comm;
 pub mod power;
+pub mod pp;
 pub mod proof;
 pub mod ring_id;
 pub mod ring_m;
