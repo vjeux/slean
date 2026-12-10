@@ -1439,3 +1439,4 @@ Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform = term::term_elab_m::tactic
 _private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go._lam_0 = app::add_lval_arg_ty_ctor_msg (via Lean.Meta.MetaM)
 _private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go = app::add_lval_arg_go
 _private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg = app::add_lval_arg
+Lean.Elab.Command.mkMetaContext = command::mk_meta_context
