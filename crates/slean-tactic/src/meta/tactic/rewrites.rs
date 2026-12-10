@@ -32,6 +32,7 @@ static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ_SYMM: LeanStatic<Name> = LeanStatic::new();
 static TRACE_REWRITES: LeanStatic<Name> = LeanStatic::new();
+static TRACE_REWRITES_LEMMAS: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -46,6 +47,7 @@ pub fn init() {
     NAME_IFF.set(names::simple("Iff"));
     NAME_EQ_SYMM.set(dotted(&["Eq", "symm"]));
     TRACE_REWRITES.set(dotted(&["Tactic", "rewrites"]));
+    TRACE_REWRITES_LEMMAS.set(dotted(&["Tactic", "rewrites", "lemmas"]));
 }
 
 const FORWARD_WEIGHT: u64 = 2;
@@ -177,10 +179,10 @@ fn pp_result(m: &mut MetaM<'_>, r: &RewriteResult) -> MetaResult<String> {
 
 pub use lean_types::lean::meta::tactic::rewrites::SideConditions;
 
-/// `rwLemma ctx goal target side lem symm weight` (the compiled original; `lem` is the
-/// `Expr ⊕ Name` candidate).
+/// `rwLemma ctx goal target side lem symm weight` (the compiled original, until the port's batch
+/// is switched on; `lem` is the `Expr ⊕ Name` candidate).
 #[allow(clippy::too_many_arguments)]
-fn rw_lemma(
+fn rw_lemma_compiled(
     m: &mut MetaM<'_>,
     ctx: &MetavarContext,
     goal: &MVarId,
@@ -202,6 +204,308 @@ fn rw_lemma(
     )?
     .get()
     .cloned())
+}
+
+/// `orElse x y` in `MetaM` (`<|>`): `y` from the state before `x` when `x` throws.
+fn meta_or_else<T>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+    y: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    let s = m.save_state()?;
+    lean_obj::except::try_catch(m, x, |m, _| {
+        m.restore(&s)?;
+        y(m)
+    })
+}
+
+/// `Rewrites.solveByElim goals depth`: `solve_by_elim` (with `symm`, without `exfalso`) on the side
+/// goals, using the local hypotheses; `failure` unless every goal is closed.
+pub fn solve_by_elim(m: &mut MetaM<'_>, goals: List<MVarId>, depth: u64) -> MetaResult<()> {
+    use crate::meta::tactic::solve_by_elim as sbe;
+    use lean_types::lean::meta::tactic::solve_by_elim::{
+        ApplyRulesConfig, ApplyRulesConfigApi, SolveByElimConfig, SolveByElimConfigApi,
+    };
+    let arc = ApplyRulesConfig::mk(
+        sbe::default_backtrack_config(depth),
+        sbe::default_apply_config(),
+        lean_types::init::meta_types::TransparencyMode::Default,
+        true,
+        false,
+    );
+    let cfg = SolveByElimConfig::mk(arc, true, true, true, false);
+    let r = lean_calls::lean::meta::tactic::solve_by_elim::mk_assumption_set(
+        m,
+        false,
+        false,
+        List::nil(),
+        List::nil(),
+        LArray::new(),
+    )?;
+    let (lemmas, ctx) = (r.fst().clone(), r.snd().clone());
+    let rest = sbe::solve_by_elim(m, cfg, lemmas, ctx, goals)?;
+    if !rest.is_nil() {
+        return calls::failure(m);
+    }
+    Ok(())
+}
+
+/// `rwLemma ctx goal target side lem symm weight`: the rewrite by `lem` (a hypothesis, or a
+/// constant at fresh universe levels), its side conditions discharged as `side` says.
+#[allow(clippy::too_many_arguments)]
+pub fn rw_lemma(
+    m: &mut MetaM<'_>,
+    ctx: &MetavarContext,
+    goal: &MVarId,
+    target: &Expr,
+    side: SideConditions,
+    lem: &Obj,
+    symm: bool,
+    weight: &Nat,
+) -> MetaResult<Option<RewriteResult>> {
+    use lean_types::init::core::{Sum, SumView};
+    with_mctx(m, ctx, |m| {
+        let lem = Sum::<Expr, Name>::from_obj(lem.clone());
+        let expr = match lem.view() {
+            SumView::Inl { val } => Some(val.clone()),
+            SumView::Inr { val } => {
+                let n = val.clone();
+                meta_or_else(
+                    m,
+                    |m| calls::mk_const_with_fresh_mvar_levels(m, n).map(Some),
+                    |_| Ok(None),
+                )?
+            }
+        };
+        let Some(expr) = expr else {
+            return Ok(None);
+        };
+        let e0 = expr.clone();
+        slean_core::rt::trace::trace(m, TRACE_REWRITES.get(), || {
+            slean_core::m!("considering ", if symm { "← " } else { "" }, &e0)
+        })?;
+        let config = crate::elab::tactic::rewrite::default_rewrite_config();
+        let (g, t, e1) = (goal.clone(), target.clone(), expr.clone());
+        let Some(result) = meta_or_else(
+            m,
+            |m| crate::meta::tactic::rewrite::rewrite(m, &g, t, e1, symm, &config).map(Some),
+            |_| Ok(None),
+        )?
+        else {
+            return Ok(None);
+        };
+        if result.mvar_ids().is_nil() {
+            let mctx = m.mctx();
+            let rfl = dischargable_with_rfl(m, &mctx, result.e_new())?;
+            return Ok(Some(RewriteResult::mk(
+                expr,
+                symm,
+                weight.clone(),
+                result,
+                mctx,
+                rfl,
+            )));
+        }
+        // Side conditions, discharged with the local hypotheses.
+        let side_goals = result.mvar_ids().clone();
+        let discharge = match side {
+            SideConditions::None => false,
+            SideConditions::Assumption => meta_or_else(
+                m,
+                |m| {
+                    for g in side_goals.iter() {
+                        crate::meta::tactic::assumption::assumption(m, g)?;
+                    }
+                    Ok(true)
+                },
+                |_| Ok(false),
+            )?,
+            SideConditions::SolveByElim => meta_or_else(
+                m,
+                |m| solve_by_elim(m, side_goals.clone(), 6).map(|()| true),
+                |_| Ok(false),
+            )?,
+        };
+        if !discharge {
+            return Ok(None);
+        }
+        // The expression rewritten by, reconstructed.
+        let Some(expr) = rewrite_result_lemma(&result) else {
+            return Ok(None);
+        };
+        let expr = m.instantiate_mvars(expr);
+        let (expr, symm) = if is_app_of_arity(&expr, NAME_EQ_SYMM.get(), 4) {
+            (get_arg(&expr, 3), true)
+        } else {
+            (expr, false)
+        };
+        let mctx = m.mctx();
+        let rfl = dischargable_with_rfl(m, &mctx, result.e_new())?;
+        Ok(Some(RewriteResult::mk(
+            expr,
+            symm,
+            weight.clone(),
+            result,
+            mctx,
+            rfl,
+        )))
+    })
+}
+
+/// `getSubexpressionMatches op e`: the matches of `op` on `e` and its subexpressions, those of
+/// larger subexpressions (and more specific ones) first.
+pub fn get_subexpression_matches<T: Clone>(
+    m: &mut MetaM<'_>,
+    op: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<Vec<T>>,
+    e: &Expr,
+) -> MetaResult<Vec<T>> {
+    match e.view() {
+        ExprView::Bvar { .. } => Ok(Vec::new()),
+        ExprView::ForallE { .. } => m.forall_telescope(e.clone(), false, |m, args, body| {
+            let mut acc = get_subexpression_matches(m, op, &body)?;
+            acc.reverse();
+            for arg in args {
+                let t = m.infer_type(arg.clone())?;
+                acc.extend(get_subexpression_matches(m, op, &t)?);
+            }
+            Ok(acc)
+        }),
+        ExprView::Lam { .. } | ExprView::LetE { .. } => slean_meta::imports::lambda_telescope_imp(
+            m,
+            e.clone(),
+            true,
+            true,
+            true,
+            false,
+            None,
+            false,
+            |m, args, body| {
+                let mut acc = get_subexpression_matches(m, op, &body)?;
+                acc.reverse();
+                for arg in args {
+                    let t = m.infer_type(arg.clone())?;
+                    acc.extend(get_subexpression_matches(m, op, &t)?);
+                }
+                Ok(acc)
+            },
+        ),
+        _ => {
+            let mut acc = op(m, e)?;
+            acc.reverse();
+            // `e.foldlM`: the immediate children, as `traverseChildren` visits them.
+            let children: Vec<Expr> = match e.view() {
+                ExprView::App { r#fn, arg } => vec![r#fn.clone(), arg.clone()],
+                ExprView::Mdata { expr, .. } => vec![expr.clone()],
+                ExprView::Proj { r#struct, .. } => vec![r#struct.clone()],
+                _ => Vec::new(),
+            };
+            for c in &children {
+                acc.extend(get_subexpression_matches(m, op, c)?);
+            }
+            Ok(acc)
+        }
+    }
+}
+
+/// A rewrite candidate: a hypothesis or a lemma name, its direction and its weight.
+type Candidate = (Obj, bool, Nat);
+
+/// `(n, s, w)` as `toMessageData` shows it: `(n, (s, w))`.
+fn candidate_message(n: &Name, s: bool, w: &Nat) -> lean_types::lean::message::MessageData {
+    use lean_calls::lean::message::paren;
+    use slean_core::rt::message::{of_format, of_name};
+    let line = || of_format(lean_types::init::data::format::basic::Format::line());
+    let inner = paren(slean_core::m!(
+        if s { "true" } else { "false" },
+        ",",
+        line(),
+        calls::nat_to_usize(w)
+    ));
+    paren(slean_core::m!(of_name(n), ",", line(), inner))
+}
+
+/// `rewriteCandidates hyps moduleRef target forbidden`: the hypotheses, then the lemmas whose
+/// discrimination tree keys match a subexpression of `target`, best weights first, each name and
+/// direction once.
+pub fn rewrite_candidates(
+    m: &mut MetaM<'_>,
+    hyps: &LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>,
+    module_ref: &lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<
+        Prod<Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>,
+    >,
+    target: &Expr,
+    forbidden: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+) -> MetaResult<Vec<Candidate>> {
+    use lean_containers::TreeSetExt;
+    use lean_types::BoxedApi;
+    // Every lemma that could match some subexpression.
+    let mut op = |m: &mut MetaM<'_>, e: &Expr| {
+        let r = lean_calls::lean::meta::tactic::rewrites::rw_find_decls(
+            m,
+            module_ref.clone(),
+            e.clone(),
+        )?;
+        Ok(r.iter()
+            .map(|p| (p.fst().clone(), p.snd().fst().get(), p.snd().snd().clone()))
+            .collect::<Vec<(Name, bool, Nat)>>())
+    };
+    let mut candidates = get_subexpression_matches(m, &mut op, target)?;
+    // Sorted by weight (the discriminant key's length, doubled for the forward implication):
+    // `insertionSort` with `rp > sp`.
+    for i in 1..candidates.len() {
+        let mut j = i;
+        while j > 0 && candidates[j].2 > candidates[j - 1].2 {
+            candidates.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+    // Deduplicated, keeping the residual order of the discrimination tree.
+    let mut forward: HashSet<Name> = HashSet::new();
+    let mut backward: HashSet<Name> = HashSet::new();
+    let mut deduped: Vec<(Name, bool, Nat)> = Vec::new();
+    for (l, s, w) in candidates {
+        if forbidden.contains(lean_containers::name::quick_cmp, &l) {
+            continue;
+        }
+        if s {
+            if !backward.contains(&l) {
+                deduped.push((l.clone(), s, w));
+                backward.insert(l);
+            }
+        } else if !forward.contains(&l) {
+            deduped.push((l.clone(), s, w));
+            forward.insert(l);
+        }
+    }
+    let d2 = deduped.clone();
+    slean_core::rt::trace::trace(m, TRACE_REWRITES_LEMMAS.get(), || {
+        slean_core::m!(
+            "Candidate rewrite lemmas:\n",
+            slean_core::rt::message::of_list(List::from_vec(
+                d2.iter()
+                    .map(|(n, s, w)| candidate_message(n, *s, w))
+                    .collect()
+            ))
+        )
+    })?;
+    let mut out: Vec<Candidate> = hyps
+        .iter()
+        .map(|h| {
+            (
+                lean_types::init::core::Sum::<Expr, Name>::inl(h.fst().clone()).into_obj(),
+                h.snd().fst().get(),
+                h.snd().snd().clone(),
+            )
+        })
+        .collect();
+    out.extend(deduped.into_iter().map(|(l, s, w)| {
+        (
+            lean_types::init::core::Sum::<Expr, Name>::inr(l).into_obj(),
+            s,
+            w,
+        )
+    }));
+    Ok(out)
 }
 
 /// `RewriteResult.newGoal r`.
@@ -236,7 +540,7 @@ pub fn take_list_aux(
         let side = cfg.side();
         let res = without_modifying_state(m, |m| {
             with_mctx(m, cfg.mctx(), |m| {
-                rw_lemma(
+                rw_lemma_compiled(
                     m,
                     cfg.mctx(),
                     cfg.goal(),
@@ -329,6 +633,71 @@ pub fn find_rewrites(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn rw_lemma(
+        m: &mut MetaM<'_>,
+        ctx: MetavarContext,
+        goal: MVarId,
+        target: Expr,
+        side: SideConditions,
+        lem: Obj,
+        symm: bool,
+        weight: Nat,
+    ) -> MetaResult<lean_types::Option<RewriteResult>> {
+        crate::init_ports();
+        super::rw_lemma(m, &ctx, &goal, &target, side, &lem, symm, &weight)
+            .map(lean_types::Option::from_option)
+    }
+
+    pub fn solve_by_elim(m: &mut MetaM<'_>, goals: List<MVarId>, depth: Nat) -> MetaResult<Obj> {
+        crate::init_ports();
+        super::solve_by_elim(m, goals, calls::nat_to_usize(&depth) as u64).map(|()| Obj::boxed(0))
+    }
+
+    pub fn get_subexpression_matches(
+        m: &mut MetaM<'_>,
+        op: Obj,
+        e: Expr,
+    ) -> MetaResult<LArray<Obj>> {
+        crate::init_ports();
+        use lean_obj::Value;
+        let mut f = |m: &mut MetaM<'_>, e: &Expr| {
+            let r = lean_obj::closure::Closure::from_obj(op.clone())
+                .call(m, vec![e.clone().into_obj()])
+                .map_err(Exception::from_obj)?;
+            Ok(LArray::<Obj>::from_obj(r)
+                .iter()
+                .cloned()
+                .collect::<Vec<Obj>>())
+        };
+        super::get_subexpression_matches(m, &mut f, &e).map(LArray::from_vec)
+    }
+
+    pub fn rewrite_candidates(
+        m: &mut MetaM<'_>,
+        hyps: LArray<Prod<Expr, Prod<lean_types::Boxed<bool>, Nat>>>,
+        module_ref: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<
+            Prod<Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>,
+        >,
+        target: Expr,
+        forbidden: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    ) -> MetaResult<
+        LArray<Prod<lean_types::init::core::Sum<Expr, Name>, Prod<lean_types::Boxed<bool>, Nat>>>,
+    > {
+        crate::init_ports();
+        let r = super::rewrite_candidates(m, &hyps, &module_ref, &target, forbidden)?;
+        Ok(LArray::from_vec(
+            r.into_iter()
+                .map(|(l, s, w)| {
+                    Prod::new(
+                        lean_types::init::core::Sum::from_obj(l),
+                        Prod::new(lean_types::Boxed::new(s), w),
+                    )
+                })
+                .collect(),
+        ))
+    }
 
     pub fn rewrite_result_lemma(r: &MetaRewriteResult) -> lean_types::Option<Expr> {
         crate::init_ports();

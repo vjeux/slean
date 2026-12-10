@@ -65,3 +65,10 @@ lean_obj::import! {
     #[slot]
     pub fn check_inductive(local_decl0: &lean_types::lean::local_context::LocalDecl, a1: &lean_types::lean::meta::tactic::r#try::collect::Context, a2: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::r#try::collect::Result>, a3: &lean_types::lean::meta::basic::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a5: &lean_types::lean::core_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Try_Collector_checkInductive";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Meta.Try.Collector.OrdSet.insert._at_.Lean.Meta.Try.Collector.saveConst.spec_0` (calls-aux.txt)
+    pub fn ord_set_insert_at_save_const(s: lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_types::init::prelude::Name>, a: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_types::init::prelude::Name> = "l_Lean_Meta_Try_Collector_OrdSet_insert___at___00Lean_Meta_Try_Collector_saveConst_spec__0"(s, a);
+    /// `Lean.Meta.Try.Collector.OrdSet.insert._at_.Lean.Meta.Try.Collector.saveLibSearchCandidates.spec_0` (calls-aux.txt)
+    pub fn ord_set_insert_at_save_lib_search_candidates(s: lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>>, a: lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>) -> lean_types::lean::meta::tactic::r#try::collect::OrdSet<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind>> = "l_Lean_Meta_Try_Collector_OrdSet_insert___at___00Lean_Meta_Try_Collector_saveLibSearchCandidates_spec__0"(s, a);
+}

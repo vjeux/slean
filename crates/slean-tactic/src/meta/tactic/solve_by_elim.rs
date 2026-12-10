@@ -711,7 +711,7 @@ pub mod exports {
 
 /// `{ maxDepth }` for `BacktrackConfig`: Lean's default hooks (`proc := fun _ _ => pure none`,
 /// `suspend := fun _ => pure false`, `discharge := fun _ => failure`).
-fn default_backtrack_config(max_depth: u64) -> BacktrackConfig {
+pub(crate) fn default_backtrack_config(max_depth: u64) -> BacktrackConfig {
     let proc_ = Closure::from_monadic_fn::<MetaFamily>(2, |_, _| {
         Ok(lean_types::Option::<List<MVarId>>::none().into_obj())
     });
@@ -729,7 +729,7 @@ fn default_backtrack_config(max_depth: u64) -> BacktrackConfig {
 }
 
 /// `{} : ApplyConfig`.
-fn default_apply_config() -> ApplyConfig {
+pub(crate) fn default_apply_config() -> ApplyConfig {
     ApplyConfig::mk(
         lean_types::init::meta::defs::ApplyNewGoals::NonDependentFirst,
         true,
