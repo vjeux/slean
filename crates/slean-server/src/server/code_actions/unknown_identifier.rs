@@ -576,8 +576,336 @@ pub fn mk_import_text(ctx: &ContextInfo, module: &Name) -> String {
     text
 }
 
+// ---------------------------------------------------------------------------------------------
+// The handlers
+
+use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionParams};
+use lean_types::lean::data::lsp::internal::{
+    LeanIdentifier, LeanQueryModuleParams, LeanQueryModuleResponse,
+};
+use lean_types::lean::server::requests::{RequestContext, RequestError};
+
+/// `RequestM.sendServerRequest LeanQueryModuleParams LeanQueryModuleResponse "$/lean/queryModule"
+/// { sourceRequestID := id, queries := queries.map (·.toLeanModuleQuery) }`.
+fn send_query_module(
+    id: &lean_types::lean::data::json_rpc::RequestID,
+    queries: &[Query],
+    rc: &RequestContext,
+) -> Result<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, RequestError> {
+    use lean_calls::lean::data::lsp::internal as internal_calls;
+    let module_queries = LArray::from_vec(
+        queries
+            .iter()
+            .map(|q| q.to_lean_module_query().clone())
+            .collect(),
+    );
+    let params = LeanQueryModuleParams::mk(id.clone(), module_queries);
+    crate::server::requests::request_m_send_server_request(
+        Value::from_obj(
+            internal_calls::INST_TO_JSON_LEAN_QUERY_MODULE_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        Value::from_obj(
+            internal_calls::INST_FROM_JSON_LEAN_QUERY_MODULE_RESPONSE
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        &Value::from_obj(
+            internal_calls::INST_INHABITED_LEAN_QUERY_MODULE_RESPONSE
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        lean_obj::LString::new("$/lean/queryModule"),
+        params.into_obj(),
+        rc,
+    )
+}
+
+/// The response's results when it is `.success`.
+fn query_module_results(r: lean_obj::Obj) -> Option<LArray<LArray<LeanIdentifier>>> {
+    use lean_types::lean::data::lsp::internal::LeanQueryModuleResponseApi as _;
+    use lean_types::lean::server::requests::{ServerRequestResponse, ServerRequestResponseView};
+    match ServerRequestResponse::<LeanQueryModuleResponse>::from_obj(r).view() {
+        ServerRequestResponseView::Success { response } => Some(response.query_results().clone()),
+        _ => None,
+    }
+}
+
+/// `importInsertionRange`: the line after the header, or the file's start.
+fn import_insertion_range(doc: &EditableDocument) -> lean_types::lean::data::lsp::basic_aux::Range {
+    use lean_types::lean::data::lsp::basic_aux::{Position, PositionApi as _, Range as LspRange};
+    use lean_types::lean::language::lean::types::HeaderParsedSnapshotApi as _;
+    let core = doc.to_editable_document_core();
+    let text = core.meta().text().clone();
+    let pos = match lean_calls::init::prelude::syntax_get_tail_pos_q(core.init_snap().stx(), false)
+        .get()
+    {
+        Some(tail) => {
+            let p = utf16_calls::utf8_pos_to_lsp_pos(text, tail);
+            Position::mk(
+                p.line().add(&lean_obj::Nat::small(1)),
+                lean_obj::Nat::small(0),
+            )
+        }
+        None => Position::mk(lean_obj::Nat::small(0), lean_obj::Nat::small(0)),
+    };
+    LspRange::mk(pos.clone(), pos)
+}
+
+fn text_edit(
+    range: lean_types::lean::data::lsp::basic_aux::Range,
+    new_text: lean_obj::LString,
+) -> TextEdit {
+    TextEdit::mk(
+        range,
+        new_text,
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    )
+}
+
+fn workspace_edit(
+    doc: &EditableDocument,
+    edits: Vec<TextEdit>,
+) -> lean_types::lean::data::lsp::basic::WorkspaceEdit {
+    use lean_types::lean::data::lsp::basic::TextDocumentEdit;
+    let tde = TextDocumentEdit::mk(
+        lean_calls::lean::server::file_worker::utils::versioned_identifier(doc.clone()),
+        LArray::from_vec(edits),
+    );
+    lean_calls::lean::data::lsp::basic::of_text_document_edit(tde)
+}
+
+fn code_action(
+    title: String,
+    kind: &lean_obj::LString,
+    edit: lean_types::lean::data::lsp::basic::WorkspaceEdit,
+    data: lean_types::lean::data::json::basic::Json,
+) -> CodeAction {
+    use lean_types::lean::data::lsp::basic::{PartialResultParams, WorkDoneProgressParams};
+    use lean_types::lean::data::lsp::code_actions::CodeActionApi as _;
+    CodeAction::mk(
+        WorkDoneProgressParams::mk(lean_types::Option::none()),
+        PartialResultParams::mk(lean_types::Option::none()),
+        lean_obj::LString::new(&title),
+        lean_types::Option::some(kind.clone()),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::some(edit),
+        lean_types::Option::none(),
+        lean_types::Option::some(data),
+    )
+}
+
+fn name_str(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+fn env_of(ctx: &ContextInfo) -> lean_types::lean::environment::LeanEnvironment {
+    ctx.to_command_context_info().env().clone()
+}
+
+/// `handleUnknownIdentifierCodeAction id params requestedRange kind` (`RequestM`).
+pub fn handle_unknown_identifier_code_action(
+    id: &lean_types::lean::data::json_rpc::RequestID,
+    params: &CodeActionParams,
+    requested_range: &Range,
+    kind: &lean_obj::LString,
+    rc: &RequestContext,
+) -> Result<Vec<CodeAction>, RequestError> {
+    use lean_types::lean::server::code_actions::unknown_identifier::InsertionApi as _;
+    use lean_types::lean::server::requests::RequestContextApi as _;
+    let doc = rc.doc().clone();
+    let queries = compute_queries(&doc, requested_range.stop(), rc)?;
+    if queries.is_empty() {
+        return Ok(Vec::new());
+    }
+    let response_task = send_query_module(id, &queries, rc)?;
+    let inl = Closure::from_fn(1, |mut a| {
+        lean_obj::Obj::new_ctor(0, [a.remove(0)], 0).finish()
+    });
+    let inr = Closure::from_fn(1, |mut a| {
+        lean_obj::Obj::new_ctor(1, [a.remove(0)], 0).finish()
+    });
+    let cancel_task =
+        crate::server::request_cancellation::request_cancellation_token_request_cancellation_task(
+            rc.cancel_tk(),
+        );
+    let tasks = List::from_vec(vec![
+        crate::server::server_task::map_cheap(inl.into_obj(), response_task),
+        crate::server::server_task::map_cheap(inr.into_obj(), cancel_task),
+    ]);
+    let r = crate::server::server_task::wait_any(tasks);
+    let response = match r.ctor() {
+        Some(c) if c.tag() == 0 => query_module_results(c.field(0).clone()),
+        _ => None,
+    };
+    let Some(query_results) = response else {
+        crate::server::requests::request_m_check_cancelled(rc)?;
+        return Ok(Vec::new());
+    };
+    let range = import_insertion_range(&doc);
+    let mut actions = Vec::new();
+    let mut has_unambiguous = false;
+    if query_results.is_empty() {
+        return Ok(Vec::new());
+    }
+    let data = || {
+        crate::server::code_actions::handlers::code_action_resolve_data_to_json(
+            &mk_unknown_identifier_code_action_data(
+                params.clone(),
+                Name::str(
+                    Name::anonymous(),
+                    lean_obj::LString::new("unknownIdentifiers"),
+                ),
+            ),
+        )
+    };
+    for (query, result) in queries.iter().zip(query_results.iter()) {
+        let env = env_of(query.ctx());
+        for ident in result.iter() {
+            let (module, decl) = (ident.module(), ident.decl());
+            let in_env = lean_calls::lean::environment::contains(env.clone(), decl.clone(), true);
+            if !in_env && *module == lean_calls::lean::environment::main_module(&env) {
+                continue;
+            }
+            let insertion = Insertion::from_obj(
+                Closure::from_obj(query.determine_insertion().clone())
+                    .apply(vec![decl.clone().into_obj()]),
+            );
+            if !in_env {
+                let import = text_edit(
+                    range.clone(),
+                    lean_obj::LString::new(&mk_import_text(query.ctx(), module)),
+                );
+                actions.push(code_action(
+                    format!(
+                        "Import {} from {}",
+                        name_str(insertion.full_name()),
+                        name_str(module)
+                    ),
+                    kind,
+                    workspace_edit(&doc, vec![import, insertion.edit().clone()]),
+                    data(),
+                ));
+                if ident.is_exact_match() {
+                    has_unambiguous = true;
+                }
+            } else {
+                actions.push(code_action(
+                    format!("Change to {}", name_str(insertion.full_name())),
+                    kind,
+                    workspace_edit(&doc, vec![insertion.edit().clone()]),
+                    data(),
+                ));
+            }
+        }
+    }
+    if has_unambiguous {
+        actions.push(import_all_unknown_identifiers_code_action(
+            params.clone(),
+            lean_obj::LString::new("quickfix"),
+        ));
+    }
+    Ok(actions)
+}
+
+/// `handleResolveImportAllUnknownIdentifiersCodeAction? id action unknownIdentifierRanges`
+/// (`RequestM`).
+pub fn handle_resolve_import_all_unknown_identifiers_code_action_q(
+    id: &lean_types::lean::data::json_rpc::RequestID,
+    action: &CodeAction,
+    unknown_identifier_ranges: &[Range],
+    rc: &RequestContext,
+) -> Result<Option<CodeAction>, RequestError> {
+    use lean_types::lean::data::lsp::code_actions::CodeActionApi as _;
+    use lean_types::lean::server::code_actions::unknown_identifier::InsertionApi as _;
+    use lean_types::lean::server::requests::RequestContextApi as _;
+    let doc = rc.doc().clone();
+    let mut queries = Vec::new();
+    for r in unknown_identifier_ranges {
+        queries.extend(compute_queries(&doc, r.stop(), rc)?);
+    }
+    if queries.is_empty() {
+        return Ok(None);
+    }
+    let response_task = send_query_module(id, &queries, rc)?;
+    let Some(query_results) = query_module_results(crate::server::server_task::get(response_task))
+    else {
+        return Ok(None);
+    };
+    let range = import_insertion_range(&doc);
+    let mut edits = Vec::new();
+    let mut imports: Vec<Name> = Vec::new();
+    for (q, result) in queries.iter().zip(query_results.iter()) {
+        let env = env_of(q.ctx());
+        let Some(ident) = result.iter().find(|i| {
+            i.is_exact_match()
+                && !lean_calls::lean::environment::contains(env.clone(), i.decl().clone(), true)
+        }) else {
+            continue;
+        };
+        let (module, decl) = (ident.module().clone(), ident.decl().clone());
+        if module == lean_calls::lean::environment::main_module(&env) {
+            continue;
+        }
+        let insertion = Insertion::from_obj(
+            Closure::from_obj(q.determine_insertion().clone()).apply(vec![decl.into_obj()]),
+        );
+        if !imports.contains(&module) {
+            edits.push(text_edit(
+                range.clone(),
+                lean_obj::LString::new(&mk_import_text(q.ctx(), &module)),
+            ));
+        }
+        edits.push(insertion.edit().clone());
+        imports.push(module);
+    }
+    Ok(Some(action.clone().with_edit_q(lean_types::Option::some(
+        workspace_edit(&doc, edits),
+    ))))
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn handle_unknown_identifier_code_action(
+        id: lean_types::lean::data::json_rpc::RequestID,
+        params: CodeActionParams,
+        requested_range: Range,
+        kind: lean_obj::LString,
+        rc: &RequestContext,
+    ) -> Result<LArray<CodeAction>, RequestError> {
+        Ok(LArray::from_vec(
+            super::handle_unknown_identifier_code_action(
+                &id,
+                &params,
+                &requested_range,
+                &kind,
+                rc,
+            )?,
+        ))
+    }
+    pub fn handle_resolve_import_all_unknown_identifiers_code_action_q(
+        id: lean_types::lean::data::json_rpc::RequestID,
+        action: CodeAction,
+        unknown_identifier_ranges: &LArray<Range>,
+        rc: &RequestContext,
+    ) -> Result<lean_types::Option<CodeAction>, RequestError> {
+        let ranges: Vec<Range> = unknown_identifier_ranges.iter().cloned().collect();
+        Ok(lean_types::Option::from_option(
+            super::handle_resolve_import_all_unknown_identifiers_code_action_q(
+                &id, &action, &ranges, rc,
+            )?,
+        ))
+    }
 
     pub fn mk_import_text(ctx: ContextInfo, module: Name) -> lean_obj::LString {
         lean_obj::LString::new(&super::mk_import_text(&ctx, &module))
