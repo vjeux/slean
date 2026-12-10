@@ -188,7 +188,7 @@ pub fn check(base: &str, all: bool) -> Result<(), String> {
         eprintln!("gen-check: the pushed commits touch no generator's inputs or outputs");
         return Ok(());
     }
-    regenerate(&root, &run)
+    regenerate(&root, &run, if all { &[] } else { &changed })
 }
 
 /// `cargo xtask push`'s retry after a clean rebase: the full check passed on the previous base,
@@ -210,7 +210,8 @@ pub fn check_sides(ranges: &[String]) -> Result<(), String> {
         eprintln!("gen-check: no two sides of the batch touch the same generator");
         return Ok(());
     }
-    regenerate(&root, &run)
+    let touched: Vec<&str> = sides.iter().flatten().copied().collect();
+    regenerate(&root, &run, &touched)
 }
 
 /// The generators some two of the path lists select together ([`selected_both`] over each pair).
@@ -236,7 +237,8 @@ pub fn check_retry(base: &str, incoming: &str) -> Result<(), String> {
         eprintln!("gen-check: the incoming commits touch no generator the pushed commits touch");
         return Ok(());
     }
-    regenerate(&root, &run)
+    let touched: Vec<&str> = ours.lines().chain(theirs.lines()).collect();
+    regenerate(&root, &run, &touched)
 }
 
 /// The generators both path lists select.
@@ -289,8 +291,39 @@ pub fn lean_sysroot() -> Result<std::path::PathBuf, String> {
         .ok_or_else(|| "gen-check: set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
 }
 
-/// Reruns `run`, formats, and fails when the tree then differs from what it was.
-fn regenerate(root: &Path, run: &[&Generator]) -> Result<(), String> {
+/// The xtask arguments that rerun `g` for the paths the checked commits touch (spec 016 FR28):
+/// the port exports regenerate only the crates whose `ports.txt` or generated exports changed
+/// (`--crate`), and every crate (`--force`) when the generator or the Lean patches changed, or
+/// when no crate is named (an empty `touched`: `--all`).
+pub fn run_args(root: &Path, g: &Generator, touched: &[&str]) -> Vec<String> {
+    if !g.args.iter().any(|a| a == "--exports") {
+        return g.args.clone();
+    }
+    let generator = touched
+        .iter()
+        .any(|p| ABI_INPUTS.iter().any(|q| p.starts_with(q)) || p.starts_with("lean-patches/"));
+    let crates: std::collections::BTreeSet<&str> = touched
+        .iter()
+        .filter_map(|p| {
+            let (c, file) = p.strip_prefix("crates/")?.split_once('/')?;
+            (file == "ports.txt" || file == "src/gen/exports.rs").then_some(c)
+        })
+        .filter(|c| root.join("crates").join(c).join("ports.txt").exists())
+        .collect();
+    if generator || crates.is_empty() {
+        return g.args.clone();
+    }
+    let mut args: Vec<String> = g.args.iter().filter(|a| *a != "--force").cloned().collect();
+    for c in crates {
+        args.push("--crate".into());
+        args.push(c.into());
+    }
+    args
+}
+
+/// Reruns `run` (its arguments for the `touched` paths, [`run_args`]), formats, and fails when
+/// the tree then differs from what it was.
+fn regenerate(root: &Path, run: &[&Generator], touched: &[&str]) -> Result<(), String> {
     let root = root.to_path_buf();
     let before = git(&root, &["status", "--porcelain", "--untracked-files=all"])?;
     let sysroot = lean_sysroot()?;
@@ -303,19 +336,20 @@ fn regenerate(root: &Path, run: &[&Generator]) -> Result<(), String> {
             );
             continue;
         }
+        let args = run_args(&root, g, touched);
         let t = std::time::Instant::now();
-        eprintln!("gen-check: {} (cargo xtask {})", g.name, g.args.join(" "));
+        eprintln!("gen-check: {} (cargo xtask {})", g.name, args.join(" "));
         let o = Command::new(&cargo)
             .arg("xtask")
-            .args(&g.args)
+            .args(&args)
             .current_dir(&root)
             .env("LEAN_SYSROOT", &sysroot)
             .output()
-            .map_err(|e| format!("cargo xtask {}: {e}", g.args.join(" ")))?;
+            .map_err(|e| format!("cargo xtask {}: {e}", args.join(" ")))?;
         if !o.status.success() {
             return Err(format!(
                 "gen-check: `cargo xtask {}` failed:\n{}",
-                g.args.join(" "),
+                args.join(" "),
                 String::from_utf8_lossy(&o.stderr)
                     .lines()
                     .rev()
@@ -380,6 +414,44 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR28: gen-check reruns the port exports for the crates whose `ports.txt` or
+    /// generated exports changed, and for every crate when the generator itself changed.
+    #[test]
+    fn exports_rerun_only_the_touched_crates() {
+        let root = repo_root();
+        let all = generators(&root);
+        let g = all
+            .iter()
+            .find(|g| g.name == "port exports")
+            .expect("the port exports generator");
+        let args = run_args(
+            &root,
+            g,
+            &[
+                "crates/slean-compiler/ports.txt",
+                "crates/slean-meta/src/gen/exports.rs",
+                "crates/slean-meta/src/lib.rs",
+            ],
+        );
+        assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
+        let named: Vec<&str> = args
+            .windows(2)
+            .filter(|w| w[0] == "--crate")
+            .map(|w| w[1].as_str())
+            .collect();
+        assert_eq!(named, ["slean-compiler", "slean-meta"]);
+        let forced = run_args(
+            &root,
+            g,
+            &[
+                "crates/slean-compiler/ports.txt",
+                "crates/lean-abi-gen/src/calls/sig.rs",
+            ],
+        );
+        assert_eq!(forced, g.args);
+        assert_eq!(run_args(&root, g, &[]), g.args);
+    }
 
     /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: calls.txt
     /// or a lean-calls file reruns lean-calls (Dec 8's 50-minute break), a ports.txt the exports,

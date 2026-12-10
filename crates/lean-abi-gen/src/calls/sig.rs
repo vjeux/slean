@@ -147,13 +147,18 @@ fn unfold_step(tdb: &crate::types::TypeDb, st: &mut Local, e: ExprId) -> Option<
     Some(out)
 }
 
-/// Whether the constant `n` is a monad (one with a handle) or a monad's building block, whose
-/// unfolding's binders are the monad's (context, state cell, world), not a function's own.
-fn is_monad(n: &str) -> bool {
+/// Whether the monad `n` has a handle (a row of `HANDLES` or `IMPORT_HANDLES`).
+fn has_handle(n: &str) -> bool {
     super::skeleton::HANDLES.iter().any(|(m, _, _)| *m == n)
         || super::skeleton::IMPORT_HANDLES
             .iter()
             .any(|(m, _, _, _)| *m == n)
+}
+
+/// Whether the constant `n` is a monad (one with a handle) or a monad's building block, whose
+/// unfolding's binders are the monad's (context, state cell, world), not a function's own.
+fn is_monad(n: &str) -> bool {
+    has_handle(n)
         || matches!(
             n,
             "ReaderT"
@@ -208,6 +213,20 @@ pub fn signature(
                     if matches!(name.as_deref(), Some("OptionT" | "ExceptT")) {
                         e = unfold_step(tdb, st, e)?;
                         continue;
+                    }
+                    // `StateT σ m α` over a monad with a handle (`StructElabM := StateT State
+                    // TermElabM`): the state is the declaration's own argument and its result is
+                    // `m (α × σ)`, so that `m`'s handle applies (spec 016 FR30).
+                    if name.as_deref() == Some("StateT") {
+                        let (_, args) = super::skeleton::spine(tdb, st, e);
+                        let base = args
+                            .get(1)
+                            .and_then(|&m| crate::calls::head_const(st, m))
+                            .map(|m| tdb.name(m));
+                        if base.as_deref().is_some_and(has_handle) {
+                            e = unfold_step(tdb, st, e)?;
+                            continue;
+                        }
                     }
                     // An abbreviation of a function type (`Tactic := Syntax → TacticM Unit`,
                     // `TermElab`, `CommandElab`), whose binders are the declaration's own and the

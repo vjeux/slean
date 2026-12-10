@@ -46,6 +46,12 @@ pub fn rust_path(p: &str) -> String {
     }
 }
 
+/// spec 016 FR31: whether a `ports.txt` line is `M = module`, swapping module `M` whole with no
+/// ported function.
+pub fn is_module_only(p: &Port) -> bool {
+    p.rust == "module" && !p.pending
+}
+
 /// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(via Monad)] [(unchecked)|(value-only)]`,
 /// `#` comments), with the pending ones (`# pending (reason): entry`, spec 016 FR27).
 pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
@@ -560,6 +566,16 @@ mod tests {
         assert_eq!(
             super::rust_path("::lean_types::lean::derived::inst_to_json"),
             "::lean_types::lean::derived::inst_to_json"
+        );
+    }
+
+    /// spec 016 FR31: `M = module` is a module-only line; a function port is not.
+    #[test]
+    fn module_lines_are_module_only() {
+        let ports = super::read_ports("Lean = module\nLean.f = a::f\n").expect("the lines parse");
+        assert_eq!(
+            ports.iter().map(super::is_module_only).collect::<Vec<_>>(),
+            [true, false]
         );
     }
 }

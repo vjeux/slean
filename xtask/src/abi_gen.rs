@@ -659,7 +659,11 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let lean_build = flag("--lean-build").ok_or(
         "--exports needs --lean-build <dir>: Lean's build directory, with lib/temp/libleanshell.a",
     )?;
-    let only = flag("--crate");
+    let only: Vec<std::ffi::OsString> = args
+        .windows(2)
+        .filter(|w| w[0] == "--crate")
+        .map(|w| std::ffi::OsString::from(&w[1]))
+        .collect();
     let force = args.iter().any(|a| a == "--force");
     let mut crates = Vec::new();
     for e in std::fs::read_dir("crates").map_err(|e| e.to_string())? {
@@ -673,16 +677,18 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         eprintln!("abi-gen: no crates/*/ports.txt");
         return Ok(());
     }
-    // spec 016 FR28: `--crate X` regenerates that crate; otherwise only the crates whose exports do
-    // not record their `ports.txt`'s fingerprint, decided before anything is loaded (`--force`:
-    // every crate, as gen-check does).
-    if let Some(c) = &only {
-        crates.retain(|d| d.file_name() == Some(c.as_os_str()));
+    // spec 016 FR28: `--crate X` (repeatable) regenerates those crates; otherwise only the crates
+    // whose exports do not record their `ports.txt`'s fingerprint, decided before anything is
+    // loaded (`--force`: every crate).
+    if !only.is_empty() {
+        crates.retain(|d| d.file_name().is_some_and(|n| only.iter().any(|c| c == n)));
         if crates.is_empty() {
             return Err(format!(
-                "--crate {}: no crates/{}/ports.txt",
-                c.display(),
-                c.display()
+                "--crate {}: no crates/<dir>/ports.txt",
+                only.iter()
+                    .map(|c| c.to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
         }
     } else if !force {
@@ -713,7 +719,17 @@ fn write_exports(args: &[String]) -> Result<(), String> {
             BTreeMap::new();
         let mut pending_by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
             BTreeMap::new();
+        let mut module_only: BTreeSet<String> = BTreeSet::new();
         for p in ports {
+            // spec 016 FR31: `M = module` swaps module `M` whole with no ported function (a module
+            // of imports only, such as `Lean`): its block forwards every required symbol.
+            if lean_abi_gen::calls::exports::is_module_only(&p) {
+                lean_abi_gen::calls::module_ir(&search, &p.lean)
+                    .map_err(|e| format!("{}: `{} = module`: {e}", dir.display(), p.lean))?;
+                module_only.insert(p.lean.clone());
+                by_module.entry(p.lean.clone()).or_default();
+                continue;
+            }
             // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
             // nearest constant it is named under.
             let mut name = p.lean.as_str();
@@ -766,7 +782,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 entries += pi.natives.lines().count();
                 mods.push(nname);
             }
-            if pi.code.is_empty() {
+            if pi.code.is_empty() && !module_only.contains(module) {
                 // Every port is an `@[extern]`: the module itself is not swapped.
                 continue;
             }

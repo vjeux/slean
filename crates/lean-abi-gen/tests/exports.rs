@@ -111,3 +111,30 @@ fn transformers_and_abbreviations_get_handles() {
         "{ext}"
     );
 }
+
+/// spec 016 FR30: a declaration in `StateT σ m` with `m` a monad with a handle takes `m`'s handle
+/// and the state as its last own argument, and returns `α × σ` (`GuessLex.measureHeader`, in
+/// `StateT (Nat × String) MetaM String`).
+#[test]
+fn state_t_over_a_handle_gets_the_handle() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let inline = Default::default();
+    let ir = lean_abi_gen::calls::module_ir(&search, "Lean.Elab.PreDefinition.WF.GuessLex")
+        .expect("its IR loads");
+    let code =
+        lean_abi_gen::calls::skeleton::module_imports(&tdb, &env, &mut st, &ir.decls, &inline).code;
+    assert!(
+        code.contains("pub fn measure_header(m: &mut lean_types::monad::MetaM<'_>, measure0: lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure, a1: lean_types::Prod<lean_obj::Nat, lean_obj::LString>) -> core::result::Result<lean_types::Prod<lean_obj::LString, lean_types::Prod<lean_obj::Nat, lean_obj::LString>>, lean_types::lean::exception::Exception>"),
+        "{code}"
+    );
+}
