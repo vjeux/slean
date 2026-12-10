@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b1cd917adf04f078
+//! ports.txt fingerprint: 739678b6ae8f3b04
 
 lean_obj::export! {
     module lean_meta_constructions_brecon = "Lean.Meta.Constructions.BRecOn";
@@ -251,32 +251,6 @@ lean_obj::export! {
     port "Lean.Meta.getSparseCasesOnEq" = crate::constructions::sparse_cases_on_eq::exports::get_sparse_cases_on_eq {
         fn l_Lean_Meta_getSparseCasesOnEq(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getSparseCasesOnEq___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_meta_indpredbelow = "Lean.Meta.IndPredBelow";
-    initializers runtime_initialize_Lean_Meta_IndPredBelow, meta_initialize_Lean_Meta_IndPredBelow, initialize_Lean_Meta_IndPredBelow;
-    imports [
-        Lean_Meta_Match_MatcherApp_Basic: runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, initialize_Lean_Meta_Match_MatcherApp_Basic;
-        Lean_Meta_Constructions_CasesOn: runtime_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
-        Lean_Meta_Match_Match: runtime_initialize_Lean_Meta_Match_Match, initialize_Lean_Meta_Match_Match;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega] meta [];
-    forward [
-    ];
-    aliases [];
-    globals [];
-    scalar_globals [];
-    port "Lean.Meta.IndPredBelow.mkBelow" = crate::ind_pred_below::exports::mk_below {
-        fn l_Lean_Meta_IndPredBelow_mkBelow(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_IndPredBelow_mkBelow___boxed;
-    }
-    port "Lean.Meta.IndPredBelow.mkBelowMatcher" = crate::ind_pred_below::exports::mk_below_matcher {
-        fn l_Lean_Meta_IndPredBelow_mkBelowMatcher(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: lean_types::lean::meta::ind_pred_below::RecursionContext, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_IndPredBelow_mkBelowMatcher___boxed;
     }
 }
 
@@ -1175,5 +1149,17 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_constructions_brecon, lean_meta_constructions_caseson, lean_meta_constructions_casesonsamector, lean_meta_constructions_ctorelim, lean_meta_constructions_ctoridx, lean_meta_constructions_noconfusion, lean_meta_constructions_recon, lean_meta_constructions_sparsecaseson, lean_meta_constructions_sparsecasesoneq, lean_meta_indpredbelow, lean_meta_match_alttelescopes, lean_meta_match_basic, lean_meta_match_casearraysizes, lean_meta_match_casevalues, lean_meta_match_mvarrenaming, lean_meta_match_match, lean_meta_match_matcheqs, lean_meta_match_matcheqsext, lean_meta_match_matchpatternattr, lean_meta_match_matcherapp_basic, lean_meta_match_matcherapp_transform, lean_meta_match_matcherinfo, lean_meta_match_namedpatterns, lean_meta_match_rewrite, lean_meta_match_simph, lean_meta_match_solveoverlap, lean_meta_match_value, lean_meta_sizeof, lean_shell];
+    pending lean_meta_indpredbelow_pending;
+    port "Lean.Meta.IndPredBelow.mkBelow" = crate::ind_pred_below::exports::mk_below {
+        fn l_Lean_Meta_IndPredBelow_mkBelow(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_IndPredBelow_mkBelow___boxed;
+    }
+    port "Lean.Meta.IndPredBelow.mkBelowMatcher" = crate::ind_pred_below::exports::mk_below_matcher {
+        fn l_Lean_Meta_IndPredBelow_mkBelowMatcher(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: lean_types::lean::meta::ind_pred_below::RecursionContext, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_IndPredBelow_mkBelowMatcher___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_meta_constructions_brecon, lean_meta_constructions_caseson, lean_meta_constructions_casesonsamector, lean_meta_constructions_ctorelim, lean_meta_constructions_ctoridx, lean_meta_constructions_noconfusion, lean_meta_constructions_recon, lean_meta_constructions_sparsecaseson, lean_meta_constructions_sparsecasesoneq, lean_meta_match_alttelescopes, lean_meta_match_basic, lean_meta_match_casearraysizes, lean_meta_match_casevalues, lean_meta_match_mvarrenaming, lean_meta_match_match, lean_meta_match_matcheqs, lean_meta_match_matcheqsext, lean_meta_match_matchpatternattr, lean_meta_match_matcherapp_basic, lean_meta_match_matcherapp_transform, lean_meta_match_matcherinfo, lean_meta_match_namedpatterns, lean_meta_match_rewrite, lean_meta_match_simph, lean_meta_match_solveoverlap, lean_meta_match_value, lean_meta_sizeof, lean_shell];
 }
