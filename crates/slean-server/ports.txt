@@ -604,7 +604,7 @@ _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.Signature
 # pending (batch off until the landing gate): Lean.Server.FileWorker.handleRequest = server::file_worker::handle_request
 # pending (batch off until the landing gate): _private.Lean.Server.Logging.0.Lean.Server.Logging.MessageMethod.all = server::logging::message_method_all
 # pending (batch off until the landing gate): Lean.Server.Logging.messageMethod? = server::logging::message_method_q
-# pending (batch off until the landing gate): _private.Lean.Server.Logging.0.Lean.Server.Logging.messageId? = server::logging::message_id_q
+# draft (batch off until the landing gate; its glue does not type-check yet, spec 016 FR27: the IR borrows the Message; the function takes it owned): _private.Lean.Server.Logging.0.Lean.Server.Logging.messageId? = server::logging::message_id_q
 # pending (batch off until the landing gate): _private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed = server::logging::is_msg_allowed
 # pending (batch off until the landing gate): _private.Lean.Server.Logging.0.Lean.Server.Logging.isMsgAllowed.method? = server::logging::is_msg_allowed_method_q
 # pending (batch off until the landing gate): Lean.Server.Watchdog.initAndRunWatchdog = server::watchdog::init_and_run_watchdog

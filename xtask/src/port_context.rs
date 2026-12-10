@@ -775,6 +775,7 @@ pub fn generate(root: &Path, lean: &Path, lib: &Path, module: &str) -> Result<St
             unchecked: false,
             value_only: false,
             via: None,
+            pending: false,
         };
         match lean_abi_gen::calls::exports::port_items(
             &tdb,

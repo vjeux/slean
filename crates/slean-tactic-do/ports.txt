@@ -245,3 +245,10 @@ _private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.collec
 # pending: _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onSplit = do_::vc_gen::exports::on_split
 # pending: _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJoinPoint = do_::vc_gen::exports::on_join_point
 # pending: _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJumpSite = do_::vc_gen::exports::on_jump_site
+# pending: Lean.Elab.Tactic.Do.burnOne = do_::vc_gen::basic::exports::burn_one
+# pending: Lean.Elab.Tactic.Do.addSubGoalAsVC = do_::vc_gen::basic::exports::add_sub_goal_as_vc
+# pending: Lean.Elab.Tactic.Do.emitVC = do_::vc_gen::basic::exports::emit_vc
+# pending: Lean.Elab.Tactic.Do.isDuplicable = do_::vc_gen::basic::exports::is_duplicable
+# pending: Lean.Elab.Tactic.Do.isJP = do_::vc_gen::basic::exports::is_jp
+# draft (its glue does not type-check yet, spec 016 FR27: the IR borrows both types; the wrapper takes them owned): Lean.Elab.Tactic.Do.getNumJoinParams = do_::vc_gen::basic::exports::get_num_join_params
+# pending: Lean.Elab.Tactic.Do.reduceProjBeta? = do_::vc_gen::basic::exports::reduce_proj_beta_q
