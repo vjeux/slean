@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 631b3ab790437cda
+//! ports.txt fingerprint: 3ab8ee879ade3f5f
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5248,8 +5248,6 @@ lean_obj::export! {
         l_Lean_Elab_instReprFixedParamPerms_repr(O, O) -> O; // Lean.Elab.instReprFixedParamPerms.repr def (Object, @& TObject) : TObject
         l_Lean_Elab_instReprFixedParamPerms_repr___boxed(O, O) -> O; // Lean.Elab.instReprFixedParamPerms.repr (boxed)
         l_Lean_Elab_instReprFixedParamPerms_repr___redArg(O) -> O; // Lean.Elab.instReprFixedParamPerms.repr._redArg def (Object) : TObject
-        l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl(O, O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl def (Erased, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl (boxed)
     ];
     aliases [l_Lean_Elab_instInhabitedFixedParamPerms, l_Lean_Elab_instInhabitedFixedParamPerms_default, l_Lean_Elab_instReprFixedParamPerms];
     globals [];
@@ -5311,6 +5309,11 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.instantiateForall.go" = crate::pre_definition::fixed_params::perm_instantiate_forall_go {
         fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateForall_go(x0: lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::List<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_instantiateForall_go___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl" = crate::pre_definition::fixed_params::perm_forall_telescope_impl {
+        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl(x0: _ O, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed;
+        red_arg l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___redArg___boxed;
     }
     port "Lean.Elab.FixedParamPerm.instantiateLambda" = crate::pre_definition::fixed_params::perm_instantiate_lambda {
         fn l_Lean_Elab_FixedParamPerm_instantiateLambda(x0: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
@@ -5612,8 +5615,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_IndPredBelow, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Structural_mkIndPredBRecOnF(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.mkIndPredBRecOnF def (Object, Object, Object, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Structural_mkIndPredBRecOnF___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Structural.mkIndPredBRecOnF (boxed)
     ];
     aliases [];
     globals [];
@@ -5634,6 +5635,14 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Obj, x3: lean_obj::Nat, x4: lean_obj::LArray<lean_types::lean::expr::Expr>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___boxed;
         red_arg l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_withFunTypes_go___redArg___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.replaceIndPredRecApp" = crate::pre_definition::structural::ind_pred::replace_ind_pred_rec_app {
+        fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_replaceIndPredRecApp(x0: &lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: &lean_types::lean::meta::ind_pred_below::RecursionContext, x2: &lean_obj::Nat, x3: &lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x4: lean_types::lean::expr::Expr, x5: &lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_replaceIndPredRecApp___boxed;
+    }
+    port "Lean.Elab.Structural.mkIndPredBRecOnF" = crate::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_f {
+        fn l_Lean_Elab_Structural_mkIndPredBRecOnF(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, x1: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x2: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Elab_Structural_mkIndPredBRecOnF___boxed;
     }
 }
 
@@ -7576,27 +7585,6 @@ lean_obj::export! {
     port "Lean.Language.DynamicSnapshot.ofTyped" = crate::language::basic::dynamic_snapshot_of_typed {
         fn l_Lean_Language_DynamicSnapshot_ofTyped(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x3: lean_obj::Obj) -> lean_types::lean::language::basic::DynamicSnapshot;
         red_arg l_Lean_Language_DynamicSnapshot_ofTyped___redArg(x1, x2, x3);
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_fixedparams_pending;
-    port "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl" = crate::pre_definition::fixed_params::perm_forall_telescope_impl {
-        fn l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl(x0: _ O, x1: lean_obj::LArray<lean_types::Option<lean_obj::Nat>>, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed;
-        red_arg l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_predefinition_structural_indpred_pending;
-    port "_private.Lean.Elab.PreDefinition.Structural.IndPred.0.Lean.Elab.Structural.replaceIndPredRecApp" = crate::pre_definition::structural::ind_pred::replace_ind_pred_rec_app {
-        fn l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_replaceIndPredRecApp(x0: &lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: &lean_types::lean::meta::ind_pred_below::RecursionContext, x2: &lean_obj::Nat, x3: &lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x4: lean_types::lean::expr::Expr, x5: &lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Elab_PreDefinition_Structural_IndPred_0__Lean_Elab_Structural_replaceIndPredRecApp___boxed;
-    }
-    port "Lean.Elab.Structural.mkIndPredBRecOnF" = crate::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_f {
-        fn l_Lean_Elab_Structural_mkIndPredBRecOnF(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>, x1: lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>, x2: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_obj::LArray<lean_obj::Obj>> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Elab_Structural_mkIndPredBRecOnF___boxed;
     }
 }
 
