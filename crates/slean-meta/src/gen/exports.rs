@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7fd1308b915ff2aa
+//! ports.txt fingerprint: 50766a30ca0aafe4
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6176,6 +6176,14 @@ lean_obj::export! {
     port "Lean.Meta.mkCongrSimp?" = crate::congr_theorems::exports::mk_congr_simp_q {
         fn l_Lean_Meta_mkCongrSimp_x3f(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkCongrSimp_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_diagnostics_pending;
+    port "Lean.Meta.mkDiagSynthPendingFailure" = crate::diagnostics::exports::mk_diag_synth_pending_failure {
+        fn l_Lean_Meta_mkDiagSynthPendingFailure(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::diagnostics::DiagSummary via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkDiagSynthPendingFailure___boxed;
     }
 }
 

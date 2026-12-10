@@ -86,6 +86,38 @@ fn collect_above_threshold(
     .collect()
 }
 
+slean_core::static_name! {
+    N_TYPE_CLASS_DIAG = "type_class";
+}
+
+/// `mkDiagSynthPendingFailure failures`: `{}` when there are none, else one `type_class` trace
+/// node per failure message, in the map's order.
+pub fn mk_diag_synth_pending_failure(failures: &lean_obj::Obj) -> DiagSummary {
+    use lean_types::lean::message::{MessageDataApi as _, TraceDataApi as _};
+    use lean_types::lean::meta::diagnostics::DiagSummaryApi as _;
+    if lean_containers::phash_map::raw::node_is_empty(failures) {
+        return empty_summary();
+    }
+    let data: Vec<lean_types::lean::message::MessageData> =
+        lean_containers::phash_map::raw::foldl(failures, Vec::new(), |mut acc, _, msg| {
+            let td = lean_types::lean::message::TraceData::mk(
+                N_TYPE_CLASS_DIAG.get().clone(),
+                lean_types::Option::none(),
+                0.0,
+                0.0,
+                true,
+                lean_obj::LString::new(""),
+            );
+            acc.push(lean_types::lean::message::MessageData::trace(
+                td,
+                lean_obj::Value::from_obj(msg.clone()),
+                LArray::new(),
+            ));
+            acc
+        });
+    DiagSummary::mk(LArray::from_vec(data), Nat::small(0))
+}
+
 fn empty_summary() -> DiagSummary {
     lc::meta::diagnostics::DEFAULT.get().clone()
 }
@@ -308,6 +340,14 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `mkDiagSynthPendingFailure failures`.
+    pub fn mk_diag_synth_pending_failure(
+        _m: &mut MetaM<'_>,
+        failures: &lean_obj::Obj,
+    ) -> R<DiagSummary> {
+        Ok(super::mk_diag_synth_pending_failure(failures))
+    }
 
     /// `collectAboveThreshold counters threshold p lt`: the entries above the threshold that `p`
     /// keeps, by decreasing count, ties ordered by `lt` (a total order, so the result does not
