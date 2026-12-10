@@ -527,13 +527,12 @@ pub fn add_verso_doc_string(
 ) -> R<()> {
     check_not_imported(t, &decl_name)?;
     let r = verso_doc_string(t, decl_name.clone(), binders, doc_comment)?;
-    c::term_add_verso_doc_string_core(
+    add_verso_doc_string_core_term(
         t,
         decl_name,
         r.to_verso_doc_string().clone(),
-        r.deferred_checks(),
+        r.deferred_checks().clone(),
     )
-    .map(drop)
 }
 
 /// `addVersoDocStringFromString declName docComment`.
@@ -544,13 +543,12 @@ pub fn add_verso_doc_string_from_string(
 ) -> R<()> {
     check_not_imported(t, &decl_name)?;
     let r = verso_doc_string_from_string(t, decl_name.clone(), doc_comment)?;
-    c::term_add_verso_doc_string_core(
+    add_verso_doc_string_core_term(
         t,
         decl_name,
         r.to_verso_doc_string().clone(),
-        r.deferred_checks(),
+        r.deferred_checks().clone(),
     )
-    .map(drop)
 }
 
 /// `addDocStringOf isVerso declName binders docComment`.
@@ -564,7 +562,7 @@ pub fn add_doc_string_of(
     if is_verso {
         add_verso_doc_string(t, decl_name, binders, &doc_comment)
     } else {
-        c::term_add_markdown_doc_string(t, decl_name, doc_comment).map(drop)
+        add_markdown_doc_string_term(t, decl_name, &doc_comment)
     }
 }
 
@@ -599,7 +597,7 @@ pub fn add_verso_mod_doc_string(
     doc: &TSyntax,
 ) -> R<()> {
     let r = verso_mod_doc_string(t, range, doc)?;
-    c::term_add_verso_mod_doc_string_core(t, r.fst().clone(), r.snd()).map(drop)
+    add_verso_mod_doc_string_core_term(t, r.fst().clone(), r.snd().clone())
 }
 
 /// An `IO` result lifted into `TermElabM`: an error becomes an error at the current reference.
@@ -653,4 +651,263 @@ pub fn make_doc_string_verso(
     lift_io(t, removed)?;
     c::term_remove_doc_string_core(t, decl_name.clone())?;
     add_verso_doc_string_from_string(t, decl_name, md)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The module's monad-generic functions in their Rust callers' monad, `TermElabM`:
+// `validateDocComment`, `addMarkdownDocString` (with Extension's `getDocStringText`),
+// `addVersoDocStringCore` and `addVersoModDocStringCore`.
+
+/// `withRef ref x` in `TermElabM`.
+fn term_with_ref<T>(t: &mut TermM<'_>, r: &Syntax, f: impl FnOnce(&mut TermM<'_>) -> T) -> T {
+    let core_ctx = t.inner().inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    t.with_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx)), f)
+}
+
+/// `throwError msg` in `TermElabM`.
+fn term_throw_error<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
+    c::add_term_throw_error(t, msg).map(|_| unreachable!("throwError returned"))
+}
+
+/// `throwErrorAt ref msg` in `TermElabM`.
+fn term_throw_error_at<T>(t: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
+    term_with_ref(t, r, |t| term_throw_error(t, msg))
+}
+
+/// `modifyEnv f` in `TermElabM` (MetaM's: the Core and Meta caches reset).
+fn term_modify_env(
+    t: &mut TermM<'_>,
+    f: impl FnOnce(
+        lean_types::lean::environment::LeanEnvironment,
+    ) -> lean_types::lean::environment::LeanEnvironment,
+) {
+    slean_meta::imports::meta_modify_env(t.inner_mut(), f);
+}
+
+static COMMENT_BODY: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::prelude::{Name, NameApi as _};
+        ["Lean", "Parser", "Command", "commentBody"]
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)))
+    });
+
+/// `getDocStringText stx` in `TermElabM` (Lean.DocString.Extension): the comment body's text.
+pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> {
+    let body = lean_calls::init::prelude::get_arg(stx.raw(), &Nat::small(1));
+    if let SyntaxView::Node { kind, args, .. } = body.view() {
+        if *kind == *COMMENT_BODY.get() && args.len() == 2 {
+            if let SyntaxView::Atom { val, .. } = args.get(0).expect("two arguments").view() {
+                return Ok(val.clone());
+            }
+        }
+    }
+    use lean_types::lean::message::MessageDataApi as _;
+    let msg = MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(ls("unexpected doc string")),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(
+            stx.raw().clone(),
+        )),
+    );
+    term_throw_error_at(t, stx.raw(), msg)
+}
+
+/// `validateDocComment docstring` in `TermElabM`: each invalid manual link logged, at its own
+/// position when the comment has one.
+pub fn validate_doc_comment_term(t: &mut TermM<'_>, docstring: &TSyntax) -> R<()> {
+    let str = lean_calls::init::meta::defs::get_doc_string(docstring);
+    let body = lean_calls::init::prelude::get_arg(docstring.raw(), &Nat::small(1));
+    let pos_q: Option<PosRaw> = lean_calls::init::prelude::get_head_info_q(&body)
+        .get()
+        .and_then(|info| {
+            lean_calls::init::prelude::source_info_get_pos_q(info, false)
+                .get()
+                .cloned()
+        });
+    let r = Prod::<LArray<Prod<Prod<PosRaw, PosRaw>, LString>>, LString>::from_obj(
+        lean_calls::lean::doc_string::links::rewrite_manual_links_core(str.clone()),
+    );
+    for e in r.fst().iter() {
+        let (range, err) = (e.fst(), e.snd());
+        let (start, stop) = (range.fst(), range.snd());
+        let msg = msg::of_text_string(err.clone());
+        match &pos_q {
+            Some(pos) => {
+                use lean_types::init::prelude::{SourceInfoApi as _, SyntaxApi as _};
+                let info = lean_types::init::prelude::SourceInfo::synthetic(
+                    PosRaw::mk(pos.byte_idx().add(start.byte_idx())),
+                    PosRaw::mk(pos.byte_idx().add(stop.byte_idx())),
+                    false,
+                );
+                let text =
+                    slean_rt_std::string::utf8_extract(&str, start.byte_idx(), stop.byte_idx());
+                let url_stx = Syntax::atom(info, text);
+                c::add_log_at(t, &url_stx, msg, 2, false)?;
+            }
+            None => {
+                c::add_log_error(t, msg)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `addMarkdownDocString declName docComment` in `TermElabM`: the comment's text recorded after its
+/// manual links are validated.
+pub fn add_markdown_doc_string_term(
+    t: &mut TermM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+    doc_comment: &TSyntax,
+) -> R<()> {
+    use slean_core::rt::CoreOps;
+    if matches!(
+        decl_name.view(),
+        lean_types::init::prelude::NameView::Anonymous
+    ) {
+        return Ok(());
+    }
+    let env = t.inner().inner().env();
+    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+        .get()
+        .is_some()
+    {
+        let msg = m!(
+            "invalid doc string, declaration `",
+            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            "` is in an imported module"
+        );
+        return term_throw_error(t, msg);
+    }
+    validate_doc_comment_term(t, doc_comment)?;
+    let doc_string = get_doc_string_text_term(t, doc_comment)?;
+    let doc_string = lean_calls::init::data::string::extra::remove_leading_spaces(doc_string);
+    term_modify_env(t, |env| {
+        lean_calls::lean::env_extension::insert(
+            lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+                .get()
+                .clone(),
+            env,
+            decl_name,
+            doc_string,
+            true,
+        )
+    });
+    Ok(())
+}
+
+/// `deferredCheckExt.addEntry env c` (its default async mode, unlogged-write check included).
+fn add_deferred_check(
+    env: lean_types::lean::environment::LeanEnvironment,
+    c: DeferredCheck,
+) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLog, WriteLogApi as _,
+    };
+    let ext = lean_calls::lean::doc_string::deferred_check::DEFERRED_CHECK_EXT
+        .get()
+        .clone();
+    let mode = ext.to_env_extension().async_mode().clone();
+    lean_calls::lean::environment::add_entry(
+        ext,
+        env,
+        c,
+        &mode,
+        lean_types::init::prelude::Name::anonymous(),
+        WriteLog::missing(),
+    )
+}
+
+/// `addVersoDocStringCore declName docs deferred` in `TermElabM`: the docstring recorded, its
+/// deferred checks under the declaration.
+pub fn add_verso_doc_string_core_term(
+    t: &mut TermM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+    docs: VersoDocString,
+    deferred: LArray<DeferredCheck>,
+) -> R<()> {
+    use lean_types::lean::doc_string::deferred_check::{
+        DeferredCheckApi as _, DeferredCheckSite, DeferredCheckSiteApi as _,
+    };
+    if matches!(
+        decl_name.view(),
+        lean_types::init::prelude::NameView::Anonymous
+    ) {
+        return Ok(());
+    }
+    check_not_imported(t, &decl_name)?;
+    term_modify_env(t, |env| {
+        let env = lean_calls::lean::env_extension::insert(
+            lean_calls::lean::doc_string::extension::VERSO_DOC_STRING_EXT
+                .get()
+                .clone(),
+            env,
+            decl_name.clone(),
+            docs,
+            true,
+        );
+        deferred.iter().fold(env, |env, c| {
+            add_deferred_check(
+                env,
+                c.clone()
+                    .with_site(DeferredCheckSite::decl(decl_name.clone())),
+            )
+        })
+    });
+    Ok(())
+}
+
+/// `addVersoModDocStringCore docs deferred` in `TermElabM`: the snippet added to the module's
+/// Verso docs, its deferred checks under its index.
+pub fn add_verso_mod_doc_string_core_term(
+    t: &mut TermM<'_>,
+    docs: Snippet,
+    deferred: LArray<DeferredCheck>,
+) -> R<()> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::doc_string::deferred_check::{
+        DeferredCheckApi as _, DeferredCheckSite, DeferredCheckSiteApi as _,
+    };
+    use lean_types::lean::doc_string::extension::VersoModuleDocsApi as _;
+    use slean_core::rt::CoreOps;
+    let env = t.inner().inner().env();
+    let main = lean_calls::lean::doc_string::extension::get_main_module_doc(env.clone());
+    if !lean_calls::lean::data::persistent_array::is_empty(&main) {
+        let msg = lean_calls::lean::message::string_to_message_data(ls(
+            "Can't add Verso-format module docs because there is already Markdown-format content present.",
+        ));
+        return term_throw_error(t, msg);
+    }
+    let n = Nat::small(
+        lean_calls::lean::doc_string::extension::get_main_verso_module_docs(env.clone())
+            .snippets()
+            .size(),
+    );
+    match lean_calls::lean::doc_string::extension::add_verso_module_doc_snippet(env, docs).view() {
+        ExceptView::Error { a0: e } => {
+            use lean_types::lean::message::MessageDataApi as _;
+            let msg = MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(ls("Error adding module docs: ")),
+                lean_calls::lean::message::indent_d(
+                    lean_calls::lean::message::string_to_message_data(e.clone()),
+                ),
+            );
+            term_throw_error(t, msg)
+        }
+        ExceptView::Ok { a0: env2 } => {
+            let env2 = deferred.iter().fold(env2.clone(), |env, c| {
+                add_deferred_check(
+                    env,
+                    c.clone()
+                        .with_site(DeferredCheckSite::module_doc(n.clone())),
+                )
+            });
+            term_modify_env(t, |_| env2);
+            Ok(())
+        }
+        _ => unreachable!("an Except is an error or a value"),
+    }
 }
