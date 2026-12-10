@@ -3170,3 +3170,126 @@ fn describe_options(
         ))
     })
 }
+
+// `elabReduce` (BuiltinCommand.lean): `#reduce`.
+
+static REDUCE_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "reduceCmd"]));
+static SMART_UNFOLDING: LeanLazy<Name> = LeanLazy::new(|| name_of(&["smartUnfolding"]));
+
+/// `elabReduce stx`: `#reduce%$tk $cfg $term` — the term elaborated, checked (with `check`) and
+/// reduced with the configuration's transparency and `smartUnfolding`, then logged at `#reduce`.
+pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::meta_types::{ReduceConfig, ReduceConfigApi as _, TransparencyMode};
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), REDUCE_CMD.get()) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let tk = arg(&stx, 0);
+    let cfg_stx = arg(&stx, 1);
+    let term = arg(&stx, 2);
+    let init = ReduceConfig::mk(
+        false,
+        false,
+        false,
+        TransparencyMode::All,
+        false,
+        true,
+        false,
+    );
+    let cfg = lean_calls::lean::elab::builtin_command::elab_reduce_config(m, cfg_stx, init, true)?;
+    elab_reduce_go(m, tk, term, cfg)
+}
+
+/// `elabReduce.go tk term cfg`.
+fn elab_reduce_go(
+    m: &mut CommandM<'_>,
+    tk: Syntax,
+    term: Syntax,
+    cfg: lean_types::init::meta_types::ReduceConfig,
+) -> CommandResult<()> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::init::meta_types::ReduceConfigApi as _;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_meta::basic::MetaOps as _;
+    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+        (|| -> CommandResult<()> {
+            let e =
+                crate::term::term_elab_m::elab_term(t, term.clone(), LOption::none(), true, true)?;
+            crate::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
+                t,
+                cfg.ignore_stuck_tc(),
+            )?;
+            let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
+            if cfg.check() {
+                // Users might be testing out buggy elaborators: typecheck before proceeding.
+                let tk = tk.clone();
+                let e = e.clone();
+                crate::port_util::with_core_ctx_t(
+                    t,
+                    move |ctx| {
+                        let r = lean_calls::init::prelude::replace_ref(&tk, ctx.r#ref());
+                        ctx.with_ref(r)
+                    },
+                    move |t| {
+                        lean_calls::lean::meta::check::meta_check(t.inner_mut(), e, 0).map(drop)
+                    },
+                )?;
+            }
+            let e = lean_calls::lean::elab::term::term_elab_m::term_instantiate_mvars(t, e)?;
+            let never = Closure::from_fn(1, |_args| Obj::boxed(0));
+            let e = lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
+                t,
+                e,
+                never.into_obj(),
+            )?;
+            let smart = cfg.smart_unfolding();
+            let tk = tk.clone();
+            let cfg = cfg.clone();
+            crate::port_util::with_core_ctx_t(
+                t,
+                move |ctx| {
+                    let opts = lean_calls::lean::data::options::set_bool(
+                        ctx.to_cold().options().clone(),
+                        SMART_UNFOLDING.get().clone(),
+                        smart,
+                    );
+                    lean_calls::lean::core_m::set_options(ctx, opts)
+                },
+                move |t| -> CommandResult<()> {
+                    let e = t.inner_mut().with_transparency(cfg.transparency(), |m| {
+                        lean_calls::lean::meta::reduce::reduce(
+                            m,
+                            e,
+                            !cfg.implicits(),
+                            !cfg.types(),
+                            !cfg.proofs(),
+                        )
+                    })?;
+                    lean_calls::lean::elab::builtin_command::log_info_at_elab_check_core(
+                        t,
+                        &tk,
+                        lean_calls::lean::message::of_expr(e),
+                    )?;
+                    Ok(())
+                },
+            )
+        })()
+        .map(|()| Obj::boxed(0))
+        .map_err(|e| e.into_obj())
+    });
+    let elab_fn = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |t, _args| {
+        crate::term::term_elab_m::with_decl_name(t, name_of(&["_reduce"]), body.clone().into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    let run = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _args| {
+        lean_calls::lean::elab::command::run_term_elab_m::<Obj>(m, elab_fn.clone().into_obj())
+            .map_err(|e| e.into_obj())
+    });
+    let env = m.with_state(|s| s.env().clone());
+    lean_calls::lean::elab::builtin_command::with_env_at_elab_check_core(
+        m,
+        lean_calls::lean::environment::unlock_async(env),
+        run.into_obj(),
+    )?;
+    Ok(())
+}

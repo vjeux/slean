@@ -1329,3 +1329,4 @@ _private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.buildArg
 Lean.Elab.FixedParamPerms.fixedArePrefix = pre_definition::fixed_params::perms_fixed_are_prefix
 Lean.Elab.FixedParamPerms.erase = pre_definition::fixed_params::perms_erase
 # pending (builtin-command batch 3): Lean.Elab.Command.elabWhere = builtin_command::elab_where
+# pending (builtin-command batch 3): Lean.Elab.Command.elabReduce = builtin_command::elab_reduce
