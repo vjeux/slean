@@ -250,7 +250,7 @@ impl Closure {
     /// arguments and the world; the `EST.Out` decoded (`Err` is the monad's exception).
     pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
         let mut a = AbiArgs::new();
-        m.push_args(&mut a);
+        m.push_closure_args(&mut a);
         let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
         for (i, &p) in a.as_slice().iter().enumerate() {
             if M::SCALARS >> i & 1 == 1 {

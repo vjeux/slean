@@ -106,6 +106,13 @@ pub trait MonadHandle {
     fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b>;
     #[doc(hidden)]
     fn push_args(&self, out: &mut AbiArgs);
+    /// The trailing arguments of a closure application ([`crate::closure::Closure::call`]):
+    /// [`MonadHandle::push_args`]'s, except that a scalar reader's value is boxed, as every
+    /// argument of `lean_apply_*` is (spec 016 FR25).
+    #[doc(hidden)]
+    fn push_closure_args(&self, out: &mut AbiArgs) {
+        self.push_args(out)
+    }
     /// The trailing arguments of a call into compiled Lean, for the tier-2 glue.
     #[doc(hidden)]
     fn abi_args(&self) -> AbiArgs {
@@ -197,6 +204,11 @@ impl<'a, C: Value, S: Value, I: MonadHandle> MonadHandle for Layer<'a, C, S, I> 
         out.push(self.ctx.as_obj().as_raw());
         out.push(self.st.raw());
         self.inner.push_args(out);
+    }
+    fn push_closure_args(&self, out: &mut AbiArgs) {
+        out.push(self.ctx.as_obj().as_raw());
+        out.push(self.st.raw());
+        self.inner.push_closure_args(out);
     }
 }
 
@@ -439,6 +451,10 @@ impl<'a, C: Value, I: MonadHandle> MonadHandle for ReaderLayer<'a, C, I> {
         out.push(self.ctx.as_obj().as_raw());
         self.inner.push_args(out);
     }
+    fn push_closure_args(&self, out: &mut AbiArgs) {
+        out.push(self.ctx.as_obj().as_raw());
+        self.inner.push_closure_args(out);
+    }
 }
 
 impl<'a, C: Value, I: FromArgs<'a>> FromArgs<'a> for ReaderLayer<'a, C, I> {
@@ -511,6 +527,10 @@ impl<'a, S: Value, I: MonadHandle> MonadHandle for StateLayer<'a, S, I> {
     fn push_args(&self, out: &mut AbiArgs) {
         out.push(self.st.raw());
         self.inner.push_args(out);
+    }
+    fn push_closure_args(&self, out: &mut AbiArgs) {
+        out.push(self.st.raw());
+        self.inner.push_closure_args(out);
     }
 }
 
@@ -676,6 +696,11 @@ impl<T: ScalarArg, I: MonadHandle> MonadHandle for ScalarReaderLayer<T, I> {
         out.push(self.val.to_word() as *mut lean_object);
         self.inner.push_args(out);
     }
+    fn push_closure_args(&self, out: &mut AbiArgs) {
+        // A closure takes every argument boxed: `lean_box` of the value.
+        out.push(slean_rt::lean::lean_box(self.val.to_word()));
+        self.inner.push_closure_args(out);
+    }
 }
 
 impl<'a, T: ScalarArg, I: FromArgs<'a>> FromArgs<'a> for ScalarReaderLayer<T, I> {
@@ -693,6 +718,21 @@ impl<'a, T: ScalarArg, I: FromArgs<'a>> FromArgs<'a> for ScalarReaderLayer<T, I>
 }
 
 impl<T: ScalarArg, I: MonadHandle> ScalarReaderLayer<T, I> {
+    /// A scalar reader layer of value `val` over `inner` (`ReaderT.run x val` for an `x` of the
+    /// outer monad, run from the inner one).
+    pub fn new(val: T, inner: I) -> Self {
+        ScalarReaderLayer { val, inner }
+    }
+    /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    pub fn map_inner<'b, J: MonadHandle>(
+        &'b mut self,
+        f: impl FnOnce(&'b mut I) -> J,
+    ) -> ScalarReaderLayer<T, J> {
+        ScalarReaderLayer {
+            val: self.val,
+            inner: f(&mut self.inner),
+        }
+    }
     /// The context.
     pub fn val(&self) -> T {
         self.val
@@ -729,5 +769,18 @@ mod tests {
             a.push(std::ptr::null_mut());
         }
         assert_eq!(a.as_slice().len(), 13);
+    }
+
+    /// spec 016 FR25: a closure application gets a scalar reader's value boxed, as every
+    /// argument of `lean_apply_*` is, while a direct call gets the raw word.
+    #[test]
+    fn closures_get_a_scalar_readers_value_boxed() {
+        let m = ScalarReaderLayer::new(1u8, Io(PhantomData));
+        let mut direct = AbiArgs::new();
+        m.push_args(&mut direct);
+        let mut closure = AbiArgs::new();
+        m.push_closure_args(&mut closure);
+        assert_eq!(direct.as_slice(), &[1usize as *mut lean_object]);
+        assert_eq!(closure.as_slice(), &[slean_rt::lean::lean_box(1)]);
     }
 }

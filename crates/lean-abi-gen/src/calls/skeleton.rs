@@ -556,6 +556,9 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
         "-c-c-c-c",
     ),
     ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
+    // `ReaderT Context (StateRefT InternalState (StateRefT State TermElabM))` (docstring track:
+    // Lean/Elab/DocString.lean): `s`, the context, a structure of one enumeration passed unboxed.
+    ("Lean.Doc.DocM", "DocM", 9, "scc-c-c-c"),
     ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
     ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),
     // `ReaderT Context (StateRefT State MetaM)` (runtime's request).

@@ -100,11 +100,14 @@ pub fn aux_item(
                 .next()
                 .unwrap_or("")
                 .to_string();
-            let Some((_, _, slots, _)) = IMPORT_HANDLES.iter().find(|(_, h, _, _)| *h == base)
+            let Some((_, _, slots, roles)) = IMPORT_HANDLES.iter().find(|(_, h, _, _)| *h == base)
             else {
                 return Err(fail(format!("`{t}` is not a monad handle")));
             };
-            (Some((n.clone(), t.clone(), *slots)), &line.params[1..])
+            (
+                Some((n.clone(), t.clone(), *slots, *roles)),
+                &line.params[1..],
+            )
         }
         _ => (None, &line.params[..]),
     };
@@ -116,9 +119,17 @@ pub fn aux_item(
         )));
     }
     let (own_ir, slot_ir) = ir.split_at(ir.len() - slots);
-    if let Some((t, _)) = slot_ir.iter().find(|(t, _)| t.is_scalar()) {
+    // A scalar slot is a scalar reader's value (`s` in the handle's roles, spec 016 FR25), passed
+    // unboxed; every other slot is an object.
+    let roles = handle.as_ref().map_or("", |h| h.3).as_bytes();
+    if let Some((k, (t, _))) = slot_ir
+        .iter()
+        .enumerate()
+        .find(|(k, (t, _))| t.is_scalar() != (roles.get(*k) == Some(&b's')))
+    {
         return Err(fail(format!(
-            "a scalar ({t:?}) where the handle's slots are"
+            "{t:?} in the handle's slot {k}, whose role is `{}`",
+            roles.get(k).map_or('?', |r| *r as char)
         )));
     }
     let real: Vec<&&(IrType, bool)> = own_ir
@@ -133,7 +144,7 @@ pub fn aux_item(
         )));
     }
     let mut params = Vec::new();
-    if let Some((n, t, _)) = &handle {
+    if let Some((n, t, _, _)) = &handle {
         params.push(format!("{n}: {t}"));
     }
     let mut call = Vec::new();
@@ -165,14 +176,26 @@ pub fn aux_item(
         let owned: Vec<String> = slot_ir
             .iter()
             .enumerate()
-            .filter(|(_, (_, b))| !b)
+            .filter(|(_, (t, b))| !b && !t.is_scalar())
             .map(|(k, _)| k.to_string())
             .collect();
-        call.push(if owned.is_empty() {
-            format!("m..{slots}")
+        let scalar: Vec<String> = slot_ir
+            .iter()
+            .enumerate()
+            .filter(|(_, (t, _))| t.is_scalar())
+            .map(|(k, _)| k.to_string())
+            .collect();
+        let owned = if owned.is_empty() {
+            String::new()
         } else {
-            format!("m..{slots} owned({})", owned.join(", "))
-        });
+            format!(" owned({})", owned.join(", "))
+        };
+        let scalar = if scalar.is_empty() {
+            String::new()
+        } else {
+            format!(" scalar({})", scalar.join(", "))
+        };
+        call.push(format!("m..{slots}{owned}{scalar}"));
         if params[0].split(':').next() != Some("m") {
             return Err(fail("the handle parameter is named `m`".into()));
         }
@@ -218,6 +241,23 @@ mod tests {
             "{item}"
         );
         assert!(item.contains("= \"l_f\"(n, e, m..2);"), "{item}");
+    }
+
+    /// spec 016 FR25: a scalar reader's slot (`DocM`'s suggestion mode, role `s`) is a scalar in
+    /// the IR and is passed `scalar(k)`; a scalar elsewhere among the slots fails generation.
+    #[test]
+    fn aux_item_passes_a_scalar_readers_slot_unboxed() {
+        let l = line(
+            "log(m: &mut lean_types::monad::DocM<'_>, msg: MessageData) -> core::result::Result<lean_obj::Obj, Exception>",
+        );
+        let mut ir = vec![(IrType::Object, false), (IrType::UInt8, false)];
+        ir.extend(std::iter::repeat_n((IrType::Object, true), 8));
+        let item = aux_item(&l, "l_f", &ir, &IrType::Object).unwrap();
+        assert!(item.contains("= \"l_f\"(msg, m..9 scalar(0));"), "{item}");
+        let mut bad = vec![(IrType::Object, false), (IrType::Object, true)];
+        bad.extend(std::iter::repeat_n((IrType::Object, true), 7));
+        bad.push((IrType::UInt8, false));
+        assert!(aux_item(&l, "l_f", &bad, &IrType::Object).is_err());
     }
 
     /// spec 016 FR14: a line that does not fit the IR fails generation.
