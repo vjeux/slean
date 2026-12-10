@@ -540,3 +540,161 @@ pub mod exports {
         super::user_post_dsimprocs(m, s, &e)
     }
 }
+
+// Builtin simproc registration (`Simproc.lean`): the startup half of the module, run by the
+// builtin initializers of every module declaring a `builtin_simproc`.
+
+/// `Sum Simproc DSimproc`.
+type Proc = lean_types::init::core::Sum<Obj, Obj>;
+/// An `IO` result.
+type IoRes<T> = Result<T, lean_types::init::system::io_error::Error>;
+
+/// `toString (privateToUserName declName)`.
+fn user_name_string(decl_name: &Name) -> String {
+    let n = lc::private_name::private_to_user_name(decl_name.clone());
+    lean_calls::init::meta::defs::to_string(n, true)
+        .as_str()
+        .to_string()
+}
+
+/// `throw (IO.userError msg)`.
+fn user_error<T>(msg: String) -> IoRes<T> {
+    Err(lean_calls::init::system::io_error::user_error(
+        lean_obj::LString::new(&msg),
+    ))
+}
+
+/// `builtinSimprocDeclsRef`.
+fn builtin_simproc_decls_ref()
+-> lean_obj::monad::LeanRef<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs> {
+    lean_obj::monad::LeanRef::new(
+        lc::meta::tactic::simp::simproc::BUILTIN_SIMPROC_DECLS_REF
+            .get()
+            .clone(),
+    )
+    .expect("builtinSimprocDeclsRef: an IO.Ref")
+}
+
+/// `Simprocs.addCore s keys declName post proc`: `declName` recorded (and no longer erased), its
+/// entry in the `post` or `pre` tree.
+pub fn simprocs_add_core(
+    s: Simprocs,
+    keys: LArray<lean_types::lean::meta::discr_tree::types::Key>,
+    decl_name: Name,
+    post: bool,
+    proc: Proc,
+) -> Simprocs {
+    use lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry;
+    let names = PersistentHashSet::<Name>::from_obj(s.simproc_names().clone().into_obj())
+        .insert(decl_name.clone());
+    let erased =
+        PersistentHashSet::<Name>::from_obj(s.erased().clone().into_obj()).erase(&decl_name);
+    let s = s
+        .with_simproc_names(Value::from_obj(names.into_obj()))
+        .with_erased(Value::from_obj(erased.into_obj()));
+    let entry = SimprocEntry::mk(SimprocOLeanEntry::mk(decl_name, post, keys.clone()), proc);
+    let beq = lc::meta::tactic::simp::simproc::INST_B_EQ_SIMPROC_ENTRY
+        .get()
+        .clone();
+    if post {
+        let t = lc::meta::discr_tree::basic::insert_key_value(beq, s.post().clone(), keys, entry);
+        s.with_post(t)
+    } else {
+        let t = lc::meta::discr_tree::basic::insert_key_value(beq, s.pre().clone(), keys, entry);
+        s.with_pre(t)
+    }
+}
+
+/// `registerBuiltinSimprocCore declName key proc`: only while initializing, once per name.
+pub fn register_builtin_simproc_core(
+    decl_name: Name,
+    key: LArray<lean_types::lean::meta::discr_tree::types::Key>,
+    proc: Proc,
+) -> IoRes<()> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocsApi;
+    if !lean_calls::init::system::io::initializing() {
+        return user_error(
+            "Invalid builtin simproc declaration: It can only be registered during initialization"
+                .to_string(),
+        );
+    }
+    let r = builtin_simproc_decls_ref();
+    if r.get().keys().contains(&decl_name) {
+        return user_error(format!(
+            "Invalid builtin simproc declaration `{}`: This builtin simproc has already been declared",
+            user_name_string(&decl_name)
+        ));
+    }
+    r.modify(|b| {
+        let keys = b.keys().clone().insert(decl_name.clone(), key);
+        let procs = b.procs().clone().insert(decl_name, proc);
+        b.with_keys(keys).with_procs(procs)
+    });
+    Ok(())
+}
+
+/// `registerBuiltinSimproc declName key proc`.
+pub fn register_builtin_simproc(
+    decl_name: Name,
+    key: LArray<lean_types::lean::meta::discr_tree::types::Key>,
+    proc: Obj,
+) -> IoRes<()> {
+    register_builtin_simproc_core(decl_name, key, Proc::inl(proc))
+}
+
+/// `registerBuiltinDSimproc declName key proc`.
+pub fn register_builtin_dsimproc(
+    decl_name: Name,
+    key: LArray<lean_types::lean::meta::discr_tree::types::Key>,
+    proc: Obj,
+) -> IoRes<()> {
+    register_builtin_simproc_core(decl_name, key, Proc::inr(proc))
+}
+
+/// `addSimprocBuiltinAttrCore ref declName post proc` (the `builtin_simproc` and
+/// `builtin_sevalproc` attributes): the keys `builtin_simproc_pattern%` registered.
+pub fn add_simproc_builtin_attr_core(
+    r: &Obj,
+    decl_name: Name,
+    post: bool,
+    proc: Proc,
+) -> IoRes<()> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocsApi;
+    let Some(keys) = builtin_simproc_decls_ref()
+        .get()
+        .keys()
+        .get(&decl_name)
+        .cloned()
+    else {
+        return user_error(format!(
+            "Invalid `[builtin_simproc]` attribute: `{}` is not a builtin simproc",
+            user_name_string(&decl_name)
+        ));
+    };
+    lean_obj::monad::LeanRef::<Simprocs>::new(r.clone())
+        .expect("a simprocs IO.Ref")
+        .modify(|s| simprocs_add_core(s, keys, decl_name, post, proc));
+    Ok(())
+}
+
+/// `addSimprocBuiltinAttr declName post proc`: into `builtinSimprocsRef`.
+pub fn add_simproc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRes<()> {
+    add_simproc_builtin_attr_core(
+        lc::meta::tactic::simp::simproc::BUILTIN_SIMPROCS_REF.get(),
+        decl_name,
+        post,
+        proc,
+    )
+}
+
+/// `addSEvalprocBuiltinAttr declName post proc`: into `builtinSEvalprocsRef`.
+pub fn add_seval_proc_builtin_attr(decl_name: Name, post: bool, proc: Proc) -> IoRes<()> {
+    add_simproc_builtin_attr_core(
+        lc::meta::tactic::simp::simproc::BUILTIN_S_EVALPROCS_REF.get(),
+        decl_name,
+        post,
+        proc,
+    )
+}
