@@ -970,3 +970,4 @@ Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
 # pending (batch off until the landing gate): Lean.Meta.mkHasTypeButIsExpectedMsg = check::exports::mk_has_type_but_is_expected_msg
 # pending (batch off until the landing gate): Lean.Meta.DiscrTree.Key.format = discr_tree::basic::exports::key_format
 # pending (batch off until the landing gate): Lean.Meta.mkDiagSynthPendingFailure = diagnostics::exports::mk_diag_synth_pending_failure
+# pending (batch off until the landing gate): Lean.Meta.DiscrTree.instInhabited = discr_tree::basic::exports::inst_inhabited

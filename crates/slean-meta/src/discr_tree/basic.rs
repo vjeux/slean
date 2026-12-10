@@ -312,6 +312,12 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 /// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
 pub mod exports {
 
+    /// `DiscrTree.instInhabited`: `⟨{}⟩` (the empty tree).
+    pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
+        use lean_types::init::prelude::InhabitedApi as _;
+        lean_types::init::prelude::Inhabited::mk(super::empty())
+    }
+
     /// `Key.format k`.
     pub fn key_format(k: Key) -> lean_types::init::data::format::basic::Format {
         super::key_format(&k)
