@@ -5,4 +5,5 @@
 #![forbid(unsafe_code)]
 
 pub mod basic;
+pub mod extra;
 pub mod instances;
