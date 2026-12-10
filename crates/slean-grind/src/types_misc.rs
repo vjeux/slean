@@ -187,3 +187,168 @@ pub fn get_ext_theorems(g: &mut GoalM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
     });
     Ok(thms)
 }
+
+/// `propagateUp e`: the `propagateUp` method on `e`.
+pub fn propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let f = g.inner().ctx().propagate_up().clone();
+    lean_obj::closure::Closure::cast_ref(&f)
+        .call(g, vec![e.into_obj()])
+        .map(|_| ())
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `propagateDown e`: the `propagateDown` method on `e`.
+pub fn propagate_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let f = g.inner().ctx().propagate_down().clone();
+    lean_obj::closure::Closure::cast_ref(&f)
+        .call(g, vec![e.into_obj()])
+        .map(|_| ())
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
+/// `CongrTheoremCacheKey`'s `Hashable` and `BEq`: the function by address, the arity.
+struct CongrKeyOps;
+
+impl lean_containers::key::KeyOps for CongrKeyOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        use lean_types::lean::meta::tactic::grind::types::{
+            CongrTheoremCacheKey, CongrTheoremCacheKeyApi,
+        };
+        let k = CongrTheoremCacheKey::cast_ref(k);
+        // `hash (n : Nat)` is `UInt64.ofNat n` (the value mod 2^64).
+        let n = k.num_args().to_u64().unwrap_or_else(|| {
+            let m = Nat::from_u64(u64::MAX).add(&Nat::small(1));
+            k.num_args().modulo(&m).to_u64().unwrap_or(0)
+        });
+        crate::types_ematch::mix_hash(slean_sym::expr_ptr::hash_ptr_expr(k.f()), n)
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use lean_types::lean::meta::tactic::grind::types::{
+            CongrTheoremCacheKey, CongrTheoremCacheKeyApi,
+        };
+        let (a, b) = (
+            CongrTheoremCacheKey::cast_ref(a),
+            CongrTheoremCacheKey::cast_ref(b),
+        );
+        a.f().ptr_eq(b.f()) && a.num_args() == b.num_args()
+    }
+}
+
+/// `mkHCongrWithArity f numArgs`: the congruence theorem for `numArgs`-ary applications of `f`
+/// (cached per run, for a constant from its declaration when possible).
+pub fn mk_hcongr_with_arity(
+    m: &mut GrindM<'_>,
+    f: Expr,
+    num_args: Nat,
+) -> Res<lean_types::lean::meta::congr_theorems::CongrTheorem> {
+    use lean_containers::key::KeyOps;
+    use lean_types::lean::meta::tactic::grind::types::{
+        CongrTheoremCacheKey, CongrTheoremCacheKeyApi, GrindStateApi,
+    };
+    let key = CongrTheoremCacheKey::mk(f.clone(), num_args.clone());
+    let h = CongrKeyOps.hash(key.obj());
+    let found = m.inner().with_state(|s| {
+        lean_containers::phash_map::raw::find_entry_aux(&CongrKeyOps, s.congr_thms(), h, key.obj())
+            .map(|(_, v)| v.clone())
+    });
+    if let Some(v) = found {
+        return Ok(lean_types::lean::meta::congr_theorems::CongrTheorem::from_obj(v));
+    }
+    let meta_m: &mut MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
+    let ctx2 = meta_m.with_transparency(
+        lean_types::init::meta_types::TransparencyMode::Default,
+        |mm| Ok(mm.ctx().clone()),
+    )?;
+    let result = {
+        let mut mm = meta_m.rebind(&ctx2);
+        let mut r = None;
+        if let ExprView::Const { decl_name, us } = f.view() {
+            r = lean_calls::lean::meta::congr_theorems::mk_h_congr_with_arity_for_const_q(
+                &mut mm,
+                decl_name.clone(),
+                us.clone(),
+                num_args.clone(),
+            )?
+            .get()
+            .cloned();
+        }
+        match r {
+            Some(r) => r,
+            None => lean_calls::lean::meta::congr_theorems::mk_h_congr_with_arity(
+                &mut mm,
+                f.clone(),
+                num_args.clone(),
+            )?,
+        }
+    };
+    let (k, v) = (key, result.clone());
+    m.inner_mut().state().update(|s| {
+        let map = s.congr_thms().clone();
+        let s = s.with_congr_thms(lean_obj::Obj::boxed(0));
+        let map = lean_containers::phash_map::raw::insert_aux(
+            &CongrKeyOps,
+            map,
+            h,
+            1,
+            k.into_obj(),
+            v.into_obj(),
+        );
+        s.with_congr_thms(map)
+    });
+    Ok(result)
+}
+
+/// `SplitSource.toMessageData s`.
+pub fn split_source_to_message_data(
+    s: &lean_types::lean::meta::tactic::grind::types::SplitSource,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::meta::tactic::grind::types::SplitSourceView as V;
+    use slean_core::rt::message::indent_expr;
+    match s.view() {
+        V::Ematch { origin } => m!("E-matching `", crate::theorems::pp(origin.clone()), "`"),
+        V::Guard { origin } => m!(
+            "Theorem instantiation guard for `",
+            crate::theorems::pp(origin.clone()),
+            "`"
+        ),
+        V::Ext { decl_name } => m!("Extensionality `", decl_name.clone(), "`"),
+        V::Mbtc { a, b, i } => m!(
+            "Model-based theory combination at argument #",
+            slean_core::rt::message::of_text(&format!("{}", i)),
+            " of",
+            indent_expr(a),
+            "\nand",
+            indent_expr(b)
+        ),
+        V::Beta { e } => m!("Beta-reduction of", indent_expr(e)),
+        V::ForallProp { e } => m!("Forall propagation at", indent_expr(e)),
+        V::ExistsProp { e } => m!("Exists propagation at", indent_expr(e)),
+        V::Input => m!("Initial goal"),
+        V::Inj { origin } => m!("Injectivity `", crate::theorems::pp(origin.clone()), "`"),
+        _ => m!(""),
+    }
+}
+
+/// `Goal.mkAuxMVar goal`: a fresh synthetic-opaque metavariable of the goal's type and tag.
+pub fn goal_mk_aux_mvar(
+    m: &mut MetaM<'_>,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<MVarId> {
+    let mvar_id = goal.mvar_id().clone();
+    let id = mvar_id.clone();
+    m.with_mvar_context(&id, |m| {
+        let tag = lean_calls::lean::meta::tactic::util::get_tag(m, mvar_id.clone())?;
+        let ty = lean_calls::lean::meta::tactic::util::get_type(m, mvar_id)?;
+        let mv =
+            lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(m, ty, tag)?;
+        Ok(lean_calls::lean::expr::mvar_id_bang(&mv))
+    })
+}
+
+/// `Goal.admit goal`.
+pub fn goal_admit(
+    m: &mut MetaM<'_>,
+    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+) -> Res<()> {
+    lean_calls::lean::meta::tactic::util::admit(m, goal.mvar_id().clone(), true).map(|_| ())
+}

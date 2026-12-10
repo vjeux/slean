@@ -37,7 +37,7 @@ name! {
 }
 
 /// `mixHash` (`lean_uint64_mix_hash`, lean.h).
-fn mix_hash(h: u64, k: u64) -> u64 {
+pub(crate) fn mix_hash(h: u64, k: u64) -> u64 {
     let m: u64 = 0xc6a4_a793_5bd1_e995;
     let mut k = k.wrapping_mul(m);
     k ^= k >> 47;
