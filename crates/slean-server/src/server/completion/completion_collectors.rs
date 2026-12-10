@@ -13,7 +13,6 @@
 #![forbid(unsafe_code)]
 
 use lean_calls::lean::data::name as name_calls;
-use lean_calls::lean::server::completion::completion_collectors as cc_calls;
 use lean_calls::lean::server::completion::completion_utils as utils_calls;
 use lean_containers::TreeSetExt as _;
 use lean_obj::{LArray, LString, Value};
@@ -1021,7 +1020,7 @@ pub fn id_completion_core(
             }
         }
     }
-    cc_calls::complete_namespaces(m, ctx.clone(), id, dangling_dot)
+    complete_namespaces(m, ctx, &id, dangling_dot)
 }
 
 /// `.mkSimple c.name.getString!`.
@@ -1409,8 +1408,69 @@ pub fn id_completion(
     })
 }
 
+/// `completeNamespaces ctx id danglingDot`: `env.getNamespaces` (`namespacesExt`'s map, `map₁`
+/// in bucket order then `map₂` in its traversal order, as `SMap.iter` yields them) that are not
+/// internal and not declaration names.
+pub fn complete_namespaces(
+    m: &mut CompletionM<'_>,
+    ctx: &ContextInfo,
+    id: &Name,
+    dangling_dot: bool,
+) -> CR<Unit> {
+    use lean_containers::SMapExt as _;
+    use lean_types::lean::data::persistent_hash_map::{
+        PersistentHashMap, PersistentHashMapApi as _,
+    };
+    use lean_types::lean::data::s_map::{SMap, SMapApi as _};
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let env = meta(m).env();
+    let ext = lean_calls::lean::namespace::NAMESPACES_EXT.get();
+    let mode = ext.to_env_extension().async_mode().clone();
+    let inh = lean_types::init::prelude::Inhabited::mk(SMap::empty());
+    let st = lean_calls::lean::environment::get_state(
+        inh,
+        ext,
+        env.clone(),
+        &mode,
+        Name::anonymous(),
+        false,
+    );
+    let mut names: Vec<Name> =
+        lean_containers::hash_map::raw::fold(st.map1().as_obj(), Vec::new(), |mut v, k, _| {
+            v.push(Name::from_obj(k.clone()));
+            v
+        });
+    let map2: PersistentHashMap<Name, lean_obj::Obj> =
+        PersistentHashMap::from_obj(st.map2().clone());
+    names = lean_containers::phash_map::raw::foldl(map2.root().as_obj(), names, |mut v, k, _| {
+        v.push(Name::from_obj(k.clone()));
+        v
+    });
+    for ns in names {
+        if name_calls::is_internal(&ns)
+            || lean_calls::lean::environment::contains(env.clone(), ns.clone(), true)
+        {
+            continue;
+        }
+        let label = tri!(best_label_for_decl_q(m, ctx, &ns, id, dangling_dot));
+        if let Some(label) = label.get() {
+            tri!(add_namespace_completion_item(m, label));
+        }
+    }
+    Ok(Except::ok(unit()))
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn complete_namespaces(
+        m: &mut CompletionM<'_>,
+        ctx: ContextInfo,
+        id: Name,
+        dangling_dot: bool,
+    ) -> CR<Unit> {
+        super::complete_namespaces(m, &ctx, &id, dangling_dot)
+    }
 
     #[allow(clippy::too_many_arguments)]
     pub fn id_completion(
