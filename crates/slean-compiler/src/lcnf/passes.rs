@@ -1,0 +1,392 @@
+//! Port of `Lean.Compiler.LCNF.Passes` (`src/Lean/Compiler/LCNF/Passes.lean`): the `init`,
+//! `trace` and save passes, Lean's builtin pass manager, and the pass manager the `cpass`
+//! installers build (`runImportedDecls`, `getPassManager`, `addPass`). The extension and the
+//! attribute's registration are startup code (`builtin_initialize`), not ported here.
+
+use crate::lcnf::pass_manager::run_from_decl;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
+use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi, PassManager, PassManagerApi};
+use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
+use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::{CompilerM, CoreM};
+use lean_types::prelude::*;
+use slean_core::rt::core_m::CoreOps;
+
+type Res<T> = Result<T, Exception>;
+
+lean_obj::global! {
+    pub static PULL_INSTANCES: Obj = "l_Lean_Compiler_LCNF_pullInstances";
+    pub static PULL_FUN_DECLS: Obj = "l_Lean_Compiler_LCNF_pullFunDecls";
+    pub static EAGER_LAMBDA_LIFTING: Obj = "l_Lean_Compiler_LCNF_eagerLambdaLifting";
+    pub static CHECK_TEMPLATE_VISIBILITY: Obj = "l_Lean_Compiler_LCNF_checkTemplateVisibility";
+    pub static SPECIALIZE: Obj = "l_Lean_Compiler_LCNF_specialize";
+    pub static TO_MONO: Obj = "l_Lean_Compiler_LCNF_toMono";
+    pub static STRUCT_PROJ_CASES: Obj = "l_Lean_Compiler_LCNF_structProjCases";
+    pub static REDUCE_ARITY: Obj = "l_Lean_Compiler_LCNF_reduceArity";
+    pub static COMMON_JOIN_POINT_ARGS: Obj = "l_Lean_Compiler_LCNF_commonJoinPointArgs";
+    pub static LAMBDA_LIFTING: Obj = "l_Lean_Compiler_LCNF_lambdaLifting";
+    pub static ELIM_DEAD_BRANCHES: Obj = "l_Lean_Compiler_LCNF_elimDeadBranches";
+    pub static EXTRACT_CLOSED: Obj = "l_Lean_Compiler_LCNF_extractClosed";
+    pub static TO_IMPURE: Obj = "l_Lean_Compiler_LCNF_toImpure";
+    pub static INSERT_RESET_REUSE: Obj = "l_Lean_Compiler_LCNF_insertResetReuse";
+    pub static SIMP_CASE: Obj = "l_Lean_Compiler_LCNF_simpCase";
+    pub static INFER_BORROW: Obj = "l_Lean_Compiler_LCNF_inferBorrow";
+    pub static EXPLICIT_BOXING: Obj = "l_Lean_Compiler_LCNF_explicitBoxing";
+    pub static EXPLICIT_RC: Obj = "l_Lean_Compiler_LCNF_explicitRc";
+    pub static EXPAND_RESET_REUSE: Obj = "l_Lean_Compiler_LCNF_expandResetReuse";
+    pub static COALESCE_RC: Obj = "l_Lean_Compiler_LCNF_coalesceRC";
+    pub static DETECT_SIMPLE_GROUND: Obj = "l_Lean_Compiler_LCNF_detectSimpleGround";
+    pub static TOPOSORT_PASS: Obj = "l_Lean_Compiler_LCNF_toposortPass";
+    /// `passManagerExt` (registered by this module's startup code).
+    pub static PASS_MANAGER_EXT: Obj = "l_Lean_Compiler_LCNF_passManagerExt";
+    /// `instInhabitedPassManager`'s default.
+    pub static PASS_MANAGER_DEFAULT: Obj = "l_Lean_Compiler_LCNF_instInhabitedPassManager_default";
+}
+
+lean_obj::import! {
+    /// `cse (phase) (shouldElimFunDecls) (occurrence)`.
+    fn cse_pass(phase: u8, should_elim_fun_decls: u8, occurrence: Obj) -> Obj = "l_Lean_Compiler_LCNF_cse";
+    /// `simp (config) (occurrence) (phase)`.
+    fn simp_pass(config: Obj, occurrence: Obj, phase: u8) -> Obj = "l_Lean_Compiler_LCNF_simp";
+    /// `floatLetIn (phase) (occurrence)`.
+    fn float_let_in_pass(phase: u8, occurrence: Obj) -> Obj = "l_Lean_Compiler_LCNF_floatLetIn";
+    /// `findJoinPoints (occurrence)`.
+    fn find_join_points_pass(occurrence: Obj) -> Obj = "l_Lean_Compiler_LCNF_findJoinPoints";
+    /// `reduceJpArity (phase)`.
+    fn reduce_jp_arity_pass(phase: u8) -> Obj = "l_Lean_Compiler_LCNF_reduceJpArity";
+    /// `inferVisibility (phase)`.
+    fn infer_visibility_pass(phase: u8) -> Obj = "l_Lean_Compiler_LCNF_inferVisibility";
+    /// `extendJoinPointContext (occurrence) (phase)`.
+    fn extend_join_point_context_pass(occurrence: Obj, phase: u8) -> Obj = "l_Lean_Compiler_LCNF_extendJoinPointContext___redArg";
+    /// `pushProj (occurrence)`.
+    fn push_proj_pass(occurrence: Obj) -> Obj = "l_Lean_Compiler_LCNF_pushProj";
+    /// `elimDeadVars (phase) (occurrence)`.
+    fn elim_dead_vars_pass(phase: u8, occurrence: Obj) -> Obj = "l_Lean_Compiler_LCNF_elimDeadVars";
+    /// `Pass.init`'s `run` (its lambda; its first argument is unused).
+    pap fn init_run_pap(x: Obj) -> Closure = "l_Lean_Compiler_LCNF_Pass_init___lam__0___boxed" / 7;
+    /// `Pass.trace`'s `run` (`pure`, its lambda).
+    pap fn trace_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_trace___lam__0___boxed" / 5;
+    /// `Pass.saveBase`'s `run` (its lambda).
+    pap fn save_base_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_saveBase___lam__0___boxed" / 6;
+    /// `Pass.saveMono`'s `run` (its lambda).
+    pap fn save_mono_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_saveMono___lam__0___boxed" / 6;
+    /// `Pass.saveImpure`'s `run` (its lambda).
+    pap fn save_impure_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_saveImpure___lam__0___boxed" / 6;
+    /// `getConstInfo` in `CoreM` (this module's specialization).
+    fn get_const_info(m: &mut CoreM<'_>, c: Name) -> Result<ConstantInfo, Exception> =
+        "l_Lean_getConstInfo___at___00Lean_Compiler_LCNF_addPass_spec__0"(c, m..2);
+    /// `throwAttrDeclNotOfExpectedType` in `CoreM` (this module's specialization).
+    fn throw_attr_decl_not_of_expected_type(m: &mut CoreM<'_>, attr: Name, decl: Name, given: Expr, expected: Expr) -> Result<Obj, Exception> =
+        "l_Lean_throwAttrDeclNotOfExpectedType___at___00Lean_Compiler_LCNF_addPass_spec__1___redArg"(attr, decl, given, expected, m..2);
+}
+
+const BASE: u8 = Phase::Base as u8;
+const MONO: u8 = Phase::Mono as u8;
+const IMPURE: u8 = Phase::Impure as u8;
+
+fn name1(s: &str) -> Name {
+    Name::str(Name::anonymous(), LString::new(s))
+}
+
+fn nat(n: u64) -> Obj {
+    Nat::from_u64(n).into_obj()
+}
+
+/// A pass whose phase and output phase are `phase`, run by `run`.
+fn pass(name: &str, phase: Phase, should_always_run_check: bool, run: Obj) -> Pass {
+    Pass::mk(
+        Nat::from_u64(0),
+        phase,
+        phase,
+        should_always_run_check,
+        name1(name),
+        run,
+    )
+}
+
+/// `Pass.init`: saves each declaration as a base-phase declaration (`Decl.saveBase`) and keeps it.
+pub fn pass_init() -> Pass {
+    pass(
+        "init",
+        Phase::Base,
+        true,
+        init_run_pap(Obj::boxed(0)).into_obj(),
+    )
+}
+
+/// `Pass.init`'s `run decls`.
+pub fn pass_init_run(m: &mut CompilerM<'_>, _x: &Obj, decls: Obj) -> Res<Obj> {
+    let decls = LArray::<Decl>::from_obj(decls);
+    for d in decls.iter() {
+        crate::lcnf::phase_ext::decl_save_base(m.inner_mut(), d.clone())?;
+    }
+    Ok(decls.into_obj())
+}
+
+/// `Pass.trace phase`: a pass doing nothing, after which `trace.Compiler` shows the declarations.
+pub fn pass_trace(phase: Phase) -> Pass {
+    pass("trace", phase, false, trace_run_pap().into_obj())
+}
+
+/// `Pass.trace`'s `run` (`pure`).
+pub fn pass_trace_run(_m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
+    Ok(decls)
+}
+
+/// `Pass.saveBase`.
+pub fn pass_save_base() -> Pass {
+    pass(
+        "saveBase",
+        Phase::Base,
+        true,
+        save_base_run_pap().into_obj(),
+    )
+}
+
+/// `Pass.saveMono`.
+pub fn pass_save_mono() -> Pass {
+    pass(
+        "saveMono",
+        Phase::Mono,
+        true,
+        save_mono_run_pap().into_obj(),
+    )
+}
+
+/// `Pass.saveImpure`.
+pub fn pass_save_impure() -> Pass {
+    pass(
+        "saveImpure",
+        Phase::Impure,
+        true,
+        save_impure_run_pap().into_obj(),
+    )
+}
+
+/// The save passes' `run decls`: each declaration's normalized copy (`normalizeFVarIds`) saved.
+/// The base and mono passes keep the declarations; the impure pass records each as final
+/// (`recordFinalImpureDecl`) and returns the normalized ones (its `decl` is rebound).
+fn save_all(
+    m: &mut CompilerM<'_>,
+    pu: Purity,
+    decls: LArray<Decl>,
+    save: fn(&mut CoreM<'_>, Decl) -> slean_core::rt::core_m::CoreResult<Obj>,
+    impure: bool,
+) -> Res<LArray<Decl>> {
+    let mut out = Vec::with_capacity(decls.len());
+    for d in decls.iter() {
+        let n = lean_calls::lean::compiler::lcnf::internalize::normalize_f_var_ids(
+            m.inner_mut(),
+            pu as u8,
+            d.clone(),
+        )?;
+        save(m.inner_mut(), n.clone())?;
+        if impure {
+            let name = n.to_signature().name().clone();
+            m.inner_mut().modify_env(|env| {
+                lean_calls::lean::compiler::lcnf::phase_ext::record_final_impure_decl(env, name)
+            });
+            out.push(n);
+        } else {
+            out.push(d.clone());
+        }
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `Pass.saveBase`'s `run`.
+pub fn pass_save_base_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
+    save_all(
+        m,
+        Purity::Pure,
+        LArray::from_obj(decls),
+        crate::lcnf::phase_ext::decl_save_base,
+        false,
+    )
+    .map(Value::into_obj)
+}
+
+/// `Pass.saveMono`'s `run`.
+pub fn pass_save_mono_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
+    save_all(
+        m,
+        Purity::Pure,
+        LArray::from_obj(decls),
+        crate::lcnf::phase_ext::decl_save_mono,
+        false,
+    )
+    .map(Value::into_obj)
+}
+
+/// `Pass.saveImpure`'s `run`: also records each declaration as final (`recordFinalImpureDecl`).
+pub fn pass_save_impure_run(m: &mut CompilerM<'_>, decls: Obj) -> Res<Obj> {
+    save_all(
+        m,
+        Purity::Impure,
+        LArray::from_obj(decls),
+        crate::lcnf::phase_ext::decl_save_impure,
+        true,
+    )
+    .map(Value::into_obj)
+}
+
+fn passes(v: Vec<Obj>) -> LArray<Pass> {
+    LArray::from_vec(v.into_iter().map(Pass::from_obj).collect())
+}
+
+/// `builtinPassManager`: the base, mono, mono-without-lambda and impure passes, in Lean's order.
+pub fn builtin_pass_manager() -> PassManager {
+    macro_rules! g {
+        ($s:ident) => {
+            $s.get().clone()
+        };
+    }
+    let cfg = Config::mk(false, false, false, true).into_obj();
+    let cfg_impl = Config::mk(true, true, true, true).into_obj();
+    let base = passes(vec![
+        pass_init().into_obj(),
+        g!(PULL_INSTANCES),
+        cse_pass(BASE, 0, nat(0)),
+        simp_pass(cfg.clone(), nat(0), BASE),
+        float_let_in_pass(BASE, nat(0)),
+        find_join_points_pass(nat(0)),
+        g!(PULL_FUN_DECLS),
+        reduce_jp_arity_pass(BASE),
+        simp_pass(cfg_impl, nat(1), BASE),
+        g!(EAGER_LAMBDA_LIFTING),
+        g!(CHECK_TEMPLATE_VISIBILITY),
+        g!(SPECIALIZE),
+        find_join_points_pass(nat(1)),
+        simp_pass(cfg.clone(), nat(2), BASE),
+        cse_pass(BASE, 0, nat(1)),
+        pass_save_base().into_obj(),
+        infer_visibility_pass(BASE),
+        g!(TO_MONO),
+    ]);
+    let mono = passes(vec![
+        simp_pass(cfg.clone(), nat(3), MONO),
+        reduce_jp_arity_pass(MONO),
+        g!(STRUCT_PROJ_CASES),
+        extend_join_point_context_pass(nat(0), MONO),
+        float_let_in_pass(MONO, nat(1)),
+        g!(REDUCE_ARITY),
+        g!(COMMON_JOIN_POINT_ARGS),
+        simp_pass(cfg.clone(), nat(4), MONO),
+        float_let_in_pass(MONO, nat(2)),
+        g!(LAMBDA_LIFTING),
+    ]);
+    let mono_no_lambda = passes(vec![
+        extend_join_point_context_pass(nat(1), MONO),
+        simp_pass(cfg, nat(5), MONO),
+        g!(ELIM_DEAD_BRANCHES),
+        cse_pass(MONO, 0, nat(2)),
+        pass_save_mono().into_obj(),
+        infer_visibility_pass(MONO),
+        g!(EXTRACT_CLOSED),
+        g!(TO_IMPURE),
+    ]);
+    let impure = passes(vec![
+        push_proj_pass(nat(0)),
+        g!(INSERT_RESET_REUSE),
+        elim_dead_vars_pass(IMPURE, nat(0)),
+        g!(SIMP_CASE),
+        g!(INFER_BORROW),
+        g!(EXPLICIT_BOXING),
+        g!(EXPLICIT_RC),
+        g!(EXPAND_RESET_REUSE),
+        g!(COALESCE_RC),
+        push_proj_pass(nat(1)),
+        g!(DETECT_SIMPLE_GROUND),
+        infer_visibility_pass(IMPURE),
+        g!(TOPOSORT_PASS),
+        pass_save_impure().into_obj(),
+    ]);
+    PassManager::mk(base, mono, mono_no_lambda, impure)
+}
+
+/// `runImportedDecls importedDeclNames`: the builtin pass manager with every imported installer
+/// run on it, module by module.
+pub fn run_imported_decls(m: &mut CoreM<'_>, imported: &LArray<LArray<Name>>) -> Res<PassManager> {
+    let mut pm = PassManager::from_obj(BUILTIN_PASS_MANAGER_VALUE.get().clone());
+    for names in imported.iter() {
+        for n in names.iter() {
+            pm = run_from_decl(m, pm, n.clone())?;
+        }
+    }
+    Ok(pm)
+}
+
+lean_obj::global! {
+    /// `builtinPassManager` (this module's constant).
+    pub static BUILTIN_PASS_MANAGER_VALUE: Obj = "l_Lean_Compiler_LCNF_builtinPassManager";
+}
+
+/// `passManagerExt` as its type.
+fn ext() -> lean_types::lean::environment::PersistentEnvExtension<Name, Obj, Obj> {
+    lean_types::lean::environment::PersistentEnvExtension::<Name, Obj, Obj>::from_obj(
+        PASS_MANAGER_EXT.get().clone(),
+    )
+}
+
+/// `getPassManager`: the pass manager in `passManagerExt`'s state.
+pub fn get_pass_manager(m: &mut CoreM<'_>) -> Res<PassManager> {
+    let ext = ext();
+    let inst = lean_types::Prod::new(Obj::boxed(0), PASS_MANAGER_DEFAULT.get().clone());
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let s = lean_calls::lean::environment::get_state(
+        lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
+        &ext,
+        m.env(),
+        &async_mode,
+        Name::anonymous(),
+        false,
+    );
+    Ok(PassManager::from_obj(
+        s.ctor().expect("a pair").field(1).clone(),
+    ))
+}
+
+/// `addPass declName`: the pass installer `declName` run on the current pass manager, the result
+/// recorded in `passManagerExt`; an error when `declName` is not a `PassInstaller`.
+pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
+    let info = get_const_info(m, decl_name.clone())?;
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let installer = Name::str(
+        Name::str(
+            Name::str(
+                Name::str(Name::anonymous(), LString::new("Lean")),
+                LString::new("Compiler"),
+            ),
+            LString::new("LCNF"),
+        ),
+        LString::new("PassInstaller"),
+    );
+    let is_installer = matches!(ty.view(), ExprView::Const { decl_name: n, .. } if n == &installer);
+    if !is_installer {
+        let expected = Expr::r#const(installer, lean_types::List::from_vec(Vec::new()));
+        throw_attr_decl_not_of_expected_type(m, name1("cpass"), decl_name, ty, expected)?;
+        return Ok(());
+    }
+    let current = get_pass_manager(m)?;
+    let pm = run_from_decl(m, current, decl_name.clone())?;
+    let ext = ext();
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let entry = lean_types::Prod::new(decl_name, pm);
+    m.modify_env(|env| {
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry.into_obj(),
+            &async_mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    });
+    Ok(())
+}

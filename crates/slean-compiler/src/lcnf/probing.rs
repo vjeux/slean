@@ -473,43 +473,43 @@ pub fn head(_m: &mut CompilerM<'_>, n: Nat, data: LArray<Obj>) -> Res<LArray<Obj
     Ok(extract(&data, 0, to_usize(&n)))
 }
 
+lean_obj::import! {
+    /// `Probe.toPass`'s `run` (its lambda, over the probe and the `ToString` instance; the other
+    /// fixed arguments are the compiled code's monad instances, which the port does not use).
+    pap fn to_pass_run_pap(probe: Obj, a: Obj, inst: Obj, b: Obj, c: Obj, d: Obj, e: Obj) -> Closure = "l_Lean_Compiler_LCNF_Probe_toPass___redArg___lam__0___boxed" / 13;
+}
+
 /// `Probe.toPass phase probe`: the pass `probe` at `phase`, which runs the probe on the
 /// declarations, traces its result (`trace[Compiler.probe] s!"{res}"`) and keeps them.
 pub fn to_pass(inst: impl Value, phase: Phase, probe: Obj) -> Pass {
-    let (inst, probe) = (
-        lean_obj::Shared::new(inst.into_obj()),
-        lean_obj::Shared::new(probe),
-    );
-    let run = Closure::from_monadic_fn::<lean_types::monad::CompilerFamily>(1, move |m, a| {
-        to_pass_run(
-            m,
-            probe.get(),
-            inst.get(),
-            LArray::<Obj>::from_obj(a[0].clone()),
-        )
-        .map(Value::into_obj)
-        .map_err(Value::into_obj)
-    });
+    let b = || Obj::boxed(0);
+    let run = to_pass_run_pap(probe, b(), inst.into_obj(), b(), b(), b(), b()).into_obj();
     let name = Name::str(Name::anonymous(), LString::new("probe"));
-    Pass::mk(Nat::from_u64(0), phase, phase, false, name, run.into_obj())
+    Pass::mk(Nat::from_u64(0), phase, phase, false, name, run)
 }
 
 /// `Probe.toPass`'s `run decls`: the probe's result traced under `Compiler.probe` (`s!"{res}"`:
 /// `#` and the list's `toString`), then the declarations unchanged.
-fn to_pass_run(
+#[allow(clippy::too_many_arguments)]
+pub fn to_pass_run(
     m: &mut CompilerM<'_>,
-    probe: &Obj,
-    inst: &Obj,
-    decls: LArray<Obj>,
-) -> Res<LArray<Obj>> {
-    let res = call(m, probe, vec![decls.clone().into_obj()])?;
+    probe: Obj,
+    _a: Obj,
+    inst: Obj,
+    _b: Obj,
+    _c: Obj,
+    _d: Obj,
+    _e: Obj,
+    decls: Obj,
+) -> Res<Obj> {
+    let res = call(m, &probe, vec![decls.clone()])?;
     let cls = Name::str(
         Name::str(Name::anonymous(), LString::new("Compiler")),
         LString::new("probe"),
     );
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), &cls) {
         let list = lean_calls::init::prelude::to_list(LArray::<Obj>::from_obj(res));
-        let s = LString::from_obj(list_to_string(inst.clone(), list.into_obj()));
+        let s = LString::from_obj(list_to_string(inst, list.into_obj()));
         let text = LString::new(&format!("#{}", s.as_str()));
         let msg = slean_core::rt::message::of_format(
             lean_types::init::data::format::basic::Format::text(text),

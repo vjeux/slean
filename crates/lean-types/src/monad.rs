@@ -137,8 +137,6 @@ pub struct MetaFamily;
 pub struct TermFamily;
 pub struct TacticFamily;
 pub struct CommandFamily;
-/// `CompilerM`'s family (LCNF).
-pub struct CompilerFamily;
 
 impl lean_obj::closure::MonadFamily for CoreFamily {
     type Handle<'a> = CoreM<'a>;
@@ -154,9 +152,6 @@ impl lean_obj::closure::MonadFamily for TacticFamily {
 }
 impl lean_obj::closure::MonadFamily for CommandFamily {
     type Handle<'a> = CommandM<'a>;
-}
-impl lean_obj::closure::MonadFamily for CompilerFamily {
-    type Handle<'a> = CompilerM<'a>;
 }
 
 /// The closure families of the pretty printer's monads.
