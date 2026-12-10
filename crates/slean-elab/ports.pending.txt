@@ -91,3 +91,7 @@ Lean.Elab.ConfigEval.elabDeriveEvalExprUsingMeta = config_eval::builtins::entrie
 Lean.Elab.ConfigEval.expandEnsureEvalTermExprInstance = config_eval::builtins::macro_entries::expand_ensure_eval_term_expr_instance
 Lean.Elab.ConfigEval.mkEvalConfigItemView = config_eval::builtins::def_entries::mk_eval_config_item_view
 Lean.Elab.ConfigEval.elabDefEvalConfigItemCmd = config_eval::builtins::def_entries::elab_def_eval_config_item_cmd
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveAtomicNameForConstNamespace = config_eval::derive_eval_term::entries::resolve_atomic_name_for_const_namespace
+_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.resolveDottedAtomicNameForConstNamespace = config_eval::derive_eval_term::entries::resolve_dotted_atomic_name_for_const_namespace
+Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx = config_eval::derive_eval_term::entries::with_simple_eval_stx
+Lean.Elab.ConfigEval.EvalTerm.checkExpectedNumberOfArguments = config_eval::derive_eval_term::entries::check_expected_number_of_arguments
