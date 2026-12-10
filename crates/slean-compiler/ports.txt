@@ -143,3 +143,7 @@ Lean.Compiler.LCNF.Decl.save = lcnf::phase_ext::decl_save
 # pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.Code.isFVarLiveIn = lcnf::live_vars::entries::code_is_fvar_live_in
 # pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants = lcnf::constant_fold::entries::fold_constants
 # pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.Decl.pullInstances = lcnf::pull_let_decls::entries::decl_pull_instances
+# pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.Code.simpCase = lcnf::simp_case::entries::code_simp_case
+# pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.Decl.simpCase = lcnf::simp_case::entries::decl_simp_case
+# pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.ensureHasDefault = lcnf::simp_case::entries::ensure_has_default
+# pending (runtime, LCNF batch 1): Lean.Compiler.LCNF.filterUnreachable = lcnf::simp_case::entries::filter_unreachable
