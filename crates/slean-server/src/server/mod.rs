@@ -7,6 +7,7 @@ pub mod file_source;
 pub mod file_worker;
 pub mod go_to;
 pub mod logging;
+pub mod protocol_overview;
 pub mod references;
 pub mod request_cancellation;
 pub mod requests;

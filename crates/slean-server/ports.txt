@@ -539,6 +539,7 @@ _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveStructureInst
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInductiveInstance = server::rpc::deriving::derive_inductive_instance
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.deriveInstance = server::rpc::deriving::derive_instance
 _private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm = server::rpc::deriving::match_alt_term
+_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.protocolOverview = server::protocol_overview::protocol_overview
 Lean.Server.Watchdog.readMessage = server::watchdog::read_message
 Lean.Server.Watchdog.writeMessage = server::watchdog::write_message
 Lean.Server.Watchdog.writeSerializedMessage = server::watchdog::write_serialized_message

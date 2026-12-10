@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aa7802f2f811d4e7
+//! ports.txt fingerprint: 0811068289e2df6e
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -1904,6 +1904,22 @@ lean_obj::export! {
         fn l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::data::json_rpc::RequestID, lean_types::lean::server::logging::MessageMethod>, x1: lean_types::lean::data::json_rpc::Message) -> lean_types::Option<lean_types::lean::server::logging::MessageMethod>;
         boxed l___private_Lean_Server_Logging_0__Lean_Server_Logging_isMsgAllowed_method_x3f___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_server_protocoloverview = "Lean.Server.ProtocolOverview";
+    initializers runtime_initialize_Lean_Server_ProtocolOverview, meta_initialize_Lean_Server_ProtocolOverview, initialize_Lean_Server_ProtocolOverview;
+    imports [
+        Lean_Server_FileWorker_WidgetRequests: runtime_initialize_Lean_Server_FileWorker_WidgetRequests, initialize_Lean_Server_FileWorker_WidgetRequests;
+        Lean_Widget_UserWidget: runtime_initialize_Lean_Widget_UserWidget, initialize_Lean_Widget_UserWidget;
+    ];
+    phases runtime [runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Widget_UserWidget] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    global l___private_Lean_Server_ProtocolOverview_0__Lean_Server_Overview_protocolOverview = crate::server::protocol_overview::protocol_overview;
 }
 
 lean_obj::export! {
@@ -4310,5 +4326,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
+    entry_points [lean_server_asynclist, lean_server_codeactions_attr, lean_server_codeactions_basic, lean_server_codeactions_provider, lean_server_codeactions_unknownidentifier, lean_server_completion, lean_server_completion_completioncollectors, lean_server_completion_completioninfoselection, lean_server_completion_completionitemcompression, lean_server_completion_completionresolution, lean_server_completion_completionutils, lean_server_completion_eligibleheaderdecls, lean_server_completion_importcompletion, lean_server_completion_syntheticcompletion, lean_server_filesource, lean_server_fileworker, lean_server_fileworker_examplehover, lean_server_fileworker_inlayhints, lean_server_fileworker_requesthandling, lean_server_fileworker_semantichighlighting, lean_server_fileworker_setupfile, lean_server_fileworker_signaturehelp, lean_server_fileworker_utils, lean_server_fileworker_widgetrequests, lean_server_goto, lean_server_logging, lean_server_protocoloverview, lean_server_references, lean_server_requestcancellation, lean_server_requests, lean_server_rpc_basic, lean_server_rpc_deriving, lean_server_rpc_requesthandling, lean_server_servertask, lean_server_snapshots, lean_server_test_cancel, lean_server_test_runner, lean_server_utils, lean_server_watchdog, lean_widget_diff, lean_widget_interactivecode, lean_widget_interactivediagnostic, lean_widget_interactivegoal, lean_widget_taggedtext, lean_widget_userwidget];
 }
