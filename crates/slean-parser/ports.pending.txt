@@ -1,0 +1,14 @@
+Lean.Parser.registerBuiltinNodeKind = safe::extension::alias_entries::register_builtin_node_kind
+Lean.Parser.registerAliasCore = safe::extension::alias_entries::register_alias_core
+Lean.Parser.getAlias = safe::extension::alias_entries::get_alias
+Lean.Parser.getConstAlias = safe::extension::alias_entries::get_const_alias
+Lean.Parser.getUnaryAlias = safe::extension::alias_entries::get_unary_alias
+Lean.Parser.getBinaryAlias = safe::extension::alias_entries::get_binary_alias
+Lean.Parser.getParserAliasInfo = safe::extension::alias_entries::get_parser_alias_info
+Lean.Parser.registerAlias = safe::extension::alias_entries::register_alias
+Lean.Parser.isParserAlias = safe::extension::alias_entries::is_parser_alias
+Lean.Parser.getSyntaxKindOfParserAlias? = safe::extension::alias_entries::get_syntax_kind_of_parser_alias_q
+Lean.Parser.ensureUnaryParserAlias = safe::extension::alias_entries::ensure_unary_parser_alias
+Lean.Parser.ensureBinaryParserAlias = safe::extension::alias_entries::ensure_binary_parser_alias
+Lean.Parser.ensureConstantParserAlias = safe::extension::alias_entries::ensure_constant_parser_alias
+Lean.Parser.registerParserAttributeHook = safe::extension::alias_entries::register_parser_attribute_hook

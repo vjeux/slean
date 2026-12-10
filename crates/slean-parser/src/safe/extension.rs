@@ -1099,3 +1099,285 @@ pub mod ext_entries4 {
         super::add_trailing_parser_aux(tables, &p, &prio)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The builtin node kinds and the parser alias registries (Extension.lean: registerBuiltinNodeKind,
+// registerAliasCore … ensureConstantParserAlias, registerParserAttributeHook), over the builtin
+// `IO.Ref`s through lean-obj's `LeanRef`.
+
+type IoError = lean_types::init::system::io_error::Error;
+type IoResult<T> = Result<T, IoError>;
+type NameMap<V> = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, V>;
+
+fn user_error(s: String) -> IoError {
+    lean_calls::init::system::io_error::user_error(LString::new(&s))
+}
+
+fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a, b)
+}
+
+/// The builtin reference `r`, viewed as holding `T`.
+fn builtin_ref<T: Value>(r: &Obj) -> IoResult<lean_obj::monad::LeanRef<T>> {
+    lean_obj::monad::LeanRef::new(r.clone()).ok_or_else(|| user_error("not an IO.Ref".to_string()))
+}
+
+/// `registerBuiltinNodeKind k`.
+pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
+    let r: lean_obj::monad::LeanRef<SyntaxNodeKindSet> =
+        builtin_ref(lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get())?;
+    r.modify(|s| s.insert(k, Obj::boxed(0)));
+    Ok(())
+}
+
+/// `registerAliasCore mapRef aliasName value`: only while initializing, once per name.
+pub fn register_alias_core(map_ref: &Obj, alias_name: Name, value: Obj) -> IoResult<()> {
+    use lean_containers::TreeMapExt;
+    if !lean_calls::init::system::io::initializing() {
+        return Err(user_error(
+            "aliases can only be registered during initialization".to_string(),
+        ));
+    }
+    let r: lean_obj::monad::LeanRef<NameMap<Obj>> = builtin_ref(map_ref)?;
+    if r.get().contains(name_cmp, &alias_name) {
+        return Err(user_error(format!(
+            "alias `{}` has already been declared",
+            name_to_string(&alias_name)
+        )));
+    }
+    r.modify(|m| m.insert(name_cmp, alias_name, value));
+    Ok(())
+}
+
+/// `getAlias mapRef aliasName`.
+pub fn get_alias(map_ref: &Obj, alias_name: &Name) -> IoResult<Option<Obj>> {
+    use lean_containers::TreeMapExt;
+    let r: lean_obj::monad::LeanRef<NameMap<Obj>> = builtin_ref(map_ref)?;
+    Ok(r.get().get(name_cmp, alias_name).cloned())
+}
+
+/// The `AliasValue` constructor of `v` (`const` 0, `unary` 1, `binary` 2) and its field.
+fn alias_value(v: &Obj) -> (u8, Obj) {
+    match v.ctor() {
+        Some(c) => (c.tag(), c.field(0).clone()),
+        None => (0, Obj::boxed(0)),
+    }
+}
+
+/// `getConstAlias mapRef aliasName`.
+pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+    let s = name_to_string(&alias_name);
+    match get_alias(map_ref, &alias_name)? {
+        Some(v) => match alias_value(&v) {
+            (0, p) => Ok(p),
+            (1, _) => Err(user_error(format!(
+                "parser `{s}` is not a constant, it takes one argument"
+            ))),
+            _ => Err(user_error(format!(
+                "parser `{s}` is not a constant, it takes two arguments"
+            ))),
+        },
+        None => Err(user_error(format!("parser `{s}` was not found"))),
+    }
+}
+
+/// `getUnaryAlias mapRef aliasName`.
+pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+    let s = name_to_string(&alias_name);
+    match get_alias(map_ref, &alias_name)? {
+        Some(v) => match alias_value(&v) {
+            (1, p) => Ok(p),
+            _ => Err(user_error(format!(
+                "parser `{s}` does not take one argument"
+            ))),
+        },
+        None => Err(user_error(format!("parser `{s}` was not found"))),
+    }
+}
+
+/// `getBinaryAlias mapRef aliasName`.
+pub fn get_binary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+    let s = name_to_string(&alias_name);
+    match get_alias(map_ref, &alias_name)? {
+        Some(v) => match alias_value(&v) {
+            (2, p) => Ok(p),
+            _ => Err(user_error(format!(
+                "parser `{s}` does not take two arguments"
+            ))),
+        },
+        None => Err(user_error(format!("parser `{s}` was not found"))),
+    }
+}
+
+/// `{ : ParserAliasInfo }`: `declName := .anonymous`, `stackSz? := some 1`, `autoGroupArgs := true`.
+fn default_alias_info() -> lean_types::lean::parser::extension::ParserAliasInfo {
+    use lean_types::lean::parser::extension::{ParserAliasInfo, ParserAliasInfoApi};
+    ParserAliasInfo::mk(Name::anonymous(), LOption::some(Nat::small(1)), true)
+}
+
+/// `getParserAliasInfo aliasName`.
+pub fn get_parser_alias_info(
+    alias_name: &Name,
+) -> IoResult<lean_types::lean::parser::extension::ParserAliasInfo> {
+    use lean_containers::TreeMapExt;
+    let r: lean_obj::monad::LeanRef<NameMap<lean_types::lean::parser::extension::ParserAliasInfo>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
+    Ok(r.get()
+        .get(name_cmp, alias_name)
+        .cloned()
+        .unwrap_or_else(default_alias_info))
+}
+
+/// `registerAlias aliasName declName p kind? info`.
+pub fn register_alias(
+    alias_name: Name,
+    decl_name: Name,
+    p: Obj,
+    kind: LOption<Name>,
+    info: lean_types::lean::parser::extension::ParserAliasInfo,
+) -> IoResult<()> {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean::parser::extension::ParserAliasInfoApi;
+    register_alias_core(
+        lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+        alias_name.clone(),
+        p,
+    )?;
+    if let Some(k) = kind.get() {
+        let r: lean_obj::monad::LeanRef<NameMap<Name>> =
+            builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
+        let k = k.clone();
+        let a = alias_name.clone();
+        r.modify(|m| m.insert(name_cmp, a, k));
+    }
+    let r: lean_obj::monad::LeanRef<NameMap<lean_types::lean::parser::extension::ParserAliasInfo>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIASES2INFO_REF.get())?;
+    let info = info.with_decl_name(decl_name);
+    r.modify(|m| m.insert(name_cmp, alias_name, info));
+    Ok(())
+}
+
+/// `isParserAlias aliasName`.
+pub fn is_parser_alias(alias_name: &Name) -> IoResult<bool> {
+    Ok(get_alias(
+        lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+        alias_name,
+    )?
+    .is_some())
+}
+
+/// `getSyntaxKindOfParserAlias? aliasName`.
+pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<Name>> {
+    use lean_containers::TreeMapExt;
+    let r: lean_obj::monad::LeanRef<NameMap<Name>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ALIAS2KIND_REF.get())?;
+    Ok(match r.get().get(name_cmp, alias_name) {
+        Some(k) => LOption::some(k.clone()),
+        None => LOption::none(),
+    })
+}
+
+/// `registerParserAttributeHook hook`.
+pub fn register_parser_attribute_hook(hook: Obj) -> IoResult<()> {
+    let r: lean_obj::monad::LeanRef<List<Obj>> =
+        builtin_ref(lean_calls::lean::parser::extension::PARSER_ATTRIBUTE_HOOKS.get())?;
+    r.modify(|hooks| {
+        use lean_types::ListApi;
+        List::cons(hook, hooks)
+    });
+    Ok(())
+}
+
+/// Port entries of the alias registries.
+pub mod alias_entries {
+    use super::*;
+
+    /// `registerBuiltinNodeKind`.
+    pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
+        super::register_builtin_node_kind(k)
+    }
+    /// `registerAliasCore`.
+    pub fn register_alias_core(
+        map_ref: &Obj,
+        alias_name: Name,
+        value: lean_types::lean::parser::extension::AliasValue<Obj>,
+    ) -> IoResult<()> {
+        super::register_alias_core(map_ref, alias_name, value.into_obj())
+    }
+    /// `getAlias`.
+    pub fn get_alias(
+        map_ref: &Obj,
+        alias_name: &Name,
+    ) -> IoResult<LOption<lean_types::lean::parser::extension::AliasValue<Obj>>> {
+        Ok(match super::get_alias(map_ref, alias_name)? {
+            Some(v) => LOption::some(lean_types::lean::parser::extension::AliasValue::from_obj(v)),
+            None => LOption::none(),
+        })
+    }
+    /// `getConstAlias`.
+    pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+        super::get_const_alias(map_ref, alias_name)
+    }
+    /// `getUnaryAlias`.
+    pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+        super::get_unary_alias(map_ref, alias_name)
+    }
+    /// `getBinaryAlias`.
+    pub fn get_binary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
+        super::get_binary_alias(map_ref, alias_name)
+    }
+    /// `getParserAliasInfo`.
+    pub fn get_parser_alias_info(
+        alias_name: &Name,
+    ) -> IoResult<lean_types::lean::parser::extension::ParserAliasInfo> {
+        super::get_parser_alias_info(alias_name)
+    }
+    /// `registerAlias`.
+    pub fn register_alias(
+        alias_name: Name,
+        decl_name: Name,
+        p: lean_types::lean::parser::extension::AliasValue<Parser>,
+        kind: LOption<Name>,
+        info: lean_types::lean::parser::extension::ParserAliasInfo,
+    ) -> IoResult<()> {
+        super::register_alias(alias_name, decl_name, p.into_obj(), kind, info)
+    }
+    /// `isParserAlias`.
+    pub fn is_parser_alias(alias_name: &Name) -> IoResult<bool> {
+        super::is_parser_alias(alias_name)
+    }
+    /// `getSyntaxKindOfParserAlias?`.
+    pub fn get_syntax_kind_of_parser_alias_q(alias_name: &Name) -> IoResult<LOption<Name>> {
+        super::get_syntax_kind_of_parser_alias_q(alias_name)
+    }
+    /// `ensureUnaryParserAlias`.
+    pub fn ensure_unary_parser_alias(alias_name: Name) -> IoResult<()> {
+        super::get_unary_alias(
+            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            alias_name,
+        )
+        .map(|_| ())
+    }
+    /// `ensureBinaryParserAlias`.
+    pub fn ensure_binary_parser_alias(alias_name: Name) -> IoResult<()> {
+        super::get_binary_alias(
+            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            alias_name,
+        )
+        .map(|_| ())
+    }
+    /// `ensureConstantParserAlias`.
+    pub fn ensure_constant_parser_alias(alias_name: Name) -> IoResult<()> {
+        super::get_const_alias(
+            lean_calls::lean::parser::extension::PARSER_ALIASES_REF.get(),
+            alias_name,
+        )
+        .map(|_| ())
+    }
+    /// `registerParserAttributeHook`.
+    pub fn register_parser_attribute_hook(
+        hook: lean_types::lean::parser::extension::ParserAttributeHook,
+    ) -> IoResult<()> {
+        super::register_parser_attribute_hook(hook.into_obj())
+    }
+}
