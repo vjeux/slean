@@ -1,10 +1,10 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Tactic.Simp` (Lean/Elab/Tactic/Simp.lean): the `simp`,
 //! `simp_all` and `dsimp` tactics.
 //!
-//! Not ported yet (the compiled originals run, called from here): `tacticToDischarge`,
-//! `elabSimpConfig` (with the generated config elaborators).
+//! Not ported yet (the compiled original runs, called from here): `elabSimpConfig` (with the
+//! generated config elaborators).
 //! `pushUnusedSimpArgsInfo` and `withLoopChecking.go` run as the module's compiled
-//! specializations. The functions from `mkDischargeWrapper` on are the tactic-meta track's.
+//! specializations. The functions from `tacticToDischarge` on are the tactic-meta track's.
 
 use super::basic::{get_main_goal, replace_main_goal, with_main_context};
 use crate::calls;
@@ -373,11 +373,120 @@ fn init_rest() {
     N_EQ_SELF.set(d(&["eq_self"]));
     N_IFF_SELF.set(d(&["iff_self"]));
     N_TERM.set(d(&["term"]));
+    K_TACTIC_TRY.set(d(&["Lean", "Parser", "Tactic", "tacticTry_"]));
+    K_TACTIC_SEQ.set(d(&["Lean", "Parser", "Tactic", "tacticSeq"]));
+    K_TACTIC_SEQ1_INDENTED.set(d(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"]));
+    K_PAREN.set(d(&["Lean", "Parser", "Tactic", "paren"]));
+    N_SIMP_DISCHARGER.set(d(&["simp", "discharger"]));
 }
 
 /// `simpOnlyBuiltins`: `[eq_self, iff_self]`.
 fn simp_only_builtins() -> [Name; 2] {
     [N_EQ_SELF.get().clone(), N_IFF_SELF.get().clone()]
+}
+
+static K_TACTIC_TRY: LeanStatic<Name> = LeanStatic::new();
+static K_TACTIC_SEQ: LeanStatic<Name> = LeanStatic::new();
+static K_TACTIC_SEQ1_INDENTED: LeanStatic<Name> = LeanStatic::new();
+static K_PAREN: LeanStatic<Name> = LeanStatic::new();
+static N_SIMP_DISCHARGER: LeanStatic<Name> = LeanStatic::new();
+
+/// `tacticToDischarge tacticCode`: a discharger running `try (tacticCode)` on each side goal, in
+/// a copy of the current term state kept in the returned reference.
+pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticResult<(Obj, Obj)> {
+    use slean_core::rt::core_m::CoreOps as _;
+    // `(tactic| try ($tacticCode:tacticSeq))`
+    let i = lean_calls::init::prelude::from_ref(&meta(t).inner().ref_(), false);
+    let node =
+        |k: &Name, args: Vec<Syntax>| Syntax::node(i.clone(), k.clone(), LArray::from_vec(args));
+    let atom = |s: &str| Syntax::atom(i.clone(), lean_obj::LString::new(s));
+    let paren = node(
+        K_PAREN.get(),
+        vec![atom("("), tactic_code.clone(), atom(")")],
+    );
+    let seq = node(
+        K_TACTIC_SEQ.get(),
+        vec![node(
+            K_TACTIC_SEQ1_INDENTED.get(),
+            vec![node(crate::syntax::null_kind(), vec![paren])],
+        )],
+    );
+    let tactic_code = node(K_TACTIC_TRY.get(), vec![atom("try"), seq]);
+    let state_ref = lean_obj::monad::LeanRef::<Obj>::alloc(t.inner_mut().get_state().into_obj());
+    let ctx = t.inner().ctx().clone();
+    let r = state_ref.as_obj().clone();
+    let disch = Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(1, move |m, args| {
+        let e = lean_types::lean::expr::Expr::from_obj(args[0].clone());
+        let r = (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
+            let m = m.inner_mut().inner_mut();
+            let mvar = crate::calls::mk_fresh_expr_synthetic_opaque_mvar(
+                m,
+                e,
+                N_SIMP_DISCHARGER.get().clone(),
+            )?;
+            let cell = lean_obj::monad::LeanRef::<Obj>::new(r.clone()).expect("IO.Ref Term.State");
+            let s = lean_types::lean::elab::term::term_elab_m::TermState::from_obj(cell.get());
+            let (code, mvar2) = (tactic_code.clone(), mvar.clone());
+            let run_tac = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                0,
+                move |m, _| {
+                    let r = (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
+                        let (code, mvar3) = (code.clone(), mvar2.clone());
+                        let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                            0,
+                            move |m, _| {
+                                let r = (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
+                            let (code, mvar4) = (code.clone(), mvar3.clone());
+                            let synth = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                                use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi as _};
+                                lean_calls::lean::elab::synthetic_m_vars::run_tactic(
+                                    m,
+                                    lean_calls::lean::expr::mvar_id_bang(&mvar4),
+                                    code.clone(),
+                                    TacticMVarKind::term(),
+                                    false,
+                                )
+                                .map_err(|e| e.into_obj())
+                            });
+                            let _: Obj = lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp(m, synth.into_obj(), 1)?;
+                            let result = slean_meta::basic::MetaOps::instantiate_mvars(m.inner_mut(), mvar3.clone());
+                            if lean_calls::lean::expr::expr_has_expr_m_var(&result) {
+                                Ok(lean_types::Option::none())
+                            } else {
+                                Ok(lean_types::Option::some(result))
+                            }
+                        })();
+                                r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
+                            },
+                        );
+                        lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(m, body.into_obj())
+                    })();
+                    // `try ... catch _ => return none` (runtime exceptions propagate).
+                    match r {
+                        Ok(v) => Ok(v.into_obj()),
+                        Err(e)
+                            if lean_obj::except::LeanException::is_interrupt(&e)
+                                || lean_obj::except::LeanException::is_runtime(&e) =>
+                        {
+                            Err(e.into_obj())
+                        }
+                        Err(_) => {
+                            Ok(lean_types::Option::<lean_types::lean::expr::Expr>::none()
+                                .into_obj())
+                        }
+                    }
+                },
+            );
+            let res = lean_calls::lean::elab::term::term_elab_m::run::<
+                lean_types::Option<lean_types::lean::expr::Expr>,
+            >(m, run_tac.into_obj(), ctx.clone(), s)?;
+            use lean_types::ProdApi as _;
+            cell.set(res.snd().clone().into_obj());
+            Ok(res.fst().clone())
+        })();
+        r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
+    });
+    Ok((state_ref.as_obj().clone(), disch.into_obj()))
 }
 
 /// `mkDischargeWrapper optDischargeSyntax`: the default discharger, or `tacticToDischarge` of the
@@ -391,9 +500,8 @@ fn mk_discharge_wrapper(
         return Ok(DischargeWrapper::default());
     }
     let code = syntax::arg(&syntax::arg(opt_discharge_syntax, 0), 3);
-    let r = orig::tactic_to_discharge(t, code)?;
-    use lean_types::ProdApi as _;
-    Ok(DischargeWrapper::custom(r.fst().clone(), r.snd().clone()))
+    let (r, d) = tactic_to_discharge(t, &code)?;
+    Ok(DischargeWrapper::custom(r, d))
 }
 
 /// `resolveSimpIdTheorem? simpArgTerm`: what a `simp` argument names: a term, a simproc, a simp

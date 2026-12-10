@@ -569,3 +569,4 @@ _private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.mkFromJso
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimp = elab::tactic::simp::exports::eval_simp
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAll = elab::tactic::simp::exports::eval_simp_all
 # pending (batch off until the landing gate): Lean.Elab.Tactic.elabSimpLocals = elab::tactic::simp::exports::elab_simp_locals
+# pending (batch off until the landing gate): Lean.Elab.Tactic.tacticToDischarge = elab::tactic::simp::exports::tactic_to_discharge
