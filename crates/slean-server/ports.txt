@@ -473,3 +473,7 @@ _private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.msgToInteractiveAux.wit
 # pending (batch off until the landing gate): Lean.Server.locationLinksFromImport = server::go_to::location_links_from_import
 # pending (batch off until the landing gate): Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens = server::file_worker::semantic_highlighting::collect_syntax_based_semantic_tokens
 # pending (batch off until the landing gate): Lean.Server.FileWorker.collectInfoBasedSemanticTokens = server::file_worker::semantic_highlighting::collect_info_based_semantic_tokens
+# pending (batch off until the landing gate): Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio = server::file_worker::signature_help::candidate_kind_prio
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.lineCommentPosition? = server::file_worker::signature_help::line_comment_position_q
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.isPositionInLineComment = server::file_worker::signature_help::is_position_in_line_comment
+# pending (batch off until the landing gate): _private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?.determineCandidateKind = server::file_worker::signature_help::determine_candidate_kind
