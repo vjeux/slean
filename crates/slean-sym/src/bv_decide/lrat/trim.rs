@@ -194,7 +194,8 @@ impl M {
     }
 
     /// `mapping`: the used steps renumbered, each followed by the deletion of the clauses it
-    /// uses last.
+    /// uses last (`M.getInitialId`, `M.getEmptyId`, `M.getProofStep` and `M.consumeProofStep`
+    /// are its field reads and the step's removal from `proof`).
     fn mapping(&mut self) -> Vec<IntAction> {
         let (empty_id, initial_id) = (self.add_empty_id, self.initial_id);
         let mut next_mapped = initial_id;
@@ -262,7 +263,8 @@ impl M {
 }
 
 /// `trim proof`: the trimmed proof, or an error for a proof with no first step or no empty
-/// clause.
+/// clause. `M.findInitialId`, `M.findEmptyId` and `M.run` (the context and the initial state) are
+/// inline here, and `go` is `useAnalysis` then `mapping`.
 pub fn trim(proof: &LArray<IntAction>) -> Result<Vec<IntAction>, String> {
     // `findInitialId`.
     let Some(initial_id) = proof.iter().find_map(step_id) else {
