@@ -40,6 +40,7 @@ mod port_skeleton;
 mod porting;
 mod prepush;
 mod push;
+mod push_stats;
 mod ra;
 mod record_added;
 mod remaining;
@@ -87,6 +88,7 @@ fn usage() -> String {
         stall::USAGE,
         startup::USAGE,
         closure_audit::USAGE,
+        push_stats::USAGE,
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
@@ -158,6 +160,7 @@ fn main() {
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),
         Some("closure-audit") => closure_audit::run(args),
+        Some("push-stats") => push_stats::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),

@@ -195,7 +195,17 @@ pub(crate) fn log_push_remote(
     held: f64,
     head: &str,
 ) {
-    let msg = push_log_message(holder, waited, held, head);
+    append_push_log(
+        dir,
+        remote,
+        auth,
+        &push_log_message(holder, waited, held, head),
+    );
+}
+
+/// Appends one empty commit with message `msg` to [`PUSH_LOG_REF`] (a landing, a reservation).
+pub(crate) fn append_push_log(dir: &Path, remote: &str, auth: &[String], msg: &str) {
+    let msg = msg.to_string();
     for _ in 0..5 {
         let mut a: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
         a.extend(["ls-remote", remote, PUSH_LOG_REF]);
@@ -638,7 +648,13 @@ pub fn push_until_landed(
                 // sources on both sides, a global file) reserves the lock, so the pushes arriving
                 // meanwhile wait behind it instead of landing first and forcing it again; a
                 // retry checking related crates (minutes) does not.
-                if reserves(&why) && reserved.borrow().is_none() {
+                let pushed: Vec<String> =
+                    git_out(dir, &["diff", "--name-only", &format!("{base}..HEAD")])
+                        .unwrap_or_default()
+                        .lines()
+                        .map(String::from)
+                        .collect();
+                if reserves(&why, &pushed) && reserved.borrow().is_none() {
                     match Reservation::take(dir, remote, auth, &holder) {
                         Ok(Some(r)) => {
                             eprintln!(
@@ -688,6 +704,10 @@ pub fn push_until_landed(
                 Ok(()) => {}
                 // Stopped at its cap: rerun outside the lock.
                 Err(e) if e.contains(IN_LOCK_TIMEOUT) => {
+                    // The stopped check may have left a generator's raw output in the tree
+                    // (kernel-perf, Dec 10: lean-calls' `pub mod` lines before rustfmt): the tree
+                    // was clean when the push started, so put the committed files back.
+                    let _ = git(dir, &["checkout", "-q", "--", "."]);
                     run_outside(&mut held, &range, &e)?;
                     checked_on = base;
                     continue;
@@ -718,6 +738,9 @@ pub fn push_until_landed(
                 let held = held_since.elapsed().as_secs_f64();
                 eprintln!("push: waited {waited:.0} s for the push lock, held it {held:.0} s");
                 log_push(dir, &holder, waited, held, head.trim());
+                if let Some(r) = reserved.borrow().as_ref() {
+                    r.landed.set(true);
+                }
                 return Ok(head.trim().to_string());
             }
             // Main moved under the lock: a push that didn't take it (by hand, or an old xtask).
@@ -846,9 +869,23 @@ pub fn inside_generated_blocks(old: &str, new: &str, diff: &str) -> bool {
 /// Whether a retry that builds for `why` (a [`retry_builds`] reason) reserves the lock: a
 /// regeneration (both sides change a generator's sources) or a global file (Cargo.lock, the
 /// toolchain): the slow retries (Dec 10: meta-match's 11-minute `abi-gen --exports --force`).
-pub fn reserves(why: &str) -> bool {
-    why.ends_with(" changed") || why.contains("generator's sources")
+pub fn reserves(why: &str, pushed: &[String]) -> bool {
+    why.ends_with(" changed")
+        || pushed
+            .iter()
+            .any(|f| GENERATOR_CODE.iter().any(|p| f.starts_with(p)))
 }
+
+/// The generators' code and tables: a push changing them regenerates every crate on its retries
+/// (`abi-gen --exports --force`), so it reserves the lock (the coordinator, Dec 10: such changes go
+/// through IR's batches, per AGENTS.md ownership).
+pub const GENERATOR_CODE: &[&str] = &[
+    "crates/lean-abi-gen/",
+    "xtask/src/gen_check.rs",
+    "xtask/src/rt.rs",
+    "xtask/src/grammar_gen.rs",
+    "lean-patches/",
+];
 
 /// Why a retry after a rebase from `old` to `new` builds (the reasons of
 /// [`crate::prepush::retry_build_reason`]), or None when its checks are fast.
@@ -1579,17 +1616,96 @@ mod tests {
         order
     }
 
-    /// spec 004 FR13: a push whose retry rebuilds reserves the lock: a push arriving meanwhile
-    /// spec 004 FR13: only a regenerating or global retry reserves the lock; one checking related
-    /// crates does not.
+    /// spec 004 FR13: an in-lock check stopped at its cap leaves the tree as committed for the
+    /// retry outside the lock (kernel-perf, Dec 10: a stopped regeneration's raw output failed the
+    /// retry with uncommitted changes).
+    #[test]
+    fn a_stopped_in_lock_check_restores_the_tree() {
+        let base = std::env::temp_dir().join(format!("slean-push-stopped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            let (ok, out) = git(dir, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+        };
+        let origin = base.join("origin.git");
+        run(
+            &base,
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "-b",
+                "main",
+                origin.to_str().unwrap(),
+            ],
+        );
+        let clone = |name: &str| {
+            let d = base.join(name);
+            run(
+                &base,
+                &["clone", "-q", origin.to_str().unwrap(), d.to_str().unwrap()],
+            );
+            run(&d, &["config", "user.email", "t@example.com"]);
+            run(&d, &["config", "user.name", "t"]);
+            d
+        };
+        let a = clone("a");
+        std::fs::write(a.join("f"), "1").unwrap();
+        run(&a, &["add", "f"]);
+        run(&a, &["commit", "-q", "-m", "one"]);
+        run(&a, &["push", "-q", "origin", "HEAD:main"]);
+        let b = clone("b");
+        std::fs::write(b.join("h"), "3").unwrap();
+        run(&b, &["add", "h"]);
+        run(&b, &["commit", "-q", "-m", "b"]);
+        let calls = std::cell::Cell::new(0);
+        let clean_outside: std::cell::RefCell<Vec<bool>> = Default::default();
+        landed_for_tests(&b, 3, &|incoming| {
+            match incoming {
+                None => {
+                    std::fs::write(a.join("g"), "light").unwrap();
+                    run(&a, &["add", "g"]);
+                    run(&a, &["commit", "-q", "-m", "light"]);
+                    run(&a, &["push", "-q", "origin", "HEAD:main"]);
+                }
+                Some(_) => {
+                    calls.set(calls.get() + 1);
+                    if calls.get() == 1 {
+                        // The in-lock check: a generator wrote raw output, then the cap stopped it.
+                        std::fs::write(b.join("h"), "raw generator output").unwrap();
+                        return Err(format!("push: {IN_LOCK_TIMEOUT} (120 s)"));
+                    }
+                    let status =
+                        git_out(&b, &["status", "--porcelain", "--untracked-files=no"]).unwrap();
+                    clean_outside.borrow_mut().push(status.is_empty());
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(clean_outside.into_inner(), vec![true]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// spec 004 FR13: only a push whose own diff changes generator code or tables, or a global
+    /// file, reserves the lock; ports.txt overlaps and related crates do not.
     #[test]
     fn only_slow_retries_reserve_the_lock() {
-        assert!(reserves("Cargo.lock changed"));
+        let none: Vec<String> = vec![];
+        let exports = "both sides change the port exports generator's sources";
+        assert!(reserves("Cargo.lock changed", &none));
         assert!(reserves(
-            "both sides change the abi-gen generator's sources"
+            exports,
+            &["crates/lean-abi-gen/src/monads.rs".to_string()]
         ));
         assert!(!reserves(
-            "crates/lean-calls (incoming) and xtask (pushed) are related"
+            exports,
+            &["crates/slean-elab/ports.txt".to_string()]
+        ));
+        assert!(!reserves(
+            "crates/lean-calls (incoming) and xtask (pushed) are related",
+            &none
         ));
     }
 
@@ -2119,7 +2235,7 @@ pub const RESERVE_REF: &str = "refs/heads/push-reserve";
 /// A reservation's lease: renewed every minute while its holder lives.
 pub const RESERVE_LEASE_SECS: u64 = 5 * 60;
 /// The longest a reservation lasts, renewals included.
-pub const RESERVE_MAX_SECS: u64 = 45 * 60;
+pub const RESERVE_MAX_SECS: u64 = 25 * 60;
 
 /// Who reserves the lock, when someone does and the reservation has not ended: (holder, end in
 /// unix seconds, commit).
@@ -2188,6 +2304,10 @@ pub struct Reservation {
     dir: std::path::PathBuf,
     remote: String,
     auth: Vec<String>,
+    holder: String,
+    start: u64,
+    /// Set when the push landed: the push-log line says so.
+    pub landed: std::cell::Cell<bool>,
     sha: std::sync::Arc<std::sync::Mutex<String>>,
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     renewer: Option<std::thread::JoinHandle<()>>,
@@ -2238,6 +2358,9 @@ impl Reservation {
             dir: dir.to_path_buf(),
             remote: remote.to_string(),
             auth: auth.to_vec(),
+            holder: holder.to_string(),
+            start,
+            landed: std::cell::Cell::new(false),
             sha,
             stop,
             renewer: Some(renewer),
@@ -2253,6 +2376,22 @@ impl Drop for Reservation {
         }
         let sha = self.sha.lock().map(|s| s.clone()).unwrap_or_default();
         unreserve(&self.dir, &self.remote, &self.auth, &sha);
+        // spec 004 FR13: every reservation is logged, so the time it held others back shows.
+        append_push_log(
+            &self.dir,
+            &self.remote,
+            &self.auth,
+            &format!(
+                "push-reserve: {} held a lock reservation {} s ({})",
+                self.holder,
+                unix_now().saturating_sub(self.start),
+                if self.landed.get() {
+                    "landed"
+                } else {
+                    "released without landing"
+                }
+            ),
+        );
     }
 }
 
