@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f9af343adf95bac1
+//! ports.txt fingerprint: dde850877f33d281
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9456,6 +9456,23 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Action.mkFinish._lam_5" = crate::finish::entry_lam_5 {
         fn l_Lean_Meta_Grind_Action_mkFinish___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot, x7: slot restored, x8: slot, x9: slot restored, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
         boxed l_Lean_Meta_Grind_Action_mkFinish___lam__5___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_main_pending;
+    port "Lean.Meta.Grind.main" = crate::main_run::main {
+        fn l_Lean_Meta_Grind_main(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::grind::main::Params, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::tactic::grind::main::Result via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_main___boxed;
+    }
+    port "Lean.Meta.Grind.GrindM.runAtGoal" = crate::main_run::run_at_goal {
+        fn l_Lean_Meta_Grind_GrindM_runAtGoal(x0: _ O, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::meta::tactic::grind::main::Params, x3: lean_obj::Obj, x4: lean_types::Option<lean_obj::Obj>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_GrindM_runAtGoal___boxed;
+        red_arg l_Lean_Meta_Grind_GrindM_runAtGoal___redArg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Grind_GrindM_runAtGoal___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.checkUnusedActivations" = crate::main_run::check_unused_activations {
+        fn l_Lean_Meta_Grind_checkUnusedActivations(x0: lean_types::lean::expr::MVarId, x1: &lean_types::lean::meta::tactic::grind::types::Counters, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_checkUnusedActivations___boxed;
     }
 }
 

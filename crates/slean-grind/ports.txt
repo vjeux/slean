@@ -1654,3 +1654,6 @@ Lean.Meta.Grind.mkMethods = main_driver::mk_methods
 # pending: Lean.Meta.Grind.Action.mkFinish._lam_5 = finish::entry_lam_5 (via Lean.Meta.Grind.GrindM)
 # pending: Lean.Meta.Grind.solve = finish::solve
 # pending: _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.preprocessMatchCongrEqType = emt_eq::entry_preprocess_match_congr_eq_type
+# pending: Lean.Meta.Grind.main = main_run::main
+# pending: Lean.Meta.Grind.GrindM.runAtGoal = main_run::run_at_goal
+# pending: Lean.Meta.Grind.checkUnusedActivations = main_run::check_unused_activations
