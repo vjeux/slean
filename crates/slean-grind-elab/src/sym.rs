@@ -1,10 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
-//! its affiliates, Apache 2.0): the `sym =>` mode's `intro`/`intros` cores, the backward-rule
-//! cache, `internalize`, `internalize_all`, `by_contra` and the default `Sym.simp` discharger's
-//! configuration.
-//!
-//! Stay Lean's: the evaluators matching `intro`/`intros`/`apply`/`simp` quotation patterns, the
-//! term-elaborating backward rule, the simproc and discharger elaboration and `evalSymSimp`.
+//! its affiliates, Apache 2.0): the `sym =>` mode's tactics (`intro`, `intros`, `apply`,
+//! `internalize`, `internalize_all`, `by_contra`, `simp`), the backward-rule cache and the
+//! `Sym.simp` variants' methods (the closures Lean's compiled code builds).
 //!
 //! Safe code over lean-types handles; entries from export!.
 
