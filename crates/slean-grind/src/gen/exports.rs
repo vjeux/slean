@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5d91169a3606c287
+//! ports.txt fingerprint: 1983e2d71cbab0c9
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9485,25 +9485,6 @@ lean_obj::export! {
     port "Lean.Meta.Grind.mkVarRename" = crate::var_rename::mk_var_rename {
         fn l_Lean_Meta_Grind_mkVarRename(x0: &lean_obj::LArray<lean_obj::Nat>) -> lean_types::lean::meta::tactic::grind::var_rename::VarRename;
         boxed l_Lean_Meta_Grind_mkVarRename___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_extension_pending;
-    port "Lean.Meta.Grind.CasesTypes.insert" = crate::extension::exports::cases_types_insert {
-        fn l_Lean_Meta_Grind_CasesTypes_insert(x0: lean_types::lean::meta::tactic::grind::extension::CasesTypes, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::lean::meta::tactic::grind::extension::CasesTypes;
-        boxed l_Lean_Meta_Grind_CasesTypes_insert___boxed;
-    }
-    port "Lean.Meta.Grind.SymbolPriorities.insert" = crate::extension::exports::symbol_priorities_insert {
-        fn l_Lean_Meta_Grind_SymbolPriorities_insert(x0: lean_types::lean::meta::tactic::grind::extension::SymbolPriorities, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat) -> lean_types::lean::meta::tactic::grind::extension::SymbolPriorities;
-    }
-    port "Lean.Meta.Grind.ExtensionState.addEntry" = crate::extension::exports::extension_state_add_entry {
-        fn l_Lean_Meta_Grind_ExtensionState_addEntry(x0: lean_types::lean::meta::tactic::grind::extension::ExtensionState, x1: lean_types::lean::meta::tactic::grind::extension::Entry) -> lean_types::lean::meta::tactic::grind::extension::ExtensionState;
-    }
-    port "Lean.Meta.Grind.throwNotMarkedWithGrindAttribute" = crate::extension::exports::throw_not_marked_with_grind_attribute {
-        fn l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute(x0: _ O, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___boxed;
-        red_arg l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___redArg___boxed;
     }
 }
 
