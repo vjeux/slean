@@ -1159,3 +1159,309 @@ fn visit_alt_scoped(
         _ => unreachable!("visitAlt: a CasesAltInfo is a constructor or a default"),
     }
 }
+
+/// `mkAuxJpDecl`'s default binder prefix, `_jp`.
+fn jp_name() -> Name {
+    crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_jp")))
+}
+
+/// `BindCasesM.State`: the `_alt.<idx>` variables' join points, in the order of Lean's
+/// `FVarIdMap` (`Name.quickCmp` on the variables' names).
+struct AltJps(
+    Vec<(
+        lean_types::lean::expr::FVarId,
+        lean_types::lean::compiler::lcnf::basic::FunDecl,
+    )>,
+);
+
+impl AltJps {
+    fn pos(&self, f: &lean_types::lean::expr::FVarId) -> Result<usize, usize> {
+        self.0
+            .binary_search_by(|(k, _)| lean_containers::name::quick_cmp(k.name(), f.name()))
+    }
+    fn get(
+        &self,
+        f: &lean_types::lean::expr::FVarId,
+    ) -> Option<lean_types::lean::compiler::lcnf::basic::FunDecl> {
+        self.pos(f).ok().map(|i| self.0[i].1.clone())
+    }
+    fn insert(
+        &mut self,
+        f: lean_types::lean::expr::FVarId,
+        d: lean_types::lean::compiler::lcnf::basic::FunDecl,
+    ) {
+        match self.pos(&f) {
+            Ok(i) => self.0[i].1 = d,
+            Err(i) => self.0.insert(i, (f, d)),
+        }
+    }
+    fn erase(&mut self, f: &lean_types::lean::expr::FVarId) {
+        if let Ok(i) = self.pos(f) {
+            self.0.remove(i);
+        }
+    }
+}
+
+/// `bindCases.findFun?`: the local function `f` names, directly or through `let` aliases.
+fn find_fun(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    f: &lean_types::lean::expr::FVarId,
+) -> Res<Option<lean_types::lean::compiler::lcnf::basic::FunDecl>> {
+    use lean_calls::lean::compiler::lcnf::compiler_m as cm;
+    use lean_types::lean::compiler::lcnf::basic::LetValueView;
+    let mut f = f.clone();
+    loop {
+        if let Some(d) = cm::find_fun_decl_q(m, 0, &f)?.get() {
+            return Ok(Some(d.clone()));
+        }
+        let v = cm::find_let_value_q(m, 0, &f)?;
+        match v.get().map(|v| v.view()) {
+            Some(LetValueView::Fvar { fvar_id, args }) if args.is_empty() => f = fvar_id.clone(),
+            _ => return Ok(None),
+        }
+    }
+}
+
+/// `bindCases.go`: `code` jumping to `jp` at its exits; a `let _x := _alt.<idx> args; return _x`
+/// becomes a jump to an auxiliary join point calling `_alt.<idx>` (one per `_alt.<idx>`), placed
+/// right after that variable's declaration.
+fn bind_go(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    jp: &lean_types::lean::compiler::lcnf::basic::FunDecl,
+    s: &mut AltJps,
+    code: lean_types::lean::compiler::lcnf::basic::Code,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
+    use lean_containers::hash_map::HashMapExt;
+    use lean_types::lean::compiler::lcnf::basic::{AltView, Code, CodeView, LetValueView};
+    match code.view() {
+        CodeView::Let { decl, k } => {
+            let (decl, k) = (decl.clone(), k.clone());
+            if let CodeView::Return { fvar_id } = k.view()
+                && decl.fvar_id().name() == fvar_id.name()
+                && let LetValueView::Fvar { fvar_id: f, args } = decl.value().view()
+            {
+                let (f, args) = (f.clone(), args.clone());
+                let binder_name = cm::get_binder_name(m, f.clone())?;
+                if name_prefix(&binder_name)
+                    == crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_alt")))
+                    && let Some(fun_decl) = find_fun(m, &f)?
+                {
+                    cm::erase_let_decl(m, 0, &decl)?;
+                    if let Some(alt_jp) = s.get(&f) {
+                        return Ok(Code::jmp(alt_jp.fvar_id().clone(), args));
+                    }
+                    let mut jp_params = Vec::new();
+                    let mut subst = crate::lcnf::compiler_m::FVarSubst::empty();
+                    let mut jp_args = Vec::new();
+                    // `funDecl.params.size` may exceed `args.size`.
+                    for param in fun_decl.params().iter().take(args.len()) {
+                        let ty =
+                            crate::lcnf::compiler_m::norm_expr_imp(&subst, param.r#type(), true);
+                        let p = cm::mk_aux_param(m, 0, ty, false)?;
+                        subst =
+                            subst.insert(param.fvar_id().clone(), Arg::fvar(p.fvar_id().clone()));
+                        jp_args.push(Arg::fvar(p.fvar_id().clone()));
+                        jp_params.push(p);
+                    }
+                    let call = LetValue::fvar(f.clone(), LArray::from_vec(jp_args));
+                    let let_decl = it::mk_aux_let_decl(m, 0, call, x())?;
+                    let back = LArray::from_vec(vec![Arg::fvar(let_decl.fvar_id().clone())]);
+                    let jp_value = Code::r#let(let_decl, Code::jmp(jp.fvar_id().clone(), back));
+                    let alt_jp =
+                        it::mk_aux_jp_decl(m, 0, LArray::from_vec(jp_params), jp_value, jp_name())?;
+                    s.insert(f, alt_jp.clone());
+                    return Ok(Code::jmp(alt_jp.fvar_id().clone(), args));
+                }
+            }
+            let k = bind_go(m, jp, s, k)?;
+            if let Some(alt_jp) = s.get(decl.fvar_id()) {
+                s.erase(decl.fvar_id());
+                return Ok(Code::r#let(decl, Code::jp(alt_jp, k)));
+            }
+            Ok(Code::r#let(decl, k))
+        }
+        CodeView::Fun { decl, k } => {
+            let decl = decl.clone();
+            Ok(Code::r#fun(decl, bind_go(m, jp, s, k.clone())?))
+        }
+        CodeView::Jp { decl, k } => {
+            let (decl, k) = (decl.clone(), k.clone());
+            let value = bind_go(m, jp, s, decl.value().clone())?;
+            let ty = it::infer_param_type(m, 0, decl.params().clone(), value.clone())?;
+            let params = decl.params().clone();
+            let decl = cm::update_fun_decl_imp(m, 0, decl, ty, params, value)?;
+            Ok(Code::jp(decl, bind_go(m, jp, s, k)?))
+        }
+        CodeView::Cases { cases } => {
+            let c = cases.clone();
+            // `c.alts.mapM`: the same (empty) array object when empty.
+            let alts = if c.alts().is_empty() {
+                c.alts().clone()
+            } else {
+                let mut v = Vec::with_capacity(c.alts().len());
+                for alt in c.alts().iter() {
+                    v.push(match alt.view() {
+                        AltView::Alt {
+                            ctor_name,
+                            params,
+                            code,
+                        } => {
+                            let (n, ps) = (ctor_name.clone(), params.clone());
+                            lean_types::lean::compiler::lcnf::basic::Alt::alt(
+                                n,
+                                ps,
+                                bind_go(m, jp, s, code.clone())?,
+                            )
+                        }
+                        AltView::Default { code } => {
+                            lean_types::lean::compiler::lcnf::basic::Alt::default(bind_go(
+                                m,
+                                jp,
+                                s,
+                                code.clone(),
+                            )?)
+                        }
+                        _ => unreachable!("bindCases: a pure alternative"),
+                    });
+                }
+                LArray::from_vec(v)
+            };
+            if alts.is_empty() {
+                return crate::lcnf::compiler_m::throw_error(
+                    m,
+                    "`Code.bind` failed, empty `cases` found",
+                );
+            }
+            let ty = it::mk_cases_result_type(m, 0, alts.clone())?;
+            Ok(Code::cases(
+                lean_types::lean::compiler::lcnf::basic::Cases::mk(
+                    c.type_name().clone(),
+                    ty,
+                    c.discr().clone(),
+                    alts,
+                ),
+            ))
+        }
+        CodeView::Return { fvar_id } => {
+            let back = LArray::from_vec(vec![Arg::fvar(fvar_id.clone())]);
+            Ok(Code::jmp(jp.fvar_id().clone(), back))
+        }
+        _ => Ok(code),
+    }
+}
+
+/// `bindCases`: `cases` jumping to `jpDecl` at each exit, its `_alt.<idx>` pre join points
+/// promoted to proper join points.
+pub fn bind_cases(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    jp_decl: lean_types::lean::compiler::lcnf::basic::FunDecl,
+    cases: lean_types::lean::compiler::lcnf::basic::Cases,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_calls::lean::compiler::lcnf::infer_type as it;
+    use lean_types::lean::compiler::lcnf::basic::{AltView, Code};
+    let mut s = AltJps(Vec::new());
+    let alts = crate::lcnf::basic::map_mono_m(cases.alts(), |alt| {
+        let code = match alt.view() {
+            AltView::Alt { code, .. }
+            | AltView::Default { code }
+            | AltView::CtorAlt { code, .. } => code.clone(),
+            _ => unreachable!("bindCases: an alternative"),
+        };
+        let k = bind_go(m, &jp_decl, &mut s, code)?;
+        Ok::<_, Exception>(crate::lcnf::basic::alt_update_code(alt, k))
+    })?;
+    let result_type = it::mk_cases_result_type(m, 0, alts.clone())?;
+    let mut result = Code::cases(lean_types::lean::compiler::lcnf::basic::Cases::mk(
+        cases.type_name().clone(),
+        result_type,
+        cases.discr().clone(),
+        alts,
+    ));
+    for (_, alt_jp) in s.0 {
+        result = Code::jp(alt_jp, result);
+    }
+    Ok(Code::jp(jp_decl, result))
+}
+
+/// `seqToCode`: the sequence's elements wrapped around `k`, last innermost. An `unreach`
+/// element discards the rest; a `cases` element whose result `k` returns becomes the code itself,
+/// one producing a function becomes a local function, any other gets a join point for `k`.
+pub fn seq_to_code(
+    m: &mut lean_types::monad::CompilerM<'_>,
+    seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
+    k: lean_types::lean::compiler::lcnf::basic::Code,
+) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
+    use lean_calls::lean::compiler::lcnf::{compiler_m as cm, infer_type as it};
+    use lean_types::lean::compiler::lcnf::basic::{Code, CodeView, FunDecl};
+    use lean_types::lean::compiler::lcnf::to_lcnf::ElementView;
+    let mut c = k;
+    let mut i = seq.len();
+    while i > 0 {
+        let el = at(&seq, i - 1);
+        c = match el.view() {
+            ElementView::Jp { decl } => Code::jp(decl.clone(), c),
+            ElementView::Fun { decl } => Code::r#fun(decl.clone(), c),
+            ElementView::Let { decl } => Code::r#let(decl.clone(), c),
+            ElementView::Unreach { .. } => {
+                let ty = it::code_infer_type(m, 0, c.clone())?;
+                cm::erase_code(m, 0, &c)?;
+                for e in seq.iter().take(i) {
+                    match e.view() {
+                        ElementView::Let { decl } => cm::erase_let_decl(m, 0, decl)?,
+                        ElementView::Jp { decl } | ElementView::Fun { decl } => {
+                            cm::erase_fun_decl(m, 0, decl, true)?
+                        }
+                        ElementView::Cases { cases, .. } => {
+                            cm::erase_code(m, 0, &Code::cases(cases.clone()))?
+                        }
+                        ElementView::Unreach { p } => cm::erase_param(m, 0, p)?,
+                        _ => unreachable!("seqToCode: an element"),
+                    };
+                }
+                return Ok(Code::unreach(ty));
+            }
+            ElementView::Cases { p, cases } => {
+                let (p, cases) = (p.clone(), cases.clone());
+                if let CodeView::Return { fvar_id } = c.view() {
+                    if p.fvar_id().name() == fvar_id.name() {
+                        cm::erase_param(m, 0, &p)?;
+                        Code::cases(cases)
+                    } else {
+                        c
+                    }
+                } else if matches!(
+                    lean_calls::lean::expr::head_beta(p.r#type().clone()).view(),
+                    ExprView::ForallE { .. }
+                ) {
+                    // `cases` produces a function: a local function holds the result instead of a
+                    // join point taking a closure.
+                    cm::erase_param(m, 0, &p)?;
+                    let aux = FunDecl::mk(
+                        p.fvar_id().clone(),
+                        p.binder_name().clone(),
+                        LArray::from_vec(Vec::new()),
+                        p.r#type().clone(),
+                        Code::cases(cases),
+                    );
+                    let added = aux.clone();
+                    crate::lcnf::compiler_m::modify_lctx(m, |lctx| {
+                        crate::lcnf::compiler_m::lctx_add_fun_decl(
+                            lctx,
+                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                            added,
+                        )
+                    });
+                    let aux = lean_calls::lean::compiler::lcnf::bind::fun_decl_eta_expand(m, aux)?;
+                    Code::r#fun(aux, c)
+                } else {
+                    let jp = it::mk_aux_jp_decl_prime(m, 0, p, c, jp_name())?;
+                    bind_cases(m, jp, cases)?
+                }
+            }
+            _ => unreachable!("seqToCode: an element"),
+        };
+        i -= 1;
+    }
+    Ok(c)
+}
