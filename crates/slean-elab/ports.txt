@@ -715,3 +715,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplici
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.go = struct_inst::expand_non_atomic_explicit_sources_go
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandNonAtomicExplicitSources.isSuitableLocalIdent = struct_inst::expand_non_atomic_explicit_sources_is_suitable_local_ident
 # pending (builtin-command batch): Lean.Elab.Command.elabModuleDoc = builtin_command::elab_module_doc
+# pending (builtin-command batch): Lean.Elab.Command.elabSection = builtin_command::elab_section

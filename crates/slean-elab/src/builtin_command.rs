@@ -652,3 +652,122 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         }
     }
 }
+
+static SECTION: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "section"]));
+static SECTION_HEADER: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "sectionHeader"]));
+static ATTR_INSTANCE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "attrInstance"]));
+static ATTR_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "attrKind"]));
+static ATTR_SIMPLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Attr", "simple"]));
+static NULL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
+static EXPOSE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["expose"]));
+
+/// `getMainModule` in `CommandElabM` (its `MonadQuotation` instance): the quotation context's
+/// module, else the environment's main module.
+fn quot_main_module(m: &mut CommandM<'_>) -> Name {
+    use lean_types::lean::elab::command::ContextApi as _;
+    match m.ctx().quot_context_q().get() {
+        Some(n) => n.clone(),
+        None => m.with_state(|s| lean_calls::lean::environment::main_module(s.env())),
+    }
+}
+
+/// The `$[x]?` part of a quotation pattern at `stx[i]`: none when absent, `stx[i][j]` when it is
+/// a null node of `n` arguments, else unsupported syntax.
+fn opt_part(stx: &Syntax, i: u64, n: u64, j: u64) -> core::result::Result<Option<Syntax>, ()> {
+    let a = arg(stx, i);
+    if lean_calls::init::meta::defs::is_none(&a) {
+        return Ok(None);
+    }
+    if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(n)) {
+        return Ok(Some(arg(&a, j)));
+    }
+    Err(())
+}
+
+/// `throwUnsupportedSyntax` in `CommandElabM`.
+fn throw_unsupported<T>() -> CommandResult<T> {
+    Err(crate::exception::unsupported_syntax_exception())
+}
+
+/// `elabSection stx`: `section` (optionally named, `@[expose]`, `public`, `noncomputable`,
+/// `meta`) opens its scopes.
+pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    use lean_types::init::prelude::SyntaxApi as _;
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), SECTION.get()) {
+        return throw_unsupported();
+    }
+    let hdr = arg(&stx, 0);
+    if !lean_calls::init::prelude::is_of_kind(hdr.clone(), SECTION_HEADER.get()) {
+        return throw_unsupported();
+    }
+    let Ok(exp_tk) = opt_part(&hdr, 0, 3, 1) else {
+        return throw_unsupported();
+    };
+    let Ok(public_tk) = opt_part(&hdr, 1, 1, 0) else {
+        return throw_unsupported();
+    };
+    let Ok(nc_tk) = opt_part(&hdr, 2, 1, 0) else {
+        return throw_unsupported();
+    };
+    let Ok(meta_tk) = opt_part(&hdr, 3, 1, 0) else {
+        return throw_unsupported();
+    };
+    let header_q = lean_calls::init::prelude::get_optional_q(&arg(&stx, 2));
+    let attrs: List<TSyntax> = if exp_tk.is_some() {
+        // `(Parser.Term.attrInstance| expose)`
+        let r = crate::command::get_ref(m)?;
+        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let scope = crate::command::get_curr_macro_scope(m)?;
+        let main_module = quot_main_module(m);
+        let empty = Syntax::node(info.clone(), NULL.get().clone(), lean_obj::LArray::new());
+        let kind =
+            lean_calls::init::prelude::node1(info.clone(), ATTR_KIND.get().clone(), empty.clone());
+        let raw = lean_calls::init::prelude::to_raw_substring(LString::new("expose"));
+        let id = Syntax::ident(
+            info.clone(),
+            raw,
+            lean_calls::init::prelude::lean_add_macro_scope(
+                main_module,
+                EXPOSE.get().clone(),
+                scope,
+            ),
+            List::nil(),
+        );
+        let simple =
+            lean_calls::init::prelude::node2(info.clone(), ATTR_SIMPLE.get().clone(), id, empty);
+        let inst =
+            lean_calls::init::prelude::node2(info, ATTR_INSTANCE.get().clone(), kind, simple);
+        List::cons(TSyntax::from_obj(inst.into_obj()), List::nil())
+    } else {
+        List::nil()
+    };
+    match header_q.get() {
+        Some(header) => add_scopes(
+            m,
+            lean_calls::init::prelude::get_id(header),
+            false,
+            nc_tk.is_some(),
+            public_tk.is_some(),
+            meta_tk.is_some(),
+            attrs,
+        ),
+        None => {
+            let ns = get_scope(m)?.curr_namespace().clone();
+            add_scope(
+                m,
+                false,
+                LString::new(""),
+                ns,
+                nc_tk.is_some(),
+                public_tk.is_some(),
+                meta_tk.is_some(),
+                attrs,
+            )
+        }
+    }
+}
