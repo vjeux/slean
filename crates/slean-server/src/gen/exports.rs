@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ca7f262b07337cdf
+//! ports.txt fingerprint: c32ce31faeb9172b
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3620,6 +3620,14 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_server_requestcancellation_pending;
+    port "Lean.Server.CancellableM.run._redArg" = crate::server::request_cancellation::cancellable_m_run_red_arg {
+        fn l_Lean_Server_CancellableM_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_CancellableM_run___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_server_requests_pending;
     port "Lean.Server.RequestError.methodNotFound" = crate::server::requests::request_error_method_not_found {
         fn l_Lean_Server_RequestError_methodNotFound(x0: &lean_obj::LString) -> lean_types::lean::server::requests::RequestError;
@@ -3842,6 +3850,13 @@ lean_obj::export! {
     global l_Lean_Server_instMonadLiftIORequestM = crate::server::requests::inst_monad_lift_io_request_m;
     global l_Lean_Server_instMonadLiftEIOExceptionRequestM = crate::server::requests::inst_monad_lift_eio_exception_request_m;
     global l_Lean_Server_instMonadLiftCancellableMRequestM = crate::server::requests::inst_monad_lift_cancellable_m_request_m;
+    port "Lean.Server.RequestM.run._redArg" = crate::server::requests::request_m_run_red_arg {
+        fn l_Lean_Server_RequestM_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_RequestM_run___redArg___boxed;
+    }
+    port "Lean.Server.RequestTask.pure._redArg" = crate::server::requests::request_task_pure_red_arg {
+        fn l_Lean_Server_RequestTask_pure___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -3903,6 +3918,24 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_server_servertask_pending;
     global l_Lean_Server_ServerTask_waitAny___auto__1 = crate::server::server_task::wait_any_auto_1;
+    port "Lean.Server.ServerTask.get._redArg" = crate::server::server_task::get_red_arg {
+        fn l_Lean_Server_ServerTask_get___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.ServerTask.pure._redArg" = crate::server::server_task::pure_red_arg {
+        fn l_Lean_Server_ServerTask_pure___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Server.ServerTask.wait._redArg" = crate::server::server_task::wait_red_arg {
+        fn l_Lean_Server_ServerTask_wait___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_ServerTask_wait___redArg___boxed;
+    }
+    port "Lean.Server.ServerTask.cancel._redArg" = crate::server::server_task::cancel_red_arg {
+        fn l_Lean_Server_ServerTask_cancel___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Server_ServerTask_cancel___redArg___boxed;
+    }
+    port "Lean.Task.asServerTask._redArg" = crate::server::server_task::as_server_task_red_arg {
+        fn l_Lean_Task_asServerTask___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Task_asServerTask___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

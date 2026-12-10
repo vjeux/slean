@@ -1464,3 +1464,16 @@ pub fn inst_monad_lift_cancellable_m_request_m() -> lean_types::init::prelude::M
         }
     })
 }
+
+// The compiler's `_redArg` forms (the erased type argument dropped), which compiled callers
+// reach: raw objects, as the compiled forms take and return them.
+
+/// `Lean.Server.RequestM.run._redArg act rc`: its `EST.Out` cell.
+pub fn request_m_run_red_arg(act: Obj, rc: Obj) -> Obj {
+    est_out(request_m_run(act, RequestContext::from_obj(rc)).map_err(Value::into_obj))
+}
+
+/// `Lean.Server.RequestTask.pure._redArg`.
+pub fn request_task_pure_red_arg(a: Obj) -> Obj {
+    request_task_pure(a)
+}

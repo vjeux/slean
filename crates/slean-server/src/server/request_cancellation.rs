@@ -121,3 +121,11 @@ pub fn cancellable_m_check_cancelled(tk: &RequestCancellationToken) -> Result<Ob
         Ok(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
     }
 }
+
+/// `Lean.Server.CancellableM.run._redArg tk x` (the erased type argument dropped): its `EST.Out`
+/// cell, as compiled callers take it.
+pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
+    lean_obj::closure::est_out(
+        cancellable_m_run(RequestCancellationToken::from_obj(tk), x).map_err(lean_obj::Value::into_obj),
+    )
+}

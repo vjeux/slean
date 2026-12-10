@@ -299,3 +299,32 @@ pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
         vec![node(&["Lean", "Parser", "Tactic", "tacticSeq1Indented"], vec![node(&["null"], vec![exact])])],
     )
 }
+
+// The compiler's `_redArg` forms (the erased type argument dropped), which compiled callers
+// reach: raw objects, as the compiled forms take and return them.
+
+/// `Lean.Server.ServerTask.get._redArg`.
+pub fn get_red_arg(t: Obj) -> Obj {
+    get(ServerTask::from_obj(t))
+}
+
+/// `Lean.Server.ServerTask.pure._redArg`.
+pub fn pure_red_arg(x: Obj) -> Obj {
+    pure(x).into_obj()
+}
+
+/// `Lean.Server.ServerTask.wait._redArg` (`BaseIO`: the value itself).
+pub fn wait_red_arg(t: Obj) -> Obj {
+    wait(ServerTask::from_obj(t))
+}
+
+/// `Lean.Server.ServerTask.cancel._redArg` (`BaseIO Unit`).
+pub fn cancel_red_arg(t: &Obj) -> Obj {
+    cancel(ServerTask::cast_ref(t));
+    Obj::boxed(0)
+}
+
+/// `Lean.Task.asServerTask._redArg`.
+pub fn as_server_task_red_arg(t: &Obj) -> Obj {
+    as_server_task(Task::cast_ref(t)).into_obj()
+}
