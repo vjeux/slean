@@ -30,6 +30,7 @@ pub mod lcnf {
     pub mod internalize;
     pub mod irrelevant;
     pub mod join_points;
+    pub mod l_ctx;
     pub mod lambda_lifting;
     pub mod level;
     pub mod live_vars;
