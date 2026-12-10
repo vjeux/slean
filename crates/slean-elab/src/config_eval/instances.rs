@@ -857,8 +857,9 @@ pub mod expr_entries {
 lean_obj::import! {
     pap fn eval_option_expr_pap(alpha: Obj, eval_expr: Obj) -> lean_obj::closure::Closure =
         "l_Lean_Elab_ConfigEval_EvalExpr_evalOptionExpr___boxed" / 8;
-    pap fn eval_list_expr_pap(alpha: Obj, eval_expr: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Elab_ConfigEval_EvalExpr_evalListExpr___boxed" / 8;
+    /// `fun e => evalListExpr evalExpr e` (`didWHNF := false`), `instList`'s lambda.
+    pap fn inst_list_lam(eval_expr: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_ConfigEval_EvalExpr_instList___redArg___lam__0___boxed" / 7;
 }
 
 /// `f <$> inst.expectedType?` for `f := Expr.app (Expr.const c [0])`.
@@ -890,12 +891,12 @@ pub fn inst_option(
     EvalExpr::<Obj>::mk(eval.into_obj(), container_expected_type(&inst, "Option"))
 }
 
-/// `instance [EvalExpr α] : EvalExpr (List α)`: `evalListExpr evalExpr` and `List`'s expected
-/// type.
+/// `instance [EvalExpr α] : EvalExpr (List α)`: `evalListExpr evalExpr` (its lambda supplying
+/// `didWHNF := false`) and `List`'s expected type.
 pub fn inst_list(
     inst: lean_types::lean::elab::config_eval::types::EvalExpr<Obj>,
 ) -> lean_types::lean::elab::config_eval::types::EvalExpr<Obj> {
     use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalExprApi as _};
-    let eval = eval_list_expr_pap(Obj::boxed(0), inst.eval_expr().clone());
+    let eval = inst_list_lam(inst.eval_expr().clone());
     EvalExpr::<Obj>::mk(eval.into_obj(), container_expected_type(&inst, "List"))
 }
