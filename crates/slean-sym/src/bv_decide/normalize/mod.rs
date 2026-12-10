@@ -8,5 +8,6 @@ pub mod collect_hyps;
 pub mod embedded_constraint;
 pub mod enums;
 pub mod procs;
+pub mod short_circuit;
 pub mod simproc;
 pub mod type_analysis;
