@@ -880,3 +880,4 @@ Lean.Meta.Tactic.Simp.Arith.Int.Basic
 Lean.Meta.Tactic.Revert
 Lean.Elab.StructInstHint
 Lean.InternalExceptionId
+Init.System.Platform

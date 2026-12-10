@@ -385,4 +385,6 @@ lean_obj::import! {
     pub fn log_exception_at_fail_if_succeeds(m: &mut lean_types::monad::CommandM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Command_failIfSucceeds_spec__0"(ex, m..2);
     /// `Lean.logError._at_.Lean.Elab.Command.failIfSucceeds.spec_1` (calls-aux.txt)
     pub fn log_error_at_fail_if_succeeds(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Elab_Command_failIfSucceeds_spec__1"(msg, m..2);
+    /// `Lean.logInfo._at_.Lean.Elab.Command.elabVersion.spec_1` (calls-aux.txt)
+    pub fn log_info_at_elab_version(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Elab_Command_elabVersion_spec__1"(msg, m..2);
 }

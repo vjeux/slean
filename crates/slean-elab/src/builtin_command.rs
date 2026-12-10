@@ -1232,3 +1232,52 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
     }
     Ok(())
 }
+
+/// `elabVersion`: `#version` logs Lean's version, the target and the platform.
+pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    use lean_calls::init::system::platform as p;
+    let mut target = p::TARGET.get().clone();
+    if target.as_str().is_empty() {
+        target = LString::new("unknown");
+    }
+    let unit = || Obj::boxed(0);
+    let mut platforms: Vec<&str> = Vec::new();
+    if p::get_is_windows(unit()) {
+        platforms.push(" Windows");
+    }
+    if p::get_is_osx(unit()) {
+        platforms.push(" macOS");
+    }
+    if p::get_is_linux(unit()) {
+        platforms.push(" Linux");
+    }
+    if p::get_is_emscripten(unit()) {
+        platforms.push(" Emscripten");
+    }
+    let head = compose(
+        compose(
+            sm("Lean "),
+            lean_calls::lean::message::string_to_message_data(
+                lean_calls::init::meta::defs::VERSION_STRING.get().clone(),
+            ),
+        ),
+        sm("\nTarget: "),
+    );
+    let msg = compose(
+        compose(
+            head,
+            lean_calls::lean::message::string_to_message_data(target),
+        ),
+        sm(&platforms.concat()),
+    );
+    lean_calls::lean::elab::builtin_command::log_info_at_elab_version(m, msg)?;
+    Ok(())
+}
+
+/// `elabImport`: `import` after the header.
+pub fn elab_import(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
+    throw(
+        m,
+        "invalid 'import' command, it must be used in the beginning of the file",
+    )
+}

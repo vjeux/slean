@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 44e67660f5b04f81
+//! ports.txt fingerprint: e928651b71809bf1
 
 lean_obj::export! {
     module lean_elab_app = "Lean.Elab.App";
@@ -5101,6 +5101,16 @@ lean_obj::export! {
     port "Lean.Elab.Command.failIfSucceeds" = crate::builtin_command::fail_if_succeeds {
         fn l_Lean_Elab_Command_failIfSucceeds(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_failIfSucceeds___boxed;
+    }
+    port "Lean.Elab.Command.elabVersion" = crate::builtin_command::elab_version {
+        fn l_Lean_Elab_Command_elabVersion(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabVersion___boxed;
+        red_arg l_Lean_Elab_Command_elabVersion___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Command_elabVersion___redArg___boxed;
+    }
+    port "Lean.Elab.Command.elabImport" = crate::builtin_command::elab_import {
+        fn l_Lean_Elab_Command_elabImport(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabImport___boxed;
+        red_arg l_Lean_Elab_Command_elabImport___redArg(x1 borrowed, x2 borrowed, void) boxed l_Lean_Elab_Command_elabImport___redArg___boxed;
     }
 }
 
