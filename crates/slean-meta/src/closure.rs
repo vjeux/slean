@@ -696,6 +696,21 @@ pub fn mk_aux_theorem(
     Ok(r.expr_args.into_iter().fold(c, Expr::app))
 }
 
+/// `mkAuxDefinitionFor name value zetaDelta compile logCompileErrors`: `mkAuxDefinition` at the
+/// value's inferred type, head-beta reduced.
+pub fn mk_aux_definition_for(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    value: &Expr,
+    zeta_delta: bool,
+    compile: bool,
+    log_compile_errors: bool,
+) -> MetaResult<Expr> {
+    let ty = m.infer_type(value.clone())?;
+    let ty = lc::expr::head_beta(ty);
+    mk_aux_definition(m, name, &ty, value, zeta_delta, compile, log_compile_errors)
+}
+
 /// `mkAuxDefinition name type value zetaDelta compile logCompileErrors`.
 pub fn mk_aux_definition(
     m: &mut MetaM<'_>,
@@ -744,6 +759,18 @@ pub fn mk_aux_definition(
 
 /// The compiled entries.
 pub mod exports {
+
+    /// `Lean.Meta.mkAuxDefinitionFor`.
+    pub fn mk_aux_definition_for(
+        m: &mut MetaM<'_>,
+        name: Name,
+        value: Expr,
+        zeta_delta: bool,
+        compile: bool,
+        log_compile_errors: bool,
+    ) -> MetaResult<Expr> {
+        super::mk_aux_definition_for(m, &name, &value, zeta_delta, compile, log_compile_errors)
+    }
 
     /// `Closure.mkBinding isLambda decls b`.
     pub fn mk_binding_e(
