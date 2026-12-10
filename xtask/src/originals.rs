@@ -574,10 +574,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         );
                     let lines: Vec<&str> = text.lines().collect();
                     for (i, l) in lines.iter().enumerate() {
-                        let Some(p) = l
-                            .find("Closure::from_fn(")
-                            .or_else(|| l.find("Closure::from_monadic_fn("))
-                        else {
+                        // `Closure::from_monadic_fn::<Family>(…)` is the common form (turbofish).
+                        let Some(p) = [
+                            "Closure::from_fn(",
+                            "Closure::from_fn::<",
+                            "Closure::from_monadic_fn(",
+                            "Closure::from_monadic_fn::<",
+                        ]
+                        .iter()
+                        .find_map(|pat| l.find(pat)) else {
                             continue;
                         };
                         // The closure literal: on this line after the call, or on the next.

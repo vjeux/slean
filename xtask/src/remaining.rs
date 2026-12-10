@@ -180,6 +180,26 @@ pub fn no_code(c: &crate::port_context::Chunk) -> bool {
     ) || (matches!(c.kind, "def" | "abbrev")
         && last.starts_with(|ch: char| ch.is_ascii_uppercase()))
         || (c.kind == "opaque" && implemented_by(c).is_none() && type_valued(c))
+        || (c.kind == "instance" && prop_instance(c))
+}
+
+/// Whether an instance is of a Prop-valued class (`instance : Nonempty (RpcEncodable α)`): erased,
+/// no compiled code (server, Dec 10).
+fn prop_instance(c: &crate::port_context::Chunk) -> bool {
+    let Some(at) = c.text.find("instance") else {
+        return false;
+    };
+    let head = c.text[at..].split(":=").next().unwrap_or("");
+    let head = head.split(" where").next().unwrap_or(head);
+    let Some((_, ty)) = head.rsplit_once(" : ") else {
+        return false;
+    };
+    let class = ty.trim().split_whitespace().next().unwrap_or("");
+    let class = class.rsplit('.').next().unwrap_or(class);
+    matches!(
+        class,
+        "Nonempty" | "Subsingleton" | "IsEmpty" | "Fact" | "Nontrivial"
+    ) || class.starts_with("Lawful")
 }
 
 /// Whether an `opaque` declares a type (`opaque NestedType (ts : Array Type) : Type`): erased,
@@ -310,10 +330,17 @@ pub fn status(
     pending: &BTreeSet<String>,
     fns: &BTreeMap<String, BTreeSet<String>>,
 ) -> Status {
-    if on.contains(name) {
+    // A private declaration's entry carries its mangled name (`_private.<module>.0.<name>`), which
+    // the .ilean and the source do not (server, Dec 10).
+    let private = format!("_private.{module}.0.{name}");
+    let public = name
+        .strip_prefix("_private.")
+        .and_then(|r| r.split_once(".0."))
+        .map_or(name, |(_, n)| n);
+    if on.contains(name) || on.contains(&private) || on.contains(public) {
         return Status::On;
     }
-    if pending.contains(name) {
+    if pending.contains(name) || pending.contains(&private) || pending.contains(public) {
         return Status::Pending;
     }
     let last = norm(name.rsplit('.').next().unwrap_or(name));
@@ -873,6 +900,45 @@ mod tests {
 
     /// spec 040 FR26: an anonymous instance (port-context's `<ns>.<instance at line N>`) counts
     /// spec 040 FR26: an `@[implemented_by f]` declaration takes f's status (it has no compiled
+    /// spec 040 FR26: a private declaration's entry (its mangled `_private.<module>.0.` name)
+    /// counts for it, and an instance of a Prop-valued class has no code (server, Dec 10).
+    #[test]
+    fn private_entries_and_prop_instances_count() {
+        let m = "Lean.Server.Rpc.Deriving";
+        let on: BTreeSet<String> =
+            ["_private.Lean.Server.Rpc.Deriving.0.Lean.Server.instCoeX".to_string()]
+                .into_iter()
+                .collect();
+        let (none, fns) = (BTreeSet::new(), BTreeMap::new());
+        assert_eq!(
+            status("Lean.Server.instCoeX", m, &on, &none, &fns),
+            Status::On
+        );
+        assert_eq!(
+            status(
+                "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.instCoeX",
+                m,
+                &on,
+                &none,
+                &fns
+            ),
+            Status::On
+        );
+        let inst = |text: &str| crate::port_context::Chunk {
+            name: "Lean.Server.<instance at line 197>".to_string(),
+            start: 197,
+            end: 198,
+            text: text.to_string(),
+            kind: "instance",
+        };
+        assert!(no_code(&inst(
+            "instance : Nonempty (RpcEncodable α) :=\n  ⟨default⟩"
+        )));
+        assert!(!no_code(&inst(
+            "instance : Inhabited (RpcEncodable α) :=\n  ⟨default⟩"
+        )));
+    }
+
     /// code of its own), and a type-valued `opaque` has no code at all (server, Dec 10).
     #[test]
     fn implemented_by_takes_its_implementations_status() {
