@@ -61,3 +61,5 @@ _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.introNext = intro::entry
 Lean.Meta.Grind.Action.intro = intro::entry_action_intro
 Lean.Meta.Grind.Action.assertNext = intro::entry_assert_next
 Lean.Meta.Grind.Action.splitNext = split_core::entry_split_next
+Lean.Meta.Grind.getAttrKindCore = attr::entry_get_attr_kind_core
+Lean.Meta.Grind.getAttrKindFromOpt = attr::entry_get_attr_kind_from_opt

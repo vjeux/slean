@@ -1,0 +1,227 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
+//! `grind` attribute modifier's kind, the quotation patterns of `Parser.Attr.grindMod` as the
+//! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
+//! and `getAttrKindFromOpt`.
+//!
+//! Safe code over the `CoreM` handle and lean-types views; entries from export!.
+
+use crate::handles::Res;
+use lean_obj::Nat;
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::meta::tactic::grind::attr::{AttrKind, AttrKindApi};
+use lean_types::lean::meta::tactic::grind::extension::{
+    EMatchTheoremKind as K, EMatchTheoremKindApi,
+};
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+use slean_core::m;
+
+slean_sym::name! {
+    K_GRIND_MOD = "Lean.Parser.Attr.grindMod",
+    K_EQ = "Lean.Parser.Attr.grindEq",
+    K_DEF = "Lean.Parser.Attr.grindDef",
+    K_FWD = "Lean.Parser.Attr.grindFwd",
+    K_BWD = "Lean.Parser.Attr.grindBwd",
+    K_EQ_RHS = "Lean.Parser.Attr.grindEqRhs",
+    K_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth",
+    K_EQ_BWD = "Lean.Parser.Attr.grindEqBwd",
+    K_LR = "Lean.Parser.Attr.grindLR",
+    K_RL = "Lean.Parser.Attr.grindRL",
+    K_USR = "Lean.Parser.Attr.grindUsr",
+    K_GEN = "Lean.Parser.Attr.grindGen",
+    K_CASES = "Lean.Parser.Attr.grindCases",
+    K_CASES_EAGER = "Lean.Parser.Attr.grindCasesEager",
+    K_INTRO = "Lean.Parser.Attr.grindIntro",
+    K_EXT = "Lean.Parser.Attr.grindExt",
+    K_INJ = "Lean.Parser.Attr.grindInj",
+    K_FUN_CC = "Lean.Parser.Attr.grindFunCC",
+    K_NORM = "Lean.Parser.Attr.grindNorm",
+    K_UNFOLD = "Lean.Parser.Attr.grindUnfold",
+    K_HOM = "Lean.Parser.Attr.grindHom",
+    K_HOM_FALLBACK = "Lean.Parser.Attr.grindHomFallback",
+    K_HOM_PRED = "Lean.Parser.Attr.grindHomPred",
+    K_SYM = "Lean.Parser.Attr.grindSym",
+    K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
+    K_SIMP_PRE = "Lean.Parser.Tactic.simpPre",
+}
+
+fn of_kind(s: &Syntax, k: &Name) -> bool {
+    lean_calls::init::prelude::is_of_kind(s.clone(), k)
+}
+
+fn arg(s: &Syntax, i: usize) -> Syntax {
+    lean_calls::init::prelude::get_arg(s, &Nat::small(i))
+}
+
+fn null_n(s: &Syntax, n: usize) -> bool {
+    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+}
+
+/// `throwError msg` at the current reference.
+fn throw<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
+    use slean_core::rt::trace::TraceM;
+    let r = slean_core::rt::core_m::CoreOps::ref_(m);
+    let msg = m.add_message_context(msg)?;
+    Err(Exception::error(r, msg))
+}
+
+fn unexpected<T>(m: &mut CoreM<'_>, stx: &Syntax) -> Res<T> {
+    let msg = m!(
+        "unexpected `grind` theorem kind: `",
+        lean_calls::lean::message::of_syntax(stx.clone()),
+        "`"
+    );
+    throw(m, msg)
+}
+
+/// An optional `gen` argument (`$[gen]?`): `Some(false)` when absent, `Some(true)` when present,
+/// `None` when the argument has neither shape.
+fn opt_gen(s: &Syntax) -> Option<bool> {
+    if null_n(s, 0) {
+        Some(false)
+    } else if null_n(s, 1) && of_kind(&arg(s, 0), K_GEN.get()) {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// `getAttrKindCore stx`: the attribute kind of a `grindMod` modifier.
+pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
+    if !of_kind(stx, K_GRIND_MOD.get()) {
+        return unexpected(m, stx);
+    }
+    let x = arg(stx, 0);
+    let gen_at = |m: &mut CoreM<'_>, i: usize, f: fn(bool) -> K| -> Res<AttrKind> {
+        match opt_gen(&arg(&x, i)) {
+            Some(g) => Ok(AttrKind::ematch(f(g))),
+            None => unexpected(m, stx),
+        }
+    };
+    if of_kind(&x, K_EQ.get()) {
+        return gen_at(m, 1, K::eq_lhs);
+    }
+    if of_kind(&x, K_DEF.get()) {
+        return gen_at(m, 1, K::default);
+    }
+    if of_kind(&x, K_FWD.get()) {
+        return Ok(AttrKind::ematch(K::fwd()));
+    }
+    if of_kind(&x, K_BWD.get()) {
+        return gen_at(m, 1, K::bwd);
+    }
+    if of_kind(&x, K_EQ_RHS.get()) {
+        return gen_at(m, 2, K::eq_rhs);
+    }
+    if of_kind(&x, K_EQ_BOTH.get()) {
+        return gen_at(m, 3, K::eq_both);
+    }
+    if of_kind(&x, K_EQ_BWD.get()) {
+        return Ok(AttrKind::ematch(K::eq_bwd()));
+    }
+    if of_kind(&x, K_LR.get()) {
+        return Ok(AttrKind::ematch(K::left_right()));
+    }
+    if of_kind(&x, K_RL.get()) {
+        return Ok(AttrKind::ematch(K::right_left()));
+    }
+    if of_kind(&x, K_USR.get()) {
+        return Ok(AttrKind::ematch(K::user()));
+    }
+    if of_kind(&x, K_GEN.get()) {
+        return Ok(AttrKind::ematch(K::default(true)));
+    }
+    if of_kind(&x, K_CASES.get()) {
+        return Ok(AttrKind::cases(false));
+    }
+    if of_kind(&x, K_CASES_EAGER.get()) {
+        return Ok(AttrKind::cases(true));
+    }
+    if of_kind(&x, K_INTRO.get()) {
+        return Ok(AttrKind::intro());
+    }
+    if of_kind(&x, K_EXT.get()) {
+        return Ok(AttrKind::ext());
+    }
+    if of_kind(&x, K_INJ.get()) {
+        return Ok(AttrKind::inj());
+    }
+    if of_kind(&x, K_FUN_CC.get()) {
+        return Ok(AttrKind::fun_cc());
+    }
+    if of_kind(&x, K_NORM.get()) {
+        // `norm $[↑|↓]? $[←]?`: the direction (`post`, default `↑`), then the inverse marker.
+        let dir = arg(&x, 1);
+        let post = if null_n(&dir, 0) {
+            true
+        } else if null_n(&dir, 1) {
+            let d = arg(&dir, 0);
+            if of_kind(&d, K_SIMP_POST.get()) {
+                true
+            } else if of_kind(&d, K_SIMP_PRE.get()) {
+                false
+            } else {
+                return unexpected(m, stx);
+            }
+        } else {
+            return unexpected(m, stx);
+        };
+        let inv = arg(&x, 2);
+        let inv = if null_n(&inv, 0) {
+            false
+        } else if null_n(&inv, 1) {
+            true
+        } else {
+            return unexpected(m, stx);
+        };
+        return Ok(AttrKind::norm(post, inv));
+    }
+    if of_kind(&x, K_UNFOLD.get()) {
+        return Ok(AttrKind::unfold());
+    }
+    if of_kind(&x, K_HOM.get()) {
+        return Ok(AttrKind::homo(false));
+    }
+    if of_kind(&x, K_HOM_FALLBACK.get()) {
+        return Ok(AttrKind::homo(true));
+    }
+    if of_kind(&x, K_HOM_PRED.get()) {
+        return Ok(AttrKind::homo_pred());
+    }
+    if of_kind(&x, K_SYM.get()) {
+        let prio = arg(&x, 1);
+        return match lean_calls::init::meta::defs::is_nat_lit_q(&prio).get() {
+            Some(n) => Ok(AttrKind::symbol(n.clone())),
+            None => {
+                // `throwErrorAt prio "priority expected"`.
+                use slean_core::rt::trace::TraceM;
+                let old = slean_core::rt::core_m::CoreOps::ref_(m);
+                let r = lean_calls::init::prelude::replace_ref(&prio, &old);
+                let msg = m.add_message_context(m!("priority expected"))?;
+                Err(Exception::error(r, msg))
+            }
+        };
+    }
+    unexpected(m, stx)
+}
+
+/// `getAttrKindFromOpt stx`: `infer` without a modifier, else the modifier's kind.
+pub fn get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
+    let opt = arg(stx, 1);
+    if lean_calls::init::meta::defs::is_none(&opt) {
+        Ok(AttrKind::infer())
+    } else {
+        get_attr_kind_core(m, &arg(&opt, 0))
+    }
+}
+
+/// `getAttrKindCore`'s C entry signature.
+pub fn entry_get_attr_kind_core(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind> {
+    get_attr_kind_core(m, &stx)
+}
+
+/// `getAttrKindFromOpt`'s C entry signature.
+pub fn entry_get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind> {
+    get_attr_kind_from_opt(m, &stx)
+}
