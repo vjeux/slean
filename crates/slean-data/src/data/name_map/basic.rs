@@ -108,3 +108,34 @@ fn name_hashable() -> lean_types::init::prelude::Hashable<Obj> {
         .into_obj(),
     )
 }
+
+// ----- Building sets: arrays, unions, filters -----
+
+/// `NameSet.ofArray l`: the names of `l` inserted in order.
+pub fn name_set_of_array(l: &lean_obj::LArray<Name>) -> NameSet {
+    l.iter()
+        .fold(NameSet::empty(), |s, n| s.insert(quick_cmp, n.clone()))
+}
+
+/// `NameSet.append s t` (`s.merge t`): `t`'s names added to `s`, keeping `s`'s own.
+pub fn name_set_append(s: NameSet, t: NameSet) -> NameSet {
+    t.foldl(s, |acc, n| {
+        if acc.contains(quick_cmp, n) {
+            acc
+        } else {
+            acc.insert(quick_cmp, n.clone())
+        }
+    })
+}
+
+/// `NameSet.filter f s`: the names of `s` for which the closure `f` holds.
+pub fn name_set_filter(f: Obj, s: NameSet) -> NameSet {
+    let f = lean_obj::closure::Closure::cast_ref(&f);
+    s.foldl(NameSet::empty(), |acc, n| {
+        if f.apply1(n.clone().into_obj()).unbox() == Some(1) {
+            acc.insert(quick_cmp, n.clone())
+        } else {
+            acc
+        }
+    })
+}

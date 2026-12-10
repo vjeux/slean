@@ -245,3 +245,11 @@ pub fn merge_by(merge_fn: Obj, l: KVMap, r: &KVMap) -> KVMap {
     }
     result
 }
+
+/// `DataValue.beqExp a b` (`lean_data_value_beq`): the derived `BEq`.
+pub fn data_value_beq_exp(
+    a: lean_types::lean::data::kv_map::DataValue,
+    b: lean_types::lean::data::kv_map::DataValue,
+) -> bool {
+    lean_calls::lean::data::kv_map::beq(&a, &b)
+}

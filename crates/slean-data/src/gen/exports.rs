@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe24e9ef2d91f7ff
+//! ports.txt fingerprint: 3d8d4a85cb7b5b93
 
 lean_obj::export! {
     module lean_data_array = "Lean.Data.Array";
@@ -1130,7 +1130,6 @@ lean_obj::export! {
         l_Lean_instReprKVMap_repr___boxed(O, O) -> O; // Lean.instReprKVMap.repr (boxed)
         l_Lean_instReprKVMap_repr___redArg(O) -> O; // Lean.instReprKVMap.repr._redArg def (TObject) : TObject
         l_Lean_mkBoolDataValueEx___boxed(O) -> O; // Lean.mkBoolDataValueEx (boxed)
-        lean_data_value_beq(O, O) -> u8; // Lean.DataValue.beqExp def (Object, Object) : UInt8
     ];
     aliases [l_Lean_KVMap_instBEq, l_Lean_KVMap_instToString, l_Lean_KVMap_instValueBool, l_Lean_KVMap_instValueDataValue, l_Lean_KVMap_instValueInt, l_Lean_KVMap_instValueName, l_Lean_KVMap_instValueNat, l_Lean_KVMap_instValueString, l_Lean_KVMap_instValueSyntax, l_Lean_instBEqDataValue, l_Lean_instCoeBoolDataValue, l_Lean_instCoeIntDataValue, l_Lean_instCoeNameDataValue, l_Lean_instCoeNatDataValue, l_Lean_instCoeStringDataValue, l_Lean_instCoeSyntaxDataValue, l_Lean_instInhabitedDataValue, l_Lean_instInhabitedDataValue_default, l_Lean_instReprDataValue, l_Lean_instReprKVMap, l_Lean_instToStringDataValue];
     globals [l_Lean_KVMap_empty, l_Lean_instInhabitedKVMap, l_Lean_instInhabitedKVMap_default];
@@ -1257,6 +1256,10 @@ lean_obj::export! {
     port "Lean.KVMap.mergeBy" = crate::data::kv_map::merge_by {
         fn l_Lean_KVMap_mergeBy(x0: lean_obj::Obj, x1: lean_types::lean::data::kv_map::KVMap, x2: &lean_types::lean::data::kv_map::KVMap) -> lean_types::lean::data::kv_map::KVMap;
         boxed l_Lean_KVMap_mergeBy___boxed;
+    }
+    port "Lean.DataValue.beqExp" = crate::data::kv_map::data_value_beq_exp {
+        fn lean_data_value_beq(x0: lean_types::lean::data::kv_map::DataValue, x1: lean_types::lean::data::kv_map::DataValue) -> bool;
+        boxed lean_data_value_beq___boxed;
     }
 }
 
@@ -3342,12 +3345,8 @@ lean_obj::export! {
         l_Lean_NameMap_instInsertProdName___redArg___boxed(O) -> O; // Lean.NameMap.instInsertProdName._redArg (boxed)
         l_Lean_NameMap_instRepr(O, O) -> O; // Lean.NameMap.instRepr def (Erased, Object) : Object
         l_Lean_NameMap_instRepr___redArg(O) -> O; // Lean.NameMap.instRepr._redArg def (Object) : Object
-        l_Lean_NameSet_append(O, O) -> O; // Lean.NameSet.append def (TObject, TObject) : TObject
-        l_Lean_NameSet_filter(O, O) -> O; // Lean.NameSet.filter def (Object, TObject) : TObject
         l_Lean_NameSet_instForInNameOfMonad(O, O) -> O; // Lean.NameSet.instForInNameOfMonad def (Erased, Object) : TObject
         l_Lean_NameSet_instForInNameOfMonad___redArg(O) -> O; // Lean.NameSet.instForInNameOfMonad._redArg def (Object) : TObject
-        l_Lean_NameSet_ofArray(O) -> O; // Lean.NameSet.ofArray def (@& Object) : TObject
-        l_Lean_NameSet_ofArray___boxed(O) -> O; // Lean.NameSet.ofArray (boxed)
         l_Lean_NameSet_ofList(O) -> O; // Lean.NameSet.ofList def (@& TObject) : TObject
         l_Lean_NameSet_ofList___boxed(O) -> O; // Lean.NameSet.ofList (boxed)
         l_Lean_mkNameMap___redArg() -> O; // Lean.mkNameMap._redArg def (Void) : TObject
@@ -3404,6 +3403,16 @@ lean_obj::export! {
     port "Lean.MacroScopesView.isSuffixOf" = crate::data::name_map::basic::macro_scopes_view_is_suffix_of {
         fn l_Lean_MacroScopesView_isSuffixOf(x0: &lean_types::init::prelude::MacroScopesView, x1: &lean_types::init::prelude::MacroScopesView) -> bool;
         boxed l_Lean_MacroScopesView_isSuffixOf___boxed;
+    }
+    port "Lean.NameSet.ofArray" = crate::data::name_map::basic::name_set_of_array {
+        fn l_Lean_NameSet_ofArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+        boxed l_Lean_NameSet_ofArray___boxed;
+    }
+    port "Lean.NameSet.append" = crate::data::name_map::basic::name_set_append {
+        fn l_Lean_NameSet_append(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+    }
+    port "Lean.NameSet.filter" = crate::data::name_map::basic::name_set_filter {
+        fn l_Lean_NameSet_filter(x0: lean_obj::Obj, x1: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
     }
 }
 
