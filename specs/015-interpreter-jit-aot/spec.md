@@ -18,7 +18,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 - **FR1 — Lean's results and errors.** In every mode, evaluation MUST produce the results, output and error messages that Lean's C++ interpreter produces, including its messages for missing native implementations (`Could not find native implementation of external declaration '<name>'`).
 - **FR2 — Heartbeats.** On a reference-stable command, evaluation MUST NOT charge more heartbeats than Lean does (spec 001 FR5); charging fewer is allowed. The JIT and AOT charge statically.
-- **FR3 — JIT is on by default.** The JIT MUST run unless `SLEAN_JIT=0`, and with `SLEAN_JIT=0` it MUST NOT run. With it on, every result MUST be what interpreter mode gives (FR1).
+- **FR3 — JIT is opt-in.** The JIT MUST run only when `SLEAN_JIT=1`. With it on, every result MUST be what interpreter mode gives (FR1). It becomes the default only once its Mathlib run is identical and not slower than without it (DEC-1).
 - **FR4 — AOT is on by default.** AOT libraries MUST be built and loaded unless `SLEAN_AOT=0`, and with `SLEAN_AOT=0` they MUST NOT be loaded. Every result MUST be what interpreter mode gives (FR1).
 - **FR5 — JIT constants by reference.** A constant the JIT loads from the interpreter's environment MUST be taken as a new reference and marked multi-threaded, never marked persistent: marking an object persistent while another thread holds it deadlocks.
 - **FR6 — Extern constants without a C entry.** A call of a nullary extern declaration that has no C entry for the native backend (an `[init]` or `meta` declaration) MUST go through the interpreter's constant evaluation, as interpreter mode does.
@@ -31,7 +31,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 |---|---|---|
 | FR1 | `oracle lean-tests` | integration |
 | FR2 | `oracle heartbeats` | integration |
-| FR3 | slean-ir `interp::jit_switch_tests::jit_is_on_unless_slean_jit_is_zero`; `oracle lean-tests`; `oracle mathlib-modules --strict` (Dec 9, main b060912a: 8,713/8,713 with the JIT, 0 regressions against the default) | unit, integration, corpus |
+| FR3 | slean-ir `interp::jit_switch_tests::jit_is_off_unless_slean_jit_is_one`; `oracle lean-tests` with `SLEAN_JIT=1`; `oracle mathlib-modules --strict` with `SLEAN_JIT=1` (Dec 9, main b060912a: 8,713/8,713, 0 regressions against the default, 2,719 s against 1,636 s) | unit, integration, corpus |
 | FR4 | slean-build `aot::tests::aot_is_on_unless_slean_aot_is_zero`; `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
 | FR5 | TODO: a unit test in which two threads use a JIT-loaded constant while another loads it | unit |
 | FR6 | `oracle lean-tests` (tests/pkg/user_attr, with `SLEAN_JIT=1 SLEAN_JIT_THRESHOLD=1`) | integration |
@@ -40,9 +40,9 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 ## Decision log
 
-### DEC-1 — AOT and the JIT on by default
+### DEC-1 — AOT on by default, the JIT opt-in
 
-AOT libraries and the JIT are on by default. AOT: vjeux, Dec 9: "Yes make it the default", after the AOT variant matched the default on all 8,713 Mathlib modules with 0 regressions, at 12% less CPU than the reference, and passed lean-bench item by item (spec 001 FR8). The JIT: after its own Mathlib run (Dec 9, main b060912a, `--strict`): 8,713/8,713 with `SLEAN_JIT=1`, 0 regressions against the default, every one of the JIT log's 1,584,785 lines a success. `SLEAN_AOT=0` and `SLEAN_JIT=0` turn them off; interpreter mode stays available and is checked nightly. Dec 9, 2026.
+AOT libraries are on by default: vjeux, Dec 9: "Yes make it the default", after the AOT variant matched the default on all 8,713 Mathlib modules with 0 regressions, at 12% less CPU than the reference, and passed lean-bench item by item (spec 001 FR8). The JIT stays opt-in (`SLEAN_JIT=1`) until its Mathlib run is identical and not slower than without it, the bar ported code meets (more than 2% slower gets fixed or switched off). Its Dec 9 run (main b060912a, `--strict`) was identical, 8,713/8,713 with every one of the JIT log's 1,584,785 lines a success, but took 2,719 s against 1,636 s without it (+66%); it was the default for one commit (bf2a3783) and was switched back. Interpreter mode stays available (`SLEAN_AOT=0`) and is checked nightly. Dec 9, 2026.
 
 ### DEC-2 — Unsafe stays only where machine code is involved
 

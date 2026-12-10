@@ -62,4 +62,4 @@ vjeux, Dec 8: "Can we continue the migration and just use a cheap heuristic for 
 
 ### DEC-5 — Native code by default
 
-vjeux, Dec 9: "Yes make it the default." AOT native code passed FR8's bar (all 8,713 Mathlib modules identical with it on, lean-bench item by item, Lean's tests in the landing gate) and is the default (spec 015 FR4). The JIT follows once its Mathlib run is identical. Dec 9, 2026.
+vjeux, Dec 9: "Yes make it the default." AOT native code passed FR8's bar (all 8,713 Mathlib modules identical with it on, lean-bench item by item, Lean's tests in the landing gate) and is the default (spec 015 FR4). The JIT stays opt-in (spec 015 FR3): it becomes the default once its Mathlib run is identical and not slower than without it. Its Dec 9 run was identical (8,713/8,713) but took 2,719 s against 1,636 s without it (+66%). Dec 9, 2026.

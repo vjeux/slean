@@ -50,7 +50,7 @@ pub trait JitEnv: Env {
 /// The most functions compiled in one batch ([`compile_hot`]).
 const HOT_BATCH_MAX: usize = 4096;
 
-/// Compiles `code`, which ran often in the interpreter (unless `SLEAN_JIT=0`), and, transitively, the
+/// Compiles `code`, which ran often in the interpreter (`SLEAN_JIT=1`), and, transitively, the
 /// functions it calls that would run in the interpreter (no native code, not compiled yet), with
 /// the boxed versions the interpreter calls, into one module; sets their
 /// [`Code::jit`](crate::code::Code::jit). The code is never compiled twice, even on failure.

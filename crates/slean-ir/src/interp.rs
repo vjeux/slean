@@ -260,33 +260,32 @@ pub trait Env: Send + Sync {
     }
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
-    /// to native code (setting their [`Code::jit`]), if this environment can (unless
-    /// `SLEAN_JIT=0`).
+    /// to native code (setting their [`Code::jit`]), if this environment can (`SLEAN_JIT=1`).
     fn jit_compile(&self, _code: &Code) {}
 }
 
-/// Whether hot interpreted code is compiled to native code: on unless `SLEAN_JIT=0` (spec 015
+/// Whether hot interpreted code is compiled to native code: only with `SLEAN_JIT=1` (spec 015
 /// FR3); heartbeats then differ from Lean's interpreter.
 pub fn jit_enabled() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
     *E.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
 }
 
-/// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: on unless it is `0`.
+/// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: on only when it is `1`.
 fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
-    v.is_none_or(|v| v != "0")
+    v.is_some_and(|v| v == "1")
 }
 
 #[cfg(test)]
 mod jit_switch_tests {
-    /// spec 015 FR3: the JIT is on unless `SLEAN_JIT=0`.
+    /// spec 015 FR3: the JIT is opt-in: on only with `SLEAN_JIT=1`.
     #[test]
-    fn jit_is_on_unless_slean_jit_is_zero() {
+    fn jit_is_off_unless_slean_jit_is_one() {
         use std::ffi::OsStr;
-        assert!(super::jit_enabled_by(None));
-        assert!(super::jit_enabled_by(Some(OsStr::new("1"))));
-        assert!(super::jit_enabled_by(Some(OsStr::new(""))));
+        assert!(!super::jit_enabled_by(None));
+        assert!(!super::jit_enabled_by(Some(OsStr::new(""))));
         assert!(!super::jit_enabled_by(Some(OsStr::new("0"))));
+        assert!(super::jit_enabled_by(Some(OsStr::new("1"))));
     }
 }
 
