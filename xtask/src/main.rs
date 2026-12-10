@@ -41,6 +41,7 @@ mod rt;
 mod rust_bisect;
 mod scoreboard;
 mod specs;
+mod stall;
 mod stdlib;
 mod symbols;
 mod tactic_prof;
@@ -76,6 +77,7 @@ fn usage() -> String {
         merge_queue::USAGE,
         port_context::USAGE,
         remaining::USAGE,
+        stall::USAGE,
         images_aot_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
@@ -140,6 +142,7 @@ fn main() {
         Some("merge-queue") => merge_queue::run(args),
         Some("port-context") => port_context::run(args),
         Some("remaining") => remaining::run(args),
+        Some("stall-check") => stall::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("gen-check") => gen_check::run(args),

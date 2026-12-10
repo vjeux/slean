@@ -1,0 +1,162 @@
+//! `cargo xtask stall-check [--watch] [--minutes N]`: whether origin/main has stopped moving while
+//! pushes wait (the coordinator's alarm, Dec 9: an hour-long stall went unnoticed). A stall is
+//! main unchanged for N minutes (default 20) while the push lock is held or queue refs exist;
+//! the report names the lock holder and its lease, the queued pushes, and the push-log's tail.
+
+use crate::push::{auth_options, git_out, unix_now};
+use std::path::Path;
+
+pub const USAGE: &str = "  stall-check [--watch] [--minutes N]
+      Whether origin/main has stopped moving while pushes wait: unchanged for N minutes (default
+      20) with the push lock held or queue refs present. Prints the state (main, its age, the
+      lock holder and lease, queued pushes, the push-log's tail); exits 2 on a stall. --watch
+      checks every 2 minutes and exits (2) at the first stall.
+";
+
+/// The state a check reads.
+struct State {
+    main: String,
+    main_secs: u64,
+    lock: Option<(String, u64)>,
+    queued: usize,
+    log_tail: String,
+}
+
+fn read(dir: &Path, auth: &[String]) -> Result<State, String> {
+    let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    f.extend([
+        "fetch",
+        "-q",
+        "origin",
+        "main",
+        "+refs/heads/push-log:refs/remotes/origin/push-log",
+    ]);
+    let _ = git_out(dir, &f);
+    let main = git_out(dir, &["rev-parse", "--short=12", "origin/main"])?
+        .trim()
+        .to_string();
+    let main_secs: u64 = git_out(dir, &["log", "-1", "--format=%ct", "origin/main"])?
+        .trim()
+        .parse()
+        .unwrap_or(0);
+    let lock = crate::push::read_lock(dir, "origin", auth)?.map(|(who, until, _)| (who, until));
+    let mut q: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    q.extend(["ls-remote", "origin", "refs/heads/queue/*"]);
+    // Queue refs wait only while a merger runs (its heartbeat ref exists): with none, they are
+    // leftovers their pushers push again.
+    let mut h: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    h.extend(["ls-remote", "origin", crate::merge_queue::HEARTBEAT_REF]);
+    let merger = git_out(dir, &h).is_ok_and(|s| !s.trim().is_empty());
+    let queued = if merger {
+        git_out(dir, &q).map(|s| s.lines().count()).unwrap_or(0)
+    } else {
+        0
+    };
+    let log_tail = git_out(
+        dir,
+        &[
+            "log",
+            "-5",
+            "--format=%cd %s",
+            "--date=format:%H:%M",
+            "origin/push-log",
+        ],
+    )
+    .unwrap_or_default();
+    Ok(State {
+        main,
+        main_secs,
+        lock,
+        queued,
+        log_tail,
+    })
+}
+
+/// The report of a state, and whether it is a stall: main unchanged since `since` for at least
+/// `minutes` while pushes wait.
+fn report(s: &State, since: u64, now: u64, minutes: u64) -> (String, bool) {
+    let age = now.saturating_sub(since) / 60;
+    let waiting = s.lock.is_some() || s.queued > 0;
+    let lock = match &s.lock {
+        Some((who, until)) => format!(
+            "push lock held by {who} (lease ends in {} s)",
+            until.saturating_sub(now) as i64
+        ),
+        None => "push lock free".into(),
+    };
+    let stalled = age >= minutes && waiting;
+    (
+        format!(
+            "{}origin/main {} unchanged for {age} min; {lock}; {} queued push(es)\npush-log tail:\n{}",
+            if stalled { "STALL: " } else { "" },
+            s.main,
+            s.queued,
+            s.log_tail.trim_end()
+        ),
+        stalled,
+    )
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let minutes: u64 = args
+        .iter()
+        .position(|a| a == "--minutes")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|m| m.parse().ok())
+        .unwrap_or(20);
+    let watch = args.iter().any(|a| a == "--watch");
+    let dir = crate::util::repo_root();
+    let auth = auth_options();
+    // When main last changed: its commit time at first (a landed commit is rebased just before
+    // its push), then the time this watch saw it change.
+    let mut seen: Option<(String, u64)> = None;
+    loop {
+        let s = read(&dir, &auth)?;
+        let now = unix_now();
+        let since = match &seen {
+            Some((m, t)) if *m == s.main => *t,
+            Some(_) => now,
+            None => s.main_secs,
+        };
+        seen = Some((s.main.clone(), since));
+        let (text, stalled) = report(&s, since, now, minutes);
+        if stalled || !watch {
+            println!("{text}");
+            if stalled {
+                std::process::exit(2);
+            }
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_secs(120));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR13: a stall is main unchanged for the threshold while pushes wait; an idle
+    /// main with nothing waiting is not one.
+    #[test]
+    fn a_stall_needs_both_an_old_main_and_waiting_pushes() {
+        let s = |lock: Option<(String, u64)>, queued: usize| State {
+            main: "abc".into(),
+            main_secs: 0,
+            lock,
+            queued,
+            log_tail: "22:01 push-log: IR waited 2 s held 3 s abc".into(),
+        };
+        let (_, stalled) = report(&s(None, 0), 0, 3600, 20);
+        assert!(!stalled);
+        let (text, stalled) = report(&s(Some(("IR".into(), 3700)), 0), 0, 3600, 20);
+        assert!(
+            stalled && text.starts_with("STALL:") && text.contains("held by IR"),
+            "{text}"
+        );
+        let (_, stalled) = report(&s(None, 3), 3000, 3600, 20);
+        assert!(!stalled, "10 minutes is under the threshold");
+        let (text, stalled) = report(&s(None, 3), 0, 3600, 20);
+        assert!(stalled && text.contains("3 queued"), "{text}");
+    }
+}
