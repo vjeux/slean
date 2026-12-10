@@ -18,3 +18,5 @@ Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc = bv_decide::normalize::appl
 Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc = bv_decide::normalize::apply_control_flow::entry_apply_cond_simproc
 # Batch R (kernel-perf): bv_decide Normalize.EmbeddedConstraint's simproc.
 _private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc = bv_decide::normalize::embedded_constraint::entry_embedded_constraint_proc
+# Batch R (kernel-perf): bv_decide Normalize.CollectHyps' recordLocalHyp.
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.recordLocalHyp = bv_decide::normalize::collect_hyps::entry_record_local_hyp
