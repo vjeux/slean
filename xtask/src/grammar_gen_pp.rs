@@ -474,7 +474,8 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
             (
                 d.g.name.clone(),
                 Local {
-                    rust: rust_fn_name(&d.g.name, "Lean.Parser"),
+                    // `byTactic'` and `terminationBy?` end in `_`: keep the name snake case
+                    rust: rust_fn_name(&d.g.name, "Lean.Parser").replace("__", "_x_"),
                     arity: d.params.len(),
                 },
             )

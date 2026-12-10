@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 20ddf70edd4c8ec9
+//! ports.txt fingerprint: 67515ac228465aa1
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -3069,7 +3069,7 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_noindex_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_noindex_formatter___boxed;
     }
-    port "Lean.Parser.Termination.terminationBy?.formatter" = crate::gen_pp::term::termination_termination_by__formatter {
+    port "Lean.Parser.Termination.terminationBy?.formatter" = crate::gen_pp::term::termination_termination_by_x_formatter {
         fn l_Lean_Parser_Termination_terminationBy_x3f_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Termination_terminationBy_x3f_formatter___boxed;
     }
@@ -3125,7 +3125,7 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_sort_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_sort_parenthesizer___boxed;
     }
-    port "Lean.Parser.Term.forInMacro'.formatter" = crate::gen_pp::term::term_for_in_macro__formatter {
+    port "Lean.Parser.Term.forInMacro'.formatter" = crate::gen_pp::term::term_for_in_macro_x_formatter {
         fn l_Lean_Parser_Term_forInMacro_x27_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_forInMacro_x27_formatter___boxed;
     }
@@ -3233,7 +3233,7 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_waitIfContainsMVar_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_waitIfContainsMVar_parenthesizer___boxed;
     }
-    port "Lean.Parser.Termination.terminationBy?.parenthesizer" = crate::gen_pp::term::termination_termination_by__parenthesizer {
+    port "Lean.Parser.Termination.terminationBy?.parenthesizer" = crate::gen_pp::term::termination_termination_by_x_parenthesizer {
         fn l_Lean_Parser_Termination_terminationBy_x3f_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Termination_terminationBy_x3f_parenthesizer___boxed;
     }
@@ -3697,7 +3697,7 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_forInMacro_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_forInMacro_formatter___boxed;
     }
-    port "Lean.Parser.Term.forInMacro'.parenthesizer" = crate::gen_pp::term::term_for_in_macro__parenthesizer {
+    port "Lean.Parser.Term.forInMacro'.parenthesizer" = crate::gen_pp::term::term_for_in_macro_x_parenthesizer {
         fn l_Lean_Parser_Term_forInMacro_x27_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_forInMacro_x27_parenthesizer___boxed;
     }
@@ -3889,7 +3889,7 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_byTactic_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_byTactic_parenthesizer___boxed;
     }
-    port "Lean.Parser.Term.byTactic'.parenthesizer" = crate::gen_pp::term::term_by_tactic__parenthesizer {
+    port "Lean.Parser.Term.byTactic'.parenthesizer" = crate::gen_pp::term::term_by_tactic_x_parenthesizer {
         fn l_Lean_Parser_Term_byTactic_x27_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_byTactic_x27_parenthesizer___boxed;
     }
@@ -4365,7 +4365,7 @@ lean_obj::export! {
         fn l_Lean_Parser_Term_throwNamedErrorAtMacro_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_throwNamedErrorAtMacro_formatter___boxed;
     }
-    port "Lean.Parser.Term.byTactic'.formatter" = crate::gen_pp::term::term_by_tactic__formatter {
+    port "Lean.Parser.Term.byTactic'.formatter" = crate::gen_pp::term::term_by_tactic_x_formatter {
         fn l_Lean_Parser_Term_byTactic_x27_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Parser_Term_byTactic_x27_formatter___boxed;
     }
@@ -5940,11 +5940,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    natives lean_prettyprinter_formatter_natives;
-    native fn lean_mk_antiquot_formatter(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot owned, x5: slot owned, x6: slot owned, x7: slot owned, x8: void) -> eio () via lean_types::monad::FormatterM<'_> = crate::gen_pp::extra::mk_antiquot_formatter;
-}
-
-lean_obj::export! {
     module lean_prettyprinter_formatter = "Lean.PrettyPrinter.Formatter";
     initializers runtime_initialize_Lean_PrettyPrinter_Formatter, meta_initialize_Lean_PrettyPrinter_Formatter, initialize_Lean_PrettyPrinter_Formatter;
     imports [
@@ -6363,11 +6358,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    natives lean_prettyprinter_parenthesizer_natives;
-    native fn lean_mk_antiquot_parenthesizer(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot owned, x5: slot owned, x6: slot owned, x7: slot owned, x8: void) -> eio () via lean_types::monad::ParenthesizerM<'_> = crate::gen_pp::extra::mk_antiquot_parenthesizer;
-}
-
-lean_obj::export! {
     module lean_prettyprinter_parenthesizer = "Lean.PrettyPrinter.Parenthesizer";
     initializers runtime_initialize_Lean_PrettyPrinter_Parenthesizer, meta_initialize_Lean_PrettyPrinter_Parenthesizer, initialize_Lean_PrettyPrinter_Parenthesizer;
     imports [
@@ -6764,5 +6754,17 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_parser, lean_parser_attr, lean_parser_command, lean_parser_do, lean_parser_extra, lean_parser_level, lean_parser_module_syntax, lean_parser_syntax, lean_parser_tactic, lean_parser_term, lean_parser_term_basic, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter_natives, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer_natives, lean_prettyprinter_parenthesizer];
+    pending lean_parser_extra_pending;
+    port "Lean.Parser.sepByElemParser.formatter" = crate::pp_hand::sep_by_elem_parser_formatter {
+        fn l_Lean_Parser_sepByElemParser_formatter(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_sepByElemParser_formatter___boxed;
+    }
+    port "Lean.Parser.sepByElemParser.parenthesizer" = crate::pp_hand::sep_by_elem_parser_parenthesizer {
+        fn l_Lean_Parser_sepByElemParser_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_sepByElemParser_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_parser, lean_parser_attr, lean_parser_command, lean_parser_do, lean_parser_extra, lean_parser_level, lean_parser_module_syntax, lean_parser_syntax, lean_parser_tactic, lean_parser_term, lean_parser_term_basic, lean_parsercompiler, lean_parsercompiler_attribute, lean_prettyprinter, lean_prettyprinter_delaborator_basic, lean_prettyprinter_delaborator_builtins, lean_prettyprinter_delaborator_fieldnotation, lean_prettyprinter_delaborator_metavariable, lean_prettyprinter_delaborator_options, lean_prettyprinter_delaborator_subexpr, lean_prettyprinter_delaborator_topdownanalyze, lean_prettyprinter_formatter, lean_prettyprinter_parenthesizer];
 }

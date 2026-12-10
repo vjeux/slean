@@ -18,4 +18,5 @@ pub mod gen_pp;
 pub mod paren_entries;
 pub mod parenthesizer;
 pub mod parser_compiler;
+pub mod pp_hand;
 pub mod pretty_printer;
