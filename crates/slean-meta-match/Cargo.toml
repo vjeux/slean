@@ -12,6 +12,7 @@ lean-containers = { path = "../lean-containers" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-core = { path = "../slean-core" }
+slean-data = { path = "../slean-data" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-meta = { path = "../slean-meta" }
 slean-rt = { path = "../slean-rt" }

@@ -1030,3 +1030,30 @@ pub mod exports {
         ))
     }
 }
+
+/// The monad-generic `withUserNames` (over the caller's `MonadControlT MetaM n` and `Monad n`
+/// dictionaries): `mapMetaM (withUserNamesImpl fvars names) k`.
+pub mod generic {
+    use super::*;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value};
+
+    pub fn with_user_names(
+        inst_control: lean_types::init::control::basic::MonadControlT<Obj, Obj>,
+        inst_monad: lean_types::init::prelude::Monad<Obj>,
+        fvars: LArray<Expr>,
+        names: LArray<Name>,
+        k: Obj,
+    ) -> Obj {
+        // `f : ∀ {α}, MetaM α → MetaM α` (its type argument erased).
+        let f = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, move |m, mut args| {
+            let x: Closure = Value::from_obj(args.remove(1));
+            with_user_names_impl(m, &vec_of_array(&fvars), &vec_of_array(&names), |m| {
+                x.call(m, Vec::new())
+                    .map_err(lean_types::lean::exception::Exception::from_obj)
+            })
+            .map_err(Value::into_obj)
+        });
+        lean_calls::lean::meta::basic::map_meta_m(inst_control, inst_monad, f.into_obj(), k)
+    }
+}

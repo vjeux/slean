@@ -298,3 +298,61 @@ pub mod exports {
         super::mk_sparse_cases_on(m, &ind_name, &vec_of_array(&ctors))
     }
 }
+
+/// `getSparseCasesOnInfoCore env sparseCasesOnName`: `sparseCasesOnInfoExt.find? env name` (its
+/// defaults: the extension's async mode, the exported level).
+pub fn get_sparse_cases_on_info_core(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    name: &Name,
+) -> Option<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> {
+    use lean_calls::lean::meta::constructions::sparse_cases_on as sc;
+    use lean_types::lean::environment::{
+        EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
+    };
+    let ext = sc::SPARSE_CASES_ON_INFO_EXT.get();
+    let pext = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::from_obj(
+        ext.clone().into_obj(),
+    );
+    let async_mode = pext.to_env_extension().async_mode().clone();
+    lean_calls::lean::env_extension::find_q(
+        sc::INST_INHABITED_SPARSE_CASES_ON_INFO.get().clone(),
+        ext,
+        env.clone(),
+        name.clone(),
+        &async_mode,
+        0,
+    )
+    .get()
+    .cloned()
+}
+
+/// The entries of the environment queries.
+pub mod queries {
+    use super::*;
+
+    pub fn get_sparse_cases_on_info_core(
+        env: lean_types::lean::environment::LeanEnvironment,
+        name: Name,
+    ) -> lean_types::Option<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo>
+    {
+        lean_types::Option::from_option(super::get_sparse_cases_on_info_core(&env, &name))
+    }
+
+    /// `getSparseCasesOnInfo sparseCasesOnName` (CoreM): `sparseCasesOnInfoExt.find? (← getEnv)
+    /// name`.
+    pub fn get_sparse_cases_on_info(
+        m: &mut lean_types::monad::CoreM<'_>,
+        name: Name,
+    ) -> Result<
+        lean_types::Option<
+            lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo,
+        >,
+        lean_types::lean::exception::Exception,
+    > {
+        use lean_types::lean::core_m::StateApi;
+        let env = m.get_state().env().clone();
+        Ok(lean_types::Option::from_option(
+            super::get_sparse_cases_on_info_core(&env, &name),
+        ))
+    }
+}

@@ -1193,3 +1193,28 @@ pub mod exports {
         super::mk_size_of_instances(m, &type_name)
     }
 }
+
+/// The entries of `SizeOfSpecNested.M` (`ReaderT Context MetaM`): the Rust context built from the
+/// reader's.
+pub mod spec_nested_entries {
+    use super::*;
+    use lean_types::monad::SizeOfSpecNestedM;
+
+    pub fn main(m: &mut SizeOfSpecNestedM<'_>, lhs: Expr, rhs: Expr) -> R<Expr> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::spec_nested_main(m.inner_mut(), &cx, &lhs, &rhs)
+    }
+
+    pub fn throw_failed(m: &mut SizeOfSpecNestedM<'_>) -> R<lean_obj::Obj> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::throw_failed(m.inner_mut(), &cx)
+    }
+
+    pub fn throw_unexpected(
+        m: &mut SizeOfSpecNestedM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> R<lean_obj::Obj> {
+        let cx = Ctx::from_lean(m.ctx());
+        super::throw_unexpected(m.inner_mut(), &cx, msg)
+    }
+}

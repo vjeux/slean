@@ -209,10 +209,20 @@ pub fn ctor_elim_name(ind_name: &Name) -> Name {
     Name::str(ind_name.clone(), lean_obj::LString::new("ctorElim"))
 }
 
+/// `asPrivateAs n1 n2` (`Lean/Meta/Constructions/CtorElim.lean`): `n1`'s user name, made private
+/// like `n2`.
+pub fn as_private_as(n1: &Name, n2: &Name) -> Name {
+    let user = lean_calls::lean::private_name::private_to_user_name(n1.clone());
+    match lean_calls::lean::private_name::private_prefix_q(n2).get() {
+        Some(p) => lean_calls::init::prelude::name_append_core(p, user),
+        None => user,
+    }
+}
+
 /// `mkConstructorElimName indName conName` (`Lean/Meta/Constructions/CtorElim.lean`).
 pub fn constructor_elim_name(ind_name: &Name, con_name: &Name) -> Name {
-    lean_calls::lean::meta::constructions::ctor_elim::mk_constructor_elim_name(
+    as_private_as(
+        &Name::str(con_name.clone(), lean_obj::LString::new("elim")),
         ind_name,
-        con_name.clone(),
     )
 }

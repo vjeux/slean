@@ -693,6 +693,13 @@ pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
     ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
     // `ReaderT GoToContext MetaM` (the server track: Lean/Server/GoTo.lean).
     ("Lean.Server.GoToM", "GoToM", 5, "--c-c"),
+    // `ReaderT SizeOfSpecNested.Context MetaM` (the meta-match track: Lean/Meta/SizeOf.lean).
+    (
+        "Lean.Meta.SizeOfSpecNested.M",
+        "SizeOfSpecNestedM",
+        5,
+        "--c-c",
+    ),
     // `ReaderT Context (StateRefT InternalState (StateRefT State TermElabM))` (docstring track:
     // Lean/Elab/DocString.lean): `s`, the context, a structure of one enumeration passed unboxed.
     ("Lean.Doc.DocM", "DocM", 9, "scc-c-c-c"),

@@ -198,6 +198,10 @@ pub type CompletionM<'a> = Layer<
     ReaderLayer<'a, crate::lean::server::request_cancellation::RequestCancellationToken, MetaM<'a>>,
 >;
 
+/// `SizeOfSpecNested.M := ReaderT SizeOfSpecNested.Context MetaM` (`Lean/Meta/SizeOf.lean`, the
+/// meta-match track).
+pub type SizeOfSpecNestedM<'a> = ReaderLayer<'a, crate::lean::meta::size_of::Context, MetaM<'a>>;
+
 /// `DelabM := ReaderT Delaborator.Context (StateRefT Delaborator.State MetaM)`
 /// (`Lean/PrettyPrinter/Delaborator/Basic.lean`); `Delab := DelabM Term` unfolds to it.
 pub type DelabM<'a> = Layer<

@@ -128,14 +128,89 @@ pub fn state_switch(s: State) -> State {
 
 // ----- queries -----
 
-/// `getMatcherInfoCore? env declName` (the compiled extension lookup).
-pub fn get_matcher_info_core_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
-    lean_calls::lean::meta::r#match::matcher_info::get_matcher_info_core_q(
+/// An extension's own async mode (`ext.toEnvExtension.asyncMode`, the default of its queries).
+fn ext_async_mode(ext: &lean_obj::Obj) -> lean_types::lean::environment::AsyncMode {
+    use lean_types::lean::environment::{
+        EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
+    };
+    PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::from_obj(ext.clone())
+        .to_env_extension()
+        .async_mode()
+        .clone()
+}
+
+/// `Extension.getMatcherInfo? env declName`: only for names whose last component starts with
+/// `match_` (so as not to block on unrelated async declarations), the extension's state at
+/// `declName`.
+pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
+    use lean_types::init::prelude::NameView;
+    let erased = erase_macro_scopes(decl_name);
+    let NameView::Str { str: s, .. } = erased.view() else {
+        return None;
+    };
+    if !s.as_str().starts_with("match_") {
+        return None;
+    }
+    let ext = lean_calls::lean::meta::r#match::matcher_info::EXTENSION.get();
+    let async_mode = ext_async_mode(ext);
+    let st: State = lean_calls::lean::env_extension::get_state(
+        lean_obj::Value::from_obj(
+            lean_calls::lean::meta::r#match::matcher_info::INST_INHABITED_STATE
+                .get()
+                .clone()
+                .into_obj(),
+        ),
+        ext,
         env.clone(),
+        &async_mode,
+        decl_name.clone(),
+    );
+    let map: SMap<Name, MatcherInfo> = SMap::from_obj(st.into_obj());
+    map.find(decl_name).cloned()
+}
+
+/// `Extension.addMatcherInfo env matcherName info`: the entry added for `matcherName` (its async
+/// declaration), logged as a change of `matcherName`.
+pub fn extension_add_matcher_info(
+    env: Environment,
+    matcher_name: &Name,
+    info: MatcherInfo,
+) -> Environment {
+    use lean_types::lean::environment::{PersistentEnvExtension, WriteLog, WriteLogApi};
+    let ext = lean_calls::lean::meta::r#match::matcher_info::EXTENSION.get();
+    let async_mode = ext_async_mode(ext);
+    lean_calls::lean::environment::add_entry(
+        PersistentEnvExtension::<lean_obj::Obj, Entry, lean_obj::Obj>::from_obj(ext.clone()),
+        env,
+        Entry::mk(matcher_name.clone(), info),
+        &async_mode,
+        matcher_name.clone(),
+        WriteLog::decl(matcher_name.clone()),
+    )
+}
+
+/// `getMatcherInfoCore? env declName` (`Match.Extension.getMatcherInfo?`).
+pub fn get_matcher_info_core_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
+    extension_get_matcher_info_q(env, decl_name)
+}
+
+/// `markMatcherLike env declName`: `matcherLikeExt.tag env declName`.
+pub fn mark_matcher_like(env: Environment, decl_name: &Name) -> Environment {
+    lean_calls::lean::env_extension::tag(
+        lean_calls::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT
+            .get()
+            .clone(),
+        env,
         decl_name.clone(),
     )
-    .get()
-    .cloned()
+}
+
+/// `isMatcherLikeCore env declName`: `matcherLikeExt.isTagged env declName` (at the extension's
+/// async mode).
+pub fn is_matcher_like_core(env: &Environment, decl_name: &Name) -> bool {
+    let ext = lean_calls::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT.get();
+    let async_mode = ext_async_mode(ext);
+    lean_calls::lean::env_extension::is_tagged(ext, env.clone(), decl_name.clone(), &async_mode)
 }
 
 /// `isMatcherCore env declName`.
@@ -248,5 +323,134 @@ pub mod consts {
     /// `Extension.instInhabitedState`.
     pub fn extension_inst_inhabited_state() -> Obj {
         STATE.get().clone()
+    }
+}
+
+// ----- the monad-generic queries, over the caller's dictionaries -----
+
+/// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` and `MonadEnv`
+/// dictionaries).
+pub mod generic {
+    use super::*;
+    use lean_obj::{Obj, Value};
+    use lean_types::init::prelude::Monad;
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use slean_data::monad::Dict;
+
+    /// `return f (← getEnv)`.
+    fn with_env(
+        inst_monad: &Monad<Obj>,
+        inst_env: &MonadEnv<Obj>,
+        f: impl Fn(Environment) -> Obj + 'static,
+    ) -> Obj {
+        let d = std::rc::Rc::new(Dict::new(inst_monad));
+        let d2 = d.clone();
+        d.bind(inst_env.get_env().clone(), move |env| {
+            d2.pure(f(Environment::from_obj(env)))
+        })
+    }
+
+    /// `getMatcherInfo? declName`: `return getMatcherInfoCore? (← getEnv) declName`.
+    pub fn get_matcher_info_q(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        decl_name: Name,
+    ) -> Obj {
+        with_env(&inst_monad, &inst_env, move |env| {
+            lean_types::Option::from_option(get_matcher_info_core_q(&env, &decl_name)).into_obj()
+        })
+    }
+
+    /// `isMatcher declName`: `return isMatcherCore (← getEnv) declName`.
+    pub fn is_matcher(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, decl_name: Name) -> Obj {
+        with_env(&inst_monad, &inst_env, move |env| {
+            Obj::boxed(is_matcher_core(&env, &decl_name) as usize)
+        })
+    }
+
+    /// `isMatcherApp e`: `return isMatcherAppCore (← getEnv) e`.
+    pub fn is_matcher_app(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, e: Expr) -> Obj {
+        with_env(&inst_monad, &inst_env, move |env| {
+            Obj::boxed(is_matcher_app_core(&env, &e) as usize)
+        })
+    }
+
+    /// `isMatcherLike declName`: `return isMatcherLikeCore (← getEnv) declName`.
+    pub fn is_matcher_like(
+        inst_monad: Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        decl_name: Name,
+    ) -> Obj {
+        with_env(&inst_monad, &inst_env, move |env| {
+            Obj::boxed(is_matcher_like_core(&env, &decl_name) as usize)
+        })
+    }
+
+    /// `Match.addMatcherInfo matcherName info`: `modifyEnv fun env => Extension.addMatcherInfo env
+    /// matcherName info`.
+    pub fn add_matcher_info(
+        _inst_monad: &Monad<Obj>,
+        inst_env: MonadEnv<Obj>,
+        matcher_name: Name,
+        info: MatcherInfo,
+    ) -> Obj {
+        let f = lean_obj::closure::Closure::from_fn(1, move |mut a| {
+            let env = Environment::from_obj(a.remove(0));
+            extension_add_matcher_info(env, &matcher_name, info.clone()).into_obj()
+        });
+        lean_obj::closure::Closure::cast_ref(inst_env.modify_env()).apply1(f.into_obj())
+    }
+}
+
+/// The entries of the ranges.
+pub mod ranges {
+    use super::*;
+    use lean_types::init::data::range::polymorphic::p_range::{Rco, RcoApi};
+
+    /// `info.getDiscrRange`: `getFirstDiscrPos...(getFirstDiscrPos + numDiscrs)`.
+    pub fn get_discr_range(info: &MatcherInfo) -> Rco<Nat> {
+        let lo = get_first_discr_pos(info);
+        Rco::mk(nat(lo), nat(lo + small(info.num_discrs())))
+    }
+
+    /// `info.getAltRange`: `getFirstAltPos...(getFirstAltPos + numAlts)`.
+    pub fn get_alt_range(info: &MatcherInfo) -> Rco<Nat> {
+        let lo = get_first_alt_pos(info);
+        Rco::mk(nat(lo), nat(lo + num_alts(info)))
+    }
+}
+
+/// The entries of the environment-extension queries.
+pub mod env_entries {
+    use super::*;
+
+    pub fn extension_get_matcher_info_q(
+        env: Environment,
+        decl_name: Name,
+    ) -> lean_types::Option<MatcherInfo> {
+        lean_types::Option::from_option(super::extension_get_matcher_info_q(&env, &decl_name))
+    }
+
+    pub fn extension_add_matcher_info(
+        env: Environment,
+        matcher_name: Name,
+        info: MatcherInfo,
+    ) -> Environment {
+        super::extension_add_matcher_info(env, &matcher_name, info)
+    }
+
+    pub fn get_matcher_info_core_q(
+        env: Environment,
+        decl_name: Name,
+    ) -> lean_types::Option<MatcherInfo> {
+        lean_types::Option::from_option(super::get_matcher_info_core_q(&env, &decl_name))
+    }
+
+    pub fn mark_matcher_like(env: Environment, decl_name: Name) -> Environment {
+        super::mark_matcher_like(env, &decl_name)
+    }
+
+    pub fn is_matcher_like_core(env: Environment, decl_name: Name) -> bool {
+        super::is_matcher_like_core(&env, &decl_name)
     }
 }

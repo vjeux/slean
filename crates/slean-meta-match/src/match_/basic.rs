@@ -658,3 +658,16 @@ pub mod consts {
         SUFFIX_1.get().clone()
     }
 }
+
+/// The entries of `withGoalOf` (its continuation a compiled `MetaM` action).
+pub mod goal_entries {
+    use super::*;
+
+    pub fn with_goal_of(m: &mut MetaM<'_>, p: Problem, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+        let x: lean_obj::closure::Closure = lean_obj::Value::from_obj(x);
+        super::with_goal_of(m, &p, |m| {
+            x.call(m, Vec::new())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+}

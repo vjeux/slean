@@ -30,6 +30,25 @@ pub fn find_q(s: &MVarRenaming, mvar_id: &MVarId) -> Option<MVarId> {
     map_of(s).get(mvar_id_cmp, mvar_id).cloned()
 }
 
+/// `s.find! mvarId` (`(s.find? mvarId).get!`, its panic `Option.get!`'s).
+pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
+    match find_q(s, mvar_id) {
+        Some(id) => id,
+        None => {
+            let inst: lean_types::init::prelude::Inhabited<MVarId> =
+                lean_obj::Value::from_obj(lean_obj::Obj::boxed(0));
+            lean_calls::init::util::panic_with_pos_with_decl(
+                &inst,
+                &lean_obj::LString::new("Init.Data.Option.BasicAux"),
+                &lean_obj::LString::new("Option.get!"),
+                lean_obj::Nat::small(22),
+                lean_obj::Nat::small(14),
+                &lean_obj::LString::new("value is none"),
+            )
+        }
+    }
+}
+
 /// `s.insert mvarId mvarId'`.
 pub fn insert(s: MVarRenaming, mvar_id: MVarId, mvar_id2: MVarId) -> MVarRenaming {
     let map = TreeMap::<MVarId, MVarId>::from_obj(s.map().clone());
@@ -69,6 +88,10 @@ pub mod exports {
 
     pub fn find_q(s: &MVarRenaming, mvar_id: &MVarId) -> lean_types::Option<MVarId> {
         lean_types::Option::from_option(super::find_q(s, mvar_id))
+    }
+
+    pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
+        super::find_bang(s, mvar_id)
     }
 
     pub fn insert(s: MVarRenaming, mvar_id: MVarId, mvar_id2: MVarId) -> MVarRenaming {

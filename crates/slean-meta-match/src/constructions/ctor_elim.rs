@@ -452,6 +452,10 @@ pub mod exports {
         ctor_elim_name(&ind_name)
     }
 
+    pub fn mk_constructor_elim_name(ind_name: &Name, con_name: Name) -> Name {
+        crate::constructions::constructor_elim_name(ind_name, &con_name)
+    }
+
     pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_ctor_elim(m, &ind_name)
     }

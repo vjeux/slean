@@ -328,6 +328,19 @@ pub fn set_implemented_by(m: &mut MetaM<'_>, decl_name: &Name, imp_name: &Name) 
 pub mod exports {
     use super::*;
 
+    pub fn mk_ctor_idx_name(ind_name: Name) -> Name {
+        crate::constructions::ctor_idx_name(&ind_name)
+    }
+
+    pub fn is_ctor_idx_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+    ) -> R<lean_types::Option<InductiveVal>> {
+        Ok(lean_types::Option::from_option(super::is_ctor_idx_q(
+            m, &decl_name,
+        )))
+    }
+
     pub fn is_ctor_idx_core_q(
         env: lean_types::lean::environment::LeanEnvironment,
         decl_name: Name,

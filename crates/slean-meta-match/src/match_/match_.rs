@@ -2641,3 +2641,58 @@ pub mod exports {
         })
     }
 }
+
+/// The entries of the pattern-count errors (their `ToMessageData α` instance a compiled
+/// dictionary).
+pub mod pattern_count_entries {
+    use super::*;
+
+    fn pattern_msgs(
+        inst: &lean_obj::Obj,
+        pats: &lean_types::List<lean_obj::Obj>,
+    ) -> Vec<MessageData> {
+        pats.iter()
+            .map(|p| {
+                MessageData::from_obj(lean_obj::closure::Closure::cast_ref(inst).apply1(p.clone()))
+            })
+            .collect()
+    }
+
+    /// `throwIncorrectNumberOfPatternsAt ref discrepancyKind expected actual pats`.
+    pub fn throw_incorrect_number_of_patterns_at(
+        m: &mut MetaM<'_>,
+        inst: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
+        r: lean_types::init::prelude::Syntax,
+        kind: lean_obj::LString,
+        expected: Nat,
+        actual: Nat,
+        pats: lean_types::List<lean_obj::Obj>,
+    ) -> R<()> {
+        let msg = mk_incorrect_number_of_patterns_msg(
+            kind.as_str(),
+            small(&expected),
+            small(&actual),
+            pattern_msgs(&inst.into_obj(), &pats),
+        );
+        throw_error_at(m, &r, msg)
+    }
+
+    /// `logIncorrectNumberOfPatternsAt ref discrepancyKind expected actual pats` (`logErrorAt`).
+    pub fn log_incorrect_number_of_patterns_at(
+        m: &mut MetaM<'_>,
+        inst: lean_types::lean::message::ToMessageData<lean_obj::Obj>,
+        r: lean_types::init::prelude::Syntax,
+        kind: lean_obj::LString,
+        expected: Nat,
+        actual: Nat,
+        pats: lean_types::List<lean_obj::Obj>,
+    ) -> R<()> {
+        let msg = mk_incorrect_number_of_patterns_msg(
+            kind.as_str(),
+            small(&expected),
+            small(&actual),
+            pattern_msgs(&inst.into_obj(), &pats),
+        );
+        log_at(m, &r, msg, 2)
+    }
+}
