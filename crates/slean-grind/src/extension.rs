@@ -56,8 +56,13 @@ pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState 
             s.with_ext_thms(set)
         }
         EntryView::FunCC { decl_name } => {
-            let set = name_set_insert(s.fun_cc().as_obj(), decl_name);
-            s.with_fun_cc(Value::from_obj(set))
+            // `funCC` is a `NameSet` (`Std.TreeSet Name Name.quickCmp`).
+            use lean_containers::TreeSetExt;
+            let set = s
+                .fun_cc()
+                .clone()
+                .insert(lean_containers::name::quick_cmp, decl_name.clone());
+            s.with_fun_cc(set)
         }
         EntryView::Ematch { thm } => {
             let inst =
