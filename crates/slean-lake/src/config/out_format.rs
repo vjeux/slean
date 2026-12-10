@@ -120,3 +120,170 @@ pub fn inst_query_json_unit_lam_0(_u: Obj) -> Obj {
 pub fn inst_query_text_unit_lam_0(_u: Obj) -> Obj {
     LString::new("").into_obj()
 }
+
+// ----- The `ToText`/`QueryText`/`QueryJson`/`FormatQuery` instances and `formatQuery`
+
+lean_obj::import! {
+    pap fn line_step_pap(f: Obj) -> Closure = "l_Lake_instToTextList___redArg___lam__0" / 3;
+    pap fn text_list_pap(step: Obj) -> Closure = "l_Lake_instToTextList___redArg___lam__1" / 2;
+    pap fn text_array_pap(step: Obj) -> Closure = "l_Lake_instToTextArray___redArg___lam__1" / 2;
+    pap fn json_apply_pap(f: Obj) -> Closure = "l_Lake_instQueryJsonList___redArg___lam__0" / 2;
+    pap fn json_list_pap(f: Obj) -> Closure = "l_Lake_instQueryJsonList___redArg___lam__1" / 2;
+    pap fn json_array_pap(f: Obj) -> Closure = "l_Lake_instQueryJsonArray___redArg___lam__1" / 2;
+    pap fn query_text_none_pap() -> Closure = "l_Lake_instQueryText___redArg___lam__0___boxed" / 1;
+    pap fn query_json_none_pap() -> Closure = "l_Lake_instQueryJson___redArg___lam__0___boxed" / 1;
+    pap fn pp_module_header_pap() -> Closure = "l_Lake_ppModuleHeader___boxed" / 1;
+}
+
+/// The string without its last character (`dropEnd 1`).
+fn drop_last(s: LString) -> LString {
+    let mut t = s.as_str().to_string();
+    t.pop();
+    LString::new(&t)
+}
+
+/// `Lake.instToTextList._redArg._lam_0` (also `listToLines`'): `s!"{acc}{f a}\n"`.
+pub fn line_step(f: Obj, acc: Obj, a: Obj) -> Obj {
+    let line = Closure::cast_ref(&f).apply1(a);
+    let s = format!(
+        "{}{}\n",
+        LString::cast_ref(&acc).as_str(),
+        LString::cast_ref(&line).as_str()
+    );
+    LString::new(&s).into_obj()
+}
+
+/// `Lake.instToTextList._redArg._lam_1`: the list's lines (`step` folded), without the last
+/// newline.
+pub fn text_list(step: Obj, items: Obj) -> Obj {
+    let step = Closure::from_obj(step);
+    let items = List::<Obj>::from_obj(items);
+    let acc = items.iter().fold(LString::new("").into_obj(), |acc, a| {
+        step.apply2(acc, a.clone())
+    });
+    drop_last(LString::from_obj(acc)).into_obj()
+}
+
+/// `Lake.instToTextArray._redArg._lam_1`: the array's lines, without the last newline.
+pub fn text_array(step: Obj, items: Obj) -> Obj {
+    let step = Closure::from_obj(step);
+    let items = LArray::<Obj>::from_obj(items);
+    let acc = items.iter().fold(LString::new("").into_obj(), |acc, a| {
+        step.apply2(acc, a.clone())
+    });
+    drop_last(LString::from_obj(acc)).into_obj()
+}
+
+/// `Lake.instQueryJsonList._redArg._lam_0`: `queryJson a`.
+pub fn json_apply(f: Obj, a: Obj) -> Obj {
+    Closure::cast_ref(&f).apply1(a)
+}
+
+/// `Json.arr` of the mapped items.
+fn json_arr(f: &Obj, items: impl Iterator<Item = Obj>) -> Obj {
+    let f = Closure::cast_ref(f);
+    let arr: Vec<Obj> = items.map(|a| f.apply1(a)).collect();
+    Obj::new_ctor(4, [LArray::from_vec(arr).into_obj()], 0).finish()
+}
+
+/// `Lake.instQueryJsonList._redArg._lam_1`: `Json.arr (as.toArray.map queryJson)`.
+pub fn json_list(f: Obj, items: Obj) -> Obj {
+    let items = List::<Obj>::from_obj(items);
+    json_arr(&f, items.iter().cloned())
+}
+
+/// `Lake.instQueryJsonArray._redArg._lam_1`: `Json.arr (as.map queryJson)`.
+pub fn json_array(f: Obj, items: Obj) -> Obj {
+    let items = LArray::<Obj>::from_obj(items);
+    json_arr(&f, items.iter().cloned())
+}
+
+/// `Lake.instQueryText._redArg._lam_0`: `fun _ => ""`.
+pub fn query_text_none(_a: &Obj) -> Obj {
+    LString::new("").into_obj()
+}
+
+/// `Lake.instQueryJson._redArg._lam_0`: `fun _ => .null`.
+pub fn query_json_none(_a: &Obj) -> Obj {
+    Obj::boxed(0)
+}
+
+/// `instance [ToText α] : ToText (List α)`.
+pub fn inst_to_text_list(to_text: Obj) -> Obj {
+    text_list_pap(line_step_pap(to_text).into_obj()).into_obj()
+}
+
+/// `instance [ToText α] : ToText (Array α)`.
+pub fn inst_to_text_array(to_text: Obj) -> Obj {
+    text_array_pap(line_step_pap(to_text).into_obj()).into_obj()
+}
+
+/// `instance [QueryText α] : QueryText (List α)`.
+pub fn inst_query_text_list(query_text: Obj) -> Obj {
+    inst_to_text_list(query_text)
+}
+
+/// `instance [QueryText α] : QueryText (Array α)`.
+pub fn inst_query_text_array(query_text: Obj) -> Obj {
+    inst_to_text_array(query_text)
+}
+
+/// `instance [QueryJson α] : QueryJson (List α)`.
+pub fn inst_query_json_list(query_json: Obj) -> Obj {
+    json_list_pap(json_apply_pap(query_json).into_obj()).into_obj()
+}
+
+/// `instance [QueryJson α] : QueryJson (Array α)`.
+pub fn inst_query_json_array(query_json: Obj) -> Obj {
+    json_array_pap(json_apply_pap(query_json).into_obj()).into_obj()
+}
+
+/// `instance [ToString α] : ToText α := ⟨toString⟩` (the same function).
+pub fn inst_to_text_of_to_string(
+    inst: &lean_types::init::data::to_string::basic::ToString<Obj>,
+) -> Obj {
+    inst.as_obj().clone()
+}
+
+/// `instance [ToText α] : QueryText α := ⟨toText⟩`.
+pub fn inst_query_text_of_to_text(inst: &Obj) -> Obj {
+    inst.clone()
+}
+
+/// `instance [ToJson α] : QueryJson α := ⟨toJson⟩`.
+pub fn inst_query_json_of_to_json(
+    inst: &lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+) -> Obj {
+    inst.as_obj().clone()
+}
+
+/// `instance : QueryText α := ⟨fun _ => ""⟩`.
+pub fn inst_query_text() -> Obj {
+    query_text_none_pap().into_obj()
+}
+
+/// `instance : QueryJson α := ⟨fun _ => .null⟩`.
+pub fn inst_query_json() -> Obj {
+    query_json_none_pap().into_obj()
+}
+
+/// `instance [QueryText α] [QueryJson α] : FormatQuery α`.
+pub fn inst_format_query(query_text: Obj, query_json: Obj) -> Obj {
+    Obj::new_ctor(0, [query_text, query_json], 0).finish()
+}
+
+/// `Lake.formatQuery fmt a`: `queryText a`, or `(queryJson a).compress`.
+pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
+    let c = inst.ctor().expect("a FormatQuery");
+    if fmt == 0 {
+        LString::from_obj(Closure::cast_ref(c.field(0)).apply1(a))
+    } else {
+        let j = Closure::cast_ref(c.field(1)).apply1(a);
+        lean_calls::lean::data::json::printer::compress(Value::from_obj(j))
+    }
+}
+
+/// `instance : QueryText ModuleHeader := ⟨ppModuleHeader⟩` (private).
+pub fn inst_query_text_module_header() -> Obj {
+    pp_module_header_pap().into_obj()
+}
