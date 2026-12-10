@@ -622,6 +622,14 @@ fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
 
 /// FNV-1a over `bytes`: the fingerprint of a crate's `ports.txt` that `--exports` records in the
 /// exports it generates (spec 016 FR28).
+/// The declaration a specialization `f._at_.g.spec_N…` (its `_redArg`, `_lam_N`, … included) was
+/// made in, `g`: LCNF's Specialize names it `f._at_.g.spec_N` in `g`'s module.
+fn specialization_owner(name: &str) -> Option<&str> {
+    let (_, rest) = name.split_once("._at_.")?;
+    let end = rest.rfind(".spec_")?;
+    Some(&rest[..end])
+}
+
 fn ports_fingerprint(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
@@ -731,8 +739,9 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 continue;
             }
             // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
-            // nearest constant it is named under.
-            let mut name = p.lean.as_str();
+            // nearest constant it is named under. A specialization `f._at_.g.spec_N…` is made in
+            // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
+            let mut name = specialization_owner(&p.lean).unwrap_or(p.lean.as_str());
             let rec = loop {
                 if let Some(r) = tdb.record(name) {
                     break r;
@@ -2061,6 +2070,23 @@ fn derived_hash_eq(
 
 #[cfg(test)]
 mod tests {
+    /// spec 016 FR38: a specialization's names (`f._at_.g.spec_N` and its `_redArg`/`_lam_N`
+    /// forms) resolve to the declaration it was made in, `g`; other names have no owner.
+    #[test]
+    fn specializations_belong_to_the_declaration_they_were_made_in() {
+        assert_eq!(
+            super::specialization_owner(
+                "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_2"
+            ),
+            Some("Lean.registerEnumAttributes")
+        );
+        assert_eq!(
+            super::specialization_owner("Array.foldlMUnsafe.fold._at_.Lean.Foo._lam_0.spec_11"),
+            Some("Lean.Foo._lam_0")
+        );
+        assert_eq!(super::specialization_owner("Lean.Foo._lam_0"), None);
+    }
+
     /// spec 016 FR28: exports that record their `ports.txt`'s fingerprint are up to date; any edit
     /// of `ports.txt` (here, a pending line) makes them stale.
     #[test]
