@@ -3194,7 +3194,7 @@ pub fn init_and_run_watchdog(
         import_data.as_obj().clone(),
         request_data,
     );
-    lean_calls::lean::server::watchdog::init_and_run_watchdog_aux(&ctx)
+    init_and_run_watchdog_aux(&ctx)
 }
 
 /// `Lean.Server.Watchdog.watchdogMain args` (IO): the watchdog on stdin/stdout, the process
@@ -3214,4 +3214,88 @@ pub fn watchdog_main(args: lean_types::List<LString>) -> Result<u32, IoError> {
     // `finally`
     let _ = r;
     io_calls::force_exit::<lean_types::Boxed<u32>>(1).map(|b| b.get())
+}
+
+/// `Lean.Server.Watchdog.initAndRunWatchdogAux` (ServerM): after `initialized`, the file
+/// watchers registered and the main loop run (everything shut down on an error); then requests
+/// are refused until `exit`.
+pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
+    use lean_types::lean::data::lsp::client::{Registration, RegistrationParams};
+    use lean_types::lean::data::lsp::workspace::{
+        DidChangeWatchedFilesRegistrationOptions, FileSystemWatcher,
+    };
+    let r: Result<(), IoError> = (|| {
+        let _ = lean_calls::lean::data::lsp::communication::read_lsp_notification_as::<Obj>(
+            ctx.h_in().clone(),
+            LString::new("initialized"),
+            FromJson::from_obj(
+                lean_calls::lean::data::lsp::init_shutdown::INST_FROM_JSON_INITIALIZED_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            ),
+        )?;
+        let watchers =
+            DidChangeWatchedFilesRegistrationOptions::mk(lean_obj::LArray::from_vec(vec![
+                FileSystemWatcher::mk(LString::new("**/*.lean"), LOption::none()),
+                FileSystemWatcher::mk(LString::new("**/*.ilean"), LOption::none()),
+            ]));
+        let options = to_json_at(
+            lean_calls::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),
+            watchers.into_obj(),
+        );
+        let params = RegistrationParams::mk(lean_obj::LArray::from_vec(vec![Registration::mk(
+            LString::new("lean_watcher"),
+            LString::new("workspace/didChangeWatchedFiles"),
+            LOption::some(options),
+        )]));
+        // `toJson (some params)`.
+        let param_json = to_json_at(
+            lean_calls::lean::data::lsp::client::INST_TO_JSON_REGISTRATION_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+            params.into_obj(),
+        );
+        write_message(
+            Message::request(
+                RequestID::str(LString::new("register_lean_watcher")),
+                LString::new("client/registerCapability"),
+                to_structured_q(param_json),
+            ),
+            ctx,
+        )?;
+        let client_task = run_client_task(ctx)?;
+        main_loop(client_task, ctx)?;
+        Ok(())
+    })();
+    if let Err(err) = r {
+        shutdown(ctx)?;
+        return Err(err);
+    }
+    loop {
+        // VS Code sometimes closes the stream instead of sending `exit`: as if it had.
+        let msg = lean_calls::lean::data::lsp::communication::read_lsp_message(ctx.h_in().clone())
+            .unwrap_or_else(|_| Message::notification(LString::new("exit"), LOption::none()));
+        match msg.view() {
+            lean_types::lean::data::json_rpc::MessageView::Notification { method, params_q }
+                if method.as_str() == "exit" && params_q.get().is_none() =>
+            {
+                break;
+            }
+            lean_types::lean::data::json_rpc::MessageView::Request { id, .. } => {
+                // The LSP spec suggests erroring requests after `shutdown` this way.
+                write_message(
+                    response_error(
+                        id.clone(),
+                        ErrorCode::InvalidRequest,
+                        LString::new("Request received after 'shutdown' request."),
+                    ),
+                    ctx,
+                )?;
+            }
+            _ => continue,
+        }
+    }
+    Ok(Obj::boxed(0))
 }
