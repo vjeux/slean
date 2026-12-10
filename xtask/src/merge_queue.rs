@@ -143,9 +143,22 @@ struct Applied {
 }
 
 fn apply(dir: &Path, base: &str, entries: &[Entry]) -> Result<Applied, String> {
+    apply_with(dir, base, entries, false)
+}
+
+/// The batch rebased onto `base`. A generated-only conflict takes main's side, and its generators
+/// rerun once over the whole batch, their changes committed on top (`regen_each` reruns them at
+/// each conflict instead, which tells which push a failing generator comes from).
+fn apply_with(
+    dir: &Path,
+    base: &str,
+    entries: &[Entry],
+    regen_each: bool,
+) -> Result<Applied, String> {
     let mut head = base.to_string();
     let mut applied = vec![];
     let mut rejected = vec![];
+    let mut pending: Vec<crate::gen_check::Generator> = vec![];
     // A check leaves regenerated files behind when it fails (21:45: every later checkout failed
     // on them): the worktree is the merger's, so it starts clean.
     let _ = git(dir, &["rebase", "--abort"]);
@@ -153,8 +166,13 @@ fn apply(dir: &Path, base: &str, entries: &[Entry]) -> Result<Applied, String> {
     git_out(dir, &["clean", "-fdq"])?;
     for e in entries {
         git_out(dir, &["checkout", "-q", "-f", "--detach", &e.commit])?;
-        match rebase_with(dir, &["rebase", &head]) {
-            Ok(()) => {
+        match crate::push::rebase_with_regen(dir, &["rebase", &head], regen_each) {
+            Ok(gens) => {
+                for g in gens {
+                    if !pending.iter().any(|p| p.name == g.name) {
+                        pending.push(g);
+                    }
+                }
                 head = git_out(dir, &["rev-parse", "HEAD"])?.trim().to_string();
                 applied.push((e.clone(), head.clone()));
             }
@@ -168,6 +186,29 @@ fn apply(dir: &Path, base: &str, entries: &[Entry]) -> Result<Applied, String> {
         }
     }
     git_out(dir, &["checkout", "-q", "--detach", &head])?;
+    if !pending.is_empty() {
+        let owners: Vec<&crate::gen_check::Generator> = pending.iter().collect();
+        if let Err(e) = crate::push::regenerate(dir, &owners) {
+            eprintln!("merge-queue: {e} over the batch; regenerating at each conflict instead");
+            return apply_with(dir, base, entries, true);
+        }
+        if !git(dir, &["diff", "--cached", "--quiet"])?.0 {
+            let names: Vec<&str> = pending.iter().map(|g| g.name.as_str()).collect();
+            git_out(
+                dir,
+                &[
+                    "commit",
+                    "-q",
+                    "-m",
+                    &format!(
+                        "merge-queue: regenerate {} over the batch (generated-only rebase conflicts)",
+                        names.join(", ")
+                    ),
+                ],
+            )?;
+            head = git_out(dir, &["rev-parse", "HEAD"])?.trim().to_string();
+        }
+    }
     Ok(Applied {
         head,
         applied,
