@@ -2,7 +2,8 @@
 //! Mathlib contributors, Apache 2.0) on SAFETY.md's safe API: the `mk_iff` construction, which
 //! proves an inductive predicate equivalent to a disjunction of existentials
 //! (`mkIffOfInductivePropImpl`, `mkSumOfProducts`) and its helpers. `MVarId.existsi` and
-//! `splitThenConstructor` run tactic syntax (`refine ⟨?_,?_⟩`, `constructor!`) and stay compiled.
+//! `splitThenConstructor` build the syntax of their tactic quotations (`refine ⟨?_,?_⟩`,
+//! `constructor!`) and run it with `Tactic.run` in `TermElabM.run` on `Term.Context {}`.
 
 #![forbid(unsafe_code)]
 
@@ -482,20 +483,12 @@ pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
                     .get(sh.variables_kept.len().saturating_sub(1))
                     .cloned()
                     .unwrap_or_else(|| lc::expr::mk_b_var(Nat::small(0)));
-                let mv = lc::meta::mk_iff_of_inductive_prop::existsi(
-                    m,
-                    mvar3,
-                    List::from_vec(init(&si)),
-                )?;
+                let mv = existsi(m, mvar3, &init(&si))?;
                 crate::imports::mvar_id_assign(m, mv, v)?;
             }
             Some(n) => {
-                let mv = lc::meta::mk_iff_of_inductive_prop::existsi(m, mvar3, List::from_vec(si))?;
-                lc::meta::mk_iff_of_inductive_prop::split_then_constructor(
-                    m,
-                    mv,
-                    Nat::small(n.saturating_sub(1)),
-                )?;
+                let mv = existsi(m, mvar3, &si)?;
+                split_then_constructor(m, mv, n.saturating_sub(1))?;
             }
         }
     }
@@ -863,8 +856,169 @@ pub fn mk_sum_of_products(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     mk_iff_of_inductive_prop_impl(m, &val, &rel)
 }
 
+// ---------------------------------------------------------------------------------------------
+// The tactic quotations
+
+fn dotted(s: &str) -> Name {
+    s.split('.')
+        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
+}
+
+fn stx_atom(info: &SourceInfo, s: &str) -> Syntax {
+    Syntax::atom(info.clone(), LString::new(s))
+}
+
+fn stx_node(info: &SourceInfo, kind: &str, args: Vec<Syntax>) -> Syntax {
+    Syntax::node(info.clone(), dotted(kind), LArray::from_vec(args))
+}
+
+/// `` `(tactic| refine ⟨?_,?_⟩) ``, every node and atom at `info` (`SourceInfo.fromRef ref`).
+fn refine_pair_stx(info: SourceInfo) -> Syntax {
+    let hole = || {
+        stx_node(
+            &info,
+            "Lean.Parser.Term.syntheticHole",
+            vec![stx_atom(&info, "?"), stx_atom(&info, "_")],
+        )
+    };
+    let elems = stx_node(&info, "null", vec![hole(), stx_atom(&info, ","), hole()]);
+    let ctor = stx_node(
+        &info,
+        "Lean.Parser.Term.anonymousCtor",
+        vec![stx_atom(&info, "⟨"), elems, stx_atom(&info, "⟩")],
+    );
+    stx_node(
+        &info,
+        "Lean.Parser.Tactic.refine",
+        vec![stx_atom(&info, "refine"), ctor],
+    )
+}
+
+/// `` `(tactic| constructor!) ``.
+fn constructor_bang_stx(info: SourceInfo) -> Syntax {
+    let cfg = stx_node(
+        &info,
+        "Lean.Parser.Tactic.optConfig",
+        vec![stx_node(&info, "null", vec![])],
+    );
+    stx_node(
+        &info,
+        "Lean.Parser.Tactic.constructorBang",
+        vec![stx_atom(&info, "constructor!"), cfg],
+    )
+}
+
+/// `Term.Context {}` (the default `TermElabM.run` uses).
+fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    TermContext::mk(
+        lean_types::Option::none(),
+        List::nil(),
+        true,
+        true,
+        lean_types::Option::none(),
+        // `autoBoundImplicitForbidden := fun _ => false`
+        Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
+        TreeMap::<Name, Name>::empty().into_obj(),
+        TreeMap::<Name, Expr>::empty().into_obj(),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        lean_types::Option::none(),
+        true,
+        false,
+        true,
+        LArray::new(),
+    )
+}
+
+/// `(← Term.TermElabM.run <| Tactic.run mvar do Tactic.evalTactic (← stx)).1`, where `stx` is
+/// the quotation `mk_stx` builds at the tactic's reference.
+fn run_tactic(
+    m: &mut MetaM<'_>,
+    mvar: &MVarId,
+    mk_stx: fn(SourceInfo) -> Syntax,
+) -> R<Vec<MVarId>> {
+    use lean_types::monad::{TacticFamily, TermFamily};
+    use slean_core::rt::core_m::CoreOps as _;
+    let tac = Closure::from_monadic_fn::<TacticFamily>(0, move |t, _| {
+        let r#ref = t.inner_mut().inner_mut().inner().ref_();
+        let stx = mk_stx(lean_calls::init::prelude::from_ref(&r#ref, false));
+        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx).map_err(Value::into_obj)
+    });
+    let g = mvar.clone();
+    let x = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+        lean_calls::lean::elab::tactic::basic::run(t, g.clone(), tac.clone().into_obj())
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    });
+    let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let r: lean_types::Prod<List<MVarId>, lean_types::lean::elab::term::term_elab_m::TermState> =
+        lean_calls::lean::elab::term::term_elab_m::run(
+            m,
+            x.into_obj(),
+            default_term_context(),
+            st,
+        )?;
+    Ok(r.fst().iter().cloned().collect())
+}
+
+/// `mvar.existsi es`.
+pub fn existsi(m: &mut MetaM<'_>, mvar: MVarId, es: &[Expr]) -> R<MVarId> {
+    let mut mv = mvar;
+    for e in es {
+        let subgoals = run_tactic(m, &mv, refine_pair_stx)?;
+        let [sg1, sg2] = &subgoals[..] else {
+            return crate::imports::throw_error_meta(m, slean_core::m!("expected two subgoals"));
+        };
+        crate::imports::mvar_id_assign(m, sg1.clone(), e.clone())?;
+        mv = sg2.clone();
+    }
+    Ok(mv)
+}
+
+/// `splitThenConstructor mvar n`.
+pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: usize) -> R<()> {
+    let (mut mvar, mut n) = (mvar, n);
+    loop {
+        if n == 0 {
+            let subgoals = run_tactic(m, &mvar, constructor_bang_stx)?;
+            if !subgoals.is_empty() {
+                return crate::imports::throw_error_meta(m, slean_core::m!("expected no subgoals"));
+            }
+            return Ok(());
+        }
+        let subgoals = run_tactic(m, &mvar, refine_pair_stx)?;
+        let [sg1, sg2] = &subgoals[..] else {
+            return crate::imports::throw_error_meta(m, slean_core::m!("expected two subgoals"));
+        };
+        let (sg1, sg2) = (sg1.clone(), sg2.clone());
+        let subgoals2 = run_tactic(m, &sg1, constructor_bang_stx)?;
+        if !subgoals2.is_empty() {
+            return crate::imports::throw_error_meta(m, slean_core::m!("expected no subgoals"));
+        }
+        mvar = sg2;
+        n -= 1;
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn existsi(m: &mut MetaM<'_>, mvar: MVarId, es: List<Expr>) -> R<MVarId> {
+        let es: Vec<Expr> = es.iter().cloned().collect();
+        super::existsi(m, mvar, &es)
+    }
+    pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: Nat) -> R<()> {
+        super::split_then_constructor(m, mvar, n.to_u64().unwrap_or(u64::MAX) as usize)
+    }
     use super::*;
     use lean_types::Prod;
 

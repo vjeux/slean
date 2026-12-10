@@ -565,3 +565,5 @@ Lean.FVarId.ppAsBinder = pp_binder::exports::fvar_id_pp_as_binder
 # pending (batch off until the landing gate): _private.Lean.Meta.MethodSpecs.0.Lean.genSpecs.doRealize = method_specs::exports::gen_specs_do_realize
 # pending (batch off until the landing gate): Lean.getMethodSpecTheorem = method_specs::exports::get_method_spec_theorem
 # pending (batch off until the landing gate): Lean.getMethodSpecTheorems = method_specs::exports::get_method_spec_theorems
+# pending (batch off until the landing gate): _private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.MVarId.existsi = mk_iff::exports::existsi
+# pending (batch off until the landing gate): _private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.splitThenConstructor = mk_iff::exports::split_then_constructor
