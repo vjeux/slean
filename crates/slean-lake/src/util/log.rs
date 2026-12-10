@@ -816,3 +816,210 @@ pub fn log_io_to_base_io_with(x: Obj, cfg: &Obj) -> std::option::Option<Obj> {
     }
     if failed { None } else { a }
 }
+
+// ----- The monad-generic logging helpers (over the instances the caller passes: `MonadLog m`
+// is its `logEntry`, `MonadStateOf Log m` its `get`/`set`/`modifyGet`).
+
+lean_obj::import! {
+    pap fn log_message_k_pap(logger: Obj) -> lean_obj::closure::Closure = "l_Lake_logMessage___redArg___lam__0" / 2;
+    pap fn entry_of_message_pap(msg: Obj) -> lean_obj::closure::Closure = "l_Lake_LogEntry_ofMessage___boxed" / 2;
+    pap fn nop_k_pap(pure: Obj) -> lean_obj::closure::Closure = "l_Lake_MonadLog_nop___redArg___lam__0___boxed" / 2;
+    pap fn lift_k_pap(this: Obj, lift: Obj) -> lean_obj::closure::Closure = "l_Lake_MonadLog_lift___redArg___lam__0" / 3;
+    pap fn push_k_pap(e: Obj) -> lean_obj::closure::Closure = "l_Lake_pushLogEntry___redArg___lam__0" / 2;
+    pap fn push_log_entry_pap(erased: Obj, state: Obj) -> lean_obj::closure::Closure = "l_Lake_pushLogEntry" / 3;
+    pap fn log_pos_k_pap() -> lean_obj::closure::Closure = "l_Lake_getLogPos___redArg___lam__0___boxed" / 1;
+    pap fn take_log_k_pap() -> lean_obj::closure::Closure = "l_Lake_takeLog___redArg___lam__0" / 1;
+    pap fn take_log_from_k_pap(pos: Obj) -> lean_obj::closure::Closure = "l_Lake_takeLogFrom___redArg___lam__0" / 2;
+    pap fn drop_log_from_k_pap(pos: Obj) -> lean_obj::closure::Closure = "l_Lake_dropLogFrom___redArg___lam__0___boxed" / 2;
+}
+
+fn inst_field(o: &Obj, i: usize) -> Obj {
+    o.ctor().expect("an instance").field(i).clone()
+}
+
+/// `modifyGet f` of a `MonadStateOf` instance.
+fn modify_get(state: &Obj, f: lean_obj::closure::Closure) -> Obj {
+    apply(&inst_field(state, 2), vec![Obj::boxed(0), f.into_obj()])
+}
+
+/// `pure ()` in the monad of a `Monad` instance.
+fn pure_unit(monad: &Obj) -> Obj {
+    let pure = inst_field(&inst_field(monad, 0), 1);
+    apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
+}
+
+/// `Lake.logVerbose message`: `logEntry (.trace message)`.
+pub fn log_verbose(
+    _monad: &lean_types::init::prelude::Monad<Obj>,
+    logger: Obj,
+    message: LString,
+) -> Obj {
+    apply(&logger, vec![entry(0, message)])
+}
+
+/// `Lake.logInfo message`: `logEntry (.info message)`.
+pub fn log_info(
+    _monad: &lean_types::init::prelude::Monad<Obj>,
+    logger: Obj,
+    message: LString,
+) -> Obj {
+    apply(&logger, vec![entry(1, message)])
+}
+
+/// `Lake.logWarning message`: `logEntry (.warning message)`.
+pub fn log_warning(logger: Obj, message: LString) -> Obj {
+    apply(&logger, vec![entry(2, message)])
+}
+
+/// `Lake.logError message`: `logEntry (.error message)`.
+pub fn log_error(logger: Obj, message: LString) -> Obj {
+    apply(&logger, vec![entry(3, message)])
+}
+
+/// `Lake.logSerialMessage msg`: `logEntry (.ofSerialMessage msg)` unless the message is silent.
+pub fn log_serial_message(
+    msg: lean_types::lean::message::SerialMessage,
+    monad: lean_types::init::prelude::Monad<Obj>,
+    logger: Obj,
+) -> Obj {
+    let (msg, monad) = (msg.into_obj(), monad.into_obj());
+    let silent = msg
+        .ctor()
+        .expect("a SerialMessage")
+        .field(0)
+        .ctor()
+        .expect("a BaseMessage")
+        .u8(2);
+    if silent != 0 {
+        return pure_unit(&monad);
+    }
+    let e = entry_of_serial_message(lean_types::lean::message::SerialMessage::from_obj(msg));
+    apply(&logger, vec![e])
+}
+
+/// `Lake.logMessage msg`: `logEntry (← LogEntry.ofMessage msg)` unless the message is silent.
+pub fn log_message(
+    msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
+    monad: lean_types::init::prelude::Monad<Obj>,
+    logger: Obj,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+) -> Obj {
+    let (msg, monad, lift) = (msg.into_obj(), monad.into_obj(), lift.into_obj());
+    if msg.ctor().expect("a Message").u8(2) != 0 {
+        return pure_unit(&monad);
+    }
+    let bind = inst_field(&monad, 1);
+    let entry_io = apply(
+        &lift,
+        vec![Obj::boxed(0), entry_of_message_pap(msg).into_obj()],
+    );
+    apply(
+        &bind,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            entry_io,
+            log_message_k_pap(logger).into_obj(),
+        ],
+    )
+}
+
+/// `Lake.logMessage._redArg._lam_0`: `logEntry`.
+pub fn log_message_lam_0(logger: Obj, e: Obj) -> Obj {
+    apply(&logger, vec![e])
+}
+
+/// `Lake.MonadLog.nop`: `logEntry _ := pure ()`.
+pub fn monad_log_nop(pure: lean_types::init::prelude::Pure<Obj>) -> Obj {
+    nop_k_pap(pure.into_obj()).into_obj()
+}
+
+/// `Lake.MonadLog.nop._redArg._lam_0`.
+pub fn monad_log_nop_lam_0(pure: Obj, _e: &Obj) -> Obj {
+    apply(&pure, vec![Obj::boxed(0), Obj::boxed(0)])
+}
+
+/// `Lake.MonadLog.lift self`: `logEntry e := liftM (self.logEntry e)`.
+pub fn monad_log_lift(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, this: Obj) -> Obj {
+    lift_k_pap(this, lift.into_obj()).into_obj()
+}
+
+/// `Lake.MonadLog.lift._redArg._lam_0`.
+pub fn monad_log_lift_lam_0(this: Obj, lift: Obj, e: Obj) -> Obj {
+    let x = apply(&this, vec![e]);
+    apply(&lift, vec![Obj::boxed(0), x])
+}
+
+/// `Lake.pushLogEntry e`: `modify (·.push e)`.
+pub fn push_log_entry(state: lean_types::init::prelude::MonadStateOf<Obj>, e: Obj) -> Obj {
+    modify_get(state.as_obj(), push_k_pap(e))
+}
+
+/// `Lake.pushLogEntry._redArg._lam_0`: `fun log => ((), log.push e)`.
+pub fn push_log_entry_lam_0(e: Obj, log: Obj) -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), log_push(log, e)], 0).finish()
+}
+
+/// `Lake.MonadLog.ofMonadState`: `⟨pushLogEntry⟩`.
+pub fn monad_log_of_monad_state(state: lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
+    push_log_entry_pap(Obj::boxed(0), state.into_obj()).into_obj()
+}
+
+/// `Lake.getLog`: `get`.
+pub fn get_log(state: &lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
+    inst_field(state.as_obj(), 0)
+}
+
+/// `Lake.getLogPos`: `(·.endPos) <$> getLog`.
+pub fn get_log_pos(
+    functor: lean_types::init::prelude::Functor<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+) -> Obj {
+    let map = inst_field(functor.as_obj(), 0);
+    let get = inst_field(state.as_obj(), 0);
+    apply(
+        &map,
+        vec![
+            Obj::boxed(0),
+            Obj::boxed(0),
+            log_pos_k_pap().into_obj(),
+            get,
+        ],
+    )
+}
+
+/// `Lake.getLogPos._redArg._lam_0`: `Log.endPos`.
+pub fn get_log_pos_lam_0(log: &Obj) -> Obj {
+    log_end_pos(log)
+}
+
+/// `Lake.takeLog`: `modifyGet fun log => (log, {})`.
+pub fn take_log(state: lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
+    modify_get(state.as_obj(), take_log_k_pap())
+}
+
+/// `Lake.takeLog._redArg._lam_0`.
+pub fn take_log_lam_0(log: Obj) -> Obj {
+    Obj::new_ctor(0, [log, log_empty()], 0).finish()
+}
+
+/// `Lake.takeLogFrom pos`: `modifyGet fun log => (log.takeFrom pos, log.dropFrom pos)`.
+pub fn take_log_from(state: lean_types::init::prelude::MonadStateOf<Obj>, pos: Obj) -> Obj {
+    modify_get(state.as_obj(), take_log_from_k_pap(pos))
+}
+
+/// `Lake.takeLogFrom._redArg._lam_0`.
+pub fn take_log_from_lam_0(pos: Obj, log: Obj) -> Obj {
+    let taken = log_take_from(&log, pos.clone());
+    Obj::new_ctor(0, [taken, log_drop_from(log, &pos)], 0).finish()
+}
+
+/// `Lake.dropLogFrom pos`: `modify (·.dropFrom pos)`.
+pub fn drop_log_from(state: lean_types::init::prelude::MonadStateOf<Obj>, pos: Obj) -> Obj {
+    modify_get(state.as_obj(), drop_log_from_k_pap(pos))
+}
+
+/// `Lake.dropLogFrom._redArg._lam_0`.
+pub fn drop_log_from_lam_0(pos: &Obj, log: Obj) -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(0), log_drop_from(log, pos)], 0).finish()
+}
