@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b1b1bd80063bd4b4
+//! ports.txt fingerprint: 896b9dd460ff0862
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -8990,6 +8990,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_ac_types_pending;
+    global l_Lean_Meta_Grind_AC_instInhabitedStruct_default = crate::ac::util::inst_inhabited_struct_default;
+    global l_Lean_Meta_Grind_AC_instInhabitedStruct = crate::ac::util::inst_inhabited_struct_default;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_ac_util_pending;
     global l___private_Lean_Meta_Tactic_Grind_AC_Util_0__Lean_Meta_Grind_AC_notAssoc = crate::ac::util::not_assoc_set;
 }
@@ -9149,6 +9155,12 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go___boxed;
         red_arg l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go___redArg(x0, x1, x2 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_Filter_eval_go___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_order_types_pending;
+    global l_Lean_Meta_Grind_Order_instInhabitedStruct_default = crate::order::order_m::inst_inhabited_struct_default;
+    global l_Lean_Meta_Grind_Order_instInhabitedStruct = crate::order::order_m::inst_inhabited_struct_default;
 }
 
 lean_obj::export! {

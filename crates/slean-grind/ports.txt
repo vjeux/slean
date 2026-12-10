@@ -1449,3 +1449,7 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: _private.Lean.Meta.Tactic.Grind.Arith.Simproc.0.Lean.Meta.Grind.Arith.notField = arith::simproc::not_field
 # pending: _private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.builtinEagerCases = cases::builtin_eager_cases
 # pending: _private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.a = ac::seq::a
+# pending: Lean.Meta.Grind.AC.instInhabitedStruct.default = ac::util::inst_inhabited_struct_default
+# pending: Lean.Meta.Grind.AC.instInhabitedStruct = ac::util::inst_inhabited_struct_default
+# pending: Lean.Meta.Grind.Order.instInhabitedStruct.default = order::order_m::inst_inhabited_struct_default
+# pending: Lean.Meta.Grind.Order.instInhabitedStruct = order::order_m::inst_inhabited_struct_default

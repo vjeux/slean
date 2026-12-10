@@ -10,7 +10,7 @@ use crate::handles::{Res, config, grind_ctx, meta, sym, throw_error, trace};
 use lean_calls::lean::meta::basic::{infer_type, is_def_eq, mk_fresh_expr_m_var, whnf};
 use lean_calls::lean::meta::infer_type::get_level;
 use lean_calls::lean::meta::sym::synth_instance::synth_instance_q;
-use lean_calls::lean::meta::tactic::grind::ac::types::{AC_EXT, INST_INHABITED_STRUCT_DEFAULT};
+use lean_calls::lean::meta::tactic::grind::ac::types::AC_EXT;
 use lean_calls::lean::meta::tactic::grind::arith::comm_ring::ring_id::{
     get_comm_ring_id_q, get_comm_semiring_id_q,
 };
@@ -147,7 +147,7 @@ pub fn modify_struct_with(m: &mut ACM<'_>, f: impl FnOnce(Struct) -> Struct) {
         let s = s.with_structs(LArray::new());
         if i < structs.len() {
             let cur =
-                std::mem::replace(&mut structs[i], INST_INHABITED_STRUCT_DEFAULT.get().clone());
+                std::mem::replace(&mut structs[i], inst_inhabited_struct_default());
             structs[i] = f(cur);
         }
         s.with_structs(LArray::from_vec(structs))
@@ -429,9 +429,7 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         None => (LOption::none(), LOption::none()),
     };
     let id = Nat::small(get_prime(g)?.structs().len());
-    let st = INST_INHABITED_STRUCT_DEFAULT
-        .get()
-        .clone()
+    let st = inst_inhabited_struct_default()
         .with_id(id.clone())
         .with_type(alpha)
         .with_u(u)
@@ -559,4 +557,47 @@ static NOT_ASSOC_SET: lean_obj::LeanLazy<NameHashSet> = lean_obj::LeanLazy::new(
 /// ``ite, ``dite, ``cond, ``LT.lt, ``LE.le]`, built once.
 pub fn not_assoc_set() -> NameHashSet {
     NOT_ASSOC_SET.get().clone()
+}
+
+static STRUCT_DEFAULT: lean_obj::LeanLazy<lean_types::lean::meta::tactic::grind::ac::types::Struct> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
+        use lean_types::init::prelude::InhabitedApi;
+        use lean_types::lean::meta::tactic::grind::ac::types::{EqCnstr, Struct, StructApi};
+        let expr_default = || lean_calls::lean::expr::INST_INHABITED_EXPR.get().default().clone();
+        let parray = || lean_types::lean::data::persistent_array::PersistentArray::<Obj>::empty().into_obj();
+        let phashmap = || {
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+                Nat,
+            >::empty()
+            .into_obj()
+        };
+        // `deriving Inhabited` on a structure: `{}` with each field's default, `default` for the
+        // rest (`AC/Types.lean`).
+        Struct::mk(
+            Nat::small(0),
+            expr_default(),
+            lean_calls::lean::level::INST_INHABITED_LEVEL.get().default().clone(),
+            expr_default(),
+            LOption::none(),
+            expr_default(),
+            LOption::none(),
+            LOption::none(),
+            LOption::none(),
+            Nat::small(0),
+            parray(),
+            phashmap(),
+            phashmap(),
+            parray(),
+            <lean_types::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as lean_containers::TreeSetExt<EqCnstr>>::empty(),
+            lean_types::List::nil(),
+            parray(),
+            false,
+        )
+    });
+
+/// `instInhabitedStruct.default` (`AC/Types.lean`), built once.
+pub fn inst_inhabited_struct_default() -> lean_types::lean::meta::tactic::grind::ac::types::Struct {
+    STRUCT_DEFAULT.get().clone()
 }

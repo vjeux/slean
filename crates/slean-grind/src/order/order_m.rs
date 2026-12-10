@@ -8,9 +8,7 @@
 
 use crate::handles::{Res, panic_m, sym, throw_error};
 use lean_calls::lean::meta::sym::arith::types::get_arith_state;
-use lean_calls::lean::meta::tactic::grind::order::types::{
-    INST_INHABITED_STRUCT_DEFAULT, ORDER_EXT,
-};
+use lean_calls::lean::meta::tactic::grind::order::types::ORDER_EXT;
 use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -108,7 +106,36 @@ pub fn get_order(m: &mut OrderM<'_>) -> Res<Order> {
 
 /// `{ id := structId }`: an empty structure.
 fn empty_struct(id: Nat) -> Struct {
-    INST_INHABITED_STRUCT_DEFAULT.get().clone().with_id(id)
+    inst_inhabited_struct_default().with_id(id)
+}
+
+static STRUCT_DEFAULT: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
+    use lean_types::lean::meta::tactic::grind::order::types::StructApi;
+    let parray = || lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty().into_obj();
+    let phashmap = || {
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            lean_types::lean::meta::sym::expr_ptr::ExprPtr,
+            Nat,
+        >::empty()
+        .into_obj()
+    };
+    // `deriving Inhabited` on a structure: `{}` with `id := default` (`Order/Types.lean`).
+    Struct::mk(
+        Nat::small(0),
+        parray(),
+        phashmap(),
+        phashmap(),
+        phashmap(),
+        parray(),
+        parray(),
+        parray(),
+        lean_types::List::nil(),
+    )
+});
+
+/// `instInhabitedStruct.default` (`Order/Types.lean`), built once.
+pub fn inst_inhabited_struct_default() -> Struct {
+    STRUCT_DEFAULT.get().clone()
 }
 
 /// `getStruct`: the current structure (`structs.getD structId { id := structId }`).
