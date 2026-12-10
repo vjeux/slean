@@ -147,3 +147,10 @@ lean_obj::global! {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.elabConfig.evalConfigItem`
     pub static EVAL_CONFIG_ITEM: lean_types::lean::elab::config_eval::types::EvalConfigItem<lean_types::lean_std::tactic::r#do::syntax::Config> = "l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_elabConfig_evalConfigItem";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.throwUnknownConstant._at_.Lean.Elab.Tactic.Do.mkSpecContext.spec_3._redArg` (calls-aux.txt)
+    pub fn throw_unknown_constant_tactic<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownConstant___at___00Lean_Elab_Tactic_Do_mkSpecContext_spec__3___redArg"(n, m..8);
+    /// `Lean.getConstInfo._at_.Lean.Elab.Tactic.Do.mkSpecContext.spec_2` (calls-aux.txt)
+    pub fn get_const_info_tactic(m: &mut lean_types::monad::TacticM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> = "l_Lean_getConstInfo___at___00Lean_Elab_Tactic_Do_mkSpecContext_spec__2"(n, m..8);
+}

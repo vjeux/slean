@@ -595,11 +595,7 @@ fn split_alt(
     };
     let e = arg_bang(&get_app_args(&arg_bang(&get_app_args(goal.target()), 2)), 4);
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(v), &e);
-    let res = lean_calls::lean::elab::tactic::r#do::vc_gen::split::rw_if_or_matcher(
-        meta(v),
-        idx.clone(),
-        e.clone(),
-    )?;
+    let res = crate::do_::vc_gen::split::rw_if_or_matcher(meta(v), idx, &e)?;
     if res.proof_q().get().is_none() {
         return throw_error(
             meta(v),
@@ -1089,11 +1085,7 @@ fn jump_site_core(
             prf_ty.clone()
         )
     })?;
-    let rw_prf = lean_calls::lean::elab::tactic::r#do::vc_gen::split::rw_if_or_matcher(
-        meta(v),
-        info.alt_idx().clone(),
-        phi_prime,
-    )?;
+    let rw_prf = crate::do_::vc_gen::split::rw_if_or_matcher(meta(v), info.alt_idx(), &phi_prime)?;
     let jp_ty = meta(v).infer_type(info.join_prf().clone())?;
     trace(v, TRACE_VCGEN.get(), || m!("joinPrf: ", jp_ty.clone()))?;
     let mpr = lean_calls::lean::meta::tactic::simp::types::mk_eq_mpr(meta(v), rw_prf, prf)?;
@@ -1110,9 +1102,103 @@ fn jump_site_core(
     calls::mk_app_m(meta(v), SPRED_ENTAILS_TRANS.get(), &[prf1, jump_prf])
 }
 
+/// `Simp.State`'s `{}` (`Lean/Meta/Tactic/Simp/Types.lean`): empty caches, no used theorems, no
+/// steps, empty diagnostics.
+fn simp_state_empty() -> lean_types::lean::meta::tactic::simp::types::State {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_containers::smap::SMapExt;
+    use lean_types::lean::meta::tactic::simp::types::{
+        State as SimpState, StateApi as SimpStateApi,
+    };
+    let cache: lean_types::lean::data::s_map::SMap<
+        Expr,
+        lean_types::lean::meta::tactic::simp::types::Result,
+    > = lean_types::lean::data::s_map::SMap::empty();
+    let congr_cache: lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Obj> =
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty();
+    let dsimp_cache: lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr> =
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty();
+    SimpState::mk(
+        cache.into_obj(),
+        congr_cache.into_obj(),
+        dsimp_cache.into_obj(),
+        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_USED_SIMPS_DEFAULT
+            .get()
+            .clone(),
+        Nat::small(0),
+        lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_DIAGNOSTICS_DEFAULT
+            .get()
+            .clone(),
+    )
+}
+
+/// `genVCs goal ctx fuel`: the verification conditions of the proof-mode goal `goal` (its
+/// invariants tagged `inv1, inv2, …` and its VCs `vc1…, vc2…`), `goal` assigned to the proof.
+pub fn gen_v_cs(
+    m: &mut MetaM<'_>,
+    goal: &MVarId,
+    ctx: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Context,
+    fuel: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel,
+) -> MetaResult<lean_types::lean::elab::tactic::r#do::vc_gen::Result> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{
+        State as DoState, StateApi as DoStateApi,
+    };
+    use lean_types::lean::elab::tactic::r#do::vc_gen::{
+        Result as DoResult, ResultApi as DoResultApi,
+    };
+    let (mvar, mgoal) = crate::do_::proof_mode::basic::m_start_mvar(m, goal)?;
+    m.with_mvar_context(&mvar, |m| {
+        m.with_reducible(|m| {
+            let tag = slean_tactic::meta::tactic::util::get_tag(m, &mvar)?;
+            let st0 = DoState::mk(
+                fuel.clone(),
+                simp_state_empty(),
+                LArray::new(),
+                LArray::new(),
+            );
+            let (prf, st) = lean_obj::monad::Layer::run(ctx, st0, m.reborrow(), |v| {
+                let mut v2 = v.reborrow();
+                on_goal(&mut v2, &mgoal, &tag)
+            });
+            let prf = prf?;
+            calls::assign(m, &mvar, prf);
+            for (idx, mv) in st.invariants().iter().enumerate() {
+                let n = Name::str(
+                    Name::anonymous(),
+                    lean_obj::LString::new(&format!("inv{}", idx + 1)),
+                );
+                slean_tactic::meta::tactic::util::set_tag(m, mv, n);
+            }
+            for (idx, mv) in st.vcs().iter().enumerate() {
+                let t = slean_tactic::meta::tactic::util::get_tag(m, mv)?;
+                let n = lean_calls::init::prelude::name_append(
+                    Name::str(
+                        Name::anonymous(),
+                        lean_obj::LString::new(&format!("vc{}", idx + 1)),
+                    ),
+                    lean_calls::init::prelude::erase_macro_scopes(&t),
+                );
+                slean_tactic::meta::tactic::util::set_tag(m, mv, n);
+            }
+            Ok(DoResult::mk(st.invariants().clone(), st.vcs().clone()))
+        })
+    })
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn gen_v_cs(
+        m: &mut MetaM<'_>,
+        goal: MVarId,
+        ctx: lean_types::lean::elab::tactic::r#do::vc_gen::basic::Context,
+        fuel: lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel,
+    ) -> MetaResult<lean_types::lean::elab::tactic::r#do::vc_gen::Result> {
+        crate::util::init();
+        super::gen_v_cs(m, &goal, &ctx, &fuel)
+    }
 
     pub fn elab_mvcgen(
         t: &mut lean_types::monad::TacticM<'_>,
@@ -2006,12 +2092,7 @@ pub fn elab_mvcgen(
         } else {
             goal
         };
-        let res = lean_calls::lean::elab::tactic::r#do::vc_gen::gen_v_cs(
-            t.inner_mut().inner_mut(),
-            goal,
-            ctx.clone(),
-            fuel,
-        )?;
+        let res = gen_v_cs(t.inner_mut().inner_mut(), &goal, &ctx, &fuel)?;
         let invariants: Vec<MVarId> = res.invariants().iter().cloned().collect();
         let vcs: Vec<MVarId> = res.vcs().iter().cloned().collect();
         let all = |a: &[MVarId], b: &[MVarId]| -> Vec<MVarId> {

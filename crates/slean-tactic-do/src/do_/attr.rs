@@ -742,13 +742,7 @@ fn do_mk_spec_theorem(
             crate::util::mk_const1(DO_POST_SHAPE_ARGS.get(), &u),
             ps.clone(),
         );
-        let eta =
-            lean_calls::lean::elab::tactic::r#do::attr::compute_m_var_beta_potential_for_s_pred(
-                m,
-                LArray::from_vec(xs.clone()),
-                σs,
-                p.clone(),
-            )?;
+        let eta = compute_m_var_beta_potential_for_s_pred(m, &xs, &σs, p)?;
         let prog2 = calls::mk_forall_fvars(m, &xs, prog.clone())?;
         Ok(DoSpecAttrSpecTheorem::mk(
             keys,
@@ -833,9 +827,410 @@ pub fn is_spec_invariant_type(
     }
 }
 
+/// `ext.getState (← getEnv)` with the extension's own async mode (`ScopedEnvExtension.getState`'s
+/// defaults), the default `inst` for an empty state.
+fn scoped_ext_get_state<S: lean_obj::Value>(
+    c: &mut lean_types::monad::CoreM<'_>,
+    inst: &lean_types::init::prelude::Inhabited<S>,
+    ext: &lean_obj::Obj,
+) -> S {
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi};
+    use slean_core::rt::core_m::CoreOps;
+    let ext: ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, S> =
+        lean_obj::Value::from_obj(ext.clone());
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    let env = c.env();
+    lean_calls::lean::scoped_env_extension::get_state(inst, &ext, env, &async_mode, false)
+}
+
+/// `getSpecSimpTheorems`: the simp set accumulated by the legacy `@[spec]` attribute.
+pub fn get_spec_simp_theorems(
+    c: &mut lean_types::monad::CoreM<'_>,
+) -> Result<
+    lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    lean_types::lean::exception::Exception,
+> {
+    lean_calls::lean::meta::tactic::simp::simp_theorems::get_theorems(
+        c,
+        lean_calls::lean::elab::tactic::r#do::attr::MVCGEN_SIMP_EXT.get(),
+    )
+}
+
+/// `SpecExtension.getTheorems ext` (`Lean.Elab.Tactic.Do.SpecAttr`).
+pub fn do_spec_extension_get_theorems(
+    c: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+) -> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems {
+    scoped_ext_get_state(
+        c,
+        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS.get(),
+        ext,
+    )
+}
+
+/// `getSpecTheorems` (`Lean.Elab.Tactic.Do.SpecAttr`): the legacy `@[spec]` database.
+pub fn do_get_spec_theorems(
+    c: &mut lean_types::monad::CoreM<'_>,
+) -> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems {
+    do_spec_extension_get_theorems(
+        c,
+        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR.get(),
+    )
+}
+
+/// `SpecExtension.getTheorems ext` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
+pub fn spec_extension_get_theorems(
+    c: &mut lean_types::monad::CoreM<'_>,
+    ext: &lean_obj::Obj,
+) -> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
+    scoped_ext_get_state(
+        c,
+        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS_.get(),
+        ext,
+    )
+}
+
+/// `getSpecTheorems` (`Lean.Elab.Tactic.VCGen.SpecAttr`): the `vcgen` `@[spec]` database.
+pub fn get_spec_theorems(
+    c: &mut lean_types::monad::CoreM<'_>,
+) -> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
+    spec_extension_get_theorems(
+        c,
+        lean_calls::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get(),
+    )
+}
+
+crate::name! {
+    LIST_CONS = "List.cons",
+}
+
+/// `computeMVarBetaPotentialForSPred xs σs e`: for `e : SPred σs`, the number of state arguments
+/// `e` must be applied to (and simplified) before its metavariables have closed solutions.
+pub fn compute_m_var_beta_potential_for_s_pred(
+    m: &mut MetaM<'_>,
+    xs: &[Expr],
+    sigmas: &Expr,
+    e: &Expr,
+) -> MetaResult<Nat> {
+    use lean_types::ProdApi;
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
+    m.with_new_mctx_depth(false, |m| {
+        let ctx = m.ctx().clone().with_keyed_config(
+            lean_calls::lean::elab::tactic::r#do::attr::SIMP_S_PRED_CONFIG
+                .get()
+                .clone(),
+        );
+        m.with_meta_ctx(&ctx, |m| {
+            if xs.is_empty() {
+                return Ok(Nat::small(0));
+            }
+            let sctx = lean_calls::lean::meta::tactic::simp::attr::mk_default(m)?;
+            let mut sigmas = m.whnf_r(sigmas.clone())?;
+            let mut e = e.clone();
+            let mut n = 0usize;
+            let mut last_success = 0usize;
+            let xs_arr = LArray::from_vec(xs.to_vec());
+            let mut bound_assignments =
+                lean_calls::lean::elab::tactic::r#do::attr::count_b_var_dependent_m_vars(
+                    m, &xs_arr, &e,
+                )?;
+            while crate::util::is_app_of_arity(&sigmas, LIST_CONS.get(), 3) {
+                n += 1;
+                let sigma = crate::util::get_app_args(&sigmas)[1].clone();
+                let s = crate::do_::proof_mode::basic::mk_fresh_expr_mvar(m, sigma)?;
+                e = lean_calls::lean::expr::beta(e, LArray::from_vec(vec![s]));
+                let r = lean_calls::lean::meta::tactic::simp::main::simp(
+                    m,
+                    e,
+                    sctx.clone(),
+                    LArray::new(),
+                    lean_types::Option::none(),
+                    &lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                        .get()
+                        .clone(),
+                )?;
+                e = r.fst().expr().clone();
+                let count =
+                    lean_calls::lean::elab::tactic::r#do::attr::count_b_var_dependent_m_vars(
+                        m, &xs_arr, &e,
+                    )?;
+                if count < bound_assignments
+                    || matches!(
+                        lean_calls::lean::expr::get_app_fn_prime(&e).view(),
+                        lean_types::lean::expr::ExprView::Mvar { .. }
+                    )
+                {
+                    last_success = n;
+                    bound_assignments = count;
+                }
+                sigmas = m.whnf_r(crate::util::get_app_args(&sigmas)[2].clone())?;
+            }
+            Ok(Nat::small(last_success))
+        })
+    })
+}
+
+/// `getAsyncConstInfo declName` (`throwUnknownConstant` when missing).
+fn async_const_info(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> MetaResult<lean_types::lean::environment::AsyncConstantInfo> {
+    let info = lean_calls::lean::environment::find_async_q(m.env(), decl_name.clone(), false);
+    match info.get() {
+        Some(c) => Ok(c.clone()),
+        None => lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
+            m.inner_mut(),
+            decl_name.clone(),
+        )
+        .map(<lean_types::lean::environment::AsyncConstantInfo as lean_obj::Value>::from_obj),
+    }
+}
+
+/// `unfoldSpecEqn? declName`: the unfold theorem `declName.eq_def` a definition in a simp set's
+/// `toUnfold` rewrites through; `none` for a recursive definition.
+pub fn unfold_spec_eqn_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Option<Name>> {
+    if lean_calls::lean::meta::rec_ext::is_recursive_definition(m.inner_mut(), decl_name.clone())? {
+        return Ok(None);
+    }
+    slean_meta::eqns::get_unfold_eqn_for_q(m, decl_name, true)
+}
+
+/// `simpSpecTheorems entries prio`: the spec theorems the simp entries contribute (equations keyed
+/// on their left-hand side at `prio`, skipping overlap-hypothesis equations; a definition to
+/// unfold through `f.eq_def` at priority 0); a malformed entry is traced and skipped.
+pub fn simp_spec_theorems(
+    m: &mut MetaM<'_>,
+    entries: &[lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry],
+    prio: &Nat,
+) -> MetaResult<Vec<VCGenSpecAttrSpecTheorem>> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        OriginView, SimpEntryView, SimpTheoremApi,
+    };
+    let mut result = Vec::new();
+    for entry in entries {
+        match entry.view() {
+            SimpEntryView::Thm { a0: thm } => match thm.origin().view() {
+                OriginView::Decl { decl_name, .. } => {
+                    let decl_name = decl_name.clone();
+                    let r = lean_obj::except::try_catch(
+                        m,
+                        |m| {
+                            let ty = async_constant_val(m, &decl_name)?.r#type().clone();
+                            if has_overlap_hypothesis(&ty) {
+                                trace(m, TRACE_SPEC_ATTR.get(), || {
+                                    m!("Skipping overlap-hypothesis equation ", decl_name.clone())
+                                })?;
+                                Ok(None)
+                            } else {
+                                mk_spec_theorem_from_simp_decl_q(m, &decl_name, prio)
+                            }
+                        },
+                        |m, e: lean_types::lean::exception::Exception| {
+                            trace(m, TRACE_SPEC_ATTR.get(), || {
+                                m!(
+                                    "Failed to add simp spec ",
+                                    decl_name.clone(),
+                                    ": ",
+                                    lean_calls::lean::exception::to_message_data(e)
+                                )
+                            })?;
+                            Ok(None)
+                        },
+                    )?;
+                    result.extend(r);
+                }
+                OriginView::Stx { .. } => {
+                    let key =
+                        lean_calls::lean::meta::tactic::simp::simp_theorems::key(thm.origin());
+                    let r = lean_obj::except::try_catch(
+                        m,
+                        |m| {
+                            let ty = m.infer_type(thm.proof().clone())?;
+                            if has_overlap_hypothesis(&ty) {
+                                trace(m, TRACE_SPEC_ATTR.get(), || {
+                                    m!("Skipping overlap-hypothesis equation ", key.clone())
+                                })?;
+                                Ok(None)
+                            } else {
+                                let lps =
+                                    List::from_vec(thm.level_params().iter().cloned().collect());
+                                mk_spec_theorem_from_simp_expr_q(
+                                    m,
+                                    &Syntax::missing(),
+                                    thm.proof(),
+                                    &lps,
+                                    prio,
+                                )
+                            }
+                        },
+                        |m, e: lean_types::lean::exception::Exception| {
+                            trace(m, TRACE_SPEC_ATTR.get(), || {
+                                m!(
+                                    "Failed to add simp spec ",
+                                    key.clone(),
+                                    ": ",
+                                    lean_calls::lean::exception::to_message_data(e)
+                                )
+                            })?;
+                            Ok(None)
+                        },
+                    )?;
+                    result.extend(r);
+                }
+                _ => {}
+            },
+            SimpEntryView::ToUnfold { a0: decl_name } => {
+                let decl_name = decl_name.clone();
+                let r = lean_obj::except::try_catch(
+                    m,
+                    |m| match unfold_spec_eqn_q(m, &decl_name)? {
+                        Some(eq_def) => {
+                            mk_spec_theorem_from_simp_decl_q(m, &eq_def, &Nat::small(0))
+                        }
+                        None => Ok(None),
+                    },
+                    |m, e: lean_types::lean::exception::Exception| {
+                        trace(m, TRACE_SPEC_ATTR.get(), || {
+                            m!(
+                                "Failed to add unfold spec ",
+                                decl_name.clone(),
+                                ": ",
+                                lean_calls::lean::exception::to_message_data(e)
+                            )
+                        })?;
+                        Ok(None)
+                    },
+                )?;
+                result.extend(r);
+            }
+            SimpEntryView::ToUnfoldThms { .. } => {}
+        }
+    }
+    Ok(result)
+}
+
+/// `specEraseProofs declName`: the spec proofs annotating `declName` contributed, so `[-foo]`
+/// erases exactly them.
+pub fn spec_erase_proofs(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> MetaResult<Vec<VCGenSpecAttrSpecProof>> {
+    use lean_types::lean::environment::AsyncConstantInfoApi;
+    if mk_spec_theorem_from_const(m, decl_name, &Nat::small(1000))?.is_some() {
+        return Ok(vec![VCGenSpecAttrSpecProof::global(decl_name.clone())]);
+    }
+    let async_info = async_const_info(m, decl_name)?;
+    let info = lean_calls::lean::environment::to_constant_val(async_info.clone());
+    if calls::is_prop(m, info.r#type().clone())? {
+        return Ok(vec![VCGenSpecAttrSpecProof::global(decl_name.clone())]);
+    }
+    if matches!(
+        async_info.kind(),
+        lean_types::lean::environment::ConstantKind::Defn
+    ) {
+        let entries =
+            lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold(
+                m,
+                decl_name.clone(),
+            )?;
+        let entries: Vec<_> = entries.iter().cloned().collect();
+        let thms = simp_spec_theorems(m, &entries, &Nat::small(1000))?;
+        return Ok(thms.iter().map(|t| t.proof().clone()).collect());
+    }
+    Ok(Vec::new())
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn get_spec_simp_theorems(
+        c: &mut lean_types::monad::CoreM<'_>,
+    ) -> Result<
+        lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        super::get_spec_simp_theorems(c)
+    }
+
+    pub fn do_spec_extension_get_theorems(
+        c: &mut lean_types::monad::CoreM<'_>,
+        ext: &lean_obj::Obj,
+    ) -> Result<
+        lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        Ok(super::do_spec_extension_get_theorems(c, ext))
+    }
+
+    pub fn do_get_spec_theorems(
+        c: &mut lean_types::monad::CoreM<'_>,
+    ) -> Result<
+        lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorems,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        Ok(super::do_get_spec_theorems(c))
+    }
+
+    pub fn spec_extension_get_theorems(
+        c: &mut lean_types::monad::CoreM<'_>,
+        ext: &lean_obj::Obj,
+    ) -> Result<
+        lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        Ok(super::spec_extension_get_theorems(c, ext))
+    }
+
+    pub fn get_spec_theorems(
+        c: &mut lean_types::monad::CoreM<'_>,
+    ) -> Result<
+        lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        Ok(super::get_spec_theorems(c))
+    }
+
+    pub fn compute_m_var_beta_potential_for_s_pred(
+        m: &mut MetaM<'_>,
+        xs: LArray<Expr>,
+        sigmas: Expr,
+        e: Expr,
+    ) -> MetaResult<Nat> {
+        crate::util::init();
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        super::compute_m_var_beta_potential_for_s_pred(m, &xs, &sigmas, &e)
+    }
+
+    pub fn unfold_spec_eqn_q(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LOption<Name>> {
+        crate::util::init();
+        super::unfold_spec_eqn_q(m, &decl_name).map(LOption::from_option)
+    }
+
+    pub fn simp_spec_theorems(
+        m: &mut MetaM<'_>,
+        entries: &LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry>,
+        prio: Nat,
+    ) -> MetaResult<LArray<VCGenSpecAttrSpecTheorem>> {
+        crate::util::init();
+        let entries: Vec<_> = entries.iter().cloned().collect();
+        super::simp_spec_theorems(m, &entries, &prio).map(LArray::from_vec)
+    }
+
+    pub fn spec_erase_proofs(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+    ) -> MetaResult<LArray<VCGenSpecAttrSpecProof>> {
+        crate::util::init();
+        super::spec_erase_proofs(m, &decl_name).map(LArray::from_vec)
+    }
 
     pub fn is_spec_invariant_type(
         env: lean_types::lean::environment::LeanEnvironment,

@@ -261,9 +261,363 @@ fn reduce_proj_beta_go(
     }
 }
 
+name! {
+    KIND_SIMP_ERASE = "Lean.Parser.Tactic.simpErase",
+    KIND_SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma",
+    KIND_SIMP_STAR = "Lean.Parser.Tactic.simpStar",
+    KIND_SIMP = "Lean.Parser.Tactic.simp",
+    KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
+    KIND_CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
+    KIND_POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
+    KIND_NEG_CONFIG_ITEM = "Lean.Parser.Tactic.negConfigItem",
+    KIND_NULL = "null",
+    UNFOLD_PARTIAL_APP = "unfoldPartialApp",
+    ZETA = "zeta",
+}
+
+/// The `TacticM` sub-handles.
+fn term_t<'b, 'a>(
+    t: &'b mut lean_types::monad::TacticM<'a>,
+) -> &'b mut lean_types::monad::TermM<'a> {
+    t.inner_mut()
+}
+fn meta_t<'b, 'a>(t: &'b mut lean_types::monad::TacticM<'a>) -> &'b mut MetaM<'a> {
+    t.inner_mut().inner_mut()
+}
+
+/// `(tactic| simp +unfoldPartialApp -zeta [$(Syntax.TSepArray.ofElems simpStuff),*])`, built as
+/// the quotation does (atoms and hygienic identifiers at the current reference).
+fn mk_simp_call_stx(
+    t: &mut lean_types::monad::TacticM<'_>,
+    simp_stuff: &[lean_types::init::prelude::Syntax],
+) -> lean_types::init::prelude::Syntax {
+    let core_ctx = t.inner().inner().inner().ctx().clone();
+    mk_simp_call_stx_at(&core_ctx, simp_stuff)
+}
+
+/// `mk_simp_call_stx` at the given `CoreM` context (its reference and macro scope).
+pub(crate) fn mk_simp_call_stx_at(
+    core_ctx: &lean_types::lean::core_m::Context,
+    simp_stuff: &[lean_types::init::prelude::Syntax],
+) -> lean_types::init::prelude::Syntax {
+    use lean_types::init::prelude::{SepArrayApi, Syntax};
+    use lean_types::lean::core_m::{ColdApi as CoreColdApi, ContextApi as CoreContextApi};
+    let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
+    let ident = |s: &str, n: &Name| {
+        Syntax::ident(
+            info.clone(),
+            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
+            lean_calls::init::prelude::lean_add_macro_scope(
+                core_ctx.to_cold().quot_context().clone(),
+                n.clone(),
+                core_ctx.to_cold().curr_macro_scope().clone(),
+            ),
+            lean_types::List::nil(),
+        )
+    };
+    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
+    let node = |k: &Name, args: Vec<Syntax>| {
+        Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
+    };
+    let pos = node(
+        KIND_POS_CONFIG_ITEM.get(),
+        vec![
+            atom("+"),
+            ident("unfoldPartialApp", UNFOLD_PARTIAL_APP.get()),
+        ],
+    );
+    let neg = node(
+        KIND_NEG_CONFIG_ITEM.get(),
+        vec![atom("-"), ident("zeta", ZETA.get())],
+    );
+    let opt_config = node(
+        KIND_OPT_CONFIG.get(),
+        vec![node(
+            KIND_NULL.get(),
+            vec![
+                node(KIND_CONFIG_ITEM.get(), vec![pos]),
+                node(KIND_CONFIG_ITEM.get(), vec![neg]),
+            ],
+        )],
+    );
+    let empty = node(KIND_NULL.get(), vec![]);
+    let sep = lean_calls::init::meta::defs::sep_array_of_elems(
+        lean_obj::LString::new(","),
+        &lean_obj::LArray::from_vec(simp_stuff.to_vec()),
+    );
+    let lemmas = node(
+        KIND_NULL.get(),
+        sep.elems_and_seps().iter().cloned().collect(),
+    );
+    let brackets = node(KIND_NULL.get(), vec![atom("["), lemmas, atom("]")]);
+    node(
+        KIND_SIMP.get(),
+        vec![
+            atom("simp"),
+            opt_config,
+            empty.clone(),
+            empty.clone(),
+            brackets,
+            empty,
+        ],
+    )
+}
+
+/// `mkSpecContext optConfig lemmas ignoreStarArg`: the legacy `mvcgen` context: its config, the spec
+/// theorems (the registered ones with the `[...]` arguments inserted or erased) and the simp
+/// context of the remaining arguments.
+pub fn mk_spec_context(
+    t: &mut lean_types::monad::TacticM<'_>,
+    opt_config: &lean_types::init::prelude::Syntax,
+    lemmas: &lean_types::init::prelude::Syntax,
+    ignore_star_arg: bool,
+) -> MetaResult<lean_types::lean::elab::tactic::r#do::vc_gen::basic::Context> {
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
+    use lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheoremApi;
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{
+        Context as DoContext, ContextApi as DoContextApi,
+    };
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
+    use lean_types::lean_std::tactic::r#do::syntax::{Config, ConfigApi};
+    use slean_tactic::runtime::TacticOps;
+    let config = lean_calls::lean::elab::tactic::r#do::vc_gen::basic::elab_config(
+        t,
+        opt_config.clone(),
+        Config::mk(
+            true,
+            true,
+            true,
+            false,
+            lean_types::Option::none(),
+            true,
+            false,
+            true,
+        ),
+        true,
+    )?;
+    let mut spec_thms = crate::do_::attr::do_get_spec_theorems(meta_t(t).inner_mut());
+    let mut simp_stuff: Vec<Syntax> = Vec::new();
+    let mut star_arg = false;
+    let prio = Nat::small(1000);
+    for a in lean_calls::init::meta::defs::get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
+        let kind = lean_calls::init::prelude::get_kind(a.clone());
+        if crate::util::name_eq(&kind, KIND_SIMP_ERASE.get()) {
+            let erased = t.try_catch_restore(
+                |t| {
+                    let id = crate::util::arg(a, 1);
+                    let local = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(term_t(t), id.clone())?;
+                    let thm = match local.get() {
+                        Some(e) => {
+                            let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
+                            crate::do_::attr::do_mk_spec_theorem_from_local(meta_t(t), &fvar_id, &prio)?
+                        }
+                        None => {
+                            let r = t.observing(|t| {
+                                lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                                    meta_t(t).inner_mut(),
+                                    id.clone(),
+                                    lean_types::Option::none(),
+                                )
+                            })?;
+                            match r {
+                                Some(decl_name) => {
+                                    crate::do_::attr::do_mk_spec_theorem_from_const(meta_t(t), &decl_name, &prio)?
+                                }
+                                None => {
+                                    let n = lean_calls::init::prelude::erase_macro_scopes(
+                                        &lean_calls::init::prelude::get_id(&id),
+                                    );
+                                    return slean_tactic::runtime::TacticCtxOps::with_ref_tactic(t, &id, |t| {
+                                        lean_calls::lean::elab::tactic::r#do::vc_gen::basic::throw_unknown_constant_tactic(t, n)
+                                    });
+                                }
+                            }
+                        }
+                    };
+                    Ok(lean_types::Option::some(thm.proof().clone()))
+                },
+                |_t, _e| Ok(lean_types::Option::none()),
+            )?;
+            match erased.get().cloned() {
+                Some(proof) => {
+                    spec_thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_erase(
+                        spec_thms, proof,
+                    );
+                }
+                None => simp_stuff.push(a.clone()),
+            }
+        } else if crate::util::name_eq(&kind, KIND_SIMP_LEMMA.get()) {
+            if !(lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 0))
+                && lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 1)))
+            {
+                simp_stuff.push(a.clone());
+                continue;
+            }
+            let term = crate::util::arg(a, 2);
+            // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
+            let saved = lean_calls::lean::meta::basic::save_state(meta_t(t))?;
+            let resolved = match lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+                term_t(t),
+                term.clone(),
+                lean_obj::LString::new("term"),
+                true,
+            ) {
+                Ok(r) => r,
+                Err(e) => {
+                    if lean_calls::lean::exception::is_interrupt(&e)
+                        || lean_calls::lean::core_m::is_runtime(e.clone())
+                    {
+                        return Err(e);
+                    }
+                    lean_calls::lean::meta::basic::restore(meta_t(t), saved)?;
+                    lean_calls::lean::elab::builtin_notation::elab_c_dot_function_alias_q(
+                        term_t(t),
+                        TSyntax::mk(term.clone()),
+                    )?
+                }
+            };
+            match resolved.get().map(|e| e.view()) {
+                Some(ExprView::Const { decl_name, .. }) => {
+                    let decl_name = decl_name.clone();
+                    let _info =
+                        lean_calls::lean::elab::tactic::r#do::vc_gen::basic::get_const_info_tactic(
+                            t,
+                            decl_name.clone(),
+                        )?;
+                    let thm = t.try_catch_restore(
+                        |t| {
+                            crate::do_::attr::do_mk_spec_theorem_from_const(
+                                meta_t(t),
+                                &decl_name,
+                                &prio,
+                            )
+                            .map(Some)
+                        },
+                        |_t, _e| Ok(None),
+                    )?;
+                    match thm {
+                        Some(thm) => {
+                            spec_thms =
+                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
+                                    spec_thms, thm,
+                                )
+                        }
+                        None => simp_stuff.push(a.clone()),
+                    }
+                }
+                Some(ExprView::Fvar { fvar_id }) => {
+                    let fvar_id = fvar_id.clone();
+                    let _decl = lean_calls::lean::meta::basic::get_f_var_local_decl(
+                        meta_t(t),
+                        &Expr::fvar(fvar_id.clone()),
+                    )?;
+                    let thm = t.try_catch_restore(
+                        |t| {
+                            crate::do_::attr::do_mk_spec_theorem_from_local(
+                                meta_t(t),
+                                &fvar_id,
+                                &prio,
+                            )
+                            .map(Some)
+                        },
+                        |_t, _e| Ok(None),
+                    )?;
+                    match thm {
+                        Some(thm) => {
+                            spec_thms =
+                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
+                                    spec_thms, thm,
+                                )
+                        }
+                        None => simp_stuff.push(a.clone()),
+                    }
+                }
+                _ => {
+                    return slean_tactic::runtime::TacticCtxOps::with_ref_tactic(t, &term, |t| {
+                        throw_error(
+                            meta_t(t),
+                            m!(
+                                "Could not resolve spec theorem `",
+                                lean_calls::lean::message::of_syntax(term.clone()),
+                                "`"
+                            ),
+                        )
+                    });
+                }
+            }
+        } else if crate::util::name_eq(&kind, KIND_SIMP_STAR.get()) {
+            star_arg = true;
+            simp_stuff.push(a.clone());
+        } else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+    }
+    let stx = mk_simp_call_stx(t, &simp_stuff);
+    let simp_theorems = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |c, _| {
+        crate::do_::attr::get_spec_simp_theorems(c)
+            .map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj)
+    });
+    let res = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+        t,
+        &stx,
+        false,
+        0,
+        ignore_star_arg,
+        lean_obj::Value::into_obj(simp_theorems),
+    )?;
+    if star_arg && !ignore_star_arg {
+        let fvars = slean_tactic::meta::tactic::util::get_prop_hyps(meta_t(t))?;
+        for fvar in fvars.iter() {
+            use lean_types::lean::elab::tactic::r#do::attr::{
+                DoSpecAttrSpecProof, DoSpecAttrSpecProofApi,
+            };
+            if lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased_(
+                &spec_thms,
+                &DoSpecAttrSpecProof::local(fvar.clone()),
+            ) {
+                continue;
+            }
+            let thm = t.try_catch_restore(
+                |t| {
+                    crate::do_::attr::do_mk_spec_theorem_from_local(meta_t(t), fvar, &prio)
+                        .map(Some)
+                },
+                |_t, _e| Ok(None),
+            )?;
+            if let Some(thm) = thm {
+                spec_thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert_(
+                    spec_thms, thm,
+                );
+            }
+        }
+    }
+    let lctx = meta_t(t).ctx().lctx().clone();
+    let initial_ctx_size = lean_calls::lean::local_context::num_indices(lctx);
+    Ok(DoContext::mk(
+        config,
+        spec_thms,
+        res.ctx().clone(),
+        res.simprocs().clone(),
+        lean_obj::Obj::boxed(1),
+        initial_ctx_size,
+    ))
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn mk_spec_context(
+        t: &mut lean_types::monad::TacticM<'_>,
+        opt_config: lean_types::init::prelude::Syntax,
+        lemmas: &lean_types::init::prelude::Syntax,
+        ignore_star_arg: bool,
+    ) -> MetaResult<lean_types::lean::elab::tactic::r#do::vc_gen::basic::Context> {
+        crate::util::init();
+        super::mk_spec_context(t, &opt_config, lemmas, ignore_star_arg)
+    }
     use lean_types::Option as LOption;
 
     pub fn burn_one(v: &mut DoVCGenM<'_>) -> MetaResult<()> {

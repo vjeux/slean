@@ -392,9 +392,78 @@ fn pack(r: CasesResult) -> Prod<Obj, Prod<MGoal, Expr>> {
     Prod::new(a, Prod::new(g, p))
 }
 
+crate::name! {
+    KIND_MCASES = "Lean.Parser.Tactic.mcases",
+    KIND_IDENT_C = "ident",
+}
+
+/// `elabMCases`: `mcases h with pat` destructs the hypothesis `h` of the main proof-mode goal by
+/// the pattern; the goals it leaves become the new goals.
+pub fn elab_m_cases(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &Syntax,
+) -> slean_tactic::runtime::TacticResult<()> {
+    use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
+    use slean_tactic::runtime::TacticOps;
+    if !crate::util::is_of_kind(stx, KIND_MCASES.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let hyp = crate::util::arg(stx, 1);
+    if !crate::util::is_of_kind(&hyp, KIND_IDENT_C.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let pat_stx = crate::util::arg(stx, 3);
+    // `liftMacroM <| MCasesPat.parse pat`: the `MacroM` action as the closure the compiled code
+    // builds (`MCasesPat.parse pat`, awaiting the macro context and state).
+    let parse = Closure::from_fn(2, move |args: Vec<Obj>| {
+        let mut it = args.into_iter();
+        let ctx = it.next().expect("a macro context");
+        let st = it.next().expect("a macro state");
+        lean_calls::lean_std::tactic::r#do::syntax::m_cases_pat_parse_raw(
+            pat_stx.clone().into_obj(),
+            &ctx,
+            st,
+        )
+    });
+    let pat = <MCasesPat as Value>::from_obj(
+        lean_calls::lean::elab::tactic::r#do::proof_mode::cases::lift_macro_m_mcases(
+            t,
+            parse.into_obj(),
+        )?,
+    );
+    let (mvar, goal) = crate::do_::proof_mode::basic::m_start_main_goal(t)?;
+    t.with_mvar_context_tactic(&mvar, |t| {
+        let m = t.inner_mut().inner_mut();
+        let focus = crate::do_::proof_mode::focus::mgoal_focus_hyp_with_info(m, &goal, &hyp)?;
+        let q = focus.rest_hyps().clone();
+        let h = focus.focus_hyp().clone();
+        let goals: LeanRef<LArray<MVarId>> = LeanRef::alloc(LArray::new());
+        let (u, σs, target) = (
+            goal.u().clone(),
+            goal.u3c3s().clone(),
+            goal.target().clone(),
+        );
+        let (_, _new_goal, prf) = m_cases_core(m, &u, &σs, &h, &pat, &mut |m, h2| {
+            m_cases_add_goal_ref(m, &u, &goals, &σs, &target, &q, &h2)
+        })?;
+        let prf = crate::do_::proof_mode::focus::focus_result_rewrite_hyps(&focus, &goal, prf);
+        slean_tactic::calls::assign(m, &mvar, prf);
+        let new_goals: Vec<MVarId> = goals.get().iter().cloned().collect();
+        slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::from_vec(new_goals))
+    })
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn elab_m_cases(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: Syntax,
+    ) -> slean_tactic::runtime::TacticResult<()> {
+        crate::util::init();
+        super::elab_m_cases(t, &stx)
+    }
     use lean_types::Option as LOption;
 
     pub fn synth_is_and(

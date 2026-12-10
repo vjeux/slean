@@ -137,9 +137,63 @@ pub fn get_split_info_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<SplitI
         .map(|app: &MatcherApp| SplitInfo::matcher(app.clone())))
 }
 
+name! {
+    RW_BOOL_TRUE = "Bool.true",
+    RW_BOOL_FALSE = "Bool.false",
+}
+
+/// `rwIfOrMatcher idx e`: `e` (an `ite`, `dite`, `cond` or matcher application) rewritten to its
+/// `idx`-th branch, using the hypothesis for that branch's condition in the local context.
+pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<SimpResult> {
+    use slean_core::m;
+    let is_zero = *idx == Nat::small(0);
+    if is_app_of(e, ITE.get()) || is_app_of(e, DITE.get()) {
+        let c = arg(e, 1);
+        let c = if is_zero {
+            c
+        } else {
+            slean_data::vocab::expr3::mk_not(c)
+        };
+        let fv =
+            lean_calls::lean::meta::tactic::assumption::find_local_decl_with_type_q(m, c.clone())?;
+        let Some(fv) = fv.get().cloned() else {
+            return slean_tactic::meta::tactic::util::throw_error(
+                m,
+                m!("Failed to find proof for if condition ", c),
+            );
+        };
+        lean_calls::lean::meta::r#match::rewrite::rw_if_with(m, Expr::fvar(fv), e.clone())
+    } else if is_app_of(e, COND.get()) {
+        let c = arg(e, 1);
+        let b = if is_zero {
+            RW_BOOL_TRUE.get()
+        } else {
+            RW_BOOL_FALSE.get()
+        };
+        let h =
+            slean_tactic::calls::mk_eq(m, c, Expr::r#const(b.clone(), lean_types::List::nil()))?;
+        let fv =
+            lean_calls::lean::meta::tactic::assumption::find_local_decl_with_type_q(m, h.clone())?;
+        let Some(fv) = fv.get().cloned() else {
+            return slean_tactic::meta::tactic::util::throw_error(
+                m,
+                m!("Failed to find proof for cond condition ", h),
+            );
+        };
+        lean_calls::lean::meta::r#match::rewrite::rw_if_with(m, Expr::fvar(fv), e.clone())
+    } else {
+        lean_calls::lean::meta::r#match::rewrite::rw_matcher(m, idx.clone(), e.clone())
+    }
+}
+
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: Nat, e: Expr) -> MetaResult<SimpResult> {
+        crate::util::init();
+        super::rw_if_or_matcher(m, &idx, &e)
+    }
 
     pub fn res_ty(info: SplitInfo) -> LOption<Expr> {
         LOption::from_option(super::res_ty(&info))

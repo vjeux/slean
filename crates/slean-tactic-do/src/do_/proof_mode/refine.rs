@@ -320,8 +320,59 @@ pub fn elab_m_exists(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     slean_tactic::elab::tactic::basic::eval_tactic(t, tac)
 }
 
+/// `elabMRefine`: `mrefine pat` proves the main proof-mode goal by the pattern; its holes become
+/// the new goals.
+pub fn elab_m_refine(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !crate::util::is_of_kind(stx, &kind("mrefine")) {
+        return throw_unsupported_syntax();
+    }
+    let pat_stx = crate::util::arg(stx, 1);
+    // `liftMacroM <| MRefinePat.parse pat`.
+    let parse = Closure::from_fn(2, move |args: Vec<Obj>| {
+        let mut it = args.into_iter();
+        let ctx = it.next().expect("a macro context");
+        let st = it.next().expect("a macro state");
+        lean_calls::lean_std::tactic::r#do::syntax::m_refine_pat_parse_raw(
+            pat_stx.clone().into_obj(),
+            &ctx,
+            st,
+        )
+    });
+    let pat = <MRefinePat as Value>::from_obj(
+        lean_calls::lean::elab::tactic::r#do::proof_mode::refine::lift_macro_m_mrefine(
+            t,
+            parse.into_obj(),
+        )?,
+    );
+    let (mvar, goal) = crate::do_::proof_mode::basic::m_start_main_goal(t)?;
+    t.with_mvar_context_tactic(&mvar, |t| {
+        let goals = std::cell::RefCell::new(Vec::new());
+        let prf = m_refine_core(t, &goal, &pat, &mut |t, goal, name| {
+            let tag = slean_tactic::syntax::get_id(&name);
+            let m = calls::mk_fresh_expr_mvar(
+                meta(t),
+                crate::do_::proof_mode::m_goal::mgoal_to_expr(&goal),
+                lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+                tag,
+            )?;
+            goals
+                .borrow_mut()
+                .push(lean_calls::lean::expr::mvar_id_bang(&m));
+            Ok(m)
+        })?;
+        calls::assign(meta(t), &mvar, prf);
+        let new_goals = goals.into_inner();
+        slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::from_vec(new_goals))
+    })
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn elab_m_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::util::init();
+        super::elab_m_refine(t, &stx)
+    }
     use lean_types::Option as LOption;
 
     pub fn elab_m_exists(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {

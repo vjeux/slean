@@ -502,6 +502,512 @@ pub fn elab_until_pattern(
 }
 
 crate::name! {
+    KIND_SIMP_ERASE_V = "Lean.Parser.Tactic.simpErase",
+    KIND_SIMP_LEMMA_V = "Lean.Parser.Tactic.simpLemma",
+    KIND_SIMP_STAR_V = "Lean.Parser.Tactic.simpStar",
+}
+
+/// `mkContext lemmas goal ignoreStarArg`: `vcgen`'s `[...]` arguments split into spec theorems
+/// (inserted or erased in the registered database) and simp lemmas (a simp set from which
+/// equational specs are added), and the context and scope built from them.
+pub fn mk_context(
+    m: &mut lean_types::monad::TermM<'_>,
+    lemmas: &lean_types::init::prelude::Syntax,
+    goal: &lean_types::lean::expr::MVarId,
+    ignore_star_arg: bool,
+) -> Result<
+    (
+        lean_types::lean::elab::tactic::vc_gen::context::Context,
+        lean_types::lean::elab::tactic::vc_gen::context::Scope,
+    ),
+    lean_types::lean::exception::Exception,
+> {
+    use lean_containers::hash_map::HashMapExt;
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::ProdApi;
+    use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
+    use lean_types::lean::elab::tactic::r#do::attr::{
+        VCGenSpecAttrSpecProof, VCGenSpecAttrSpecProofApi, VCGenSpecAttrSpecTheorem,
+        VCGenSpecAttrSpecTheoremApi, VCGenSpecAttrSpecTheorems,
+    };
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
+    use lean_types::lean::elab::tactic::vc_gen::context::{
+        Context as VContext, ContextApi as VContextApi, Scope, ScopeApi,
+    };
+    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcs, FrameProcsApi};
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi, SimpTheorem};
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as SimpContextApi;
+    let mut spec_thms: VCGenSpecAttrSpecTheorems =
+        crate::do_::attr::get_spec_theorems(m.inner_mut().inner_mut());
+    let mut simp_stuff: Vec<Syntax> = Vec::new();
+    let mut simp_term_thms: Vec<SimpTheorem> = Vec::new();
+    let mut star_arg = false;
+    let explicit_prio = lean_calls::lean::elab::tactic::r#do::attr::EXPLICIT_SPEC_PRIO
+        .get()
+        .clone();
+    let default_prio = lean_obj::Nat::small(1000);
+    let is_runtime_like = |e: &lean_types::lean::exception::Exception| {
+        lean_calls::lean::exception::is_interrupt(e)
+            || lean_calls::lean::core_m::is_runtime(e.clone())
+    };
+    for a in lean_calls::init::meta::defs::get_sep_args(&crate::util::arg(lemmas, 1)).iter() {
+        let kind = lean_calls::init::prelude::get_kind(a.clone());
+        if crate::util::name_eq(&kind, KIND_SIMP_ERASE_V.get()) {
+            let before = spec_thms.clone();
+            let r: lean_types::Prod<VCGenSpecAttrSpecTheorems, lean_types::Boxed<bool>> =
+                lean_obj::except::try_catch(
+                    m,
+                    |m| {
+                        let mut st = before.clone();
+                        let mut erased = false;
+                        let id = crate::util::arg(a, 1);
+                        let local = lean_calls::lean::elab::term::term_elab_m::is_local_ident_q(
+                            m,
+                            id.clone(),
+                        )?;
+                        match local.get() {
+                        Some(e) => {
+                            let fvar_id = lean_calls::lean::expr::fvar_id_bang(e);
+                            if let Some(thm) = crate::do_::attr::mk_spec_theorem_from_local(m.inner_mut(), &fvar_id, &default_prio)? {
+                                st = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_erase_(st, thm.proof().clone());
+                                erased = true;
+                            }
+                        }
+                        None => {
+                            match lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                                m.inner_mut().inner_mut(),
+                                id.clone(),
+                                lean_types::Option::none(),
+                            ) {
+                                Ok(decl_name) => {
+                                    for proof in crate::do_::attr::spec_erase_proofs(m.inner_mut(), &decl_name)? {
+                                        st = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_erase_(st, proof);
+                                        erased = true;
+                                    }
+                                }
+                                Err(e) if is_runtime_like(&e) => return Err(e),
+                                Err(_) => {
+                                    let n = lean_calls::init::prelude::erase_macro_scopes(
+                                        &lean_calls::init::prelude::get_id(&id),
+                                    );
+                                    return with_ref_term(m, &id, |m| {
+                                        lean_calls::lean::elab::tactic::vc_gen::frontend::throw_unknown_constant_term(m, n)
+                                    });
+                                }
+                            }
+                        }
+                    }
+                        Ok(lean_types::Prod::new(st, lean_types::Boxed::new(erased)))
+                    },
+                    |_m, _e| {
+                        Ok(lean_types::Prod::new(
+                            before.clone(),
+                            lean_types::Boxed::new(false),
+                        ))
+                    },
+                )?;
+            spec_thms = r.fst().clone();
+            if !r.snd().get() {
+                simp_stuff.push(a.clone());
+            }
+        } else if crate::util::name_eq(&kind, KIND_SIMP_LEMMA_V.get()) {
+            if !(lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 0))
+                && lean_calls::init::meta::defs::is_none(&crate::util::arg(a, 1)))
+            {
+                simp_stuff.push(a.clone());
+                continue;
+            }
+            let term = crate::util::arg(a, 2);
+            // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
+            let saved = lean_calls::lean::meta::basic::save_state(m.inner_mut())?;
+            let resolved = match lean_calls::lean::elab::term::term_elab_m::resolve_id_q(
+                m,
+                term.clone(),
+                lean_obj::LString::new("term"),
+                true,
+            ) {
+                Ok(r) => r,
+                Err(e) => {
+                    if is_runtime_like(&e) {
+                        return Err(e);
+                    }
+                    lean_calls::lean::meta::basic::restore(m.inner_mut(), saved)?;
+                    lean_calls::lean::elab::builtin_notation::elab_c_dot_function_alias_q(
+                        m,
+                        TSyntax::mk(term.clone()),
+                    )?
+                }
+            };
+            match resolved.get().map(|e| e.view()) {
+                Some(ExprView::Const { decl_name, .. }) => {
+                    let decl_name = decl_name.clone();
+                    let r: lean_types::Option<VCGenSpecAttrSpecTheorem> =
+                        lean_obj::except::try_catch(
+                            m,
+                            |m| {
+                                crate::do_::attr::mk_spec_theorem_from_const(
+                                    m.inner_mut(),
+                                    &decl_name,
+                                    &explicit_prio,
+                                )
+                                .map(lean_types::Option::from_option)
+                            },
+                            |_m, _e| Ok(lean_types::Option::none()),
+                        )?;
+                    match r.get().cloned() {
+                        Some(thm) => {
+                            spec_thms =
+                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
+                                    spec_thms, thm,
+                                )
+                        }
+                        None => simp_stuff.push(a.clone()),
+                    }
+                }
+                Some(ExprView::Fvar { fvar_id }) => {
+                    let fvar_id = fvar_id.clone();
+                    let r: lean_types::Option<VCGenSpecAttrSpecTheorem> =
+                        lean_obj::except::try_catch(
+                            m,
+                            |m| {
+                                crate::do_::attr::mk_spec_theorem_from_local(
+                                    m.inner_mut(),
+                                    &fvar_id,
+                                    &explicit_prio,
+                                )
+                                .map(lean_types::Option::from_option)
+                            },
+                            |_m, _e| Ok(lean_types::Option::none()),
+                        )?;
+                    match r.get().cloned() {
+                        Some(thm) => {
+                            spec_thms =
+                                lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
+                                    spec_thms, thm,
+                                )
+                        }
+                        None => simp_stuff.push(a.clone()),
+                    }
+                }
+                _ => {
+                    let term2 = term.clone();
+                    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                        0,
+                        move |m, _| {
+                            with_ref_term(m, &term2, |m| elab_spec_term(m, &term2))
+                                .map(Value::into_obj)
+                                .map_err(Value::into_obj)
+                        },
+                    );
+                    let thm_q: lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>> =
+                        lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
+                            m,
+                            Value::into_obj(k),
+                        )?;
+                    if let Some(lp) = thm_q.get() {
+                        let (level_params, proof) = (lp.fst().clone(), lp.snd().clone());
+                        match crate::do_::attr::mk_spec_theorem_from_stx(
+                            m.inner_mut(),
+                            &term,
+                            &proof,
+                            &explicit_prio,
+                        )? {
+                            Some(thm) => {
+                                spec_thms =
+                                    lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
+                                        spec_thms, thm,
+                                    )
+                            }
+                            None => {
+                                let id = m.inner_mut().mk_fresh_id();
+                                let thms = lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_expr(
+                                    m.inner_mut(),
+                                    Origin::stx(id, a.clone()),
+                                    level_params,
+                                    proof,
+                                    false,
+                                    true,
+                                    lean_obj::Nat::small(1000),
+                                    lean_calls::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG.get().clone(),
+                                )?;
+                                simp_term_thms.extend(thms.iter().cloned());
+                            }
+                        }
+                    }
+                }
+            }
+        } else if crate::util::name_eq(&kind, KIND_SIMP_STAR_V.get()) {
+            star_arg = true;
+            simp_stuff.push(a.clone());
+        } else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+    }
+    let core_ctx = m.inner().inner().ctx().clone();
+    let stx = crate::do_::vc_gen::basic::mk_simp_call_stx_at(&core_ctx, &simp_stuff);
+    let pure_empty = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |_c, _| {
+        Ok(Value::into_obj(
+            lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone(),
+        ))
+    });
+    let res = run_tactic_m(m, lean_types::List::from_vec(vec![goal.clone()]), |t| {
+        lean_calls::lean::elab::tactic::simp::mk_simp_context(
+            t,
+            &stx,
+            false,
+            0,
+            ignore_star_arg,
+            Value::into_obj(pure_empty),
+        )
+    })?;
+    let mut simp_thms = res
+        .ctx()
+        .simp_theorems()
+        .iter()
+        .next()
+        .cloned()
+        .unwrap_or_else(|| lean_calls::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone());
+    for thm in simp_term_thms {
+        simp_thms =
+            lean_calls::lean::meta::tactic::simp::simp_theorems::simp_theorems_add_simp_theorem(
+                simp_thms, thm,
+            );
+    }
+    if star_arg && !ignore_star_arg {
+        let fvars = slean_tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
+        let star_prio = lean_calls::lean::elab::tactic::r#do::attr::STAR_SPEC_PRIO
+            .get()
+            .clone();
+        for fvar in fvars.iter() {
+            if lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_is_erased(
+                &spec_thms,
+                &VCGenSpecAttrSpecProof::local(fvar.clone()),
+            ) {
+                continue;
+            }
+            let r: lean_types::Option<VCGenSpecAttrSpecTheorem> = lean_obj::except::try_catch(
+                m,
+                |m| {
+                    crate::do_::attr::mk_spec_theorem_from_local(m.inner_mut(), fvar, &star_prio)
+                        .map(lean_types::Option::from_option)
+                },
+                |_m, _e| Ok(lean_types::Option::none()),
+            )?;
+            if let Some(thm) = r.get().cloned() {
+                spec_thms = lean_calls::lean::elab::tactic::r#do::attr::spec_theorems_insert(
+                    spec_thms, thm,
+                );
+            }
+        }
+    }
+    let backward_rules =
+        lean_calls::lean::elab::tactic::vc_gen::context::mk_backward_rules(m.inner_mut())?;
+    let all_spec_thms = lean_calls::lean::elab::tactic::vc_gen::spec_db::add_simp_specs(
+        m.inner_mut(),
+        spec_thms,
+        &simp_thms,
+    )?;
+    let ctx = VContext::mk(
+        backward_rules,
+        FrameProcs::mk(lean_types::lean_std::data::hash_map::basic::HashMap::empty()),
+        lean_types::Option::none(),
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+        lean_types::Option::none(),
+    );
+    let scope = Scope::mk(
+        all_spec_thms,
+        lean_obj::Obj::boxed(1),
+        lean_types::Option::none(),
+        lean_obj::Nat::small(0),
+    );
+    Ok((ctx, scope))
+}
+
+/// The term-argument case of `mkContext`: `term` elaborated (no postponing, stuck instances
+/// ignored); `none` when it has a synthetic `sorry`, else its η-reduced value with its
+/// metavariables abstracted into level parameters.
+fn elab_spec_term(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: &lean_types::init::prelude::Syntax,
+) -> Result<
+    lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>>,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_types::ProdApi;
+    use lean_types::lean::meta::basic::AbstractMVarsResultApi;
+    let e = lean_calls::lean::elab::term::term_elab_m::elab_term(
+        m,
+        term.clone(),
+        lean_types::Option::none(),
+        true,
+        true,
+    )?;
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 1, true)?;
+    let e = m.inner_mut().instantiate_mvars(e);
+    if lean_calls::lean::util::sorry::expr_has_synthetic_sorry(&e) {
+        return Ok(lean_types::Option::none());
+    }
+    let e = lean_calls::lean::expr::eta(e);
+    if lean_calls::lean::expr::has_m_var(&e) {
+        let r = lean_calls::lean::meta::abstract_m_vars::abstract_m_vars(m.inner_mut(), e, true)?;
+        Ok(lean_types::Option::some(lean_types::Prod::new(
+            r.param_names().clone(),
+            r.expr().clone(),
+        )))
+    } else {
+        Ok(lean_types::Option::some(lean_types::Prod::new(
+            lean_obj::LArray::new(),
+            e,
+        )))
+    }
+}
+
+crate::name! {
+    KIND_FRAME_ALT = "Lean.Parser.Tactic.frameAlt",
+    KIND_IDENT = "ident",
+    KIND_BINDER_IDENT = "Lean.binderIdent",
+    KIND_SYNTHETIC_HOLE = "Lean.Parser.Term.syntheticHole",
+    KIND_HOLE = "Lean.Parser.Term.hole",
+    KIND_APP = "Lean.Parser.Term.app",
+    KIND_NULL_NODE = "null",
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
+}
+
+/// `elabFrameDB progTy alts`: the `frames` database: each alternative's program pattern (its head
+/// applied to `?x` for a named binder `x` and `_` otherwise) elaborated at `progTy`, keyed in a
+/// discrimination tree to its index.
+pub fn elab_frame_db(
+    m: &mut lean_types::monad::TermM<'_>,
+    prog_ty: &Expr,
+    alts: &[lean_types::init::prelude::Syntax],
+) -> Result<
+    lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    let (prog_ty, alts) = (prog_ty.clone(), alts.to_vec());
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        elab_frame_db_body(m, &prog_ty, &alts)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    });
+    let r = with_pattern_elab(m, k)?;
+    Ok(<lean_types::lean::elab::tactic::vc_gen::context::FrameDB as Value>::from_obj(r))
+}
+
+/// The body of `elabFrameDB` (under `withPatternElab`).
+fn elab_frame_db_body(
+    m: &mut lean_types::monad::TermM<'_>,
+    prog_ty: &Expr,
+    alts: &[lean_types::init::prelude::Syntax],
+) -> Result<
+    lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    use lean_types::lean::elab::tactic::vc_gen::context::{
+        FrameDB, FrameDBApi, FrameEntry, FrameEntryApi,
+    };
+    use lean_types::lean::meta::sym::pattern::PatternApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    use slean_core::m;
+    use slean_core::rt::trace::trace;
+    let mut tree = lean_calls::lean::meta::discr_tree::basic::empty::<lean_obj::Nat>();
+    let mut entries: Vec<FrameEntry> = Vec::new();
+    for (i, alt) in alts.iter().enumerate() {
+        let head = crate::util::arg(alt, 1);
+        if !crate::util::is_of_kind(alt, KIND_FRAME_ALT.get())
+            || !crate::util::is_of_kind(&head, KIND_IDENT.get())
+        {
+            return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term(
+                m,
+                alt,
+                m!("Expected a `frames` alternative `| f a _ c => frame`."),
+            );
+        }
+        let args = crate::util::get_args(&crate::util::arg(alt, 2));
+        let frame = crate::util::arg(alt, 4);
+        let r = m.inner().inner().ctx().r#ref().clone();
+        let info = lean_calls::init::prelude::from_ref(&r, false);
+        let arg_terms: Vec<Syntax> = args
+            .iter()
+            .map(|a| {
+                let x = crate::util::arg(a, 0);
+                if crate::util::is_of_kind(a, KIND_BINDER_IDENT.get())
+                    && crate::util::is_of_kind(&x, KIND_IDENT.get())
+                {
+                    Syntax::node(
+                        SourceInfo::none(),
+                        KIND_SYNTHETIC_HOLE.get().clone(),
+                        lean_obj::LArray::from_vec(vec![
+                            Syntax::atom(SourceInfo::none(), lean_obj::LString::new("?")),
+                            x,
+                        ]),
+                    )
+                } else {
+                    Syntax::node(
+                        info.clone(),
+                        KIND_HOLE.get().clone(),
+                        lean_obj::LArray::from_vec(vec![Syntax::atom(
+                            info.clone(),
+                            lean_obj::LString::new("_"),
+                        )]),
+                    )
+                }
+            })
+            .collect();
+        let prog_pat = Syntax::node(
+            info.clone(),
+            KIND_APP.get().clone(),
+            lean_obj::LArray::from_vec(vec![
+                head.clone(),
+                Syntax::node(
+                    info.clone(),
+                    KIND_NULL_NODE.get().clone(),
+                    lean_obj::LArray::from_vec(arg_terms),
+                ),
+            ]),
+        );
+        let (xs, pat) = with_ref_term(m, alt, |m| elab_prog_pattern(m, prog_ty, &prog_pat))?;
+        let mut var_names = Vec::with_capacity(xs.len());
+        for x in &xs {
+            let mvar_id = lean_calls::lean::expr::mvar_id_bang(x);
+            let decl = m.inner_mut().get_mvar_decl(&mvar_id)?;
+            let nm = decl.user_name().clone();
+            var_names.push(if slean_data::data::name::is_anonymous(&nm) {
+                lean_types::Option::none()
+            } else {
+                lean_types::Option::some(nm)
+            });
+        }
+        let idx = lean_obj::Nat::small(i);
+        entries.push(FrameEntry::mk(
+            pat.clone(),
+            lean_obj::LArray::from_vec(var_names),
+            frame,
+            idx.clone(),
+            false,
+        ));
+        tree = lean_calls::lean::elab::tactic::vc_gen::frontend::insert_pattern_nat(
+            tree,
+            pat.clone(),
+            idx,
+        );
+        trace(m, TRACE_VCGEN.get(), || {
+            m!("`frames` pattern elaborated to ", pat.pattern().clone())
+        })?;
+    }
+    Ok(FrameDB::mk(tree, lean_obj::LArray::from_vec(entries)))
+}
+
+crate::name! {
     MVCGEN_ELABORATOR = "mvcgen",
     EXPERIMENTAL_VCGEN = "experimental.vcgen",
 }
@@ -570,13 +1076,7 @@ pub fn parse_args(
                 )
             })?;
             warn_ignored_config(m.inner_mut(), &config)?;
-            let ctx_scope = lean_calls::lean::elab::tactic::vc_gen::frontend::mk_context(
-                m,
-                &crate::util::arg(stx, 2),
-                goal.clone(),
-                false,
-            )?;
-            let (ctx, scope) = (ctx_scope.fst().clone(), ctx_scope.snd().clone());
+            let (ctx, scope) = mk_context(m, &crate::util::arg(stx, 2), goal, false)?;
             let goal_ty = slean_tactic::meta::tactic::util::get_type(m.inner_mut(), goal)?;
             let Some(prog_ty) = infer_prog_type_q(m.inner_mut(), &goal_ty)? else {
                 return slean_tactic::meta::tactic::util::throw_error(
@@ -599,11 +1099,11 @@ pub fn parse_args(
                     lean_obj::LArray::new(),
                 )
             } else {
-                lean_calls::lean::elab::tactic::vc_gen::frontend::elab_frame_db(
-                    m,
-                    prog_ty.clone(),
-                    lean_calls::init::prelude::get_args(&crate::util::arg(&a4, 1)),
-                )?
+                let alts: Vec<_> = lean_calls::init::prelude::get_args(&crate::util::arg(&a4, 1))
+                    .iter()
+                    .cloned()
+                    .collect();
+                elab_frame_db(m, &prog_ty, &alts)?
             };
             let invariant_alts_q = parse_invariant_map(m, &crate::util::arg(stx, 5))?;
             let hyp_simp_methods = elab_simplifying_assumptions(m.inner_mut(), &crate::util::arg(stx, 6))?;
@@ -733,6 +1233,37 @@ pub fn elab_vcgen_discharge(
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
     use super::*;
+
+    pub fn mk_context(
+        m: &mut lean_types::monad::TermM<'_>,
+        lemmas: &lean_types::init::prelude::Syntax,
+        goal: lean_types::lean::expr::MVarId,
+        ignore_star_arg: bool,
+    ) -> Result<
+        lean_types::Prod<
+            lean_types::lean::elab::tactic::vc_gen::context::Context,
+            lean_types::lean::elab::tactic::vc_gen::context::Scope,
+        >,
+        lean_types::lean::exception::Exception,
+    > {
+        use lean_types::ProdApi;
+        crate::util::init();
+        let (c, s) = super::mk_context(m, lemmas, &goal, ignore_star_arg)?;
+        Ok(lean_types::Prod::new(c, s))
+    }
+
+    pub fn elab_frame_db(
+        m: &mut lean_types::monad::TermM<'_>,
+        prog_ty: Expr,
+        alts: lean_obj::LArray<lean_types::init::prelude::Syntax>,
+    ) -> Result<
+        lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::util::init();
+        let alts: Vec<_> = alts.iter().cloned().collect();
+        super::elab_frame_db(m, &prog_ty, &alts)
+    }
 
     pub fn eval_sym_vcgen(
         t: &mut lean_types::monad::GrindTacticM<'_>,

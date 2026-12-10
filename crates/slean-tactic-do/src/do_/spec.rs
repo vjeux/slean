@@ -341,8 +341,7 @@ pub fn elab_spec(
     match stx_q {
         None => {
             let core = t.inner_mut().inner_mut().inner_mut();
-            let thms =
-                lean_calls::lean::elab::tactic::r#do::attr::spec_attr_get_spec_theorems(core)?;
+            let thms = crate::do_::attr::do_get_spec_theorems(core);
             find_spec(meta_t(t), &thms, wp)
         }
         Some(stx) => elab_term_into_spec_theorem(t, stx, &expected_ty),

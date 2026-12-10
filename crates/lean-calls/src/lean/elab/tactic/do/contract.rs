@@ -60,4 +60,10 @@ lean_obj::import! {
 lean_obj::import! {
     /// `Lean.Elab.Do.warnIntrinsicExperimental._at_.Lean.Elab.Tactic.Do.elabContractNotice.spec_0` (calls-aux.txt)
     pub fn warn_intrinsic_experimental_command(m: &mut lean_types::monad::CommandM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_warnIntrinsicExperimental___at___00Lean_Elab_Tactic_Do_elabContractNotice_spec__0"(r, msg, m..2);
+    /// `Lean.Elab.Do.warnIntrinsicExperimental._at_.Lean.Elab.Tactic.Do.elabDoAssertion.spec_0` (calls-aux.txt)
+    pub fn warn_intrinsic_experimental_do(m: &mut lean_types::monad::DoElabM<'_>, r: &lean_types::init::prelude::Syntax, what: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Do_warnIntrinsicExperimental___at___00Lean_Elab_Tactic_Do_elabDoAssertion_spec__0"(r, what, m..7);
+    /// `Lean.throwErrorAt._at_.Lean.Elab.Tactic.Do.elabDoAssertion.spec_1._redArg` (calls-aux.txt)
+    pub fn throw_error_at_do<T0: lean_obj::Value>(m: &mut lean_types::monad::DoElabM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Elab_Tactic_Do_elabDoAssertion_spec__1___redArg"(r, msg, m..7);
+    /// `Lean.Meta.transform._at_.Lean.Elab.Tactic.Do.elabContractEPosts.spec_1` (calls-aux.txt)
+    pub fn transform_term_contract(m: &mut lean_types::monad::TermM<'_>, input: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj, used_let_only: bool, skip_const_in_app: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_transform___at___00Lean_Elab_Tactic_Do_elabContractEPosts_spec__1"(input, pre, post, used_let_only, skip_const_in_app, m..6);
 }
