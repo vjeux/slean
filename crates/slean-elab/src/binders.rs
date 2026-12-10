@@ -1776,3 +1776,147 @@ pub fn expand_match_alts_where_decls_loop(
         Ok(q.node(mt_term_kind("explicit"), vec![q.atom("@"), fun]))
     })
 }
+
+/// `expandSimpleBinderWithType type binder`: `(binder : type)` for an identifier or `_`.
+pub fn expand_simple_binder_with_type(
+    ty: TSyntax,
+    binder: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    let m = crate::macro_m::MacroM::new(ctx, st);
+    let r = simple_binder_with_type(&m, Syntax::from_obj(ty.into_obj()), binder);
+    m.finish(r)
+}
+
+fn simple_binder_with_type(
+    m: &crate::macro_m::MacroM,
+    ty: Syntax,
+    binder: Syntax,
+) -> crate::macro_m::MResult<Syntax> {
+    if !(crate::quot::is_of_kind(&binder, &mt_term_kind("hole"))
+        || lean_calls::init::prelude::is_ident(&binder))
+    {
+        return m.throw_error_at(&ty, "unexpected type ascription");
+    }
+    let q = m.quot();
+    Ok(q.node(
+        mt_term_kind("explicitBinder"),
+        vec![
+            q.atom("("),
+            q.null(vec![binder]),
+            q.null(vec![q.atom(":"), ty]),
+            q.null(vec![]),
+            q.atom(")"),
+        ],
+    ))
+}
+
+/// `expandForall`: `forall xs : ty, b` is `forall (x₁ : ty) … , b`.
+pub fn expand_forall(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::quot::{arg, args, is_of_kind, matches_null};
+    let m = crate::macro_m::MacroM::new(ctx, st);
+    let r: crate::macro_m::MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &mt_term_kind("forall")) {
+            return m.throw_unsupported();
+        }
+        let ty_opt = arg(&stx, 2);
+        if !matches_null(&ty_opt, 1) {
+            return m.throw_unsupported();
+        }
+        let spec = arg(&ty_opt, 0);
+        if !is_of_kind(&spec, &mt_term_kind("typeSpec")) {
+            return m.throw_unsupported();
+        }
+        let ty = arg(&spec, 1);
+        let mut binders = Vec::new();
+        for b in args(&arg(&stx, 1)) {
+            binders.push(simple_binder_with_type(&m, ty.clone(), b)?);
+        }
+        let q = m.quot();
+        Ok(q.node(
+            mt_term_kind("forall"),
+            vec![
+                q.atom("forall"),
+                q.null(binders),
+                q.null(vec![]),
+                q.atom(","),
+                arg(&stx, 4),
+            ],
+        ))
+    })();
+    m.finish(r)
+}
+
+/// `expandExplicitFun`: `@fun | alts` is `expandMatchAltsIntoMatch` with explicit binders.
+pub fn expand_explicit_fun(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::quot::{arg, is_of_kind};
+    use lean_types::init::prelude::ResultApi as _;
+    let f = arg(&stx, 1);
+    let alts = arg(&f, 1);
+    if !is_of_kind(&stx, &mt_term_kind("explicit"))
+        || !is_of_kind(&f, &mt_term_kind("fun"))
+        || !is_of_kind(&alts, &mt_term_kind("matchAlts"))
+    {
+        use lean_types::init::prelude::{Exception as MacroException, ExceptionApi as _};
+        return lean_types::init::prelude::Result::error(MacroException::unsupported_syntax(), st);
+    }
+    expand_match_alts_into_match(&f, alts, true, ctx, st)
+}
+
+/// `expandLetEqnsDecl letDecl useExplicit`: `let f : t | alts` as a `letIdDecl` whose value is
+/// `expandMatchAltsIntoMatch` of the alternatives.
+pub fn expand_let_eqns_decl(
+    let_decl: &Syntax,
+    use_explicit: bool,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::quot::arg;
+    let mut m = crate::macro_m::MacroM::new(ctx, st);
+    let alts = arg(let_decl, 3);
+    let r: crate::macro_m::MResult<Syntax> = (|| {
+        let val =
+            m.call(|c, s| expand_match_alts_into_match(let_decl, alts, use_explicit, c, s))?;
+        let assign = Syntax::atom(
+            lean_calls::init::prelude::from_ref(let_decl, false),
+            LString::new(" := "),
+        );
+        Ok(Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            mt_term_kind("letIdDecl"),
+            LArray::from_vec(vec![
+                arg(let_decl, 0),
+                arg(let_decl, 1),
+                arg(let_decl, 2),
+                assign,
+                val,
+            ]),
+        ))
+    })();
+    m.finish(r)
+}
