@@ -780,3 +780,4 @@ _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.applyPre
 # pending (batch off until the landing gate): Lean.Elab.Tactic.evalSimpAll = elab::tactic::simp::exports::eval_simp_all
 # pending (batch off until the landing gate): Lean.Elab.Tactic.elabSimpLocals = elab::tactic::simp::exports::elab_simp_locals
 # pending (batch off until the landing gate): Lean.Elab.Tactic.tacticToDischarge = elab::tactic::simp::exports::tactic_to_discharge
+# pending (batch off until the landing gate): Lean.Elab.Tactic.elabSimpConfig = elab::tactic::simp::exports::elab_simp_config
