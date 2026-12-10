@@ -80,6 +80,7 @@ Lean.Compiler.hasSpecializeAttribute = compiler::specialize::has_specialize_attr
 Lean.Compiler.hasNospecializeAttribute = compiler::specialize::has_nospecialize_attribute
 Lean.Compiler.hasWeakSpecializeAttribute = compiler::specialize::has_weak_specialize_attribute
 # Lean.Compiler.MetaAttr:
+# pending (startup, off until its landing gate): _private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2 = compiler::meta_attr::init_fn_meta_ext
 Lean.markMeta = compiler::meta_attr::mark_meta
 Lean.isMarkedMeta = compiler::meta_attr::is_marked_meta
 Lean.isDeclMeta = compiler::meta_attr::is_decl_meta

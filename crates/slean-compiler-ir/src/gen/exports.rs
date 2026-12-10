@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: add8e38f39bb4bcd
+//! ports.txt fingerprint: 1c72280d71638232
 
 lean_obj::export! {
     module lean_compiler_borrowedannotation = "Lean.Compiler.BorrowedAnnotation";
@@ -2125,6 +2125,13 @@ lean_obj::export! {
     }
     port "_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2" = crate::compiler::implemented_by_attr::init_fn_lam_3 {
         fn l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn___lam__3_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_metaattr_pending;
+    port "_private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2" = crate::compiler::meta_attr::init_fn_meta_ext {
+        fn l___private_Lean_Compiler_MetaAttr_0__Lean_initFn_00___x40_Lean_Compiler_MetaAttr_246726276____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
     }
 }
 

@@ -1,5 +1,6 @@
 //! Port of `Lean.Compiler.MetaAttr` (`src/Lean/Compiler/MetaAttr.lean`): `meta` declarations and
-//! the IR phases a declaration is accessible in. The extensions' registrations stay Lean's.
+//! the IR phases a declaration is accessible in. `metaExt`'s registration (its `initFn`) is Rust
+//! too; `declMetaExt`'s stays Lean's.
 
 use lean_calls::lean::compiler::meta_attr::{DECL_META_EXT, META_EXT};
 use lean_containers::TreeSetExt;
@@ -148,4 +149,25 @@ pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
 #[allow(dead_code)]
 fn _unused(p: lean_types::Prod<Obj, Obj>) -> Obj {
     p.fst().clone()
+}
+
+/// `metaExt`'s own name, `decl_name%` of a `private` declaration:
+/// `_private.Lean.Compiler.MetaAttr.0.Lean.metaExt`.
+static PRIVATE_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    let n = slean_core::rt::names::name(&["_private", "Lean", "Compiler", "MetaAttr"]);
+    let n = Name::num(n, lean_obj::Nat::from_u64(0));
+    let n = Name::str(n, lean_obj::LString::new("Lean"));
+    Name::str(n, lean_obj::LString::new("metaExt"))
+});
+
+/// `private builtin_initialize metaExt : TagDeclarationExtension ←
+/// mkTagDeclarationExtension (asyncMode := .async .mainEnv)`: its `initFn`, the defaults spelled
+/// out (`name := decl_name%`, `logWrites := false`).
+pub fn init_fn_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::env_extension::mk_tag_declaration_extension(
+        PRIVATE_META_EXT.get().clone(),
+        AsyncMode::r#async(AsyncBranch::MainEnv),
+        false,
+    )
 }
