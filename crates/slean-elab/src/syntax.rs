@@ -175,3 +175,149 @@ pub mod entries {
         m.finish(r)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Rule kinds (Syntax.lean: inferMacroRulesAltKind, expandNoKindMacroRulesAux)
+
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CommandM;
+
+pub(crate) mod cmd_imports {
+    lean_obj::import! {
+        /// `throwErrorAt ref msg` at `CommandElabM`, as compiled `elabSyntax` specializes it.
+        pub fn throw_error_at(m: &mut lean_types::monad::CommandM<'_>, r#ref: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_throwErrorAt___at___00Lean_Elab_Command_elabSyntax_spec__8___redArg"(r#ref, msg, m..2);
+    }
+}
+
+/// `throwErrorAt ref msg` at `CommandElabM`.
+pub fn throw_error_at_cmd<T>(
+    m: &mut CommandM<'_>,
+    r#ref: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Result<T, Exception> {
+    cmd_imports::throw_error_at(m, r#ref.clone(), msg)?;
+    unreachable!("throwErrorAt returned")
+}
+
+/// `inferMacroRulesAltKind alt`: the kind of the alternative's quoted pattern.
+pub fn infer_macro_rules_alt_kind(alt: &Syntax) -> Result<Name, Exception> {
+    let pats = arg(alt, 1);
+    let ok = is_of_kind(alt, &name(&["Lean", "Parser", "Term", "matchAlt"]))
+        && matches_null(&pats, 1)
+        && matches_null(&arg(&pats, 0), 1);
+    if !ok {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let pat = arg(&arg(&pats, 0), 0);
+    if !lean_calls::lean::syntax::is_quot(&pat) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let quoted = lean_calls::lean::syntax::get_quot_content(pat.clone());
+    Ok(lean_calls::init::prelude::get_kind(quoted))
+}
+
+/// `expandNoKindMacroRulesAux alts cmdName mkCmd`: the alternatives of the first one's kind in
+/// `mkCmd (some k)`, the rest in `mkCmd none` after it.
+pub fn expand_no_kind_macro_rules_aux(
+    m: &mut CommandM<'_>,
+    alts: &[Syntax],
+    cmd_name: &str,
+    mk_cmd: &mut dyn FnMut(
+        &mut CommandM<'_>,
+        Option<Name>,
+        Vec<Syntax>,
+    ) -> Result<Syntax, Exception>,
+) -> Result<Syntax, Exception> {
+    let first = alts.first().cloned().unwrap_or_else(Syntax::missing);
+    let mut k = infer_macro_rules_alt_kind(&first)?;
+    if let NameView::Str { pre, str } = k.view() {
+        if str.as_str() == "antiquot" {
+            k = pre.clone();
+        }
+    }
+    if k == name(&["choice"]) {
+        let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+        let msg = [
+            s("invalid "),
+            s(cmd_name),
+            s(" alternative, multiple interpretations for pattern (solution: specify node kind using `"),
+            s(cmd_name),
+            s(" (kind := ...) ...`)"),
+        ]
+        .into_iter()
+        .reduce(lean_types::lean::message::MessageData::compose)
+        .unwrap();
+        return throw_error_at_cmd(m, &first, msg);
+    }
+    let mut alts_k = Vec::new();
+    for alt in alts {
+        if check_rule_kind(&infer_macro_rules_alt_kind(alt)?, &k) {
+            alts_k.push(alt.clone());
+        }
+    }
+    let mut alts_not_k = Vec::new();
+    for alt in alts {
+        if !check_rule_kind(&infer_macro_rules_alt_kind(alt)?, &k) {
+            alts_not_k.push(alt.clone());
+        }
+    }
+    if alts_not_k.is_empty() {
+        return mk_cmd(m, Some(k), alts_k);
+    }
+    let c1 = mk_cmd(m, Some(k), alts_k)?;
+    let c2 = mk_cmd(m, None, alts_not_k)?;
+    let q = crate::macro_arg_util::command_quot(m);
+    Ok(q.null(vec![c1, c2]))
+}
+
+/// `resolveSyntaxKind k`: `k` checked at the current namespaces, else an error.
+pub fn resolve_syntax_kind(m: &mut CommandM<'_>, k: &Name) -> Result<Name, Exception> {
+    resolve_imports::resolve_syntax_kind(m, k.clone())
+}
+
+mod resolve_imports {
+    lean_obj::import! {
+        /// `resolveSyntaxKind k` (CommandElabM; `checkSyntaxNodeKindAtNamespaces <|> throwError`).
+        pub fn resolve_syntax_kind(m: &mut lean_types::monad::CommandM<'_>, k: lean_types::init::prelude::Name) -> Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_Command_resolveSyntaxKind"(k, m..2);
+    }
+}
+
+/// Port entries of the rule-kind helpers.
+pub mod kind_entries {
+    use super::*;
+    use lean_obj::{LArray, Obj, Value};
+
+    /// `inferMacroRulesAltKind`.
+    pub fn infer_macro_rules_alt_kind(
+        _m: &mut CommandM<'_>,
+        alt: lean_types::init::prelude::TSyntax,
+    ) -> Result<Name, Exception> {
+        super::infer_macro_rules_alt_kind(alt.raw())
+    }
+    /// `expandNoKindMacroRulesAux`.
+    pub fn expand_no_kind_macro_rules_aux(
+        m: &mut CommandM<'_>,
+        alts: &LArray<lean_types::init::prelude::TSyntax>,
+        cmd_name: LString,
+        mk_cmd: Obj,
+    ) -> Result<lean_types::init::prelude::TSyntax, Exception> {
+        let v: Vec<Syntax> = alts.iter().map(|a| a.raw().clone()).collect();
+        let mut f = |m: &mut CommandM<'_>,
+                     k: Option<Name>,
+                     alts: Vec<Syntax>|
+         -> Result<Syntax, Exception> {
+            let a: Vec<Obj> = vec![
+                lean_types::Option::from_option(k).into_obj(),
+                LArray::from_vec(alts).into_obj(),
+            ];
+            lean_obj::closure::Closure::from_obj(mk_cmd.clone())
+                .call(m, a)
+                .map(Syntax::from_obj)
+                .map_err(Exception::from_obj)
+        };
+        super::expand_no_kind_macro_rules_aux(m, &v, cmd_name.as_str(), &mut f)
+            .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
+    }
+}

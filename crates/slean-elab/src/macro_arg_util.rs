@@ -325,37 +325,43 @@ pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: Syntax) -> R<(Syntax, Syntax)
 /// Port entries of `expandMacroArg`.
 pub mod entries {
     use super::*;
+    type TS = lean_types::init::prelude::TSyntax;
 
-    fn pair(r: (Syntax, Syntax)) -> Prod<Syntax, Syntax> {
-        Prod::new(r.0, r.1)
+    fn ts(s: Syntax) -> TS {
+        TS::from_obj(s.into_obj())
+    }
+
+    fn pair(r: (Syntax, Syntax)) -> Prod<TS, TS> {
+        Prod::new(ts(r.0), ts(r.1))
     }
 
     /// `expandMacroArg`.
-    pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: Syntax) -> R<Prod<Syntax, Syntax>> {
-        super::expand_macro_arg(m, stx).map(pair)
+    pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: TS) -> R<Prod<TS, TS>> {
+        super::expand_macro_arg(m, stx.raw().clone()).map(pair)
     }
     /// `expandMacroArg.mkSyntaxAndPat` (private).
     pub fn mk_syntax_and_pat(
         m: &mut CommandM<'_>,
-        id_q: lean_types::Option<Syntax>,
-        id: Syntax,
-        stx: Syntax,
-    ) -> R<Prod<Syntax, Syntax>> {
-        super::mk_syntax_and_pat(m, id_q.get(), &id, &stx).map(pair)
+        id_q: lean_types::Option<TS>,
+        id: TS,
+        stx: TS,
+    ) -> R<Prod<TS, TS>> {
+        let idq = id_q.get().map(|i| i.raw().clone());
+        super::mk_syntax_and_pat(m, idq.as_ref(), id.raw(), stx.raw()).map(pair)
     }
     /// `expandMacroArg.mkSplicePat` (private).
     pub fn mk_splice_pat(
         m: &mut CommandM<'_>,
         kind: Name,
-        stx: Syntax,
-        id: Syntax,
+        stx: TS,
+        id: TS,
         suffix: LString,
-    ) -> R<Syntax> {
-        super::mk_splice_pat(m, kind, &stx, &id, suffix.as_str())
+    ) -> R<TS> {
+        super::mk_splice_pat(m, kind, stx.raw(), id.raw(), suffix.as_str()).map(ts)
     }
     /// `expandMacroArg.mkAntiquotNode` (private).
-    pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: Syntax, term: Syntax) -> R<Syntax> {
-        super::mk_antiquot_node(m, &stx, &term)
+    pub fn mk_antiquot_node(m: &mut CommandM<'_>, stx: TS, term: TS) -> R<TS> {
+        super::mk_antiquot_node(m, stx.raw(), term.raw()).map(ts)
     }
     #[allow(dead_code)]
     fn _o(o: Obj) -> Obj {

@@ -69,7 +69,9 @@ pub mod pre_definition {
     }
 }
 pub mod macro_arg_util;
+pub mod macro_elab;
 pub mod macro_m;
+pub mod macro_rules;
 pub mod mixfix;
 pub mod notation;
 pub mod quot;
