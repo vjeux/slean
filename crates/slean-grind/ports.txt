@@ -1663,3 +1663,6 @@ Lean.Meta.Grind.Arith.CommRing.reify? = arith::comm_ring::reify::reify_q
 Lean.Meta.Grind.Arith.CommRing.ncreify? = arith::comm_ring::reify::ncreify_q
 Lean.Meta.Grind.Arith.CommRing.sreify? = arith::comm_ring::reify::sreify_q
 Lean.Meta.Grind.Arith.CommRing.ncsreify? = arith::comm_ring::reify::ncsreify_q
+
+# kernel batch 18 (pending until the batch's landing gate)
+# pending: Lean.Meta.Grind.mkGoalCore = main_run::mk_goal_core

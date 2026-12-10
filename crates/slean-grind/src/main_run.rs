@@ -371,3 +371,124 @@ pub fn mk_result(
         rings,
     ))
 }
+
+/// `mkGoalCore mvarId`: a new goal for the metavariable (its names exposed under
+/// `Config.clean`), every `GoalState` field its default but the theorem sets of the extensions,
+/// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
+/// `Ordering.eq` internalized.
+pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
+    use lean_containers::{PersistentArrayExt, PersistentHashSetExt};
+    use lean_types::List;
+    use lean_types::init::data::queue::{Queue, QueueApi};
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
+    use lean_types::lean::meta::tactic::grind::types::{
+        EMatchState, EMatchStateApi, GoalApi, GoalState, GoalStateApi, InjectiveState,
+        InjectiveStateApi, SplitState, SplitStateApi,
+    };
+    let config = crate::grind_m::get_config(m)?;
+    let mvar_id = if config.clean() {
+        lean_calls::lean::meta::tactic::expose_names::expose_names(grind_meta(m), mvar_id)?
+    } else {
+        mvar_id
+    };
+    let sym = m.inner_mut().inner_mut();
+    let true_expr = slean_sym::sym_m::get_true_expr(sym)?;
+    let false_expr = slean_sym::sym_m::get_false_expr(sym)?;
+    let btrue_expr = slean_sym::sym_m::get_bool_true_expr(sym)?;
+    let bfalse_expr = slean_sym::sym_m::get_bool_false_expr(sym)?;
+    let nat_zero_expr = slean_sym::sym_m::get_nat_zero_expr(sym)?;
+    let ord_eq_expr = slean_sym::sym_m::get_ordering_eq_expr(sym)?;
+    let extensions = crate::grind_m::get_extensions(m)?;
+    let thm_ematch: Vec<Obj> = extensions
+        .iter()
+        .map(|e| e.ematch().clone().into_obj())
+        .collect();
+    let thm_inj: Vec<Obj> = extensions
+        .iter()
+        .map(|e| e.inj().clone().into_obj())
+        .collect();
+    let clean = crate::main_hyps::mk_clean_state(m, &mvar_id)?;
+    let sstates = lift_io(m, crate::types_solvers::solvers_mk_initial_states())?;
+    let phash_map = || PersistentHashMap::<ExprPtr, Nat>::empty().into_obj();
+    let phash_set = || PersistentHashSet::<ExprPtr>::empty().into_obj();
+    let parray = || PersistentArray::<Expr>::empty().into_obj();
+    let zero = || Nat::small(0);
+    let ematch = EMatchState::mk(
+        lean_obj::LArray::<Obj>::from_vec(thm_ematch).into_obj(),
+        zero(),
+        parray(),
+        parray(),
+        zero(),
+        zero(),
+        zero(),
+        phash_set(),
+        zero(),
+        phash_set(),
+        phash_map(),
+    );
+    let inj = InjectiveState::mk(
+        lean_obj::LArray::<Obj>::from_vec(thm_inj).into_obj(),
+        phash_map(),
+    );
+    let split = SplitState::mk(
+        zero(),
+        List::nil(),
+        Value::from_obj(lean_containers::hash_map::raw::empty(8)),
+        phash_set(),
+        List::nil(),
+        List::nil(),
+        Value::from_obj(lean_containers::hash_map::raw::empty(8)),
+        phash_map(),
+    );
+    let state = GoalState::mk(
+        zero(),
+        phash_map(),
+        parray(),
+        phash_map(),
+        phash_set(),
+        phash_map(),
+        phash_set(),
+        lean_obj::LArray::new(),
+        lean_obj::LArray::new(),
+        false,
+        zero(),
+        Queue::mk(List::nil(), List::nil()),
+        parray(),
+        phash_map(),
+        ematch,
+        inj,
+        split,
+        clean,
+        sstates,
+    );
+    let goal = Goal::mk(state, mvar_id);
+    let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
+        use crate::main_hyps::init_enode_core;
+        init_enode_core(g, false_expr, true, false)?;
+        init_enode_core(g, true_expr, true, false)?;
+        init_enode_core(g, btrue_expr, false, true)?;
+        init_enode_core(g, bfalse_expr, false, true)?;
+        init_enode_core(g, nat_zero_expr, true, false)?;
+        init_enode_core(g, ord_eq_expr, false, true)
+    })?;
+    Ok(goal)
+}
+
+/// `liftIOCore` (`MonadLift IO CoreM`): an `IO` error as `Exception.error ref (toString err)`.
+fn lift_io<T>(
+    m: &mut GrindM<'_>,
+    r: std::result::Result<T, lean_types::init::system::io_error::Error>,
+) -> Res<T> {
+    r.map_err(|e| {
+        let core = grind_core(m);
+        let r = slean_core::rt::core_m::CoreOps::ref_(core);
+        let msg = slean_core::rt::imports::string_to_message_data(
+            lean_calls::init::system::io_error::to_string(e),
+        );
+        Exception::error(r, msg)
+    })
+}
