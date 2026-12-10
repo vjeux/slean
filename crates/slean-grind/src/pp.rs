@@ -796,3 +796,13 @@ pub fn entry_goal_to_message_data(
 ) -> Res<MessageData> {
     goal_to_message_data(m, &goal, &config, &rings)
 }
+
+/// `isGadget declName` (private, `PP.lean`).
+pub fn is_gadget(decl_name: &lean_types::init::prelude::Name) -> bool {
+    decl_name == NESTED_DECIDABLE.get() || decl_name == LEFT_INV.get()
+}
+
+/// `isBuiltin declName` (private, `PP.lean`).
+pub fn is_builtin(decl_name: &lean_types::init::prelude::Name) -> bool {
+    decl_name == ITE.get() || decl_name == DITE.get() || decl_name == CAST.get()
+}

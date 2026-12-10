@@ -428,3 +428,31 @@ pub fn hash_ematch_theorem_ptr_unsafe_1(
     use lean_obj::Value;
     (thm.as_obj().addr() as u64) >> 3
 }
+
+/// `isMatchCongrEqConst e` (private, `EMatchTheorem.lean`): a constant naming a match
+/// congruence equation.
+pub fn is_match_congr_eq_const(m: &mut CoreM<'_>, e: Expr) -> Res<bool> {
+    match e.view() {
+        lean_types::lean::expr::ExprView::Const { decl_name, .. } => {
+            is_match_congr_eq_decl_name(m, decl_name)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// `ensureNoMinIndexable minIndexable` (private, `EMatchTheorem.lean`).
+pub fn ensure_no_min_indexable(
+    m: &mut lean_types::monad::MetaM<'_>,
+    min_indexable: bool,
+) -> Res<()> {
+    if !min_indexable {
+        return Ok(());
+    }
+    use slean_core::rt::core_m::CoreOps;
+    use slean_core::rt::trace::TraceM;
+    let r = m.inner_mut().ref_();
+    let msg = m.add_message_context(slean_core::rt::message::of_text(
+        "redundant modifier `!` in `grind` attribute",
+    ))?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}

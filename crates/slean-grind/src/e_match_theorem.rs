@@ -342,3 +342,8 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
 pub fn norm_config() -> lean_types::init::grind::config::Config {
     NORM_CONFIG.get().clone()
 }
+
+/// `isGroundPattern e` (private): `groundPattern? e |>.isSome`.
+pub fn is_ground_pattern(e: &Expr) -> bool {
+    ground_pattern_q(e).get().is_some()
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4d9ee0657f32b4b9
+//! ports.txt fingerprint: b0ddefa15db40e0b
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9324,6 +9324,22 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_ematchtheorem_pending;
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isGroundPattern" = crate::e_match_theorem::is_ground_pattern {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isGroundPattern(x0: &lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isGroundPattern___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.isMatchCongrEqConst" = crate::emt_misc::is_match_congr_eq_const {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isMatchCongrEqConst(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_isMatchCongrEqConst___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ensureNoMinIndexable" = crate::emt_misc::ensure_no_min_indexable {
+        fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_ensureNoMinIndexable(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_ensureNoMinIndexable___boxed;
+    }
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_ematchtheoremptr_pending;
     port "Lean.Meta.Grind.instHashableEMatchTheoremPtr._lam_0" = crate::emt_misc::inst_hashable_ematch_theorem_ptr_lam {
         fn l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0(x0: &lean_obj::Obj) -> u64;
@@ -9378,6 +9394,18 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Order.instDecidableLTWeight" = crate::order::order_m::inst_decidable_lt_weight {
         fn l_Lean_Meta_Grind_Order_instDecidableLTWeight(x0: &lean_types::lean::meta::tactic::grind::order::types::Weight, x1: &lean_types::lean::meta::tactic::grind::order::types::Weight) -> bool;
         boxed l_Lean_Meta_Grind_Order_instDecidableLTWeight___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_pp_pending;
+    port "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.isGadget" = crate::pp::is_gadget {
+        fn l___private_Lean_Meta_Tactic_Grind_PP_0__Lean_Meta_Grind_isGadget(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Grind_PP_0__Lean_Meta_Grind_isGadget___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.isBuiltin" = crate::pp::is_builtin {
+        fn l___private_Lean_Meta_Tactic_Grind_PP_0__Lean_Meta_Grind_isBuiltin(x0: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Grind_PP_0__Lean_Meta_Grind_isBuiltin___boxed;
     }
 }
 
