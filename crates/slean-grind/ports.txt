@@ -1658,3 +1658,8 @@ _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.Solvers.mkActionCore.go 
 Lean.Meta.Grind.Solvers.mkAction = finish::solvers_mk_action
 Lean.Meta.Grind.Solvers.mkAction._lam_0 = finish::entry_mk_action_lam_0 (via Lean.Meta.Grind.GrindM)
 Lean.Meta.Grind.Solvers.mkAction._lam_1 = finish::entry_mk_action_lam_1 (via Lean.Meta.Grind.GrindM)
+# grind-elab's CommRing.Reify (batch 10): reification at the solver monads through Sym.Arith's generic reifiers.
+# pending (batch 10, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.reify? = arith::comm_ring::reify::reify_q
+# pending (batch 10, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.ncreify? = arith::comm_ring::reify::ncreify_q
+# pending (batch 10, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.sreify? = arith::comm_ring::reify::sreify_q
+# pending (batch 10, written, not yet gated): Lean.Meta.Grind.Arith.CommRing.ncsreify? = arith::comm_ring::reify::ncsreify_q

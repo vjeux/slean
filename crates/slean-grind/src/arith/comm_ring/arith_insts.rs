@@ -9,7 +9,7 @@
 
 use crate::arith::comm_ring::{non_comm, ring_m, semiring_m};
 use crate::handles::Res;
-use lean_containers::PersistentArrayExt;
+use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::Nat;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
@@ -22,6 +22,16 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
 use lean_types::monad::{GoalM, MetaM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
 use slean_sym::arith::monad::{ArithM, no_instance};
+
+/// `mkVar e` at a solver monad: `e` must already be internalized (its `ENode`s exist).
+macro_rules! solver_mk_var {
+    ($self:ident, $e:ident, $what:literal, $core:ident) => {{
+        if !crate::goal_types::already_internalized($self.0.inner_mut(), $e)? {
+            return not_internalized($self.0.inner_mut(), $what, $e);
+        }
+        $core($self.0, $e)
+    }};
+}
 
 /// `canonExpr e` in the solver monads: `shareCommon (← canon e)`.
 fn goal_canon_expr(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
@@ -96,6 +106,12 @@ impl<'b, 'a> ArithM<'a> for RingArith<'b, 'a> {
             x,
         ))
     }
+    fn mk_var(&mut self, e: &Expr) -> Res<Nat> {
+        solver_mk_var!(self, e, "ring", ring_mk_var_core)
+    }
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        goal_report_issue_if_verbose(self.0.inner_mut(), msg)
+    }
 }
 
 /// `SemiringM`'s instances: `MonadCanon`, `MonadCommSemiring` (and `MonadSemiring` from it),
@@ -145,6 +161,12 @@ impl<'b, 'a> ArithM<'a> for SemiringArith<'b, 'a> {
     fn get_var(&mut self, _: &Nat) -> Res<Expr> {
         no_instance(self.meta(), "MonadGetVar SemiringM")
     }
+    fn mk_var(&mut self, e: &Expr) -> Res<Nat> {
+        solver_mk_var!(self, e, "semiring", semiring_mk_s_var_core)
+    }
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        goal_report_issue_if_verbose(self.0.inner_mut(), msg)
+    }
 }
 
 /// `NonCommRingM`'s instances: `MonadCanon`, `MonadRing`, `MonadGetVar`.
@@ -192,6 +214,12 @@ impl<'b, 'a> ArithM<'a> for NcRingArith<'b, 'a> {
             x,
         ))
     }
+    fn mk_var(&mut self, e: &Expr) -> Res<Nat> {
+        solver_mk_var!(self, e, "ring", nc_ring_mk_var_core)
+    }
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        goal_report_issue_if_verbose(self.0.inner_mut(), msg)
+    }
 }
 
 /// `NonCommSemiringM`'s instances: `MonadCanon`, `MonadSemiring`.
@@ -235,4 +263,139 @@ impl<'b, 'a> ArithM<'a> for NcSemiringArith<'b, 'a> {
     fn get_var(&mut self, _: &Nat) -> Res<Expr> {
         no_instance(self.meta(), "MonadGetVar NonCommSemiringM")
     }
+    fn mk_var(&mut self, e: &Expr) -> Res<Nat> {
+        solver_mk_var!(self, e, "semiring", nc_semiring_mk_s_var_core)
+    }
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        goal_report_issue_if_verbose(self.0.inner_mut(), msg)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// `MonadMkVar`: `mkVar e := do unless (← alreadyInternalized e) do throwError …; mkVarCore e`
+// (`mkSVarCore` for the semirings), the generic `mkVarCore`/`mkSVarCore` written per monad.
+// ---------------------------------------------------------------------------------------------
+
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+
+/// The "not internalized" error of a ring (`what` = "ring") or semiring term.
+fn not_internalized<T>(g: &mut GoalM<'_>, what: &str, e: &Expr) -> Res<T> {
+    crate::handles::throw_error(
+        g,
+        slean_core::m!(
+            format!("`grind` internal error, {what} term has not been internalized"),
+            slean_core::rt::message::indent_expr(e)
+        ),
+    )
+}
+
+/// `varMap.find? { expr := e }`.
+fn find_var(var_map: &lean_obj::Obj, e: &Expr) -> Option<Nat> {
+    <PersistentHashMap<ExprPtr, Nat> as lean_obj::Value>::cast_ref(var_map)
+        .find(&ExprPtr::mk(e.clone()))
+        .cloned()
+}
+
+/// `{ s with vars := s.vars.push e, varMap := s.varMap.insert { expr := e } var }`'s two fields.
+fn push_var(vars: &lean_obj::Obj, var_map: &lean_obj::Obj, e: &Expr, var: &Nat) -> (Obj, Obj) {
+    let vars = PersistentArray::<Expr>::from_obj(vars.clone()).push(e.clone());
+    let var_map = PersistentHashMap::<ExprPtr, Nat>::from_obj(var_map.clone())
+        .insert(ExprPtr::mk(e.clone()), var.clone());
+    (vars.into_obj(), var_map.into_obj())
+}
+
+use lean_obj::Obj;
+
+/// `ringExt.markTerm e`.
+fn mark_ring_term(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    lean_calls::lean::meta::tactic::grind::types::mark_term(
+        g,
+        lean_calls::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
+            .get()
+            .clone(),
+        e.clone(),
+    )?;
+    Ok(())
+}
+
+/// `mkVarCore e` at `RingM` (`MonadRingState` from `MonadCommRingState`; `setTermRingId`).
+fn ring_mk_var_core(m: &mut RingM<'_>, e: &Expr) -> Res<Nat> {
+    let s = ring_m::get_comm_ring_state(m)?.to_ring_state().clone();
+    if let Some(var) = find_var(s.var_map(), e) {
+        return Ok(var);
+    }
+    let var = Nat::from_u64(PersistentArrayExt::size(
+        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
+    ) as u64);
+    super::types::modify_comm_ring_state(m, |cs| {
+        let rs = cs.to_ring_state().clone();
+        let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
+        cs.with_to_ring_state(rs.with_vars(vars).with_var_map(var_map))
+    });
+    ring_m::set_term_ring_id(m, e.clone())?;
+    mark_ring_term(m.inner_mut(), e)?;
+    Ok(var)
+}
+
+/// `mkVarCore e` at `NonCommRingM`.
+fn nc_ring_mk_var_core(m: &mut NonCommRingM<'_>, e: &Expr) -> Res<Nat> {
+    let s = non_comm::nc_get_ring_state(m)?;
+    if let Some(var) = find_var(s.var_map(), e) {
+        return Ok(var);
+    }
+    let var = Nat::from_u64(PersistentArrayExt::size(
+        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
+    ) as u64);
+    super::types::modify_nc_ring_state(m, |rs| {
+        let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
+        rs.with_vars(vars).with_var_map(var_map)
+    });
+    non_comm::set_term_non_comm_ring_id(m, e.clone())?;
+    mark_ring_term(m.inner_mut(), e)?;
+    Ok(var)
+}
+
+/// `mkSVarCore e` at `SemiringM`.
+fn semiring_mk_s_var_core(m: &mut SemiringM<'_>, e: &Expr) -> Res<Nat> {
+    let s = semiring_m::get_semiring_state(m)?;
+    if let Some(var) = find_var(s.var_map(), e) {
+        return Ok(var);
+    }
+    let var = Nat::from_u64(PersistentArrayExt::size(
+        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
+    ) as u64);
+    super::types::modify_semiring_state(m, |ss| {
+        let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
+        ss.with_vars(vars).with_var_map(var_map)
+    });
+    semiring_m::set_term_semiring_id(m, e.clone())?;
+    mark_ring_term(m.inner_mut(), e)?;
+    Ok(var)
+}
+
+/// `mkSVarCore e` at `NonCommSemiringM`.
+fn nc_semiring_mk_s_var_core(m: &mut NonCommSemiringM<'_>, e: &Expr) -> Res<Nat> {
+    let s = non_comm::nc_get_semiring_state(m)?;
+    if let Some(var) = find_var(s.var_map(), e) {
+        return Ok(var);
+    }
+    let var = Nat::from_u64(PersistentArrayExt::size(
+        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
+    ) as u64);
+    super::types::modify_nc_semiring_state(m, |ss| {
+        let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
+        ss.with_vars(vars).with_var_map(var_map)
+    });
+    non_comm::set_term_non_comm_semiring_id(m, e.clone())?;
+    mark_ring_term(m.inner_mut(), e)?;
+    Ok(var)
+}
+
+/// `reportIssue! msg` in a solver monad (through its `SymM` layer).
+fn goal_report_issue_if_verbose(
+    g: &mut GoalM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<()> {
+    slean_sym::sym_m::report_issue_if_verbose(crate::handles::sym(g), msg)
 }

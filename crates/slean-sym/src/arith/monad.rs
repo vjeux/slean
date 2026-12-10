@@ -15,7 +15,7 @@ use lean_types::monad::{MetaM, NormM};
 type Res<T> = Result<T, Exception>;
 
 /// The operations of `MonadCanon`, `MonadRing`, `MonadCommRing`, `MonadSemiring`,
-/// `MonadCommSemiring` and `MonadGetVar`, and the `MetaM` layer the functions check instances and
+/// `MonadCommSemiring`, `MonadGetVar` and `MonadMkVar`, and the `MetaM` layer the functions check instances and
 /// raise errors in.
 pub trait ArithM<'a> {
     /// The `MetaM` layer.
@@ -42,6 +42,10 @@ pub trait ArithM<'a> {
     fn modify_comm_semiring(&mut self, f: impl FnOnce(CommSemiring) -> CommSemiring) -> Res<()>;
     /// `getVar x` (`MonadGetVar`).
     fn get_var(&mut self, x: &lean_obj::Nat) -> Res<Expr>;
+    /// `mkVar e` (`MonadMkVar`).
+    fn mk_var(&mut self, e: &Expr) -> Res<lean_obj::Nat>;
+    /// `reportIssue! msg` (`Sym.reportIssueIfVerbose`, through `MonadLiftT SymM`).
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()>;
 }
 
 /// An internal error for a class the monad has no instance of.
@@ -90,5 +94,11 @@ impl<'a> ArithM<'a> for NormM<'a> {
     }
     fn get_var(&mut self, x: &lean_obj::Nat) -> Res<Expr> {
         Ok(crate::arith::norm::get_var(self, x))
+    }
+    fn mk_var(&mut self, e: &Expr) -> Res<lean_obj::Nat> {
+        Ok(crate::arith::norm::mk_var(self, e))
+    }
+    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
+        crate::sym_m::report_issue_if_verbose(crate::arith::norm::nsym(self), msg)
     }
 }

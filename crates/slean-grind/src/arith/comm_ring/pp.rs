@@ -317,4 +317,10 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
             ),
         })
     }
+    fn mk_var(&mut self, _: &lean_types::lean::expr::Expr) -> Res<Nat> {
+        slean_sym::arith::monad::no_instance(self.meta, "MonadMkVar PP.M")
+    }
+    fn report_issue_if_verbose(&mut self, _: MessageData) -> Res<()> {
+        slean_sym::arith::monad::no_instance(self.meta, "MonadLiftT SymM PP.M")
+    }
 }
