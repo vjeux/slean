@@ -966,3 +966,68 @@ pub fn add_homo_pred_attr(
         .map(|_| ())
     })
 }
+
+/// `addHomoAttr`'s `validate`: `validateHomoTheorem`, then the source type of an `=`-injection
+/// rule recorded in `homoSourceTypesExt`.
+fn homo_validate(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: &Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    validate_homo_theorem(m, decl_name)?;
+    if let Some(f) = check_eq_injection_q(m, decl_name)? {
+        lean_calls::lean::meta::tactic::grind::homo::scoped_env_extension_add_at_add_homo_attr(
+            m,
+            lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT
+                .get()
+                .clone(),
+            f.into_obj(),
+            attr_kind as u8,
+        )?;
+    }
+    Ok(())
+}
+
+/// `addHomoAttr declName attrKind fallback` (`Homo.lean`, tactic-meta track): validates and
+/// registers a `[grind hom]` rule; a `fallback` rule is tried only when no other applies.
+pub fn add_homo_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    fallback: bool,
+) -> Res<()> {
+    use lean_types::lean::meta::sym::simp::theorems::TheoremApi as _;
+    if fallback {
+        homo_validate(m, &decl_name, attr_kind)?;
+        let thm = lean_calls::lean::meta::sym::simp::theorems::mk_theorem_from_decl(m, decl_name)?;
+        lean_calls::lean::meta::tactic::grind::homo::scoped_env_extension_add_at_add_homo_attr(
+            m,
+            lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT
+                .get()
+                .clone(),
+            thm.with_fallback(true).into_obj(),
+            attr_kind as u8,
+        )?;
+        return Ok(());
+    }
+    // `(validate := validate)`: applied to each declaration `addSymSimpDecl` registers.
+    let validate = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+        1,
+        move |m, mut args| {
+            let n = Name::from_obj(args.pop().expect("one argument"));
+            homo_validate(m, &n, attr_kind)
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    lean_calls::lean::meta::sym::simp::attr::add_sym_simp_decl(
+        m,
+        lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT
+            .get()
+            .clone(),
+        decl_name,
+        attr_kind as u8,
+        validate.into_obj(),
+    )
+    .map(|_| ())
+}

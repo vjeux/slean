@@ -91,6 +91,7 @@ Lean.Meta.Tactic.Grind.Main
 Lean.Meta.Tactic.Grind.SimpUtil
 Lean.Meta.Tactic.Grind.ExtAttr
 Lean.Meta.Tactic.Grind.Injective
+Lean.Meta.Sym.Simp.Attr
 Lean.Meta.Tactic.Grind.Action
 Lean.Meta.Tactic.Grind.Solve
 Lean.Meta.Tactic.Grind.Split
