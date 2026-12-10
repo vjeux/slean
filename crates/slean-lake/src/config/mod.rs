@@ -6,6 +6,7 @@ pub mod artifact;
 pub mod cache;
 pub mod config_decl;
 pub mod config_target;
+pub mod context;
 pub mod defaults;
 pub mod dependency;
 pub mod dynlib;
