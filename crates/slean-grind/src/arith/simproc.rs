@@ -514,3 +514,39 @@ pub fn add_simproc(
     }
     Ok(s)
 }
+
+name! {
+    NFI_INV = "Inv.inv",
+    NFI_NAT_CAST = "NatCast.natCast",
+    NFI_OF_NAT = "OfNat.ofNat",
+}
+
+/// `normFieldInv` (simproc): an inverse in a field normalized to its numeral value
+/// (`normFieldExpr?`, kernel-checked), unless its argument is already a cast or a numeral.
+pub fn norm_field_inv(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
+    // The monadic `let_expr`: `instantiateMVarsIfMVarApp`.
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(m), &e);
+    let (f, a) = spine(&e);
+    let Some([alpha, _, arg]) = app_of(&f, &a, NFI_INV.get(), 3) else {
+        return Ok(step_continue());
+    };
+    let (alpha, arg) = (alpha.clone(), arg.clone());
+    if is_not_field_quick(&alpha) {
+        return Ok(step_continue());
+    }
+    let (g, b) = spine(&arg);
+    if app_of(&g, &b, NFI_NAT_CAST.get(), 3).is_some()
+        || app_of(&g, &b, NFI_OF_NAT.get(), 3).is_some()
+    {
+        return Ok(step_continue());
+    }
+    let Some(p) = crate::arith::field_norm_num::norm_field_expr_q(meta(m), e.clone(), alpha)?
+        .get()
+        .cloned()
+    else {
+        return Ok(step_continue());
+    };
+    let (expr, h) = (p.fst().clone(), p.snd().clone());
+    lean_calls::lean::meta::check::check_with_kernel(meta(m), h.clone())?;
+    Ok(step_done(expr, Some(h)))
+}
