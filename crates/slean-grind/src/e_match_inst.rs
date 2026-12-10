@@ -781,14 +781,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
     let all_assigned = mvars.iter().all(|x| is_assigned(meta_m(m), &mvar_id_of(x)));
     let sources = c.sources().clone();
     if all_assigned {
-        lean_calls::lean::meta::tactic::grind::e_match::add_new_instance(
-            m,
-            thm,
-            proof_app,
-            c.r#gen(),
-            guards,
-            &sources,
-        )?;
+        crate::e_match_add::add_new_instance(m, thm, proof_app, c.r#gen(), guards, &sources)?;
         return Ok(());
     }
     let pending: Vec<Expr> = mvars
@@ -823,14 +816,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         true,
         0,
     )?;
-    lean_calls::lean::meta::tactic::grind::e_match::add_new_instance(
-        m,
-        thm,
-        proof,
-        c.r#gen(),
-        guards,
-        &sources,
-    )?;
+    crate::e_match_add::add_new_instance(m, thm, proof, c.r#gen(), guards, &sources)?;
     Ok(())
 }
 

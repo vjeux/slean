@@ -152,3 +152,6 @@ Lean.Meta.Grind.EMatch.checkSize = e_match_inst::entry_check_size
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.isValue = e_match_inst::entry_is_value
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.checkConstraints = e_match_inst::entry_check_constraints
 _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.collectGuards = e_match_inst::entry_collect_guards
+_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.addNewInstance = e_match_add::add_new_instance
+Lean.Meta.Grind.NormalizePattern.main = normalize_pattern::main
+Lean.Meta.Grind.SymbolPriorities.getPrio = normalize_pattern::symbol_priorities_get_prio
