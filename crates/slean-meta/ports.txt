@@ -555,3 +555,5 @@ Lean.FVarId.ppAsBinder = pp_binder::exports::fvar_id_pp_as_binder
 # pending (batch off until the landing gate): Lean.Meta.reduceBinNatPred = whnf::exports::reduce_bin_nat_pred
 # pending (batch off until the landing gate): Lean.Meta.whnfHeadPred = whnf::exports::whnf_head_pred
 # pending (batch off until the landing gate): Lean.Meta.reduceProjOf? = whnf::exports::reduce_proj_of_q
+# pending (batch off until the landing gate): Lean.getCasesInfo? = cases_info::exports::get_cases_info_q
+# pending (batch off until the landing gate): Lean.CasesInfo.numAlts = cases_info::exports::num_alts

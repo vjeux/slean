@@ -25,6 +25,7 @@ pub mod args_packer;
 pub mod basic;
 pub mod binder_name_hint;
 pub mod canonicalizer;
+pub mod cases_info;
 pub mod check;
 pub mod closure;
 pub mod coe;
