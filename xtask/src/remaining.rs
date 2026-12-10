@@ -190,6 +190,62 @@ pub enum Status {
     Left,
 }
 
+/// The declarations a module's `.ilean` (the reference toolchain's) starts at each source line,
+/// 1-based: the generated names of anonymous instances (`instance : ToJson X` is
+/// `instToJsonX`), which port-context names `<ns>.<instance at line N>` (server, Dec 10).
+pub fn ilean_decls(rel: &str) -> BTreeMap<usize, Vec<String>> {
+    let mut out: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    let Ok(sysroot) = crate::gen_check::lean_sysroot() else {
+        return out;
+    };
+    let rel = rel.strip_prefix("lake/").unwrap_or(rel);
+    let path = sysroot.join("lib/lean").join(rel).with_extension("ilean");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return out;
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return out;
+    };
+    if let Some(d) = v["decls"].as_object() {
+        for (name, r) in d {
+            if let Some(l) = r.get(0).and_then(|x| x.as_u64()) {
+                out.entry(l as usize + 1).or_default().push(name.clone());
+            }
+        }
+    }
+    out
+}
+
+/// [`status`] of a chunk named `name`, an anonymous instance resolved to the declarations its
+/// line starts (`decls`, [`ilean_decls`]): the best status among them.
+pub fn chunk_status(
+    name: &str,
+    module: &str,
+    decls: &BTreeMap<usize, Vec<String>>,
+    on: &BTreeSet<String>,
+    pending: &BTreeSet<String>,
+    fns: &BTreeMap<String, BTreeSet<String>>,
+) -> Status {
+    if let Some(names) = name
+        .split("<instance at line ")
+        .nth(1)
+        .and_then(|r| r.trim_end_matches('>').parse::<usize>().ok())
+        .and_then(|n| decls.get(&n))
+    {
+        let sts: Vec<Status> = names
+            .iter()
+            .map(|x| status(x, module, on, pending, fns))
+            .collect();
+        for want in [Status::On, Status::Pending, Status::Internal] {
+            if sts.contains(&want) {
+                return want;
+            }
+        }
+        return Status::Left;
+    }
+    status(name, module, on, pending, fns)
+}
+
 /// The status of a declaration of `module` named `name` (its source name).
 pub fn status(
     name: &str,
@@ -358,9 +414,10 @@ pub fn remaining(
         // axioms) need no port.
         let cs: Vec<_> = chunks(&text).into_iter().filter(|c| !no_code(c)).collect();
         let lines_of = |c: &crate::port_context::Chunk| code.range(c.start..=c.end).count();
+        let decls = ilean_decls(&m.rel);
         let st: Vec<Status> = cs
             .iter()
-            .map(|c| status(&c.name, &m.name, on, pending, fns))
+            .map(|c| chunk_status(&c.name, &m.name, &decls, on, pending, fns))
             .collect();
         let left = out
             .entry(crate::porting::owner(&m.name).to_string())
@@ -468,6 +525,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .ok_or_else(|| format!("{module}: no source under {}", src.display()))?;
         let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
         let code = code_lines(&text);
+        let decls = ilean_decls(&rel);
         println!(
             "{module}: Rust functions of files porting it: {}",
             fns.get(module.as_str()).map_or(0, |f| f.len())
@@ -477,7 +535,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let s = if no_code(&c) {
                 "no code".to_string()
             } else {
-                format!("{:?}", status(&c.name, module, &on, &pending, &fns))
+                format!(
+                    "{:?}",
+                    chunk_status(&c.name, module, &decls, &on, &pending, &fns)
+                )
             };
             println!("{s:10} {n:5}  {} {}", c.kind, c.name);
         }
@@ -568,7 +629,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let cs: Vec<_> = chunks(&text).into_iter().filter(|c| !no_code(c)).collect();
             let st: Vec<Status> = cs
                 .iter()
-                .map(|c| status(&c.name, &m.name, &on, &pending, &fns))
+                .map(|c| chunk_status(&c.name, &m.name, &ilean_decls(&m.rel), &on, &pending, &fns))
                 .collect();
             let left: usize = cs
                 .iter()
@@ -756,6 +817,49 @@ pub fn wip_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR26: an anonymous instance (port-context's `<ns>.<instance at line N>`) counts
+    /// with the status of the declarations its line starts in the .ilean (`instToJsonX`), not as
+    /// left (server, Dec 10).
+    #[test]
+    fn anonymous_instances_resolve_to_their_generated_names() {
+        let decls: BTreeMap<usize, Vec<String>> =
+            [(20, vec!["Lean.Lsp.instFileSourceX".to_string()])]
+                .into_iter()
+                .collect();
+        let on: BTreeSet<String> = ["Lean.Lsp.instFileSourceX".to_string()]
+            .into_iter()
+            .collect();
+        let none = BTreeSet::new();
+        let fns = BTreeMap::new();
+        let m = "Lean.Server.FileSource";
+        assert_eq!(
+            chunk_status(
+                "Lean.Lsp.<instance at line 20>",
+                m,
+                &decls,
+                &on,
+                &none,
+                &fns
+            ),
+            Status::On
+        );
+        assert_eq!(
+            chunk_status(
+                "Lean.Lsp.<instance at line 23>",
+                m,
+                &decls,
+                &on,
+                &none,
+                &fns
+            ),
+            Status::Left
+        );
+        assert_eq!(
+            chunk_status("Lean.Lsp.instFileSourceX", m, &decls, &on, &none, &fns),
+            Status::On
+        );
+    }
 
     /// spec 040 FR26: a declaration is ported when an active entry names it (on), a pending
     /// entry does, or a Rust function of a file porting its module mirrors its name
