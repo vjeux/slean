@@ -19,6 +19,7 @@ pub mod message;
 pub mod name;
 pub mod native_lib;
 pub mod opaque;
+pub mod ord_hash_set;
 pub mod proc;
 pub mod rb_array;
 pub mod reservoir;
