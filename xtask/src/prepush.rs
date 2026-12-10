@@ -112,6 +112,54 @@ pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, 
     Ok(graph)
 }
 
+/// The Lean modules two crates swap (an `export!` block for the same `module` in two crates'
+/// `src/gen/exports.rs`): each defines the module's exports, so a binary holding both fails to
+/// link. An error names each such module and its crates (spec 004 FR15).
+pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
+    let swaps = module_swaps(root);
+    let twice: Vec<String> = swaps
+        .iter()
+        .filter(|(_, crates)| crates.len() > 1)
+        .map(|(m, crates)| format!("{m} ({})", crates.join(", ")))
+        .collect();
+    if twice.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Lean modules swapped by two crates (their exports would be defined twice): {}; keep each module's entries in one crate's ports.txt",
+            twice.join("; ")
+        ))
+    }
+}
+
+/// Each Lean module an `export!` block swaps, with the crates whose generated exports hold one.
+pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        let name = d.file_name().to_string_lossy().to_string();
+        for l in text.lines() {
+            if let Some(m) = l
+                .trim()
+                .strip_prefix("module ")
+                .and_then(|r| r.split_once('"'))
+                .and_then(|(_, r)| r.split_once('"'))
+            {
+                let v = out.entry(m.0.to_string()).or_default();
+                if !v.contains(&name) {
+                    v.push(name.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Why a retry after a clean rebase must build (spec 004 FR13), or `None`: when a global file
 /// changed (a manifest, the lock file, the toolchain, lean-patches), a generator's input or output
 /// changed on either side, or a crate the incoming commits change and a crate the pushed commits
@@ -230,6 +278,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     clean_index(&git(&["status", "--porcelain", "--untracked-files=no"])?)?;
+    // spec 004 FR15: a Lean module swapped by two crates defines its exports twice (a link error
+    // in any binary holding both); checked in milliseconds, in retries too (Dec 10: 6343478a's
+    // slean-data block for Lean.Meta.Tactic.Grind.Extension, which slean-grind swaps, broke every
+    // push's workspace build).
+    check_unique_swaps(&repo_root())?;
     let untracked = git(&["status", "--porcelain", "--untracked-files=all"])?;
     // spec 004 FR12: an untracked Rust file is built when a module names it, but not pushed: a
     // clean checkout of the push would not build.
@@ -368,7 +421,32 @@ fn clean_index(porcelain: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_index, retry_build_reason, untracked_sources};
+    use super::{check_unique_swaps, clean_index, retry_build_reason, untracked_sources};
+
+    /// spec 004 FR15: a Lean module swapped by two crates (an export! block for it in both
+    /// crates' generated exports) is refused, naming the module and the crates.
+    #[test]
+    fn a_module_swapped_by_two_crates_is_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-swaps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (c, m) in [("a", "Lean.M"), ("b", "Lean.N")] {
+            std::fs::create_dir_all(dir.join(format!("crates/{c}/src/gen"))).unwrap();
+            std::fs::write(
+                dir.join(format!("crates/{c}/src/gen/exports.rs")),
+                format!("lean_obj::export! {{\n    module x = \"{m}\";\n}}\n"),
+            )
+            .unwrap();
+        }
+        assert!(check_unique_swaps(&dir).is_ok());
+        std::fs::write(
+            dir.join("crates/b/src/gen/exports.rs"),
+            "lean_obj::export! {\n    module x = \"Lean.N\";\n}\nlean_obj::export! {\n    module y = \"Lean.M\";\n}\n",
+        )
+        .unwrap();
+        let e = check_unique_swaps(&dir).unwrap_err();
+        assert!(e.contains("Lean.M (a, b)"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 004 FR13: a retry inside the push lock skips the build when the incoming and the
     /// pushed commits change unrelated crates and nothing global; it builds when a crate is
