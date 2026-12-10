@@ -281,3 +281,4 @@ _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.updateFunDeclImp = lc
 # pending (runtime, reached batch 2): Lean.Compiler.LCNF.inferVisibility._lam_0 = lcnf::visibility::infer_visibility_lam_entry (via Lean.Compiler.LCNF.CompilerM)
 # pending (runtime, reached batch 2): Lean.Compiler.LCNF.Simp.ConstantFold.getFolders = lcnf::constant_fold::get_folders_entry
 # pending (runtime, reached batch 3): Lean.Compiler.LCNF.Simp.ConstantFold.mkUIntInstance = lcnf::constant_fold::mk_uint_instance
+# pending (runtime, reached batch 3): Lean.Compiler.LCNF.Simp.ConstantFold.applyFolders = lcnf::constant_fold::apply_folders_entry

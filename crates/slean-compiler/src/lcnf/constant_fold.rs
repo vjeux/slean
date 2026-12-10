@@ -1629,17 +1629,38 @@ impl FromLit for LitValue {
     }
 }
 
-lean_obj::import! {
-    /// `applyFolders decl folders`, for a folder registered by `registerFolder`.
-    fn apply_folders_lean(m: &mut CompilerM<'_>, decl: LetDecl, folders: &Obj) -> Result<lean_types::Option<LArray<CodeDecl>>, Exception> =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_applyFolders"(decl, folders, m..4);
-}
-
 /// `foldConstants decl`: the folded value and its auxiliary declarations, or `none`.
 pub fn fold_constants(m: &mut CompilerM<'_>, decl: LetDecl) -> Res<Option<LArray<CodeDecl>>> {
+    let folders = get_folders(m.inner_mut())?;
+    apply_folders(m, decl, &folders)
+}
+
+/// `folder args |>.run #[]` for a folder that is a Lean closure (`registerFolder`'s): `FolderM`
+/// is `StateRefT (Array (CodeDecl .pure)) CompilerM`, so the closure takes the state's reference
+/// after the arguments.
+fn run_lean_folder(
+    m: &mut CompilerM<'_>,
+    folder: &Obj,
+    args: &LArray<Arg>,
+) -> Res<(Option<LetValue>, Vec<CodeDecl>)> {
+    use lean_obj::Value as _;
+    let aux = lean_obj::monad::LeanRef::<LArray<CodeDecl>>::alloc(LArray::new());
+    let r = lean_obj::closure::Closure::from_obj(folder.clone())
+        .call(m, vec![args.clone().into_obj(), aux.as_obj().clone()])
+        .map_err(Exception::from_obj)?;
+    let res = lean_types::Option::<LetValue>::from_obj(r).get().cloned();
+    Ok((res, aux.get().iter().cloned().collect()))
+}
+
+/// `applyFolders decl folders` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): the folder of the
+/// constant `decl` applies, a builtin one in Rust and a registered one through its closure.
+pub fn apply_folders(
+    m: &mut CompilerM<'_>,
+    decl: LetDecl,
+    folders: &Obj,
+) -> Res<Option<LArray<CodeDecl>>> {
     use lean_containers::smap::SMapExt;
     use lean_types::lean::data::s_map::SMap;
-    let folders = get_folders(m.inner_mut())?;
     let LetValueView::Const {
         decl_name, args, ..
     } = decl.value().view()
@@ -1658,10 +1679,19 @@ pub fn fold_constants(m: &mut CompilerM<'_>, decl: LetDecl) -> Res<Option<LArray
         None
     };
     let Some(f) = rust_folder else {
-        // A registered folder (or a builtin this table does not know): Lean's own `applyFolders`.
-        return Ok(apply_folders_lean(m, decl.clone(), &folders)?
-            .get()
-            .cloned());
+        // a registered folder (or a builtin this table does not know): its Lean closure
+        let (res, mut aux) = run_lean_folder(m, &folder, args)?;
+        let Some(res) = res else {
+            return Ok(None);
+        };
+        let decl = lean_calls::lean::compiler::lcnf::compiler_m::let_decl_update_value(
+            m,
+            Purity::Pure as u8,
+            decl.clone(),
+            res,
+        )?;
+        aux.push(CodeDecl::r#let(decl));
+        return Ok(Some(LArray::from_vec(aux)));
     };
     let args: Vec<Arg> = args.iter().cloned().collect();
     let mut fm = FolderM { m, aux: Vec::new() };
@@ -1743,4 +1773,17 @@ pub fn mk_uint_instance(match_lit: Obj, lit_value_ctor: Obj) -> Obj {
         uint_mk_lit(lit_value_ctor).into_obj(),
     )
     .into_obj()
+}
+
+/// `applyFolders`, as exported.
+pub fn apply_folders_entry(
+    m: &mut CompilerM<'_>,
+    decl: LetDecl,
+    folders: &lean_types::lean::data::s_map::SMap<Name, Obj>,
+) -> Result<lean_types::Option<LArray<CodeDecl>>, Exception> {
+    use lean_obj::Value as _;
+    Ok(match apply_folders(m, decl, folders.as_obj())? {
+        Some(a) => lean_types::Option::some(a),
+        None => lean_types::Option::none(),
+    })
 }
