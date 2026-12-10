@@ -50,3 +50,23 @@ pub fn name_to_expr_aux(n: Name) -> Expr {
     args.reverse();
     mk_app_n(f, &LArray::from_vec(args))
 }
+
+/// `instToExprInt.mkNat n`: `@OfNat.ofNat Int (rawNatLit n) (instOfNat (rawNatLit n))`.
+pub fn inst_to_expr_int_mk_nat(n: lean_obj::Nat) -> lean_types::lean::expr::Expr {
+    use crate::vocab::expr::{mk_app3, mk_const, mk_raw_nat_lit};
+    let name = |s: &str| {
+        s.split('.')
+            .fold(lean_types::init::prelude::Name::anonymous(), |n, p| {
+                lean_types::init::prelude::Name::str(n, lean_obj::LString::new(p))
+            })
+    };
+    let zero = lean_calls::lean::level::LEVEL_ZERO.get().clone();
+    let r = mk_raw_nat_lit(n);
+    let of_nat = mk_const(name("OfNat.ofNat"), lean_types::List::from_vec(vec![zero]));
+    let int = mk_const(name("Int"), lean_types::List::nil());
+    let inst = lean_types::lean::expr::Expr::app(
+        mk_const(name("instOfNat"), lean_types::List::nil()),
+        r.clone(),
+    );
+    mk_app3(of_nat, int, r, inst)
+}

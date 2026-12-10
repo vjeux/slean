@@ -1343,3 +1343,24 @@ pub fn app_fn_cleanup(e: Expr) -> Expr {
         _ => unreachable!("appFnCleanup of a non-application"),
     }
 }
+
+/// `Expr.getAppArgsN e n`: the last `n` arguments of `e`'s spine.
+pub fn get_app_args_n(e: Expr, n: Nat) -> LArray<Expr> {
+    let dummy = mk_sort(lean_calls::lean::level::LEVEL_ZERO.get().clone());
+    let k = n.to_small().unwrap_or(usize::MAX);
+    get_app_args_n_loop(n, e, LArray::replicate(k, dummy))
+}
+
+/// `FVarIdSet.union vs₁ vs₂`: `vs₁`'s identifiers inserted into `vs₂`.
+pub fn fvar_id_set_union(s1: FVarIdSet, s2: FVarIdSet) -> FVarIdSet {
+    use lean_containers::TreeSetExt;
+    s1.foldl(s2, |acc, id| acc.insert(fvar_id_cmp, id.clone()))
+}
+
+/// `FVarIdSet.ofList l`.
+pub fn fvar_id_set_of_list(l: &List<FVarId>) -> FVarIdSet {
+    use lean_containers::TreeSetExt;
+    l.iter().fold(FVarIdSet::empty(), |s, id| {
+        s.insert(fvar_id_cmp, id.clone())
+    })
+}

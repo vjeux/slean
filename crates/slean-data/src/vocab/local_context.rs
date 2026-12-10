@@ -850,3 +850,33 @@ pub fn local_decl_replace_fvar_id(id: FVarId, e: &Expr, d: LocalDecl) -> LocalDe
         _ => unreachable!(),
     }
 }
+
+/// `LocalContext.findFromUserNames l userNames start`: from the last declaration back, those whose
+/// user name is still in `userNames` (each name found once), stopping once all are found or
+/// below index `start`. A stop returns them in context order, a full pass in the order found, as
+/// the original's `throw acc` / `return acc.reverse` under `Array.reverse` do.
+pub fn find_from_user_names(
+    l: LocalContext,
+    user_names: lean_types::lean_std::data::hash_map::basic::HashMap<Name, Obj>,
+    start: &Nat,
+) -> lean_obj::LArray<LocalDecl> {
+    use lean_containers::HashMapExt;
+    let mut names = user_names;
+    let mut acc: Vec<LocalDecl> = Vec::new();
+    let mut stopped = false;
+    for decl in decl_list(&l).into_iter().rev() {
+        if names.is_empty() || index(&decl) < *start {
+            stopped = true;
+            break;
+        }
+        let n = user_name(&decl);
+        if names.contains(&n) {
+            names = names.erase(&n);
+            acc.push(decl);
+        }
+    }
+    if stopped {
+        acc.reverse();
+    }
+    lean_obj::LArray::from_vec(acc)
+}
