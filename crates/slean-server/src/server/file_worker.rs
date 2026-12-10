@@ -396,11 +396,7 @@ pub fn update_document(
         init_snap,
     );
     let reporter_cancel_tk = lean_calls::init::system::cancel_token::new();
-    let reporter = lean_calls::lean::server::file_worker::report_snapshots(
-        ctx.clone(),
-        doc.clone(),
-        reporter_cancel_tk.clone(),
-    );
+    let reporter = report_snapshots(ctx.clone(), doc.clone(), reporter_cancel_tk.clone());
     let version = doc.meta().version().clone();
     r.modify(|s| {
         s.with_doc(
@@ -423,12 +419,7 @@ fn server_request_emitter(ctx: &WorkerContext) -> Obj {
             LString::from_obj(a.next().unwrap()),
             Json::from_obj(a.next().unwrap()),
         );
-        lean_calls::lean::server::file_worker::send_untyped_server_request(
-            ctx.get().clone(),
-            method,
-            param,
-        )
-        .into_obj()
+        send_untyped_server_request(ctx.get().clone(), method, param).into_obj()
     })
     .into_obj()
 }
@@ -519,10 +510,7 @@ pub fn handle_stale_dependency(
         s.doc().to_editable_document_core().clone(),
         diagnostic,
     );
-    let _ = lean_calls::lean::server::file_worker::publish_diagnostics(
-        ctx.clone(),
-        s.doc().to_editable_document_core().clone(),
-    );
+    let _ = publish_diagnostics(ctx.clone(), s.doc().to_editable_document_core().clone());
     Ok(Obj::boxed(0))
 }
 
@@ -688,13 +676,7 @@ pub fn main_loop(
                 params_q,
             } if params_q.get().is_some() => {
                 let j = to_json(params_q.get().unwrap());
-                lean_calls::lean::server::file_worker::handle_request(
-                    id.clone(),
-                    method.clone(),
-                    j,
-                    ctx,
-                    st,
-                )?;
+                handle_request(id.clone(), method.clone(), j, ctx, st)?;
             }
             MessageView::Notification { method, params_q }
                 if method.as_str() == "exit" && params_q.get().is_none() =>
@@ -796,5 +778,1228 @@ pub fn mk_import_closure_notification(
     Notification::mk(
         LString::new("$/lean/importClosure"),
         LeanImportClosureParams::mk(import_closure),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// The output channel.
+
+lean_obj::import! {
+    /// `Std.Channel.sync`
+    pub fn channel_sync<T0: lean_obj::Value>(ch1: &lean_types::lean_std::sync::channel::Channel<T0>) -> lean_obj::Obj = "l_Std_Channel_sync"(_, ch1);
+    /// `Std.Channel.Sync.send`
+    pub fn channel_sync_send<T0: lean_obj::Value>(ch1: lean_obj::Obj, v2: T0) -> lean_obj::Obj = "l_Std_Channel_Sync_send"(_, ch1, v2);
+    /// `Std.Channel.send`
+    pub fn channel_send<T0: lean_obj::Value>(ch1: lean_types::lean_std::sync::channel::Channel<T0>, v2: T0) -> lean_types::Task<lean_obj::Obj> = "l_Std_Channel_send"(_, ch1, v2);
+}
+
+/// `ctx.chanOut.sync.send m`.
+fn send_out(ctx: &WorkerContext, m: OutputMessage) {
+    let _ = channel_sync_send(channel_sync(ctx.chan_out()), m);
+}
+
+/// A `Notification α` as a message, its parameters encoded by `to_json`.
+fn notification_msg<T: Value>(n: &Notification<T>, to_json: Obj) -> Message {
+    let j = Json::from_obj(Closure::from_obj(to_json).apply1(n.param().clone().into_obj()));
+    Message::notification(n.method().clone(), structured_q(j))
+}
+
+/// `(toStructured? j).toOption`.
+fn structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Structured> {
+    let inst = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
+        .get()
+        .clone();
+    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
+        .view()
+    {
+        ExceptView::Ok { a0 } => {
+            LOption::some(lean_types::lean::data::json::basic::Structured::cast_ref(a0).clone())
+        }
+        _ => LOption::none(),
+    }
+}
+
+/// `Lean.Server.FileWorker.publishDiagnostics ctx doc` (BaseIO): the document's diagnostics
+/// sent to the client.
+pub fn publish_diagnostics(
+    ctx: WorkerContext,
+    doc: lean_types::lean::server::file_worker::utils::EditableDocumentCore,
+) -> Obj {
+    let supports_incremental =
+        lean_calls::lean::data::lsp::capabilities::incremental_diagnostic_support(
+            ctx.init_params().capabilities(),
+        );
+    let ctx_s = Shared::new(ctx);
+    let write = Closure::from_fn(2, move |args| {
+        let notif = Notification::<
+            lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+        >::from_obj(args.into_iter().next().unwrap());
+        let msg = notification_msg(
+            &notif,
+            lean_calls::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        );
+        send_out(ctx_s.get(), output_message_of_msg(msg));
+        Obj::boxed(0)
+    });
+    crate::server::file_worker::utils::editable_document_core_publish_diagnostics(
+        doc,
+        supports_incremental,
+        write.into_obj(),
+    );
+    Obj::boxed(0)
+}
+
+/// `Lean.Server.FileWorker.sendServerRequest paramType responseType ctx method param` (BaseIO):
+/// a request to the client under a fresh id, and the task of its response.
+pub fn send_server_request(
+    to_json: lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>,
+    from_json: FromJson<Obj>,
+    inhabited: &lean_types::init::prelude::Inhabited<Obj>,
+    ctx: WorkerContext,
+    method: LString,
+    param: Obj,
+) -> ServerTask<ServerRequestResponse<Obj>> {
+    let mut fresh = None;
+    LeanRef::<lean_obj::Int>::new(ctx.fresh_request_id_ref().clone())
+        .expect("freshRequestIdRef is an IO.Ref")
+        .modify(|i| {
+            fresh = Some(i.clone());
+            i.add(&lean_obj::Int::from_i64(1))
+        });
+    let id = RequestID::num(lean_calls::lean::data::json::basic::from_int(
+        fresh.expect("set by modify"),
+    ));
+    let response_task =
+        worker_context_init_pending_server_request(from_json, inhabited, &ctx, id.clone());
+    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(param));
+    send_out(
+        &ctx,
+        output_message_of_msg(Message::request(id, method, structured_q(j))),
+    );
+    response_task
+}
+
+/// `Lean.Server.FileWorker.sendUntypedServerRequest ctx method param` (BaseIO).
+pub fn send_untyped_server_request(
+    ctx: WorkerContext,
+    method: LString,
+    param: Json,
+) -> ServerTask<ServerRequestResponse<Json>> {
+    let to_json = lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
+        .get()
+        .clone();
+    let from_json = lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+        .get()
+        .clone();
+    let inhabited = lean_types::init::prelude::Inhabited::from_obj(Json::null().into_obj());
+    let t = send_server_request(
+        Value::from_obj(to_json.into_obj()),
+        Value::from_obj(from_json.into_obj()),
+        &inhabited,
+        ctx,
+        method,
+        param.into_obj(),
+    );
+    ServerTask::from_obj(t.into_obj())
+}
+
+/// `emitRequestResponse.emitResponse method ctx m isComplete` (IO): the response sent, the
+/// method's request counted out and its refresh state updated.
+pub fn emit_request_response_emit_response(
+    method: LString,
+    ctx: WorkerContext,
+    m: OutputMessage,
+    is_complete: bool,
+) -> Result<Obj, IoError> {
+    send_out(&ctx, m);
+    let timestamp = lean_calls::init::system::io::mono_ms_now();
+    partial_handlers_ref(&ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
+        None => hs,
+        Some(h) => {
+            let in_flight = h.requests_in_flight().clone().sub(&Nat::small(1));
+            let refresh = if is_complete {
+                LOption::none()
+            } else {
+                LOption::some(lean_types::lean::server::file_worker::RefreshInfo::mk(
+                    timestamp.clone(),
+                    Nat::small(0),
+                ))
+            };
+            hs.insert(
+                cmp_str,
+                method.clone(),
+                h.with_requests_in_flight(in_flight)
+                    .with_pending_refresh_info_q(refresh),
+            )
+        }
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Server.FileWorker.emitRequestResponse requestTask? cancelTk id method` (WorkerM): the
+/// request's response (or error) written when its task finishes.
+pub fn emit_request_response(
+    request_task_q: Except<lean_types::lean::server::requests::RequestError, Obj>,
+    cancel_tk: lean_types::lean::server::request_cancellation::RequestCancellationToken,
+    id: RequestID,
+    method: LString,
+    ctx: &WorkerContext,
+    _st: &StRef<Obj, WorkerState>,
+) -> Result<ServerTask<Except<IoError, Obj>>, IoError> {
+    let error_msg = |e: &lean_types::lean::server::requests::RequestError, id: RequestID| {
+        let re = crate::server::requests::request_error_to_lsp_response_error(id, e);
+        output_message_of_msg(Message::response_error(
+            re.id().clone(),
+            re.code(),
+            re.message().clone(),
+            LOption::none(),
+        ))
+    };
+    match request_task_q.view() {
+        ExceptView::Error { a0: e } => {
+            emit_request_response_emit_response(method, ctx.clone(), error_msg(e, id), false)?;
+            Ok(ServerTask::from_obj(
+                crate::server::server_task::pure(
+                    Except::<IoError, Obj>::ok(Obj::boxed(0)).into_obj(),
+                )
+                .into_obj(),
+            ))
+        }
+        ExceptView::Ok { a0: request_task } => {
+            let (ctx_s, cancel_tk, id, method) = (
+                Shared::new(ctx.clone()),
+                Shared::new(cancel_tk.clone()),
+                Shared::new(id),
+                Shared::new(method),
+            );
+            let f = Closure::from_fn(2, move |args| {
+                let r = Except::<
+                    lean_types::lean::server::requests::RequestError,
+                    SerializedLspResponse,
+                >::from_obj(args.into_iter().next().unwrap());
+                let (ctx, id, method) = (ctx_s.get(), id.get(), method.get());
+                let out = match r.view() {
+                    ExceptView::Ok { a0: resp } => {
+                        if crate::server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request(
+                            cancel_tk.get(),
+                        ) {
+                            let e = lean_calls::lean::server::requests::REQUEST_CANCELLED.get().clone();
+                            emit_request_response_emit_response(method.clone(), ctx.clone(), error_msg(&e, id.clone()), false)
+                        } else {
+                            emit_request_response_emit_response(
+                                method.clone(),
+                                ctx.clone(),
+                                output_message_of_lsp_response(id.clone(), resp.clone()),
+                                resp.is_complete(),
+                            )
+                        }
+                    }
+                    ExceptView::Error { a0: e } => {
+                        emit_request_response_emit_response(method.clone(), ctx.clone(), error_msg(e, id.clone()), false)
+                    }
+                    _ => unreachable!(),
+                };
+                lean_obj::closure::est_out(out.map_err(Value::into_obj))
+            });
+            Ok(ServerTask::from_obj(
+                crate::server::server_task::io_map_task_cheap(
+                    f.into_obj(),
+                    ServerTask::from_obj(request_task.clone()),
+                )
+                .into_obj(),
+            ))
+        }
+        _ => unreachable!(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reporting snapshots.
+
+use lean_types::lean::language::basic::{
+    ReportingRange, ReportingRangeView, SnapshotTask, SnapshotTree,
+};
+use lean_types::lean::server::file_worker::ReportSnapshotsState;
+use lean_types::lean::server::file_worker::utils::EditableDocumentCore;
+
+/// `ReportSnapshotsState` as Rust state.
+struct Rs {
+    has_blocked: bool,
+    all_info_trees: Vec<InfoTree>,
+    new_info_trees: Vec<InfoTree>,
+    has_fatal: bool,
+}
+
+impl Rs {
+    fn of(s: &ReportSnapshotsState) -> Self {
+        Rs {
+            has_blocked: s.has_blocked(),
+            all_info_trees: s.all_info_trees().iter().cloned().collect(),
+            new_info_trees: s.new_info_trees().iter().cloned().collect(),
+            has_fatal: s.has_fatal(),
+        }
+    }
+    fn to_lean(self) -> ReportSnapshotsState {
+        ReportSnapshotsState::mk(
+            self.has_blocked,
+            lean_obj::LArray::from_vec(self.all_info_trees),
+            lean_obj::LArray::from_vec(self.new_info_trees),
+            self.has_fatal,
+        )
+    }
+}
+
+type Tasks = Vec<SnapshotTask<SnapshotTree>>;
+
+fn task_obj(t: &SnapshotTask<SnapshotTree>) -> lean_types::Task<Obj> {
+    lean_types::Task::from_obj(t.task().clone().into_obj())
+}
+
+fn report_handle_tasks(
+    ctx: &WorkerContext,
+    doc: &EditableDocumentCore,
+    cancel_tk: &lean_types::init::system::cancel_token::CancelToken,
+    ts: Tasks,
+    st: &mut Rs,
+) {
+    let mut ts = ts;
+    loop {
+        if lean_calls::init::system::cancel_token::is_set(cancel_tk) {
+            return;
+        }
+        let mut next = Vec::new();
+        for t in &ts {
+            next.extend(report_handle_finished(ctx, doc, t, st));
+        }
+        ts = next;
+        // All of `ts` are (likely) in progress: report them.
+        report_send_file_progress(ctx, doc, &ts);
+        // Check again before committing to waiting.
+        if ts
+            .iter()
+            .any(|t| lean_calls::init::system::io::has_finished(&task_obj(t)))
+        {
+            continue;
+        }
+        if ts.is_empty() {
+            return;
+        }
+        if !st.has_blocked {
+            // "Debouncing 2."
+            publish_diagnostics(ctx.clone(), doc.clone());
+            st.has_blocked = true;
+        }
+        // Wait for at least one task (progress may be briefly out of date if one finished
+        // in between).
+        let tasks: Vec<lean_types::Task<Obj>> = ts.iter().map(task_obj).collect();
+        let _ = lean_calls::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
+    }
+}
+
+fn merge_reporting_range(parent: &ReportingRange, child: &ReportingRange) -> ReportingRange {
+    match (parent.view(), child.view()) {
+        (ReportingRangeView::Some { range: r }, ReportingRangeView::Some { range: r2 }) => {
+            let start = std::cmp::max(r.start().byte_idx().clone(), r2.start().byte_idx().clone());
+            let stop = std::cmp::min(r.stop().byte_idx().clone(), r2.stop().byte_idx().clone());
+            // `stop ≥ start`, lest disjoint ranges give negative ones.
+            let stop = std::cmp::max(start.clone(), stop);
+            ReportingRange::some(lean_types::lean::syntax::Range::mk(
+                lean_types::init::prelude::PosRaw::mk(start),
+                lean_types::init::prelude::PosRaw::mk(stop),
+            ))
+        }
+        (_, ReportingRangeView::Some { range }) => ReportingRange::some(range.clone()),
+        (_, ReportingRangeView::Inherit) => parent.clone(),
+        _ => ReportingRange::skip(),
+    }
+}
+
+fn report_handle_finished(
+    ctx: &WorkerContext,
+    doc: &EditableDocumentCore,
+    t: &SnapshotTask<SnapshotTree>,
+    st: &mut Rs,
+) -> Tasks {
+    if !lean_calls::init::system::io::has_finished(&task_obj(t)) {
+        return vec![t.clone()];
+    }
+    let node = SnapshotTree::from_obj(crate::server::server_task::wait(ServerTask::from_obj(
+        t.task().clone().into_obj(),
+    )));
+    report_handle_node(ctx, doc, &node, st);
+    // Children's reported ranges limited to the parent's; `inherit` children take the parent's.
+    let children: Vec<SnapshotTask<SnapshotTree>> = node
+        .children()
+        .iter()
+        .map(|c| {
+            let range = merge_reporting_range(t.reporting_range(), c.reporting_range());
+            c.clone().with_reporting_range(range)
+        })
+        .collect();
+    let mut out = Vec::new();
+    for c in &children {
+        out.extend(report_handle_finished(ctx, doc, c, st));
+    }
+    out
+}
+
+fn report_handle_node(
+    ctx: &WorkerContext,
+    doc: &EditableDocumentCore,
+    node: &SnapshotTree,
+    st: &mut Rs,
+) {
+    let element = node.element();
+    let diagnostics = element.diagnostics();
+    if lean_calls::lean::message::has_unreported(diagnostics.msg_log()) {
+        let type_name =
+            lean_calls::lean::server::file_worker::INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS
+                .get()
+                .clone();
+        let memorized = diagnostics.interactive_diags_ref_q().get().and_then(|r| {
+            let v = LeanRef::<LOption<Obj>>::new(r.clone())
+                .expect("an IO.Ref")
+                .get();
+            v.get().and_then(|d| {
+                lean_calls::init::dynamic::get_q_impl::<Obj>(
+                    d,
+                    &lean_types::init::dynamic::TypeName::from_obj(type_name.clone().into_obj()),
+                )
+                .get()
+                .cloned()
+            })
+        });
+        let diags = match memorized {
+            // `MemorizedInteractiveDiagnostics` is represented by its `diags` field.
+            Some(m) => lean_obj::LArray::<
+                lean_types::lean::data::lsp::diagnostics::DiagnosticWith<
+                    lean_types::lean::widget::tagged_text::TaggedText<
+                        lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+                    >,
+                >,
+            >::from_obj(m),
+            None => {
+                let mut msgs: Vec<_> = lean_calls::lean::message::to_array(diagnostics.msg_log())
+                    .iter()
+                    .cloned()
+                    .collect();
+                if !lean_calls::lean::data::lsp::capabilities::silent_diagnostic_support(
+                    ctx.init_params().capabilities(),
+                ) {
+                    msgs.retain(|m| !m.is_silent());
+                }
+                let text = doc.meta().text().clone();
+                let diags: Vec<_> = msgs
+                    .into_iter()
+                    .map(|m| {
+                        crate::widget::interactive_diagnostic::msg_to_interactive_diagnostic(
+                            text.clone(),
+                            m,
+                            ctx.client_has_widgets(),
+                        )
+                    })
+                    .collect();
+                let diags = lean_obj::LArray::from_vec(diags);
+                if let Some(cache_ref) = diagnostics.interactive_diags_ref_q().get() {
+                    let d = lean_calls::init::dynamic::mk_impl(
+                        lean_types::init::dynamic::TypeName::from_obj(type_name.into_obj()),
+                        diags.clone().into_obj(),
+                    );
+                    LeanRef::<LOption<Obj>>::new(cache_ref.clone())
+                        .expect("an IO.Ref")
+                        .set(LOption::some(d));
+                }
+                diags
+            }
+        };
+        crate::server::file_worker::utils::editable_document_core_append_diagnostics(
+            doc.clone(),
+            Value::from_obj(diags.into_obj()),
+        );
+        if st.has_blocked {
+            publish_diagnostics(ctx.clone(), doc.clone());
+        }
+    }
+    st.has_fatal = st.has_fatal || element.is_fatal();
+    if let Some(itree) = element.info_tree_q().get() {
+        let mut new_info_trees = st.new_info_trees.clone();
+        new_info_trees.push(itree.clone());
+        if st.has_blocked {
+            let n = mk_ilean_info_update_notification(
+                doc.meta().clone(),
+                &lean_obj::LArray::from_vec(new_info_trees.clone()),
+            );
+            let msg = notification_msg(
+                &n,
+                lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            );
+            send_out(ctx, output_message_of_msg(msg));
+            new_info_trees = Vec::new();
+        }
+        st.new_info_trees = new_info_trees;
+        st.all_info_trees.push(itree.clone());
+    }
+}
+
+fn report_send_file_progress(
+    ctx: &WorkerContext,
+    doc: &EditableDocumentCore,
+    tasks: &[SnapshotTask<SnapshotTree>],
+) {
+    let mut ranges: Vec<lean_types::lean::syntax::Range> = tasks
+        .iter()
+        .filter_map(|t| match t.reporting_range().view() {
+            ReportingRangeView::Some { range } => Some(range.clone()),
+            _ => None,
+        })
+        .collect();
+    crate::support::qsort(
+        &mut ranges,
+        &mut |a: &lean_types::lean::syntax::Range, b: &lean_types::lean::syntax::Range| {
+            a.start().byte_idx() < b.start().byte_idx()
+        },
+    );
+    let mut rs: Vec<lean_types::lean::syntax::Range> = Vec::new();
+    for r in ranges {
+        match rs.last().cloned() {
+            Some(last) => {
+                if last.stop().byte_idx() < r.start().byte_idx() {
+                    rs.push(r);
+                } else {
+                    let stop = if last.stop().byte_idx() >= r.stop().byte_idx() {
+                        last.stop().clone()
+                    } else {
+                        r.stop().clone()
+                    };
+                    rs.pop();
+                    rs.push(last.with_stop(stop));
+                }
+            }
+            None => rs.push(r),
+        }
+    }
+    let text = doc.meta().text().clone();
+    let infos: Vec<lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo> = rs
+        .into_iter()
+        .map(|r| {
+            lean_types::lean::data::lsp::extra::LeanFileProgressProcessingInfo::mk(
+                crate::server::utils::syntax_range_to_lsp_range(text.clone(), r),
+                lean_types::lean::data::lsp::extra::LeanFileProgressKind::Processing,
+            )
+        })
+        .collect();
+    let n = crate::server::utils::mk_file_progress_notification(
+        doc.meta(),
+        lean_obj::LArray::from_vec(infos),
+    );
+    let msg = notification_msg(
+        &n,
+        lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    send_out(ctx, output_message_of_msg(msg));
+}
+
+/// `Lean.Server.FileWorker.reportSnapshots ctx doc cancelTk` (BaseIO): a task reporting the
+/// snapshot tree's progress, diagnostics and .ilean data as it is elaborated (debounced).
+pub fn report_snapshots(
+    ctx: WorkerContext,
+    doc: EditableDocumentCore,
+    cancel_tk: lean_types::init::system::cancel_token::CancelToken,
+) -> ServerTask<Obj> {
+    let (ctx, doc, cancel_tk) = (Shared::new(ctx), Shared::new(doc), Shared::new(cancel_tk));
+    let act = Closure::from_fn(1, move |_| {
+        let (ctx, doc, cancel_tk) = (ctx.get(), doc.get(), cancel_tk.get());
+        // "Debouncing 1."
+        let delay = crate::support::get_nat(
+            ctx.cmdline_opts(),
+            &crate::support::name(&["server", "reportDelayMs"]),
+            &Nat::small(200),
+        );
+        let delay = (delay.to_small().unwrap_or(0) as u64 & 0xffff_ffff) as u32;
+        let _ = lean_calls::init::system::io::sleep(delay);
+        let to_tree =
+            lean_calls::lean::language::lean::types::INST_TO_SNAPSHOT_TREE_HEADER_PARSED_SNAPSHOT
+                .get()
+                .clone();
+        let tree = SnapshotTree::from_obj(
+            Closure::from_obj(to_tree.into_obj()).apply1(doc.init_snap().clone().into_obj()),
+        );
+        let root =
+            lean_calls::lean::language::basic::finished::<SnapshotTree>(LOption::none(), tree);
+        let mut st = Rs {
+            has_blocked: false,
+            all_info_trees: Vec::new(),
+            new_info_trees: Vec::new(),
+            has_fatal: false,
+        };
+        report_handle_tasks(ctx, doc, cancel_tk, vec![root], &mut st);
+        if lean_calls::init::system::cancel_token::is_set(cancel_tk) {
+            return Obj::boxed(0);
+        }
+        let (n, inst) = if st.has_fatal {
+            (
+                crate::server::utils::mk_file_progress_at_pos_notification(
+                    doc.meta().clone(),
+                    &lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
+                    lean_types::lean::data::lsp::extra::LeanFileProgressKind::FatalError,
+                ),
+                lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )
+        } else {
+            (
+                crate::server::utils::mk_file_progress_done_notification(doc.meta()),
+                lean_calls::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+            )
+        };
+        let _ = channel_send(
+            ctx.chan_out().clone(),
+            output_message_of_msg(notification_msg(&n, inst)),
+        );
+        if !st.has_blocked {
+            // "Debouncing 4."
+            publish_diagnostics(ctx.clone(), doc.clone());
+        }
+        // Overwrites the .ilean data, in case the incremental updates went wrong.
+        let n = mk_ilean_info_final_notification(
+            doc.meta().clone(),
+            &lean_obj::LArray::from_vec(st.all_info_trees),
+        );
+        let msg = notification_msg(
+            &n,
+            lean_calls::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
+                .get()
+                .clone()
+                .into_obj(),
+        );
+        send_out(ctx, output_message_of_msg(msg));
+        Obj::boxed(0)
+    });
+    ServerTask::from_obj(crate::server::server_task::base_io_as_task(act.into_obj()).into_obj())
+}
+
+/// `reportSnapshots.handleTasks ts` (`StateT ReportSnapshotsState BaseIO`).
+pub fn report_snapshots_handle_tasks(
+    ctx: WorkerContext,
+    doc: EditableDocumentCore,
+    cancel_tk: &lean_types::init::system::cancel_token::CancelToken,
+    ts: lean_obj::LArray<SnapshotTask<SnapshotTree>>,
+    s: ReportSnapshotsState,
+) -> Prod<Obj, ReportSnapshotsState> {
+    let mut st = Rs::of(&s);
+    report_handle_tasks(&ctx, &doc, cancel_tk, ts.iter().cloned().collect(), &mut st);
+    Prod::new(Obj::boxed(0), st.to_lean())
+}
+
+/// `reportSnapshots.handleFinished t` (`StateT ReportSnapshotsState BaseIO`).
+pub fn report_snapshots_handle_finished(
+    ctx: WorkerContext,
+    doc: EditableDocumentCore,
+    t: SnapshotTask<SnapshotTree>,
+    s: ReportSnapshotsState,
+) -> Prod<lean_obj::LArray<SnapshotTask<SnapshotTree>>, ReportSnapshotsState> {
+    let mut st = Rs::of(&s);
+    let ts = report_handle_finished(&ctx, &doc, &t, &mut st);
+    Prod::new(lean_obj::LArray::from_vec(ts), st.to_lean())
+}
+
+/// `reportSnapshots.handleNode node` (`StateT ReportSnapshotsState BaseIO`).
+pub fn report_snapshots_handle_node(
+    ctx: WorkerContext,
+    doc: EditableDocumentCore,
+    node: SnapshotTree,
+    s: ReportSnapshotsState,
+) -> Prod<Obj, ReportSnapshotsState> {
+    let mut st = Rs::of(&s);
+    report_handle_node(&ctx, &doc, &node, &mut st);
+    Prod::new(Obj::boxed(0), st.to_lean())
+}
+
+/// `reportSnapshots.sendFileProgress tasks` (`StateT ReportSnapshotsState BaseIO`): the tasks'
+/// ranges, merged, as a progress notification.
+pub fn report_snapshots_send_file_progress(
+    ctx: WorkerContext,
+    doc: EditableDocumentCore,
+    tasks: &lean_obj::LArray<SnapshotTask<SnapshotTree>>,
+    s: ReportSnapshotsState,
+) -> Prod<Obj, ReportSnapshotsState> {
+    let ts: Vec<_> = tasks.iter().cloned().collect();
+    report_send_file_progress(&ctx, &doc, &ts);
+    Prod::new(Obj::boxed(0), s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Request special cases.
+
+use lean_types::lean::server::file_worker::AvailableImportsCache;
+
+fn header_stx(st: &WorkerState) -> lean_types::init::prelude::TSyntax {
+    lean_types::init::prelude::TSyntax::from_obj(
+        st.doc()
+            .to_editable_document_core()
+            .init_snap()
+            .stx()
+            .clone()
+            .into_obj(),
+    )
+}
+
+fn send_response(ctx: &WorkerContext, id: RequestID, j: Json) {
+    send_out(ctx, output_message_of_msg(Message::response(id, j)));
+}
+
+/// The import completions of the request, sent, with the imports they were computed from.
+fn import_completions(
+    ctx: &WorkerContext,
+    st: &WorkerState,
+    id: &RequestID,
+    params: &lean_types::lean::data::lsp::language_features::CompletionParams,
+    available_imports: &lean_obj::LArray<lean_types::init::prelude::Name>,
+) {
+    let meta = st.doc().to_editable_document_core().meta().clone();
+    let completions = lean_calls::lean::server::completion::import_completion::find(
+        meta.uri().clone(),
+        params.to_text_document_position_params().position().clone(),
+        meta.text(),
+        header_stx(st),
+        available_imports,
+    );
+    let to_json = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_COMPLETION_LIST
+        .get()
+        .clone();
+    let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(completions.into_obj()));
+    send_response(ctx, id.clone(), j);
+}
+
+/// `Lean.Server.FileWorker.handleImportCompletionRequest id params` (WorkerM): import
+/// completions in their own task, the available imports cached for 10 s.
+pub fn handle_import_completion_request(
+    id: RequestID,
+    params: lean_types::lean::data::lsp::language_features::CompletionParams,
+    ctx: &WorkerContext,
+    st: &StRef<Obj, WorkerState>,
+) -> Result<ServerTask<Except<IoError, AvailableImportsCache>>, IoError> {
+    let s = state_ref(st).get();
+    let task = s.import_caching_task_q().get().cloned();
+    let (ctx, s, id, params) = (
+        Shared::new(ctx.clone()),
+        Shared::new(s),
+        Shared::new(id),
+        Shared::new(params),
+    );
+    match task {
+        None => {
+            let act = Closure::from_fn(1, move |_| {
+                let r: Result<AvailableImportsCache, IoError> = (|| {
+                    let available = lean_calls::lean::server::completion::import_completion::collect_available_imports()?;
+                    let last = lean_calls::init::system::io::mono_ms_now();
+                    import_completions(ctx.get(), s.get(), id.get(), params.get(), &available);
+                    Ok(AvailableImportsCache::mk(available, last))
+                })();
+                lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
+            });
+            Ok(ServerTask::from_obj(
+                crate::server::server_task::io_as_task(act.into_obj()).into_obj(),
+            ))
+        }
+        Some(task) => {
+            let f = Closure::from_fn(2, move |args| {
+                let result = Except::<IoError, AvailableImportsCache>::from_obj(
+                    args.into_iter().next().unwrap(),
+                );
+                let r: Result<AvailableImportsCache, IoError> = (|| {
+                    let cache = match result.view() {
+                        ExceptView::Ok { a0 } => a0.clone(),
+                        ExceptView::Error { a0 } => return Err(a0.clone()),
+                        _ => unreachable!(),
+                    };
+                    let mut available = cache.available_imports().clone();
+                    let now = lean_calls::init::system::io::mono_ms_now();
+                    if now.clone().sub(cache.last_request_timestamp_ms()) >= Nat::small(10000) {
+                        available = lean_calls::lean::server::completion::import_completion::collect_available_imports()?;
+                    }
+                    import_completions(ctx.get(), s.get(), id.get(), params.get(), &available);
+                    Ok(AvailableImportsCache::mk(available, now))
+                })();
+                lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
+            });
+            Ok(ServerTask::from_obj(
+                crate::server::server_task::io_map_task_costly(
+                    f.into_obj(),
+                    ServerTask::from_obj(task.into_obj()),
+                )
+                .into_obj(),
+            ))
+        }
+    }
+}
+
+/// `Lean.Server.FileWorker.handleStatefulPreRequestSpecialCases id method params` (WorkerM):
+/// RPC connections and import completions, answered here (`true` when handled).
+pub fn handle_stateful_pre_request_special_cases(
+    id: RequestID,
+    method: &LString,
+    params: Json,
+    ctx: &WorkerContext,
+    st: &StRef<Obj, WorkerState>,
+) -> Result<bool, IoError> {
+    let s = state_ref(st).get();
+    let r: Result<bool, IoError> = (|| match method.as_str() {
+        "$/lean/rpc/connect" => {
+            let ps = crate::server::watchdog::parse_params(
+                FromJson::from_obj(
+                    lean_calls::lean::data::lsp::extra::INST_FROM_JSON_RPC_CONNECT_PARAMS
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                params.clone(),
+            )?;
+            let resp = handle_rpc_connect(&Value::from_obj(ps), ctx, st)?;
+            let to_json = lean_calls::lean::data::lsp::extra::INST_TO_JSON_RPC_CONNECTED
+                .get()
+                .clone();
+            let j = Json::from_obj(
+                Closure::from_obj(to_json.into_obj())
+                    .apply1(lean_types::Boxed::new(resp).into_obj()),
+            );
+            send_response(ctx, id.clone(), j);
+            Ok(true)
+        }
+        "textDocument/completion" => {
+            let p = crate::server::watchdog::parse_params(
+                FromJson::from_obj(
+                    lean_calls::lean::data::lsp::language_features::INST_FROM_JSON_COMPLETION_PARAMS.get().clone().into_obj(),
+                ),
+                params.clone(),
+            )?;
+            let p = lean_types::lean::data::lsp::language_features::CompletionParams::from_obj(p);
+            let text = s.doc().to_editable_document_core().meta().text().clone();
+            if !lean_calls::lean::server::completion::import_completion::is_import_completion_request(&text, &header_stx(&s), p.clone()) {
+                return Ok(false);
+            }
+            let task = handle_import_completion_request(id.clone(), p, ctx, st)?;
+            state_ref(st).set(s.clone().with_import_caching_task_q(LOption::some(task)));
+            Ok(true)
+        }
+        _ => Ok(false),
+    })();
+    match r {
+        Ok(b) => Ok(b),
+        Err(e) => {
+            let msg = lean_calls::init::system::io_error::to_string(e);
+            send_out(
+                ctx,
+                output_message_of_msg(Message::response_error(
+                    id,
+                    ErrorCode::InternalError,
+                    msg,
+                    LOption::none(),
+                )),
+            );
+            Ok(true)
+        }
+    }
+}
+
+/// `Lean.Server.FileWorker.handleGetInteractiveDiagnosticsRequest doc params` (RequestM): the
+/// current diagnostics on the requested lines.
+pub fn handle_get_interactive_diagnostics_request(
+    doc: lean_types::lean::server::file_worker::utils::EditableDocument,
+    params: &lean_types::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams,
+    _rc: &lean_types::lean::server::requests::RequestContext,
+) -> Result<
+    lean_obj::LArray<
+        lean_types::lean::data::lsp::diagnostics::DiagnosticWith<
+            lean_types::lean::widget::tagged_text::TaggedText<
+                lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
+            >,
+        >,
+    >,
+    lean_types::lean::server::requests::RequestError,
+> {
+    use lean_containers::persistent_array::PersistentArrayExt;
+    let all = crate::server::file_worker::utils::editable_document_core_collect_current_diagnostics(
+        doc.to_editable_document_core().clone(),
+    );
+    let out = all.foldl(Vec::new(), |mut v, diag| {
+        let r = diag
+            .full_range_q()
+            .get()
+            .cloned()
+            .unwrap_or_else(|| diag.range().clone());
+        let start_line = r.start().line().clone();
+        let end_line = if *r.end().character() == Nat::small(0) {
+            r.end().line().clone()
+        } else {
+            r.end().line().clone().add(&Nat::small(1))
+        };
+        let keep = match params.line_range_q().get() {
+            None => true,
+            Some(lr) => {
+                (lr.start() <= &start_line && start_line < *lr.end())
+                    || (start_line <= *lr.start() && lr.start() < &end_line)
+            }
+        };
+        if keep {
+            v.push(diag.clone());
+        }
+        v
+    });
+    Ok(lean_obj::LArray::from_vec(out))
+}
+
+use lean_types::lean::data::lsp::code_actions::{CodeAction, CodeActionParams};
+use lean_types::lean::server::requests::{RequestContext, RequestError};
+
+fn serialized(j: Json, is_complete: bool) -> SerializedLspResponse {
+    let s = lean_calls::lean::data::json::printer::compress(j.clone());
+    SerializedLspResponse::mk(LOption::some(j), s, is_complete)
+}
+
+fn parse_rm(inst: Obj, params: Json, rc: &RequestContext) -> Result<Obj, RequestError> {
+    crate::server::requests::request_m_parse_request_params(FromJson::from_obj(inst), params, rc)
+}
+
+fn code_action_json(a: &CodeAction) -> Json {
+    let to_json = lean_calls::lean::data::lsp::code_actions::INST_TO_JSON_CODE_ACTION
+        .get()
+        .clone();
+    Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(a.clone().into_obj()))
+}
+
+/// `Lean.Server.FileWorker.handlePreRequestSpecialCases? st id method params` (RequestM):
+/// interactive diagnostics RPC calls and the unknown-identifier code action resolution,
+/// answered here.
+pub fn handle_pre_request_special_cases_q(
+    st: WorkerState,
+    id: RequestID,
+    method: &LString,
+    params: Json,
+    rc: &RequestContext,
+) -> Result<LOption<Obj>, RequestError> {
+    use lean_calls::lean::data::lsp as lsp_calls;
+    match method.as_str() {
+        "$/lean/rpc/call" => {
+            let p = lean_types::lean::data::lsp::extra::RpcCallParams::from_obj(parse_rm(
+                lsp_calls::extra::INST_FROM_JSON_RPC_CALL_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+                params,
+                rc,
+            )?);
+            if *p.method() != crate::support::name(&["Lean", "Widget", "getInteractiveDiagnostics"])
+            {
+                return Ok(LOption::none());
+            }
+            let Some(sesh) = st
+                .rpc_sessions()
+                .get(session_cmp, &lean_types::Boxed::new(p.session_id()))
+                .cloned()
+            else {
+                return Err(lean_calls::lean::server::requests::RPC_NEEDS_RECONNECT
+                    .get()
+                    .clone());
+            };
+            let gp = parse_rm(
+                lean_calls::lean::server::file_worker::widget_requests::INST_FROM_JSON_GET_INTERACTIVE_DIAGNOSTICS_PARAMS
+                    .get()
+                    .clone()
+                    .into_obj(),
+                p.params().clone(),
+                rc,
+            )?;
+            let resp = handle_get_interactive_diagnostics_request(
+                st.doc().clone(),
+                &Value::from_obj(gp),
+                rc,
+            )?;
+            let enc = lean_calls::lean::server::rpc::basic::inst_rpc_encodable_array(
+                lean_calls::lean::widget::interactive_diagnostic::inst_rpc_encodable_diagnostic_with(
+                    lean_calls::lean::widget::tagged_text::inst_rpc_encodable(
+                        lean_calls::lean::widget::interactive_diagnostic::INST_RPC_ENCODABLE_MSG_EMBED.get().clone(),
+                    ),
+                ),
+            );
+            let mut out = None;
+            LeanRef::<lean_types::lean::server::file_worker::utils::RpcSession>::new(
+                sesh.into_obj(),
+            )
+            .expect("an IO.Ref")
+            .modify(|s| {
+                let r =
+                    Prod::<Json, lean_types::lean::server::rpc::basic::RpcObjectStore>::from_obj(
+                        Closure::from_obj(enc.rpc_encode().clone())
+                            .apply2(resp.clone().into_obj(), s.objects().clone().into_obj()),
+                    );
+                let (j, objects) = r.view();
+                out = Some(j.clone());
+                s.with_objects(objects.clone())
+            });
+            let j = out.expect("set by modify");
+            Ok(LOption::some(crate::server::requests::request_task_pure(
+                serialized(j, true).into_obj(),
+            )))
+        }
+        "codeAction/resolve" => {
+            let json_params = params.clone();
+            let action = CodeAction::from_obj(parse_rm(
+                lsp_calls::code_actions::INST_FROM_JSON_CODE_ACTION
+                    .get()
+                    .clone()
+                    .into_obj(),
+                params,
+                rc,
+            )?);
+            let Some(data) = action.data_q().get().cloned() else {
+                return Err(crate::server::requests::request_error_invalid_params(
+                    LString::new("Expected a data field on CodeAction."),
+                ));
+            };
+            let data = lean_types::lean::server::code_actions::basic::CodeActionResolveData::from_obj(parse_rm(
+                lean_calls::lean::server::code_actions::basic::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA.get().clone().into_obj(),
+                data,
+                rc,
+            )?);
+            use lean_calls::lean::server::code_actions::unknown_identifier as ui;
+            if data.provider_name() == ui::IMPORT_UNKNOWN_IDENTIFIERS_PROVIDER.get() {
+                return Ok(LOption::some(crate::server::requests::request_task_pure(
+                    serialized(json_params, true).into_obj(),
+                )));
+            }
+            if data.provider_name() == ui::IMPORT_ALL_UNKNOWN_IDENTIFIERS_PROVIDER.get() {
+                let (doc, id, action) = (
+                    Shared::new(st.doc().clone()),
+                    Shared::new(id),
+                    Shared::new(action),
+                );
+                let act = Closure::from_fn(2, move |args| {
+                    let rc = RequestContext::from_obj(args.into_iter().next().unwrap());
+                    let r: Result<SerializedLspResponse, RequestError> = (|| {
+                        let ranges =
+                            ui::wait_all_unknown_identifier_message_ranges(doc.get().clone());
+                        if ranges.is_empty() {
+                            return Ok(serialized(code_action_json(action.get()), true));
+                        }
+                        let resolved =
+                            ui::handle_resolve_import_all_unknown_identifiers_code_action_q(
+                                id.get().clone(),
+                                action.get().clone(),
+                                &ranges,
+                                &rc,
+                            )?;
+                        let a = resolved
+                            .get()
+                            .cloned()
+                            .unwrap_or_else(|| action.get().clone());
+                        Ok(serialized(code_action_json(&a), true))
+                    })();
+                    lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
+                });
+                return Ok(LOption::some(crate::server::requests::request_m_as_task(
+                    act.into_obj(),
+                    rc,
+                )?));
+            }
+            Ok(LOption::none())
+        }
+        _ => Ok(LOption::none()),
+    }
+}
+
+/// `Lean.Server.FileWorker.handlePostRequestSpecialCases id method params task` (RequestM):
+/// code actions extended with the unknown-identifier imports.
+pub fn handle_post_request_special_cases(
+    id: RequestID,
+    method: &LString,
+    params: Json,
+    task: Obj,
+    rc: &RequestContext,
+) -> Result<Obj, RequestError> {
+    let doc = rc.doc().clone();
+    if method.as_str() != "textDocument/codeAction" {
+        return Ok(task);
+    }
+    let inst = lean_calls::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION_PARAMS
+        .get()
+        .clone();
+    let params = match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst.into_obj()).apply1(params.into_obj()),
+    )
+    .view()
+    {
+        ExceptView::Ok { a0 } => CodeActionParams::from_obj(a0.clone()),
+        _ => return Ok(task),
+    };
+    let (doc, id, params) = (Shared::new(doc), Shared::new(id), Shared::new(params));
+    let f = Closure::from_fn(3, move |args| {
+        let mut a = args.into_iter();
+        let r = SerializedLspResponse::from_obj(a.next().unwrap());
+        let rc = RequestContext::from_obj(a.next().unwrap());
+        let out: Result<SerializedLspResponse, RequestError> = (|| {
+            use lean_calls::lean::server::code_actions::unknown_identifier as ui;
+            let Some(response) = r.response_q().get().cloned() else {
+                return Ok(r.clone());
+            };
+            let (doc, id, params) = (doc.get(), id.get(), params.get());
+            let code_actions_of = |j: Json| {
+                lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<CodeAction>(
+                    lean_calls::lean::data::lsp::code_actions::INST_FROM_JSON_CODE_ACTION
+                        .get()
+                        .clone(),
+                    j,
+                )
+            };
+            let to_json_actions = |v: Vec<CodeAction>| {
+                Json::arr(lean_obj::LArray::from_vec(
+                    v.iter().map(code_action_json).collect(),
+                ))
+            };
+            let is_source_action = params.context().only_q().get().is_some_and(|only| {
+                only.iter()
+                    .any(|s| s.as_str() == "source" || s.as_str() == "source.organizeImports")
+            });
+            if is_source_action {
+                let ranges = ui::wait_all_unknown_identifier_message_ranges(doc.clone());
+                if ranges.is_empty() {
+                    return Ok(r.clone());
+                }
+                let parsed = code_actions_of(response);
+                let ExceptView::Ok { a0: code_actions } = parsed.view() else {
+                    return Ok(r.clone());
+                };
+                let mut v: Vec<CodeAction> = code_actions.iter().cloned().collect();
+                v.push(ui::import_all_unknown_identifiers_code_action(
+                    params.clone(),
+                    LString::new("source.organizeImports"),
+                ));
+                let response = to_json_actions(v);
+                let s = lean_calls::lean::data::json::printer::compress(response.clone());
+                return Ok(r
+                    .clone()
+                    .with_response_q(LOption::some(response))
+                    .with_serialized(s));
+            }
+            let text = doc.to_editable_document_core().meta().text().clone();
+            let requested_range = lean_calls::lean::data::lsp::utf16::lsp_range_to_utf8_range(
+                &text,
+                params.range().clone(),
+            );
+            let pr = ui::wait_unknown_identifier_ranges(doc.clone(), requested_range.clone());
+            let (ranges, any_unknown) = pr.view();
+            if ranges.is_empty() {
+                return Ok(r.clone());
+            }
+            let kind = if any_unknown.get() {
+                "quickfix"
+            } else {
+                "refactor"
+            };
+            let parsed = code_actions_of(response);
+            let ExceptView::Ok { a0: code_actions } = parsed.view() else {
+                return Ok(r.clone());
+            };
+            crate::server::requests::request_m_check_cancelled(&rc)?;
+            let _ = lean_calls::init::system::io::sleep(1000);
+            crate::server::requests::request_m_check_cancelled(&rc)?;
+            let extra = ui::handle_unknown_identifier_code_action(
+                id.clone(),
+                params.clone(),
+                requested_range,
+                LString::new(kind),
+                &rc,
+            )?;
+            let mut v: Vec<CodeAction> = code_actions.iter().cloned().collect();
+            v.extend(extra.iter().cloned());
+            let response = to_json_actions(v);
+            let s = lean_calls::lean::data::json::printer::compress(response.clone());
+            Ok(r.clone()
+                .with_response_q(LOption::some(response))
+                .with_serialized(s))
+        })();
+        lean_obj::closure::est_out(out.map(Value::into_obj).map_err(Value::into_obj))
+    });
+    crate::server::requests::request_m_map_request_task_costly(task, f.into_obj(), rc)
+}
+
+/// `Lean.Server.FileWorker.handleRequest id method params` (WorkerM): the request handled (its
+/// special cases first) in a task whose response is emitted when done.
+pub fn handle_request(
+    id: RequestID,
+    method: LString,
+    params: Json,
+    ctx: &WorkerContext,
+    st: &StRef<Obj, WorkerState>,
+) -> Result<Obj, IoError> {
+    let s = state_ref(st).get();
+    partial_handlers_ref(ctx).modify(|hs| match hs.get(cmp_str, &method).cloned() {
+        None => hs,
+        Some(h) => {
+            let n = h.requests_in_flight().clone().add(&Nat::small(1));
+            hs.insert(
+                cmp_str,
+                method.clone(),
+                h.with_pending_refresh_info_q(LOption::none())
+                    .with_requests_in_flight(n),
+            )
+        }
+    });
+    if handle_stateful_pre_request_special_cases(id.clone(), &method, params.clone(), ctx, st)? {
+        return Ok(Obj::boxed(0));
+    }
+    let cancel_tk = crate::server::request_cancellation::request_cancellation_token_new();
+    let rc = RequestContext::mk(
+        s.rpc_sessions().clone(),
+        s.doc().clone(),
+        ctx.h_log().clone(),
+        ctx.init_params().clone(),
+        cancel_tk.clone(),
+        server_request_emitter(ctx),
+    );
+    let request_task: Result<Obj, RequestError> = (|| {
+        if let Some(response) =
+            handle_pre_request_special_cases_q(s.clone(), id.clone(), &method, params.clone(), &rc)?
+                .get()
+        {
+            return Ok(response.clone());
+        }
+        let task = crate::server::requests::handle_lsp_request(&method, params.clone(), &rc)?;
+        handle_post_request_special_cases(id.clone(), &method, params.clone(), task, &rc)
+    })();
+    let request_task_q = match request_task {
+        Ok(t) => Except::ok(t),
+        Err(e) => Except::error(e),
+    };
+    let task = emit_request_response(
+        request_task_q,
+        cancel_tk.clone(),
+        id.clone(),
+        method,
+        ctx,
+        st,
+    )?;
+    queue_request(
+        id,
+        lean_types::lean::server::file_worker::PendingRequest::mk(
+            ServerTask::from_obj(task.into_obj()),
+            cancel_tk,
+        ),
+        ctx,
+        st,
     )
 }
