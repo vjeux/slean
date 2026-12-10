@@ -246,3 +246,4 @@ _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.mkTryEvalSuggestStxUnsafe =
 # pending (batch off until the landing gate): Lean.Meta.Ext.ExtTheorems.contains = meta::tactic::ext::exports::ext_theorems_contains
 # pending (batch off until the landing gate): Lean.Meta.Ext.isExtTheorem = meta::tactic::ext::exports::is_ext_theorem
 # pending (batch off until the landing gate): Lean.Elab.runTactic = elab::tactic::meta::exports::run_tactic
+# pending (batch off until the landing gate): Lean.Elab.Tactic.evalClassical = elab::tactic::classical::exports::eval_classical
