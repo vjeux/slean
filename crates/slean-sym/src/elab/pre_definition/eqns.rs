@@ -613,3 +613,104 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
 pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
     simp_eqn_type(m, &eqn_type)
 }
+
+type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
+
+fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
+    use lean_obj::Value;
+    lean_containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
+}
+
+/// `saveEqn.isIrrelevant fvarIdSet type`: `type` mentions no variable of the set, or is an
+/// equation with a side that is a free variable outside it.
+pub fn save_eqn_is_irrelevant(set: &FVarIdSet, ty: &Expr) -> bool {
+    use lean_containers::tree_set::TreeSetExt;
+    let mentions = crate::sym_m::exists_subterm(ty, &mut |e: &Expr| match e.view() {
+        ExprView::Fvar { fvar_id } => set.contains(fvar_cmp, fvar_id),
+        _ => false,
+    });
+    if !mentions {
+        return true;
+    }
+    match lean_calls::lean::util::recognizers::eq_q(ty).get() {
+        Some(p) => {
+            let outside = |x: &Expr| match x.view() {
+                ExprView::Fvar { fvar_id } => !set.contains(fvar_cmp, fvar_id),
+                _ => false,
+            };
+            outside(p.snd().fst()) || outside(p.snd().snd())
+        }
+        None => false,
+    }
+}
+
+/// `saveEqn.pushDecl fvarIdSet fvarIds localDecl`: the declaration after its dependencies.
+pub fn save_eqn_push_decl(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: Vec<FVarId>,
+    decl: &lean_types::lean::local_context::LocalDecl,
+) -> Res<(FVarIdSet, Vec<FVarId>)> {
+    use lean_containers::tree_set::TreeSetExt;
+    let ty = m.instantiate_mvars(lean_calls::lean::local_context::r_type(decl));
+    let (set, mut ids) = save_eqn_collect_deps(m, set, ids, ty)?;
+    let id = lean_calls::lean::local_context::fvar_id(decl);
+    ids.push(id.clone());
+    Ok((set.insert(fvar_cmp, id), ids))
+}
+
+/// `saveEqn.collectDeps fvarIdSet fvarIds type`: the free variables of `type` not yet in the
+/// set, with their own dependencies first.
+pub fn save_eqn_collect_deps(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: Vec<FVarId>,
+    ty: Expr,
+) -> Res<(FVarIdSet, Vec<FVarId>)> {
+    use lean_containers::tree_set::TreeSetExt;
+    use lean_types::lean::util::collect_f_vars::StateApi;
+    let empty = lean_calls::lean::util::collect_f_vars::DEFAULT
+        .get()
+        .clone();
+    let s = lean_calls::lean::util::collect_f_vars::collect_f_vars(empty, ty);
+    let found: Vec<FVarId> = s.fvar_set().foldl(Vec::new(), |mut v, k| {
+        v.push(k.clone());
+        v
+    });
+    let used = lean_calls::lean::meta::basic::sort_f_var_ids(m, LArray::from_vec(found))?;
+    let (mut set, mut ids) = (set, ids);
+    for fvar_id in used.iter() {
+        if !set.contains(fvar_cmp, fvar_id) {
+            let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
+            (set, ids) = save_eqn_push_decl(m, set, ids, &decl)?;
+        }
+    }
+    Ok((set, ids))
+}
+
+/// `saveEqn.isIrrelevant fvarIdSet type`.
+pub fn entry_save_eqn_is_irrelevant(_m: &mut MetaM<'_>, set: FVarIdSet, ty: &Expr) -> Res<bool> {
+    Ok(save_eqn_is_irrelevant(&set, ty))
+}
+
+/// `saveEqn.pushDecl fvarIdSet fvarIds localDecl`.
+pub fn entry_save_eqn_push_decl(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: LArray<FVarId>,
+    decl: &lean_types::lean::local_context::LocalDecl,
+) -> Res<lean_types::Prod<FVarIdSet, LArray<FVarId>>> {
+    let (s, v) = save_eqn_push_decl(m, set, ids.iter().cloned().collect(), decl)?;
+    Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
+}
+
+/// `saveEqn.collectDeps fvarIdSet fvarIds type`.
+pub fn entry_save_eqn_collect_deps(
+    m: &mut MetaM<'_>,
+    set: FVarIdSet,
+    ids: LArray<FVarId>,
+    ty: Expr,
+) -> Res<lean_types::Prod<FVarIdSet, LArray<FVarId>>> {
+    let (s, v) = save_eqn_collect_deps(m, set, ids.iter().cloned().collect(), ty)?;
+    Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
+}

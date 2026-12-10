@@ -25,3 +25,6 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType = elab::pre
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.shouldUseSimpMatch = elab::pre_definition::eqns::entry_should_use_simp_match
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.findMatchToSplit? = elab::pre_definition::eqns::entry_find_match_to_split_q
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType = elab::pre_definition::eqns::entry_simp_eqn_type
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.isIrrelevant = elab::pre_definition::eqns::entry_save_eqn_is_irrelevant
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.pushDecl = elab::pre_definition::eqns::entry_save_eqn_push_decl
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.saveEqn.collectDeps = elab::pre_definition::eqns::entry_save_eqn_collect_deps
