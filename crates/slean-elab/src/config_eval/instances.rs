@@ -306,7 +306,7 @@ pub fn eval_prod_stx(
         let body = arg(&s, 1);
         let ok = is_of_kind(&s, &term("tuple"))
             && is_of_kind(&lp, &term("hygienicLParen"))
-            && is_of_kind(&hi, &term("hygieneInfo"))
+            && is_of_kind(&hi, &name(&["hygieneInfo"]))
             && matches_ident(&arg(&hi, 0), &Name::anonymous())
             && matches_null(&body, 3)
             && matches_null(&arg(&body, 2), 1);
