@@ -6,4 +6,5 @@ pub mod manifest;
 pub mod materialize;
 pub mod package;
 pub mod resolve;
+pub mod toml;
 pub mod workspace;

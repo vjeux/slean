@@ -1,0 +1,1093 @@
+//! Port of Lake's `Lake.Load.Toml` (`src/lake/Lake/Load/Toml.lean`), its value decoders so far:
+//! `Glob.ofString?` (a module name, `.+` or `.*`) and the decoders of globs, build types,
+//! backends, versions, build keys, dependency version constraints and cache service kinds. The
+//! decoders of whole configurations and the loaders stay the original's for now. Lake code is not
+//! under a heartbeat budget.
+//!
+//! Layouts: `EDecodeM α` is `EStateM Unit (Array DecodeError) α`, compiled a function of the error
+//! array returning `EStateM.Result`: 0 `ok a es`, 1 `error () es`; a `DecodeError` is `{ref, msg}`;
+//! `Glob`: 0 `one`, 1 `submodules`, 2 `andSubmodules` (each over a `Name`); an `Except`: 0
+//! `error`, 1 `ok`.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
+
+lean_obj::import! {
+    /// `Lean.isIdFirst`
+    fn is_id_first(c: u32) -> u8 = "l_Lean_isIdFirst";
+    /// `Lean.isIdRest`
+    fn is_id_rest(c: u32) -> u8 = "l_Lean_isIdRest";
+    /// `Lean.Syntax.decodeNatLitVal?`
+    fn decode_nat_lit_val(s: &LString) -> Obj = "l_Lean_Syntax_decodeNatLitVal_x3f";
+    /// `Lean.Name.mkStr` (`@[export lean_name_mk_string]`)
+    fn name_mk_str(p: Obj, s: LString) -> Obj = "lean_name_mk_string";
+    /// `Lean.Name.mkNum` (`@[export lean_name_mk_numeral]`)
+    fn name_mk_num(p: Obj, n: Obj) -> Obj = "lean_name_mk_numeral";
+    /// `Lake.Toml.Value.decodeString` (EDecodeM)
+    fn decode_string(v: Obj, es: Obj) -> Obj = "l_Lake_Toml_Value_decodeString";
+    /// `Lake.Toml.Value.ref`
+    fn value_ref(v: &Obj) -> Obj = "l_Lake_Toml_Value_ref";
+    /// `Lake.BuildType.ofString?`
+    fn build_type_of_string(s: LString) -> Obj = "l_Lake_BuildType_ofString_x3f";
+    /// `Lake.Backend.ofString?`
+    fn backend_of_string(s: &LString) -> Obj = "l_Lake_Backend_ofString_x3f";
+    /// `Lake.CacheServiceKind.ofString?`
+    fn cache_service_kind_of_string(s: &LString) -> Obj = "l_Lake_CacheServiceKind_ofString_x3f";
+    /// `Lake.StdVer.parse`
+    fn std_ver_parse(s: LString) -> Obj = "l_Lake_StdVer_parse";
+    /// `Lake.PartialBuildKey.parse`
+    fn partial_build_key_parse(s: LString) -> Obj = "l_Lake_PartialBuildKey_parse";
+    /// `Lake.InputVer.parse`
+    fn input_ver_parse(s: LString) -> Obj = "l_Lake_InputVer_parse";
+}
+
+/// `EStateM.Result.ok a es`.
+fn ok(a: Obj, es: Obj) -> Obj {
+    Obj::new_ctor(0, [a, es], 0).finish()
+}
+
+/// `throwDecodeErrorAt ref msg` on `es`.
+fn throw_at(r: Obj, msg: &str, es: Obj) -> Obj {
+    let err = Obj::new_ctor(0, [r, LString::new(msg).into_obj()], 0).finish();
+    let es = LArray::<Obj>::from_obj(es).push(err);
+    Obj::new_ctor(1, [Obj::boxed(0), es.into_obj()], 0).finish()
+}
+
+/// An `EDecodeM` result: the value and errors, or the result to return as is.
+fn bind(r: Obj) -> Result<(Obj, Obj), Obj> {
+    let c = r.ctor().expect("an EStateM.Result");
+    if c.tag() == 0 {
+        Ok((c.field(0).clone(), c.field(1).clone()))
+    } else {
+        Err(r)
+    }
+}
+
+/// The characters of `s` from byte `i`, with their byte offsets.
+fn front(s: &str, i: usize) -> Option<char> {
+    s.get(i..).and_then(|t| t.chars().next())
+}
+
+/// `takeNamePart ss pre` on `s` from byte `i`: where the part ends and the name, or the anonymous
+/// name (an escaped part leaves `i` at its closing `»`).
+fn take_name_part(s: &str, i: usize, pre: Obj) -> (usize, Option<Obj>) {
+    let Some(curr) = front(s, i) else {
+        return (i, None);
+    };
+    let take_while = |mut j: usize, p: &dyn Fn(char) -> bool| {
+        while let Some(c) = front(s, j) {
+            if !p(c) {
+                break;
+            }
+            j += c.len_utf8();
+        }
+        j
+    };
+    if curr == '«' {
+        let start = i + curr.len_utf8();
+        let j = take_while(start, &|c| c != '»');
+        if front(s, j) == Some('»') {
+            return (j, Some(name_mk_str(pre, LString::new(&s[start..j]))));
+        }
+        (j, None)
+    } else if is_id_first(curr as u32) != 0 {
+        let j = take_while(i + curr.len_utf8(), &|c| is_id_rest(c as u32) != 0);
+        (j, Some(name_mk_str(pre, LString::new(&s[i..j]))))
+    } else if curr.is_ascii_digit() {
+        let j = take_while(i + 1, &|c| c.is_ascii_digit());
+        let n = decode_nat_lit_val(&LString::new(&s[i..j]));
+        let n = LOption::<Obj>::cast_ref(&n)
+            .get()
+            .cloned()
+            .expect("digits decode as a natural number");
+        (j, Some(name_mk_num(pre, n)))
+    } else {
+        (i, None)
+    }
+}
+
+/// `takeName ss`: a dotted name at the start of `s`, and where it ends.
+fn take_name(s: &str) -> (usize, Option<Obj>) {
+    let (mut i, n) = take_name_part(s, 0, Obj::boxed(0));
+    let Some(mut pre) = n else {
+        return (i, None);
+    };
+    while front(s, i) == Some('.') {
+        let (j, n) = take_name_part(s, i + 1, pre.clone());
+        match n {
+            Some(n) => {
+                i = j;
+                pre = n;
+            }
+            None => break,
+        }
+    }
+    (i, Some(pre))
+}
+
+/// `Lake.Glob.ofString? v`: `Mod` (`one`), `Mod.+` (`submodules`) or `Mod.*` (`andSubmodules`).
+fn glob_of_string_q_o(v: LString) -> Obj {
+    let s = v.as_str();
+    let (i, n) = take_name(s);
+    let Some(n) = n else {
+        return LOption::<Obj>::none().into_obj();
+    };
+    let glob = |tag: u8| LOption::some(Obj::new_ctor(tag, [n.clone()], 0).finish()).into_obj();
+    match front(s, i) {
+        None => glob(0),
+        Some('.') => match front(s, i + 1) {
+            Some('+') => glob(1),
+            Some('*') => glob(2),
+            _ => LOption::<Obj>::none().into_obj(),
+        },
+        _ => LOption::<Obj>::none().into_obj(),
+    }
+}
+
+/// A decoder of a string value through `parse`: `ok` its result, or the error `msg` at the value.
+fn decode_with(
+    v: Obj,
+    es: Obj,
+    parse: impl FnOnce(LString) -> Option<Obj>,
+    msg: impl FnOnce() -> String,
+) -> Obj {
+    let r = value_ref(&v);
+    match bind(decode_string(v, es)) {
+        Err(e) => e,
+        Ok((s, es)) => match parse(LString::from_obj(s)) {
+            Some(x) => ok(x, es),
+            None => throw_at(r, &msg(), es),
+        },
+    }
+}
+
+fn option(o: Obj) -> Option<Obj> {
+    LOption::<Obj>::cast_ref(&o).get().cloned()
+}
+
+/// An `Except String α`: the value, or the error message.
+fn except(e: Obj) -> Result<Obj, String> {
+    let c = e.ctor().expect("an Except");
+    if c.tag() == 1 {
+        Ok(c.field(0).clone())
+    } else {
+        Err(LString::cast_ref(c.field(0)).as_str().to_string())
+    }
+}
+
+/// `Lake.Glob.decodeToml v`.
+fn glob_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_with(
+        v,
+        es,
+        |s| option(glob_of_string_q_o(s)),
+        || "expected glob".into(),
+    )
+}
+
+/// `Lake.BuildType.decodeToml v`.
+fn build_type_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_with(
+        v,
+        es,
+        |s| option(build_type_of_string(s)),
+        || "expected one of 'debug', 'relWithDebInfo', 'minSizeRel', 'release'".into(),
+    )
+}
+
+/// `Lake.Backend.decodeToml v`.
+fn backend_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_with(
+        v,
+        es,
+        |s| option(backend_of_string(&s)),
+        || "expected one of 'c', 'llvm', or 'default'".into(),
+    )
+}
+
+/// `Lake.CacheServiceKind.decodeToml v`.
+fn cache_service_kind_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_with(
+        v,
+        es,
+        |s| option(cache_service_kind_of_string(&s)),
+        || "expected one of 'reservoir' or 's3'".into(),
+    )
+}
+
+/// A decoder through an `Except String α` parser: its error message is the decode error.
+fn decode_parsed(v: Obj, es: Obj, parse: fn(LString) -> Obj, prefix: &str) -> Obj {
+    let r = value_ref(&v);
+    match bind(decode_string(v, es)) {
+        Err(e) => e,
+        Ok((s, es)) => match except(parse(LString::from_obj(s))) {
+            Ok(x) => ok(x, es),
+            Err(m) => throw_at(r, &format!("{prefix}{m}"), es),
+        },
+    }
+}
+
+/// `Lake.StdVer.decodeToml v`.
+fn std_ver_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_parsed(v, es, std_ver_parse, "")
+}
+
+/// `Lake.PartialBuildKey.decodeToml v`.
+fn partial_build_key_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_parsed(v, es, partial_build_key_parse, "")
+}
+
+/// `Lake.InputVer.decodeToml v`.
+fn input_ver_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    decode_parsed(
+        v,
+        es,
+        input_ver_parse,
+        "invalid dependency version constraint: ",
+    )
+}
+
+// ----- Option, pattern and facet decoders
+
+lean_obj::import! {
+    /// `Lake.Toml.Value.decodeName` (EDecodeM)
+    fn decode_name(v: Obj, es: Obj) -> Obj = "l_Lake_Toml_Value_decodeName";
+    /// `Lake.Toml.Value.decodeValueArray` (EDecodeM)
+    fn decode_value_array(v: Obj, es: Obj) -> Obj = "l_Lake_Toml_Value_decodeValueArray";
+    /// `Lake.Toml.ppKey`
+    fn pp_key(k: Obj) -> LString = "l_Lake_Toml_ppKey";
+    /// `Lean.Name.append`
+    fn name_append(a: Obj, b: Obj) -> Obj = "l_Lean_Name_append";
+    /// `Lean.Name.beq`
+    fn name_eq(a: &Obj, b: &Obj) -> u8 = "lean_name_eq";
+}
+
+fn field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a constructor object").field(i)
+}
+
+fn err_count(es: &Obj) -> usize {
+    LArray::<Obj>::cast_ref(es).len()
+}
+
+/// `EStateM.Result.error () es`.
+fn fail(es: Obj) -> Obj {
+    Obj::new_ctor(1, [Obj::boxed(0), es], 0).finish()
+}
+
+/// The errors of an `EDecodeM` result.
+fn errors_of(r: &Obj) -> Obj {
+    field(r, 1).clone()
+}
+
+/// `t.find? k` on a `Table` (`RBDict`: its items, in order, keys unique).
+fn table_find(t: &Obj, k: &Obj) -> Option<Obj> {
+    LArray::<Obj>::cast_ref(field(t, 0))
+        .iter()
+        .find(|p| name_eq(field(p, 0), k) != 0)
+        .map(|p| field(p, 1).clone())
+}
+
+/// `decodeKeyval k v` with the decoder `dec`: errors it adds get the prefix "key <k>: ".
+fn decode_keyval(k: &Obj, v: Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
+    let ini = err_count(&es);
+    let r = dec(v, es);
+    let c = r.ctor().expect("an EStateM.Result");
+    let (tag, a) = (c.tag(), c.field(0).clone());
+    let errs: Vec<Obj> = LArray::<Obj>::cast_ref(c.field(1))
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            if i < ini {
+                return e.clone();
+            }
+            let msg = format!(
+                "key {}: {}",
+                pp_key(k.clone()).as_str(),
+                LString::cast_ref(field(e, 1)).as_str()
+            );
+            Obj::new_ctor(0, [field(e, 0).clone(), LString::new(&msg).into_obj()], 0).finish()
+        })
+        .collect();
+    Obj::new_ctor(tag, [a, LArray::from_vec(errs).into_obj()], 0).finish()
+}
+
+/// `t.decode? k`: `none` without the key, else the key's value decoded (`EDecodeM`).
+fn table_decode_opt(t: &Obj, k: &Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
+    match table_find(t, k) {
+        None => ok(LOption::<Obj>::none().into_obj(), es),
+        Some(v) => match bind(decode_keyval(k, v, es, dec)) {
+            Ok((a, es)) => ok(LOption::some(a).into_obj(), es),
+            Err(e) => e,
+        },
+    }
+}
+
+/// `t.tryDecode k ref` (`DecodeM`): the key's value decoded, or `default` with the errors kept
+/// (a missing key is the error "missing required key: <k>" at `ref`).
+fn table_try_decode(
+    t: &Obj,
+    k: &Obj,
+    r: &Obj,
+    default: Obj,
+    es: Obj,
+    dec: &dyn Fn(Obj, Obj) -> Obj,
+) -> (Obj, Obj) {
+    let res = match table_find(t, k) {
+        None => throw_at(
+            r.clone(),
+            &format!("missing required key: {}", pp_key(k.clone()).as_str()),
+            es,
+        ),
+        Some(v) => decode_keyval(k, v, es, dec),
+    };
+    match bind(res) {
+        Ok((a, es)) => (a, es),
+        Err(e) => (default, errors_of(&e)),
+    }
+}
+
+/// `tryDecode x` (`DecodeM`): `x`'s value, or `default` with its errors kept.
+fn try_decode(r: Obj, default: Obj) -> (Obj, Obj) {
+    match bind(r) {
+        Ok(p) => p,
+        Err(e) => (default, errors_of(&e)),
+    }
+}
+
+/// `ensureDecode x`: `x`'s value when the error array is then empty, else a failure.
+fn ensure(a: Obj, es: Obj) -> Obj {
+    if err_count(&es) == 0 {
+        ok(a, es)
+    } else {
+        fail(es)
+    }
+}
+
+/// `decodeArray vs` with `dec`: each element in order (`mergeErrors`: after a failure the
+/// remaining elements are not decoded).
+fn decode_array(vs: &Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
+    let mut out: Vec<Obj> = vec![];
+    let mut es = es;
+    for v in LArray::<Obj>::cast_ref(vs).iter() {
+        match bind(dec(v.clone(), es)) {
+            Ok((a, e)) => {
+                out.push(a);
+                es = e;
+            }
+            Err(e) => return fail(errors_of(&e)),
+        }
+    }
+    ok(LArray::from_vec(out).into_obj(), es)
+}
+
+fn value_tag(v: &Obj) -> u8 {
+    v.ctor().expect("a TOML Value").tag()
+}
+
+const V_STRING: u8 = 0;
+const V_INTEGER: u8 = 1;
+const V_BOOLEAN: u8 = 3;
+const V_ARRAY: u8 = 5;
+const V_TABLE: u8 = 6;
+
+fn name_lit(s: &str) -> Obj {
+    name_mk_str(Obj::boxed(0), LString::new(s))
+}
+
+/// `Lake.LeanOptionValue.decodeToml v`: a string, boolean or nonnegative integer.
+fn lean_option_value_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML Value");
+    match c.tag() {
+        V_STRING => ok(Obj::new_ctor(0, [c.field(1).clone()], 0).finish(), es),
+        V_BOOLEAN => ok(
+            Obj::new_ctor(1, [] as [Obj; 0], 1).u8(0, c.u8(0)).finish(),
+            es,
+        ),
+        V_INTEGER if *lean_obj::Int::cast_ref(c.field(1)) >= lean_obj::Int::from_i64(0) => {
+            let n = lean_obj::Int::cast_ref(c.field(1)).to_nat().into_obj();
+            ok(Obj::new_ctor(2, [n], 0).finish(), es)
+        }
+        _ => throw_at(
+            value_ref(&v),
+            "expected string, boolean, or nonnegative integer",
+            es,
+        ),
+    }
+}
+
+fn default_option_value() -> Obj {
+    Obj::new_ctor(0, [LString::new("").into_obj()], 0).finish()
+}
+
+/// `Lake.LeanOption.decodeToml v`: `[name, value]` or `{name, value}`.
+fn lean_option_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML Value");
+    let option = |name: Obj, value: Obj| Obj::new_ctor(0, [name, value], 0).finish();
+    match c.tag() {
+        V_ARRAY => {
+            let vs = LArray::<Obj>::cast_ref(c.field(1));
+            if vs.len() != 2 {
+                return throw_at(c.field(0).clone(), "expected array of size 2", es);
+            }
+            let (name, es) = try_decode(decode_name(vs.get(0).unwrap().clone(), es), Obj::boxed(0));
+            let (value, es) = try_decode(
+                lean_option_value_decode_toml_o(vs.get(1).unwrap().clone(), es),
+                default_option_value(),
+            );
+            ensure(option(name, value), es)
+        }
+        V_TABLE => {
+            let (r, t) = (c.field(0), c.field(1));
+            let (name, es) =
+                table_try_decode(t, &name_lit("name"), r, Obj::boxed(0), es, &decode_name);
+            let (value, es) = table_try_decode(
+                t,
+                &name_lit("value"),
+                r,
+                default_option_value(),
+                es,
+                &lean_option_value_decode_toml_o,
+            );
+            ensure(option(name, value), es)
+        }
+        _ => throw_at(value_ref(&v), "expected array or table", es),
+    }
+}
+
+/// The options under a table's key `k` (nested tables extend the key), pushed onto `acc` in
+/// order; `false` once a value failed (`mergeErrors` decodes nothing after a failure).
+fn lean_options_aux(v: &Obj, k: Obj, acc: &mut Vec<Obj>, es: &mut Obj, ok_so_far: &mut bool) {
+    if value_tag(v) == V_TABLE {
+        for p in LArray::<Obj>::cast_ref(field(field(v, 1), 0)).iter() {
+            lean_options_aux(
+                field(p, 1),
+                name_append(k.clone(), field(p, 0).clone()),
+                acc,
+                es,
+                ok_so_far,
+            );
+        }
+        return;
+    }
+    if !*ok_so_far {
+        return;
+    }
+    match bind(lean_option_value_decode_toml_o(v.clone(), es.clone())) {
+        Ok((a, e)) => {
+            acc.push(Obj::new_ctor(0, [k, a], 0).finish());
+            *es = e;
+        }
+        Err(e) => {
+            *es = errors_of(&e);
+            *ok_so_far = false;
+        }
+    }
+}
+
+/// `Lake.decodeLeanOptionsAux v k vs`: `vs` (an `EDecodeM` action) run, then the options of `v`
+/// under `k` added.
+fn decode_lean_options_aux_o(v: Obj, k: Obj, vs: Obj, es: Obj) -> Obj {
+    let r = lean_obj::closure::Closure::from_obj(vs).apply1(es);
+    let (mut acc, mut es, mut good) = match bind(r) {
+        Ok((a, e)) => (
+            LArray::<Obj>::cast_ref(&a).iter().cloned().collect(),
+            e,
+            true,
+        ),
+        Err(e) => (vec![], errors_of(&e), false),
+    };
+    lean_options_aux(&v, k, &mut acc, &mut es, &mut good);
+    if good {
+        ok(LArray::from_vec(acc).into_obj(), es)
+    } else {
+        fail(es)
+    }
+}
+
+/// `Lake.decodeLeanOptions v`: an array of options, or a table of them (nested tables extend
+/// the option names).
+fn decode_lean_options_o(v: Obj, es: Obj) -> Obj {
+    match value_tag(&v) {
+        V_ARRAY => decode_array(field(&v, 1), es, &lean_option_decode_toml_o),
+        V_TABLE => {
+            let (mut acc, mut es, mut good) = (vec![], es, true);
+            for p in LArray::<Obj>::cast_ref(field(field(&v, 1), 0)).iter() {
+                lean_options_aux(
+                    field(p, 1),
+                    field(p, 0).clone(),
+                    &mut acc,
+                    &mut es,
+                    &mut good,
+                );
+            }
+            if good {
+                ok(LArray::from_vec(acc).into_obj(), es)
+            } else {
+                fail(es)
+            }
+        }
+        _ => throw_at(value_ref(&v), "expected array or table", es),
+    }
+}
+
+/// `Lake.StrPatDescr.decodeToml v`: an array of strings, `{startsWith}` or `{endsWith}`.
+fn str_pat_descr_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML Value");
+    match c.tag() {
+        V_ARRAY => match bind(decode_array(c.field(1), es, &decode_string)) {
+            Ok((xs, es)) => ok(Obj::new_ctor(0, [xs], 0).finish(), es),
+            Err(e) => e,
+        },
+        V_TABLE => {
+            let (r, t) = (c.field(0), c.field(1));
+            for (key, tag) in [("startsWith", 1u8), ("endsWith", 2u8)] {
+                match bind(table_decode_opt(
+                    t,
+                    &name_lit(key),
+                    es.clone(),
+                    &decode_string,
+                )) {
+                    Err(e) => return e,
+                    Ok((o, e)) => match option(o) {
+                        Some(affix) => return ok(Obj::new_ctor(tag, [affix], 0).finish(), e),
+                        None => {
+                            // `decode?` of a missing key changes nothing.
+                            let _ = e;
+                        }
+                    },
+                }
+            }
+            throw_at(r.clone(), "expected string pattern", es)
+        }
+        _ => throw_at(value_ref(&v), "expected string pattern", es),
+    }
+}
+
+/// `Lake.decodeFacets kind val`: an array of names, each under `kind`.
+fn decode_facets_o(kind: Obj, val: Obj, es: Obj) -> Obj {
+    match bind(decode_value_array(val, es)) {
+        Err(e) => e,
+        Ok((vs, es)) => match bind(decode_array(&vs, es, &decode_name)) {
+            Err(e) => e,
+            Ok((names, es)) => {
+                let out: Vec<Obj> = LArray::<Obj>::cast_ref(&names)
+                    .iter()
+                    .map(|n| name_append(kind.clone(), n.clone()))
+                    .collect();
+                ok(LArray::from_vec(out).into_obj(), es)
+            }
+        },
+    }
+}
+
+// ----- Dependency decoders
+
+lean_obj::import! {
+    /// `Lake.stringToLegalOrSimpleName`
+    fn string_to_legal_or_simple_name(s: LString) -> Obj = "l_Lake_stringToLegalOrSimpleName";
+    /// `Lake.Toml.Value.decodeBool` (EDecodeM)
+    fn decode_bool(v: Obj, es: Obj) -> Obj = "l_Lake_Toml_Value_decodeBool";
+    /// `Lake.Toml.Value.decodeTable` (EDecodeM)
+    fn decode_table(v: Obj, es: Obj) -> Obj = "l_Lake_Toml_Value_decodeTable";
+    /// `Lake.Toml.Table.decodeNameMap` (EDecodeM, over a `DecodeToml α` instance)
+    fn decode_name_map(erased: Obj, inst: Obj, t: Obj, es: Obj) -> Obj = "l_Lake_Toml_Table_decodeNameMap";
+}
+
+lean_obj::global! {
+    /// `Lake.Toml.Value.instDecodeTomlString`
+    pub static INST_DECODE_TOML_STRING: Obj = "l_Lake_Toml_Value_instDecodeTomlString";
+}
+
+/// `Syntax.missing`.
+fn missing() -> Obj {
+    Obj::boxed(0)
+}
+
+/// `optDecodeD default (t.find? k) dec` (`DecodeM`, no key prefix): the value decoded, `default`
+/// without the key, or `default` with the errors kept.
+fn table_try_decode_d(
+    t: &Obj,
+    k: &str,
+    default: Obj,
+    es: Obj,
+    dec: &dyn Fn(Obj, Obj) -> Obj,
+) -> (Obj, Obj) {
+    match table_find(t, &name_lit(k)) {
+        None => (default, es),
+        Some(v) => try_decode(dec(v, es), default),
+    }
+}
+
+/// `t.tryDecode? k` (`DecodeM`, no key prefix): `some` the value decoded, else `none` (errors
+/// kept).
+fn table_try_decode_opt(t: &Obj, k: &str, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> (Obj, Obj) {
+    let none = LOption::<Obj>::none().into_obj();
+    match table_find(t, &name_lit(k)) {
+        None => (none, es),
+        Some(v) => match bind(dec(v, es)) {
+            Ok((a, es)) => (LOption::some(a).into_obj(), es),
+            Err(e) => (none, errors_of(&e)),
+        },
+    }
+}
+
+fn some(a: Obj) -> Obj {
+    LOption::some(a).into_obj()
+}
+
+/// `DependencySrc.path dir copy`.
+fn src_path(dir: Obj, copy: bool) -> Obj {
+    Obj::new_ctor(0, [dir], 1).u8(0, copy as u8).finish()
+}
+
+/// `DependencySrc.git url rev? subDir?`.
+fn src_git(url: Obj, rev: Obj, sub_dir: Obj) -> Obj {
+    Obj::new_ctor(1, [url, rev, sub_dir], 0).finish()
+}
+
+fn bool_of(b: &Obj) -> bool {
+    b.unbox().is_some_and(|x| x != 0)
+}
+
+/// `Lake.DependencySrc.decodeToml t ref`: `{type = "path", dir, copy?}` or `{type = "git", url,
+/// rev?, subDir?}`.
+fn dependency_src_decode_toml_o(t: Obj, r: Obj, es: Obj) -> Obj {
+    let type_key = name_lit("type");
+    let Some(type_val) = table_find(&t, &type_key) else {
+        return throw_at(
+            missing(),
+            &format!("missing required key: {}", pp_key(type_key).as_str()),
+            es,
+        );
+    };
+    let (kind, es) = match bind(decode_string(type_val.clone(), es)) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    match LString::cast_ref(&kind).as_str() {
+        "path" => {
+            let (dir, es) = table_try_decode(
+                &t,
+                &name_lit("dir"),
+                &missing(),
+                LString::new("").into_obj(),
+                es,
+                &decode_string,
+            );
+            let (copy, es) = table_try_decode_d(&t, "copy", Obj::boxed(0), es, &decode_bool);
+            ensure(src_path(dir, bool_of(&copy)), es)
+        }
+        "git" => {
+            let (url, es) = table_try_decode(
+                &t,
+                &name_lit("url"),
+                &r,
+                LString::new("").into_obj(),
+                es,
+                &decode_string,
+            );
+            let (rev, es) = table_try_decode_opt(&t, "rev", es, &decode_string);
+            let (sub_dir, es) = table_try_decode_opt(&t, "subDir", es, &decode_string);
+            ensure(src_git(url, rev, sub_dir), es)
+        }
+        _ => throw_at(value_ref(&type_val), "expected one of 'path' or 'git'", es),
+    }
+}
+
+/// The `DecodeToml DependencySrc` instance's decoder: a table, decoded at the value's position.
+fn dependency_src_value(v: Obj, es: Obj) -> Obj {
+    let r = value_ref(&v);
+    match bind(decode_table(v, es)) {
+        Ok((t, es)) => dependency_src_decode_toml_o(t, r, es),
+        Err(e) => e,
+    }
+}
+
+/// The `DecodeToml (NameMap String)` instance's decoder.
+fn string_map_value(v: Obj, es: Obj) -> Obj {
+    match bind(decode_table(v, es)) {
+        Ok((t, es)) => decode_name_map(Obj::boxed(0), INST_DECODE_TOML_STRING.get().clone(), t, es),
+        Err(e) => e,
+    }
+}
+
+/// `Lake.Dependency.decodeToml t ref`: a `[[require]]` entry.
+fn dependency_decode_toml_o(t: Obj, r: Obj, es: Obj) -> Obj {
+    let (name, es) = table_try_decode(
+        &t,
+        &name_lit("name"),
+        &r,
+        LString::new("").into_obj(),
+        es,
+        &decode_string,
+    );
+    let name = string_to_legal_or_simple_name(LString::from_obj(name));
+    let (rev, es) = table_try_decode_opt(&t, "rev", es, &decode_string);
+    // `tryDecode do …`: the source, or `none` with the errors kept.
+    let src = (|| -> Obj {
+        match bind(table_decode_opt(
+            &t,
+            &name_lit("path"),
+            es.clone(),
+            &decode_string,
+        )) {
+            Err(e) => return e,
+            Ok((dir, es1)) => {
+                if let Some(dir) = option(dir) {
+                    let copy_key = name_lit("copy");
+                    let r = match table_find(&t, &copy_key) {
+                        None => ok(Obj::boxed(0), es1),
+                        Some(v) => decode_keyval(&copy_key, v, es1, &decode_bool),
+                    };
+                    return match bind(r) {
+                        Ok((copy, es)) => ok(some(src_path(dir, bool_of(&copy))), es),
+                        Err(e) => e,
+                    };
+                }
+                if let Some(g) = table_find(&t, &name_lit("git")) {
+                    let gc = g.ctor().expect("a TOML Value");
+                    return match gc.tag() {
+                        V_STRING => {
+                            let (sub_dir, es) =
+                                table_try_decode_opt(&t, "subDir", es1, &decode_string);
+                            ensure(some(src_git(gc.field(1).clone(), rev.clone(), sub_dir)), es)
+                        }
+                        V_TABLE => {
+                            let (gr, gt) = (gc.field(0), gc.field(1));
+                            let (url, es) = table_try_decode(
+                                gt,
+                                &name_lit("url"),
+                                gr,
+                                LString::new("").into_obj(),
+                                es1,
+                                &decode_string,
+                            );
+                            let (sub_dir, es) =
+                                table_try_decode_opt(gt, "subDir", es, &decode_string);
+                            ensure(some(src_git(url, rev.clone(), sub_dir)), es)
+                        }
+                        _ => throw_at(value_ref(&g), "expected string or table", es1),
+                    };
+                }
+                table_decode_opt(&t, &name_lit("source"), es1, &dependency_src_value)
+            }
+        }
+    })();
+    let (src, es) = try_decode(src, LOption::<Obj>::none().into_obj());
+    let (scope, es) =
+        table_try_decode_d(&t, "scope", LString::new("").into_obj(), es, &decode_string);
+    let version = match table_find(&t, &name_lit("version")) {
+        Some(val) => input_ver_decode_toml_o(val, es),
+        None => match option(rev) {
+            Some(rev) => ok(Obj::new_ctor(1, [rev], 0).finish(), es),
+            None => ok(Obj::boxed(0), es),
+        },
+    };
+    let (version, es) = try_decode(version, Obj::boxed(0));
+    let (opts, es) = table_try_decode_d(&t, "options", Obj::boxed(1), es, &string_map_value);
+    ensure(
+        Obj::new_ctor(0, [name, scope, version, src, opts], 0).finish(),
+        es,
+    )
+}
+
+// ----- The package configuration loader
+
+use crate::util::elog::{ERROR, Failed, Log, error_with_log};
+use lean_obj::Nat;
+use lean_types::init::system::file_path::FilePath;
+
+lean_obj::import! {
+    /// `IO.FS.readFile`
+    fn read_file(p: &FilePath) -> Result<LString, lean_types::init::system::io_error::Error> = "l_IO_FS_readFile";
+    /// `Lean.Parser.mkInputContext`
+    fn mk_input_context(input: LString, file_name: LString, normalize: u8, end_pos: Obj, valid: Obj) -> Obj = "l_Lean_Parser_mkInputContext";
+    /// `Lake.Toml.loadToml` (`EIO MessageLog Table`, the raw `EStateM.Result`)
+    fn load_toml(ictx: Obj) -> Obj = "l_Lake_Toml_loadToml";
+    /// `Lake.PackageConfig.decodeToml keyName origName t` (DecodeM)
+    fn package_config_decode_toml(key_name: &Obj, orig_name: &Obj, t: Obj, es: Obj) -> Obj = "l_Lake_PackageConfig_decodeToml";
+    /// `Lake.decodeTargetDecls pkg prettyName t` (private; DecodeM)
+    fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_decodeTargetDecls";
+    /// `Lean.Name.toString n escape`
+    fn name_to_string(n: Obj, escape: u8) -> LString = "l_Lean_Name_toString";
+    /// `Lean.FileMap.toPosition`
+    fn file_map_to_position(fm: Obj, pos: &Obj) -> Obj = "l_Lean_FileMap_toPosition";
+    /// `Lean.Syntax.getPos? stx canonicalOnly`
+    fn syntax_get_pos(stx: &Obj, canonical_only: u8) -> Obj = "l_Lean_Syntax_getPos_x3f";
+    /// `Lean.mkErrorStringWithPos fileName pos msg endPos? kind? name?`
+    fn mk_error_string_with_pos(file_name: LString, pos: Obj, msg: &LString, end_pos: Obj, kind: &Obj, name: Obj) -> LString = "l_Lean_mkErrorStringWithPos";
+    /// `Lean.MessageLog.toList` (the unreported messages, oldest first)
+    fn message_log_to_list(log: &Obj) -> Obj = "l_Lean_MessageLog_toList";
+    /// `Lean.Message.toString msg includeEndPos` (BaseIO)
+    fn message_to_string(msg: Obj, include_end_pos: u8) -> LString = "l_Lean_Message_toString";
+}
+
+/// An array decoder (`Value.decodeArray`) over the element decoder `dec`.
+fn array_value(v: Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
+    match bind(decode_value_array(v, es)) {
+        Ok((vs, es)) => decode_array(&vs, es, dec),
+        Err(e) => e,
+    }
+}
+
+/// The `DecodeToml Dependency` instance's decoder.
+fn dependency_value(v: Obj, es: Obj) -> Obj {
+    let r = value_ref(&v);
+    match bind(decode_table(v, es)) {
+        Ok((t, es)) => dependency_decode_toml_o(t, r, es),
+        Err(e) => e,
+    }
+}
+
+/// A `DecodeM` result (it never fails): the value and errors.
+fn decoded(r: Obj) -> (Obj, Obj) {
+    let c = r.ctor().expect("an EStateM.Result");
+    (c.field(0).clone(), c.field(1).clone())
+}
+
+/// The elements of a Lean `List`.
+fn list_items(mut l: Obj) -> Vec<Obj> {
+    let mut out = vec![];
+    while let Some(c) = l.ctor() {
+        out.push(c.field(0).clone());
+        let next = c.field(1).clone();
+        l = next;
+    }
+    out
+}
+
+/// `Lake.loadTomlConfig cfg`, a `LogIO` computation: the package's `lakefile.toml` decoded.
+pub fn load_toml_config(cfg: Obj, log: Obj) -> Obj {
+    let mut log = Log::of(log);
+    let r = load_toml_config_go(&cfg, &mut log);
+    log.finish(r)
+}
+
+fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
+    let c = cfg.ctor().expect("a LoadConfig");
+    let config_file = FilePath::cast_ref(c.field(8)).clone();
+    let input = log.io(read_file(&config_file))?;
+    let end_pos = Nat::from_u64(input.as_str().len() as u64).into_obj();
+    let rel = LString::cast_ref(c.field(7)).clone();
+    let ictx = mk_input_context(input, rel, 1, end_pos, Obj::boxed(0));
+    let r = load_toml(ictx.clone());
+    let rc = r.ctor().expect("an EStateM.Result");
+    if rc.tag() != 0 {
+        let msgs = list_items(message_log_to_list(rc.field(0)));
+        return error_with_log(log, |log| {
+            for m in msgs {
+                let s = message_to_string(m, 0);
+                log.push(ERROR, s.as_str());
+            }
+        });
+    }
+    let table = rc.field(0).clone();
+    let es = LArray::<Obj>::new().into_obj();
+    let (orig, es) = table_try_decode(
+        &table,
+        &name_lit("name"),
+        &missing(),
+        LString::new("").into_obj(),
+        es,
+        &decode_string,
+    );
+    let orig_name = string_to_legal_or_simple_name(LString::from_obj(orig));
+    let ws_idx = c.field(3).clone();
+    let pkg_name = c.field(4).clone();
+    let base_name = if pkg_name.is_scalar() {
+        orig_name.clone()
+    } else {
+        pkg_name
+    };
+    let key_name = name_mk_num(base_name.clone(), ws_idx);
+    let pretty_name = name_to_string(base_name.clone(), 0);
+    let (config, es) = decoded(package_config_decode_toml(
+        &key_name,
+        &orig_name,
+        table.clone(),
+        es,
+    ));
+    let (test_driver, lint_driver) = (field(&config, 12).clone(), field(&config, 14).clone());
+    let pkg_decl = Obj::new_ctor(0, [base_name, key_name.clone(), orig_name, config], 0).finish();
+    let (targets, es) = decoded(decode_target_decls(
+        key_name,
+        pretty_name,
+        table.clone(),
+        es,
+    ));
+    let (target_decls, target_decl_map) = (field(&targets, 0).clone(), field(&targets, 1).clone());
+    let empty = || LArray::<Obj>::new().into_obj();
+    let (default_targets, es) =
+        table_try_decode_d(&table, "defaultTargets", empty(), es, &|v, es| {
+            array_value(v, es, &decode_string)
+        });
+    let default_targets: Vec<Obj> = LArray::<Obj>::cast_ref(&default_targets)
+        .iter()
+        .map(|s| string_to_legal_or_simple_name(LString::cast_ref(s).clone()))
+        .collect();
+    let (dep_configs, es) = table_try_decode_d(&table, "require", empty(), es, &|v, es| {
+        array_value(v, es, &dependency_value)
+    });
+    let errs = LArray::<Obj>::from_obj(es);
+    if errs.is_empty() {
+        return Ok(Obj::new_ctor(
+            0,
+            [
+                pkg_decl,
+                dep_configs,
+                empty(),
+                target_decls,
+                target_decl_map,
+                LArray::from_vec(default_targets).into_obj(),
+                Obj::boxed(1),
+                empty(),
+                empty(),
+                test_driver,
+                lint_driver,
+            ],
+            0,
+        )
+        .finish());
+    }
+    let ic = ictx.ctor().expect("an InputContext");
+    let (file_name, file_map) = (LString::cast_ref(ic.field(1)).clone(), ic.field(2).clone());
+    error_with_log(log, |log| {
+        for e in errs.iter() {
+            let pos = option(syntax_get_pos(field(e, 0), 0))
+                .unwrap_or_else(|| Nat::from_u64(0).into_obj());
+            let pos = file_map_to_position(file_map.clone(), &pos);
+            let msg = mk_error_string_with_pos(
+                file_name.clone(),
+                pos,
+                LString::cast_ref(field(e, 1)),
+                Obj::boxed(0),
+                &Obj::boxed(0),
+                Obj::boxed(0),
+            );
+            log.push(ERROR, msg.as_str());
+        }
+    })
+}
+
+// ----- The ports' typed signatures
+
+type Es = LArray<Obj>;
+type Res<T> = lean_types::init::prelude::Result<Obj, Es, T>;
+type LeanOpt = lean_types::lean::util::lean_options::LeanOption;
+type LeanOptValue = lean_types::lean::util::lean_options::LeanOptionValue;
+type Name = lean_types::init::prelude::Name;
+type Syntax = lean_types::init::prelude::Syntax;
+
+fn res<T: Value>(r: Obj) -> Res<T> {
+    Res::<T>::from_obj(r)
+}
+
+/// `Lake.Glob.ofString? v`.
+pub fn glob_of_string_q(v: LString) -> LOption<Obj> {
+    LOption::<Obj>::from_obj(glob_of_string_q_o(v))
+}
+
+/// `Lake.Glob.decodeToml v`.
+pub fn glob_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(glob_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.BuildType.decodeToml v`.
+pub fn build_type_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(build_type_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.Backend.decodeToml v`.
+pub fn backend_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(backend_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.CacheServiceKind.decodeToml v`.
+pub fn cache_service_kind_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(cache_service_kind_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.StdVer.decodeToml v`.
+pub fn std_ver_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(std_ver_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.PartialBuildKey.decodeToml v`.
+pub fn partial_build_key_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(partial_build_key_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.InputVer.decodeToml v`.
+pub fn input_ver_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(input_ver_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.LeanOptionValue.decodeToml v`.
+pub fn lean_option_value_decode_toml(v: Obj, es: Es) -> Res<LeanOptValue> {
+    res(lean_option_value_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.LeanOption.decodeToml v`.
+pub fn lean_option_decode_toml(v: Obj, es: Es) -> Res<LeanOpt> {
+    res(lean_option_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.decodeLeanOptionsAux v k vs`.
+pub fn decode_lean_options_aux(v: Obj, k: Name, vs: Obj, es: Es) -> Res<LArray<LeanOpt>> {
+    res(decode_lean_options_aux_o(
+        v,
+        k.into_obj(),
+        vs,
+        es.into_obj(),
+    ))
+}
+
+/// `Lake.decodeLeanOptions v`.
+pub fn decode_lean_options(v: Obj, es: Es) -> Res<LArray<LeanOpt>> {
+    res(decode_lean_options_o(v, es.into_obj()))
+}
+
+/// `Lake.StrPatDescr.decodeToml v`.
+pub fn str_pat_descr_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(str_pat_descr_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.decodeFacets kind val`.
+pub fn decode_facets(kind: Name, val: Obj, es: Es) -> Res<LArray<Name>> {
+    res(decode_facets_o(kind.into_obj(), val, es.into_obj()))
+}
+
+/// `Lake.DependencySrc.decodeToml t ref`.
+pub fn dependency_src_decode_toml(t: Obj, r: Syntax, es: Es) -> Res<Obj> {
+    res(dependency_src_decode_toml_o(t, r.into_obj(), es.into_obj()))
+}
+
+/// `Lake.Dependency.decodeToml t ref`.
+pub fn dependency_decode_toml(t: Obj, r: Syntax, es: Es) -> Res<Obj> {
+    res(dependency_decode_toml_o(t, r.into_obj(), es.into_obj()))
+}
+
+// ----- The system configuration loader
+
+lean_obj::import! {
+    /// `Lake.loadLakeConfigCore path lakeEnv` (private; `LogIO`)
+    fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_loadLakeConfigCore";
+    /// `Lake.LoadedLakeConfig.mkDefault lakeEnv` (private)
+    fn loaded_lake_config_mk_default(env: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_LoadedLakeConfig_mkDefault___boxed";
+    /// `System.FilePath.pathExists`
+    fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
+}
+
+/// `Lake.loadLakeConfig lakeEnv`, a `LogIO` computation: the system configuration file
+/// (`lakeEnv.lakeConfig?`) when it exists, else the defaults.
+pub fn load_lake_config(env: Obj, log: Obj) -> Obj {
+    let path = option(field(&env, 10).clone());
+    match path {
+        Some(p) if path_exists(FilePath::cast_ref(&p)) != 0 => load_lake_config_core(p, &env, log),
+        _ => ok(loaded_lake_config_mk_default(env), log),
+    }
+}
