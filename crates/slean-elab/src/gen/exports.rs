@@ -2602,6 +2602,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Term_MutualClosure_pushMain(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: &lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x3: &lean_obj::LArray<lean_types::lean::expr::Expr>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_MutualClosure_pushMain___boxed;
     }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkAllDeclNamesDistinct" = crate::mutual_def::check_all_decl_names_distinct {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkAllDeclNamesDistinct(x0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_checkAllDeclNamesDistinct___boxed;
+    }
 }
 
 lean_obj::export! {

@@ -639,3 +639,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValue? 
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstView = struct_inst::elab_struct_inst_view
 Lean.Elab.Term.MutualClosure.getModifiersForLetRecs = mutual_def::get_modifiers_for_let_recs
 Lean.Elab.Term.MutualClosure.pushMain = mutual_def::push_main
+_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.checkAllDeclNamesDistinct = mutual_def::check_all_decl_names_distinct

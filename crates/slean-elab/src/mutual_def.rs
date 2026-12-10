@@ -674,3 +674,50 @@ pub fn push_main(
     }
     Ok(pre_defs)
 }
+
+/// `checkAllDeclNamesDistinct preDefs`: an error (logged at the first occurrence, thrown at the
+/// second) for two declarations of a `mutual` block with the same user-facing name.
+pub fn check_all_decl_names_distinct(
+    m: &mut TermM<'_>,
+    pre_defs: &LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
+) -> Result<()> {
+    use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
+    // `Std.HashMap Name Syntax`: only lookups and (overwriting) inserts, by name equality.
+    let mut names: Vec<(Name, lean_types::init::prelude::Syntax)> = Vec::new();
+    for pre_def in pre_defs.iter() {
+        let user_name =
+            lean_calls::lean::private_name::private_to_user_name(pre_def.decl_name().clone());
+        if let Some((_, dup_stx)) = names
+            .iter()
+            .find(|(n, _)| lean_calls::init::prelude::name_beq(n, &user_name))
+        {
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    text("`mutual` block contains two declarations of the same name `"),
+                    lean_calls::lean::message::of_name(user_name.clone()),
+                ),
+                text("`"),
+            );
+            let dup_stx = dup_stx.clone();
+            lean_calls::lean::elab::mutual_def::log_error_at_check_all_decl_names_distinct(
+                m,
+                &dup_stx,
+                msg.clone(),
+            )?;
+            lean_calls::lean::elab::struct_inst::throw_error_at_is_modify_op_q(
+                m,
+                pre_def.r#ref(),
+                msg,
+            )?;
+            unreachable!("throwErrorAt returns no value");
+        }
+        match names
+            .iter_mut()
+            .find(|(n, _)| lean_calls::init::prelude::name_beq(n, &user_name))
+        {
+            Some(entry) => entry.1 = pre_def.r#ref().clone(),
+            None => names.push((user_name, pre_def.r#ref().clone())),
+        }
+    }
+    Ok(())
+}
