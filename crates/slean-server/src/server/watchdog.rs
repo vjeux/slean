@@ -2496,3 +2496,23 @@ pub fn main_loop(
         }
     }
 }
+
+/// `Lean.Server.Watchdog.findWorkerPath` (IO): this executable, `$LEAN_SYSROOT/bin/lean` or
+/// `$LEAN_WORKER_PATH`.
+pub fn find_worker_path() -> Result<lean_types::init::system::file_path::FilePath, IoError> {
+    use lean_calls::init::system::file_path as fp_calls;
+    use lean_types::init::system::file_path::FilePath;
+    let mut worker_path = io_calls::app_path()?;
+    if let Some(path) = io_calls::get_env(&LString::new("LEAN_SYSROOT")).get() {
+        let p = fp_calls::join(
+            FilePath::mk(path.clone()),
+            FilePath::mk(LString::new("bin")),
+        );
+        let p = fp_calls::join(p, FilePath::mk(LString::new("lean")));
+        worker_path = fp_calls::add_extension(p, fp_calls::EXE_EXTENSION.get());
+    }
+    if let Some(path) = io_calls::get_env(&LString::new("LEAN_WORKER_PATH")).get() {
+        worker_path = FilePath::mk(path.clone());
+    }
+    Ok(worker_path)
+}
