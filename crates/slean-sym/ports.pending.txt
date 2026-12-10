@@ -44,3 +44,4 @@ _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFi
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRelMutual = elab::pre_definition::partial_fixpoint::induction::entry_unfold_pred_rel_mutual
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs = elab::pre_definition::partial_fixpoint::induction::entry_ccpo_prod_projs
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps = elab::pre_definition::partial_fixpoint::main::entry_replace_rec_apps
+Lean.Elab.WF.GuessLex.BasicMeasure.toString = elab::pre_definition::wf::guess_lex::entry_basic_measure_to_string

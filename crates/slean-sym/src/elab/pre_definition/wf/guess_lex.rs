@@ -628,8 +628,7 @@ fn measure_header(
     measure: &BasicMeasure,
     st: &mut (u64, String),
 ) -> Res<String> {
-    let s = lean_calls::lean::elab::pre_definition::wf::guess_lex::to_string(m, measure.clone())?;
-    let s = s.as_str().to_string();
+    let s = basic_measure_to_string(m, measure)?;
     if s.chars().count() > 5 {
         st.0 += 1;
         st.1.push_str(&format!("#{}: {}\n", st.0, s));
@@ -1033,4 +1032,28 @@ pub fn entry_inspect_call(
     measure: MutualMeasure,
 ) -> Res<GuessLexRel> {
     inspect_call(m, &rc, &measure)
+}
+
+/// `measure.toString`: the measure's body, pretty-printed.
+pub fn basic_measure_to_string(m: &mut MetaM<'_>, measure: &BasicMeasure) -> Res<String> {
+    let f = measure.to_termination_measure().r#fn().clone();
+    crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(m, f, |m, _xs, e| {
+        let fmt = lean_calls::lean::meta::basic::pp_expr(m, e)?;
+        let w = lean_calls::init::data::format::basic::DEF_WIDTH
+            .get()
+            .clone();
+        let s =
+            lean_calls::init::data::format::basic::pretty(fmt, &w, Nat::small(0), Nat::small(0));
+        Ok(s.as_str().to_string())
+    })
+}
+
+/// `measure.toString`.
+pub fn entry_basic_measure_to_string(
+    m: &mut MetaM<'_>,
+    measure: BasicMeasure,
+) -> Res<lean_obj::LString> {
+    Ok(lean_obj::LString::new(&basic_measure_to_string(
+        m, &measure,
+    )?))
 }
