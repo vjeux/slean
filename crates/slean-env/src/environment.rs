@@ -2776,3 +2776,51 @@ pub fn inst_ord_olean_level_ord(
         std::cmp::Ordering::Greater => Ordering::Gt,
     }
 }
+
+/// `mkEmptyEnvironment trustLevel`: an environment with only the initial extension states, its
+/// constant map switched to stage 2 (as `finalizeImport` leaves it), fails while initializing.
+pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoError> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::data::s_map::{SMap, SMapApi};
+    use lean_types::lean::environment::{
+        Diagnostics, DiagnosticsApi, EnvironmentHeader, EnvironmentHeaderApi, KernelEnvironmentApi,
+    };
+    if lean_calls::init::system::io::initializing() {
+        return Err(ext_io_user_error(
+            "environment objects cannot be created during initialization",
+        ));
+    }
+    let exts = env_ext_mk_initial_ext_states()?;
+    let header = EnvironmentHeader::mk(
+        trust_level,
+        Name::anonymous(),
+        false,
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        HashMap::<Name, Nat>::empty(),
+        LArray::new(),
+        LArray::new(),
+    );
+    // `SMap.empty.switch`
+    let constants = SMap::<Name, ConstantInfo>::mk(
+        false,
+        HashMap::<Name, ConstantInfo>::empty(),
+        PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
+    );
+    let ext_gens = lean_calls::lean::environment::ensure_gens_array_size(LArray::new())?;
+    let kenv = KernelEnvironment::mk(
+        constants,
+        false,
+        Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
+        HashMap::<Name, Nat>::empty(),
+        exts.clone(),
+        exts,
+        ext_gens,
+        Nat::small(0),
+        header,
+    );
+    // `{ base := .const kenv, importRealizationCtx? := none }`
+    Ok(of_kernel_env(kenv))
+}

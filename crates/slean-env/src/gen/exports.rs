@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 35189ddfc6914c22
+//! ports.txt fingerprint: 7279db4d740c9f2a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1240,8 +1240,6 @@ lean_obj::export! {
         l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(O, O, O) -> O; // Lean.instMonadEnvOfMonadLift._redArg._lam_0 def (TObject, TObject, Object) : TObject
         l_Lean_mkDefinitionValInferringUnsafe(O, O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe def (Erased, Object, Object, TObject, TObject, Object, Object, TObject) : TObject
         l_Lean_mkDefinitionValInferringUnsafe___redArg(O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValInferringUnsafe._redArg def (Object, Object, TObject, TObject, Object, Object, TObject) : TObject
-        l_Lean_mkEmptyEnvironment(u32) -> O; // Lean.mkEmptyEnvironment def (UInt32, Void) : Object
-        l_Lean_mkEmptyEnvironment___boxed(O, O) -> O; // Lean.mkEmptyEnvironment (boxed)
         l_Lean_mkThmOrUnsafeDef(O, O, O, O) -> O; // Lean.mkThmOrUnsafeDef def (Erased, Object, Object, Object) : TObject
         l_Lean_mkThmOrUnsafeDef___redArg(O, O, O) -> O; // Lean.mkThmOrUnsafeDef._redArg def (Object, Object, Object) : TObject
         l_Lean_throwAlreadyImported(O, O, O, O, O) -> O; // Lean.throwAlreadyImported def (Erased, @& Object, @& Object, @& TObject, TObject, Void) : Object
@@ -1747,6 +1745,10 @@ lean_obj::export! {
     }
     port "Lean.Environment.ofKernelEnv" = crate::environment::of_kernel_env {
         fn l_Lean_Environment_ofKernelEnv(x0: lean_types::lean::environment::KernelEnvironment) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.mkEmptyEnvironment" = crate::environment::mk_empty_environment {
+        fn l_Lean_mkEmptyEnvironment(x0: u32, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_mkEmptyEnvironment___boxed;
     }
     port "Lean.instOrdOLeanLevel.ord" = crate::environment::inst_ord_olean_level_ord {
         fn l_Lean_instOrdOLeanLevel_ord(x0: u8 as lean_types::lean::environment::OLeanLevel, x1: u8 as lean_types::lean::environment::OLeanLevel) -> u8 as lean_types::init::data::ord::basic::Ordering;
