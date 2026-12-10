@@ -256,6 +256,40 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_simp_attr = "Lean.Meta.Tactic.Simp.Attr";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_Attr, meta_initialize_Lean_Meta_Tactic_Simp_Attr, initialize_Lean_Meta_Tactic_Simp_Attr;
+    imports [
+        Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc] meta [];
+    forward [
+        l_Lean_Meta_Simp_Context_mkDefault(O, O, O, O) -> O; // Lean.Meta.Simp.Context.mkDefault def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_Context_mkDefault___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.Context.mkDefault (boxed)
+        l_Lean_Meta_Simp_Context_mkDefault___redArg(O, O, O) -> O; // Lean.Meta.Simp.Context.mkDefault._redArg def (@& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_Context_mkDefault___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.Context.mkDefault._redArg (boxed)
+        l_Lean_Meta_getSEvalTheorems(O, O) -> O; // Lean.Meta.getSEvalTheorems def (@& Object, @& TObject, Void) : Object
+        l_Lean_Meta_getSEvalTheorems___boxed(O, O, O) -> O; // Lean.Meta.getSEvalTheorems (boxed)
+        l_Lean_Meta_getSEvalTheorems___redArg(O) -> O; // Lean.Meta.getSEvalTheorems._redArg def (@& TObject, Void) : Object
+        l_Lean_Meta_getSEvalTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.getSEvalTheorems._redArg (boxed)
+        l_Lean_Meta_getSimpTheorems(O, O) -> O; // Lean.Meta.getSimpTheorems def (@& Object, @& TObject, Void) : Object
+        l_Lean_Meta_getSimpTheorems___boxed(O, O, O) -> O; // Lean.Meta.getSimpTheorems (boxed)
+        l_Lean_Meta_getSimpTheorems___redArg(O) -> O; // Lean.Meta.getSimpTheorems._redArg def (@& TObject, Void) : Object
+        l_Lean_Meta_getSimpTheorems___redArg___boxed(O, O) -> O; // Lean.Meta.getSimpTheorems._redArg (boxed)
+        l_Lean_Meta_mkSimpAttr(O, O, O, O) -> O; // Lean.Meta.mkSimpAttr def (TObject, Object, Object, TObject, Void) : Object
+        l_Lean_Meta_mkSimpAttr___boxed(O, O, O, O, O) -> O; // Lean.Meta.mkSimpAttr (boxed)
+        l_Lean_Meta_registerSimpAttr(O, O, O) -> O; // Lean.Meta.registerSimpAttr def (TObject, Object, TObject, Void) : Object
+        l_Lean_Meta_registerSimpAttr___boxed(O, O, O, O) -> O; // Lean.Meta.registerSimpAttr (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_sevalSimpExtension, l_Lean_Meta_simpExtension, l_Lean_Meta_mkSimpAttr___auto__1, l_Lean_Meta_registerSimpAttr___auto__1];
+    scalar_globals [];
+    port "Lean.Meta.addDeclToUnfold" = crate::attr::exports::add_decl_to_unfold {
+        fn l_Lean_Meta_addDeclToUnfold(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: lean_obj::Nat, x5: u8 as lean_types::lean::attributes::AttributeKind, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_addDeclToUnfold___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_simp_builtinsimprocs_array = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Array";
     initializers runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array, meta_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Array;
     imports [
@@ -2276,6 +2310,39 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_simp_loopprotection = "Lean.Meta.Tactic.Simp.LoopProtection";
+    initializers runtime_initialize_Lean_Meta_Tactic_Simp_LoopProtection, meta_initialize_Lean_Meta_Tactic_Simp_LoopProtection, initialize_Lean_Meta_Tactic_Simp_LoopProtection;
+    imports [
+        Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
+        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Linter_Init] meta [];
+    forward [
+        l_Lean_Meta_Simp_checkLoops(u8, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.checkLoops def (UInt8, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_checkLoops___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.checkLoops (boxed)
+        l_Lean_Meta_Simp_withFreshUsedTheorems(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems def (Erased, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_withFreshUsedTheorems___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems (boxed)
+        l_Lean_Meta_Simp_withFreshUsedTheorems___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems._redArg def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Meta_Simp_withFreshUsedTheorems___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.withFreshUsedTheorems._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_Meta_Simp_linter_loopingSimpArgs];
+    scalar_globals [];
+    port "_private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.ppOrigins" = crate::loop_protection::exports::pp_origins {
+        fn l___private_Lean_Meta_Tactic_Simp_LoopProtection_0__Lean_Meta_Simp_ppOrigins(x0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::simp_theorems::Origin>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_LoopProtection_0__Lean_Meta_Simp_ppOrigins___boxed;
+    }
+    port "Lean.Meta.Simp.mkLoopWarningMsg" = crate::loop_protection::exports::mk_loop_warning_msg {
+        fn l_Lean_Meta_Simp_mkLoopWarningMsg(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Meta_Simp_mkLoopWarningMsg___boxed;
+    }
+    port "Lean.Meta.Simp.shouldCheckLoops" = crate::loop_protection::exports::should_check_loops {
+        fn l_Lean_Meta_Simp_shouldCheckLoops(x0: bool, x1: &lean_types::lean::meta::tactic::simp::types::Context, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_shouldCheckLoops___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_simp_main = "Lean.Meta.Tactic.Simp.Main";
     initializers runtime_initialize_Lean_Meta_Tactic_Simp_Main, meta_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
     imports [
@@ -3249,5 +3316,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
+    entry_points [lean_meta_tactic_simp_arith_int_basic, lean_meta_tactic_simp_arith_int_simp, lean_meta_tactic_simp_arith_nat_basic, lean_meta_tactic_simp_arith_nat_simp, lean_meta_tactic_simp_arith_util, lean_meta_tactic_simp_attr, lean_meta_tactic_simp_builtinsimprocs_array, lean_meta_tactic_simp_builtinsimprocs_bitvec, lean_meta_tactic_simp_builtinsimprocs_char, lean_meta_tactic_simp_builtinsimprocs_core, lean_meta_tactic_simp_builtinsimprocs_ctoridx, lean_meta_tactic_simp_builtinsimprocs_fin, lean_meta_tactic_simp_builtinsimprocs_int, lean_meta_tactic_simp_builtinsimprocs_list, lean_meta_tactic_simp_builtinsimprocs_nat, lean_meta_tactic_simp_builtinsimprocs_sint, lean_meta_tactic_simp_builtinsimprocs_string, lean_meta_tactic_simp_builtinsimprocs_uint, lean_meta_tactic_simp_builtinsimprocs_util, lean_meta_tactic_simp_diagnostics, lean_meta_tactic_simp_loopprotection, lean_meta_tactic_simp_main, lean_meta_tactic_simp_rewrite, lean_meta_tactic_simp_simpall, lean_meta_tactic_simp_simpcongrtheorems, lean_meta_tactic_simp_simptheorems, lean_meta_tactic_simp_simproc, lean_meta_tactic_simp_types];
 }
