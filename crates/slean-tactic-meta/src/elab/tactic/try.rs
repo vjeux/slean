@@ -34,6 +34,10 @@ use lean_calls::lean::elab::tactic::r#try as orig;
 
 slean_sym::name! {
     TRY_RESULT = "Lean.Parser.Tactic.tryResult",
+    SIMP_ALL = "Lean.Parser.Tactic.simpAll",
+    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace",
+    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest",
+    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs",
     SEQ_FOCUS = "Lean.Parser.Tactic.tactic_<;>_",
     TRY_DEBUG = "try.debug",
     TRY_DEBUG_CHAIN = "try.debug.chain",
@@ -863,6 +867,361 @@ fn mk_chain_result_go(
     Ok(())
 }
 
+/// `TacticResult α` (`EStateM.Result Exception SavedState α`) as Rust has it.
+pub(crate) type TryResult<A> =
+    Result<(A, TacticSavedState), (lean_types::lean::exception::Exception, TacticSavedState)>;
+
+/// `observing x`: runs `x`, then restores the state (with the info trees); returns `x`'s result
+/// or exception with the state it ended in. Interrupts and runtime exceptions propagate.
+pub(crate) fn observing<A>(
+    t: &mut TacticM<'_>,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<A>,
+) -> TacticResult<TryResult<A>> {
+    use lean_obj::except::LeanException;
+    let s = t.save_state()?;
+    match x(t) {
+        Ok(e) => {
+            let s_new = t.save_state()?;
+            t.restore(&s, true)?;
+            Ok(Ok((e, s_new)))
+        }
+        Err(ex) if !(LeanException::is_interrupt(&ex) || LeanException::is_runtime(&ex)) => {
+            let s_new = t.save_state()?;
+            t.restore(&s, true)?;
+            Ok(Err((ex, s_new)))
+        }
+        Err(ex) => Err(ex),
+    }
+}
+
+/// `withOriginalHeartbeats x`: `x` under the `maxHeartbeats` recorded at `try?`'s start with a
+/// fresh budget; running out is a regular error.
+pub(crate) fn with_original_heartbeats<R>(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
+) -> TacticResult<R> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    use slean_tactic::runtime::TacticCtxOps;
+    let original = ctx.original_max_heartbeats().clone();
+    let core_ctx = meta(t).inner().ctx().clone();
+    let cold = core_ctx.to_cold().clone().with_max_heartbeats(original);
+    let core_ctx = slean_core::rt::core_m::copy_of(&core_ctx).with_to_cold(cold);
+    let r = t.with_core_ctx_tactic(&core_ctx, |t| {
+        // `withCurrHeartbeats`
+        let hb = slean_core::rt::imports::get_num_heartbeats();
+        let c = meta(t).inner().ctx().clone();
+        let cold = c.to_cold().clone().with_init_heartbeats(hb);
+        let c = slean_core::rt::core_m::copy_of(&c).with_to_cold(cold);
+        t.with_core_ctx_tactic(&c, x)
+    });
+    match r {
+        Err(ex) if slean_env::core_m::is_max_heartbeat(ex.clone()) => {
+            slean_tactic::meta::tactic::util::throw_error(
+                meta(t),
+                slean_core::rt::message::of_str("tactic exceeded heartbeat limit"),
+            )
+        }
+        r => r,
+    }
+}
+
+/// `trace[try.debug] msg`.
+fn trace_try_debug(t: &mut TacticM<'_>, msg: impl FnOnce() -> MessageData) -> TacticResult<()> {
+    if slean_core::rt::trace::is_tracing_enabled_for(meta(t).inner(), TRY_DEBUG.get()) {
+        slean_core::rt::trace::add_trace(meta(t), TRY_DEBUG.get(), msg())?;
+    }
+    Ok(())
+}
+
+/// The `grind? cfg only? [params]?` pattern: the config.
+fn match_grind_trace(stx: &Syntax) -> Option<Syntax> {
+    if !syntax::is_of_kind(stx, GRIND_TRACE.get()) {
+        return None;
+    }
+    let config = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+        return None;
+    }
+    opt1(&syntax::arg(stx, 2))?;
+    inline_args(&syntax::arg(stx, 3))?;
+    Some(config)
+}
+
+/// `evalSuggestGrindTrace tac`: `grind?` in `try?`: `grind`, or (under `config.only`) the
+/// `grind only` calls it reports.
+fn eval_suggest_grind_trace(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    with_original_heartbeats(t, ctx, |t| {
+        let Some(config_stx) = match_grind_trace(raw(tac)) else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        };
+        let only = ctx.config().only();
+        let tacs = lean_calls::lean::elab::tactic::grind::main::eval_grind_trace_core(
+            t,
+            raw(tac).clone(),
+            only,
+            false,
+            false,
+        )?;
+        let tacs: Vec<TSyntax> = tacs.iter().cloned().collect();
+        let tac = grind_trace_to_grind(t, tac)?;
+        trace_try_debug(t, || slean_core::rt::message::of_str("`grind` succeeded"))?;
+        slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::nil())?;
+        for tac1 in &tacs {
+            trace_try_debug(t, || {
+                m!(">> ", slean_core::rt::message::of_syntax(raw(tac1)), "")
+            })?;
+        }
+        if only {
+            if config_has_suggestions_or_locals(&tsyntax(config_stx)) {
+                mk_try_suggestions(t, &tacs)
+            } else {
+                let mut all = vec![tac];
+                all.extend(tacs);
+                mk_try_suggestions(t, &all)
+            }
+        } else {
+            Ok(tac)
+        }
+    })
+}
+
+/// `evalSuggestSimpTrace tac`: `simp?` in `try?`: `simp`, or (under `config.only`) also its
+/// `simp only` call.
+fn eval_suggest_simp_trace(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    use lean_types::lean::meta::tactic::simp::types::StatsApi;
+    let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+    t.with_mvar_context_tactic(&g, |t| {
+        // `(tactic| simp? $configStx:optConfig $[only%$only]? $[[$args,*]]? $(loc)?)`
+        let stx = raw(tac);
+        let matched = (|| {
+            if !syntax::is_of_kind(stx, SIMP_TRACE.get()) || !absent(&syntax::arg(stx, 1)) {
+                return None;
+            }
+            let rest = syntax::arg(stx, 2);
+            if !syntax::is_of_kind(&rest, SIMP_TRACE_ARGS_REST.get()) {
+                return None;
+            }
+            let config = syntax::arg(&rest, 0);
+            if !syntax::is_of_kind(&config, OPT_CONFIG.get()) || !absent(&syntax::arg(&rest, 1)) {
+                return None;
+            }
+            opt1(&syntax::arg(&rest, 2))?;
+            let args_stx = syntax::arg(&rest, 3);
+            if !syntax::is_none(&args_stx) {
+                if !lean_calls::init::prelude::matches_null(
+                    args_stx.clone(),
+                    &lean_obj::Nat::small(1),
+                ) || !syntax::is_of_kind(&syntax::arg(&args_stx, 0), SIMP_ARGS.get())
+                {
+                    return None;
+                }
+            }
+            let loc = opt1(&syntax::arg(&rest, 4))?;
+            Some((config, loc))
+        })();
+        let Some((config_stx, loc)) = matched else {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        };
+        with_original_heartbeats(t, ctx, |t| {
+            let tac = simp_trace_to_simp(t, tac)?;
+            let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+                t,
+                raw(&tac),
+                false,
+                0,
+                false,
+                lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
+            )?;
+            let loc = match &loc {
+                Some(l) => lean_calls::lean::elab::tactic::location::expand_location(l),
+                None => {
+                    use lean_types::lean::elab::tactic::location::{Location, LocationApi as _};
+                    Location::targets(LArray::new(), true)
+                }
+            };
+            let stats = lean_calls::lean::elab::tactic::simp::simp_location(
+                t,
+                r.ctx().clone(),
+                r.simprocs().clone(),
+                lean_types::Option::none(),
+                loc,
+            )?;
+            trace_try_debug(t, || slean_core::rt::message::of_str("`simp` succeeded"))?;
+            check_terminal_goals(t, ctx)?;
+            if ctx.config().only() {
+                let tac2 =
+                    super::simp_trace::mk_simp_call_stx(meta(t), raw(&tac), stats.used_theorems())?;
+                if config_has_suggestions_or_locals(&tsyntax(config_stx.clone())) {
+                    mk_try_suggestions(t, &[tac2])
+                } else {
+                    mk_try_suggestions(t, &[tac, tac2])
+                }
+            } else {
+                Ok(tac)
+            }
+        })
+    })
+}
+
+/// `evalSuggestSimpAllTrace tac`: `simp_all?` in `try?`.
+fn eval_suggest_simp_all_trace(
+    t: &mut TacticM<'_>,
+    ctx: &TryCtx,
+    tac: &TSyntax,
+) -> TacticResult<TSyntax> {
+    use crate::quote::{atom, node, null_node};
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
+    use lean_types::lean::elab::tactic::r#try::CtxApi as _;
+    use lean_types::lean::meta::tactic::simp::types::StatsApi;
+    // `(tactic| simp_all? $[!%$_bang]? $configStx:optConfig $(_discharger)? $[only%$_only]? $[[$_args,*]]?)`
+    let stx = raw(tac);
+    let matched = (|| {
+        if !syntax::is_of_kind(stx, SIMP_ALL_TRACE.get()) {
+            return None;
+        }
+        opt1(&syntax::arg(stx, 1))?;
+        let rest = syntax::arg(stx, 2);
+        if !syntax::is_of_kind(&rest, SIMP_ALL_TRACE_ARGS_REST.get()) {
+            return None;
+        }
+        let config = syntax::arg(&rest, 0);
+        if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+            return None;
+        }
+        opt1(&syntax::arg(&rest, 1))?;
+        let only = opt1(&syntax::arg(&rest, 2))?;
+        let args_stx = syntax::arg(&rest, 3);
+        let args = if syntax::is_none(&args_stx) {
+            None
+        } else if lean_calls::init::prelude::matches_null(
+            args_stx.clone(),
+            &lean_obj::Nat::small(1),
+        ) {
+            let a = syntax::arg(&args_stx, 0);
+            if !syntax::is_of_kind(&a, DSIMP_ARGS.get()) {
+                return None;
+            }
+            Some(syntax::arg(&a, 1))
+        } else {
+            return None;
+        };
+        Some((config, only, args))
+    })();
+    let Some((config_stx, only, args)) = matched else {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    };
+    let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+    t.with_mvar_context_tactic(&g, |t| {
+        with_original_heartbeats(t, ctx, |t| {
+            let has_suggestions_or_locals =
+                config_has_suggestions_or_locals(&tsyntax(config_stx.clone()));
+            // `SimpKind.simpAll` = 1.
+            let config =
+                lean_calls::lean::elab::tactic::simp::elab_simp_config(t, config_stx.clone(), 1)?;
+            let suggestions = {
+                use lean_types::init::meta_types::SimpConfigApi;
+                use lean_types::lean::elab::tactic::simp::SimpConfigWithOptionsApi;
+                config.config().suggestions()
+            };
+            let args_array =
+                super::simp_trace::args_with_suggestions(t, &config, "simp_all", &None)?;
+            let tac_for_exec = if suggestions {
+                let i = ref_info(meta(t).inner());
+                let args = if args_array.is_empty() {
+                    null_node(&i, vec![])
+                } else {
+                    super::simp_trace::args_node(&i, &args_array)
+                };
+                node(
+                    &i,
+                    SIMP_ALL.get(),
+                    vec![
+                        atom(&i, "simp_all"),
+                        node(&i, OPT_CONFIG.get(), vec![null_node(&i, vec![])]),
+                        null_node(&i, vec![]),
+                        null_node(&i, vec![]),
+                        args,
+                    ],
+                )
+            } else {
+                raw(tac).clone()
+            };
+            let r = lean_calls::lean::elab::tactic::simp::mk_simp_context(
+                t,
+                &tac_for_exec,
+                true,
+                1,
+                true,
+                lean_obj::Value::into_obj(super::simp_trace::get_simp_theorems_pap()),
+            )?;
+            let g = slean_tactic::elab::tactic::basic::get_main_goal(t)?;
+            let empty = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                .get()
+                .clone();
+            let (result, stats) = slean_simp::simp_all::simp_all(
+                meta(t),
+                g,
+                r.ctx().clone(),
+                r.simprocs().clone(),
+                &empty,
+            )?;
+            match result {
+                None => slean_tactic::elab::tactic::basic::replace_main_goal(t, &List::nil())?,
+                Some(g) => slean_tactic::elab::tactic::basic::replace_main_goal(
+                    t,
+                    &List::from_vec(vec![g]),
+                )?,
+            }
+            trace_try_debug(t, || {
+                slean_core::rt::message::of_str("`simp_all` succeeded")
+            })?;
+            check_terminal_goals(t, ctx)?;
+            if ctx.config().only() {
+                let filtered = super::simp_trace::filter_suggestions_and_locals_from_simp_config(
+                    &tsyntax(config_stx.clone()),
+                );
+                let i = ref_info(meta(t).inner());
+                let tac_without_trace = node(
+                    &i,
+                    SIMP_ALL.get(),
+                    vec![
+                        atom(&i, "simp_all"),
+                        raw(&filtered).clone(),
+                        null_node(&i, vec![]),
+                        only_node(&i, &only),
+                        args_inline_node(&i, &args),
+                    ],
+                );
+                let tac2 = super::simp_trace::mk_simp_call_stx(
+                    meta(t),
+                    &tac_without_trace,
+                    stats.used_theorems(),
+                )?;
+                if has_suggestions_or_locals {
+                    mk_try_suggestions(t, &[tac2])
+                } else {
+                    mk_try_suggestions(t, &[tac.clone(), tac2])
+                }
+            } else {
+                Ok(tac.clone())
+            }
+        })
+    })
+}
+
 /// `toSuggestion t`: the tactic as a suggestion (the `TSyntax` coercion).
 fn to_suggestion(t: &TSyntax) -> Suggestion {
     Suggestion::mk(
@@ -1086,6 +1445,33 @@ pub fn collect_try_core_suggestions(
 pub mod exports {
     use super::*;
     use lean_obj::Obj;
+
+    pub fn eval_suggest_grind_trace(
+        t: &mut TacticM<'_>,
+        tac: TSyntax,
+        ctx: TryCtx,
+    ) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::eval_suggest_grind_trace(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_simp_trace(
+        t: &mut TacticM<'_>,
+        tac: TSyntax,
+        ctx: TryCtx,
+    ) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::eval_suggest_simp_trace(t, &ctx, &tac)
+    }
+
+    pub fn eval_suggest_simp_all_trace(
+        t: &mut TacticM<'_>,
+        tac: TSyntax,
+        ctx: TryCtx,
+    ) -> TacticResult<TSyntax> {
+        crate::init_ports();
+        super::eval_suggest_simp_all_trace(t, &ctx, &tac)
+    }
 
     pub fn merge_all_q(
         _t: &mut TacticM<'_>,

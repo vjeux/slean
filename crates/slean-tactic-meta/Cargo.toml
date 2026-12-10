@@ -20,3 +20,4 @@ slean-tactic = { path = "../slean-tactic" }
 slean-elab = { path = "../slean-elab" }
 slean-linter = { path = "../slean-linter" }
 slean-simp = { path = "../slean-simp" }
+slean-env = { path = "../slean-env" }

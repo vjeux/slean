@@ -162,7 +162,7 @@ fn dsimp_location_prime_go(
 
 lean_obj::import! {
     /// `getSimpTheorems` as a closure (`mkSimpContext`'s default `simpTheorems` argument).
-    pub pap fn get_simp_theorems_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_getSimpTheorems___boxed" / 3;
+    pub(crate) pap fn get_simp_theorems_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_getSimpTheorems___boxed" / 3;
 }
 
 /// An optional piece of a quotation pattern: `none` for an empty node, the node's argument
@@ -224,7 +224,7 @@ fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -
 }
 
 /// `[$argsArray,*]` inline: `[`, the arguments separated by `mkAtom ","`, `]`.
-fn args_node(i: &lean_types::init::prelude::SourceInfo, args: &[Syntax]) -> Syntax {
+pub(crate) fn args_node(i: &lean_types::init::prelude::SourceInfo, args: &[Syntax]) -> Syntax {
     use crate::quote::{atom, null_node};
     let sep = lean_calls::init::meta::defs::mk_sep_array(
         &LArray::from_vec(args.to_vec()),
@@ -245,7 +245,7 @@ fn args_node(i: &lean_types::init::prelude::SourceInfo, args: &[Syntax]) -> Synt
 
 /// The arguments with the library suggestions, under `+suggestions`: each suggested name's
 /// global interpretations as `simpLemma`s.
-fn args_with_suggestions(
+pub(crate) fn args_with_suggestions(
     t: &mut TacticM<'_>,
     config: &lean_types::lean::elab::tactic::simp::SimpConfigWithOptions,
     caller: &str,
@@ -647,7 +647,7 @@ fn eval_dsimp_trace_body(
 }
 
 /// `Simp.DischargeWrapper.with w x` with a Rust `x`.
-fn discharge_wrapper_with(
+pub(crate) fn discharge_wrapper_with(
     t: &mut TacticM<'_>,
     w: &lean_types::lean::elab::tactic::simp::DischargeWrapper,
     x: impl FnOnce(&mut TacticM<'_>, lean_types::Option<lean_obj::Obj>) -> TacticResult<Stats> + 'static,
