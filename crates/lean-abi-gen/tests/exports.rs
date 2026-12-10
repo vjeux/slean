@@ -27,6 +27,7 @@ fn extern_declarations_become_native_entries() {
         rust: rust.into(),
         unchecked: false,
         value_only: false,
+        via: None,
     };
     let only_externs = port_items(
         &tdb,

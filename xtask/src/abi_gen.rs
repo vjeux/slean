@@ -663,9 +663,24 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
             BTreeMap::new();
         for p in ports {
-            let rec = tdb.record(&p.lean).ok_or_else(|| {
-                format!("{}: ports.txt names no constant {}", dir.display(), p.lean)
-            })?;
+            // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
+            // nearest constant it is named under.
+            let mut name = p.lean.as_str();
+            let rec = loop {
+                if let Some(r) = tdb.record(name) {
+                    break r;
+                }
+                match name.rsplit_once('.') {
+                    Some((pre, last)) if last.starts_with('_') => name = pre,
+                    _ => {
+                        return Err(format!(
+                            "{}: ports.txt names no constant {}",
+                            dir.display(),
+                            p.lean
+                        ));
+                    }
+                }
+            };
             let module = tdb
                 .db
                 .module_name(tdb.db.consts()[rec as usize].module)

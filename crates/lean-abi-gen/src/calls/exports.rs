@@ -20,17 +20,20 @@ use std::fmt::Write as _;
 /// the porting crate's root); `unchecked` for an entry whose result the check cannot compare
 /// (dictionary forms returning an unrun monadic value), checked by its own harness instead;
 /// `value_only` for an entry returning an `EStateM.Result` whose state holds address-keyed
-/// containers, whose check compares only the value or error (spec 025 FR4).
+/// containers, whose check compares only the value or error (spec 025 FR4); `via` the monad whose
+/// handle a declaration with no kernel constant (a `_lam_N` and other compiler-made declarations,
+/// typed from their IR signature alone) takes for its trailing arguments.
 #[derive(Clone, Debug)]
 pub struct Port {
     pub lean: String,
     pub rust: String,
     pub unchecked: bool,
     pub value_only: bool,
+    pub via: Option<String>,
 }
 
-/// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(unchecked)|(value-only)]`, `#`
-/// comments).
+/// The entries of a `ports.txt` (`Lean.Decl.name = rust::path [(via Monad)] [(unchecked)|(value-only)]`,
+/// `#` comments).
 pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
     text.lines()
         .map(str::trim)
@@ -48,11 +51,16 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
                 Some(r) => (r.trim(), true),
                 None => (rust, false),
             };
+            let (rust, via) = match rust.strip_suffix(')').and_then(|r| r.rsplit_once("(via ")) {
+                Some((r, m)) => (r.trim(), Some(m.trim().to_string())),
+                None => (rust, None),
+            };
             Ok(Port {
                 lean: lean.trim().to_string(),
                 rust: rust.to_string(),
                 unchecked,
                 value_only,
+                via,
             })
         })
         .collect()
@@ -141,9 +149,40 @@ pub fn port_items(
             symbols.push(sym);
             continue;
         }
-        let rec = tdb
-            .record(&p.lean)
-            .ok_or_else(|| format!("{}: no constant", p.lean))?;
+        let Some(rec) = tdb.record(&p.lean) else {
+            // A compiler-made declaration (`_lam_N`, ...): typed from its IR signature alone.
+            if native {
+                return Err(format!(
+                    "{}: an @[extern] declaration with no constant",
+                    p.lean
+                ));
+            }
+            let (params, ret, via) =
+                ir_only_signature(&p.lean, d.params(), d.result_type(), p.via.as_deref())?;
+            let sym = c_name(d.name());
+            let _ = writeln!(
+                code,
+                "    port \"{}\" = crate::{}{}{} {{\n        fn {sym}({}) -> {ret}{via};",
+                p.lean,
+                p.rust,
+                if p.unchecked { " unchecked" } else { "" },
+                if p.value_only { " value_only" } else { "" },
+                params.join(", ")
+            );
+            symbols.push(sym.clone());
+            if by_name.contains_key(&format!("{}._boxed", p.lean)) {
+                let _ = writeln!(code, "        boxed {sym}___boxed;");
+                symbols.push(format!("{sym}___boxed"));
+            }
+            let _ = writeln!(code, "    }}");
+            continue;
+        };
+        if p.via.is_some() {
+            return Err(format!(
+                "{}: `(via ...)` is for declarations with no constant; this one has a type",
+                p.lean
+            ));
+        }
         let ty = slean_term::ExprId(tdb.db.consts()[rec as usize].ty);
         let sig = signature(tdb, st, ty, d.params().len())
             .ok_or_else(|| format!("{}: its type does not unfold to its IR parameters", p.lean))?;
@@ -304,4 +343,158 @@ pub fn port_items(
         symbols,
         natives,
     })
+}
+
+/// The `export!` parameters, result and handle clause of a declaration with no kernel constant (a
+/// `_lam_N` and other compiler-made declarations), from its IR signature alone: objects as
+/// `lean_obj::Obj` (`&` where the IR borrows them), scalars unboxed, erased arguments dropped; with
+/// `via` a monad of [`IMPORT_HANDLES`], its trailing non-void arguments are the handle's slots and
+/// the result is `EIO`'s.
+pub fn ir_only_signature(
+    lean: &str,
+    params: &[slean_ir::types::Param],
+    result: &IrType,
+    via: Option<&str>,
+) -> Result<(Vec<String>, String, String), String> {
+    let handle = match via {
+        Some(m) => Some(
+            IMPORT_HANDLES
+                .iter()
+                .find(|(name, ..)| *name == m)
+                .ok_or_else(|| format!("{lean}: (via {m}) names no monad handle"))?,
+        ),
+        None => None,
+    };
+    // The handle's slots: the last non-void parameters, with their roles in compiled order.
+    let mut role_of = vec![None; params.len()];
+    if let Some((m, _, n, roles)) = handle {
+        let mut left = *n;
+        for (i, q) in params.iter().enumerate().rev() {
+            if left == 0 {
+                break;
+            }
+            if q.ty != IrType::Void {
+                left -= 1;
+                role_of[i] = Some(roles.as_bytes()[left]);
+            }
+        }
+        if left > 0 {
+            return Err(format!("{lean}: fewer arguments than {m}'s {n} slots"));
+        }
+    }
+    let mut out = Vec::new();
+    for (i, q) in params.iter().enumerate() {
+        let kind = match (&q.ty, role_of[i]) {
+            (IrType::Void, _) => "void".to_string(),
+            (_, Some(b's')) => "slot scalar u8".to_string(),
+            (_, Some(role)) => format!(
+                "slot{}{}",
+                if q.borrow { "" } else { " owned" },
+                match role {
+                    b'c' => " cell",
+                    b'r' => " restored",
+                    _ => "",
+                }
+            ),
+            (IrType::Erased, None) => "_ O".to_string(),
+            (t, None) if t.is_scalar() => c_type(t)
+                .ok_or_else(|| format!("{lean}: IR type {t:?}"))?
+                .to_string(),
+            (_, None) => format!("{}lean_obj::Obj", if q.borrow { "&" } else { "" }),
+        };
+        out.push(format!("x{i}: {kind}"));
+    }
+    Ok(match handle {
+        Some((_, h, _, _)) => (
+            out,
+            "eio lean_obj::Obj".to_string(),
+            format!(" via lean_types::monad::{h}<'_>"),
+        ),
+        None => {
+            let value = if result.is_scalar() {
+                c_type(result)
+                    .ok_or_else(|| format!("{lean}: IR result type {result:?}"))?
+                    .to_string()
+            } else {
+                "lean_obj::Obj".to_string()
+            };
+            (out, value, String::new())
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_ir::types::Param;
+
+    fn param(i: u32, borrow: bool, ty: IrType) -> Param {
+        Param { x: i, borrow, ty }
+    }
+
+    /// spec 016 FR1: a `(via Monad)` suffix parses before the check flags.
+    #[test]
+    fn ports_via_suffix() {
+        let ps = read_ports(
+            "A.b._lam_0 = m::run (via Lean.Elab.Command.CommandElabM)\nA.c = m::c (via Lean.Core.CoreM) (unchecked)\nA.d = m::d\n",
+        )
+        .unwrap();
+        assert_eq!(ps[0].rust, "m::run");
+        assert_eq!(ps[0].via.as_deref(), Some("Lean.Elab.Command.CommandElabM"));
+        assert_eq!(ps[1].rust, "m::c");
+        assert!(ps[1].unchecked);
+        assert_eq!(ps[1].via.as_deref(), Some("Lean.Core.CoreM"));
+        assert_eq!(ps[2].via, None);
+    }
+
+    /// spec 016 FR1: a lambda's entry is typed from its IR signature: captured and explicit
+    /// arguments as objects or scalars, the trailing context and state reference as the
+    /// `CommandElabM` handle's slots, the world dropped.
+    #[test]
+    fn ir_only_lambda_signature() {
+        let params = [
+            param(0, false, IrType::Object),
+            param(1, true, IrType::TObject),
+            param(2, false, IrType::UInt8),
+            param(3, true, IrType::Object),
+            param(4, true, IrType::Object),
+            param(5, false, IrType::Void),
+        ];
+        let (ps, ret, via) = ir_only_signature(
+            "A.run._lam_0",
+            &params,
+            &IrType::Object,
+            Some("Lean.Elab.Command.CommandElabM"),
+        )
+        .unwrap();
+        assert_eq!(
+            ps,
+            [
+                "x0: lean_obj::Obj",
+                "x1: &lean_obj::Obj",
+                "x2: u8",
+                "x3: slot",
+                "x4: slot cell",
+                "x5: void"
+            ]
+        );
+        assert_eq!(ret, "eio lean_obj::Obj");
+        assert_eq!(via, " via lean_types::monad::CommandM<'_>");
+        // No monad: a pure lambda returning a scalar.
+        let (ps, ret, via) =
+            ir_only_signature("A.f._lam_1", &params[..3], &IrType::UInt8, None).unwrap();
+        assert_eq!(ps.len(), 3);
+        assert_eq!(ret, "u8");
+        assert_eq!(via, "");
+        // Too few arguments for the handle.
+        assert!(
+            ir_only_signature(
+                "A.g._lam_2",
+                &params[..1],
+                &IrType::Object,
+                Some("Lean.Meta.MetaM")
+            )
+            .is_err()
+        );
+    }
 }
