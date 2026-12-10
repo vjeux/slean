@@ -929,3 +929,57 @@ pub mod entries3 {
         done(p)
     }
 }
+
+/// `document.formatter` (`@[builtin_formatter Lean.Doc.Parser.document]`): the document's
+/// blocks rendered as Verso first (a list's marker depends on the blocks before it), then pushed
+/// as text from the last block to the first while the traverser walks the arguments right to
+/// left; the last block keeps a single trailing newline.
+pub mod document_formatter {
+    use super::*;
+    use lean_calls::lean::pretty_printer::formatter as f;
+    use lean_obj::closure::Closure;
+    use lean_types::init::data::format::basic::Format;
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::{FormatterFamily, FormatterM};
+
+    type R<T> = core::result::Result<T, Exception>;
+
+    /// `goLeft` in `FormatterM`.
+    fn go_left(m: &mut FormatterM<'_>) {
+        let t = m.with_state(|st| st.stx_trav().clone());
+        m.state()
+            .update(|st| st.with_stx_trav(lean_calls::lean::syntax::left(t.clone())));
+    }
+
+    /// `document.formatter`.
+    pub fn document_formatter(m: &mut FormatterM<'_>) -> R<Obj> {
+        let body = Closure::from_monadic_fn::<FormatterFamily>(0, |m, _| {
+            let cur = m.with_state(|st| st.stx_trav().cur().clone());
+            let blocks = arr(&lean_calls::lean::doc_string::syntax::get_verso_blocks(
+                &TSyntax::from_obj(cur.into_obj()),
+            ));
+            let rendered = verso_blocks_to_string(&blocks);
+            let n = blocks.len();
+            let push_all = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+                for k in 0..n {
+                    // `visitArgs` walks the arguments from the right, so the first block pushed
+                    // is the document's last, which needs no separator after it.
+                    let text = &rendered[n - 1 - k];
+                    let text = if k == 0 {
+                        one_trailing_newline(text)
+                    } else {
+                        text.clone()
+                    };
+                    f::push(m, Format::text(LString::new(&text))).map_err(|e| e.into_obj())?;
+                    go_left(m);
+                }
+                Ok(Obj::boxed(0))
+            });
+            let inner = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+                f::visit_args(m, push_all.clone().into_obj()).map_err(|e| e.into_obj())
+            });
+            f::visit_args(m, inner.into_obj()).map_err(|e| e.into_obj())
+        });
+        f::concat(m, body.into_obj())
+    }
+}
