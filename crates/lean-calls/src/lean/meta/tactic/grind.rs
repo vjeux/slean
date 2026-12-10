@@ -16,6 +16,8 @@ pub mod e_match_theorem_param;
 pub mod extension;
 pub mod filter;
 pub mod forall_prop;
+pub mod homo;
+pub mod homomorphism;
 pub mod internalize;
 pub mod intro;
 pub mod inv;

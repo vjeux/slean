@@ -52,11 +52,29 @@ fn dont_care() -> Expr {
 }
 
 /// `NormalizePattern.State` and `Context`.
-struct St<'p> {
+#[derive(Clone)]
+pub(crate) struct St<'p> {
     sym_prios: &'p SymbolPriorities,
     min_prio: &'p Nat,
-    symbols: Vec<HeadIndex>,
-    bvars_found: Vec<Nat>,
+    pub(crate) symbols: Vec<HeadIndex>,
+    pub(crate) bvars_found: Vec<Nat>,
+}
+
+impl<'p> St<'p> {
+    /// The initial state for `symPrios` and `minPrio`.
+    pub(crate) fn new(sym_prios: &'p SymbolPriorities, min_prio: &'p Nat) -> St<'p> {
+        St {
+            sym_prios,
+            min_prio,
+            symbols: Vec::new(),
+            bvars_found: Vec::new(),
+        }
+    }
+    /// `set { : NormalizePattern.State }`.
+    pub(crate) fn reset(&mut self) {
+        self.symbols.clear();
+        self.bvars_found.clear();
+    }
 }
 
 impl St<'_> {
@@ -71,7 +89,7 @@ impl St<'_> {
 }
 
 /// `isCandidateSymbol declName root` (private).
-fn is_candidate_symbol(st: &St<'_>, decl_name: &Name, root: bool) -> bool {
+pub(crate) fn is_candidate_symbol(st: &St<'_>, decl_name: &Name, root: bool) -> bool {
     let prio = symbol_priorities_get_prio(st.sym_prios, decl_name);
     if prio == Nat::small(0) {
         return false;
@@ -336,11 +354,8 @@ fn go(
         save_symbol(st, lean_calls::lean::head_index::to_head_index(f.clone()));
     }
     let mut args = app_args(pattern);
-    let kinds = lean_calls::lean::meta::tactic::grind::e_match_theorem::get_pattern_arg_kinds(
-        m,
-        f.clone(),
-        Nat::from_u64(args.len() as u64),
-    )?;
+    let kinds =
+        crate::emt_collect::get_pattern_arg_kinds(m, f.clone(), Nat::from_u64(args.len() as u64))?;
     for i in 0..args.len() {
         let kind = match kinds.get(i) {
             Some(k) => k.get(),
@@ -398,4 +413,9 @@ pub fn entry_main(
     min_prio: Nat,
 ) -> Res<Prod<List<Expr>, Prod<List<HeadIndex>, HashSet<Nat>>>> {
     main(m, patterns, &sym_prios, &min_prio)
+}
+
+/// `NormalizePattern.normalizePattern e` (private): `go e (inSupport := false) (root := true)`.
+pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Expr> {
+    go(m, st, e, false, true)
 }

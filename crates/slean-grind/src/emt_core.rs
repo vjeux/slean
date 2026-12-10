@@ -152,7 +152,7 @@ fn fvar_name(e: &Expr) -> Name {
 
 /// `checkCoverage thmProof numParams bvarsFound` (private): `missing pos` lists the
 /// parameters no pattern determines.
-fn check_coverage(
+pub(crate) fn check_coverage(
     m: &mut MetaM<'_>,
     thm_proof: &Expr,
     num_params: &Nat,
