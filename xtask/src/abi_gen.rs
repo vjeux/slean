@@ -642,6 +642,42 @@ fn rustfmt_mod_order(kids: &std::collections::BTreeSet<String>) -> Vec<&String> 
     v
 }
 
+/// spec 016 FR40: whether the type of `decl` (or of the constant a compiler-made `decl` is named
+/// under) mentions one of `monads`, so that its port's glue depends on their handle rows.
+fn type_mentions(tdb: &TypeDb, decl: &str, monads: &std::collections::BTreeSet<String>) -> bool {
+    let mut name = specialization_owner(decl).unwrap_or(decl);
+    let rec = loop {
+        if let Some(r) = tdb.record(name) {
+            break r;
+        }
+        match name.rsplit_once('.') {
+            Some((pre, last)) if last.starts_with('_') => name = pre,
+            _ => return false,
+        }
+    };
+    let t = tdb.db.terms();
+    let mut stack = vec![ExprId(tdb.db.consts()[rec as usize].ty)];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e.0) {
+            continue;
+        }
+        match t.expr_view(e) {
+            ExprView::Const(n, _) => {
+                if monads.contains(&tdb.name(n)) {
+                    return true;
+                }
+            }
+            ExprView::App(f, a) => stack.extend([f, a]),
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => stack.extend([d, b]),
+            ExprView::Let(_, ty, v, b, _) => stack.extend([ty, v, b]),
+            ExprView::MData(_, e) | ExprView::Proj(_, _, e) => stack.push(e),
+            _ => {}
+        }
+    }
+    false
+}
+
 fn ports_fingerprint(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
@@ -685,6 +721,14 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         .map(|w| std::ffi::OsString::from(&w[1]))
         .collect();
     let force = args.iter().any(|a| a == "--force");
+    // spec 016 FR40: `--monads A,B` adds the crates with a port in one of those monads (a changed
+    // row of handles.txt or import-handles.txt), decided once Lean's declarations are loaded.
+    let monads: BTreeSet<String> = args
+        .windows(2)
+        .filter(|w| w[0] == "--monads")
+        .flat_map(|w| w[1].split(',').map(String::from).collect::<Vec<_>>())
+        .filter(|m| !m.is_empty())
+        .collect();
     let mut crates = Vec::new();
     for e in std::fs::read_dir("crates").map_err(|e| e.to_string())? {
         let dir = e.map_err(|e| e.to_string())?.path();
@@ -699,8 +743,8 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     }
     // spec 016 FR28: `--crate X` (repeatable) regenerates those crates; otherwise only the crates
     // whose exports do not record their `ports.txt`'s fingerprint, decided before anything is
-    // loaded (`--force`: every crate).
-    if !only.is_empty() {
+    // loaded (`--force`: every crate). With `--monads`, every crate stays a candidate until then.
+    if monads.is_empty() && !only.is_empty() {
         crates.retain(|d| d.file_name().is_some_and(|n| only.iter().any(|c| c == n)));
         if crates.is_empty() {
             return Err(format!(
@@ -711,7 +755,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     .join(", ")
             ));
         }
-    } else if !force {
+    } else if monads.is_empty() && !force {
         crates.retain(|d| !exports_up_to_date(d));
         if crates.is_empty() {
             eprintln!(
@@ -733,6 +777,25 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     )?;
     let mut st = slean_term::Local::new(tdb.db.terms());
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
+    if !monads.is_empty() {
+        crates.retain(|d| {
+            d.file_name().is_some_and(|n| only.iter().any(|c| c == n))
+                || std::fs::read_to_string(d.join("ports.txt"))
+                    .ok()
+                    .and_then(|text| lean_abi_gen::calls::exports::read_ports(&text).ok())
+                    .is_some_and(|ports| {
+                        ports.iter().any(|p| {
+                            p.via.as_ref().is_some_and(|v| monads.contains(v))
+                                || type_mentions(&tdb, &p.lean, &monads)
+                        })
+                    })
+        });
+        eprintln!(
+            "abi-gen: --monads {}: {} crate(s)",
+            monads.iter().cloned().collect::<Vec<_>>().join(","),
+            crates.len()
+        );
+    }
     for dir in crates {
         let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
         let ports = lean_abi_gen::calls::exports::read_ports(&text)?;

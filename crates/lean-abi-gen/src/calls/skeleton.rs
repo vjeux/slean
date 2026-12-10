@@ -27,117 +27,29 @@ pub struct Skeleton {
 }
 
 /// A monad with a handle in `lean_abi::monad`: its Lean name, the handle's type, and the fields
-/// holding the arguments it stands for, in their order.
-pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
-    ("Lean.Core.CoreM", "crate::monad::CoreM<'_>", &["ctx", "st"]),
-    (
-        "Lean.Meta.MetaM",
-        "crate::monad::MetaM<'_>",
-        &["ctx", "st", "core.ctx", "core.st"],
-    ),
-    (
-        "Lean.PrettyPrinter.FormatterM",
-        "crate::monad::FormatterM<'_>",
-        &["ctx", "st", "core.ctx", "core.st"],
-    ),
-    (
-        "Lean.PrettyPrinter.ParenthesizerM",
-        "crate::monad::ParenthesizerM<'_>",
-        &["ctx", "st", "core.ctx", "core.st"],
-    ),
-    (
-        "Lean.PrettyPrinter.Delaborator.DelabM",
-        "crate::monad::DelabM<'_>",
-        &[
-            "ctx",
-            "st",
-            "meta.ctx",
-            "meta.st",
-            "meta.core.ctx",
-            "meta.core.st",
-        ],
-    ),
-    (
-        "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M",
-        "crate::monad::ToLcnfM<'_>",
-        &[
-            "ctx",
-            "st",
-            "compiler.ctx",
-            "compiler.st",
-            "compiler.core.ctx",
-            "compiler.core.st",
-        ],
-    ),
-    (
-        "Lean.Elab.Term.TermElabM",
-        "crate::monad::TermM<'_>",
-        &[
-            "ctx",
-            "st",
-            "meta.ctx",
-            "meta.st",
-            "meta.core.ctx",
-            "meta.core.st",
-        ],
-    ),
-    (
-        "Lean.Elab.Tactic.TacticM",
-        "crate::monad::TacticM<'_>",
-        &[
-            "ctx",
-            "st",
-            "term.ctx",
-            "term.st",
-            "term.meta.ctx",
-            "term.meta.st",
-            "term.meta.core.ctx",
-            "term.meta.core.st",
-        ],
-    ),
-    (
-        "Lean.Elab.Term.ElabAppArgs.M",
-        "crate::monad::ElabAppArgsM<'_>",
-        &[
-            "ctx",
-            "st",
-            "term.ctx",
-            "term.st",
-            "term.meta.ctx",
-            "term.meta.st",
-            "term.meta.core.ctx",
-            "term.meta.core.st",
-        ],
-    ),
-    (
-        "Lean.Elab.Term.ElabElim.M",
-        "crate::monad::ElabElimM<'_>",
-        &[
-            "ctx",
-            "st",
-            "term.ctx",
-            "term.st",
-            "term.meta.ctx",
-            "term.meta.st",
-            "term.meta.core.ctx",
-            "term.meta.core.st",
-        ],
-    ),
-    (
-        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM",
-        "crate::monad::StructInstM<'_>",
-        &[
-            "ctx",
-            "st",
-            "term.ctx",
-            "term.st",
-            "term.meta.ctx",
-            "term.meta.st",
-            "term.meta.core.ctx",
-            "term.meta.core.st",
-        ],
-    ),
-];
+/// holding the arguments it stands for, in their order (crates/lean-abi-gen/handles.txt, spec 016
+/// FR40).
+pub(crate) static HANDLES: std::sync::LazyLock<
+    Vec<(&'static str, &'static str, &'static [&'static str])>,
+> = std::sync::LazyLock::new(|| {
+    table_rows(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/handles.txt"
+    )))
+    .map(|f| {
+        let fields: Vec<&'static str> = f[2].split(' ').collect();
+        (f[0], f[1], &*Box::leak(fields.into_boxed_slice()))
+    })
+    .collect()
+});
+
+/// The rows of a handle table file: its lines other than blank ones and `#` comments, each split
+/// at its tabs (spec 016 FR40).
+pub fn table_rows(text: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
+    text.lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .map(|l| l.split('\t').collect())
+}
 
 /// A `_redArg` declaration: the reduced form of `full` that compiled callers use, taking only the
 /// parameters its body needs.
@@ -619,286 +531,24 @@ fn module_render(
 /// (lean-types' `monad` layers), their numbers of trailing arguments, and what the check does
 /// with each slot, in compiled order (`-` a context, `c` a state cell it compares, `r` a state
 /// cell it only restores between its two runs: grind's goal, grind and sym states, spec 025 FR5).
-pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
-    ("Lean.Core.CoreM", "CoreM", 2, "-c"),
-    ("Lean.Meta.MetaM", "MetaM", 4, "-c-c"),
-    ("Lean.Elab.Term.TermElabM", "TermM", 6, "-c-c-c"),
-    ("Lean.Elab.Tactic.TacticM", "TacticM", 8, "-c-c-c-c"),
-    // `ReaderT Try.Ctx TacticM` (tactic-meta: Lean/Elab/Tactic/Try.lean).
-    (
-        "Lean.Elab.Tactic.Try.TryTacticM",
-        "TryTacticM",
-        9,
-        "--c-c-c-c",
-    ),
-    // `ReaderT Grind.Context (StateRefT Grind.State TermElabM)` (grind-elab): the state holds
-    // grind's and Sym's states, restored rather than compared (spec 025 FR5).
-    (
-        "Lean.Elab.Tactic.Grind.GrindTacticM",
-        "GrindTacticM",
-        8,
-        "-r-c-c-c",
-    ),
-    // `ReaderT Context (StateRefT State TermElabM)` (frontend: Lean/Elab/App.lean).
-    (
-        "Lean.MacroM",
-        "MacroM",
-        2,
-        // `MacroM := ReaderT Macro.Context (EStateM Macro.Exception Macro.State)`: the context, then
-        // the state as a value the call consumes and returns (`v`, spec 016 FR33).
-        "-v",
-    ),
-    (
-        "Lean.Elab.Term.ElabAppArgs.M",
-        "ElabAppArgsM",
-        8,
-        "-c-c-c-c",
-    ),
-    ("Lean.Elab.Term.ElabElim.M", "ElabElimM", 8, "-c-c-c-c"),
-    // `ReaderT Do.Context TermElabM` (elab-do: Lean/Elab/Do/Basic.lean).
-    ("Lean.Elab.Do.DoElabM", "DoElabM", 7, "--c-c-c"),
-    (
-        "Lean.Elab.Term.Do.ToCodeBlock.M",
-        "ToCodeBlockM",
-        7,
-        "--c-c-c",
-    ),
-    (
-        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstM",
-        "StructInstM",
-        8,
-        "-c-c-c-c",
-    ),
-    // elab-decl's monads: `StateRefT State TermElabM` (PatternVar's collector, Match's topological
-    // sort), `ReaderT Context (StateRefT State TermElabM)` (Match's pattern normalizer), `ReaderT
-    // Precheck.Context TermElabM`, `ReaderT Context MetaM` (computed fields).
-    (
-        "Lean.Elab.Term.CollectPatternVars.M",
-        "CollectPatternVarsM",
-        7,
-        "c-c-c-c",
-    ),
-    (
-        "Lean.Elab.Term.ToDepElimPattern.M",
-        "ToDepElimPatternM",
-        8,
-        "-c-c-c-c",
-    ),
-    (
-        "Lean.Elab.Term.ToDepElimPattern.TopSortM",
-        "TopSortM",
-        7,
-        "c-c-c-c",
-    ),
-    (
-        "Lean.Elab.Term.Quotation.PrecheckM",
-        "PrecheckM",
-        7,
-        "--c-c-c",
-    ),
-    ("Lean.Elab.ComputedFields.M", "ComputedFieldsM", 5, "--c-c"),
-    ("Lean.Elab.Command.CommandElabM", "CommandM", 2, "-c"),
-    // `ReaderT GoToContext MetaM` (the server track: Lean/Server/GoTo.lean).
-    ("Lean.Server.GoToM", "GoToM", 5, "--c-c"),
-    // `ReaderT SizeOfSpecNested.Context MetaM` (the meta-match track: Lean/Meta/SizeOf.lean).
-    (
-        "Lean.Meta.SizeOfSpecNested.M",
-        "SizeOfSpecNestedM",
-        5,
-        "--c-c",
-    ),
-    // `ReaderT Context (StateRefT InternalState (StateRefT State TermElabM))` (docstring track:
-    // Lean/Elab/DocString.lean): `s`, the context, a structure of one enumeration passed unboxed.
-    ("Lean.Doc.DocM", "DocM", 9, "scc-c-c-c"),
-    // The completion collectors' private `ReaderT Context (StateRefT State (CancellableT MetaM))`
-    // (elaborator core's server share): `CancellableT`'s `ExceptT` layer adds no argument.
-    (
-        "_private.Lean.Server.Completion.CompletionCollectors.0.Lean.Server.Completion.M",
-        "CompletionM",
-        7,
-        "-c--c-c",
-    ),
-    ("Lean.Compiler.LCNF.CompilerM", "CompilerM", 4, "-c-c"),
-    ("Lean.PrettyPrinter.FormatterM", "FormatterM", 4, "-c-c"),
-    // `ReaderT Context (StateRefT State MetaM)` (runtime's request).
-    (
-        "Lean.PrettyPrinter.Delaborator.DelabM",
-        "DelabM",
-        6,
-        "-c-c-c",
-    ),
-    // `ReaderT Context (StateRefT State CompilerM)` (the ToLCNF port).
-    (
-        "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M",
-        "ToLcnfM",
-        6,
-        "-c-c-c",
-    ),
-    (
-        "Lean.PrettyPrinter.ParenthesizerM",
-        "ParenthesizerM",
-        4,
-        "-c-c",
-    ),
-    // `ReaderT MethodsRef $ ReaderT Simp.Context $ StateRefT Simp.State MetaM`.
-    ("Lean.Meta.Simp.SimpM", "MetaSimpM", 7, "--c-c-c"),
-    // The legacy `mvcgen`'s `ReaderT Context (StateRefT State MetaM)` (tactic-do).
-    ("Lean.Elab.Tactic.Do.VCGenM", "DoVCGenM", 6, "-c-c-c"),
-    ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
-    // Sym's simplifiers, `ReaderT MethodsRef (ReaderT Context (StateRefT State SymM))`: the
-    // state's cache is keyed by pointer, so it is restored rather than compared.
-    ("Lean.Meta.Sym.DSimp.DSimpM", "DSimpM", 9, "--r-r-c-c"),
-    ("Lean.Meta.Sym.Simp.SimpM", "SimpM", 9, "--r-r-c-c"),
-    // `ReaderT Canon.Context SymM`: `s`, the context, a structure of one `Bool` passed unboxed.
-    ("Lean.Meta.Sym.Canon.CanonM", "CanonM", 7, "s-r-c-c"),
-    // `ReaderT PolyConfig (OptionT SymM)`: the `OptionT` layer adds no argument.
-    ("Lean.Meta.Sym.Arith.PolyM", "PolyM", 7, "--r-c-c"),
-    // `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
-    ("Lean.Meta.Sym.Arith.NormM", "NormM", 8, "-r-r-c-c"),
-    // bv_decide's reflection and CEGAR monads: pointer-keyed caches and the solver, restored.
-    (
-        "Lean.Meta.Tactic.BVDecide.ReifyM",
-        "ReifyM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Tactic.BVDecide.LemmaM",
-        "LemmaM",
-        12,
-        "r-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Tactic.BVDecide.CegarM",
-        "CegarM",
-        14,
-        "-rr-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
-        "PreProcessM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    // `ReaderT Context PreProcessM` (a private abbrev; `Context` is one unboxed `Bool`).
-    (
-        "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.AnalysisM",
-        "AnalysisM",
-        12,
-        "s-r--r-r-c-c",
-    ),
-    // `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).
-    (
-        "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.SimprocM",
-        "SimprocM",
-        10,
-        "r--r-r-c-c",
-    ),
-    ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
-    ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
-    // `vcgen`'s `ReaderT Context (StateRefT State GrindM)`: its rule caches are keyed by pointer
-    // and its VCs are grind goals, so the state is restored (tactic-do).
-    ("Lean.Elab.Tactic.VCGen.VCGenM", "VCGenM", 11, "-r--r-r-c-c"),
-    // `ReaderT RingM.Context GoalM`.
-    (
-        "Lean.Meta.Grind.Arith.CommRing.RingM",
-        "RingM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    // `ReaderT Search.Kind (StateRefT Search.State GoalM)`: `s`, a scalar reader's value passed
-    // unboxed (`u8`).
-    (
-        "Lean.Meta.Grind.Arith.Cutsat.SearchM",
-        "SearchM",
-        12,
-        "scr--r-r-c-c",
-    ),
-    // `StateRefT State CompilerM`: a pass-internal state the Rust port keeps itself (spec 019
-    // FR3), restored rather than compared.
-    (
-        "Lean.Compiler.LCNF.StructProjCases.M",
-        "StructProjCasesM",
-        5,
-        "r-c-c",
-    ),
-    // Cutsat's private `ReaderT ProofM.Context (StateRefT ProofM.State GoalM)`: the state's cache
-    // is keyed by pointer, so it is restored rather than compared (spec 025 FR4).
-    (
-        "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM",
-        "CutsatProofM",
-        12,
-        "-rr--r-r-c-c",
-    ),
-    // Grind's solver monads over `GoalM` (kernel's request): a reader context each.
-    (
-        "Lean.Meta.Grind.Arith.Linear.LinearM",
-        "LinearM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Grind.Arith.Linear.OfNatModuleM",
-        "OfNatModuleM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Grind.Arith.CommRing.SemiringM",
-        "SemiringM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Grind.Arith.CommRing.NonCommRingM",
-        "NonCommRingM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM",
-        "NonCommSemiringM",
-        11,
-        "-r--r-r-c-c",
-    ),
-    // `EMatch.M := ReaderT Context (StateRefT SearchState GoalM)` (kernel's grind E-matching).
-    ("Lean.Meta.Grind.EMatch.M", "EMatchM", 12, "-cr--r-r-c-c"),
-    ("Lean.Meta.Grind.AC.ACM", "ACM", 11, "-r--r-r-c-c"),
-    ("Lean.Meta.Grind.Order.OrderM", "OrderM", 11, "-r--r-r-c-c"),
-    // Omega (tactics track): `CanonM := ReaderT TransparencyMode (StateRefT State MetaM)`, its
-    // pointer-keyed cache restored; `OmegaM' := StateRefT State (ReaderT Context CanonM)`;
-    // `OmegaM := StateRefT Cache OmegaM'`, its cache of closures restored.
-    ("Lean.Meta.Canonicalizer.CanonM", "MetaCanonM", 6, "sr-c-c"),
-    (
-        "Lean.Elab.Tactic.Omega.OmegaM'",
-        "OmegaPrimeM",
-        8,
-        "c-sr-c-c",
-    ),
-    ("Lean.Elab.Tactic.Omega.OmegaM", "OmegaM", 9, "rc-sr-c-c"),
-    // `StateRefT Search.State LinearM`.
-    (
-        "Lean.Meta.Grind.Arith.Linear.SearchM",
-        "LinearSearchM",
-        12,
-        "c-r--r-r-c-c",
-    ),
-    // The proof monads, `ReaderT ProofM.Context (StateRefT ProofM.State M)`: their states are
-    // caches keyed by pointer, restored rather than compared (spec 025 FR4).
-    (
-        "Lean.Meta.Grind.Arith.Linear.ProofM",
-        "LinearProofM",
-        13,
-        "-r-r--r-r-c-c",
-    ),
-    (
-        "Lean.Meta.Grind.Arith.CommRing.ProofM",
-        "CommRingProofM",
-        13,
-        "-r-r--r-r-c-c",
-    ),
-    ("Lean.Meta.Grind.AC.ProofM", "ACProofM", 13, "-r-r--r-r-c-c"),
-];
+/// The rows live in crates/lean-abi-gen/import-handles.txt (spec 016 FR40).
+pub(crate) static IMPORT_HANDLES: std::sync::LazyLock<
+    Vec<(&'static str, &'static str, usize, &'static str)>,
+> = std::sync::LazyLock::new(|| {
+    table_rows(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/import-handles.txt"
+    )))
+    .map(|f| {
+        (
+            f[0],
+            f[1],
+            f[2].parse().expect("a handle's slot count"),
+            f[3],
+        )
+    })
+    .collect()
+});
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.
 pub(crate) fn lt(s: String) -> String {
@@ -1424,5 +1074,26 @@ mod tests {
         }
         assert!(!found.contains("lean_nat_big_add"), "{found:?}");
         assert_eq!(found.len(), 4, "{found:?}");
+    }
+
+    /// spec 016 FR40: the handle tables parse from their data files, comments skipped: each import
+    /// handle has one role character per slot, and each view handle names its fields.
+    #[test]
+    fn handle_tables_parse_with_one_role_per_slot() {
+        assert!(super::IMPORT_HANDLES.len() > 50);
+        for (m, h, slots, roles) in super::IMPORT_HANDLES.iter() {
+            assert_eq!(roles.len(), *slots, "{m} ({h})");
+        }
+        assert!(
+            super::IMPORT_HANDLES
+                .iter()
+                .any(|r| *r == ("Lean.MacroM", "MacroM", 2, "-v"))
+        );
+        for (m, h, fields) in super::HANDLES.iter() {
+            assert!(h.starts_with("crate::monad::") && !fields.is_empty(), "{m}");
+        }
+        let rows: Vec<Vec<&str>> =
+            super::table_rows("# a comment\nA\tB\t2\t-c\n\nC\tD\t1\tc\n").collect();
+        assert_eq!(rows, [vec!["A", "B", "2", "-c"], vec!["C", "D", "1", "c"]]);
     }
 }

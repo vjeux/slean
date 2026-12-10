@@ -188,7 +188,12 @@ pub fn check(base: &str, all: bool) -> Result<(), String> {
         eprintln!("gen-check: the pushed commits touch no generator's inputs or outputs");
         return Ok(());
     }
-    regenerate(&root, &run, if all { &[] } else { &changed })
+    let monads = if all {
+        Vec::new()
+    } else {
+        table_monads(&root, &format!("{base}...HEAD"))?
+    };
+    regenerate(&root, &run, if all { &[] } else { &changed }, &monads)
 }
 
 /// `cargo xtask push`'s retry after a clean rebase: the full check passed on the previous base,
@@ -211,7 +216,13 @@ pub fn check_sides(ranges: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let touched: Vec<&str> = sides.iter().flatten().copied().collect();
-    regenerate(&root, &run, &touched)
+    let mut monads = Vec::new();
+    for r in ranges {
+        monads.extend(table_monads(&root, r)?);
+    }
+    monads.sort();
+    monads.dedup();
+    regenerate(&root, &run, &touched, &monads)
 }
 
 /// The generators some two of the path lists select together ([`selected_both`] over each pair).
@@ -234,7 +245,8 @@ pub fn check_retry(base: &str, incoming: &str) -> Result<(), String> {
         eprintln!("gen-check: the incoming commits touch no generator the pushed commits touch");
         return Ok(());
     }
-    regenerate(&root, &run, &touched)
+    let monads = table_monads(&root, &format!("{base}...HEAD"))?;
+    regenerate(&root, &run, &touched, &monads)
 }
 
 /// A retry's plan: the generators both sides touch, and the paths their arguments come from, the
@@ -304,15 +316,35 @@ pub fn lean_sysroot() -> Result<std::path::PathBuf, String> {
 /// (`--crate`), and every crate (`--force`) when the generator or the Lean patches changed, or
 /// when no crate is named (an empty `touched`: `--all`).
 pub fn run_args(root: &Path, g: &Generator, touched: &[&str]) -> Vec<String> {
+    run_args_with(root, g, touched, &[])
+}
+
+/// The handle tables: data the port exports read, a change to which regenerates only the crates
+/// with a port in a changed row's monad (spec 016 FR40).
+pub const TABLES: &[&str] = &[
+    "crates/lean-abi-gen/handles.txt",
+    "crates/lean-abi-gen/import-handles.txt",
+];
+
+/// [`run_args`] with the monads whose handle-table rows the commits changed ([`table_monads`]):
+/// with no generator change, the port exports regenerate those monads' crates (`--monads`) besides
+/// the touched ones, not every crate (spec 016 FR40).
+pub fn run_args_with(
+    root: &Path,
+    g: &Generator,
+    touched: &[&str],
+    monads: &[String],
+) -> Vec<String> {
     if !g.args.iter().any(|a| a == "--exports") {
         return g.args.clone();
     }
     let generator = touched.iter().any(|p| {
-        // `calls.txt` and `calls-aux.txt` only feed lean-calls, not the port exports.
-        let calls_list =
-            *p == "crates/lean-abi-gen/calls.txt" || *p == "crates/lean-abi-gen/calls-aux.txt";
-        (!calls_list && ABI_INPUTS.iter().any(|q| p.starts_with(q)))
-            || p.starts_with("lean-patches/")
+        // `calls.txt` and `calls-aux.txt` only feed lean-calls, not the port exports, and the
+        // handle tables are covered by `--monads`.
+        let data = *p == "crates/lean-abi-gen/calls.txt"
+            || *p == "crates/lean-abi-gen/calls-aux.txt"
+            || TABLES.contains(p);
+        (!data && ABI_INPUTS.iter().any(|q| p.starts_with(q))) || p.starts_with("lean-patches/")
     });
     let crates: std::collections::BTreeSet<&str> = touched
         .iter()
@@ -332,12 +364,49 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str]) -> Vec<String> {
         args.push("--crate".into());
         args.push(c.into());
     }
+    if !monads.is_empty() {
+        args.push("--monads".into());
+        args.push(monads.join(","));
+    }
     args
+}
+
+/// spec 016 FR40: the monads whose rows of the handle tables the commits in `range` add, remove
+/// or change (their Lean names, each row's first field).
+pub fn table_monads(root: &Path, range: &str) -> Result<Vec<String>, String> {
+    let mut a = vec!["diff", "-U0", range, "--"];
+    a.extend(TABLES);
+    Ok(changed_table_monads(&git(root, &a)?))
+}
+
+/// The monads of the rows a `git diff -U0` of the handle tables adds or removes.
+pub fn changed_table_monads(diff: &str) -> Vec<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for l in diff.lines() {
+        if l.starts_with("+++") || l.starts_with("---") {
+            continue;
+        }
+        let Some(row) = l.strip_prefix('+').or_else(|| l.strip_prefix('-')) else {
+            continue;
+        };
+        if row.trim().is_empty() || row.starts_with('#') {
+            continue;
+        }
+        if let Some(m) = row.split('\t').next() {
+            out.insert(m.to_string());
+        }
+    }
+    out.into_iter().collect()
 }
 
 /// Reruns `run` (its arguments for the `touched` paths, [`run_args`]), formats, and fails when
 /// the tree then differs from what it was.
-fn regenerate(root: &Path, run: &[&Generator], touched: &[&str]) -> Result<(), String> {
+fn regenerate(
+    root: &Path,
+    run: &[&Generator],
+    touched: &[&str],
+    monads: &[String],
+) -> Result<(), String> {
     let root = root.to_path_buf();
     let before = git(&root, &["status", "--porcelain", "--untracked-files=all"])?;
     let sysroot = lean_sysroot()?;
@@ -350,7 +419,7 @@ fn regenerate(root: &Path, run: &[&Generator], touched: &[&str]) -> Result<(), S
             );
             continue;
         }
-        let args = run_args(&root, g, touched);
+        let args = run_args_with(&root, g, touched, monads);
         let t = std::time::Instant::now();
         eprintln!("gen-check: {} (cargo xtask {})", g.name, args.join(" "));
         let o = Command::new(&cargo)
@@ -428,6 +497,52 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR40: a change to a handle table's rows regenerates the exports of the crates with
+    /// a port in the changed monads (`--monads`), not every crate: the tables are data, not the
+    /// generator.
+    #[test]
+    fn handle_table_rows_regenerate_their_monads_crates() {
+        let diff = "diff --git a/crates/lean-abi-gen/import-handles.txt b/crates/lean-abi-gen/import-handles.txt\n\
+            --- a/crates/lean-abi-gen/import-handles.txt\n\
+            +++ b/crates/lean-abi-gen/import-handles.txt\n\
+            @@ -3,0 +4,2 @@\n\
+            +# `ReaderT Context TacticM` (tactic-meta).\n\
+            +Lean.Elab.Tactic.TryTacticM\tTryTacticM\t9\t--c-c-c-c\n\
+            @@ -9 +11 @@\n\
+            -Lean.Meta.Grind.GoalM\tGoalM\t10\tr--r-r-c-c\n\
+            +Lean.Meta.Grind.GoalM\tGoalM\t10\tc--r-r-c-c\n";
+        assert_eq!(
+            changed_table_monads(diff),
+            ["Lean.Elab.Tactic.TryTacticM", "Lean.Meta.Grind.GoalM"]
+        );
+        let root = repo_root();
+        let all = generators(&root);
+        let g = all
+            .iter()
+            .find(|g| g.name == "port exports")
+            .expect("the port exports generator");
+        let monads = changed_table_monads(diff);
+        let args = run_args_with(
+            &root,
+            g,
+            &["crates/lean-abi-gen/import-handles.txt"],
+            &monads,
+        );
+        assert!(!args.iter().any(|a| a == "--force"), "{args:?}");
+        assert!(
+            args.windows(2).any(|w| w[0] == "--monads"
+                && w[1] == "Lean.Elab.Tactic.TryTacticM,Lean.Meta.Grind.GoalM")
+        );
+        // The generator's code itself still regenerates every crate.
+        let code = run_args_with(
+            &root,
+            g,
+            &["crates/lean-abi-gen/src/calls/skeleton.rs"],
+            &[],
+        );
+        assert!(code.iter().any(|a| a == "--force"), "{code:?}");
+    }
 
     /// spec 016 FR28: a retry whose incoming commits changed the generator regenerates only the
     /// crates the pushed commits touch (tactic-meta's retries had each forced every crate).
