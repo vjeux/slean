@@ -1477,3 +1477,77 @@ pub fn register_enum_attributes(
 /// `.async .mainEnv`: the enumeration attributes' async mode.
 static REA_ASYNC_MAIN_ENV: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| Obj::new_ctor(3, [], 1).u8(0, 0).finish());
+
+/// `getBuiltinAttributeImpl attrName`: the builtin attribute registered under `attrName`.
+pub fn get_builtin_attribute_impl(
+    attr_name: Name,
+) -> Result<lean_types::lean::attributes::AttributeImpl, lean_types::init::system::io_error::Error>
+{
+    use lean_containers::HashMapExt;
+    let r = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("attributeMapRef: an IO.Ref");
+    let m = AttrMap::from_obj(r.get());
+    match m.get(&attr_name) {
+        Some(a) => Ok(a.clone()),
+        None => {
+            let n = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+            let msg = format!("Unknown attribute `{}`", n.as_str());
+            Err(lean_calls::init::system::io_error::user_error(
+                lean_obj::LString::new(&msg),
+            ))
+        }
+    }
+}
+
+// ----- `ensureAttrDeclIsPublic`, `ensureAttrDeclIsMeta` -----
+
+md_lazy!(M_DECLARATION, "]`: Declaration `");
+md_lazy!(M_MUST_BE_META, "` must be marked as `meta`");
+
+/// `ensureAttrDeclIsPublic attrName declName attrKind`: outside the module system, or for a local
+/// attribute, nothing to check; otherwise the declaration's visibility is checked by the original
+/// (under `withExporting`).
+pub fn ensure_attr_decl_is_public(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr_name: Name,
+    decl_name: Name,
+    kind: lean_types::lean::attributes::AttributeKind,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::EnvironmentHeaderApi;
+    let is_module = m.with_state(|s| crate::environment::header(s.env()).is_module());
+    if !is_module || matches!(kind, lean_types::lean::attributes::AttributeKind::Local) {
+        return Ok(Obj::boxed(0));
+    }
+    orig::ensure_attr_decl_is_public(m, attr_name, decl_name, kind as u8)
+}
+
+/// `ensureAttrDeclIsMeta attrName declName attrKind`: under the module system the declaration must
+/// be marked `meta`; then `ensureAttrDeclIsPublic`.
+pub fn ensure_attr_decl_is_meta(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr_name: Name,
+    decl_name: Name,
+    kind: lean_types::lean::attributes::AttributeKind,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::EnvironmentHeaderApi;
+    let (is_module, env) = m.with_state(|s| {
+        (
+            crate::environment::header(s.env()).is_module(),
+            s.env().clone(),
+        )
+    });
+    if is_module && !lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl_name.clone()) {
+        let msg = md_compose(M_CANNOT_ADD.get().clone(), of_name(&attr_name));
+        let msg = md_compose(msg, M_DECLARATION.get().clone());
+        let msg = md_compose(msg, of_const_name(&decl_name));
+        let msg = md_compose(msg, M_MUST_BE_META.get().clone());
+        return core_throw_error(m, msg);
+    }
+    ensure_attr_decl_is_public(m, attr_name, decl_name, kind)
+}

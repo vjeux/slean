@@ -604,3 +604,35 @@ pub fn with_restore_or_save_full(
     let passed = lean_obj::Nat::sub(&stop, &start);
     Ok(Prod::<Obj, SavedState>::new(a, SavedState::mk(s, passed)))
 }
+
+/// `Core.getAndEmptySnapshotTasks`: the state's snapshot tasks, now emptied.
+pub fn get_and_empty_snapshot_tasks(
+    m: &mut CoreM<'_>,
+) -> Result<
+    LArray<
+        lean_types::lean::language::basic::SnapshotTask<
+            lean_types::lean::language::basic::SnapshotTree,
+        >,
+    >,
+    Exception,
+> {
+    use lean_types::lean::core_m::StateApi;
+    let tasks = m.with_state(|s| s.snapshot_tasks().clone());
+    m.state().update(|s| s.with_snapshot_tasks(LArray::new()));
+    Ok(tasks)
+}
+
+/// `withCurrHeartbeatsImp x` (private): `x` with the context's initial heartbeats the current
+/// count.
+pub fn with_curr_heartbeats_imp(m: &mut CoreM<'_>, x: Obj) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    let hb = lean_calls::init::system::io::get_num_heartbeats();
+    let ctx = m.ctx().clone();
+    let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
+    let ctx = ctx.with_to_cold(cold);
+    m.with_ctx(&ctx, |m| {
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)
+    })
+}

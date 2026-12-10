@@ -2090,3 +2090,107 @@ pub fn update_base_after_kernel_add(
     let t = lean_obj::LTask::pure(kenv);
     env.with_checked(Task::from_obj(t.into_obj()))
 }
+
+// ---- `Kernel.enableDiag`, `Kernel.setDiagnostics`, `Kernel.getDiagnostics` ----
+
+lean_obj::import! {
+    pap fn kernel_enable_diag_lam_0_pap(flag: Obj) -> Closure = "l_Lean_Kernel_enableDiag___lam__0___boxed" / 2;
+    pap fn kernel_set_diagnostics_lam_0_pap(diag: Obj) -> Closure = "l_Lean_Kernel_setDiagnostics___lam__0" / 2;
+}
+
+/// `Kernel.enableDiag`'s update (`_lam_0`, given the flag): `(·.enableDiag flag)`.
+pub fn kernel_enable_diag_lam_0(flag: u8, k: Obj) -> Obj {
+    enable_diag(KernelEnvironment::from_obj(k), flag != 0).into_obj()
+}
+
+/// `Kernel.enableDiag env flag`: diagnostics on or off, in both kernel environments.
+pub fn kernel_enable_diag(env: LeanEnvironment, flag: bool) -> LeanEnvironment {
+    modify_checked_async(
+        env,
+        kernel_enable_diag_lam_0_pap(Obj::boxed(flag as usize)).into_obj(),
+    )
+}
+
+/// `Kernel.setDiagnostics`'s update (`_lam_0`, given the diagnostics): `(·.setDiagnostics diag)`.
+pub fn kernel_set_diagnostics_lam_0(diag: Obj, k: Obj) -> Obj {
+    set_diagnostics(KernelEnvironment::from_obj(k), Diagnostics::from_obj(diag)).into_obj()
+}
+
+/// `Kernel.setDiagnostics env diag`: the diagnostics of both kernel environments.
+pub fn kernel_set_diagnostics(env: LeanEnvironment, diag: Diagnostics) -> LeanEnvironment {
+    modify_checked_async(
+        env,
+        kernel_set_diagnostics_lam_0_pap(diag.into_obj()).into_obj(),
+    )
+}
+
+/// `Kernel.getDiagnostics env`: the checked environment's diagnostics.
+pub fn kernel_get_diagnostics(env: LeanEnvironment) -> Diagnostics {
+    env.checked().get().diagnostics().clone()
+}
+
+/// `takeNewEntriesRevUnsafe newEntries oldEntries` (private): the entries of `newEntries` before
+/// it reaches `oldEntries` (by pointer), reversed.
+pub fn take_new_entries_rev_unsafe(new_entries: List<Obj>, old_entries: &List<Obj>) -> List<Obj> {
+    use lean_types::ListApi;
+    let old = old_entries.clone().into_obj();
+    let mut acc = List::<Obj>::nil();
+    let mut l = new_entries.into_obj();
+    loop {
+        if l.ptr_eq(&old) {
+            return acc;
+        }
+        let cur = List::<Obj>::from_obj(l);
+        let next = match cur.view() {
+            lean_types::containers::ListView::Nil => return acc,
+            lean_types::containers::ListView::Cons { head, tail } => {
+                acc = List::cons(head.clone(), acc);
+                tail.clone().into_obj()
+            }
+        };
+        l = next;
+    }
+}
+
+// ---- `setDefHeightOverride` ----
+
+lean_obj::import! {
+    pap fn sdho_lam_0_pap(decl_name: Obj, height: Obj) -> Closure = "l_Lean_setDefHeightOverride___lam__0___boxed" / 3;
+}
+
+/// `setDefHeightOverride`'s write-once update (`_lam_0`, given the declaration and the height):
+/// the height recorded; a different one already recorded panics through the original.
+pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
+    let dm = NameMapOf::<Obj>::from_obj(m);
+    let n = Name::from_obj(decl_name);
+    match dm.get(quick_cmp, &n) {
+        None => dm
+            .insert(quick_cmp, n, Obj::boxed(height as usize))
+            .into_obj(),
+        Some(prev) if prev.unbox() == Some(height as usize) => dm.into_obj(),
+        Some(_) => orig::sdho_lam_0(n.into_obj(), height, dm.into_obj()),
+    }
+}
+
+/// `setDefHeightOverride env declName height`: the definition's height override, written once.
+pub fn set_def_height_override(
+    env: LeanEnvironment,
+    decl_name: Name,
+    height: u32,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{WriteLog, WriteLogApi};
+    let ext = lean_calls::lean::environment::DEF_HEIGHT_OVERRIDE_EXT
+        .get()
+        .clone();
+    let mode = ext.async_mode().clone();
+    let f = sdho_lam_0_pap(decl_name.clone().into_obj(), Obj::boxed(height as usize)).into_obj();
+    env_ext_modify_state(
+        ext,
+        env,
+        f,
+        &mode,
+        Name::anonymous(),
+        true,
+        WriteLog::decl(decl_name),
+    )
+}
