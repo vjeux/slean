@@ -179,6 +179,28 @@ pub fn no_code(c: &crate::port_context::Chunk) -> bool {
         "theorem" | "lemma" | "structure" | "inductive" | "class" | "axiom"
     ) || (matches!(c.kind, "def" | "abbrev")
         && last.starts_with(|ch: char| ch.is_ascii_uppercase()))
+        || (c.kind == "opaque" && implemented_by(c).is_none() && type_valued(c))
+}
+
+/// Whether an `opaque` declares a type (`opaque NestedType (ts : Array Type) : Type`): erased,
+/// no compiled code (server, Dec 10).
+fn type_valued(c: &crate::port_context::Chunk) -> bool {
+    let Some(at) = c.text.find("opaque ") else {
+        return false;
+    };
+    let head = c.text[at..].split(":=").next().unwrap_or("").trim_end();
+    let ty = head.rsplit(':').next().unwrap_or("").trim();
+    ty.starts_with("Type") || ty.starts_with("Sort") || ty == "Prop"
+}
+
+/// The function an `@[implemented_by f]` declaration runs: its compiled code is f's.
+pub fn implemented_by(c: &crate::port_context::Chunk) -> Option<String> {
+    let i = c.text.find("implemented_by ")?;
+    let name: String = c.text[i + "implemented_by ".len()..]
+        .chars()
+        .take_while(|ch| !matches!(ch, ']' | ',' | ' ' | '\n'))
+        .collect();
+    (!name.is_empty()).then_some(name)
 }
 
 /// How a declaration stands.
@@ -214,6 +236,40 @@ pub fn ilean_decls(rel: &str) -> BTreeMap<usize, Vec<String>> {
         }
     }
     out
+}
+
+/// The status of chunk `c`: [`chunk_status`], and for a left `@[implemented_by f]` declaration
+/// (no compiled code of its own: calls go to f) the status of `f`, resolved in the enclosing
+/// namespaces (server, Dec 10).
+pub fn decl_status(
+    c: &crate::port_context::Chunk,
+    module: &str,
+    decls: &BTreeMap<usize, Vec<String>>,
+    on: &BTreeSet<String>,
+    pending: &BTreeSet<String>,
+    fns: &BTreeMap<String, BTreeSet<String>>,
+) -> Status {
+    let own = chunk_status(&c.name, module, decls, on, pending, fns);
+    let Some(f) = implemented_by(c).filter(|_| own == Status::Left) else {
+        return own;
+    };
+    let mut cands = vec![];
+    let mut prefix = c.name.as_str();
+    while let Some((p, _)) = prefix.rsplit_once('.') {
+        cands.push(format!("{p}.{f}"));
+        prefix = p;
+    }
+    cands.push(f);
+    let sts: Vec<Status> = cands
+        .iter()
+        .map(|n| status(n, module, on, pending, fns))
+        .collect();
+    for want in [Status::On, Status::Pending, Status::Internal] {
+        if sts.contains(&want) {
+            return want;
+        }
+    }
+    own
 }
 
 /// [`status`] of a chunk named `name`, an anonymous instance resolved to the declarations its
@@ -417,7 +473,7 @@ pub fn remaining(
         let decls = ilean_decls(&m.rel);
         let st: Vec<Status> = cs
             .iter()
-            .map(|c| chunk_status(&c.name, &m.name, &decls, on, pending, fns))
+            .map(|c| decl_status(c, &m.name, &decls, on, pending, fns))
             .collect();
         let left = out
             .entry(crate::porting::owner(&m.name).to_string())
@@ -535,10 +591,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let s = if no_code(&c) {
                 "no code".to_string()
             } else {
-                format!(
-                    "{:?}",
-                    chunk_status(&c.name, module, &decls, &on, &pending, &fns)
-                )
+                format!("{:?}", decl_status(&c, module, &decls, &on, &pending, &fns))
             };
             println!("{s:10} {n:5}  {} {}", c.kind, c.name);
         }
@@ -819,6 +872,39 @@ mod tests {
     use super::*;
 
     /// spec 040 FR26: an anonymous instance (port-context's `<ns>.<instance at line N>`) counts
+    /// spec 040 FR26: an `@[implemented_by f]` declaration takes f's status (it has no compiled
+    /// code of its own), and a type-valued `opaque` has no code at all (server, Dec 10).
+    #[test]
+    fn implemented_by_takes_its_implementations_status() {
+        let chunk = |name: &str, text: &str| crate::port_context::Chunk {
+            name: name.to_string(),
+            start: 1,
+            end: 2,
+            text: text.to_string(),
+            kind: "opaque",
+        };
+        let on: BTreeSet<String> = ["Lean.Elab.Do.DoOpsRef.toDoOpsImpl".to_string()]
+            .into_iter()
+            .collect();
+        let none = BTreeSet::new();
+        let (fns, decls) = (BTreeMap::new(), BTreeMap::new());
+        let m = "Lean.Elab.Do.Basic";
+        let g = chunk(
+            "Lean.Elab.Do.DoOpsRef.toDoOps",
+            "@[implemented_by DoOpsRef.toDoOpsImpl]\nopaque DoOpsRef.toDoOps (r : DoOpsRef) : DoOps",
+        );
+        assert_eq!(decl_status(&g, m, &decls, &on, &none, &fns), Status::On);
+        assert!(!no_code(&g));
+        let h = chunk("Lean.Elab.Do.h", "@[implemented_by hImpl]\nopaque h : Nat");
+        assert_eq!(decl_status(&h, m, &decls, &on, &none, &fns), Status::Left);
+        let t = chunk(
+            "Lean.Server.Overview.NestedType",
+            "opaque NestedType (ts : Array Type) : Type",
+        );
+        assert!(no_code(&t));
+        assert!(!no_code(&chunk("Lean.x", "opaque x : Nat")));
+    }
+
     /// with the status of the declarations its line starts in the .ilean (`instToJsonX`), not as
     /// left (server, Dec 10).
     #[test]
