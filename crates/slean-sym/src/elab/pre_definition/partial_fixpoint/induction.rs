@@ -714,3 +714,108 @@ pub fn entry_is_partial_correctness_name(
 ) -> bool {
     is_partial_correctness_name(&env, &name)
 }
+
+crate::name! {
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
+    TRACE_PF_INDUCTION = "Elab.definition.partialFixpoint.induction",
+}
+
+/// `getConstInfoDefn declName` in `MetaM`.
+fn get_const_info_defn(
+    m: &mut MetaM<'_>,
+    n: &Name,
+) -> Res<lean_types::lean::declaration::ConstantInfo> {
+    use lean_types::lean::declaration::ConstantInfoView;
+    use slean_core::rt::core_m::CoreOps;
+    let env = m.inner().env();
+    match lean_calls::lean::environment::environment_find_q_(env, n.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(info) if matches!(info.view(), ConstantInfoView::DefnInfo { .. }) => Ok(info),
+        _ => throw(
+            m,
+            c(
+                c(
+                    of_str("`"),
+                    lean_calls::lean::message::of_const_name(n.clone(), false),
+                ),
+                of_str("` is not a definition"),
+            ),
+        ),
+    }
+}
+
+/// `unfoldPredRelMutual eqnInfo body reduceConclusion`: the order `body` between tuples of
+/// predicates, unfolded component by component.
+pub fn unfold_pred_rel_mutual(
+    m: &mut MetaM<'_>,
+    info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
+    body: &Expr,
+    reduce_conclusion: bool,
+) -> Res<LArray<Expr>> {
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
+    let (h, xs) = crate::expr_match::safe::spine(body);
+    let Some(a) =
+        crate::expr_match::safe::app_of(&h, &xs, PARTIAL_ORDER_REL.get(), 4).map(|a| a.to_vec())
+    else {
+        return throw(
+            m,
+            c(
+                of_expr(body),
+                of_str(" is not an application of partial order"),
+            ),
+        );
+    };
+    let (alpha, lhs, rhs) = (a[0].clone(), a[2].clone(), a[3].clone());
+    let names: Vec<Name> = info.decl_names().iter().cloned().collect();
+    for n in &names {
+        get_const_info_defn(m, n)?;
+    }
+    let n = Nat::from_u64(names.len() as u64);
+    let pred_types = lean_calls::lean::meta::p_prod_n::unpack(m, alpha, n.clone())?;
+    let pt = pred_types.clone();
+    slean_core::rt::trace::trace(m, TRACE_PF_INDUCTION.get(), || {
+        c(
+            of_str("predTypes: "),
+            slean_core::rt::message::of_array_expr(&pt),
+        )
+    })?;
+    let mut out = Vec::with_capacity(names.len());
+    for i in 0..names.len() {
+        let ni = Nat::from_u64(i as u64);
+        let l = lean_calls::lean::meta::p_prod_n::proj_m(m, &n, &ni, lhs.clone())?;
+        let l = lean_calls::lean::meta::p_prod_n::reduce_projs(m, l)?;
+        let r = lean_calls::lean::meta::p_prod_n::proj_m(m, &n, &ni, rhs.clone())?;
+        let pred_type = match pred_types.get(i) {
+            Some(t) => t.clone(),
+            None => {
+                crate::sym_m::lean_panic("Error: index out of bounds");
+                lean_calls::lean::expr::INST_INHABITED_EXPR
+                    .get()
+                    .default()
+                    .clone()
+            }
+        };
+        let ft = fixpoint_type_at(info, i);
+        out.push(unfold_pred_rel(
+            m,
+            &pred_type,
+            &l,
+            &r,
+            ft,
+            reduce_conclusion,
+        )?);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `unfoldPredRelMutual eqnInfo body reduceConclusion`.
+pub fn entry_unfold_pred_rel_mutual(
+    m: &mut MetaM<'_>,
+    info: lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
+    body: Expr,
+    reduce_conclusion: bool,
+) -> Res<LArray<Expr>> {
+    unfold_pred_rel_mutual(m, &info, &body, reduce_conclusion)
+}
