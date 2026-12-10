@@ -4508,3 +4508,75 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     lean_calls::lean::elab::term::term_elab_m::term_throw_error(m.inner_mut(), msg)?;
     unreachable!("throwError returns no value")
 }
+
+/// `elabPipeProj`: `e |>.f args` is `elabAppAux` of the field access `e |>.f` (positioned from
+/// `e` to `f`) applied to `args`, under a universe-constraint checkpoint.
+pub fn elab_pipe_proj(
+    m: &mut TermM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use crate::quot::{arg, args, is_none, is_of_kind, matches_null, name};
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax};
+    let kind = name(&["Lean", "Parser", "Term", "pipeProj"]);
+    if !is_of_kind(&stx, &kind) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    let (e, tk, f) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2));
+    let us_opt = arg(&stx, 3);
+    let us_q: Option<Vec<Syntax>> = if is_none(&us_opt) {
+        None
+    } else if matches_null(&us_opt, 3) {
+        Some(args(&arg(&us_opt, 1)))
+    } else {
+        return Err(crate::exception::unsupported_syntax_exception());
+    };
+    let raw_args = LArray::from_vec(args(&arg(&stx, 4)));
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        (|| -> Result<Expr> {
+            use lean_types::{BoxedApi as _, ProdApi as _};
+            let r = crate::arg::expand_args(m.inner_mut(), raw_args.clone())?;
+            let (named_args, rest) = (r.fst().clone(), r.snd().clone());
+            let (args_v, ellipsis) = (rest.fst().clone(), rest.snd().get());
+            let q = crate::syntax::term_quot(m);
+            let tk_atom = Syntax::atom(
+                lean_calls::init::prelude::from_ref(&tk, true),
+                LString::new("|>."),
+            );
+            let univs = match &us_q {
+                Some(us) => q.null(vec![q.atom(".{"), q.null(us.clone()), q.atom("}")]),
+                None => q.null(vec![]),
+            };
+            let mut new_stx = q.node(
+                kind.clone(),
+                vec![e.clone(), tk_atom, f.clone(), univs, q.null(vec![])],
+            );
+            if let (Some(start), Some(stop)) = (
+                lean_calls::init::prelude::syntax_get_pos_q(&e, false)
+                    .get()
+                    .cloned(),
+                lean_calls::init::prelude::syntax_get_tail_pos_q(&f, false)
+                    .get()
+                    .cloned(),
+            ) {
+                new_stx = lean_calls::init::meta::defs::set_info(
+                    SourceInfo::synthetic(start, stop, true),
+                    new_stx,
+                );
+            }
+            elab_app_aux(
+                m,
+                new_stx,
+                named_args,
+                args_v,
+                ellipsis,
+                expected_type_q.clone(),
+            )
+        })()
+        .map(Value::into_obj)
+        .map_err(|e| e.into_obj())
+    });
+    Ok(Expr::from_obj(
+        crate::term::term_elab_m::universe_constraints_checkpoint(m, k.into_obj())?,
+    ))
+}
