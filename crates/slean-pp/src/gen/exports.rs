@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 89740db705eb7978
+//! ports.txt fingerprint: b069edd2e160f3ab
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2184,6 +2184,10 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.delabLevel" = crate::delab_basic::pp_delab_level {
         fn l_Lean_PrettyPrinter_delabLevel(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
         boxed l_Lean_PrettyPrinter_delabLevel___boxed;
+    }
+    port "Lean.PrettyPrinter.delab" = crate::delab_basic::entries7::delab {
+        fn l_Lean_PrettyPrinter_delab(x0: lean_types::lean::expr::Expr, x1: lean_types::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, lean_types::lean::data::options::Options>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::TSyntax via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_PrettyPrinter_delab___boxed;
     }
 }
 
