@@ -9,6 +9,7 @@
 #![allow(non_upper_case_globals)]
 
 pub mod ac;
+pub mod action;
 pub mod anchor;
 pub mod arith;
 pub mod beta;
