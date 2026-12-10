@@ -687,6 +687,7 @@ Lean.Data.RArray
 Lean.Util.SortExprs
 Lean.Meta.Diagnostics
 Lean.Linter.Init
+Lean.Linter.EnvLinter.Basic
 Lean.Linter.Basic
 Lean.ExtraModUses
 Lean.Meta.Coe

@@ -5,14 +5,20 @@
 
 use lean_containers::PersistentHashMapExt;
 use lean_containers::hash_map::HashMapExt;
-use lean_obj::{LArray, Nat};
+use lean_obj::{LArray, LString, Nat, Value};
+use lean_types::Prod;
+use lean_types::init::data::format::basic::{Format, FormatApi as _};
 use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironment};
 use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::linter::env_linter::basic::{NamedEnvLinter, NamedEnvLinterApi as _};
+use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
@@ -81,9 +87,691 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     })
 }
 
+// ---------------------------------------------------------------------------------------------
+// The linters' runner and the formatting of their results (tactic-meta track).
+
+type R<T> = Result<T, Exception>;
+type HashMapOf<V> = lean_types::lean_std::data::hash_map::basic::HashMap<Name, V>;
+
+fn msg(t: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(t))
+}
+
+/// `m!"…"`: the pieces composed from the left.
+fn cat(parts: Vec<MessageData>) -> MessageData {
+    parts
+        .into_iter()
+        .reduce(MessageData::compose)
+        .unwrap_or_else(|| msg(""))
+}
+
+/// `toMessageData n` for a `Nat`: its decimal text.
+fn nat_msg(n: &Nat) -> MessageData {
+    lean_calls::lean::message::of_format(Format::text(lean_calls::init::data::repr::repr_fast(
+        n.clone(),
+    )))
+}
+
+fn core_env(m: &CoreM<'_>) -> LeanEnvironment {
+    slean_core::rt::core_m::CoreOps::env(m)
+}
+
+/// `liftIOCore`'s conversion of an `IO.Error` at the current ref.
+fn io_exception(m: &CoreM<'_>, err: lean_types::init::system::io_error::Error) -> Exception {
+    let s = lean_calls::init::system::io_error::to_string(err);
+    Exception::error(
+        slean_core::rt::core_m::CoreOps::ref_(m),
+        lean_calls::lean::message::string_to_message_data(s),
+    )
+}
+
+/// `addMessageContextPartial msg` at `CoreM`: the environment and options, empty metavariable and
+/// local contexts.
+fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> MessageData {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::message::{MessageDataContext, MessageDataContextApi as _};
+    let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
+        .get()
+        .default()
+        .clone();
+    let ctx = MessageDataContext::mk(
+        core_env(m),
+        mctx,
+        lean_calls::lean::local_context::EMPTY.get().clone(),
+        slean_core::rt::core_m::CoreOps::options(m).clone(),
+    );
+    MessageData::with_context(ctx, msg)
+}
+
+/// `mkConstWithLevelParams declName` at `CoreM`: the constant at its universe parameters, or
+/// `throwUnknownConstant` through `getConstVal`.
+fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> R<Expr> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let env = core_env(m);
+    match lean_calls::lean::environment::find_const_val_q(env, n.clone(), false).get() {
+        Some(v) => {
+            let us: Vec<lean_types::lean::level::Level> = v
+                .level_params()
+                .iter()
+                .map(|p| lean_types::lean::level::Level::param(p.clone()))
+                .collect();
+            Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
+        }
+        None => lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
+            m,
+            n.clone(),
+        )
+        .map(|_| unreachable!("throwUnknownConstant returned")),
+    }
+}
+
+/// `findDeclarationRanges? declName` at `CoreM` (Lean/DeclarationRange.lean): the ranges of the
+/// declaration (of the declaration an auxiliary recursor, `noConfusion` or recursor belongs to),
+/// at the exported level then the server level, else the builtin ranges.
+fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRanges> {
+    use lean_types::init::prelude::{NameApi as _, NameView};
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let env = core_env(m);
+    let target = if lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
+        || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl.clone())
+        || lean_calls::lean::monad_env::is_rec_core(env.clone(), decl.clone())
+    {
+        match decl.view() {
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
+            _ => Name::anonymous(),
+        }
+    } else {
+        decl.clone()
+    };
+    let ext = lean_calls::lean::declaration_range::DECL_RANGE_EXT.get();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let find = |level: u8| {
+        let inh = lean_types::init::prelude::Inhabited::from_obj(lean_obj::Obj::boxed(0));
+        lean_calls::lean::env_extension::find_q(inh, ext, env.clone(), target.clone(), &mode, level)
+            .get()
+            .cloned()
+    };
+    // `declRangeExt.find? (level := .exported) <|> declRangeExt.find? (level := .server)`.
+    if let Some(r) = find(0).or_else(|| find(1)) {
+        return Some(r);
+    }
+    let builtin = lean_obj::monad::LeanRef::<
+        lean_types::lean_std::data::tree_map::basic::TreeMap<Name, DeclarationRanges>,
+    >::new(
+        lean_calls::lean::declaration_range::BUILTIN_DECL_RANGES
+            .get()
+            .clone(),
+    )
+    .expect("builtinDeclRanges is an IO.Ref")
+    .get();
+    use lean_containers::tree_map::TreeMapExt as _;
+    builtin.get(lean_containers::name::quick_cmp, decl).cloned()
+}
+
+/// `findModuleOf? declName` at `CoreM`: the module of a declaration that exists.
+fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
+    let env = core_env(m);
+    // `discard <| getConstInfo declName`.
+    if lean_calls::lean::environment::environment_find_q_(env.clone(), decl.clone(), false)
+        .get()
+        .is_none()
+    {
+        lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
+            m,
+            decl.clone(),
+        )?;
+    }
+    Ok(
+        lean_calls::lean::environment::get_module_idx_for_q(&env, decl)
+            .get()
+            .map(|i| {
+                let names = lean_calls::lean::environment::all_imported_module_names(&env);
+                let i = i.to_u64().unwrap_or(u64::MAX) as usize;
+                names.get(i).cloned().unwrap_or_else(Name::anonymous)
+            }),
+    )
+}
+
+/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's quicksort, so that elements
+/// `lt` does not order end up where compiled Lean puts them.
+fn qsort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool) {
+    fn sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) {
+        if lo < hi {
+            let mid = (lo + hi) / 2;
+            if lt(&v[mid], &v[lo]) {
+                v.swap(lo, mid);
+            }
+            if lt(&v[hi], &v[lo]) {
+                v.swap(lo, hi);
+            }
+            if lt(&v[mid], &v[hi]) {
+                v.swap(mid, hi);
+            }
+            let mut i = lo;
+            for k in lo..hi {
+                if lt(&v[k], &v[hi]) {
+                    v.swap(i, k);
+                    i += 1;
+                }
+            }
+            v.swap(i, hi);
+            if i >= hi {
+                return;
+            }
+            sort(v, lt, lo, i);
+            sort(v, lt, i + 1, hi);
+        }
+    }
+    if !v.is_empty() {
+        let hi = v.len() - 1;
+        sort(v, lt, 0, hi);
+    }
+}
+
+/// `results.toArray`: the entries in the map's fold order.
+fn to_vec<V: lean_obj::Value>(results: &HashMapOf<V>) -> Vec<(Name, V)> {
+    results.fold(Vec::new(), |mut v, k, x| {
+        v.push((k.clone(), x.clone()));
+        v
+    })
+}
+
+/// `sortResults results`: the entries ordered by their declaration's line (0 without ranges).
+pub fn sort_results<V: lean_obj::Value>(
+    m: &mut CoreM<'_>,
+    results: &HashMapOf<V>,
+) -> Vec<(Name, V)> {
+    use lean_types::lean::data::declaration_range::{
+        DeclarationRangeApi as _, DeclarationRangesApi as _,
+    };
+    use lean_types::lean::data::position::PositionApi as _;
+    let mut arr = to_vec(results);
+    let mut key: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    let name_key = |n: &Name| {
+        lean_calls::init::data::to_string::name::to_string(n.clone(), false)
+            .as_str()
+            .to_string()
+    };
+    for (n, _) in &arr {
+        if let Some(r) = find_declaration_ranges_q(m, n) {
+            let line = r.range().pos().line().to_u64().unwrap_or(u64::MAX);
+            key.insert(name_key(n), line);
+        }
+    }
+    let get = |n: &Name| key.get(&name_key(n)).copied().unwrap_or(0);
+    qsort(&mut arr, &mut |a: &(Name, V), b: &(Name, V)| {
+        get(&a.0) < get(&b.0)
+    });
+    arr
+}
+
+/// `printWarning declName warning useErrorFormat filePath`: a `#check` command with the warning
+/// in a comment, or a `file:line:col: error:` line.
+pub fn print_warning(
+    m: &mut CoreM<'_>,
+    decl: &Name,
+    warning: MessageData,
+    use_error_format: bool,
+    file_path: &FilePath,
+) -> R<MessageData> {
+    use lean_types::init::system::file_path::FilePathApi as _;
+    use lean_types::lean::data::declaration_range::{
+        DeclarationRangeApi as _, DeclarationRangesApi as _,
+    };
+    use lean_types::lean::data::position::PositionApi as _;
+    if use_error_format {
+        if let Some(range) = find_declaration_ranges_q(m, decl) {
+            let pos = range.range().pos().clone();
+            let e = mk_const_with_level_params(m, decl)?;
+            let fp =
+                lean_calls::lean::message::of_format(Format::text(file_path.to_string().clone()));
+            let col = pos.column().clone().add(&Nat::small(1));
+            let text = cat(vec![
+                fp,
+                msg(":"),
+                nat_msg(pos.line()),
+                msg(":"),
+                nat_msg(&col),
+                msg(": error: "),
+                lean_calls::lean::message::of_expr(e),
+                msg(" "),
+                warning,
+            ]);
+            return Ok(add_message_context_partial(m, text));
+        }
+    }
+    let e = mk_const_with_level_params(m, decl)?;
+    let text = cat(vec![
+        msg("#check "),
+        lean_calls::lean::message::of_expr(e),
+        msg(" /- "),
+        warning,
+        msg(" -/"),
+    ]);
+    Ok(add_message_context_partial(m, text))
+}
+
+/// `printWarnings results filePath useErrorFormat`: the warnings by line, one per line.
+pub fn print_warnings(
+    m: &mut CoreM<'_>,
+    results: &HashMapOf<MessageData>,
+    file_path: &FilePath,
+    use_error_format: bool,
+) -> R<MessageData> {
+    let mut out = Vec::new();
+    for (decl, warning) in sort_results(m, results) {
+        out.push(print_warning(
+            m,
+            &decl,
+            warning,
+            use_error_format,
+            file_path,
+        )?);
+    }
+    Ok(lean_calls::lean::message::join_sep(
+        lean_types::List::from_vec(out),
+        lean_calls::lean::message::of_format(Format::line()),
+    ))
+}
+
+/// `groupedByFilename results useErrorFormat`: the warnings grouped by module under `-- module`
+/// comments, the modules in name order.
+pub fn grouped_by_filename(
+    m: &mut CoreM<'_>,
+    results: &HashMapOf<MessageData>,
+    use_error_format: bool,
+) -> R<MessageData> {
+    let sp = if use_error_format {
+        slean_data::util::path::get_src_search_path().map_err(|e| io_exception(m, e))?
+    } else {
+        lean_types::List::nil()
+    };
+    let mut grouped: HashMapOf<Prod<FilePath, HashMapOf<MessageData>>> = HashMapOf::empty();
+    for (decl, w) in to_vec(results) {
+        let module = match find_module_of_q(m, &decl)? {
+            Some(n) => n,
+            None => lean_calls::lean::environment::main_module(&core_env(m)),
+        };
+        let entry = match grouped.get(&module).cloned() {
+            Some(p) => Prod::new(p.fst().clone(), p.snd().clone().insert(decl, w)),
+            None => {
+                let fp = if use_error_format {
+                    let found = lean_calls::lean::util::path::find_with_ext(
+                        sp.clone(),
+                        &LString::new("lean"),
+                        module.clone(),
+                    )
+                    .map_err(|e| io_exception(m, e))?;
+                    match found.get() {
+                        Some(f) => f.clone(),
+                        None => lean_calls::lean::util::path::mod_to_file_path(
+                            &FilePath::mk(LString::new(".")),
+                            module.clone(),
+                            &LString::new("lean"),
+                        ),
+                    }
+                } else {
+                    FilePath::mk(LString::new(""))
+                };
+                Prod::new(fp, HashMapOf::<MessageData>::empty().insert(decl, w))
+            }
+        };
+        grouped = grouped.insert(module, entry);
+    }
+    let mut arr = to_vec(&grouped);
+    let s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    qsort(&mut arr, &mut |a: &(
+        Name,
+        Prod<FilePath, HashMapOf<MessageData>>,
+    ),
+                          b: &(
+        Name,
+        Prod<FilePath, HashMapOf<MessageData>>,
+    )| {
+        s(&a.0).as_str() < s(&b.0).as_str()
+    });
+    let mut out = Vec::new();
+    for (module, p) in arr {
+        let warnings = print_warnings(m, p.snd(), p.fst(), use_error_format)?;
+        out.push(cat(vec![
+            msg("-- "),
+            lean_calls::lean::message::of_name(module),
+            msg("\n"),
+            warnings,
+        ]));
+    }
+    Ok(lean_calls::lean::message::join_sep(
+        lean_types::List::from_vec(out),
+        lean_calls::lean::message::of_format(Format::append(Format::line(), Format::line())),
+    ))
+}
+
+/// `formatLinterResults results decls groupByFilename whereDesc numLinters useErrorFormat`.
+pub fn format_linter_results(
+    m: &mut CoreM<'_>,
+    results: &LArray<Prod<NamedEnvLinter, HashMapOf<MessageData>>>,
+    decls: &LArray<Name>,
+    group_by_filename: bool,
+    where_desc: &LString,
+    num_linters: &Nat,
+    use_error_format: bool,
+) -> R<MessageData> {
+    use lean_types::lean::linter::env_linter::basic::EnvLinterApi as _;
+    let mut formatted = Vec::new();
+    for p in results.iter() {
+        let (linter, res) = (p.fst(), p.snd());
+        if res.is_empty() {
+            continue;
+        }
+        let warnings = if group_by_filename || use_error_format {
+            grouped_by_filename(m, res, use_error_format)?
+        } else {
+            print_warnings(m, res, &FilePath::mk(LString::new("")), false)?
+        };
+        formatted.push(cat(vec![
+            msg("/- The `"),
+            lean_calls::lean::message::of_name(linter.opt_name().clone()),
+            msg("` linter reports:\n"),
+            linter.to_env_linter().errors_found().clone(),
+            msg(" -/\n"),
+            warnings,
+            msg("\n"),
+        ]));
+    }
+    let s = lean_calls::lean::message::join_sep(
+        lean_types::List::from_vec(formatted),
+        lean_calls::lean::message::of_format(Format::line()),
+    );
+    let mut num_auto = 0u64;
+    for d in decls.iter() {
+        if slean_env::auto_decl::is_auto_decl_or_private_internal(m, d.clone())? {
+            num_auto += 1;
+        }
+    }
+    let failed: u64 = results.iter().map(|p| p.snd().size() as u64).sum();
+    let n = |v: u64| nat_msg(&Nat::from_u64(v));
+    Ok(cat(vec![
+        msg("-- Found "),
+        n(failed),
+        msg(" error"),
+        msg(if failed == 1 { "" } else { "s" }),
+        msg(" in "),
+        n((decls.len() as u64).saturating_sub(num_auto)),
+        msg(" declarations (plus "),
+        n(num_auto),
+        msg(" automatically generated ones) "),
+        msg(where_desc.as_str()),
+        msg(" with "),
+        nat_msg(num_linters),
+        msg(" linters\n\n"),
+        s,
+    ]))
+}
+
+/// `getEnvLinter optName declName`: the linter value `declName` (checked to be an `EnvLinter`)
+/// with its names.
+pub fn get_env_linter(m: &mut CoreM<'_>, opt_name: &Name, decl: &Name) -> R<NamedEnvLinter> {
+    use lean_types::init::prelude::{Except, ExceptView};
+    let env = core_env(m);
+    let opts = slean_core::rt::core_m::CoreOps::options(m).clone();
+    let r: Except<LString, lean_types::lean::linter::env_linter::basic::EnvLinter> =
+        Except::from_obj(lean_calls::lean::environment::eval_const_check(
+            env,
+            &opts,
+            Name::str(
+                Name::str(
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("Lean")),
+                        LString::new("Linter"),
+                    ),
+                    LString::new("EnvLinter"),
+                ),
+                LString::new("EnvLinter"),
+            ),
+            decl.clone(),
+        ));
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(NamedEnvLinter::mk(
+            a0.clone(),
+            opt_name.clone(),
+            decl.clone(),
+        )),
+        ExceptView::Error { a0 } => {
+            // `ofExcept`: `throwError (toMessageData e)` at `CoreM`.
+            let text = add_message_context_partial(
+                m,
+                lean_calls::lean::message::string_to_message_data(a0.clone()),
+            );
+            Err(Exception::error(
+                slean_core::rt::core_m::CoreOps::ref_(m),
+                text,
+            ))
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `getEnvLinters opts?`: the registered environment linters enabled by `opts?`, ordered by
+/// option name.
+pub fn get_env_linters(
+    m: &mut CoreM<'_>,
+    opts_q: Option<&lean_types::lean::linter::init::LinterOptions>,
+) -> R<Vec<NamedEnvLinter>> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let ext = lean_calls::lean::linter::env_linter::basic::ENV_LINTER_EXT.get();
+    let mode = lean_types::lean::environment::PersistentEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::cast_ref(ext)
+    .to_env_extension()
+    .async_mode()
+    .clone();
+    let inh = lean_types::init::prelude::Inhabited::from_obj(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::empty().into_obj(),
+    );
+    let state: lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name> =
+        lean_calls::lean::env_extension::get_state(inh, ext, core_env(m), &mode, Name::anonymous());
+    let entries: Vec<(Name, Name)> = state.foldl(Vec::new(), |mut v, k, d| {
+        v.push((k.clone(), d.clone()));
+        v
+    });
+    let mut result: Vec<NamedEnvLinter> = Vec::new();
+    for (opt_name, decl) in entries {
+        let enabled = match opts_q {
+            Some(o) => lean_calls::lean::linter::init::is_linter_enabled_by_options(&opt_name, o),
+            None => true,
+        };
+        if !enabled {
+            continue;
+        }
+        let linter = get_env_linter(m, &opt_name, &decl)?;
+        // `result.binInsert (·.optName.lt ·.optName) linter`.
+        let lt = |a: &Name, b: &Name| lean_calls::lean::data::name::lt(a, b);
+        match result.binary_search_by(|x| {
+            if lt(x.opt_name(), linter.opt_name()) {
+                std::cmp::Ordering::Less
+            } else if lt(linter.opt_name(), x.opt_name()) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        }) {
+            Ok(i) => result[i] = linter,
+            Err(i) => result.insert(i, linter),
+        }
+    }
+    Ok(result)
+}
+
+/// `lintCore decls linters`: each linter on each declaration it is enabled for, each run in its
+/// own task (`Core.wrapAsync` over `MetaM.run'` with the command's meta context), the results
+/// collected per linter in order; a failing run reports `LINTER FAILED:` with its exception.
+pub fn lint_core(
+    m: &mut CoreM<'_>,
+    decls: &LArray<Name>,
+    linters: &LArray<NamedEnvLinter>,
+) -> R<Vec<Prod<NamedEnvLinter, HashMapOf<MessageData>>>> {
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{Except, ExceptView, InhabitedApi as _};
+    use lean_types::lean::linter::env_linter::basic::EnvLinterApi as _;
+    type Out = Except<Exception, lean_types::Option<MessageData>>;
+    let env = core_env(m);
+    let mut tasks: Vec<(NamedEnvLinter, Vec<(Name, lean_types::Task<Out>)>)> = Vec::new();
+    for linter in linters.iter() {
+        let enabled: Vec<Name> = decls
+            .iter()
+            .filter(|d| is_linter_enabled_for(env.clone(), linter, (*d).clone()))
+            .cloned()
+            .collect();
+        let mut ts = Vec::new();
+        for decl in enabled {
+            // `act : MetaM (Option MessageData) := linter.test decl`.
+            let act = Closure::from_obj(linter.to_env_linter().test().clone())
+                .apply1(decl.clone().into_obj());
+            let act = lean_obj::Shared::new(act);
+            // `fun _ => act |>.run' Elab.Command.mkMetaContext`.
+            let thunk =
+                Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |c, _| {
+                    let ctx = lean_calls::lean::elab::command::MK_META_CONTEXT
+                        .get()
+                        .clone();
+                    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE
+                        .get()
+                        .default()
+                        .clone();
+                    lean_calls::lean::meta::basic::run_prime::<lean_obj::Obj>(
+                        c,
+                        act.get().clone(),
+                        ctx,
+                        st,
+                    )
+                    .map_err(|e| e.into_obj())
+                });
+            let f = lean_calls::lean::core_m::wrap_async(
+                m,
+                thunk.into_obj(),
+                lean_types::Option::none(),
+            )?;
+            let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
+            let task =
+                lean_calls::init::system::io::base_io_as_task::<Out>(eio.into_obj(), Nat::small(0));
+            ts.push((decl, task));
+        }
+        tasks.push((linter.clone(), ts));
+    }
+    let mut result = Vec::new();
+    for (linter, ts) in tasks {
+        let mut msgs = HashMapOf::<MessageData>::empty();
+        for (decl, t) in ts {
+            let msg_q = match t.get().view() {
+                ExceptView::Ok { a0 } => a0.get().cloned(),
+                ExceptView::Error { a0 } => Some(cat(vec![
+                    msg("LINTER FAILED:\n"),
+                    lean_calls::lean::exception::to_message_data(a0.clone()),
+                ])),
+                _ => unreachable!(),
+            };
+            if let Some(w) = msg_q {
+                msgs = msgs.insert(decl, w);
+            }
+        }
+        result.push(Prod::new(linter, msgs));
+    }
+    Ok(result)
+}
+
 /// Port entries of `Lean.Linter.EnvLinter.Frontend`.
 pub mod entries {
     use super::*;
+
+    /// `getEnvLinters opts?`.
+    pub fn get_env_linters(
+        m: &mut CoreM<'_>,
+        opts_q: &lean_types::Option<lean_types::lean::linter::init::LinterOptions>,
+    ) -> Result<LArray<NamedEnvLinter>, Exception> {
+        super::get_env_linters(m, opts_q.get()).map(LArray::from_vec)
+    }
+    /// `lintCore decls linters`.
+    pub fn lint_core(
+        m: &mut CoreM<'_>,
+        decls: &LArray<Name>,
+        linters: LArray<NamedEnvLinter>,
+    ) -> Result<LArray<Prod<NamedEnvLinter, super::HashMapOf<MessageData>>>, Exception> {
+        super::lint_core(m, decls, &linters).map(LArray::from_vec)
+    }
+    /// `sortResults results` (its type argument erased).
+    pub fn sort_results(
+        m: &mut CoreM<'_>,
+        results: &super::HashMapOf<lean_obj::Obj>,
+    ) -> Result<LArray<Prod<Name, lean_obj::Obj>>, Exception> {
+        Ok(LArray::from_vec(
+            super::sort_results(m, results)
+                .into_iter()
+                .map(|(n, v)| Prod::new(n, v))
+                .collect(),
+        ))
+    }
+    /// `printWarning declName warning useErrorFormat filePath`.
+    pub fn print_warning(
+        m: &mut CoreM<'_>,
+        decl: Name,
+        warning: MessageData,
+        use_error_format: bool,
+        file_path: FilePath,
+    ) -> Result<MessageData, Exception> {
+        super::print_warning(m, &decl, warning, use_error_format, &file_path)
+    }
+    /// `printWarnings results filePath useErrorFormat`.
+    pub fn print_warnings(
+        m: &mut CoreM<'_>,
+        results: &super::HashMapOf<MessageData>,
+        file_path: FilePath,
+        use_error_format: bool,
+    ) -> Result<MessageData, Exception> {
+        super::print_warnings(m, results, &file_path, use_error_format)
+    }
+    /// `groupedByFilename results useErrorFormat`.
+    pub fn grouped_by_filename(
+        m: &mut CoreM<'_>,
+        results: &super::HashMapOf<MessageData>,
+        use_error_format: bool,
+    ) -> Result<MessageData, Exception> {
+        super::grouped_by_filename(m, results, use_error_format)
+    }
+    /// `formatLinterResults results decls groupByFilename whereDesc numLinters useErrorFormat`.
+    pub fn format_linter_results(
+        m: &mut CoreM<'_>,
+        results: LArray<Prod<NamedEnvLinter, super::HashMapOf<MessageData>>>,
+        decls: &LArray<Name>,
+        group_by_filename: bool,
+        where_desc: LString,
+        num_linters: Nat,
+        use_error_format: bool,
+    ) -> Result<MessageData, Exception> {
+        super::format_linter_results(
+            m,
+            &results,
+            decls,
+            group_by_filename,
+            &where_desc,
+            &num_linters,
+            use_error_format,
+        )
+    }
+    /// `getEnvLinter optName declName` (Lean/Linter/EnvLinter/Basic.lean).
+    pub fn get_env_linter(
+        m: &mut CoreM<'_>,
+        opt_name: Name,
+        decl: Name,
+    ) -> Result<NamedEnvLinter, Exception> {
+        super::get_env_linter(m, &opt_name, &decl)
+    }
 
     /// `isLinterEnabledFor`.
     pub fn is_linter_enabled_for(

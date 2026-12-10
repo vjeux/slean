@@ -15,3 +15,8 @@ lean-containers = { path = "../lean-containers" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+# CoreM access (environment, options), isAutoDeclOrPrivate_Internal and getSrcSearchPath for
+# EnvLinter.Frontend's formatting (tactic-meta track).
+slean-core = { path = "../slean-core" }
+slean-env = { path = "../slean-env" }
+slean-data = { path = "../slean-data" }
