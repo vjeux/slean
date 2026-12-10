@@ -1250,7 +1250,8 @@ fn is_def_eq_offset(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<LBoo
     }
 }
 
-/// `isDefEqMain t s` (`isDefEqMainImpl`, the `lean_sym_def_eq` export).
+/// `isDefEqMain t s` (`isDefEqMainImpl`, the `lean_sym_def_eq` export). Its `whenUndefDo`
+/// chains are the matches on each `LBool` check (deciding unless `undef`).
 fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> {
     if crate::expr_ptr::is_same_expr(t, v) {
         return Ok(true);

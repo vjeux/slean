@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 36494049fc52c8e1
+//! ports.txt fingerprint: cfd62846accba62b
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -6404,6 +6404,20 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_sym_alphasharecommon_pending;
     global l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_dummy = crate::alpha_share_common_safe::dummy;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_symm_pending;
+    port "Lean.Meta.Sym.registerSymExtension" = crate::sym_m::entry_register_sym_extension {
+        fn l_Lean_Meta_Sym_registerSymExtension(x0: _ O, x1: lean_obj::Obj, x2: void) -> eio lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>;
+        boxed l_Lean_Meta_Sym_registerSymExtension___boxed;
+        red_arg l_Lean_Meta_Sym_registerSymExtension___redArg(x1, void) boxed l_Lean_Meta_Sym_registerSymExtension___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.registerSymExtension.unsafe_1" = crate::sym_m::entry_register_sym_extension_unsafe_1 {
+        fn l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1(x0: _ O, x1: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>;
+        boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1___boxed;
+        red_arg l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1___redArg(x1 borrowed) boxed l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_registerSymExtension_unsafe__1___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
