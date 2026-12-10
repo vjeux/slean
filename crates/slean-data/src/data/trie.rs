@@ -150,7 +150,7 @@ pub fn upsert(t: Trie<Obj>, s: &LString, f: Obj) -> Trie<Obj> {
 }
 /// `insert t s val`: `upsert t s fun _ => val`.
 pub fn insert(t: Trie<Obj>, s: &LString, val: Obj) -> Trie<Obj> {
-    let f = Closure::from_fn(1, move |_| val.clone());
+    let f = Closure::from_fn_with(vec![val], 1, |c, _| c[0].clone());
     Trie::from_obj(upsert_loop(s.as_str().as_bytes(), 0, t.into_obj(), &f))
 }
 /// `find? t s`.

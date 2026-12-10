@@ -12,7 +12,6 @@ use lean_types::lean::data::persistent_array::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
-use std::rc::Rc;
 
 type LOption<T> = lean_types::Option<T>;
 type PArr = PersistentArray<Obj>;
@@ -606,20 +605,23 @@ pub fn map(f: Obj, t: PArr) -> PArr {
 
 /// `foldlM t f init start`.
 pub fn foldl_m(inst: Monad<Obj>, t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
-    let f = Closure::from_obj(f);
     let mut items = Vec::new();
     for_each(&t, start, &mut |x| items.push(x.clone()));
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> =
-        Rc::new(move |_, acc, x| f.apply2(acc, x.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(items), 0, init, step)
+    let items = LArray::from_vec(items);
+    Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::monad::step_item)
 }
 /// `forM t f start`.
 pub fn for_m(inst: Monad<Obj>, t: PArr, f: Obj, start: &Nat) -> Obj {
-    let f = Closure::from_obj(f);
     let mut items = Vec::new();
     for_each(&t, start, &mut |x| items.push(x.clone()));
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> = Rc::new(move |_, _, x| f.apply1(x.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(items), 0, Obj::boxed(0), step)
+    let items = LArray::from_vec(items);
+    Dict::new(&inst).fold_with(
+        items,
+        0,
+        Obj::boxed(0),
+        vec![f],
+        crate::monad::step_item_unit,
+    )
 }
 
 // ----- Statistics and construction -----

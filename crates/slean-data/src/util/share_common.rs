@@ -231,8 +231,9 @@ pub fn p_share_common_t_with_share_common(inst_monad: Monad<Obj>, a: Obj, s: Obj
 
 /// `MonadShareCommon.mk withShareCommon`: `{α} → α → StateT ..`.
 fn monad_share_common(persistent: bool, inst_monad: Monad<Obj>) -> Obj {
-    Closure::from_fn(3, move |a| {
-        with_share_common_at(persistent, inst_monad.clone(), a[1].clone(), a[2].clone())
+    Closure::from_fn_with(vec![inst_monad.into_obj()], 3, move |c, a| {
+        let inst = Monad::<Obj>::from_obj(c[0].clone());
+        with_share_common_at(persistent, inst, a[1].clone(), a[2].clone())
     })
     .into_obj()
 }

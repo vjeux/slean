@@ -2,6 +2,9 @@
 //! Microsoft Corporation, Apache 2.0): running an action and restoring the monad's saved state
 //! when it fails or answers `none`/`false`. Monad-generic (PORTING.md): plain Rust over the
 //! caller's `Monad`, `MonadBacktrack`, `MonadExcept` and `MonadFinally` dictionaries.
+//!
+//! A continuation's Lean values are its captures (the instances, the action, the saved state),
+//! the dictionaries rebuilt from the captured instances (spec 003 FR13).
 
 use crate::monad::Dict;
 use lean_obj::closure::Closure;
@@ -9,17 +12,16 @@ use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Monad, MonadExcept};
 use lean_types::lean::util::monad_backtrack::MonadBacktrack;
 use lean_types::prelude::*;
-use std::rc::Rc;
 
 /// A `MonadExcept ε m` instance's operations (`throw`, `tryCatch`, each over the erased type).
-#[derive(Clone)]
 struct Except {
     throw: Closure,
     try_catch: Closure,
 }
 
 impl Except {
-    fn new(inst: &MonadExcept<Obj>) -> Except {
+    fn of(inst: &Obj) -> Except {
+        let inst = MonadExcept::<Obj>::cast_ref(inst);
         Except {
             throw: Closure::cast_ref(inst.throw()).clone(),
             try_catch: Closure::cast_ref(inst.try_catch()).clone(),
@@ -30,24 +32,27 @@ impl Except {
         self.throw.apply2(Obj::boxed(0), e)
     }
 
-    /// `try x catch e => handler e`.
-    fn try_catch(&self, x: Obj, handler: impl Fn(Obj) -> Obj + 'static) -> Obj {
-        let h = Closure::from_fn(1, move |mut a| handler(a.remove(0)));
+    /// `try x catch e => handler caps e`.
+    fn try_catch(
+        &self,
+        x: Obj,
+        caps: Vec<Obj>,
+        handler: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+    ) -> Obj {
+        let h = Closure::from_fn_with(caps, 1, move |c, mut a| handler(c, a.remove(0)));
         self.try_catch.apply3(Obj::boxed(0), x, h.into_obj())
     }
 }
 
 /// A `MonadBacktrack s m` instance's operations.
-#[derive(Clone)]
 struct Backtrack {
-    save_state: Obj,
     restore_state: Closure,
 }
 
 impl Backtrack {
-    fn new(inst: &MonadBacktrack<Obj>) -> Backtrack {
+    fn of(inst: &Obj) -> Backtrack {
+        let inst = MonadBacktrack::<Obj>::cast_ref(inst);
         Backtrack {
-            save_state: inst.save_state().clone(),
             restore_state: Closure::cast_ref(inst.restore_state()).clone(),
         }
     }
@@ -57,9 +62,28 @@ impl Backtrack {
     }
 }
 
-/// `x; k` with `x`'s result dropped.
-fn seq(d: &Rc<Dict>, x: Obj, k: impl Fn() -> Obj + 'static) -> Obj {
-    d.bind(x, move |_| k())
+/// `x; k caps` with `x`'s result dropped.
+fn seq(d: &Dict, x: Obj, caps: Vec<Obj>, k: impl Fn(&[Obj]) -> Obj + Send + Sync + 'static) -> Obj {
+    d.bind_with(x, caps, move |c, _| k(c))
+}
+
+/// The handler `fun e => do restoreState s; throw e` over captures `[inst, backtrack, except,
+/// s]`.
+fn restore_and_rethrow(c: &[Obj], e: Obj) -> Obj {
+    let d = Dict::of(&c[0]);
+    let x = Backtrack::of(&c[1]).restore_state(c[3].clone());
+    seq(&d, x, vec![c[2].clone(), e], |c| {
+        Except::of(&c[0]).throw(c[1].clone())
+    })
+}
+
+/// `do restoreState s; pure a` over captures `[inst, backtrack, s]`.
+fn restore_then_pure(c: &[Obj], a: Obj) -> Obj {
+    let d = Dict::of(&c[0]);
+    let x = Backtrack::of(&c[1]).restore_state(c[2].clone());
+    seq(&d, x, vec![c[0].clone(), a], |c| {
+        Dict::of(&c[0]).pure(c[1].clone())
+    })
 }
 
 /// `Lean.commitWhenSome? x?`: `x?`, restoring the saved state when it answers `none` or throws
@@ -70,30 +94,26 @@ pub fn commit_when_some_q(
     inst_except: MonadExcept<Obj>,
     x: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
-    let (bt, ex) = (Backtrack::new(&inst_backtrack), Except::new(&inst_except));
-    let d1 = d.clone();
-    d.bind(bt.save_state.clone(), move |s| {
-        let (d2, bt2, s2) = (d1.clone(), bt.clone(), s.clone());
-        let body = d1.bind(
-            x.clone(),
-            move |r| match lean_types::Option::<Obj>::cast_ref(&r).get() {
-                Some(a) => d2.pure(lean_types::Option::some(a.clone()).into_obj()),
-                None => {
-                    let d3 = d2.clone();
-                    seq(&d2, bt2.restore_state(s2.clone()), move || {
-                        d3.pure(lean_types::Option::<Obj>::none().into_obj())
-                    })
-                }
+    let d = Dict::new(&inst_monad);
+    let save = inst_backtrack.save_state().clone();
+    let caps = vec![
+        d.inst(),
+        inst_backtrack.into_obj(),
+        inst_except.into_obj(),
+        x,
+    ];
+    d.bind_with(save, caps, |c, s| {
+        let d = Dict::of(&c[0]);
+        let body = d.bind_with(
+            c[3].clone(),
+            vec![c[0].clone(), c[1].clone(), s.clone()],
+            |c, r| match lean_types::Option::<Obj>::cast_ref(&r).get() {
+                Some(a) => Dict::of(&c[0]).pure(lean_types::Option::some(a.clone()).into_obj()),
+                None => restore_then_pure(c, lean_types::Option::<Obj>::none().into_obj()),
             },
         );
-        let (d4, bt3, ex2) = (d1.clone(), bt.clone(), ex.clone());
-        ex.try_catch(body, move |e| {
-            let ex3 = ex2.clone();
-            seq(&d4, bt3.restore_state(s.clone()), move || {
-                ex3.throw(e.clone())
-            })
-        })
+        let caps = vec![c[0].clone(), c[1].clone(), c[2].clone(), s];
+        Except::of(&c[2]).try_catch(body, caps, restore_and_rethrow)
     })
 }
 
@@ -104,11 +124,11 @@ pub fn commit_when_some_no_ex_q(
     inst_except: MonadExcept<Obj>,
     x: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
-    let ex = Except::new(&inst_except);
+    let ex = Except::of(inst_except.as_obj());
+    let inst = inst_monad.as_obj().clone();
     let body = commit_when_some_q(inst_monad, inst_backtrack, inst_except, x);
-    ex.try_catch(body, move |_| {
-        d.pure(lean_types::Option::<Obj>::none().into_obj())
+    ex.try_catch(body, vec![inst], |c, _| {
+        Dict::of(&c[0]).pure(lean_types::Option::<Obj>::none().into_obj())
     })
 }
 
@@ -120,28 +140,29 @@ pub fn commit_when(
     inst_except: MonadExcept<Obj>,
     x: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
-    let (bt, ex) = (Backtrack::new(&inst_backtrack), Except::new(&inst_except));
-    let d1 = d.clone();
-    d.bind(bt.save_state.clone(), move |s| {
-        let (d2, bt2, s2) = (d1.clone(), bt.clone(), s.clone());
-        let body = d1.bind(x.clone(), move |b| {
-            if b.unbox() == Some(1) {
-                d2.pure(Obj::boxed(1))
-            } else {
-                let d3 = d2.clone();
-                seq(&d2, bt2.restore_state(s2.clone()), move || {
-                    d3.pure(Obj::boxed(0))
-                })
-            }
-        });
-        let (d4, bt3, ex2) = (d1.clone(), bt.clone(), ex.clone());
-        ex.try_catch(body, move |e| {
-            let ex3 = ex2.clone();
-            seq(&d4, bt3.restore_state(s.clone()), move || {
-                ex3.throw(e.clone())
-            })
-        })
+    let d = Dict::new(&inst_monad);
+    let save = inst_backtrack.save_state().clone();
+    let caps = vec![
+        d.inst(),
+        inst_backtrack.into_obj(),
+        inst_except.into_obj(),
+        x,
+    ];
+    d.bind_with(save, caps, |c, s| {
+        let d = Dict::of(&c[0]);
+        let body = d.bind_with(
+            c[3].clone(),
+            vec![c[0].clone(), c[1].clone(), s.clone()],
+            |c, b| {
+                if b.unbox() == Some(1) {
+                    Dict::of(&c[0]).pure(Obj::boxed(1))
+                } else {
+                    restore_then_pure(c, Obj::boxed(0))
+                }
+            },
+        );
+        let caps = vec![c[0].clone(), c[1].clone(), c[2].clone(), s];
+        Except::of(&c[2]).try_catch(body, caps, restore_and_rethrow)
     })
 }
 
@@ -152,17 +173,17 @@ pub fn commit_if_no_ex(
     inst_except: MonadExcept<Obj>,
     x: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
-    let (bt, ex) = (Backtrack::new(&inst_backtrack), Except::new(&inst_except));
-    let d1 = d.clone();
-    d.bind(bt.save_state.clone(), move |s| {
-        let (d2, bt2, ex2) = (d1.clone(), bt.clone(), ex.clone());
-        ex.try_catch(x.clone(), move |e| {
-            let ex3 = ex2.clone();
-            seq(&d2, bt2.restore_state(s.clone()), move || {
-                ex3.throw(e.clone())
-            })
-        })
+    let d = Dict::new(&inst_monad);
+    let save = inst_backtrack.save_state().clone();
+    let caps = vec![
+        d.inst(),
+        inst_backtrack.into_obj(),
+        inst_except.into_obj(),
+        x,
+    ];
+    d.bind_with(save, caps, |c, s| {
+        let caps = vec![c[0].clone(), c[1].clone(), c[2].clone(), s];
+        Except::of(&c[2]).try_catch(c[3].clone(), caps, restore_and_rethrow)
     })
 }
 
@@ -175,18 +196,23 @@ pub fn without_modifying_state(
     x: Obj,
 ) -> Obj {
     use lean_types::init::control::except::MonadFinallyApi as _;
-    let d = Rc::new(Dict::new(&inst_monad));
-    let bt = Backtrack::new(&inst_backtrack);
-    let try_finally = Closure::cast_ref(inst_finally.try_finally_prime()).clone();
-    let d1 = d.clone();
-    d.bind(bt.save_state.clone(), move |s| {
+    let d = Dict::new(&inst_monad);
+    let save = inst_backtrack.save_state().clone();
+    let try_finally = inst_finally.try_finally_prime().clone();
+    let caps = vec![d.inst(), inst_backtrack.into_obj(), try_finally, x];
+    d.bind_with(save, caps, |c, s| {
         // `tryFinally x f := do let (a, _) ← tryFinally' x (fun _ => f); pure a`.
-        let bt2 = bt.clone();
-        let f = Closure::from_fn(1, move |_| bt2.restore_state(s.clone()));
-        let r = try_finally.apply4(Obj::boxed(0), Obj::boxed(0), x.clone(), f.into_obj());
-        let d2 = d1.clone();
-        d1.bind(r, move |p| {
-            d2.pure(lean_types::Prod::<Obj, Obj>::cast_ref(&p).fst().clone())
+        let f = Closure::from_fn_with(vec![c[1].clone(), s], 1, |c, _| {
+            Backtrack::of(&c[0]).restore_state(c[1].clone())
+        });
+        let r = Closure::cast_ref(&c[2]).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            c[3].clone(),
+            f.into_obj(),
+        );
+        Dict::of(&c[0]).bind_with(r, vec![c[0].clone()], |c, p| {
+            Dict::of(&c[0]).pure(lean_types::Prod::<Obj, Obj>::cast_ref(&p).fst().clone())
         })
     })
 }
@@ -199,22 +225,32 @@ pub fn observing_q(
     inst_except: MonadExcept<Obj>,
     x: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
-    let (bt, ex) = (Backtrack::new(&inst_backtrack), Except::new(&inst_except));
-    let d1 = d.clone();
-    d.bind(bt.save_state.clone(), move |s| {
-        let d2 = d1.clone();
-        let body = d1.bind(x.clone(), move |a| {
-            d2.pure(lean_types::Option::some(a).into_obj())
+    let d = Dict::new(&inst_monad);
+    let save = inst_backtrack.save_state().clone();
+    let caps = vec![
+        d.inst(),
+        inst_backtrack.into_obj(),
+        inst_except.into_obj(),
+        x,
+    ];
+    d.bind_with(save, caps, |c, s| {
+        let d = Dict::of(&c[0]);
+        let body = d.bind_with(c[3].clone(), vec![c[0].clone()], |c, a| {
+            Dict::of(&c[0]).pure(lean_types::Option::some(a).into_obj())
         });
-        let (d3, bt2) = (d1.clone(), bt.clone());
-        ex.try_catch(body, move |_| {
-            let d4 = d3.clone();
-            seq(&d3, bt2.restore_state(s.clone()), move || {
-                d4.pure(lean_types::Option::<Obj>::none().into_obj())
-            })
+        let caps = vec![c[0].clone(), c[1].clone(), s];
+        Except::of(&c[2]).try_catch(body, caps, |c, _| {
+            restore_then_pure(c, lean_types::Option::<Obj>::none().into_obj())
         })
     })
+}
+
+/// `ExceptT.lift x = Except.ok <$> x` with the functor's `map`.
+fn except_t_lift(map: &Obj, x: Obj) -> Obj {
+    let ok = Closure::from_fn_with(vec![], 1, |_, mut a| {
+        lean_types::init::prelude::Except::<Obj, Obj>::ok(a.remove(0)).into_obj()
+    });
+    Closure::cast_ref(map).apply4(Obj::boxed(0), Obj::boxed(0), ok.into_obj(), x)
 }
 
 /// `Lean.instMonadBacktrackExceptTOfMonad`: `saveState` and `restoreState` lifted into
@@ -224,16 +260,10 @@ pub fn inst_monad_backtrack_except_t_of_monad(
     inst_monad: Monad<Obj>,
 ) -> MonadBacktrack<Obj> {
     use lean_types::lean::util::monad_backtrack::MonadBacktrackApi as _;
-    let map = Rc::new(Closure::cast_ref(inst_monad.to_applicative().to_functor().map()).clone());
-    let ok = Closure::from_fn(1, |mut a| {
-        lean_types::init::prelude::Except::<Obj, Obj>::ok(a.remove(0)).into_obj()
+    let map = inst_monad.to_applicative().to_functor().map().clone();
+    let save = except_t_lift(&map, inst_backtrack.save_state().clone());
+    let restore = Closure::from_fn_with(vec![map, inst_backtrack.into_obj()], 1, |c, mut a| {
+        except_t_lift(&c[0], Backtrack::of(&c[1]).restore_state(a.remove(0)))
     });
-    let lift = {
-        let (map, ok) = (map.clone(), ok.clone());
-        move |x: Obj| map.apply4(Obj::boxed(0), Obj::boxed(0), ok.clone().into_obj(), x)
-    };
-    let bt = Backtrack::new(&inst_backtrack);
-    let save = lift(bt.save_state.clone());
-    let restore = Closure::from_fn(1, move |mut a| lift(bt.restore_state(a.remove(0))));
     MonadBacktrack::mk(save, restore.into_obj())
 }

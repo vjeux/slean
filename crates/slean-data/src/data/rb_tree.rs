@@ -10,7 +10,6 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Monad;
 use lean_types::prelude::*;
-use std::rc::Rc;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -56,17 +55,14 @@ pub fn rev_fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
 /// `RBTree.foldM f init t`.
 pub fn fold_m(_cmp: &Obj, inst: Monad<Obj>, f: Obj, init: Obj, t: Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
-    let f = Closure::from_obj(f);
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> =
-        Rc::new(move |_, acc, a| f.apply2(acc, a.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(keys(&t)), 0, init, step)
+    let items = lean_obj::LArray::from_vec(keys(&t));
+    Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::monad::step_item)
 }
 /// `RBTree.forM f t`.
 pub fn for_m(_cmp: &Obj, inst: Monad<Obj>, f: Obj, t: Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
-    let f = Closure::from_obj(f);
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> = Rc::new(move |_, _, a| f.apply1(a.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(keys(&t)), 0, unit(), step)
+    let items = lean_obj::LArray::from_vec(keys(&t));
+    Dict::new(&inst).fold_with(items, 0, unit(), vec![f], crate::monad::step_item_unit)
 }
 /// `RBTree.isEmpty t`.
 pub fn is_empty(_cmp: &Obj, t: &Obj) -> bool {
@@ -150,20 +146,18 @@ pub fn rbtree_of(l: List<Obj>, cmp: Obj) -> Obj {
 /// `RBTree.all t p`.
 pub fn all(_cmp: &Obj, t: Obj, p: Obj) -> bool {
     let _cmp = Closure::cast_ref(_cmp);
-    let p = Closure::from_obj(p);
-    let q = Closure::from_fn(2, move |mut args| {
+    let q = Closure::from_fn_with(vec![p], 2, |c, mut args| {
         args.pop();
-        p.apply1(args.pop().unwrap())
+        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
     });
     all_obj(&q, &t)
 }
 /// `RBTree.any t p`.
 pub fn any(_cmp: &Obj, t: Obj, p: Obj) -> bool {
     let _cmp = Closure::cast_ref(_cmp);
-    let p = Closure::from_obj(p);
-    let q = Closure::from_fn(2, move |mut args| {
+    let q = Closure::from_fn_with(vec![p], 2, |c, mut args| {
         args.pop();
-        p.apply1(args.pop().unwrap())
+        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
     });
     any_obj(&q, &t)
 }

@@ -14,7 +14,6 @@ use lean_types::lean::data::s_map::SMap;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
-use std::rc::Rc;
 
 type LOption<T> = lean_types::Option<T>;
 type Map = SMap<Obj, Obj>;
@@ -173,17 +172,13 @@ pub fn fold_m(
     init: Obj,
     map: Map,
 ) -> Obj {
-    let f = Closure::from_obj(f);
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
-        Rc::new(move |_, acc, (k, v)| f.apply3(acc, k.clone(), v.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(map.as_obj())), 0, init, step)
+    let items = crate::monad::pair_items(pairs(map.as_obj()));
+    Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::monad::step_kv)
 }
 /// `forM s f`: `map₁`, then `map₂`.
 pub fn for_m(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: Obj) -> Obj {
-    let f = Closure::from_obj(f);
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
-        Rc::new(move |_, _, (k, v)| f.apply2(k.clone(), v.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(s.as_obj())), 0, Obj::boxed(0), step)
+    let items = crate::monad::pair_items(pairs(s.as_obj()));
+    Dict::new(&inst).fold_with(items, 0, Obj::boxed(0), vec![f], crate::monad::step_kv_unit)
 }
 /// `numBuckets m`: `map₁`'s.
 pub fn num_buckets(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &Map) -> Nat {

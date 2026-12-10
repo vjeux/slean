@@ -86,21 +86,21 @@ pub fn with_heartbeats(
     x: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_obj::Value as _;
-    let d = std::rc::Rc::new(crate::monad::Dict::new(&inst_monad));
+    let d = crate::monad::Dict::new(&inst_monad);
     // One lifted `IO.getNumHeartbeats` action, run before and after `x`.
     let get = lean_obj::closure::Closure::from_obj(inst_lift.into_obj()).apply2(
         lean_obj::Obj::boxed(0),
         io_get_num_heartbeats_pap().into_obj(),
     );
-    let (d1, get1) = (d.clone(), get.clone());
-    d.bind(get, move |start| {
-        let (d2, get2, start) = (d1.clone(), get1.clone(), start.clone());
-        d1.bind(x.clone(), move |r| {
-            let (d3, start) = (d2.clone(), start.clone());
-            d2.bind(get2.clone(), move |finish| {
-                let used = lean_obj::Nat::cast_ref(&finish).sub(lean_obj::Nat::cast_ref(&start));
-                d3.pure(
-                    lean_types::Prod::<lean_obj::Obj, lean_obj::Nat>::new(r.clone(), used)
+    let caps = vec![d.inst(), get.clone(), x];
+    d.bind_with(get, caps, |c, start| {
+        let caps = vec![c[0].clone(), c[1].clone(), start];
+        crate::monad::Dict::of(&c[0]).bind_with(c[2].clone(), caps, |c, r| {
+            let caps = vec![c[0].clone(), c[2].clone(), r];
+            crate::monad::Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, finish| {
+                let used = lean_obj::Nat::cast_ref(&finish).sub(lean_obj::Nat::cast_ref(&c[1]));
+                crate::monad::Dict::of(&c[0]).pure(
+                    lean_types::Prod::<lean_obj::Obj, lean_obj::Nat>::new(c[2].clone(), used)
                         .into_obj(),
                 )
             })

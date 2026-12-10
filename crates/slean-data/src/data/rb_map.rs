@@ -12,7 +12,6 @@ use lean_types::lean::data::rb_map::RBNode;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use std::cmp::Ordering;
-use std::rc::Rc;
 
 type LOption<T> = lean_types::Option<T>;
 type Node = RBNode<Obj, Obj>;
@@ -303,9 +302,8 @@ pub fn node_to_array(n: &Node) -> LArray<Sigma> {
     a
 }
 fn fold_m_obj(inst: &Monad<Obj>, f: Closure, init: Obj, t: &Obj) -> Obj {
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
-        Rc::new(move |_, acc, (k, v)| f.apply3(acc, k.clone(), v.clone()));
-    Rc::new(Dict::new(inst)).fold(Rc::new(pairs(t)), 0, init, step)
+    let items = crate::monad::pair_items(pairs(t));
+    Dict::new(inst).fold_with(items, 0, init, vec![f.into_obj()], crate::monad::step_kv)
 }
 /// `RBNode.foldM f init t`.
 pub fn fold_m(inst: Monad<Obj>, f: Obj, init: Obj, t: Node) -> Obj {
@@ -314,10 +312,8 @@ pub fn fold_m(inst: Monad<Obj>, f: Obj, init: Obj, t: Node) -> Obj {
 }
 /// `RBNode.forM f t`.
 pub fn for_m(inst: Monad<Obj>, f: Obj, t: Node) -> Obj {
-    let f = Closure::from_obj(f);
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &(Obj, Obj)) -> Obj> =
-        Rc::new(move |_, _, (k, v)| f.apply2(k.clone(), v.clone()));
-    Rc::new(Dict::new(&inst)).fold(Rc::new(pairs(t.as_obj())), 0, Obj::boxed(0), step)
+    let items = crate::monad::pair_items(pairs(t.as_obj()));
+    Dict::new(&inst).fold_with(items, 0, Obj::boxed(0), vec![f], crate::monad::step_kv_unit)
 }
 
 // ----- RBMap -----

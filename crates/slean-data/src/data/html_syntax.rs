@@ -816,7 +816,7 @@ use lean_types::lean::data::html::syntax as hs;
 
 /// The dictionaries a view runs over.
 struct ViewM {
-    d: std::rc::Rc<crate::monad::Dict>,
+    d: crate::monad::Dict,
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
 }
@@ -827,7 +827,7 @@ impl ViewM {
         inst_error: lean_types::lean::exception::MonadError<Obj>,
     ) -> ViewM {
         ViewM {
-            d: std::rc::Rc::new(crate::monad::Dict::new(&inst_monad)),
+            d: crate::monad::Dict::new(&inst_monad),
             inst_monad,
             inst_error,
         }
@@ -1024,14 +1024,16 @@ pub fn content_view(
 ) -> Obj {
     use lean_types::init::core::{Sum, SumApi as _};
     use lean_types::lean::data::html::syntax::{ContentItemViewApi as _, TextCommentsViewApi as _};
-    let m = std::rc::Rc::new(ViewM::new(inst_monad, inst_error));
+    let m = ViewM::new(inst_monad, inst_error);
     let items_stx: Vec<Syntax> = args(Syntax::cast_ref(c.as_obj()));
     type Tcs = Vec<Sum<TSyntax, TSyntax>>;
-    // The loop, threading `items` and `tcs` through the monad at each `viewItem`.
+    // The loop, threading `items` and `tcs` through the monad at each `viewItem`; a
+    // continuation's Lean values are its captures (the instances, the syntax and the items so
+    // far; spec 003 FR13).
     fn go(
-        m: std::rc::Rc<ViewM>,
-        stxs: std::rc::Rc<Vec<Syntax>>,
-        i: usize,
+        m: &ViewM,
+        stxs: LArray<Syntax>,
+        mut i: usize,
         mut items: Vec<hs::ContentItemView>,
         mut tcs: Tcs,
     ) -> Obj {
@@ -1040,30 +1042,42 @@ pub fn content_view(
                 tcs.clone(),
             )))
         };
-        while i < stxs.len() {
-            let stx = &stxs[i];
-            if kind_is(stx, &html_kind("text")) {
-                tcs.push(Sum::inl(tsyntax(stx.clone())));
-            } else if kind_is(stx, &html_kind("comment")) {
-                tcs.push(Sum::inr(tsyntax(stx.clone())));
+        while let Some(stx) = stxs.get(i).cloned() {
+            if kind_is(&stx, &html_kind("text")) {
+                tcs.push(Sum::inl(tsyntax(stx)));
+            } else if kind_is(&stx, &html_kind("comment")) {
+                tcs.push(Sum::inr(tsyntax(stx)));
             } else {
                 items.push(tc(&tcs));
-                let item = view_item(&m, stx.clone());
-                let (m2, stxs2) = (m.clone(), stxs.clone());
-                return m.d.bind(item, move |item| {
-                    let mut items = items.clone();
+                let item = view_item(m, stx);
+                let caps = vec![
+                    m.inst_monad.clone().into_obj(),
+                    m.inst_error.clone().into_obj(),
+                    stxs.into_obj(),
+                    LArray::from_vec(items).into_obj(),
+                ];
+                return m.d.bind_with(item, caps, move |c, item| {
+                    let m = ViewM::new(
+                        lean_obj::Value::from_obj(c[0].clone()),
+                        lean_obj::Value::from_obj(c[1].clone()),
+                    );
+                    let mut items: Vec<hs::ContentItemView> =
+                        LArray::<hs::ContentItemView>::cast_ref(&c[3])
+                            .iter()
+                            .cloned()
+                            .collect();
                     items.push(hs::ContentItemView::from_obj(item));
-                    go(m2.clone(), stxs2.clone(), i + 1, items, Vec::new())
+                    go(&m, LArray::from_obj(c[2].clone()), i + 1, items, Vec::new())
                 });
             }
-            return go(m, stxs, i + 1, items, tcs);
+            i += 1;
         }
         if !tcs.is_empty() {
             items.push(tc(&tcs));
         }
         m.pure(LArray::from_vec(items))
     }
-    go(m, std::rc::Rc::new(items_stx), 0, Vec::new(), Vec::new())
+    go(&m, LArray::from_vec(items_stx), 0, Vec::new(), Vec::new())
 }
 
 /// `Content.view.viewItem stx`: an interpolation or an element, under `withRef stx`.

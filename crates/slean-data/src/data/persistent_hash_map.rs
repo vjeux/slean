@@ -12,7 +12,6 @@ use lean_types::init::prelude::{BEq, Hashable, Inhabited, Monad};
 use lean_types::lean::data::persistent_hash_map::{Node, PersistentHashMap, Stats, StatsApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
-use std::rc::Rc;
 
 type LOption<T> = lean_types::Option<T>;
 pub type PMap = PersistentHashMap<Obj, Obj>;
@@ -451,17 +450,34 @@ fn items(n: &Obj) -> Vec<Item> {
         .collect()
 }
 
-fn foldlm_node(d: &Rc<Dict>, f: Closure, n: &Obj, acc: Obj) -> Obj {
-    let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Item) -> Obj> = Rc::new(move |d, acc, item| match item {
-        Item::Pair(k, v) => f.apply3(acc, k.clone(), v.clone()),
-        Item::Node(child) => foldlm_node(d, f.clone(), child, acc),
-    });
-    d.fold(Rc::new(items(n)), 0, acc, step)
+/// A node's items as Lean values for [`Dict::fold`]: a pair as a two-field constructor of tag 0, a
+/// child node as `Entry.ref` (tag 1).
+fn item_objs(n: &Obj) -> LArray<Obj> {
+    LArray::from_vec(
+        items(n)
+            .into_iter()
+            .map(|i| match i {
+                Item::Pair(k, v) => lean_types::Prod::<Obj, Obj>::new(k, v).into_obj(),
+                Item::Node(c) => Obj::new_ctor(1, [c], 0).finish(),
+            })
+            .collect(),
+    )
+}
+
+fn foldlm_node(d: &Dict, f: Obj, n: &Obj, acc: Obj) -> Obj {
+    fn step(d: &Dict, c: &[Obj], acc: Obj, item: &Obj) -> Obj {
+        let e = item.ctor().expect("an item");
+        if e.tag() == 0 {
+            Closure::cast_ref(&c[0]).apply3(acc, e.field(0).clone(), e.field(1).clone())
+        } else {
+            foldlm_node(d, c[0].clone(), e.field(0), acc)
+        }
+    }
+    d.fold_with(item_objs(n), 0, acc, vec![f], step)
 }
 /// `foldlMAux f n acc`.
 pub fn foldl_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, acc: Obj) -> Obj {
-    let f = Closure::from_obj(f);
-    foldlm_node(&Rc::new(Dict::new(&inst)), f, n.as_obj(), acc)
+    foldlm_node(&Dict::new(&inst), f, n.as_obj(), acc)
 }
 /// `foldlM map f init`.
 pub fn foldl_m(
@@ -472,18 +488,16 @@ pub fn foldl_m(
     f: Obj,
     init: Obj,
 ) -> Obj {
-    let f = Closure::from_obj(f);
-    foldlm_node(&Rc::new(Dict::new(&inst)), f, map.as_obj(), init)
+    foldlm_node(&Dict::new(&inst), f, map.as_obj(), init)
 }
 /// `forM map f`: `map.foldlM (fun _ => f) ⟨⟩`.
 pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap, f: Obj) -> Obj {
-    let f = Closure::from_obj(f);
-    let g = Closure::from_fn(3, move |mut args| {
+    let g = Closure::from_fn_with(vec![f], 3, |c, mut args| {
         let v = args.pop().unwrap();
         let k = args.pop().unwrap();
-        f.apply2(k, v)
+        Closure::cast_ref(&c[0]).apply2(k, v)
     });
-    foldlm_node(&Rc::new(Dict::new(&inst)), g, map.as_obj(), Obj::boxed(0))
+    foldlm_node(&Dict::new(&inst), g.into_obj(), map.as_obj(), Obj::boxed(0))
 }
 
 /// `collectStats n stats depth`.

@@ -129,11 +129,14 @@ pub(crate) fn find_longest_prefix_obj(cmp: &Cmp, t: &Obj, ks: &[Obj]) -> Obj {
 }
 
 /// `foldMatchingM.fold t d`: the node's value, then the children in key order.
-fn fold_node(d: &Rc<Dict>, f: &Closure, t: &Obj, acc: Obj) -> Obj {
+fn fold_node(d: &Dict, f: &Obj, t: &Obj, acc: Obj) -> Obj {
+    fn step(d: &Dict, c: &[Obj], acc: Obj, child: &Obj) -> Obj {
+        fold_node(d, &c[0], child, acc)
+    }
     let (v, m) = fields(t);
     let x = if is_some(v) {
         let b = v.ctor().unwrap().field(0).clone();
-        f.apply2(b, acc)
+        Closure::cast_ref(f).apply2(b, acc)
     } else {
         d.pure(acc)
     };
@@ -141,13 +144,14 @@ fn fold_node(d: &Rc<Dict>, f: &Closure, t: &Obj, acc: Obj) -> Obj {
         cs.push(c.clone());
         cs
     });
-    let dd = d.clone();
-    let f = f.clone();
-    d.bind(x, move |acc| {
-        let f = f.clone();
-        let step: Rc<dyn Fn(&Rc<Dict>, Obj, &Obj) -> Obj> =
-            Rc::new(move |d, acc, c| fold_node(d, &f, c, acc));
-        dd.fold(Rc::new(children.clone()), 0, acc, step)
+    let caps = vec![
+        d.inst(),
+        f.clone(),
+        lean_obj::LArray::from_vec(children).into_obj(),
+    ];
+    d.bind_with(x, caps, |c, acc| {
+        let children = lean_obj::LArray::<Obj>::from_obj(c[2].clone());
+        Dict::of(&c[0]).fold_with(children, 0, acc, vec![c[1].clone()], step)
     })
 }
 /// `foldMatchingM cmp t k init f`: the values under the node of `k`, or `pure init` when it is
@@ -160,7 +164,7 @@ pub(crate) fn fold_matching_obj(
     init: Obj,
     f: &Closure,
 ) -> Obj {
-    let d = Rc::new(Dict::new(inst));
+    let d = Dict::new(inst);
     let mut t = t;
     for k in ks {
         match tmap::get_entry(&&**cmp, fields(t).1, k) {
@@ -168,16 +172,16 @@ pub(crate) fn fold_matching_obj(
             Some((_, c)) => t = c,
         }
     }
-    fold_node(&d, f, t, init)
+    fold_node(&d, f.as_obj(), t, init)
 }
 fn keys(k: &List<Obj>) -> Vec<Obj> {
     k.iter().cloned().collect()
 }
 /// `f` as `fun b _ => f b` (`forMatchingM`).
 pub(crate) fn ignore_acc(f: Closure) -> Closure {
-    Closure::from_fn(2, move |mut args| {
+    Closure::from_fn_with(vec![f.into_obj()], 2, |c, mut args| {
         args.pop();
-        f.apply1(args.pop().unwrap())
+        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
     })
 }
 

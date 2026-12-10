@@ -22,7 +22,6 @@ use lean_types::lean::util::monad_cache::{
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
-use std::rc::Rc;
 
 type Cache = HashMap<Obj, Obj>;
 type CacheRef = Ref<Obj, Cache>;
@@ -47,10 +46,19 @@ fn snd(p: &Obj) -> Obj {
     lean_types::Prod::<Obj, Obj>::cast_ref(p).snd().clone()
 }
 
-/// A closure of `f` over one more argument (the continuation shape of `bind` and of the
-/// `Unit →` thunks).
-fn k1(f: impl Fn(Obj) -> Obj + 'static) -> Obj {
-    Closure::from_fn(1, move |mut a| f(a.remove(0))).into_obj()
+/// A closure over `caps` (its Lean values, the closure's own fixed arguments; spec 003 FR13) and
+/// one more argument (the continuation shape of `bind` and of the `Unit →` thunks).
+fn k1(caps: Vec<Obj>, f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static) -> Obj {
+    Closure::from_fn_with(caps, 1, move |c, mut a| f(c, a.remove(0))).into_obj()
+}
+
+/// A closure over `caps` and `n` more arguments.
+fn kn(
+    caps: Vec<Obj>,
+    n: usize,
+    f: impl Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_fn_with(caps, n, f).into_obj()
 }
 
 // ## The classes' generic definitions
@@ -62,22 +70,21 @@ pub fn check_cache(
     a: Obj,
     f: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
+    let d = Dict::new(&inst_monad);
     let find = cl(inst_cache.find_cached_q()).apply1(a.clone());
-    let d1 = d.clone();
-    d.bind(find, move |o| {
+    let caps = vec![d.inst(), inst_cache.into_obj(), a, f];
+    d.bind_with(find, caps, |c, o| {
+        let d = Dict::of(&c[0]);
         match lean_types::Option::<Obj>::cast_ref(&o).get() {
-            Some(b) => d1.pure(b.clone()),
-            None => {
-                let (d2, inst_cache, a) = (d1.clone(), inst_cache.clone(), a.clone());
-                d1.bind(cl(&f).apply1(e()), move |b| {
-                    let d3 = d2.clone();
-                    let b2 = b.clone();
-                    d2.bind(cl(inst_cache.cache()).apply2(a.clone(), b), move |_| {
-                        d3.pure(b2.clone())
-                    })
+            Some(b) => d.pure(b.clone()),
+            None => d.bind_with(cl(&c[3]).apply1(e()), c.to_vec(), |c, b| {
+                let d = Dict::of(&c[0]);
+                let inst_cache = MonadCache::<Obj, Obj, Obj>::cast_ref(&c[1]);
+                let x = cl(inst_cache.cache()).apply2(c[2].clone(), b.clone());
+                d.bind_with(x, vec![c[0].clone(), b], |c, _| {
+                    Dict::of(&c[0]).pure(c[1].clone())
                 })
-            }
+            }),
         }
     })
 }
@@ -86,9 +93,19 @@ pub fn check_cache(
 pub fn inst_monad_cache_reader_t(inst: MonadCache<Obj, Obj, Obj>) -> MonadCache<Obj, Obj, Obj> {
     let (find, cache) = (inst.find_cached_q().clone(), inst.cache().clone());
     MonadCache::mk(
-        Closure::from_fn(2, move |a| cl(&find).apply1(a[0].clone())).into_obj(),
-        Closure::from_fn(3, move |a| cl(&cache).apply2(a[0].clone(), a[1].clone())).into_obj(),
+        kn(vec![find], 2, |c, a| cl(&c[0]).apply1(a[0].clone())),
+        kn(vec![cache], 3, |c, a| {
+            cl(&c[0]).apply2(a[0].clone(), a[1].clone())
+        }),
     )
+}
+
+/// `ExceptT.lift x = Except.ok <$> x` with the functor's `map`.
+fn except_t_lift(map: &Obj, x: Obj) -> Obj {
+    let ok = k1(vec![], |_, a| {
+        lean_types::init::prelude::Except::<Obj, Obj>::ok(a).into_obj()
+    });
+    cl(map).apply4(e(), e(), ok, x)
 }
 
 /// `Lean.instMonadCacheExceptTOfMonad`: the cache of `m` lifted (`ExceptT.lift x = Except.ok <$>
@@ -97,20 +114,15 @@ pub fn inst_monad_cache_except_t_of_monad(
     inst: MonadCache<Obj, Obj, Obj>,
     inst_monad: Monad<Obj>,
 ) -> MonadCache<Obj, Obj, Obj> {
-    let map = Rc::new(cl(inst_monad.to_applicative().to_functor().map()).clone());
-    let lift = move |x: Obj| {
-        let ok = k1(|a| lean_types::init::prelude::Except::<Obj, Obj>::ok(a).into_obj());
-        map.apply4(e(), e(), ok, x)
-    };
-    let lift = Rc::new(lift);
+    let map = inst_monad.to_applicative().to_functor().map().clone();
     let (find, cache) = (inst.find_cached_q().clone(), inst.cache().clone());
-    let l1 = lift.clone();
     MonadCache::mk(
-        Closure::from_fn(1, move |a| l1(cl(&find).apply1(a[0].clone()))).into_obj(),
-        Closure::from_fn(2, move |a| {
-            lift(cl(&cache).apply2(a[0].clone(), a[1].clone()))
-        })
-        .into_obj(),
+        k1(vec![find, map.clone()], |c, a| {
+            except_t_lift(&c[1], cl(&c[0]).apply1(a))
+        }),
+        kn(vec![cache, map], 2, |c, a| {
+            except_t_lift(&c[1], cl(&c[0]).apply2(a[0].clone(), a[1].clone()))
+        }),
     )
 }
 
@@ -122,16 +134,16 @@ pub fn find_cached_q(
     inst: MonadHashMapCacheAdapter<Obj, Obj, Obj>,
     a: Obj,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst_monad));
-    let d1 = d.clone();
-    d.bind(inst.get_cache().clone(), move |c| {
+    let d = Dict::new(&inst_monad);
+    let caps = vec![d.inst(), beq.into_obj(), hashable.into_obj(), a];
+    d.bind_with(inst.get_cache().clone(), caps, |c, cache| {
         let r = lean_calls::lean_std::data::hash_map::basic::get_q::<Obj, Obj>(
-            beq.clone(),
-            hashable.clone(),
-            Cache::cast_ref(&c),
-            a.clone(),
+            BEq::<Obj>::from_obj(c[1].clone()),
+            Hashable::<Obj>::from_obj(c[2].clone()),
+            Cache::cast_ref(&cache),
+            c[3].clone(),
         );
-        d1.pure(r.into_obj())
+        Dict::of(&c[0]).pure(r.into_obj())
     })
 }
 
@@ -143,13 +155,13 @@ pub fn cache(
     a: Obj,
     b: Obj,
 ) -> Obj {
-    let f = k1(move |s| {
+    let f = k1(vec![beq.into_obj(), hashable.into_obj(), a, b], |c, s| {
         lean_calls::lean_std::data::hash_map::basic::insert::<Obj, Obj>(
-            beq.clone(),
-            hashable.clone(),
+            BEq::<Obj>::from_obj(c[0].clone()),
+            Hashable::<Obj>::from_obj(c[1].clone()),
             Cache::from_obj(s),
-            a.clone(),
-            b.clone(),
+            c[2].clone(),
+            c[3].clone(),
         )
         .into_obj()
     });
@@ -164,22 +176,29 @@ pub fn inst_monad_cache_of_monad(
     inst_monad: Monad<Obj>,
     inst: MonadHashMapCacheAdapter<Obj, Obj, Obj>,
 ) -> MonadCache<Obj, Obj, Obj> {
-    let (b1, h1, m1, i1) = (beq.clone(), hashable.clone(), inst_monad, inst.clone());
+    let (b, h, i) = (beq.into_obj(), hashable.into_obj(), inst.into_obj());
     MonadCache::mk(
-        Closure::from_fn(1, move |a| {
-            find_cached_q(b1.clone(), h1.clone(), m1.clone(), i1.clone(), a[0].clone())
-        })
-        .into_obj(),
-        Closure::from_fn(2, move |a| {
+        k1(
+            vec![b.clone(), h.clone(), inst_monad.into_obj(), i.clone()],
+            |c, a| {
+                find_cached_q(
+                    BEq::<Obj>::from_obj(c[0].clone()),
+                    Hashable::<Obj>::from_obj(c[1].clone()),
+                    Monad::<Obj>::from_obj(c[2].clone()),
+                    MonadHashMapCacheAdapter::<Obj, Obj, Obj>::from_obj(c[3].clone()),
+                    a,
+                )
+            },
+        ),
+        kn(vec![b, h, i], 2, |c, a| {
             cache(
-                beq.clone(),
-                hashable.clone(),
-                inst.clone(),
+                BEq::<Obj>::from_obj(c[0].clone()),
+                Hashable::<Obj>::from_obj(c[1].clone()),
+                MonadHashMapCacheAdapter::<Obj, Obj, Obj>::from_obj(c[2].clone()),
                 a[0].clone(),
                 a[1].clone(),
             )
-        })
-        .into_obj(),
+        }),
     )
 }
 
@@ -192,22 +211,24 @@ pub fn monad_cache_t_inst_monad_hash_map_cache_adapter(
     _hashable: &Hashable<Obj>,
     inst_lift: MonadLiftT<Obj, Obj>,
 ) -> MonadHashMapCacheAdapter<Obj, Obj, Obj> {
-    let l1 = inst_lift.clone();
+    let lift = inst_lift.into_obj();
     // `get : StateRefT' ..`: a reader of the reference.
-    let get = Closure::from_fn(1, move |r| {
-        lean_calls::init::control::state_ref::get::<Obj, Obj, Obj>(l1.clone(), Ref::cast_ref(&r[0]))
+    let get = k1(vec![lift.clone()], |c, r| {
+        lean_calls::init::control::state_ref::get::<Obj, Obj, Obj>(
+            MonadLiftT::<Obj, Obj>::from_obj(c[0].clone()),
+            Ref::cast_ref(&r),
+        )
     });
     // `modify f : StateRefT' ..` = `modifyGet fun s => ((), f s)`.
-    let modify = Closure::from_fn(2, move |a| {
-        let f = a[0].clone();
-        let mg = k1(move |s| pair(e(), cl(&f).apply1(s)));
+    let modify = kn(vec![lift], 2, |c, a| {
+        let mg = k1(vec![a[0].clone()], |c, s| pair(e(), cl(&c[0]).apply1(s)));
         lean_calls::init::control::state_ref::modify_get::<Obj, Obj, Obj>(
-            inst_lift.clone(),
+            MonadLiftT::<Obj, Obj>::from_obj(c[0].clone()),
             mg,
             Ref::cast_ref(&a[1]),
         )
     });
-    MonadHashMapCacheAdapter::mk(get.into_obj(), modify.into_obj())
+    MonadHashMapCacheAdapter::mk(get, modify)
 }
 
 /// `Lean.MonadCacheT.run x`: `x.run' ∅`.
@@ -278,7 +299,7 @@ pub fn mct_pure(
 
 /// `fun _ => y () r`.
 fn thunk_at(y: Obj, r: Obj) -> Obj {
-    k1(move |_| cl(&y).apply2(e(), r.clone()))
+    k1(vec![y, r], |c, _| cl(&c[0]).apply2(e(), c[1].clone()))
 }
 
 /// `seq f y r` (`_aux_7`).
@@ -351,7 +372,9 @@ pub fn mct_bind(
     let r = r.clone().into_obj();
     let k = {
         let r = r.clone();
-        k1(move |a| cl(&f).apply2(a, r.clone()))
+        k1(vec![f.clone(), r.clone()], |c, a| {
+            cl(&c[0]).apply2(a, c[1].clone())
+        })
     };
     cl(inst.to_bind().bind()).apply4(e(), e(), cl(&x).apply1(r), k)
 }
@@ -392,7 +415,9 @@ pub fn mct_try_catch(
     let r = r.clone().into_obj();
     let h = {
         let r = r.clone();
-        k1(move |ex| cl(&handler).apply2(ex, r.clone()))
+        k1(vec![handler.clone(), r.clone()], |c, ex| {
+            cl(&c[0]).apply2(ex, c[1].clone())
+        })
     };
     cl(inst.try_catch()).apply3(e(), cl(&body).apply1(r), h)
 }
@@ -406,7 +431,7 @@ pub fn mct_lift_with(
     r: &CacheRef,
 ) -> Obj {
     let r = r.clone().into_obj();
-    let run_in_base = Closure::from_fn(2, move |a| cl(&a[1]).apply1(r.clone()));
+    let run_in_base = Closure::from_fn_with(vec![r], 2, |c, a| cl(&a[1]).apply1(c[0].clone()));
     cl(&f).apply1(run_in_base.into_obj())
 }
 
@@ -434,7 +459,9 @@ pub fn mct_try_finally(
     let r = r.clone().into_obj();
     let h = {
         let r = r.clone();
-        k1(move |a| cl(&f).apply2(a, r.clone()))
+        k1(vec![f.clone(), r.clone()], |c, a| {
+            cl(&c[0]).apply2(a, c[1].clone())
+        })
     };
     cl(inst.try_finally_prime()).apply4(e(), e(), cl(&x).apply1(r), h)
 }
@@ -488,10 +515,27 @@ pub fn mct_or_else(
     cl(inst.or_else()).apply3(e(), cl(&x).apply1(r.clone()), thunk_at(y, r))
 }
 
-/// A method closure over the instance arguments, awaiting the method's own arguments and the
-/// reference.
-fn mct_method(n: usize, f: impl Fn(Vec<Obj>) -> Obj + 'static) -> Obj {
-    Closure::from_fn(n, f).into_obj()
+/// A method closure over its captured instance arguments (`caps`, the closure's own fixed
+/// arguments; spec 003 FR13), awaiting the method's own arguments and the reference.
+fn mct_method(
+    caps: Vec<Obj>,
+    n: usize,
+    f: impl Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_fn_with(caps, n, f).into_obj()
+}
+
+/// `mct_method` over the named instance arguments, rebuilt from the captures for `body`.
+macro_rules! meth {
+    ($n:expr, [$($v:ident : $t:ty),* $(,)?], |$a:ident| $body:expr) => {{
+        let caps: Vec<Obj> = vec![$(lean_obj::Value::into_obj($v.clone())),*];
+        mct_method(caps, $n, move |c: &[Obj], $a: Vec<Obj>| {
+            let mut it = c.iter();
+            $(let $v: $t = <$t as lean_obj::Value>::from_obj(it.next().expect("a capture").clone());)*
+            let _ = &mut it;
+            $body
+        })
+    }};
 }
 
 /// `Lean.MonadCacheT.instMonad`: `StateRefT'`'s `Monad`.
@@ -507,8 +551,7 @@ pub fn monad_cache_t_inst_monad(
     };
     macro_rules! m {
         ($n:expr, $f:ident, $($i:expr),*) => {{
-            let (stw, beq, h, inst) = (stw.clone(), beq.clone(), h.clone(), inst.clone());
-            mct_method($n, move |a| $f(stw.clone(), &beq, &h, inst.clone(), $(a[$i].clone()),*, Ref::cast_ref(&a[$n - 1])))
+            meth!($n, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>, inst: Monad<Obj>], |a| $f(stw, &beq, &h, inst, $(a[$i].clone()),*, Ref::cast_ref(&a[$n - 1])))
         }};
     }
     let functor = Functor::mk(m!(5, mct_map, 2, 3), m!(5, mct_map_const, 2, 3));
@@ -528,9 +571,11 @@ pub fn monad_cache_t_inst_monad_lift(
     beq: BEq<Obj>,
     h: Hashable<Obj>,
 ) -> MonadLift<Obj> {
-    Value::from_obj(mct_method(3, move |a| {
-        mct_lift(stw.clone(), &beq, &h, &a[1], Ref::cast_ref(&a[2]))
-    }))
+    Value::from_obj(
+        meth!(3, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>], |a| {
+            mct_lift(stw.clone(), &beq, &h, &a[1], Ref::cast_ref(&a[2]))
+        }),
+    )
 }
 
 /// `Lean.MonadCacheT.instMonadExceptOf`.
@@ -542,7 +587,7 @@ pub fn monad_cache_t_inst_monad_except_of(
 ) -> MonadExceptOf<Obj> {
     let (s1, b1, h1, i1) = (stw.clone(), beq.clone(), h.clone(), inst.clone());
     MonadExceptOf::mk(
-        mct_method(3, move |a| {
+        meth!(3, [s1: STWorld<Obj>, b1: BEq<Obj>, h1: Hashable<Obj>, i1: MonadExceptOf<Obj>], |a| {
             mct_throw(
                 s1.clone(),
                 &b1,
@@ -552,7 +597,7 @@ pub fn monad_cache_t_inst_monad_except_of(
                 Ref::cast_ref(&a[2]),
             )
         }),
-        mct_method(4, move |a| {
+        meth!(4, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>, inst: MonadExceptOf<Obj>], |a| {
             mct_try_catch(
                 stw.clone(),
                 &beq,
@@ -574,10 +619,10 @@ pub fn monad_cache_t_inst_monad_control(
 ) -> MonadControl<Obj> {
     let (s1, b1, h1) = (stw.clone(), beq.clone(), h.clone());
     MonadControl::mk(
-        mct_method(3, move |a| {
+        meth!(3, [s1: STWorld<Obj>, b1: BEq<Obj>, h1: Hashable<Obj>], |a| {
             mct_lift_with(s1.clone(), &b1, &h1, a[1].clone(), Ref::cast_ref(&a[2]))
         }),
-        mct_method(3, move |a| {
+        meth!(3, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>], |a| {
             mct_restore_m(stw.clone(), &beq, &h, &a[1], Ref::cast_ref(&a[2]))
         }),
     )
@@ -590,17 +635,19 @@ pub fn monad_cache_t_inst_monad_finally(
     h: Hashable<Obj>,
     inst: MonadFinally<Obj>,
 ) -> MonadFinally<Obj> {
-    MonadFinally::mk(mct_method(5, move |a| {
-        mct_try_finally(
-            stw.clone(),
-            &beq,
-            &h,
-            inst.clone(),
-            a[2].clone(),
-            a[3].clone(),
-            Ref::cast_ref(&a[4]),
-        )
-    }))
+    MonadFinally::mk(
+        meth!(5, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>, inst: MonadFinally<Obj>], |a| {
+            mct_try_finally(
+                stw.clone(),
+                &beq,
+                &h,
+                inst.clone(),
+                a[2].clone(),
+                a[3].clone(),
+                Ref::cast_ref(&a[4]),
+            )
+        }),
+    )
 }
 
 /// `Lean.MonadCacheT.instMonadRef`.
@@ -612,10 +659,10 @@ pub fn monad_cache_t_inst_monad_ref(
 ) -> MonadRef<Obj> {
     let (s1, b1, h1, i1) = (stw.clone(), beq.clone(), h.clone(), inst.clone());
     MonadRef::mk(
-        mct_method(1, move |a| {
+        meth!(1, [s1: STWorld<Obj>, b1: BEq<Obj>, h1: Hashable<Obj>, i1: MonadRef<Obj>], |a| {
             mct_get_ref(s1.clone(), &b1, &h1, &i1, Ref::cast_ref(&a[0]))
         }),
-        mct_method(4, move |a| {
+        meth!(4, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>, inst: MonadRef<Obj>], |a| {
             mct_with_ref(
                 stw.clone(),
                 &beq,
@@ -645,10 +692,10 @@ pub fn monad_cache_t_inst_alternative(
     let (s1, b1, h1, i1) = (stw.clone(), beq.clone(), h.clone(), inst.clone());
     Alternative::mk(
         applicative,
-        mct_method(2, move |a| {
+        meth!(2, [s1: STWorld<Obj>, b1: BEq<Obj>, h1: Hashable<Obj>, i1: Alternative<Obj>], |a| {
             mct_failure(s1.clone(), &b1, &h1, i1.clone(), Ref::cast_ref(&a[1]))
         }),
-        mct_method(4, move |a| {
+        meth!(4, [stw: STWorld<Obj>, beq: BEq<Obj>, h: Hashable<Obj>, inst: Alternative<Obj>], |a| {
             mct_or_else(
                 stw.clone(),
                 &beq,
@@ -670,20 +717,19 @@ pub fn monad_state_cache_t_inst_monad_hash_map_cache_adapter(
     _hashable: &Hashable<Obj>,
     inst_monad: Monad<Obj>,
 ) -> MonadHashMapCacheAdapter<Obj, Obj, Obj> {
-    let m1 = inst_monad.clone();
-    let get = Closure::from_fn(1, move |s| {
-        lean_calls::init::control::state::get::<Obj, Obj>(m1.clone(), s[0].clone())
+    let m = inst_monad.into_obj();
+    let get = k1(vec![m.clone()], |c, s| {
+        lean_calls::init::control::state::get::<Obj, Obj>(Monad::<Obj>::from_obj(c[0].clone()), s)
     });
-    let modify = Closure::from_fn(2, move |a| {
-        let f = a[0].clone();
-        let mg = k1(move |s| pair(e(), cl(&f).apply1(s)));
+    let modify = kn(vec![m], 2, |c, a| {
+        let mg = k1(vec![a[0].clone()], |c, s| pair(e(), cl(&c[0]).apply1(s)));
         lean_calls::init::control::state::modify_get::<Obj, Obj>(
-            inst_monad.clone(),
+            Monad::<Obj>::from_obj(c[0].clone()),
             mg,
             a[1].clone(),
         )
     });
-    MonadHashMapCacheAdapter::mk(get.into_obj(), modify.into_obj())
+    MonadHashMapCacheAdapter::mk(get, modify)
 }
 
 /// `Lean.MonadStateCacheT.run x`: `x.run' ∅`.
@@ -702,9 +748,15 @@ pub fn monad_state_cache_t_run(
     )
 }
 
-/// `x s >>= k`.
-fn run_bind(d: &Rc<Dict>, x: &Obj, s: Obj, k: impl Fn(Obj) -> Obj + 'static) -> Obj {
-    d.bind(cl(x).apply1(s), k)
+/// `x s >>= k caps`.
+fn run_bind(
+    d: &Dict,
+    x: &Obj,
+    s: Obj,
+    caps: Vec<Obj>,
+    k: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+) -> Obj {
+    d.bind_with(cl(x).apply1(s), caps, k)
 }
 
 /// `map f x s := do let (a, s) ← x s; pure (f a, s)` (`MonadStateCacheT.instMonad._aux_1`).
@@ -716,10 +768,9 @@ pub fn msct_map(
     x: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    let d1 = d.clone();
-    run_bind(&d, &x, s.into_obj(), move |p| {
-        d1.pure(pair(cl(&f).apply1(fst(&p)), snd(&p)))
+    let d = Dict::new(&inst);
+    run_bind(&d, &x, s.into_obj(), vec![d.inst(), f], |c, p| {
+        Dict::of(&c[0]).pure(pair(cl(&c[1]).apply1(fst(&p)), snd(&p)))
     })
 }
 
@@ -732,10 +783,9 @@ pub fn msct_map_const(
     x: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    let d1 = d.clone();
-    run_bind(&d, &x, s.into_obj(), move |p| {
-        d1.pure(pair(b.clone(), snd(&p)))
+    let d = Dict::new(&inst);
+    run_bind(&d, &x, s.into_obj(), vec![d.inst(), b], |c, p| {
+        Dict::of(&c[0]).pure(pair(c[1].clone(), snd(&p)))
     })
 }
 
@@ -753,12 +803,11 @@ pub fn msct_seq(
     y: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    let d1 = d.clone();
-    run_bind(&d, &f, s.into_obj(), move |p| {
-        let (d2, g) = (d1.clone(), fst(&p));
-        d1.bind(cl(&y).apply2(e(), snd(&p)), move |q| {
-            d2.pure(pair(cl(&g).apply1(fst(&q)), snd(&q)))
+    let d = Dict::new(&inst);
+    run_bind(&d, &f, s.into_obj(), vec![d.inst(), y], |c, p| {
+        let x = cl(&c[1]).apply2(e(), snd(&p));
+        Dict::of(&c[0]).bind_with(x, vec![c[0].clone(), fst(&p)], |c, q| {
+            Dict::of(&c[0]).pure(pair(cl(&c[1]).apply1(fst(&q)), snd(&q)))
         })
     })
 }
@@ -772,12 +821,11 @@ pub fn msct_seq_left(
     y: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    let d1 = d.clone();
-    run_bind(&d, &x, s.into_obj(), move |p| {
-        let (d2, a) = (d1.clone(), fst(&p));
-        d1.bind(cl(&y).apply2(e(), snd(&p)), move |q| {
-            d2.pure(pair(a.clone(), snd(&q)))
+    let d = Dict::new(&inst);
+    run_bind(&d, &x, s.into_obj(), vec![d.inst(), y], |c, p| {
+        let x = cl(&c[1]).apply2(e(), snd(&p));
+        Dict::of(&c[0]).bind_with(x, vec![c[0].clone(), fst(&p)], |c, q| {
+            Dict::of(&c[0]).pure(pair(c[1].clone(), snd(&q)))
         })
     })
 }
@@ -791,8 +839,10 @@ pub fn msct_seq_right(
     y: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    run_bind(&d, &x, s.into_obj(), move |p| cl(&y).apply2(e(), snd(&p)))
+    let d = Dict::new(&inst);
+    run_bind(&d, &x, s.into_obj(), vec![y], |c, p| {
+        cl(&c[0]).apply2(e(), snd(&p))
+    })
 }
 
 /// `bind x f s := do let (a, s) ← x s; f a s` (`_aux_13`).
@@ -804,21 +854,22 @@ pub fn msct_bind(
     f: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    run_bind(&d, &x, s.into_obj(), move |p| {
-        cl(&f).apply2(fst(&p), snd(&p))
+    let d = Dict::new(&inst);
+    run_bind(&d, &x, s.into_obj(), vec![f], |c, p| {
+        cl(&c[0]).apply2(fst(&p), snd(&p))
     })
 }
 
 /// `StateT.lift x s := do let a ← x; pure (a, s)`.
-fn st_lift(d: &Rc<Dict>, x: Obj, s: Obj) -> Obj {
-    let d1 = d.clone();
-    d.bind(x, move |a| d1.pure(pair(a, s.clone())))
+fn st_lift(d: &Dict, x: Obj, s: Obj) -> Obj {
+    d.bind_with(x, vec![d.inst(), s], |c, a| {
+        Dict::of(&c[0]).pure(pair(a, c[1].clone()))
+    })
 }
 
 /// `monadLift x s` (`MonadStateCacheT.instMonadLift._aux_1`).
 pub fn msct_lift(_beq: &BEq<Obj>, _h: &Hashable<Obj>, inst: Monad<Obj>, x: Obj, s: Cache) -> Obj {
-    st_lift(&Rc::new(Dict::new(&inst)), x, s.into_obj())
+    st_lift(&Dict::new(&inst), x, s.into_obj())
 }
 
 /// `throw e s := StateT.lift (throw e) s` (`MonadStateCacheT.instMonadExceptOf._aux_1`).
@@ -831,7 +882,7 @@ pub fn msct_throw(
     s: Cache,
 ) -> Obj {
     st_lift(
-        &Rc::new(Dict::new(&inst)),
+        &Dict::new(&inst),
         cl(inst_ex.throw()).apply2(e(), ex),
         s.into_obj(),
     )
@@ -847,10 +898,9 @@ pub fn msct_try_catch(
     s: Cache,
 ) -> Obj {
     let s = s.into_obj();
-    let h = {
-        let s = s.clone();
-        k1(move |ex| cl(&handler).apply2(ex, s.clone()))
-    };
+    let h = k1(vec![handler, s.clone()], |c, ex| {
+        cl(&c[0]).apply2(ex, c[1].clone())
+    });
     cl(inst_ex.try_catch()).apply3(e(), cl(&body).apply1(s), h)
 }
 
@@ -864,15 +914,8 @@ pub fn msct_lift_with(
     s: Cache,
 ) -> Obj {
     let s = s.into_obj();
-    let run_in_base = {
-        let s = s.clone();
-        Closure::from_fn(2, move |a| cl(&a[1]).apply1(s.clone()))
-    };
-    st_lift(
-        &Rc::new(Dict::new(&inst)),
-        cl(&f).apply1(run_in_base.into_obj()),
-        s,
-    )
+    let run_in_base = kn(vec![s.clone()], 2, |c, a| cl(&a[1]).apply1(c[0].clone()));
+    st_lift(&Dict::new(&inst), cl(&f).apply1(run_in_base), s)
 }
 
 /// `restoreM x _ := do let (a, s) ← liftM x; set s; pure a` (`_aux_3`).
@@ -883,9 +926,10 @@ pub fn msct_restore_m(
     x: Obj,
     _s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    let d1 = d.clone();
-    d.bind(x, move |p| d1.pure(pair(fst(&p), snd(&p))))
+    let d = Dict::new(&inst);
+    d.bind_with(x, vec![d.inst()], |c, p| {
+        Dict::of(&c[0]).pure(pair(fst(&p), snd(&p)))
+    })
 }
 
 /// `tryFinally' x h s` (`MonadStateCacheT.instMonadFinally._aux_1`): the finalizer gets the
@@ -899,23 +943,20 @@ pub fn msct_try_finally(
     h: Obj,
     s: Cache,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
+    let d = Dict::new(&inst);
     let s = s.into_obj();
-    let handler = {
-        let s = s.clone();
-        k1(
-            move |o| match lean_types::Option::<Obj>::cast_ref(&o).get() {
-                Some(p) => cl(&h).apply2(lean_types::Option::some(fst(p)).into_obj(), snd(p)),
-                None => cl(&h).apply2(lean_types::Option::<Obj>::none().into_obj(), s.clone()),
-            },
-        )
-    };
+    let handler = k1(
+        vec![h, s.clone()],
+        |c, o| match lean_types::Option::<Obj>::cast_ref(&o).get() {
+            Some(p) => cl(&c[0]).apply2(lean_types::Option::some(fst(p)).into_obj(), snd(p)),
+            None => cl(&c[0]).apply2(lean_types::Option::<Obj>::none().into_obj(), c[1].clone()),
+        },
+    );
     let r = cl(inst_fin.try_finally_prime()).apply4(e(), e(), cl(&x).apply1(s), handler);
-    let d1 = d.clone();
     // `((a, _), (b, s'')) ↦ ((a, b), s'')`.
-    d.bind(r, move |p| {
+    d.bind_with(r, vec![d.inst()], |c, p| {
         let (l, rr) = (fst(&p), snd(&p));
-        d1.pure(pair(pair(fst(&l), fst(&rr)), snd(&rr)))
+        Dict::of(&c[0]).pure(pair(pair(fst(&l), fst(&rr)), snd(&rr)))
     })
 }
 
@@ -927,11 +968,7 @@ pub fn msct_get_ref(
     inst_ref: MonadRef<Obj>,
     s: Cache,
 ) -> Obj {
-    st_lift(
-        &Rc::new(Dict::new(&inst)),
-        inst_ref.get_ref().clone(),
-        s.into_obj(),
-    )
+    st_lift(&Dict::new(&inst), inst_ref.get_ref().clone(), s.into_obj())
 }
 
 /// `withRef ref (x s)` (`_aux_3`).
@@ -958,8 +995,7 @@ pub fn monad_state_cache_t_inst_monad(
     };
     macro_rules! m {
         ($n:expr, $f:ident, $($i:expr),*) => {{
-            let (beq, h, inst) = (beq.clone(), h.clone(), inst.clone());
-            mct_method($n, move |a| $f(&beq, &h, inst.clone(), $(a[$i].clone()),*, Cache::from_obj(a[$n - 1].clone())))
+            meth!($n, [beq: BEq<Obj>, h: Hashable<Obj>, inst: Monad<Obj>], |a| $f(&beq, &h, inst, $(a[$i].clone()),*, Cache::from_obj(a[$n - 1].clone())))
         }};
     }
     let functor = Functor::mk(m!(5, msct_map, 2, 3), m!(5, msct_map_const, 2, 3));
@@ -979,15 +1015,17 @@ pub fn monad_state_cache_t_inst_monad_lift(
     h: Hashable<Obj>,
     inst: Monad<Obj>,
 ) -> MonadLift<Obj> {
-    Value::from_obj(mct_method(3, move |a| {
-        msct_lift(
-            &beq,
-            &h,
-            inst.clone(),
-            a[1].clone(),
-            Cache::from_obj(a[2].clone()),
-        )
-    }))
+    Value::from_obj(
+        meth!(3, [beq: BEq<Obj>, h: Hashable<Obj>, inst: Monad<Obj>], |a| {
+            msct_lift(
+                &beq,
+                &h,
+                inst.clone(),
+                a[1].clone(),
+                Cache::from_obj(a[2].clone()),
+            )
+        }),
+    )
 }
 
 /// `Lean.MonadStateCacheT.instMonadExceptOf`.
@@ -999,7 +1037,7 @@ pub fn monad_state_cache_t_inst_monad_except_of(
 ) -> MonadExceptOf<Obj> {
     let (b1, h1, i1, e1) = (beq.clone(), h.clone(), inst, inst_ex.clone());
     MonadExceptOf::mk(
-        mct_method(3, move |a| {
+        meth!(3, [b1: BEq<Obj>, h1: Hashable<Obj>, i1: Monad<Obj>, e1: MonadExceptOf<Obj>], |a| {
             msct_throw(
                 &b1,
                 &h1,
@@ -1009,7 +1047,7 @@ pub fn monad_state_cache_t_inst_monad_except_of(
                 Cache::from_obj(a[2].clone()),
             )
         }),
-        mct_method(4, move |a| {
+        meth!(4, [beq: BEq<Obj>, h: Hashable<Obj>, inst_ex: MonadExceptOf<Obj>], |a| {
             msct_try_catch(
                 &beq,
                 &h,
@@ -1030,7 +1068,7 @@ pub fn monad_state_cache_t_inst_monad_control(
 ) -> MonadControl<Obj> {
     let (b1, h1, i1) = (beq.clone(), h.clone(), inst.clone());
     MonadControl::mk(
-        mct_method(3, move |a| {
+        meth!(3, [b1: BEq<Obj>, h1: Hashable<Obj>, i1: Monad<Obj>], |a| {
             msct_lift_with(
                 &b1,
                 &h1,
@@ -1039,7 +1077,7 @@ pub fn monad_state_cache_t_inst_monad_control(
                 Cache::from_obj(a[2].clone()),
             )
         }),
-        mct_method(3, move |a| {
+        meth!(3, [beq: BEq<Obj>, h: Hashable<Obj>, inst: Monad<Obj>], |a| {
             msct_restore_m(
                 &beq,
                 &h,
@@ -1058,17 +1096,19 @@ pub fn monad_state_cache_t_inst_monad_finally(
     inst: Monad<Obj>,
     inst_fin: MonadFinally<Obj>,
 ) -> MonadFinally<Obj> {
-    MonadFinally::mk(mct_method(5, move |a| {
-        msct_try_finally(
-            &beq,
-            &h,
-            inst.clone(),
-            inst_fin.clone(),
-            a[2].clone(),
-            a[3].clone(),
-            Cache::from_obj(a[4].clone()),
-        )
-    }))
+    MonadFinally::mk(
+        meth!(5, [beq: BEq<Obj>, h: Hashable<Obj>, inst: Monad<Obj>, inst_fin: MonadFinally<Obj>], |a| {
+            msct_try_finally(
+                &beq,
+                &h,
+                inst.clone(),
+                inst_fin.clone(),
+                a[2].clone(),
+                a[3].clone(),
+                Cache::from_obj(a[4].clone()),
+            )
+        }),
+    )
 }
 
 /// `Lean.MonadStateCacheT.instMonadRef`.
@@ -1080,7 +1120,7 @@ pub fn monad_state_cache_t_inst_monad_ref(
 ) -> MonadRef<Obj> {
     let (b1, h1, i1, r1) = (beq.clone(), h.clone(), inst, inst_ref.clone());
     MonadRef::mk(
-        mct_method(1, move |a| {
+        meth!(1, [b1: BEq<Obj>, h1: Hashable<Obj>, i1: Monad<Obj>, r1: MonadRef<Obj>], |a| {
             msct_get_ref(
                 &b1,
                 &h1,
@@ -1089,7 +1129,7 @@ pub fn monad_state_cache_t_inst_monad_ref(
                 Cache::from_obj(a[0].clone()),
             )
         }),
-        mct_method(4, move |a| {
+        meth!(4, [beq: BEq<Obj>, h: Hashable<Obj>, inst_ref: MonadRef<Obj>], |a| {
             msct_with_ref(
                 &beq,
                 &h,

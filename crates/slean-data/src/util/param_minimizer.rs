@@ -1,8 +1,11 @@
 //! Port of `Lean.Util.ParamMinimizer` (`src/Lean/Util/ParamMinimizer.lean`, Copyright (c) 2025
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): a minimizer of parameter bitmasks against
 //! a monotonic predicate. Monad-generic (PORTING.md): `search` runs over the caller's `Monad`
-//! dictionary, its `M m := ReaderT Context (ExceptT Unit (StateT State m))` steps as Rust
-//! continuations threading the `State` (kept when `throw ()` interrupts the search).
+//! dictionary, its `M m := ReaderT Context (ExceptT Unit (StateT State m))` program as an explicit
+//! machine (`init`, then `prune`) that stops at each `test` call and resumes in that call's
+//! `bind` continuation. A continuation's Lean values are its captures (the `Monad` instance,
+//! `test`, `initialMask`, `maxCalls` and the call count); the rest of the state is plain Rust data
+//! (spec 003 FR13).
 
 use crate::monad::Dict;
 use lean_obj::closure::Closure;
@@ -11,102 +14,132 @@ use lean_types::Boxed;
 use lean_types::init::prelude::Monad;
 use lean_types::lean::util::param_minimizer::{Result as PmResult, ResultApi as _, Status};
 use lean_types::prelude::*;
-use std::rc::Rc;
 
-/// `State`: the current mask, the parameters `init` added, the `test` calls so far and whether
-/// a solution was found.
+/// `State` but the call count: the current mask, the parameters `init` added and whether a
+/// solution was found.
 #[derive(Clone)]
 struct State {
     cur: Vec<bool>,
     added: Vec<usize>,
-    num_calls: Nat,
     found: bool,
 }
 
-/// What the search's steps share: the dictionary and `Context`.
-struct Ctx {
-    d: Rc<Dict>,
-    initial_mask: Vec<bool>,
-    test: Closure,
-    max_calls: Nat,
+/// Where the machine resumes after a `tryCur`: in `init` at index `i` (its `add` done), or in
+/// `prune` at recorded index `j` (the parameter `added[j]` erased).
+#[derive(Clone, Copy)]
+enum Phase {
+    Init(usize),
+    Prune(usize),
 }
 
-/// A step's continuation: the step's result (`Err(())` for `throw ()`) and the state.
-type K<T> = Rc<dyn Fn(Result<T, ()>, State) -> Obj>;
+/// The captures every continuation carries: `[inst, test, initialMask, maxCalls, numCalls]`.
+const INST: usize = 0;
+const TEST: usize = 1;
+const INITIAL: usize = 2;
+const MAX_CALLS: usize = 3;
+const NUM_CALLS: usize = 4;
 
 fn mask(cur: &[bool]) -> LArray<Boxed<bool>> {
     LArray::from_vec(cur.iter().map(|b| Boxed::new(*b)).collect())
 }
 
-/// `tryCur`: out of budget, `throw ()`; else one more `test` of the current mask, marking a
-/// solution found when it holds.
-fn try_cur(c: &Rc<Ctx>, mut s: State, k: K<bool>) -> Obj {
-    if c.max_calls > Nat::small(0) && s.num_calls >= c.max_calls {
-        return k(Err(()), s);
-    }
-    s.num_calls = s.num_calls.add(&Nat::small(1));
-    let t = c.test.apply1(mask(&s.cur).into_obj());
-    c.d.bind(t, move |b| {
-        let mut s = s.clone();
-        if b.unbox() == Some(1) {
-            // `markFound`.
-            s.found = true;
-            k(Ok(true), s)
-        } else {
-            k(Ok(false), s)
+fn initial_bits(c: &[Obj]) -> Vec<bool> {
+    LArray::<Boxed<bool>>::cast_ref(&c[INITIAL])
+        .iter()
+        .map(|b| b.get())
+        .collect()
+}
+
+/// The end of `search`: the status from whether a solution was found and how `main` ended
+/// (`Err(())` for `throw ()`).
+fn done(c: &[Obj], r: Result<(), ()>, s: &State) -> Obj {
+    let status = if s.found {
+        match r {
+            Ok(()) => Status::Precise,
+            Err(()) => Status::Approx,
         }
-    })
+    } else {
+        Status::Missing
+    };
+    let num_calls = Nat::from_obj(c[NUM_CALLS].clone());
+    Dict::of(&c[INST]).pure(PmResult::mk(status, mask(&s.cur), num_calls).into_obj())
+}
+
+/// `init`'s end (`Ok(())` once `tryCur` succeeded or every index was tried, `Err(())` for
+/// `throw ()`), then `main`'s `if found then prune`.
+fn after_init(c: Vec<Obj>, r: Result<(), ()>, s: State) -> Obj {
+    match r {
+        Ok(()) if s.found => {
+            // `let mut k := added.size - 1` (natural subtraction).
+            let k0 = s.added.len().saturating_sub(1);
+            prune(c, k0, s)
+        }
+        _ => done(&c, r, &s),
+    }
 }
 
 /// `init` from index `i`: `unless initialMask[i] do add i`, then `tryCur`, stopping at the first
 /// success.
-fn init(c: &Rc<Ctx>, i: usize, mut s: State, k: K<()>) -> Obj {
-    if i >= c.initial_mask.len() {
-        return k(Ok(()), s);
+fn init(c: Vec<Obj>, i: usize, mut s: State) -> Obj {
+    let initial = initial_bits(&c);
+    if i >= initial.len() {
+        return after_init(c, Ok(()), s);
     }
-    if !c.initial_mask[i] {
+    if !initial[i] {
         // `add i`.
         s.added.push(i);
         s.cur[i] = true;
     }
-    let c2 = c.clone();
-    try_cur(
-        c,
-        s,
-        Rc::new(move |r, s| match r {
-            Err(()) => k(Err(()), s),
-            Ok(true) => k(Ok(()), s),
-            Ok(false) => init(&c2, i + 1, s, k.clone()),
-        }),
-    )
+    try_cur(c, Phase::Init(i), s)
 }
 
-/// `prune` from `k` down: each recorded parameter but the last, in reverse, erased and restored
+/// `prune` from `j` down: each recorded parameter but the last, in reverse, erased and restored
 /// unless `tryCur` still succeeds.
-fn prune(c: &Rc<Ctx>, j: usize, s: State, k: K<()>) -> Obj {
+fn prune(c: Vec<Obj>, j: usize, mut s: State) -> Obj {
     if j == 0 {
-        return k(Ok(()), s);
+        return done(&c, Ok(()), &s);
     }
     let j = j - 1;
-    let i = s.added[j];
-    let mut s = s;
-    // `erase i`.
-    s.cur[i] = false;
-    let c2 = c.clone();
-    try_cur(
-        c,
-        s,
-        Rc::new(move |r, mut s| match r {
-            Err(()) => k(Err(()), s),
-            Ok(ok) => {
-                if !ok {
-                    // `restore i`.
-                    s.cur[i] = true;
-                }
-                prune(&c2, j, s, k.clone())
+    // `erase added[j]`.
+    s.cur[s.added[j]] = false;
+    try_cur(c, Phase::Prune(j), s)
+}
+
+/// `tryCur`: out of budget, `throw ()`; else one more `test` of the current mask (marking a
+/// solution found when it holds), the machine resuming at `phase` in its continuation.
+fn try_cur(mut c: Vec<Obj>, phase: Phase, s: State) -> Obj {
+    let (max_calls, num_calls) = (Nat::cast_ref(&c[MAX_CALLS]), Nat::cast_ref(&c[NUM_CALLS]));
+    if *max_calls > Nat::small(0) && num_calls >= max_calls {
+        return resume(c, phase, Err(()), s);
+    }
+    c[NUM_CALLS] = num_calls.add(&Nat::small(1)).into_obj();
+    let t = Closure::cast_ref(&c[TEST]).apply1(mask(&s.cur).into_obj());
+    let d = Dict::of(&c[INST]);
+    d.bind_with(t, c, move |c, b| {
+        let mut s = s.clone();
+        let ok = b.unbox() == Some(1);
+        if ok {
+            // `markFound`.
+            s.found = true;
+        }
+        resume(c.to_vec(), phase, Ok(ok), s)
+    })
+}
+
+/// The machine after `tryCur` returned `r` at `phase`.
+fn resume(c: Vec<Obj>, phase: Phase, r: Result<bool, ()>, mut s: State) -> Obj {
+    match (phase, r) {
+        (_, Err(())) => done(&c, Err(()), &s),
+        (Phase::Init(_), Ok(true)) => after_init(c, Ok(()), s),
+        (Phase::Init(i), Ok(false)) => init(c, i + 1, s),
+        (Phase::Prune(j), Ok(ok)) => {
+            if !ok {
+                // `restore added[j]`.
+                s.cur[s.added[j]] = true;
             }
-        }),
-    )
+            prune(c, j, s)
+        }
+    }
 }
 
 /// `Lean.Util.ParamMinimizer.search initialMask test maxCalls`: `.precise` when `initialMask`
@@ -118,53 +151,26 @@ pub fn search(
     test: Obj,
     max_calls: Nat,
 ) -> Obj {
-    let d = Rc::new(Dict::new(&inst));
-    let c = Rc::new(Ctx {
-        d: d.clone(),
-        initial_mask: initial_mask.iter().map(|b| b.get()).collect(),
-        test: Closure::from_obj(test),
-        max_calls,
-    });
-    let t = c.test.apply1(initial_mask.clone().into_obj());
-    d.bind(t, move |b| {
+    let d = Dict::new(&inst);
+    let t = Closure::cast_ref(&test).apply1(initial_mask.clone().into_obj());
+    let caps = vec![
+        d.inst(),
+        test,
+        initial_mask.into_obj(),
+        max_calls.into_obj(),
+        Nat::small(1).into_obj(),
+    ];
+    d.bind_with(t, caps, |c, b| {
         if b.unbox() == Some(1) {
-            return c.d.pure(
-                PmResult::mk(Status::Precise, initial_mask.clone(), Nat::small(1)).into_obj(),
-            );
+            let initial = LArray::<Boxed<bool>>::from_obj(c[INITIAL].clone());
+            return Dict::of(&c[INST])
+                .pure(PmResult::mk(Status::Precise, initial, Nat::small(1)).into_obj());
         }
         let s0 = State {
-            cur: c.initial_mask.clone(),
+            cur: initial_bits(c),
             added: Vec::new(),
-            num_calls: Nat::small(1),
             found: false,
         };
-        let c2 = c.clone();
-        // `main`: `init`, then `prune` once a solution was found.
-        let done: K<()> = Rc::new(move |r, s: State| {
-            let status = if s.found {
-                match r {
-                    Ok(()) => Status::Precise,
-                    Err(()) => Status::Approx,
-                }
-            } else {
-                Status::Missing
-            };
-            c2.d.pure(PmResult::mk(status, mask(&s.cur), s.num_calls.clone()).into_obj())
-        });
-        let c3 = c.clone();
-        init(
-            &c,
-            0,
-            s0,
-            Rc::new(move |r, s| match r {
-                Err(()) => done(Err(()), s),
-                Ok(()) if s.found => {
-                    // `let mut k := added.size - 1` (natural subtraction).
-                    let k0 = s.added.len().saturating_sub(1);
-                    prune(&c3, k0, s, done.clone())
-                }
-                Ok(()) => done(Ok(()), s),
-            }),
-        )
+        init(c.to_vec(), 0, s0)
     })
 }

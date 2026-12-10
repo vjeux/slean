@@ -69,12 +69,11 @@ pub fn fold_m(
     init: Obj,
     s: PSet,
 ) -> Obj {
-    let f = Closure::from_obj(f);
-    let g = Closure::from_fn(3, move |mut args| {
+    let g = Closure::from_fn_with(vec![f], 3, |c, mut args| {
         args.pop();
         let a = args.pop().unwrap();
         let d = args.pop().unwrap();
-        f.apply2(d, a)
+        Closure::cast_ref(&c[0]).apply2(d, a)
     });
     map::foldl_m(
         inst,

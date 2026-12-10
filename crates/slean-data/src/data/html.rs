@@ -2536,61 +2536,56 @@ pub fn rewrite_post_m(
     f: lean_obj::Obj,
     h: Html,
 ) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    let d = std::rc::Rc::new(crate::monad::Dict::new(&inst));
-    rewrite_post_m_go(&d, &lean_obj::closure::Closure::from_obj(f), h)
+    rewrite_post_m_go(&crate::monad::Dict::new(&inst), &f, h)
 }
 
-fn rewrite_post_m_go(
-    d: &std::rc::Rc<crate::monad::Dict>,
-    f: &lean_obj::closure::Closure,
-    h: Html,
-) -> lean_obj::Obj {
+/// `rewritePostM fn h` at node `h`; the continuations' Lean values are their captures (the
+/// instance, `fn` and the node's parts; spec 003 FR13).
+fn rewrite_post_m_go(d: &crate::monad::Dict, f: &lean_obj::Obj, h: Html) -> lean_obj::Obj {
+    use crate::monad::Dict;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Obj, Value as _};
     match h.view() {
         HtmlView::Element {
             tag,
             attrs,
             children,
         } => {
-            let (f2, tag, attrs) = (f.clone(), tag.clone(), attrs.clone());
-            d.bind(rewrite_post_m_go(d, f, children.clone()), move |children| {
-                f2.apply1(
-                    Html::element(tag.clone(), attrs.clone(), Html::from_obj(children)).into_obj(),
-                )
-            })
+            let caps = vec![f.clone(), tag.clone().into_obj(), attrs.clone().into_obj()];
+            d.bind_with(
+                rewrite_post_m_go(d, f, children.clone()),
+                caps,
+                |c, children| {
+                    let e = Html::element(
+                        lean_obj::Value::from_obj(c[1].clone()),
+                        lean_obj::Value::from_obj(c[2].clone()),
+                        Html::from_obj(children),
+                    );
+                    Closure::cast_ref(&c[0]).apply1(e.into_obj())
+                },
+            )
         }
         HtmlView::Seq { a0 } => {
             // `s.mapM (rewritePostM fn)`: left to right.
-            fn go(
-                d: &std::rc::Rc<crate::monad::Dict>,
-                f: &lean_obj::closure::Closure,
-                items: std::rc::Rc<Vec<Html>>,
-                i: usize,
-                acc: LArray<Html>,
-            ) -> lean_obj::Obj {
-                if i >= items.len() {
-                    return f.apply1(Html::seq(acc).into_obj());
-                }
-                let (d2, f2) = (d.clone(), f.clone());
-                d.bind(rewrite_post_m_go(d, f, items[i].clone()), move |h2| {
+            fn go(d: &Dict, f: &Obj, items: LArray<Html>, i: usize, acc: LArray<Html>) -> Obj {
+                let Some(item) = items.get(i).cloned() else {
+                    return Closure::cast_ref(f).apply1(Html::seq(acc).into_obj());
+                };
+                let caps = vec![d.inst(), f.clone(), items.into_obj(), acc.into_obj()];
+                d.bind_with(rewrite_post_m_go(d, f, item), caps, move |c, h2| {
+                    let acc = LArray::<Html>::from_obj(c[3].clone()).push(Html::from_obj(h2));
                     go(
-                        &d2,
-                        &f2,
-                        items.clone(),
+                        &Dict::of(&c[0]),
+                        &c[1],
+                        LArray::from_obj(c[2].clone()),
                         i + 1,
-                        acc.clone().push(Html::from_obj(h2)),
+                        acc,
                     )
                 })
             }
-            go(
-                d,
-                f,
-                std::rc::Rc::new(a0.iter().cloned().collect()),
-                0,
-                LArray::new(),
-            )
+            go(d, f, a0.clone(), 0, LArray::new())
         }
-        _ => f.apply1(h.into_obj()),
+        _ => Closure::cast_ref(f).apply1(h.into_obj()),
     }
 }
 

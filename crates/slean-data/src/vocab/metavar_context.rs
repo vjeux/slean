@@ -566,29 +566,60 @@ fn depends_on_main(st: &mut DepState, pf: &Pred<FVarId>, pm: &Pred<MVarId>, e: &
     d.visit(st, e)
 }
 
+/// How a dependency test's predicate is built in its continuation: its Lean value (a free
+/// variable id or a Lean closure) is a capture, the kind plain data (spec 003 FR13).
+#[derive(Clone, Copy)]
+enum PredKind {
+    Never,
+    FVarEq,
+    Lean,
+}
+
+fn fvar_pred(kind: PredKind, v: &Obj) -> Pred<FVarId> {
+    match kind {
+        PredKind::Never => never(),
+        PredKind::FVarEq => fvar_eq(FVarId::from_obj(v.clone())),
+        PredKind::Lean => lean_closure_pred(v.clone()),
+    }
+}
+
+fn mvar_pred(kind: PredKind, v: &Obj) -> Pred<MVarId> {
+    match kind {
+        PredKind::Lean => lean_closure_pred(v.clone()),
+        _ => never(),
+    }
+}
+
+/// A predicate spec: its kind and Lean value (unit when it has none).
+type Spec = (PredKind, Obj);
+
+fn spec_never() -> Spec {
+    (PredKind::Never, Obj::boxed(0))
+}
+
 /// `do let (result, { mctx, .. }) := k |>.run { mctx := (← getMCtx) }; setMCtx mctx; return result`
-/// for a `DependsOn.M Bool` computation `k`, in the monad of `inst`/`mctx_inst`.
+/// for a `DependsOn.M Bool` computation `k` over `caps`, in the monad of `inst`/`mctx_inst`.
 fn run_depends_on(
     inst: &lean_types::init::prelude::Monad<Obj>,
     mctx_inst: &lean_types::lean::metavar_context::MonadMCtx<Obj>,
-    k: impl Fn(&mut DepState) -> bool + 'static,
+    caps: Vec<Obj>,
+    k: impl Fn(&mut DepState, &[Obj]) -> bool + Send + Sync + 'static,
 ) -> Obj {
     use lean_types::lean::metavar_context::MonadMCtxApi;
     let d = crate::monad::Dict::new(inst);
-    let d2 = d.clone();
-    let set = mctx_inst.modify_m_ctx().clone();
-    d.bind(mctx_inst.get_m_ctx().clone(), move |mctx| {
+    let mut all = vec![d.inst(), mctx_inst.modify_m_ctx().clone()];
+    all.extend(caps);
+    d.bind_with(mctx_inst.get_m_ctx().clone(), all, move |c, mctx| {
         use lean_containers::HashSetExt;
         let mut st = DepState {
             visited: lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
             mctx: MetavarContext::from_obj(mctx),
         };
-        let r = k(&mut st);
-        let new_mctx = st.mctx;
-        let f = Closure::from_fn(1, move |_| new_mctx.clone().into_obj());
-        let d3 = d2.clone();
-        d2.bind(Closure::cast_ref(&set).apply1(f.into_obj()), move |_| {
-            d3.pure(Obj::boxed(r as usize))
+        let r = k(&mut st, &c[2..]);
+        let f = Closure::from_fn_with(vec![st.mctx.into_obj()], 1, |c, _| c[0].clone());
+        let set = Closure::cast_ref(&c[1]).apply1(f.into_obj());
+        crate::monad::Dict::of(&c[0]).bind_with(set, vec![c[0].clone()], move |c, _| {
+            crate::monad::Dict::of(&c[0]).pure(Obj::boxed(r as usize))
         })
     })
 }
@@ -597,10 +628,19 @@ fn find_expr_depends_on(
     inst: &lean_types::init::prelude::Monad<Obj>,
     mctx_inst: &lean_types::lean::metavar_context::MonadMCtx<Obj>,
     e: Expr,
-    pf: Pred<FVarId>,
-    pm: Pred<MVarId>,
+    pf: Spec,
+    pm: Spec,
 ) -> Obj {
-    run_depends_on(inst, mctx_inst, move |st| depends_on_main(st, &pf, &pm, &e))
+    let (fk, mk) = (pf.0, pm.0);
+    run_depends_on(
+        inst,
+        mctx_inst,
+        vec![e.into_obj(), pf.1, pm.1],
+        move |st, c| {
+            let (pf, pm) = (fvar_pred(fk, &c[1]), mvar_pred(mk, &c[2]));
+            depends_on_main(st, &pf, &pm, Expr::cast_ref(&c[0]))
+        },
+    )
 }
 
 fn never<T>() -> Pred<T> {
@@ -625,7 +665,8 @@ pub fn expr_depends_on(
     e: Expr,
     fvar_id: FVarId,
 ) -> Obj {
-    find_expr_depends_on(&inst, &mctx_inst, e, fvar_eq(fvar_id), never())
+    let pf = (PredKind::FVarEq, fvar_id.into_obj());
+    find_expr_depends_on(&inst, &mctx_inst, e, pf, spec_never())
 }
 
 /// `dependsOn e fvarId`: `exprDependsOn`.
@@ -650,8 +691,8 @@ pub fn depends_on_pred(
         &inst,
         &mctx_inst,
         e,
-        lean_closure_pred(pf),
-        lean_closure_pred(pm),
+        (PredKind::Lean, pf),
+        (PredKind::Lean, pm),
     )
 }
 
@@ -659,8 +700,8 @@ fn find_local_decl_depends_on_core(
     inst: &lean_types::init::prelude::Monad<Obj>,
     mctx_inst: &lean_types::lean::metavar_context::MonadMCtx<Obj>,
     decl: lean_types::lean::local_context::LocalDecl,
-    pf: Pred<FVarId>,
-    pm: Pred<MVarId>,
+    pf: Spec,
+    pm: Spec,
     generalize_nondep_let: bool,
 ) -> Obj {
     use lean_types::lean::local_context::LocalDeclView;
@@ -677,9 +718,17 @@ fn find_local_decl_depends_on_core(
             if generalize_nondep_let && nondep {
                 find_expr_depends_on(inst, mctx_inst, r#type.clone(), pf, pm)
             } else {
-                let (t, v) = (r#type.clone(), value.clone());
-                run_depends_on(inst, mctx_inst, move |st| {
-                    depends_on_main(st, &pf, &pm, &t) || depends_on_main(st, &pf, &pm, &v)
+                let (fk, mk) = (pf.0, pm.0);
+                let caps = vec![
+                    r#type.clone().into_obj(),
+                    value.clone().into_obj(),
+                    pf.1,
+                    pm.1,
+                ];
+                run_depends_on(inst, mctx_inst, caps, move |st, c| {
+                    let (pf, pm) = (fvar_pred(fk, &c[2]), mvar_pred(mk, &c[3]));
+                    depends_on_main(st, &pf, &pm, Expr::cast_ref(&c[0]))
+                        || depends_on_main(st, &pf, &pm, Expr::cast_ref(&c[1]))
                 })
             }
         }
@@ -700,8 +749,8 @@ pub fn find_local_decl_depends_on(
         &inst,
         &mctx_inst,
         decl,
-        lean_closure_pred(pf),
-        lean_closure_pred(pm),
+        (PredKind::Lean, pf),
+        (PredKind::Lean, pm),
         generalize_nondep_let,
     )
 }
@@ -718,23 +767,25 @@ pub fn local_decl_depends_on(
         &inst,
         &mctx_inst,
         decl,
-        fvar_eq(fvar_id),
-        never(),
+        (PredKind::FVarEq, fvar_id.into_obj()),
+        spec_never(),
         generalize_nondep_let,
     )
 }
 
-/// `return f (← getMCtx)` in the monad of `inst`/`mctx_inst`.
+/// `return f (← getMCtx) caps` in the monad of `inst`/`mctx_inst`.
 fn with_mctx(
     inst: &lean_types::init::prelude::Monad<Obj>,
     mctx_inst: &lean_types::lean::metavar_context::MonadMCtx<Obj>,
-    f: impl Fn(&MetavarContext) -> Obj + 'static,
+    caps: Vec<Obj>,
+    f: impl Fn(&MetavarContext, &[Obj]) -> Obj + Send + Sync + 'static,
 ) -> Obj {
     use lean_types::lean::metavar_context::MonadMCtxApi;
     let d = crate::monad::Dict::new(inst);
-    let k = d.clone();
-    d.bind(mctx_inst.get_m_ctx().clone(), move |m| {
-        k.pure(f(MetavarContext::cast_ref(&m)))
+    let mut all = vec![d.inst()];
+    all.extend(caps);
+    d.bind_with(mctx_inst.get_m_ctx().clone(), all, move |c, m| {
+        crate::monad::Dict::of(&c[0]).pure(f(MetavarContext::cast_ref(&m), &c[1..]))
     })
 }
 
@@ -744,8 +795,9 @@ pub fn get_expr_mvar_assignment_q(
     mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
     m: MVarId,
 ) -> Obj {
-    with_mctx(&inst, &mctx_inst, move |mctx| {
-        lean_types::Option::from_option(mctx.e_assignment().find(&m).cloned()).into_obj()
+    with_mctx(&inst, &mctx_inst, vec![m.into_obj()], |mctx, c| {
+        let m = MVarId::cast_ref(&c[0]);
+        lean_types::Option::from_option(mctx.e_assignment().find(m).cloned()).into_obj()
     })
 }
 
@@ -755,8 +807,9 @@ pub fn get_delayed_mvar_assignment_q(
     mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
     m: MVarId,
 ) -> Obj {
-    with_mctx(&inst, &mctx_inst, move |mctx| {
-        lean_types::Option::from_option(mctx.d_assignment().find(&m).cloned()).into_obj()
+    with_mctx(&inst, &mctx_inst, vec![m.into_obj()], |mctx, c| {
+        let m = MVarId::cast_ref(&c[0]);
+        lean_types::Option::from_option(mctx.d_assignment().find(m).cloned()).into_obj()
     })
 }
 
@@ -766,7 +819,7 @@ pub fn mvar_id_is_assigned(
     mctx_inst: lean_types::lean::metavar_context::MonadMCtx<Obj>,
     m: MVarId,
 ) -> Obj {
-    with_mctx(&inst, &mctx_inst, move |mctx| {
-        Obj::boxed(mctx.e_assignment().contains(&m) as usize)
+    with_mctx(&inst, &mctx_inst, vec![m.into_obj()], |mctx, c| {
+        Obj::boxed(mctx.e_assignment().contains(MVarId::cast_ref(&c[0])) as usize)
     })
 }

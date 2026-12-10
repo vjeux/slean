@@ -24,10 +24,9 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, s: Obj, a: Obj) -> bool {
 }
 /// `forM s f`.
 pub fn for_m(beq: &BEq<Obj>, hash: &Hashable<Obj>, inst: Monad<Obj>, s: Obj, f: Obj) -> Obj {
-    let f = Closure::from_obj(f);
-    let g = Closure::from_fn(2, move |mut args| {
+    let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
         args.pop();
-        f.apply1(args.pop().unwrap())
+        Closure::cast_ref(&c[0]).apply1(args.pop().unwrap())
     });
     s_map::for_m(beq, hash, inst, Map::from_obj(s), g.into_obj())
 }
@@ -37,12 +36,11 @@ pub fn switch(beq: &BEq<Obj>, hash: &Hashable<Obj>, s: Obj) -> Obj {
 }
 /// `fold f init s`.
 pub fn fold(beq: &BEq<Obj>, hash: &Hashable<Obj>, f: Obj, init: Obj, s: Obj) -> Obj {
-    let f = Closure::from_obj(f);
-    let g = Closure::from_fn(3, move |mut args| {
+    let g = Closure::from_fn_with(vec![f], 3, |c, mut args| {
         args.pop();
         let a = args.pop().unwrap();
         let d = args.pop().unwrap();
-        f.apply2(d, a)
+        Closure::cast_ref(&c[0]).apply2(d, a)
     });
     s_map::fold(beq, hash, g.into_obj(), init, Map::from_obj(s))
 }
