@@ -876,3 +876,84 @@ pub(crate) fn with_options_compiler<T>(
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
 }
+
+/// Port entries of `Lean.Compiler.LCNF.Types`' constants and `Expr` tests.
+pub mod const_entries {
+    use super::*;
+
+    fn c(parts: &[&str]) -> Expr {
+        let n = parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+        Expr::r#const(n, lean_types::List::nil())
+    }
+
+    /// `erasedExpr`.
+    pub fn erased_expr() -> Expr {
+        super::erased_expr()
+    }
+    /// `anyExpr`.
+    pub fn any_expr() -> Expr {
+        super::any_expr()
+    }
+    /// `Expr.isVoid`.
+    pub fn expr_is_void(e: &Expr) -> bool {
+        super::is_void(e)
+    }
+    /// `Expr.isErased`.
+    pub fn expr_is_erased(e: &Expr) -> bool {
+        super::is_erased(e)
+    }
+    /// `Expr.isAny`.
+    pub fn expr_is_any(e: &Expr) -> bool {
+        super::is_any(e)
+    }
+    /// `ImpureType.float`.
+    pub fn impure_float() -> Expr {
+        c(&["Float"])
+    }
+    /// `ImpureType.float32`.
+    pub fn impure_float32() -> Expr {
+        c(&["Float32"])
+    }
+    /// `ImpureType.uint8`.
+    pub fn impure_uint8() -> Expr {
+        c(&["UInt8"])
+    }
+    /// `ImpureType.uint16`.
+    pub fn impure_uint16() -> Expr {
+        c(&["UInt16"])
+    }
+    /// `ImpureType.uint32`.
+    pub fn impure_uint32() -> Expr {
+        c(&["UInt32"])
+    }
+    /// `ImpureType.uint64`.
+    pub fn impure_uint64() -> Expr {
+        c(&["UInt64"])
+    }
+    /// `ImpureType.usize`.
+    pub fn impure_usize() -> Expr {
+        c(&["USize"])
+    }
+    /// `ImpureType.erased`.
+    pub fn impure_erased() -> Expr {
+        c(&["lcErased"])
+    }
+    /// `ImpureType.object`.
+    pub fn impure_object() -> Expr {
+        c(&["obj"])
+    }
+    /// `ImpureType.tobject`.
+    pub fn impure_tobject() -> Expr {
+        c(&["tobj"])
+    }
+    /// `ImpureType.tagged`.
+    pub fn impure_tagged() -> Expr {
+        c(&["tagged"])
+    }
+    /// `ImpureType.void`.
+    pub fn impure_void() -> Expr {
+        c(&["lcVoid"])
+    }
+}
