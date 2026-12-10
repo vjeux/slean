@@ -1043,3 +1043,21 @@ static INST_MONAD_EXCEPT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 pub fn inst_monad_except_exception_grind_tactic_m() -> Obj {
     INST_MONAD_EXCEPT.get().clone()
 }
+
+lean_obj::import! {
+    /// `mkTacticInfo mctxBefore goalsBefore stx` as an action (its export).
+    pap fn mk_tactic_info_pap(mctx: Obj, goals: Obj, stx: Obj) -> Closure = "l_Lean_Elab_Tactic_Grind_mkTacticInfo___boxed" / 12;
+}
+
+/// `mkInitialTacticInfo stx`: the action building the tactic's info node from the metavariable
+/// context and unsolved goals before it runs.
+pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
+    let mctx_before = meta(t).mctx();
+    let goals_before = get_unsolved_goal_mvar_ids(t)?;
+    Ok(mk_tactic_info_pap(
+        mctx_before.into_obj(),
+        goals_before.into_obj(),
+        stx.into_obj(),
+    )
+    .into_obj())
+}
