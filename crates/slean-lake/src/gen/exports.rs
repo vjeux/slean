@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 95468a39e62b1984
+//! ports.txt fingerprint: 075bef4a29f3fcb7
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -106,9 +106,10 @@ lean_obj::export! {
         l_Lake_SavedTrace_ok_elim(O, O, O, O) -> O; // Lake.SavedTrace.ok.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lake_SavedTrace_ok_elim___redArg(O, O) -> O; // Lake.SavedTrace.ok.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_Lake_instFromJsonBuildMetadata, l_Lake_instToJsonBuildMetadata, l_Lake_instToOutputJsonArtifact, l_Lake_instToOutputJsonPUnit];
-    globals [l_Lake_instMonadWorkspaceJobM, l_Lake_platformTrace, l_Lake_buildO___lam__2___boxed__const__1];
+    aliases [];
+    globals [l_Lake_buildO___lam__2___boxed__const__1];
     scalar_globals [];
+    global l_Lake_platformTrace = crate::build::common::platform_trace;
     port "Lake.addPlatformTrace" = crate::build::common::add_platform_trace {
         fn l_Lake_addPlatformTrace(x0: &lean_obj::Obj, x1: &lean_types::Option<lean_obj::Obj>, x2: &lean_obj::Obj, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: void) -> lean_obj::Obj;
         boxed l_Lake_addPlatformTrace___boxed;
@@ -117,6 +118,7 @@ lean_obj::export! {
         fn l_Lake_addLeanTrace(x0: &lean_obj::Obj, x1: &lean_types::Option<lean_obj::Obj>, x2: &lean_obj::Obj, x3: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: void) -> lean_obj::Obj;
         boxed l_Lake_addLeanTrace___boxed;
     }
+    global l___private_Lake_Build_Common_0__Lake_BuildMetadata_schemaVersion = crate::build::common::schema_version;
     port "Lake.BuildMetadata.toJson" = crate::build::common::metadata_to_json {
         fn l_Lake_BuildMetadata_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
     }
@@ -446,6 +448,10 @@ lean_obj::export! {
         fn l_Lake_writeBuildTrace___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: void) -> lean_obj::Obj;
         boxed l_Lake_writeBuildTrace___redArg___boxed;
     }
+    global l_Lake_instFromJsonBuildMetadata = crate::build::consts::misc::inst_from_json_build_metadata;
+    global l_Lake_instToJsonBuildMetadata = crate::build::consts::misc::inst_to_json_build_metadata;
+    global l_Lake_instToOutputJsonArtifact = crate::build::consts::misc::inst_to_output_json_artifact;
+    global l_Lake_instToOutputJsonPUnit = crate::build::consts::misc::inst_to_output_json_p_unit;
     port "Lake.instToOutputJsonArtifact._lam_0" = crate::build::consts::misc::to_output_json_artifact_lam_0 {
         fn l_Lake_instToOutputJsonArtifact___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_instToOutputJsonArtifact___lam__0___boxed;
@@ -462,6 +468,7 @@ lean_obj::export! {
         fn l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l___private_Lake_Build_Common_0__Lake_SavedTrace_replayIfUpToDate_x27_replay___boxed;
     }
+    global l_Lake_instMonadWorkspaceJobM = crate::build::consts::job_monad::inst_monad_workspace_job_m;
 }
 
 lean_obj::export! {
@@ -578,7 +585,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lake_Build_Key, runtime_initialize_Lake_Util_Family, runtime_initialize_Lake_Config_Dynlib, runtime_initialize_Lake_Config_Kinds, runtime_initialize_Lake_Util_Name] meta [runtime_initialize_Lake_Config_Kinds, runtime_initialize_Lake_Util_Name];
     forward [
     ];
-    aliases [l_Lake_builtinFacetCommand, l_Lake_customDataDecl, l_Lake_dataTypeDecl, l_Lake_facetDataDecl, l_Lake_libraryDataDecl, l_Lake_moduleDataDecl, l_Lake_packageDataDecl];
+    aliases [];
     globals [];
     scalar_globals [];
     port "Lake.OptDataKind.anonymous" = crate::build::data::anonymous {
@@ -629,6 +636,13 @@ lean_obj::export! {
     global l_Lake_instDataKindBool = crate::build::consts::names::inst_data_kind_bool;
     global l_Lake_instDataKindFilePath = crate::build::consts::names::inst_data_kind_file_path;
     global l_Lake_instDataKindDynlib = crate::build::consts::names::inst_data_kind_dynlib;
+    global l_Lake_dataTypeDecl = crate::build::consts::dsl::data_type_decl;
+    global l_Lake_builtinFacetCommand = crate::build::consts::dsl::builtin_facet_command;
+    global l_Lake_facetDataDecl = crate::build::consts::dsl::facet_data_decl;
+    global l_Lake_packageDataDecl = crate::build::consts::dsl::package_data_decl;
+    global l_Lake_moduleDataDecl = crate::build::consts::dsl::module_data_decl;
+    global l_Lake_libraryDataDecl = crate::build::consts::dsl::library_data_decl;
+    global l_Lake_customDataDecl = crate::build::consts::dsl::custom_data_decl;
 }
 
 lean_obj::export! {
@@ -1219,8 +1233,8 @@ lean_obj::export! {
         l_Lake_instReprJobAction_repr(u8, O) -> O; // Lake.instReprJobAction.repr def (UInt8, @& TObject) : TObject
         l_Lake_instReprJobAction_repr___boxed(O, O) -> O; // Lake.instReprJobAction.repr (boxed)
     ];
-    aliases [l_Lake_JobAction_instMax, l_Lake_JobAction_instMin, l_Lake_Job_instFunctor, l_Lake_Job_instPure, l_Lake_instOrdJobAction, l_Lake_instReprJobAction];
-    globals [l_Lake_JobAction_instLE, l_Lake_JobAction_instLT, l_Lake_instInhabitedJobState, l_Lake_instInhabitedJobState_default];
+    aliases [];
+    globals [];
     scalar_globals [l_Lake_instInhabitedJobAction: u8, l_Lake_instInhabitedJobAction_default: u8];
     port "Lake.JobAction.merge" = crate::build::job_basic::job_action_merge {
         fn l_Lake_JobAction_merge(x0: u8, x1: u8) -> u8;
@@ -1352,6 +1366,16 @@ lean_obj::export! {
     port "Lake.Job.traceRoot._redArg" = crate::build::red_aliases::job_trace_root_red {
         fn l_Lake_Job_traceRoot___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Lake_JobAction_instMax = crate::build::consts::job::job_action_inst_max;
+    global l_Lake_JobAction_instMin = crate::build::consts::job::job_action_inst_min;
+    global l_Lake_JobAction_instLT = crate::build::consts::job::job_action_inst_lt;
+    global l_Lake_JobAction_instLE = crate::build::consts::job::job_action_inst_le;
+    global l_Lake_instOrdJobAction = crate::build::consts::job::inst_ord_job_action;
+    global l_Lake_instReprJobAction = crate::build::consts::job::inst_repr_job_action;
+    global l_Lake_Job_instFunctor = crate::build::consts::job::job_inst_functor;
+    global l_Lake_Job_instPure = crate::build::consts::job::job_inst_pure;
+    global l_Lake_instInhabitedJobState_default = crate::build::consts::job::inst_inhabited_job_state_default;
+    global l_Lake_instInhabitedJobState = crate::build::consts::job::inst_inhabited_job_state;
     port "Lake.JobAction.instMax._lam_0" = crate::build::consts::job::job_action_max_lam_0 {
         fn l_Lake_JobAction_instMax___lam__0(x0: u8, x1: u8) -> u8;
         boxed l_Lake_JobAction_instMax___lam__0___boxed;
@@ -1393,7 +1417,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_instAlternativeJobM, l_Lake_instMonadStateOfJobStateJobM];
+    globals [];
     scalar_globals [];
     port "Lake.updateAction" = crate::build::job_monad::update_action {
         fn l_Lake_updateAction(x0: u8, x1: &lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
@@ -1665,6 +1689,16 @@ lean_obj::export! {
         fn l_Lake_instMonadErrorJobM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
         boxed l_Lake_instMonadErrorJobM___lam__0___boxed;
     }
+    port "Lake.instAlternativeJobM._lam_0" = crate::build::consts::job_monad::alternative_failure_lam_0 {
+        fn l_Lake_instAlternativeJobM___lam__0(x0: _ O, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lake_instAlternativeJobM___lam__0___boxed;
+    }
+    port "Lake.instAlternativeJobM._lam_1" = crate::build::consts::job_monad::alternative_or_else_lam_1 {
+        fn l_Lake_instAlternativeJobM___lam__1(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lake_instAlternativeJobM___lam__1___boxed;
+    }
+    global l_Lake_instAlternativeJobM = crate::build::consts::job_monad::inst_alternative_job_m;
+    global l_Lake_instMonadStateOfJobStateJobM = crate::build::consts::job_monad::inst_monad_state_of_job_state_job_m;
 }
 
 lean_obj::export! {
@@ -1829,7 +1863,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_LeanLib_defaultFacetConfig, l_Lake_LeanLib_elabArtsFacetConfig, l_Lake_LeanLib_extraDepFacetConfig, l_Lake_LeanLib_initFacetConfigs, l_Lake_LeanLib_irArtsFacetConfig, l_Lake_LeanLib_leanArtsFacetConfig, l_Lake_LeanLib_sharedFacetConfig, l_Lake_LeanLib_staticExportFacetConfig, l_Lake_LeanLib_staticFacetConfig, l_Lake_initLibraryFacetConfigs, l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Library_0__Lake_LeanLib_recBuildShared_spec__5];
+    globals [l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Library_0__Lake_LeanLib_recBuildShared_spec__5];
     scalar_globals [];
     port "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildElabArts" = crate::build::library::lean_lib_rec_build_elab_arts {
         fn l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildElabArts(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
@@ -1859,6 +1893,16 @@ lean_obj::export! {
         fn l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildShared(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildShared___boxed;
     }
+    global l_Lake_LeanLib_elabArtsFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_elab_arts_facet_config;
+    global l_Lake_LeanLib_irArtsFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_ir_arts_facet_config;
+    global l_Lake_LeanLib_leanArtsFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_lean_arts_facet_config;
+    global l_Lake_LeanLib_staticFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_static_facet_config;
+    global l_Lake_LeanLib_staticExportFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_static_export_facet_config;
+    global l_Lake_LeanLib_sharedFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_shared_facet_config;
+    global l_Lake_LeanLib_extraDepFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_extra_dep_facet_config;
+    global l_Lake_LeanLib_defaultFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_default_facet_config;
+    global l_Lake_LeanLib_initFacetConfigs = crate::build::consts::facets_lib_pkg::lean_lib_init_facet_configs;
+    global l_Lake_initLibraryFacetConfigs = crate::build::consts::facets_lib_pkg::init_library_facet_configs;
     port "Lake.LeanLib.elabArtsFacetConfig._lam_0" = crate::build::consts::facet_lambdas::lean_lib_unit_format_lam_0 {
         fn l_Lake_LeanLib_elabArtsFacetConfig___lam__0(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_LeanLib_elabArtsFacetConfig___lam__0___boxed;
@@ -1894,8 +1938,8 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lake_Config_FacetConfig, runtime_initialize_Lake_Build_Job_Monad, runtime_initialize_Lake_Build_Infos, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lake_Util_Proc, runtime_initialize_Lake_Build_Job_Register, runtime_initialize_Lake_Build_Common, runtime_initialize_Lake_Build_Target, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
-    aliases [l_Lake_instCheckExistsModule, l_Lake_instGetMTimeModule, l_Lake_instInhabitedModuleDeps_default];
-    globals [l_Lake_Module_bcFacetConfig, l_Lake_Module_bcoFacetConfig, l_Lake_Module_cFacetConfig, l_Lake_Module_coExportFacetConfig, l_Lake_Module_coFacetConfig, l_Lake_Module_coNoExportFacetConfig, l_Lake_Module_depHashFacetConfig, l_Lake_Module_depTraceFacetConfig, l_Lake_Module_depsFacetConfig, l_Lake_Module_dynlibFacetConfig, l_Lake_Module_elabArtsFacetConfig, l_Lake_Module_exportInfoFacetConfig, l_Lake_Module_headerFacetConfig, l_Lake_Module_ileanFacetConfig, l_Lake_Module_importAllArtsFacetConfig, l_Lake_Module_importArtsFacetConfig, l_Lake_Module_importInfoFacetConfig, l_Lake_Module_importsFacetConfig, l_Lake_Module_initFacetConfigs, l_Lake_Module_inputFacetConfig, l_Lake_Module_irArtsFacetConfig, l_Lake_Module_irFacetConfig, l_Lake_Module_irSigFacetConfig, l_Lake_Module_leanArtsFacetConfig, l_Lake_Module_leanFacetConfig, l_Lake_Module_linkInfoExportFacetConfig, l_Lake_Module_linkInfoNoExportFacetConfig, l_Lake_Module_ltarFacetConfig, l_Lake_Module_metaExportInfoFacetConfig, l_Lake_Module_oExportFacetConfig, l_Lake_Module_oFacetConfig, l_Lake_Module_oNoExportFacetConfig, l_Lake_Module_oleanFacetConfig, l_Lake_Module_oleanPrivateFacetConfig, l_Lake_Module_oleanServerFacetConfig, l_Lake_Module_precompileImportsFacetConfig, l_Lake_Module_presetupFacetConfig, l_Lake_Module_setupFacetConfig, l_Lake_Module_transImportsFacetConfig, l_Lake_initModuleFacetConfigs, l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_Module_recParseImports_spec__1, l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_recComputeModuleLinkInfo_spec__11];
+    aliases [];
+    globals [l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_Module_recParseImports_spec__1, l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Module_0__Lake_recComputeModuleLinkInfo_spec__11];
     scalar_globals [];
     port "Lake.Module.checkArtifactsExist" = crate::build::module_misc::check_artifacts_exist {
         fn l_Lake_Module_checkArtifactsExist(x0: lean_obj::Obj, x1: bool, x2: bool, x3: void) -> bool;
@@ -2118,6 +2162,49 @@ lean_obj::export! {
         fn l_Lake_prepareLeanCommand(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::LArray<lean_obj::LString>, x2: lean_obj::Obj, x3: &lean_types::Option<lean_obj::Obj>, x4: &lean_obj::Obj, x5: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: void) -> lean_obj::Obj;
         boxed l_Lake_prepareLeanCommand___boxed;
     }
+    global l_Lake_instCheckExistsModule = crate::build::consts::misc::inst_check_exists_module;
+    global l_Lake_instGetMTimeModule = crate::build::consts::misc::inst_get_mtime_module;
+    global l_Lake_instInhabitedModuleDeps_default = crate::build::consts::misc::inst_inhabited_module_deps_default;
+    global l_Lake_Module_inputFacetConfig = crate::build::consts::facets_module::module_input_facet_config;
+    global l_Lake_Module_leanFacetConfig = crate::build::consts::facets_module::module_lean_facet_config;
+    global l_Lake_Module_headerFacetConfig = crate::build::consts::facets_module::module_header_facet_config;
+    global l_Lake_Module_importsFacetConfig = crate::build::consts::facets_module::module_imports_facet_config;
+    global l_Lake_Module_transImportsFacetConfig = crate::build::consts::facets_module::module_trans_imports_facet_config;
+    global l_Lake_Module_precompileImportsFacetConfig = crate::build::consts::facets_module::module_precompile_imports_facet_config;
+    global l_Lake_Module_importInfoFacetConfig = crate::build::consts::facets_module::module_import_info_facet_config;
+    global l_Lake_Module_exportInfoFacetConfig = crate::build::consts::facets_module::module_export_info_facet_config;
+    global l_Lake_Module_metaExportInfoFacetConfig = crate::build::consts::facets_module::module_meta_export_info_facet_config;
+    global l_Lake_Module_importArtsFacetConfig = crate::build::consts::facets_module::module_import_arts_facet_config;
+    global l_Lake_Module_importAllArtsFacetConfig = crate::build::consts::facets_module::module_import_all_arts_facet_config;
+    global l_Lake_Module_presetupFacetConfig = crate::build::consts::facets_module::module_presetup_facet_config;
+    global l_Lake_Module_depTraceFacetConfig = crate::build::consts::facets_module::module_dep_trace_facet_config;
+    global l_Lake_Module_depHashFacetConfig = crate::build::consts::facets_module::module_dep_hash_facet_config;
+    global l_Lake_Module_depsFacetConfig = crate::build::consts::facets_module::module_deps_facet_config;
+    global l_Lake_Module_setupFacetConfig = crate::build::consts::facets_module::module_setup_facet_config;
+    global l_Lake_Module_ltarFacetConfig = crate::build::consts::facets_module::module_ltar_facet_config;
+    global l_Lake_Module_elabArtsFacetConfig = crate::build::consts::facets_module::module_elab_arts_facet_config;
+    global l_Lake_Module_oleanFacetConfig = crate::build::consts::facets_module::module_olean_facet_config;
+    global l_Lake_Module_oleanServerFacetConfig = crate::build::consts::facets_module::module_olean_server_facet_config;
+    global l_Lake_Module_oleanPrivateFacetConfig = crate::build::consts::facets_module::module_olean_private_facet_config;
+    global l_Lake_Module_ileanFacetConfig = crate::build::consts::facets_module::module_ilean_facet_config;
+    global l_Lake_Module_irArtsFacetConfig = crate::build::consts::facets_module::module_ir_arts_facet_config;
+    global l_Lake_Module_leanArtsFacetConfig = crate::build::consts::facets_module::module_lean_arts_facet_config;
+    global l_Lake_Module_irSigFacetConfig = crate::build::consts::facets_module::module_ir_sig_facet_config;
+    global l_Lake_Module_irFacetConfig = crate::build::consts::facets_module::module_ir_facet_config;
+    global l_Lake_Module_cFacetConfig = crate::build::consts::facets_module::module_c_facet_config;
+    global l_Lake_Module_bcFacetConfig = crate::build::consts::facets_module::module_bc_facet_config;
+    global l_Lake_Module_coExportFacetConfig = crate::build::consts::facets_module::module_co_export_facet_config;
+    global l_Lake_Module_coNoExportFacetConfig = crate::build::consts::facets_module::module_co_no_export_facet_config;
+    global l_Lake_Module_coFacetConfig = crate::build::consts::facets_module::module_co_facet_config;
+    global l_Lake_Module_bcoFacetConfig = crate::build::consts::facets_module::module_bco_facet_config;
+    global l_Lake_Module_oExportFacetConfig = crate::build::consts::facets_module::module_o_export_facet_config;
+    global l_Lake_Module_oNoExportFacetConfig = crate::build::consts::facets_module::module_o_no_export_facet_config;
+    global l_Lake_Module_oFacetConfig = crate::build::consts::facets_module::module_o_facet_config;
+    global l_Lake_Module_linkInfoExportFacetConfig = crate::build::consts::facets_module::module_link_info_export_facet_config;
+    global l_Lake_Module_linkInfoNoExportFacetConfig = crate::build::consts::facets_module::module_link_info_no_export_facet_config;
+    global l_Lake_Module_dynlibFacetConfig = crate::build::consts::facets_module::module_dynlib_facet_config;
+    global l_Lake_Module_initFacetConfigs = crate::build::consts::facets_module::module_init_facet_configs;
+    global l_Lake_initModuleFacetConfigs = crate::build::consts::facets_module::init_module_facet_configs;
     port "Lake.instCheckExistsModule._lam_0" = crate::build::consts::misc::check_exists_module_lam_0 {
         fn l_Lake_instCheckExistsModule___lam__0(x0: lean_obj::Obj, x1: void) -> u8;
         boxed l_Lake_instCheckExistsModule___lam__0___boxed;
@@ -2321,7 +2408,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_Package_barrelFacetConfig, l_Lake_Package_buildCacheFacetConfig, l_Lake_Package_defaultModulesFacetConfig, l_Lake_Package_depsFacetConfig, l_Lake_Package_extraDepFacetConfig, l_Lake_Package_gitHubReleaseFacetConfig, l_Lake_Package_initFacetConfigs, l_Lake_Package_optBarrelFacetConfig, l_Lake_Package_optBuildCacheFacetConfig, l_Lake_Package_optGitHubReleaseFacetConfig, l_Lake_Package_transDepsFacetConfig, l_Lake_initPackageFacetConfigs, l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Package_0__Lake_Package_recComputeTransDeps_spec__2];
+    globals [l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Package_0__Lake_Package_recComputeTransDeps_spec__2];
     scalar_globals [];
     port "_private.Lake.Build.Package.0.Lake.Package.recFetchDeps" = crate::build::package::package_rec_fetch_deps {
         fn l___private_Lake_Build_Package_0__Lake_Package_recFetchDeps(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_types::Option<lean_obj::Obj>, x3: &lean_obj::Obj, x4: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
@@ -2381,6 +2468,18 @@ lean_obj::export! {
         boxed l_Lake_Package_afterBuildCacheSync___boxed;
         red_arg l_Lake_Package_afterBuildCacheSync___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void) boxed l_Lake_Package_afterBuildCacheSync___redArg___boxed;
     }
+    global l_Lake_Package_depsFacetConfig = crate::build::consts::facets_lib_pkg::package_deps_facet_config;
+    global l_Lake_Package_transDepsFacetConfig = crate::build::consts::facets_lib_pkg::package_trans_deps_facet_config;
+    global l_Lake_Package_defaultModulesFacetConfig = crate::build::consts::facets_lib_pkg::package_default_modules_facet_config;
+    global l_Lake_Package_optBuildCacheFacetConfig = crate::build::consts::facets_lib_pkg::package_opt_build_cache_facet_config;
+    global l_Lake_Package_extraDepFacetConfig = crate::build::consts::facets_lib_pkg::package_extra_dep_facet_config;
+    global l_Lake_Package_buildCacheFacetConfig = crate::build::consts::facets_lib_pkg::package_build_cache_facet_config;
+    global l_Lake_Package_optBarrelFacetConfig = crate::build::consts::facets_lib_pkg::package_opt_barrel_facet_config;
+    global l_Lake_Package_barrelFacetConfig = crate::build::consts::facets_lib_pkg::package_barrel_facet_config;
+    global l_Lake_Package_optGitHubReleaseFacetConfig = crate::build::consts::facets_lib_pkg::package_opt_git_hub_release_facet_config;
+    global l_Lake_Package_gitHubReleaseFacetConfig = crate::build::consts::facets_lib_pkg::package_git_hub_release_facet_config;
+    global l_Lake_Package_initFacetConfigs = crate::build::consts::facets_lib_pkg::package_init_facet_configs;
+    global l_Lake_initPackageFacetConfigs = crate::build::consts::facets_lib_pkg::init_package_facet_configs;
     port "Lake.Package.extraDepFacetConfig._lam_0" = crate::build::consts::facet_lambdas::package_unit_format_lam_0 {
         fn l_Lake_Package_extraDepFacetConfig___lam__0(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Package_extraDepFacetConfig___lam__0___boxed;
@@ -2421,7 +2520,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__1, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__2, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__3, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__4, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__5, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__6, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__7, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__8];
+    globals [l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__1, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__2, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__3, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__4, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__5, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__6, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__7, l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames___closed__0___boxed__const__8];
     scalar_globals [l_Lake_noBuildCode: u32];
     port "_private.Lake.Build.Run.0.Lake.flush" = crate::build::run::lake_flush {
         fn l___private_Lake_Build_Run_0__Lake_flush(x0: lean_types::init::system::io::Stream, x1: void) -> ();
@@ -2431,6 +2530,8 @@ lean_obj::export! {
         fn l___private_Lake_Build_Run_0__Lake_print_x21(x0: lean_types::init::system::io::Stream, x1: lean_obj::LString, x2: void) -> ();
         boxed l___private_Lake_Build_Run_0__Lake_print_x21___boxed;
     }
+    global l___private_Lake_Build_Run_0__Lake_Ansi_resetLine = crate::build::run::reset_line;
+    global l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames = crate::build::run::spinner_frames;
     port "_private.Lake.Build.Run.0.Lake.Monitor.print" = crate::build::run::print {
         fn l___private_Lake_Build_Run_0__Lake_Monitor_print(x0: lean_obj::LString, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_types::Prod<lean_obj::Obj, lean_obj::Obj>;
         boxed l___private_Lake_Build_Run_0__Lake_Monitor_print___boxed;
@@ -2799,8 +2900,8 @@ lean_obj::export! {
         l_Lake_instReprHash_repr___redArg(u64) -> O; // Lake.instReprHash.repr._redArg def (UInt64) : TObject
         l_Lake_instReprHash_repr___redArg___boxed(O) -> O; // Lake.instReprHash.repr._redArg (boxed)
     ];
-    aliases [l_Lake_BuildTrace_instCoeHash, l_Lake_BuildTrace_instCoeMTime, l_Lake_BuildTrace_instMixTrace, l_Lake_Hash_instFromJson, l_Lake_Hash_instHashable, l_Lake_Hash_instMixTrace, l_Lake_Hash_instToJson, l_Lake_Hash_instToString, l_Lake_MTime_instBEq, l_Lake_MTime_instMax, l_Lake_MTime_instMin, l_Lake_MTime_instMixTrace, l_Lake_MTime_instOrd, l_Lake_MTime_instRepr, l_Lake_instCheckExistsFilePath, l_Lake_instCoeTextFilePathFilePath, l_Lake_instComputeHashFilePathIO, l_Lake_instComputeHashTextFilePathIO, l_Lake_instGetMTimeFilePath, l_Lake_instGetMTimeTextFilePath, l_Lake_instReprBuildTrace, l_Lake_instReprHash, l_Lake_instToStringTextFilePath];
-    globals [l_Lake_BuildTrace_instNilTrace, l_Lake_MTime_instLE, l_Lake_MTime_instLT, l_Lake_MTime_instNilTrace, l_Lake_MTime_instOfNat];
+    aliases [];
+    globals [];
     scalar_globals [l_Lake_Hash_instNilTrace: u64, l_Lake_Hash_nil: u64];
     port "Lake.Hash.ofHex" = crate::build::trace::of_hex_port {
         fn l_Lake_Hash_ofHex(x0: &lean_obj::LString) -> u64;
@@ -3028,6 +3129,34 @@ lean_obj::export! {
         fn l_Lake_pureHash___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u64;
         boxed l_Lake_pureHash___redArg___boxed;
     }
+    global l_Lake_BuildTrace_instCoeHash = crate::build::consts::trace::build_trace_inst_coe_hash;
+    global l_Lake_BuildTrace_instCoeMTime = crate::build::consts::trace::build_trace_inst_coe_mtime;
+    global l_Lake_BuildTrace_instMixTrace = crate::build::consts::trace::build_trace_inst_mix_trace;
+    global l_Lake_BuildTrace_instNilTrace = crate::build::consts::trace::build_trace_inst_nil_trace;
+    global l_Lake_Hash_instFromJson = crate::build::consts::trace::hash_inst_from_json;
+    global l_Lake_Hash_instHashable = crate::build::consts::trace::hash_inst_hashable;
+    global l_Lake_Hash_instMixTrace = crate::build::consts::trace::hash_inst_mix_trace;
+    global l_Lake_Hash_instToJson = crate::build::consts::trace::hash_inst_to_json;
+    global l_Lake_Hash_instToString = crate::build::consts::trace::hash_inst_to_string;
+    global l_Lake_MTime_instBEq = crate::build::consts::trace::mtime_inst_beq;
+    global l_Lake_MTime_instOrd = crate::build::consts::trace::mtime_inst_ord;
+    global l_Lake_MTime_instRepr = crate::build::consts::trace::mtime_inst_repr;
+    global l_Lake_MTime_instLT = crate::build::consts::trace::mtime_inst_lt;
+    global l_Lake_MTime_instLE = crate::build::consts::trace::mtime_inst_le;
+    global l_Lake_MTime_instMin = crate::build::consts::trace::mtime_inst_min;
+    global l_Lake_MTime_instMax = crate::build::consts::trace::mtime_inst_max;
+    global l_Lake_MTime_instMixTrace = crate::build::consts::trace::mtime_inst_mix_trace;
+    global l_Lake_MTime_instNilTrace = crate::build::consts::trace::mtime_inst_nil_trace;
+    global l_Lake_MTime_instOfNat = crate::build::consts::trace::mtime_inst_of_nat;
+    global l_Lake_instCheckExistsFilePath = crate::build::consts::trace::inst_check_exists_file_path;
+    global l_Lake_instCoeTextFilePathFilePath = crate::build::consts::trace::text_file_path_path;
+    global l_Lake_instToStringTextFilePath = crate::build::consts::trace::inst_to_string_text_file_path;
+    global l_Lake_instComputeHashFilePathIO = crate::build::consts::trace::inst_compute_hash_file_path_io;
+    global l_Lake_instComputeHashTextFilePathIO = crate::build::consts::trace::inst_compute_hash_text_file_path_io;
+    global l_Lake_instGetMTimeFilePath = crate::build::consts::trace::inst_get_mtime_file_path;
+    global l_Lake_instGetMTimeTextFilePath = crate::build::consts::trace::inst_get_mtime_text_file_path;
+    global l_Lake_instReprBuildTrace = crate::build::consts::trace::inst_repr_build_trace;
+    global l_Lake_instReprHash = crate::build::consts::trace::inst_repr_hash;
     port "Lake.BuildTrace.instCoeHash._lam_0" = crate::build::consts::trace::coe_hash_lam_0 {
         fn l_Lake_BuildTrace_instCoeHash___lam__0(x0: u64) -> lean_obj::Obj;
         boxed l_Lake_BuildTrace_instCoeHash___lam__0___boxed;
@@ -3678,8 +3807,8 @@ lean_obj::export! {
         l_Lake_instReprInitTemplate_repr(u8, O) -> O; // Lake.instReprInitTemplate.repr def (UInt8, @& TObject) : TObject
         l_Lake_instReprInitTemplate_repr___boxed(O, O) -> O; // Lake.instReprInitTemplate.repr (boxed)
     ];
-    aliases [l_Lake_defaultExeRoot, l_Lake_instReprInitTemplate];
-    globals [l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__2_spec__2___redArg___closed__0___boxed__const__1, l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__2_spec__2___redArg___closed__1___boxed__const__1, l___private_Lake_CLI_Init_0__Lake_gitignoreContents, l___private_Lake_CLI_Init_0__Lake_mainFileName];
+    aliases [];
+    globals [l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__2_spec__2___redArg___closed__0___boxed__const__1, l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__2_spec__2___redArg___closed__1___boxed__const__1];
     scalar_globals [l_Lake_instInhabitedInitTemplate: u8];
     port "_private.Lake.CLI.Init.0.Lake.libRootFileContents" = crate::cli::init::lib_root_file_contents {
         fn l___private_Lake_CLI_Init_0__Lake_libRootFileContents(x0: &lean_obj::LString, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
@@ -3760,6 +3889,15 @@ lean_obj::export! {
         fn l_Lake_new(x0: lean_obj::LString, x1: u8, x2: u8, x3: lean_obj::Obj, x4: lean_types::init::system::file_path::FilePath, x5: bool, x6: &lean_obj::Obj, x7: void) -> eio ();
         boxed l_Lake_new___boxed;
     }
+    global l___private_Lake_CLI_Init_0__Lake_leanActionWorkflowContents = crate::cli::init::lean_action_workflow_contents;
+    global l___private_Lake_CLI_Init_0__Lake_mathBuildActionWorkflowContents = crate::cli::init::math_build_action_workflow_contents;
+    global l___private_Lake_CLI_Init_0__Lake_mathUpdateActionWorkflowContents = crate::cli::init::math_update_action_workflow_contents;
+    global l___private_Lake_CLI_Init_0__Lake_createReleaseActionWorkflowContents = crate::cli::init::create_release_action_workflow_contents;
+    global l_Lake_defaultExeRoot = crate::cli::init::default_exe_root;
+    global l___private_Lake_CLI_Init_0__Lake_gitignoreContents = crate::cli::init::gitignore_contents;
+    global l___private_Lake_CLI_Init_0__Lake_basicFileContents = crate::cli::init::basic_file_contents;
+    global l___private_Lake_CLI_Init_0__Lake_mainFileName = crate::cli::init::main_file_name;
+    global l___private_Lake_CLI_Init_0__Lake_exeFileContents = crate::cli::init::exe_file_contents;
     port "_private.Lake.CLI.Init.0.Lake.validatePkgName" = crate::cli::init::validate_pkg_name_port {
         fn l___private_Lake_CLI_Init_0__Lake_validatePkgName(x0: lean_obj::LString, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l___private_Lake_CLI_Init_0__Lake_validatePkgName___boxed;
@@ -3772,6 +3910,7 @@ lean_obj::export! {
         fn l___private_Lake_CLI_Init_0__Lake_initPkg(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::init::prelude::Name, x2: u8, x3: u8, x4: lean_obj::Obj, x5: bool, x6: &lean_obj::Obj, x7: void) -> eio ();
         boxed l___private_Lake_CLI_Init_0__Lake_initPkg___boxed;
     }
+    global l_Lake_instReprInitTemplate = crate::build::consts::cli_load::inst_repr_init_template;
 }
 
 lean_obj::export! {
@@ -11637,12 +11776,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lake_build_common_pending;
-    global l_Lake_platformTrace = crate::build::common::platform_trace;
-    global l___private_Lake_Build_Common_0__Lake_BuildMetadata_schemaVersion = crate::build::common::schema_version;
-    global l_Lake_instFromJsonBuildMetadata = crate::build::consts::misc::inst_from_json_build_metadata;
-    global l_Lake_instToJsonBuildMetadata = crate::build::consts::misc::inst_to_json_build_metadata;
-    global l_Lake_instToOutputJsonArtifact = crate::build::consts::misc::inst_to_output_json_artifact;
-    global l_Lake_instToOutputJsonPUnit = crate::build::consts::misc::inst_to_output_json_p_unit;
     port "Lake.cacheArtifact" = crate::build::common::cache_artifact_m {
         fn l_Lake_cacheArtifact(x0: _ O, x1: lean_obj::Obj, x2: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::system::file_path::FilePath, x5: lean_obj::LString, x6: bool, x7: bool, x8: bool) -> lean_obj::Obj;
         boxed l_Lake_cacheArtifact___boxed;
@@ -11686,16 +11819,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lake_build_job_basic_pending;
-    global l_Lake_JobAction_instMax = crate::build::consts::job::job_action_inst_max;
-    global l_Lake_JobAction_instMin = crate::build::consts::job::job_action_inst_min;
-    global l_Lake_JobAction_instLT = crate::build::consts::job::job_action_inst_lt;
-    global l_Lake_JobAction_instLE = crate::build::consts::job::job_action_inst_le;
-    global l_Lake_instOrdJobAction = crate::build::consts::job::inst_ord_job_action;
-    global l_Lake_instReprJobAction = crate::build::consts::job::inst_repr_job_action;
-    global l_Lake_Job_instFunctor = crate::build::consts::job::job_inst_functor;
-    global l_Lake_Job_instPure = crate::build::consts::job::job_inst_pure;
-    global l_Lake_instInhabitedJobState_default = crate::build::consts::job::inst_inhabited_job_state_default;
-    global l_Lake_instInhabitedJobState = crate::build::consts::job::inst_inhabited_job_state;
     port "Lake.instCoeOutJobOpaqueJob" = crate::build::consts::job::inst_coe_out_job_opaque_job {
         fn l_Lake_instCoeOutJobOpaqueJob(x0: _ O) -> lean_types::init::coe::CoeOut<lean_obj::Obj>;
         red_arg l_Lake_instCoeOutJobOpaqueJob___redArg(void) boxed l_Lake_instCoeOutJobOpaqueJob___redArg___boxed;
@@ -11735,16 +11858,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lake_build_library_pending;
-    global l_Lake_LeanLib_elabArtsFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_elab_arts_facet_config;
-    global l_Lake_LeanLib_irArtsFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_ir_arts_facet_config;
-    global l_Lake_LeanLib_leanArtsFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_lean_arts_facet_config;
-    global l_Lake_LeanLib_staticFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_static_facet_config;
-    global l_Lake_LeanLib_staticExportFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_static_export_facet_config;
-    global l_Lake_LeanLib_sharedFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_shared_facet_config;
-    global l_Lake_LeanLib_extraDepFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_extra_dep_facet_config;
-    global l_Lake_LeanLib_defaultFacetConfig = crate::build::consts::facets_lib_pkg::lean_lib_default_facet_config;
-    global l_Lake_LeanLib_initFacetConfigs = crate::build::consts::facets_lib_pkg::lean_lib_init_facet_configs;
-    global l_Lake_initLibraryFacetConfigs = crate::build::consts::facets_lib_pkg::init_library_facet_configs;
     port "Lake.LeanLib.elabArtsFacetConfig._lam_0" = crate::build::consts::facet_lambdas::lean_lib_unit_format_lam_0 {
         fn l_Lake_LeanLib_elabArtsFacetConfig___lam__0(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_LeanLib_elabArtsFacetConfig___lam__0___boxed;
@@ -11765,49 +11878,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lake_build_module_pending;
-    global l_Lake_instCheckExistsModule = crate::build::consts::misc::inst_check_exists_module;
-    global l_Lake_instGetMTimeModule = crate::build::consts::misc::inst_get_mtime_module;
-    global l_Lake_instInhabitedModuleDeps_default = crate::build::consts::misc::inst_inhabited_module_deps_default;
-    global l_Lake_Module_inputFacetConfig = crate::build::consts::facets_module::module_input_facet_config;
-    global l_Lake_Module_leanFacetConfig = crate::build::consts::facets_module::module_lean_facet_config;
-    global l_Lake_Module_headerFacetConfig = crate::build::consts::facets_module::module_header_facet_config;
-    global l_Lake_Module_importsFacetConfig = crate::build::consts::facets_module::module_imports_facet_config;
-    global l_Lake_Module_transImportsFacetConfig = crate::build::consts::facets_module::module_trans_imports_facet_config;
-    global l_Lake_Module_precompileImportsFacetConfig = crate::build::consts::facets_module::module_precompile_imports_facet_config;
-    global l_Lake_Module_importInfoFacetConfig = crate::build::consts::facets_module::module_import_info_facet_config;
-    global l_Lake_Module_exportInfoFacetConfig = crate::build::consts::facets_module::module_export_info_facet_config;
-    global l_Lake_Module_metaExportInfoFacetConfig = crate::build::consts::facets_module::module_meta_export_info_facet_config;
-    global l_Lake_Module_importArtsFacetConfig = crate::build::consts::facets_module::module_import_arts_facet_config;
-    global l_Lake_Module_importAllArtsFacetConfig = crate::build::consts::facets_module::module_import_all_arts_facet_config;
-    global l_Lake_Module_presetupFacetConfig = crate::build::consts::facets_module::module_presetup_facet_config;
-    global l_Lake_Module_depTraceFacetConfig = crate::build::consts::facets_module::module_dep_trace_facet_config;
-    global l_Lake_Module_depHashFacetConfig = crate::build::consts::facets_module::module_dep_hash_facet_config;
-    global l_Lake_Module_depsFacetConfig = crate::build::consts::facets_module::module_deps_facet_config;
-    global l_Lake_Module_setupFacetConfig = crate::build::consts::facets_module::module_setup_facet_config;
-    global l_Lake_Module_ltarFacetConfig = crate::build::consts::facets_module::module_ltar_facet_config;
-    global l_Lake_Module_elabArtsFacetConfig = crate::build::consts::facets_module::module_elab_arts_facet_config;
-    global l_Lake_Module_oleanFacetConfig = crate::build::consts::facets_module::module_olean_facet_config;
-    global l_Lake_Module_oleanServerFacetConfig = crate::build::consts::facets_module::module_olean_server_facet_config;
-    global l_Lake_Module_oleanPrivateFacetConfig = crate::build::consts::facets_module::module_olean_private_facet_config;
-    global l_Lake_Module_ileanFacetConfig = crate::build::consts::facets_module::module_ilean_facet_config;
-    global l_Lake_Module_irArtsFacetConfig = crate::build::consts::facets_module::module_ir_arts_facet_config;
-    global l_Lake_Module_leanArtsFacetConfig = crate::build::consts::facets_module::module_lean_arts_facet_config;
-    global l_Lake_Module_irSigFacetConfig = crate::build::consts::facets_module::module_ir_sig_facet_config;
-    global l_Lake_Module_irFacetConfig = crate::build::consts::facets_module::module_ir_facet_config;
-    global l_Lake_Module_cFacetConfig = crate::build::consts::facets_module::module_c_facet_config;
-    global l_Lake_Module_bcFacetConfig = crate::build::consts::facets_module::module_bc_facet_config;
-    global l_Lake_Module_coExportFacetConfig = crate::build::consts::facets_module::module_co_export_facet_config;
-    global l_Lake_Module_coNoExportFacetConfig = crate::build::consts::facets_module::module_co_no_export_facet_config;
-    global l_Lake_Module_coFacetConfig = crate::build::consts::facets_module::module_co_facet_config;
-    global l_Lake_Module_bcoFacetConfig = crate::build::consts::facets_module::module_bco_facet_config;
-    global l_Lake_Module_oExportFacetConfig = crate::build::consts::facets_module::module_o_export_facet_config;
-    global l_Lake_Module_oNoExportFacetConfig = crate::build::consts::facets_module::module_o_no_export_facet_config;
-    global l_Lake_Module_oFacetConfig = crate::build::consts::facets_module::module_o_facet_config;
-    global l_Lake_Module_linkInfoExportFacetConfig = crate::build::consts::facets_module::module_link_info_export_facet_config;
-    global l_Lake_Module_linkInfoNoExportFacetConfig = crate::build::consts::facets_module::module_link_info_no_export_facet_config;
-    global l_Lake_Module_dynlibFacetConfig = crate::build::consts::facets_module::module_dynlib_facet_config;
-    global l_Lake_Module_initFacetConfigs = crate::build::consts::facets_module::module_init_facet_configs;
-    global l_Lake_initModuleFacetConfigs = crate::build::consts::facets_module::init_module_facet_configs;
     port "Lake.Module.inputFacetConfig._lam_0" = crate::build::consts::facet_lambdas::module_input_format_lam_0 {
         fn l_Lake_Module_inputFacetConfig___lam__0(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Module_inputFacetConfig___lam__0___boxed;
@@ -11965,18 +12035,6 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lake_build_package_pending;
-    global l_Lake_Package_depsFacetConfig = crate::build::consts::facets_lib_pkg::package_deps_facet_config;
-    global l_Lake_Package_transDepsFacetConfig = crate::build::consts::facets_lib_pkg::package_trans_deps_facet_config;
-    global l_Lake_Package_defaultModulesFacetConfig = crate::build::consts::facets_lib_pkg::package_default_modules_facet_config;
-    global l_Lake_Package_optBuildCacheFacetConfig = crate::build::consts::facets_lib_pkg::package_opt_build_cache_facet_config;
-    global l_Lake_Package_extraDepFacetConfig = crate::build::consts::facets_lib_pkg::package_extra_dep_facet_config;
-    global l_Lake_Package_buildCacheFacetConfig = crate::build::consts::facets_lib_pkg::package_build_cache_facet_config;
-    global l_Lake_Package_optBarrelFacetConfig = crate::build::consts::facets_lib_pkg::package_opt_barrel_facet_config;
-    global l_Lake_Package_barrelFacetConfig = crate::build::consts::facets_lib_pkg::package_barrel_facet_config;
-    global l_Lake_Package_optGitHubReleaseFacetConfig = crate::build::consts::facets_lib_pkg::package_opt_git_hub_release_facet_config;
-    global l_Lake_Package_gitHubReleaseFacetConfig = crate::build::consts::facets_lib_pkg::package_git_hub_release_facet_config;
-    global l_Lake_Package_initFacetConfigs = crate::build::consts::facets_lib_pkg::package_init_facet_configs;
-    global l_Lake_initPackageFacetConfigs = crate::build::consts::facets_lib_pkg::init_package_facet_configs;
     port "Lake.Package.extraDepFacetConfig._lam_0" = crate::build::consts::facet_lambdas::package_unit_format_lam_0 {
         fn l_Lake_Package_extraDepFacetConfig___lam__0(x0: u8, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Package_extraDepFacetConfig___lam__0___boxed;
@@ -12001,58 +12059,6 @@ lean_obj::export! {
         fn l_Lake_Package_gitHubReleaseFacetConfig___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: lean_obj::Obj, x10: void) -> lean_obj::Obj;
         boxed l_Lake_Package_gitHubReleaseFacetConfig___lam__2___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lake_build_run_pending;
-    global l___private_Lake_Build_Run_0__Lake_Ansi_resetLine = crate::build::run::reset_line;
-    global l___private_Lake_Build_Run_0__Lake_Monitor_spinnerFrames = crate::build::run::spinner_frames;
-}
-
-lean_obj::export! {
-    pending lake_build_trace_pending;
-    global l_Lake_BuildTrace_instCoeHash = crate::build::consts::trace::build_trace_inst_coe_hash;
-    global l_Lake_BuildTrace_instCoeMTime = crate::build::consts::trace::build_trace_inst_coe_mtime;
-    global l_Lake_BuildTrace_instMixTrace = crate::build::consts::trace::build_trace_inst_mix_trace;
-    global l_Lake_BuildTrace_instNilTrace = crate::build::consts::trace::build_trace_inst_nil_trace;
-    global l_Lake_Hash_instFromJson = crate::build::consts::trace::hash_inst_from_json;
-    global l_Lake_Hash_instHashable = crate::build::consts::trace::hash_inst_hashable;
-    global l_Lake_Hash_instMixTrace = crate::build::consts::trace::hash_inst_mix_trace;
-    global l_Lake_Hash_instToJson = crate::build::consts::trace::hash_inst_to_json;
-    global l_Lake_Hash_instToString = crate::build::consts::trace::hash_inst_to_string;
-    global l_Lake_MTime_instBEq = crate::build::consts::trace::mtime_inst_beq;
-    global l_Lake_MTime_instOrd = crate::build::consts::trace::mtime_inst_ord;
-    global l_Lake_MTime_instRepr = crate::build::consts::trace::mtime_inst_repr;
-    global l_Lake_MTime_instLT = crate::build::consts::trace::mtime_inst_lt;
-    global l_Lake_MTime_instLE = crate::build::consts::trace::mtime_inst_le;
-    global l_Lake_MTime_instMin = crate::build::consts::trace::mtime_inst_min;
-    global l_Lake_MTime_instMax = crate::build::consts::trace::mtime_inst_max;
-    global l_Lake_MTime_instMixTrace = crate::build::consts::trace::mtime_inst_mix_trace;
-    global l_Lake_MTime_instNilTrace = crate::build::consts::trace::mtime_inst_nil_trace;
-    global l_Lake_MTime_instOfNat = crate::build::consts::trace::mtime_inst_of_nat;
-    global l_Lake_instCheckExistsFilePath = crate::build::consts::trace::inst_check_exists_file_path;
-    global l_Lake_instCoeTextFilePathFilePath = crate::build::consts::trace::text_file_path_path;
-    global l_Lake_instToStringTextFilePath = crate::build::consts::trace::inst_to_string_text_file_path;
-    global l_Lake_instComputeHashFilePathIO = crate::build::consts::trace::inst_compute_hash_file_path_io;
-    global l_Lake_instComputeHashTextFilePathIO = crate::build::consts::trace::inst_compute_hash_text_file_path_io;
-    global l_Lake_instGetMTimeFilePath = crate::build::consts::trace::inst_get_mtime_file_path;
-    global l_Lake_instGetMTimeTextFilePath = crate::build::consts::trace::inst_get_mtime_text_file_path;
-    global l_Lake_instReprBuildTrace = crate::build::consts::trace::inst_repr_build_trace;
-    global l_Lake_instReprHash = crate::build::consts::trace::inst_repr_hash;
-}
-
-lean_obj::export! {
-    pending lake_cli_init_pending;
-    global l___private_Lake_CLI_Init_0__Lake_leanActionWorkflowContents = crate::cli::init::lean_action_workflow_contents;
-    global l___private_Lake_CLI_Init_0__Lake_mathBuildActionWorkflowContents = crate::cli::init::math_build_action_workflow_contents;
-    global l___private_Lake_CLI_Init_0__Lake_mathUpdateActionWorkflowContents = crate::cli::init::math_update_action_workflow_contents;
-    global l___private_Lake_CLI_Init_0__Lake_createReleaseActionWorkflowContents = crate::cli::init::create_release_action_workflow_contents;
-    global l_Lake_defaultExeRoot = crate::cli::init::default_exe_root;
-    global l___private_Lake_CLI_Init_0__Lake_gitignoreContents = crate::cli::init::gitignore_contents;
-    global l___private_Lake_CLI_Init_0__Lake_basicFileContents = crate::cli::init::basic_file_contents;
-    global l___private_Lake_CLI_Init_0__Lake_mainFileName = crate::cli::init::main_file_name;
-    global l___private_Lake_CLI_Init_0__Lake_exeFileContents = crate::cli::init::exe_file_contents;
-    global l_Lake_instReprInitTemplate = crate::build::consts::cli_load::inst_repr_init_template;
 }
 
 lean_obj::export! {
