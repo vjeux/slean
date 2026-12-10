@@ -636,3 +636,4 @@ _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldLHS.toSyntax = st
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax = struct_inst::field_view_to_syntax
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.addStructField = struct_inst::add_struct_field
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getFieldDefaultValue? = struct_inst::get_field_default_value_q
+_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstView = struct_inst::elab_struct_inst_view

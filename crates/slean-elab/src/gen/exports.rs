@@ -3472,6 +3472,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValue_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, lean_types::lean::expr::Expr>> via lean_types::monad::StructInstM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_getFieldDefaultValue_x3f___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.elabStructInstView" = crate::struct_inst::elab_struct_inst_view {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView(x0: lean_types::lean::elab::struct_inst::StructInstView, x1: lean_types::init::prelude::Name, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView___boxed;
+    }
 }
 
 lean_obj::export! {

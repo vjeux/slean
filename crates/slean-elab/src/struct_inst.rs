@@ -603,14 +603,7 @@ pub fn elab_struct_inst_default(
             let s = StructInstView::mk(stx, lean_obj::LArray::new(), sources_view);
             crate::synthetic_m_vars::with_synthesize(
                 m,
-                |m| {
-                    lean_calls::lean::elab::struct_inst::elab_struct_inst_view(
-                        m,
-                        s,
-                        struct_name,
-                        struct_type_q,
-                    )
-                },
+                |m| elab_struct_inst_view(m, s, struct_name, struct_type_q),
                 0,
             )
         },
@@ -1389,4 +1382,109 @@ pub fn get_field_default_value_q(
         return Ok(LOption::none());
     }
     Ok(r)
+}
+
+/// `elabStructInstView s structName structType?`: the structure instance elaborated by `main` in
+/// `StructInstM`, over the constructor header and the expanded fields.
+pub fn elab_struct_inst_view(
+    m: &mut lean_types::monad::TermM<'_>,
+    s: lean_types::lean::elab::struct_inst::StructInstView,
+    struct_name: Name,
+    struct_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+    use lean_types::lean::elab::struct_inst::{
+        CtorHeaderResultApi, SourcesViewApi, StructInstContext, StructInstContextApi,
+        StructInstState, StructInstStateApi, StructInstViewApi,
+    };
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::{OptionApi as _, ProdApi};
+    let r = s.r#ref().clone();
+    crate::term::term_elab_m::with_ref(m, &r, move |m| {
+        let env = m.inner().inner().with_state(|st| st.env().clone());
+        let ctor_val = lean_calls::lean::structure::get_structure_ctor(env, struct_name.clone());
+        if lean_calls::lean::elab::struct_inst::is_inaccessible_private_name_at_elab_struct_inst_view(
+            m,
+            ctor_val.to_constant_val().name().clone(),
+        )? {
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    text("invalid {...} notation, constructor for `"),
+                    lean_calls::lean::message::of_const_name(struct_name.clone(), false),
+                ),
+                text("` is marked as private"),
+            );
+            return lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg).map(|_| unreachable!("throwError returns no value"));
+        }
+        let hdr = mk_ctor_header(m, ctor_val, struct_type_q)?;
+        let recover = m.ctx().err_to_sorry();
+        let expanded = expand_fields(m.inner_mut(), struct_name.clone(), s.fields(), recover)?;
+        let fields = add_source_fields(
+            m.inner_mut(),
+            struct_name.clone(),
+            s.sources().explicit(),
+            expanded.snd().clone(),
+        )?;
+        let f2 = fields.clone();
+        slean_core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
+            let list = lean_calls::lean::elab::struct_inst::fields_to_list_at_elab_struct_inst_view(
+                lean_types::List::from_vec(vec![]),
+                &f2,
+            );
+            use lean_types::lean::message::MessageDataApi as _;
+            let inst = lean_calls::lean::elab::struct_inst::INST_TO_MESSAGE_DATA_EXPANDED_FIELD
+                .get()
+                .clone();
+            use lean_types::lean::message::ToMessageDataApi as _;
+            let to_msg = Closure::cast_ref(inst.to_message_data()).clone();
+            let items: Vec<MessageData> = list
+                .iter()
+                .map(|p| {
+                    let fm = MessageData::from_obj(to_msg.apply1(p.snd().clone().into_obj()));
+                    MessageData::group(MessageData::compose(
+                        text("- "),
+                        MessageData::nest(lean_obj::Nat::from_u64(2), fm),
+                    ))
+                })
+                .collect();
+            MessageData::compose(
+                text("expanded fields:\n"),
+                lean_calls::lean::message::join_sep(lean_types::List::from_vec(items), text("\n")),
+            )
+        })?;
+        let ellipsis = s.sources().implicit().get().is_some();
+        let use_inhabited = s.sources().use_inhabited();
+        let in_pattern = m.ctx().in_pattern();
+        let ctx = StructInstContext::mk(
+            s.clone(),
+            !in_pattern || use_inhabited,
+            !in_pattern || use_inhabited,
+            use_inhabited,
+            ellipsis,
+            struct_name,
+            hdr.struct_type().clone(),
+            hdr.levels().clone(),
+            hdr.params().clone(),
+            hdr.ctor_fn().clone(),
+            fields,
+        );
+        let empty_set = lean_calls::lean::data::name_map::basic::of_array(&lean_obj::LArray::new());
+        let st = StructInstState::mk(
+            hdr.ctor_fn_type().clone(),
+            empty_set,
+            lean_calls::lean::data::name_map::basic::mk_name_map(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
+            lean_calls::lean::data::name_map::basic::mk_name_map(),
+            lean_obj::LArray::new(),
+        );
+        let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+            let mut m3 = m2.reborrow();
+            main(&mut m3)
+        });
+        r
+    })
 }
