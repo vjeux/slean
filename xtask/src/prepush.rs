@@ -7,7 +7,7 @@ use crate::util::{Args, repo_root};
 use std::process::Command;
 
 pub const USAGE: &str =
-    "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW]
+    "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
@@ -19,7 +19,8 @@ pub const USAGE: &str =
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
       gen-check only reruns the generators both sides touch, `cargo check` replaces the build,
       and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
-      queue's check of a batch; CI builds what lands).
+      queue's check of a batch; CI builds what lands). --batch-sides R1,R2,... (the merge queue:
+      ranges of commits that each passed the full pre-push): as --retry-incoming over every pair.
 ";
 
 fn git(args: &[&str]) -> Result<String, String> {
@@ -205,10 +206,16 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["retry-incoming"])?;
+    let args = Args::parse(args, &["retry-incoming", "batch-sides"])?;
     // `cargo xtask push`'s retry after a clean rebase: the full checks passed on the previous
     // base; rerun only what the incoming commits (RANGE) can affect.
     let incoming = args.value("retry-incoming").map(String::from);
+    // The merge queue's check of a batch (spec 004 FR13): its sides (the commits landed since the
+    // oldest pusher's check, then each queued push, as ranges) each passed the full pre-push;
+    // rerun only what two sides can affect together.
+    let sides: Option<Vec<String>> = args
+        .value("batch-sides")
+        .map(|s| s.split(',').map(String::from).collect());
     if !args.has("no-fetch") {
         git(&["fetch", "-q", "origin", "main"])?;
     }
@@ -261,17 +268,49 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(why) => eprintln!("pre-push: the retry builds: {why}"),
         }
     }
+    if let Some(ranges) = &sides {
+        let files: Vec<String> = ranges
+            .iter()
+            .map(|r| git(&["diff", "--name-only", r]))
+            .collect::<Result<_, _>>()?;
+        let lists: Vec<Vec<&str>> = files.iter().map(|f| f.lines().collect()).collect();
+        let graph = crate_graph()?;
+        let gens = crate::gen_check::generators(&repo_root());
+        let why = (0..lists.len()).find_map(|i| {
+            (i + 1..lists.len())
+                .find_map(|j| retry_build_reason(&lists[i], &lists[j], &graph, &gens))
+        });
+        match why {
+            None => {
+                eprintln!(
+                    "pre-push: the batch's {} sides change unrelated crates: no build",
+                    lists.len()
+                );
+                if lists.iter().flatten().any(|f| f.starts_with("specs/")) {
+                    eprintln!("pre-push: spec-check");
+                    crate::specs::run(std::iter::empty())?;
+                }
+                crate::unsafe_report::run(&["--check".to_string()])?;
+                println!(
+                    "pre-push: OK, the batch ({head}) is ready to land onto origin/main {main}"
+                );
+                return Ok(());
+            }
+            Some(why) => eprintln!("pre-push: the batch builds: {why}"),
+        }
+    }
     cargo(&["fmt", "--all", "--check"])?;
     // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
     // their generators.
-    match &incoming {
-        None => crate::gen_check::check("origin/main", false)?,
-        Some(range) => crate::gen_check::check_retry("origin/main", range)?,
+    match (&incoming, &sides) {
+        (_, Some(ranges)) => crate::gen_check::check_sides(ranges)?,
+        (None, None) => crate::gen_check::check("origin/main", false)?,
+        (Some(range), None) => crate::gen_check::check_retry("origin/main", range)?,
     }
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
-    if incoming.is_some() || args.has("check-only") {
+    if incoming.is_some() || sides.is_some() || args.has("check-only") {
         cargo(&["check", "--workspace", "--all-targets"])?;
     } else {
         cargo(&["build", "--workspace", "--all-targets"])?;
@@ -283,7 +322,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
     eprintln!("pre-push: unsafe-report --check");
     crate::unsafe_report::run(&["--check".to_string()])?;
-    if args.has("tests") && incoming.is_none() {
+    if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
         let files: Vec<&str> = changed.lines().collect();
         let pkgs = touched_packages(&files);

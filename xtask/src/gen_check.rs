@@ -185,6 +185,34 @@ pub fn check(base: &str, all: bool) -> Result<(), String> {
 /// `cargo xtask push`'s retry after a clean rebase: the full check passed on the previous base,
 /// so only the generators that both the pushed commits (since `base`) and the incoming ones
 /// (`incoming`, a range) touch can have gone stale.
+/// gen-check of a merge-queue batch (spec 004 FR13): every side (`ranges`: the commits landed since
+/// the oldest pusher's check, then each queued push) passed its own gen-check, so only the
+/// generators two sides touch together run again.
+pub fn check_sides(ranges: &[String]) -> Result<(), String> {
+    let root = repo_root();
+    let gens = generators(&root);
+    let files: Vec<String> = ranges
+        .iter()
+        .map(|r| git(&root, &["diff", "--name-only", r]))
+        .collect::<Result<_, _>>()?;
+    let sides: Vec<Vec<&str>> = files.iter().map(|f| f.lines().collect()).collect();
+    let run = selected_pairs(&gens, &sides);
+    if run.is_empty() {
+        eprintln!("gen-check: no two sides of the batch touch the same generator");
+        return Ok(());
+    }
+    regenerate(&root, &run)
+}
+
+/// The generators some two of the path lists select together ([`selected_both`] over each pair).
+pub fn selected_pairs<'a>(all: &'a [Generator], sides: &[Vec<&str>]) -> Vec<&'a Generator> {
+    all.iter()
+        .filter(|g| {
+            (0..sides.len()).any(|i| (i + 1..sides.len()).any(|j| overlap(g, &sides[i], &sides[j])))
+        })
+        .collect()
+}
+
 pub fn check_retry(base: &str, incoming: &str) -> Result<(), String> {
     let root = repo_root();
     let gens = generators(&root);
@@ -446,6 +474,33 @@ mod tests {
                 &["crates/lean-abi-gen/calls.txt"]
             )
             .is_empty()
+        );
+        // A merge-queue batch reruns the generators some two of its sides touch together: three
+        // crates' ports regenerate on their own; two pushes in one crate's ports.txt interact,
+        // whichever their positions.
+        let pairs = |sides: &[&[&str]]| -> Vec<String> {
+            let sides: Vec<Vec<&str>> = sides.iter().map(|s| s.to_vec()).collect();
+            selected_pairs(&all, &sides)
+                .iter()
+                .map(|g| g.name.clone())
+                .collect()
+        };
+        assert!(
+            pairs(&[
+                &[],
+                &["crates/slean-elab/ports.txt"],
+                &["crates/slean-meta/ports.txt"],
+                &["crates/slean-lake/ports.txt"]
+            ])
+            .is_empty()
+        );
+        assert_eq!(
+            pairs(&[
+                &["crates/slean-elab/ports.txt"],
+                &["crates/slean-meta/ports.txt"],
+                &["crates/slean-elab/ports.txt"]
+            ]),
+            vec!["port exports"]
         );
     }
 

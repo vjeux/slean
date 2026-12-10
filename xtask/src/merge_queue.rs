@@ -190,7 +190,7 @@ pub fn round(
     dir: &Path,
     remote: &str,
     auth: &[String],
-    check: &dyn Fn(&Path) -> Result<(), String>,
+    check: &dyn Fn(&Path, &[String]) -> Result<(), String>,
     retry: &dyn Fn(&Path, &str) -> Result<(), String>,
 ) -> Result<Round, String> {
     let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
@@ -218,7 +218,7 @@ pub fn round(
         if a.applied.is_empty() {
             break a;
         }
-        match check(dir) {
+        match check(dir, &sides(dir, &base, &a.applied)?) {
             Ok(()) => break a,
             Err(why) => {
                 // The shortest failing prefix's last push is the culprit (a single push needs no
@@ -228,8 +228,8 @@ pub fn round(
                 let mut why_hi = why;
                 while lo < hi {
                     let mid = (lo + hi) / 2;
-                    apply(dir, &base, &pushes[..mid])?;
-                    match check(dir) {
+                    let p = apply(dir, &base, &pushes[..mid])?;
+                    match check(dir, &sides(dir, &base, &p.applied)?) {
                         Ok(()) => lo = mid + 1,
                         Err(w) => {
                             hi = mid;
@@ -380,9 +380,44 @@ fn pre_push_retry(dir: &Path, range: &str) -> Result<(), String> {
     }
 }
 
-fn pre_push_check(dir: &Path) -> Result<(), String> {
-    let o = std::process::Command::new("cargo")
-        .args(["xtask", "pre-push", "--no-fetch", "--check-only"])
+/// The sides of a batch for its check (`pre-push --batch-sides`): the commits landed on main since
+/// the oldest of its pushes was checked, then each push's commits in the batch.
+fn sides(dir: &Path, base: &str, applied: &[(Entry, String)]) -> Result<Vec<String>, String> {
+    // The oldest check: the merge base with main furthest from it.
+    let mut oldest = (0usize, base.to_string());
+    for (e, _) in applied {
+        let mb = git_out(dir, &["merge-base", &e.commit, base])?
+            .trim()
+            .to_string();
+        let n: usize = git_out(dir, &["rev-list", "--count", &format!("{mb}..{base}")])?
+            .trim()
+            .parse()
+            .unwrap_or(0);
+        if n > oldest.0 {
+            oldest = (n, mb);
+        }
+    }
+    let mut out = vec![format!("{}..{base}", oldest.1)];
+    let mut prev = base.to_string();
+    for (_, at) in applied {
+        out.push(format!("{prev}..{at}"));
+        prev = at.clone();
+    }
+    Ok(out)
+}
+
+/// The check of a batch: `cargo xtask pre-push --no-fetch --check-only --batch-sides SIDES` on the
+/// checked-out tree.
+fn pre_push_check(dir: &Path, sides: &[String]) -> Result<(), String> {
+    // A tree from before `--batch-sides` (the batch's own pre-push runs) gets the full check.
+    let knows_sides = std::fs::read_to_string(dir.join("xtask/src/prepush.rs"))
+        .is_ok_and(|s| s.contains("batch-sides"));
+    let mut cmd = std::process::Command::new("cargo");
+    cmd.args(["xtask", "pre-push", "--no-fetch", "--check-only"]);
+    if knows_sides {
+        cmd.arg("--batch-sides").arg(sides.join(","));
+    }
+    let o = cmd
         .current_dir(dir)
         .output()
         .map_err(|e| format!("cargo xtask pre-push: {e}"))?;
@@ -408,12 +443,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .unwrap_or_else(|| "origin".into());
     let dir = crate::util::repo_root();
     let auth = auth_options();
-    let mut last_beat = 0;
+    // The heartbeat renews every minute on its own thread: a round (a batch's check, a wait for
+    // the lock) takes longer than the 3 minutes after which pushers stop queueing.
+    {
+        let (dir, remote, auth) = (dir.clone(), remote.clone(), auth.clone());
+        std::thread::spawn(move || {
+            loop {
+                beat(&dir, &remote, &auth);
+                std::thread::sleep(std::time::Duration::from_secs(60));
+            }
+        });
+    }
     loop {
-        if unix_now().saturating_sub(last_beat) >= 60 {
-            beat(&dir, &remote, &auth);
-            last_beat = unix_now();
-        }
         match round(&dir, &remote, &auth, &pre_push_check, &pre_push_retry) {
             Ok(Round::Idle) => {
                 if once {
@@ -565,7 +606,9 @@ mod tests {
         queue("p3", "shared", "3\n", 3);
         queue("p4", "bad", "x\n", 4);
         let m = clone("merger");
-        let check = |dir: &Path| -> Result<(), String> {
+        let seen_sides = std::cell::RefCell::new(Vec::<Vec<String>>::new());
+        let check = |dir: &Path, sides: &[String]| -> Result<(), String> {
+            seen_sides.borrow_mut().push(sides.to_vec());
             if dir.join("bad").exists() {
                 Err("error: `bad` is not allowed".into())
             } else {
@@ -584,6 +627,19 @@ mod tests {
             rejected,
             vec!["refs/heads/queue/p3/3", "refs/heads/queue/p4/4"]
         );
+        // The batch's check got its sides: what landed since the pushes' checks (nothing: all
+        // pushed on the same main), then each applied push; the bisect checked the prefix p1, p2.
+        {
+            let seen = seen_sides.borrow();
+            assert_eq!(seen.iter().map(Vec::len).collect::<Vec<_>>(), vec![4, 3, 3]);
+            let (a, b) = seen[0][0].split_once("..").unwrap();
+            assert_eq!(a, b, "{:?}", seen[0]);
+            assert!(
+                seen[0][1..]
+                    .iter()
+                    .all(|r| r.split_once("..").is_some_and(|(x, y)| x != y))
+            );
+        }
         // Main has p1 then p2 on top of init; the queue is empty; outcomes are refs.
         run(&m, &["fetch", "-q", "origin", "main"]);
         let log = git_out(&m, &["log", "--format=%s", "origin/main"]).unwrap();
@@ -616,7 +672,7 @@ mod tests {
         queue("p5", "five", "5\n", 5);
         let a2 = base.join("a");
         let pushed = std::cell::Cell::new(false);
-        let check_and_push = |dir: &Path| -> Result<(), String> {
+        let check_and_push = |dir: &Path, s: &[String]| -> Result<(), String> {
             if !pushed.replace(true) {
                 run(&a2, &["pull", "-q", "--rebase", "origin", "main"]);
                 std::fs::write(a2.join("six"), "6\n").unwrap();
@@ -624,7 +680,7 @@ mod tests {
                 run(&a2, &["commit", "-q", "-m", "through the lock"]);
                 run(&a2, &["push", "-q", "origin", "HEAD:main"]);
             }
-            check(dir)
+            check(dir, s)
         };
         let ranges = std::cell::RefCell::new(vec![]);
         let retry = |_: &Path, range: &str| -> Result<(), String> {
