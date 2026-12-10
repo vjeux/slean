@@ -313,3 +313,4 @@ Lean.instToJsonPlugin.toJson = derived::lean_inst_to_json_plugin_to_json
 # pending (batch off until the landing gate): Lean.EnvExtension.ensureExtensionsArraySize = environment::env_ext_ensure_extensions_array_size
 # pending (batch off until the landing gate): Lean.EnvExtension.mkInitialExtStates = environment::env_ext_mk_initial_ext_states
 # pending (batch off until the landing gate): Lean.registerEnvExtension = environment::register_env_extension
+# pending (batch off until the landing gate): Lean.registerPersistentEnvExtensionUnsafe = environment::register_persistent_env_extension_unsafe

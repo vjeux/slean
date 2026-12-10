@@ -1751,3 +1751,91 @@ pub fn register_env_extension(
     r.set(exts.push(ext.clone().into_obj()).into_obj());
     Ok(ext)
 }
+
+/// `registerPersistentEnvExtensionUnsafe descr`: a persistent extension over a new environment
+/// extension whose state pairs the imported entries with the descriptor's state.
+pub fn register_persistent_env_extension_unsafe(
+    _inst: &Inhabited<Obj>,
+    descr: lean_types::lean::environment::PersistentEnvExtensionDescr<Obj, Obj, Obj>,
+) -> Result<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>, ExtIoError> {
+    use lean_obj::closure::{decode_est_out, est_out};
+    use lean_types::OptionApi;
+    use lean_types::lean::environment::{
+        PersistentEnvExtension, PersistentEnvExtensionApi, PersistentEnvExtensionDescrApi,
+        PersistentEnvExtensionDescrCoreApi, PersistentEnvExtensionState,
+        PersistentEnvExtensionStateApi,
+    };
+    let core = descr.to_persistent_env_extension_descr_core().clone();
+    let p_exts_ref = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("persistentEnvExtensionsRef: an IO.Ref");
+    let p_exts = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(p_exts_ref.get());
+    if p_exts
+        .iter()
+        .any(|ext| lean_calls::init::prelude::name_beq(ext.name(), core.name()))
+    {
+        let n = lean_calls::init::data::to_string::name::to_string(core.name().clone(), true);
+        return Err(ext_io_user_error(&format!(
+            "invalid environment extension, '{}' has already been used",
+            n.as_str()
+        )));
+    }
+    // `descr.replay?.map fun replay => fun oldState newState newConsts s =>
+    //   { s with state := replay oldState.state newState.state newConsts s.state }`
+    let replay_q = match core.replay_q().get() {
+        None => lean_types::Option::none(),
+        Some(replay) => {
+            let replay = replay.clone();
+            let f = Closure::from_fn(4, move |args| {
+                let st = |o: &Obj| {
+                    PersistentEnvExtensionState::<Obj, Obj>::cast_ref(o)
+                        .state()
+                        .clone()
+                };
+                let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(args[3].clone());
+                let new_state = Closure::cast_ref(&replay).apply4(
+                    st(&args[0]),
+                    st(&args[1]),
+                    args[2].clone(),
+                    s.state().clone(),
+                );
+                s.with_state(new_state).into_obj()
+            });
+            lean_types::Option::some(f.into_obj())
+        }
+    };
+    // `do let initial ← descr.mkInitial; pure { importedEntries := #[], state := initial }`
+    let mk = core.mk_initial().clone();
+    let mk_initial = Closure::from_fn(1, move |_world| {
+        match decode_est_out(Closure::cast_ref(&mk).apply1(Obj::boxed(0))) {
+            Ok(initial) => est_out(Ok(PersistentEnvExtensionState::<Obj, Obj>::mk(
+                LArray::new(),
+                initial,
+            )
+            .into_obj())),
+            Err(e) => est_out(Err(e)),
+        }
+    });
+    let ext = register_env_extension(
+        mk_initial.into_obj(),
+        replay_q,
+        core.async_mode().clone(),
+        core.name().clone(),
+        core.track_gen(),
+        core.log_writes(),
+    )?;
+    let p_ext = PersistentEnvExtension::<Obj, Obj, Obj>::mk(
+        EnvExtension::from_obj(ext.into_obj()),
+        core.name().clone(),
+        core.add_imported_fn().clone(),
+        core.add_entry_fn().clone(),
+        core.export_entries_fn_ex().clone(),
+        core.stats_fn().clone(),
+    );
+    let p_exts = LArray::<Obj>::from_obj(p_exts_ref.get());
+    p_exts_ref.set(p_exts.push(p_ext.clone().into_obj()).into_obj());
+    Ok(p_ext)
+}
