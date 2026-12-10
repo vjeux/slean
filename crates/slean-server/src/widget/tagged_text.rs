@@ -245,3 +245,11 @@ pub fn strip_tags_go(acc: LString, ts: LArray<TT>) -> LString {
 fn _unused() -> TT {
     text_empty()
 }
+
+/// `Lean.Widget.TaggedText.instInhabitedTaggedState.default` (`deriving Inhabited`: the text
+/// `""`, no tags, column 0).
+pub fn inst_inhabited_tagged_state_default() -> lean_types::lean::widget::tagged_text::TaggedState {
+    use lean_types::lean::widget::tagged_text::{TaggedState, TaggedStateApi as _, TaggedText, TaggedTextApi as _};
+    use lean_types::prelude::*;
+    TaggedState::mk(TaggedText::text(lean_obj::LString::new("")), lean_types::List::nil(), lean_obj::Nat::small(0))
+}

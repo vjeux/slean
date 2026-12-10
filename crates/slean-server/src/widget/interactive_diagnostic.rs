@@ -694,3 +694,70 @@ pub fn msg_to_interactive_aux_with_ignore_tags(
         st.push(EmbedFmt::ignore_tags()),
     ))
 }
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn msg_embed_enc_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgEmbed_enc_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1_" / 2;
+    pap fn msg_embed_dec_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableMsgEmbed_dec_00___x40_Lean_Widget_InteractiveDiagnostic_1765450820____hygCtx___hyg_1____boxed" / 2;
+}
+
+/// `Lean.Widget.instRpcEncodableMsgEmbed` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_msg_embed()
+-> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> {
+    crate::support::rpc_encodable(msg_embed_enc_pap(), msg_embed_dec_pap())
+}
+
+/// `Lean.Widget.instTypeNameInteractiveMessage` (`deriving TypeName` on the `InteractiveMessage`
+/// abbreviation: its name).
+pub fn inst_type_name_interactive_message() -> lean_types::init::dynamic::TypeName<
+    lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>,
+> {
+    lean_types::init::dynamic::TypeName::from_obj(crate::support::name(&["Lean", "Widget", "InteractiveMessage"]).into_obj())
+}
+
+/// `Lean.Widget.instTypeNameInteractiveMessage.unsafe_1`: the same name.
+pub fn inst_type_name_interactive_message_unsafe_1() -> lean_types::init::dynamic::TypeName<
+    lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>,
+> {
+    inst_type_name_interactive_message()
+}
+
+/// `Lean.Widget.instTypeNameLazyTraceChildren` (`deriving TypeName`).
+pub fn inst_type_name_lazy_trace_children()
+-> lean_types::init::dynamic::TypeName<lean_types::lean::widget::interactive_diagnostic::LazyTraceChildren> {
+    lean_types::init::dynamic::TypeName::from_obj(crate::support::name(&["Lean", "Widget", "LazyTraceChildren"]).into_obj())
+}
+
+/// `Lean.Widget.instInhabitedEmbedFmt.default` (`deriving Inhabited`: the first inhabited
+/// constructor, `.trace default default default (.strict #[])`).
+pub fn inst_inhabited_embed_fmt_default() -> lean_types::lean::widget::interactive_diagnostic::EmbedFmt {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::widget::interactive_diagnostic::{EmbedFmt, EmbedFmtApi as _, StrictOrLazy, StrictOrLazyApi as _};
+    EmbedFmt::trace(
+        lean_types::init::prelude::Name::anonymous(),
+        Format::nil(),
+        false,
+        StrictOrLazy::strict(lean_obj::LArray::new()),
+    )
+}
+
+/// `Lean.Widget.instInhabitedEmbedFmt`.
+pub fn inst_inhabited_embed_fmt()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::EmbedFmt> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_embed_fmt_default().into_obj())
+}
+
+/// `Lean.Widget.instInhabitedMsgEmbed.default` (`deriving Inhabited`: `.expr default`, the text
+/// `""`).
+pub fn inst_inhabited_msg_embed_default() -> lean_types::lean::widget::interactive_diagnostic::MsgEmbed {
+    use lean_types::lean::widget::interactive_diagnostic::{MsgEmbed, MsgEmbedApi as _};
+    use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi as _};
+    MsgEmbed::expr(TaggedText::text(lean_obj::LString::new("")))
+}
+
+/// `Lean.Widget.instInhabitedMsgEmbed`.
+pub fn inst_inhabited_msg_embed()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::MsgEmbed> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_msg_embed_default().into_obj())
+}

@@ -204,3 +204,13 @@ pub fn merge_sort<T: Clone>(v: &[T], le: &mut impl FnMut(&T, &T) -> bool) -> Vec
     out.extend_from_slice(&r[j..]);
     out
 }
+
+/// An `RpcEncodable` instance from its encoder and decoder closures (`RpcEncodable.mk`).
+pub fn rpc_encodable<T: lean_obj::Value>(
+    enc: lean_obj::closure::Closure,
+    dec: lean_obj::closure::Closure,
+) -> lean_types::lean::server::rpc::basic::RpcEncodable<T> {
+    use lean_obj::Value as _;
+    use lean_types::lean::server::rpc::basic::{RpcEncodable, RpcEncodableApi as _};
+    RpcEncodable::mk(enc.into_obj(), dec.into_obj())
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e3074dc558b42c1
+//! ports.txt fingerprint: ca7f262b07337cdf
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3955,6 +3955,42 @@ lean_obj::export! {
     global l_Lean_Server_Watchdog_instToJsonCallHierarchyItemData = crate::server::watchdog::inst_to_json_call_hierarchy_item_data;
     global l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData = crate::server::watchdog::inst_from_json_call_hierarchy_item_data;
     global l_Lean_Server_Watchdog_mkLeanServerCapabilities = crate::server::watchdog::mk_lean_server_capabilities;
+}
+
+lean_obj::export! {
+    pending lean_widget_interactivecode_pending;
+    global l_Lean_Widget_instToJsonDiffTag = crate::widget::interactive_code::inst_to_json_diff_tag;
+    global l_Lean_Widget_instFromJsonDiffTag = crate::widget::interactive_code::inst_from_json_diff_tag;
+    global l_Lean_Widget_instRpcEncodableSubexprInfo = crate::widget::interactive_code::inst_rpc_encodable_subexpr_info;
+}
+
+lean_obj::export! {
+    pending lean_widget_interactivediagnostic_pending;
+    global l_Lean_Widget_instRpcEncodableMsgEmbed = crate::widget::interactive_diagnostic::inst_rpc_encodable_msg_embed;
+    global l_Lean_Widget_instTypeNameInteractiveMessage = crate::widget::interactive_diagnostic::inst_type_name_interactive_message;
+    global l_Lean_Widget_instTypeNameInteractiveMessage_unsafe__1 = crate::widget::interactive_diagnostic::inst_type_name_interactive_message_unsafe_1;
+    global l_Lean_Widget_instTypeNameLazyTraceChildren = crate::widget::interactive_diagnostic::inst_type_name_lazy_trace_children;
+    global l_Lean_Widget_instInhabitedEmbedFmt_default = crate::widget::interactive_diagnostic::inst_inhabited_embed_fmt_default;
+    global l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt = crate::widget::interactive_diagnostic::inst_inhabited_embed_fmt;
+    global l_Lean_Widget_instInhabitedMsgEmbed_default = crate::widget::interactive_diagnostic::inst_inhabited_msg_embed_default;
+    global l_Lean_Widget_instInhabitedMsgEmbed = crate::widget::interactive_diagnostic::inst_inhabited_msg_embed;
+}
+
+lean_obj::export! {
+    pending lean_widget_interactivegoal_pending;
+    global l_Lean_Widget_instAppendInteractiveGoals = crate::widget::interactive_goal::inst_append_interactive_goals;
+    global l_Lean_Widget_instEmptyCollectionInteractiveGoals = crate::widget::interactive_goal::inst_empty_collection_interactive_goals;
+    global l_Lean_Widget_instRpcEncodableInteractiveGoal = crate::widget::interactive_goal::inst_rpc_encodable_interactive_goal;
+    global l_Lean_Widget_instRpcEncodableInteractiveGoals = crate::widget::interactive_goal::inst_rpc_encodable_interactive_goals;
+    global l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle = crate::widget::interactive_goal::inst_rpc_encodable_interactive_hypothesis_bundle;
+    global l_Lean_Widget_instRpcEncodableInteractiveTermGoal = crate::widget::interactive_goal::inst_rpc_encodable_interactive_term_goal;
+    global l_Lean_Widget_instInhabitedInteractiveHypothesisBundle_default = crate::widget::interactive_goal::inst_inhabited_interactive_hypothesis_bundle_default;
+    global l_Lean_Widget_instInhabitedInteractiveHypothesisBundle = crate::widget::interactive_goal::inst_inhabited_interactive_hypothesis_bundle;
+}
+
+lean_obj::export! {
+    pending lean_widget_taggedtext_pending;
+    global l_Lean_Widget_TaggedText_instInhabitedTaggedState_default = crate::widget::tagged_text::inst_inhabited_tagged_state_default;
 }
 
 lean_obj::export! {

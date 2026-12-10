@@ -400,3 +400,77 @@ pub fn goal_to_interactive(
         ))
     })
 }
+
+// The module's constants and instances, built here (spec 002 FR16).
+
+lean_obj::import! {
+    pap fn interactive_goals_append_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_InteractiveGoals_append___boxed" / 2;
+    pap fn interactive_goal_enc_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoal_enc_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1_" / 2;
+    pap fn interactive_goal_dec_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoal_dec_00___x40_Lean_Widget_InteractiveGoal_3114798910____hygCtx___hyg_1____boxed" / 2;
+    pap fn interactive_goals_enc_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoals_enc_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1_" / 2;
+    pap fn interactive_goals_dec_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveGoals_dec_00___x40_Lean_Widget_InteractiveGoal_1490754142____hygCtx___hyg_1____boxed" / 2;
+    pap fn hypothesis_bundle_enc_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_enc_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1_" / 2;
+    pap fn hypothesis_bundle_dec_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveHypothesisBundle_dec_00___x40_Lean_Widget_InteractiveGoal_562241082____hygCtx___hyg_1____boxed" / 2;
+    pap fn term_goal_enc_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal_enc_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1_" / 2;
+    pap fn term_goal_dec_pap() -> lean_obj::closure::Closure = "l_Lean_Widget_instRpcEncodableInteractiveTermGoal_dec_00___x40_Lean_Widget_InteractiveGoal_2553565095____hygCtx___hyg_1____boxed" / 2;
+}
+
+/// `Lean.Widget.instAppendInteractiveGoals`: `InteractiveGoals.append`.
+pub fn inst_append_interactive_goals()
+-> lean_types::init::prelude::Append<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
+    lean_types::init::prelude::Append::from_obj(interactive_goals_append_pap().into_obj())
+}
+
+/// `Lean.Widget.instEmptyCollectionInteractiveGoals`: `⟨#[]⟩`.
+pub fn inst_empty_collection_interactive_goals()
+-> lean_types::init::core::EmptyCollection<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
+    lean_types::init::core::EmptyCollection::from_obj(lean_obj::LArray::<lean_obj::Obj>::new().into_obj())
+}
+
+/// `Lean.Widget.instRpcEncodableInteractiveGoal` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_interactive_goal()
+-> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_goal::InteractiveGoal> {
+    crate::support::rpc_encodable(interactive_goal_enc_pap(), interactive_goal_dec_pap())
+}
+
+/// `Lean.Widget.instRpcEncodableInteractiveGoals` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_interactive_goals()
+-> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_goal::InteractiveGoals> {
+    crate::support::rpc_encodable(interactive_goals_enc_pap(), interactive_goals_dec_pap())
+}
+
+/// `Lean.Widget.instRpcEncodableInteractiveHypothesisBundle` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_interactive_hypothesis_bundle() -> lean_types::lean::server::rpc::basic::RpcEncodable<
+    lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle,
+> {
+    crate::support::rpc_encodable(hypothesis_bundle_enc_pap(), hypothesis_bundle_dec_pap())
+}
+
+/// `Lean.Widget.instRpcEncodableInteractiveTermGoal` (`deriving RpcEncodable`).
+pub fn inst_rpc_encodable_interactive_term_goal()
+-> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::widget::interactive_goal::InteractiveTermGoal> {
+    crate::support::rpc_encodable(term_goal_enc_pap(), term_goal_dec_pap())
+}
+
+/// `Lean.Widget.instInhabitedInteractiveHypothesisBundle.default` (`deriving Inhabited`).
+pub fn inst_inhabited_interactive_hypothesis_bundle_default()
+-> lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle {
+    use lean_types::lean::widget::interactive_goal::{InteractiveHypothesisBundle, InteractiveHypothesisBundleApi as _};
+    use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi as _};
+    InteractiveHypothesisBundle::mk(
+        lean_obj::LArray::new(),
+        lean_obj::LArray::new(),
+        TaggedText::text(lean_obj::LString::new("")),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    )
+}
+
+/// `Lean.Widget.instInhabitedInteractiveHypothesisBundle`.
+pub fn inst_inhabited_interactive_hypothesis_bundle()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_goal::InteractiveHypothesisBundle> {
+    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_interactive_hypothesis_bundle_default().into_obj())
+}
