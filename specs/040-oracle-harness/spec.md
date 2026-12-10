@@ -41,6 +41,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR22 — Kept outputs.** `--keep-outputs DIR` MUST copy each compiled module's output files to `DIR/<module>/<side>/` (one file per output kind) so that outputs reported as differing can be diffed declaration by declaration (`slean-olean decls <olean> --name=<decl> --full`).
 - **FR23 — Mathlib canary.** `crates/slean-oracle/data/mathlib-canary.txt` MUST list the Mathlib modules that caught regressions in a full Mathlib run; `oracle mathlib-modules --canary` runs only them, and batch-check MUST run them under `--strict` on every batch on which the full Mathlib run is not due, so a regression in a listed area turns that batch-check red within the hour instead of at the next full run. A regression the canary missed adds its modules to the file.
 - **FR24 — Port cost bisection.** `cargo xtask perf --rust-bisect` MUST name the Rust ports that cost instructions on the selected items: it measures the items (slean only, one round, several configurations at once: instruction counts do not depend on the load) with every port on, with every port off, and with every port but a group on (`SLEAN_RUST=<ports>`, so every configuration pays the same switch lookup); a group costing more than `--bisect-threshold` percent of the every-port-on count is split again (`--bisect-fanout`), and each single port over it is reported with its cost; groups that save more than it are reported as savings.
+- **FR25 — Port context.** `cargo xtask port-context --module M` MUST put in one file what a porter of the Lean module M looks up: for each declaration with compiled code (not its lambdas, closed terms, boxed or reduced-arity forms or specializations), in source order, its Lean source (cut at column-0 declarations with their docstrings and attributes, under their namespaces; a `where` helper belongs to its declaration), the export signature `abi-gen --exports` generates for a ports.txt entry, each function its compiled code calls through its own lambdas (the porting crate's path, on or pending, else the lean-calls function and its typed signature, else an `import!` line with its C signature; a specialization names its generic function; an extern with no symbol is flagged a lean.h inline), and the lean-types API (path, constructors, tags, layouts, fields) of the types its signature mentions. `--write` puts it in the porting crate's `port-context/` (ignored by git).
 
 ## Verification plan
 
@@ -70,6 +71,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR22 | `kept_outputs_land_under_the_module_and_side` | unit |
 | FR23 | `the_canary_lists_the_modules_that_caught_regressions`; `a_failing_mathlib_item_makes_the_step_red` | unit |
 | FR24 | `the_perf_bisect_names_the_costly_ports`; `xtask perf --rust-bisect` | unit |
+| FR25 | `compiled_names_are_classified`; `source_declarations_are_cut_with_their_namespaces`; `xtask port-context --module Lake.Load.Toml` | unit |
 
 ## Decision log
 

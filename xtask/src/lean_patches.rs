@@ -33,7 +33,7 @@ pub const USAGE: &str =
 ";
 
 /// A declaration's ABI as a printable string: kind, parameters with borrow marks, result type.
-fn signature(d: &Decl) -> String {
+pub(crate) fn signature(d: &Decl) -> String {
     let kind = match d {
         Decl::Fdecl { .. } => "def",
         Decl::Extern { .. } => "extern",
@@ -140,7 +140,7 @@ fn callees(body: &FnBody, out: &mut BTreeSet<String>) {
 
 /// Every `.ir` file under `dir`, decoded on `jobs` threads with large stacks (the IR decoder
 /// recurses on nested bodies), passed to `f`.
-fn for_each_ir<T: Send>(
+pub(crate) fn for_each_ir<T: Send>(
     dir: &Path,
     jobs: usize,
     f: impl Fn(&[Decl]) -> T + Sync,
@@ -1078,7 +1078,7 @@ pub const DECL_SIGS_USAGE: &str = "  decl-sigs --lib <lib/lean> <Decl>...
 ";
 
 /// The Rust type of an IR type in a C signature.
-fn rust_ty(t: &slean_ir::types::IrType) -> &'static str {
+pub(crate) fn rust_ty(t: &slean_ir::types::IrType) -> &'static str {
     use slean_ir::types::IrType;
     match t {
         IrType::UInt8 => "u8",
@@ -1096,7 +1096,7 @@ fn rust_ty(t: &slean_ir::types::IrType) -> &'static str {
 /// The C symbol a call of `d` links against: an `extern`'s C entry (`@[extern "lean_io_realpath"]`;
 /// its `l_` name does not exist), else the mangled `l_` name. An inline C extern has no symbol:
 /// the line says so and names its boxed wrapper.
-fn c_symbol(d: &Decl) -> String {
+pub(crate) fn c_symbol(d: &Decl) -> String {
     use slean_ir::types::ExternEntry;
     let mangled = d.name().mangle("l_");
     let Decl::Extern { ext, .. } = d else {
@@ -1185,7 +1185,7 @@ pub fn decl_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// The global symbols the static libraries in `lib` define (`nm -g --defined-only`); empty when
 /// `nm` is unavailable.
-fn defined_symbols(lib: &Path) -> BTreeSet<String> {
+pub(crate) fn defined_symbols(lib: &Path) -> BTreeSet<String> {
     let mut libs: Vec<PathBuf> = std::fs::read_dir(lib)
         .map(|d| {
             d.filter_map(|e| e.ok().map(|e| e.path()))
