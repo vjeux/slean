@@ -894,3 +894,235 @@ pub mod entries {
         LArray::from_vec(super::code_lines_from(&info, value.as_str()))
     }
 }
+
+/// The `Coe` instances of `Lean.DocString.View` (spec 002 FR16): each an `import!` pap of its
+/// ported method, the constructor.
+pub mod coe_constants {
+    use lean_obj::{Obj, Value};
+    use lean_types::lean::doc_string::view::*;
+
+    mod paps {
+        lean_obj::import! {
+            pub pap fn text() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeTextViewInlineView___lam__0" / 1;
+            pub pap fn emph() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeEmphViewInlineView___lam__0" / 1;
+            pub pap fn bold() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeBoldViewInlineView___lam__0" / 1;
+            pub pap fn code() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeCodeViewInlineView___lam__0" / 1;
+            pub pap fn math() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeMathViewInlineView___lam__0" / 1;
+            pub pap fn link() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeLinkViewInlineView___lam__0" / 1;
+            pub pap fn image() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeImageViewInlineView___lam__0" / 1;
+            pub pap fn footnote() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeFootnoteViewInlineView___lam__0" / 1;
+            pub pap fn linebreak() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeLinebreakViewInlineView___lam__0" / 1;
+            pub pap fn role() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeRoleViewInlineView___lam__0" / 1;
+            pub pap fn para() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeParaViewBlockView___lam__0" / 1;
+            pub pap fn unordered_list() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeUnorderedListViewBlockView___lam__0" / 1;
+            pub pap fn ordered_list() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeOrderedListViewBlockView___lam__0" / 1;
+            pub pap fn desc_list() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeDescListViewBlockView___lam__0" / 1;
+            pub pap fn blockquote() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeBlockquoteViewBlockView___lam__0" / 1;
+            pub pap fn code_block() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeCodeBlockViewBlockView___lam__0" / 1;
+            pub pap fn directive() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeDirectiveViewBlockView___lam__0" / 1;
+            pub pap fn command() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeCommandViewBlockView___lam__0" / 1;
+            pub pap fn header() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeHeaderViewBlockView___lam__0" / 1;
+            pub pap fn link_ref() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeLinkRefViewBlockView___lam__0" / 1;
+            pub pap fn footnote_ref() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeFootnoteRefViewBlockView___lam__0" / 1;
+            pub pap fn metadata() -> lean_obj::closure::Closure = "l_Lean_Doc_instCoeMetadataViewBlockView___lam__0" / 1;
+        }
+    }
+
+    /// `instCoeTextViewInlineView`'s method: `.text`.
+    pub fn inst_coe_text_lam_0(v: Obj) -> Obj {
+        InlineView::text(TextView::from_obj(v)).into_obj()
+    }
+    /// `instCoeTextViewInlineView`.
+    pub fn inst_coe_text() -> Obj {
+        paps::text().into_obj()
+    }
+
+    /// `instCoeEmphViewInlineView`'s method: `.emph`.
+    pub fn inst_coe_emph_lam_0(v: Obj) -> Obj {
+        InlineView::emph(EmphView::from_obj(v)).into_obj()
+    }
+    /// `instCoeEmphViewInlineView`.
+    pub fn inst_coe_emph() -> Obj {
+        paps::emph().into_obj()
+    }
+
+    /// `instCoeBoldViewInlineView`'s method: `.bold`.
+    pub fn inst_coe_bold_lam_0(v: Obj) -> Obj {
+        InlineView::bold(BoldView::from_obj(v)).into_obj()
+    }
+    /// `instCoeBoldViewInlineView`.
+    pub fn inst_coe_bold() -> Obj {
+        paps::bold().into_obj()
+    }
+
+    /// `instCoeCodeViewInlineView`'s method: `.code`.
+    pub fn inst_coe_code_lam_0(v: Obj) -> Obj {
+        InlineView::code(CodeView::from_obj(v)).into_obj()
+    }
+    /// `instCoeCodeViewInlineView`.
+    pub fn inst_coe_code() -> Obj {
+        paps::code().into_obj()
+    }
+
+    /// `instCoeMathViewInlineView`'s method: `.math`.
+    pub fn inst_coe_math_lam_0(v: Obj) -> Obj {
+        InlineView::math(MathView::from_obj(v)).into_obj()
+    }
+    /// `instCoeMathViewInlineView`.
+    pub fn inst_coe_math() -> Obj {
+        paps::math().into_obj()
+    }
+
+    /// `instCoeLinkViewInlineView`'s method: `.link`.
+    pub fn inst_coe_link_lam_0(v: Obj) -> Obj {
+        InlineView::link(LinkView::from_obj(v)).into_obj()
+    }
+    /// `instCoeLinkViewInlineView`.
+    pub fn inst_coe_link() -> Obj {
+        paps::link().into_obj()
+    }
+
+    /// `instCoeImageViewInlineView`'s method: `.image`.
+    pub fn inst_coe_image_lam_0(v: Obj) -> Obj {
+        InlineView::image(ImageView::from_obj(v)).into_obj()
+    }
+    /// `instCoeImageViewInlineView`.
+    pub fn inst_coe_image() -> Obj {
+        paps::image().into_obj()
+    }
+
+    /// `instCoeFootnoteViewInlineView`'s method: `.footnote`.
+    pub fn inst_coe_footnote_lam_0(v: Obj) -> Obj {
+        InlineView::footnote(FootnoteView::from_obj(v)).into_obj()
+    }
+    /// `instCoeFootnoteViewInlineView`.
+    pub fn inst_coe_footnote() -> Obj {
+        paps::footnote().into_obj()
+    }
+
+    /// `instCoeLinebreakViewInlineView`'s method: `.linebreak`.
+    pub fn inst_coe_linebreak_lam_0(v: Obj) -> Obj {
+        InlineView::linebreak(LinebreakView::from_obj(v)).into_obj()
+    }
+    /// `instCoeLinebreakViewInlineView`.
+    pub fn inst_coe_linebreak() -> Obj {
+        paps::linebreak().into_obj()
+    }
+
+    /// `instCoeRoleViewInlineView`'s method: `.role`.
+    pub fn inst_coe_role_lam_0(v: Obj) -> Obj {
+        InlineView::role(RoleView::from_obj(v)).into_obj()
+    }
+    /// `instCoeRoleViewInlineView`.
+    pub fn inst_coe_role() -> Obj {
+        paps::role().into_obj()
+    }
+
+    /// `instCoeParaViewBlockView`'s method: `.para`.
+    pub fn inst_coe_para_lam_0(v: Obj) -> Obj {
+        BlockView::para(ParaView::from_obj(v)).into_obj()
+    }
+    /// `instCoeParaViewBlockView`.
+    pub fn inst_coe_para() -> Obj {
+        paps::para().into_obj()
+    }
+
+    /// `instCoeUnorderedListViewBlockView`'s method: `.ul`.
+    pub fn inst_coe_unordered_list_lam_0(v: Obj) -> Obj {
+        BlockView::ul(UnorderedListView::from_obj(v)).into_obj()
+    }
+    /// `instCoeUnorderedListViewBlockView`.
+    pub fn inst_coe_unordered_list() -> Obj {
+        paps::unordered_list().into_obj()
+    }
+
+    /// `instCoeOrderedListViewBlockView`'s method: `.ol`.
+    pub fn inst_coe_ordered_list_lam_0(v: Obj) -> Obj {
+        BlockView::ol(OrderedListView::from_obj(v)).into_obj()
+    }
+    /// `instCoeOrderedListViewBlockView`.
+    pub fn inst_coe_ordered_list() -> Obj {
+        paps::ordered_list().into_obj()
+    }
+
+    /// `instCoeDescListViewBlockView`'s method: `.dl`.
+    pub fn inst_coe_desc_list_lam_0(v: Obj) -> Obj {
+        BlockView::dl(DescListView::from_obj(v)).into_obj()
+    }
+    /// `instCoeDescListViewBlockView`.
+    pub fn inst_coe_desc_list() -> Obj {
+        paps::desc_list().into_obj()
+    }
+
+    /// `instCoeBlockquoteViewBlockView`'s method: `.blockquote`.
+    pub fn inst_coe_blockquote_lam_0(v: Obj) -> Obj {
+        BlockView::blockquote(BlockquoteView::from_obj(v)).into_obj()
+    }
+    /// `instCoeBlockquoteViewBlockView`.
+    pub fn inst_coe_blockquote() -> Obj {
+        paps::blockquote().into_obj()
+    }
+
+    /// `instCoeCodeBlockViewBlockView`'s method: `.codeblock`.
+    pub fn inst_coe_code_block_lam_0(v: Obj) -> Obj {
+        BlockView::codeblock(CodeBlockView::from_obj(v)).into_obj()
+    }
+    /// `instCoeCodeBlockViewBlockView`.
+    pub fn inst_coe_code_block() -> Obj {
+        paps::code_block().into_obj()
+    }
+
+    /// `instCoeDirectiveViewBlockView`'s method: `.directive`.
+    pub fn inst_coe_directive_lam_0(v: Obj) -> Obj {
+        BlockView::directive(DirectiveView::from_obj(v)).into_obj()
+    }
+    /// `instCoeDirectiveViewBlockView`.
+    pub fn inst_coe_directive() -> Obj {
+        paps::directive().into_obj()
+    }
+
+    /// `instCoeCommandViewBlockView`'s method: `.command`.
+    pub fn inst_coe_command_lam_0(v: Obj) -> Obj {
+        BlockView::command(CommandView::from_obj(v)).into_obj()
+    }
+    /// `instCoeCommandViewBlockView`.
+    pub fn inst_coe_command() -> Obj {
+        paps::command().into_obj()
+    }
+
+    /// `instCoeHeaderViewBlockView`'s method: `.header`.
+    pub fn inst_coe_header_lam_0(v: Obj) -> Obj {
+        BlockView::header(HeaderView::from_obj(v)).into_obj()
+    }
+    /// `instCoeHeaderViewBlockView`.
+    pub fn inst_coe_header() -> Obj {
+        paps::header().into_obj()
+    }
+
+    /// `instCoeLinkRefViewBlockView`'s method: `.link_ref`.
+    pub fn inst_coe_link_ref_lam_0(v: Obj) -> Obj {
+        BlockView::link_ref(LinkRefView::from_obj(v)).into_obj()
+    }
+    /// `instCoeLinkRefViewBlockView`.
+    pub fn inst_coe_link_ref() -> Obj {
+        paps::link_ref().into_obj()
+    }
+
+    /// `instCoeFootnoteRefViewBlockView`'s method: `.footnote_ref`.
+    pub fn inst_coe_footnote_ref_lam_0(v: Obj) -> Obj {
+        BlockView::footnote_ref(FootnoteRefView::from_obj(v)).into_obj()
+    }
+    /// `instCoeFootnoteRefViewBlockView`.
+    pub fn inst_coe_footnote_ref() -> Obj {
+        paps::footnote_ref().into_obj()
+    }
+
+    /// `instCoeMetadataViewBlockView`'s method: `.metadata`.
+    pub fn inst_coe_metadata_lam_0(v: Obj) -> Obj {
+        BlockView::metadata(MetadataView::from_obj(v)).into_obj()
+    }
+    /// `instCoeMetadataViewBlockView`.
+    pub fn inst_coe_metadata() -> Obj {
+        paps::metadata().into_obj()
+    }
+}
