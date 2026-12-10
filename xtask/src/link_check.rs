@@ -88,8 +88,8 @@ fn symbol_modules(rsps: &[PathBuf]) -> Result<BTreeMap<String, String>, String> 
             .output()
             .map_err(|e| format!("nm: {e}"))?;
         for l in String::from_utf8_lossy(&o.stdout).lines() {
-            // `path.o: 0000000000000000 T symbol`
-            let Some((path, rest)) = l.split_once(": ") else {
+            // `path.o:0000000000000000 T symbol` (nm -A: no space after the colon)
+            let Some((path, rest)) = l.split_once(':') else {
                 continue;
             };
             if let Some(sym) = rest.split_whitespace().nth(2) {
@@ -124,6 +124,9 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
             "slean-runtime",
             "--",
             "--print=link-args",
+            // The codegen units' objects, which rustc deletes after its own link.
+            "-C",
+            "save-temps",
         ])
         .env("SLEAN_LINK_ARGS", &link_args)
         .output()
@@ -164,6 +167,12 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let _ = std::fs::remove_file(&out);
     let stderr = String::from_utf8_lossy(&link.stderr).to_string();
     let undefined = undefined_symbols(&stderr);
+    if !link.status.success() && undefined.is_empty() {
+        return Err(format!(
+            "link-check: the link failed without an undefined symbol:\n{}",
+            stderr.lines().take(30).collect::<Vec<_>>().join("\n")
+        ));
+    }
     if link.status.success() && undefined.is_empty() {
         println!("link-check: slean links without Lean's compiled implementation");
         return Ok(());

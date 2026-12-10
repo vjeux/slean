@@ -112,7 +112,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // its push), then the time this watch saw it change.
     let mut seen: Option<(String, u64)> = None;
     loop {
-        let s = read(&dir, &auth)?;
+        // A transient read failure (a concurrent fetch of the same ref) waits for the next check.
+        let s = match read(&dir, &auth) {
+            Ok(s) => s,
+            Err(e) if watch => {
+                eprintln!("stall-check: reading the state failed, retrying: {e}");
+                std::thread::sleep(std::time::Duration::from_secs(120));
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
         let now = unix_now();
         let since = match &seen {
             Some((m, t)) if *m == s.main => *t,
