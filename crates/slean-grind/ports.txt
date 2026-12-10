@@ -1302,3 +1302,5 @@ Lean.Meta.Grind.mkOnlyParams = main_driver::exports::mk_only_params
 # pending: Lean.Meta.Grind.mkDefaultParams = main_driver::exports::mk_default_params
 # pending: Lean.Meta.Grind.mkOnlyParams = main_driver::exports::mk_only_params
 # pending: Lean.Meta.Grind.getSimpContext = simp_util::get_simp_context
+# pending: Lean.MVarId.instantiateGoalMVars = util::mvar_id_instantiate_goal_mvars
+# pending: Lean.MVarId.abstractMVars = util::mvar_id_abstract_mvars
