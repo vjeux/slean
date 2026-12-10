@@ -249,7 +249,7 @@ fn set_caches(m: &mut PreProcessM<'_>, c: Caches) {
 
 /// `SimpM.run (methods := methods) (config := config) (s := state) (Sym.Simp.simp ty)`, compiled
 /// with the simp step as a Rust closure: the result and the final state.
-fn run_simp(
+pub(crate) fn run_simp(
     m: &mut PreProcessM<'_>,
     methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
     config: &lean_types::lean::meta::sym::simp::simp_m::Config,
