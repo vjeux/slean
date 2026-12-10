@@ -1042,8 +1042,176 @@ pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
     LArray::from_vec(v.into_iter().map(|(o, _)| o).collect())
 }
 
+slean_core::static_name! {
+    N_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq";
+}
+
+/// `updateArith c` (private): `arith` stays on only once the linear arithmetic support theorems
+/// exist (bootstrapping).
+pub fn update_arith(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    c: lean_types::init::meta_types::SimpConfig,
+) -> lean_types::init::meta_types::SimpConfig {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    if !c.arith() {
+        return c;
+    }
+    if lc::environment::contains(m.env(), N_EQ_OF_TO_NORM_POLY_EQ.get().clone(), true) {
+        c
+    } else {
+        c.with_arith(false)
+    }
+}
+
+/// The current Meta configuration with the reduction flags of `c`, reducible transparency and
+/// the projection mode `proj`, keyed (`mkIndexConfig`/`mkMetaConfig`).
+fn simp_meta_config(
+    m: &mut MetaM<'_>,
+    c: &lean_types::init::meta_types::SimpConfig,
+    proj: lean_types::lean::meta::basic::ProjReductionKind,
+) -> lean_types::lean::meta::basic::ConfigWithKey {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean::meta::basic::ConfigApi as _;
+    let curr = slean_meta::basic::MetaOps::config_ref(m).clone();
+    let cfg = curr
+        .with_beta(c.beta())
+        .with_iota(c.iota())
+        .with_zeta(c.zeta())
+        .with_zeta_have(c.zeta_have())
+        .with_zeta_unused(c.zeta_unused())
+        .with_zeta_delta(c.zeta_delta())
+        .with_eta_struct(c.eta_struct())
+        .with_proj(proj)
+        .with_transparency(lean_types::init::meta_types::TransparencyMode::Reducible);
+    slean_meta::basic_state::exports::config_to_config_with_key(cfg)
+}
+
+/// `mkIndexConfig c` (private): indexing never reduces projections.
+pub fn mk_index_config(
+    m: &mut MetaM<'_>,
+    c: &lean_types::init::meta_types::SimpConfig,
+) -> lean_types::lean::meta::basic::ConfigWithKey {
+    simp_meta_config(m, c, lean_types::lean::meta::basic::ProjReductionKind::No)
+}
+
+/// `mkMetaConfig c` (private): projections reduce (with delta) when `c.proj`.
+pub fn mk_meta_config(
+    m: &mut MetaM<'_>,
+    c: &lean_types::init::meta_types::SimpConfig,
+) -> lean_types::lean::meta::basic::ConfigWithKey {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    let proj = if c.proj() {
+        lean_types::lean::meta::basic::ProjReductionKind::YesWithDelta
+    } else {
+        lean_types::lean::meta::basic::ProjReductionKind::No
+    };
+    simp_meta_config(m, c, proj)
+}
+
+/// `mkContext config simpTheorems congrTheorems userConfig`: the configuration with `arith`
+/// checked and `backward.dsimp.instances` applied, its Meta and index configurations, every
+/// other field its default (`maxDischargeDepth` clamped to `UInt32`).
+pub fn mk_context(
+    m: &mut MetaM<'_>,
+    config: lean_types::init::meta_types::SimpConfig,
+    simp_theorems: LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
+    congr_theorems: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+    user_config: lean_types::lean::data::options::Options,
+) -> lean_types::lean::meta::tactic::simp::types::Context {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let config = update_arith(m.inner_mut(), config);
+    let (name, default) =
+        slean_core::rt::imports::bool_option(lc::meta::tactic::simp::types::INSTANCES.get());
+    let config = if slean_core::rt::options::get_bool(m.inner().options(), &name, default) {
+        config.with_instances(true)
+    } else {
+        config
+    };
+    let meta_config = mk_meta_config(m, &config);
+    let index_config = mk_index_config(m, &config);
+    let max_discharge_depth = config
+        .max_discharge_depth()
+        .to_u64()
+        .map_or(u32::MAX, |n| n.min(u32::MAX as u64) as u32);
+    lean_types::lean::meta::tactic::simp::types::Context::mk(
+        config,
+        user_config,
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+        meta_config,
+        index_config,
+        max_discharge_depth,
+        simp_theorems,
+        congr_theorems,
+        lean_types::Option::none(),
+        0,
+        Nat::small(0),
+        false,
+    )
+}
+
+/// `context.setConfig config`: the configuration and its Meta and index configurations.
+pub fn context_set_config(
+    m: &mut MetaM<'_>,
+    context: lean_types::lean::meta::tactic::simp::types::Context,
+    config: lean_types::init::meta_types::SimpConfig,
+) -> lean_types::lean::meta::tactic::simp::types::Context {
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    let meta_config = mk_meta_config(m, &config);
+    let index_config = mk_index_config(m, &config);
+    context
+        .with_config(config)
+        .with_meta_config(meta_config)
+        .with_index_config(index_config)
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn update_arith(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        c: lean_types::init::meta_types::SimpConfig,
+    ) -> R<lean_types::init::meta_types::SimpConfig> {
+        Ok(super::update_arith(m, c))
+    }
+    pub fn mk_index_config(
+        m: &mut MetaM<'_>,
+        c: &lean_types::init::meta_types::SimpConfig,
+    ) -> R<lean_types::lean::meta::basic::ConfigWithKey> {
+        Ok(super::mk_index_config(m, c))
+    }
+    pub fn mk_meta_config(
+        m: &mut MetaM<'_>,
+        c: &lean_types::init::meta_types::SimpConfig,
+    ) -> R<lean_types::lean::meta::basic::ConfigWithKey> {
+        Ok(super::mk_meta_config(m, c))
+    }
+    pub fn mk_context(
+        m: &mut MetaM<'_>,
+        config: lean_types::init::meta_types::SimpConfig,
+        simp_theorems: LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems>,
+        congr_theorems: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+        user_config: lean_types::lean::data::options::Options,
+    ) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
+        Ok(super::mk_context(
+            m,
+            config,
+            simp_theorems,
+            congr_theorems,
+            user_config,
+        ))
+    }
+    pub fn context_set_config(
+        m: &mut MetaM<'_>,
+        context: lean_types::lean::meta::tactic::simp::types::Context,
+        config: lean_types::init::meta_types::SimpConfig,
+    ) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
+        Ok(super::context_set_config(m, context, config))
+    }
 
     pub fn record_tried_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
         super::record_tried_simp_theorem_ported(m, thm_id)
