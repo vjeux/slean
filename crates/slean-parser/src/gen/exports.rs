@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b4dbacb0aad0bc81
+//! ports.txt fingerprint: e0e84ccff6f002bf
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2247,14 +2247,10 @@ lean_obj::export! {
         l_Lean_Parser_evalInsideQuot(O, O) -> O; // Lean.Parser.evalInsideQuot def (TObject, Object) : Object
         l_Lean_Parser_evalParserConstUnsafe(O, O, O, O) -> O; // Lean.Parser.evalParserConstUnsafe def (TObject, TObject, Object, Object) : Object
         l_Lean_Parser_mkParserAttributeImpl(O, O, O) -> O; // Lean.Parser.mkParserAttributeImpl def (TObject, TObject, TObject) : Object
-        l_Lean_Parser_mkParserOfConstantUnsafe(O, O, O) -> O; // Lean.Parser.mkParserOfConstantUnsafe def (TObject, Object, @& Object, Void) : Object
-        l_Lean_Parser_mkParserOfConstantUnsafe___boxed(O, O, O, O) -> O; // Lean.Parser.mkParserOfConstantUnsafe (boxed)
         l_Lean_Parser_registerBuiltinDynamicParserAttribute(O, O, O) -> O; // Lean.Parser.registerBuiltinDynamicParserAttribute def (TObject, TObject, TObject, Void) : Object
         l_Lean_Parser_registerBuiltinDynamicParserAttribute___boxed(O, O, O, O) -> O; // Lean.Parser.registerBuiltinDynamicParserAttribute (boxed)
         l_Lean_Parser_registerBuiltinParserAttribute(O, O, u8, O) -> O; // Lean.Parser.registerBuiltinParserAttribute def (TObject, TObject, UInt8, TObject, Void) : Object
         l_Lean_Parser_registerBuiltinParserAttribute___boxed(O, O, O, O, O) -> O; // Lean.Parser.registerBuiltinParserAttribute (boxed)
-        l_Lean_Parser_resolveParserName(O, O, O) -> O; // Lean.Parser.resolveParserName def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_resolveParserName___boxed(O, O, O, O) -> O; // Lean.Parser.resolveParserName (boxed)
     ];
     aliases [l_Lean_Parser_ParserExtension_instInhabitedEntry, l_Lean_Parser_ParserExtension_instInhabitedEntry_default, l_Lean_Parser_ParserExtension_instInhabitedOLeanEntry, l_Lean_Parser_ParserExtension_instInhabitedOLeanEntry_default, l_Lean_Parser_instCoeForallParserForallParserAliasValue, l_Lean_Parser_instCoeForallParserParserAliasValue, l_Lean_Parser_instCoeParserParserAliasValue];
     globals [l_Lean_Parser_ParserExtension_instInhabitedState, l_Lean_Parser_ParserExtension_instInhabitedState_default, l_Lean_Parser_aliasExtension, l_Lean_Parser_builtinParserCategoriesRef, l_Lean_Parser_builtinSyntaxNodeKindSetRef, l_Lean_Parser_builtinTokenTable, l_Lean_Parser_internal_parseQuotWithCurrentStage, l_Lean_Parser_parserAlias2kindRef, l_Lean_Parser_parserAliases2infoRef, l_Lean_Parser_parserAliasesRef, l_Lean_Parser_parserAttributeHooks, l_Lean_Parser_parserExtension, l_Lean_Parser_mkInputContext___auto__1, l_Lean_Parser_mkParserAttributeImpl___auto__1, l_Lean_Parser_registerBuiltinDynamicParserAttribute___auto__1, l_Lean_Parser_registerBuiltinParserAttribute___auto__1, l_Lean_Parser_registerParserCategory___auto__1];
@@ -2532,6 +2528,14 @@ lean_obj::export! {
     port "Lean.Parser.declareTrailingBuiltinParser" = crate::safe::extension::declare_entries::declare_trailing_builtin_parser {
         fn l_Lean_Parser_declareTrailingBuiltinParser(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_declareTrailingBuiltinParser___boxed;
+    }
+    port "Lean.Parser.mkParserOfConstantUnsafe" = crate::safe::extension::of_constant_entries::mk_parser_of_constant_unsafe {
+        fn l_Lean_Parser_mkParserOfConstantUnsafe(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: &lean_types::lean::environment::Context, x3: void) -> eio lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::parser::types::Parser>;
+        boxed l_Lean_Parser_mkParserOfConstantUnsafe___boxed;
+    }
+    port "Lean.Parser.resolveParserName" = crate::safe::extension::resolve_entries::resolve_parser_name_in_core {
+        fn l_Lean_Parser_resolveParserName(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::List<lean_types::lean::parser::extension::ParserResolution> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Parser_resolveParserName___boxed;
     }
 }
 
@@ -2958,14 +2962,6 @@ lean_obj::export! {
     port "Lean.Parser.runParserAttributeHooks" = crate::safe::extension::builtin_entries::run_parser_attribute_hooks {
         fn l_Lean_Parser_runParserAttributeHooks(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_runParserAttributeHooks___boxed;
-    }
-    port "Lean.Parser.mkParserOfConstantUnsafe" = crate::safe::extension::of_constant_entries::mk_parser_of_constant_unsafe {
-        fn l_Lean_Parser_mkParserOfConstantUnsafe(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: &lean_types::lean::environment::Context, x3: void) -> eio lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::parser::types::Parser>;
-        boxed l_Lean_Parser_mkParserOfConstantUnsafe___boxed;
-    }
-    port "Lean.Parser.resolveParserName" = crate::safe::extension::resolve_entries::resolve_parser_name {
-        fn l_Lean_Parser_resolveParserName(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::List<lean_types::lean::parser::extension::ParserResolution> via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Parser_resolveParserName___boxed;
     }
 }
 

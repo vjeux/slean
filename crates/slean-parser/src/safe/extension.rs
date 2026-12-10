@@ -2324,7 +2324,7 @@ pub mod resolve_entries {
 
     /// `Lean.Parser.resolveParserName id`: `resolveParserNameCore` over the environment, options,
     /// current namespace and open declarations of `CoreM`.
-    pub fn resolve_parser_name(
+    pub fn resolve_parser_name_in_core(
         m: &mut lean_types::monad::CoreM<'_>,
         id: lean_types::init::prelude::TSyntax,
     ) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {

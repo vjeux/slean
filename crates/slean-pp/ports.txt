@@ -406,8 +406,8 @@ Lean.MessageData.signature = pretty_printer::entries5::signature
 # runtime: generated formatters and parenthesizers of the parser modules (cargo xtask grammar-gen --emit-pp <module>) and the work-set forwards by hand; switched on after the pp-gen batch's landing gate:
 Lean.PrettyPrinter.Formatter.formatterForKindUnsafe = for_kind::entries::formatter_for_kind_unsafe
 Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe = for_kind::entries::parenthesizer_for_kind_unsafe
-# pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Formatter.parseToken = pp_hand::parse_token
+Lean.PrettyPrinter.Formatter.parseToken = pp_hand::parse_token
 Lean.PrettyPrinter.Formatter.mkAntiquot.formatter = pp_hand::mk_antiquot_formatter
 Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer = pp_hand::mk_antiquot_parenthesizer
-# pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Formatter.interpretParserDescr = interp_descr::entries::formatter_interpret_parser_descr
-# pending (runtime, pp-gen batch 2): Lean.PrettyPrinter.Parenthesizer.interpretParserDescr = interp_descr::entries::parenthesizer_interpret_parser_descr
+Lean.PrettyPrinter.Formatter.interpretParserDescr = interp_descr::entries::formatter_interpret_parser_descr
+Lean.PrettyPrinter.Parenthesizer.interpretParserDescr = interp_descr::entries::parenthesizer_interpret_parser_descr

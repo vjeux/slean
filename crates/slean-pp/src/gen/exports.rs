@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 25e38d19a14f505c
+//! ports.txt fingerprint: ee2cbcf4268bb6ac
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -45,8 +45,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Parenthesizer_scientificLit_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.scientificLit.parenthesizer (boxed)
         l_Lean_PrettyPrinter_Parenthesizer_strLit_parenthesizer(O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.strLit.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_PrettyPrinter_Parenthesizer_strLit_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.strLit.parenthesizer (boxed)
-        lean_pretty_printer_formatter_interpret_parser_descr(O, O, O) -> O; // Lean.PrettyPrinter.Formatter.interpretParserDescr def (Object, Object, TObject, Void) : Object
-        lean_pretty_printer_parenthesizer_interpret_parser_descr(O, O, O) -> O; // Lean.PrettyPrinter.Parenthesizer.interpretParserDescr def (Object, Object, TObject, Void) : Object
     ];
     aliases [];
     globals [];
@@ -58,6 +56,14 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.mkAntiquot.parenthesizer" = crate::pp_hand::mk_antiquot_parenthesizer {
         fn lean_mk_antiquot_parenthesizer(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: slot owned, x5: slot owned cell, x6: slot owned, x7: slot owned cell, x8: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed lean_mk_antiquot_parenthesizer___boxed;
+    }
+    port "Lean.PrettyPrinter.Formatter.interpretParserDescr" = crate::interp_descr::entries::formatter_interpret_parser_descr {
+        fn lean_pretty_printer_formatter_interpret_parser_descr(x0: lean_types::init::prelude::ParserDescr, x1: slot owned, x2: slot owned cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed lean_pretty_printer_formatter_interpret_parser_descr___boxed;
+    }
+    port "Lean.PrettyPrinter.Parenthesizer.interpretParserDescr" = crate::interp_descr::entries::parenthesizer_interpret_parser_descr {
+        fn lean_pretty_printer_parenthesizer_interpret_parser_descr(x0: lean_types::init::prelude::ParserDescr, x1: slot owned, x2: slot owned cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed lean_pretty_printer_parenthesizer_interpret_parser_descr___boxed;
     }
 }
 
@@ -1317,10 +1323,6 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Formatter_identEq_formatter___redArg___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.identEq.formatter._redArg (boxed)
         l_Lean_PrettyPrinter_Formatter_interpretParserDescr_x27___boxed(O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.interpretParserDescr' (boxed)
         l_Lean_PrettyPrinter_Formatter_mkAntiquot_formatter_x27___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.mkAntiquot.formatter' (boxed)
-        l_Lean_PrettyPrinter_Formatter_parseToken(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.parseToken def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Formatter_parseToken___boxed(O, O, O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.parseToken (boxed)
-        l_Lean_PrettyPrinter_Formatter_parseToken___redArg(O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.parseToken._redArg def (Object, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Formatter_parseToken___redArg___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.parseToken._redArg (boxed)
         l_Lean_PrettyPrinter_Formatter_pushNone_formatter___redArg(O) -> O; // Lean.PrettyPrinter.Formatter.pushNone.formatter._redArg def (@& TObject, Void) : Object
         l_Lean_PrettyPrinter_Formatter_pushNone_formatter___redArg___boxed(O, O) -> O; // Lean.PrettyPrinter.Formatter.pushNone.formatter._redArg (boxed)
         l_Lean_PrettyPrinter_Formatter_withFn_formatter___redArg(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Formatter.withFn.formatter._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1707,6 +1709,11 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Formatter.formatterForKindUnsafe" = crate::for_kind::entries::formatter_for_kind_unsafe {
         fn l_Lean_PrettyPrinter_Formatter_formatterForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_PrettyPrinter_Formatter_formatterForKindUnsafe___boxed;
+    }
+    port "Lean.PrettyPrinter.Formatter.parseToken" = crate::pp_hand::parse_token {
+        fn l_Lean_PrettyPrinter_Formatter_parseToken(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::parser::types::ParserState via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_PrettyPrinter_Formatter_parseToken___boxed;
+        red_arg l_Lean_PrettyPrinter_Formatter_parseToken___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_PrettyPrinter_Formatter_parseToken___redArg___boxed;
     }
 }
 
@@ -2103,27 +2110,6 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe" = crate::for_kind::entries::parenthesizer_for_kind_unsafe {
         fn l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_parenthesizerForKindUnsafe___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_pending;
-    port "Lean.PrettyPrinter.Formatter.interpretParserDescr" = crate::interp_descr::entries::formatter_interpret_parser_descr {
-        fn lean_pretty_printer_formatter_interpret_parser_descr(x0: lean_types::init::prelude::ParserDescr, x1: slot owned, x2: slot owned cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed lean_pretty_printer_formatter_interpret_parser_descr___boxed;
-    }
-    port "Lean.PrettyPrinter.Parenthesizer.interpretParserDescr" = crate::interp_descr::entries::parenthesizer_interpret_parser_descr {
-        fn lean_pretty_printer_parenthesizer_interpret_parser_descr(x0: lean_types::init::prelude::ParserDescr, x1: slot owned, x2: slot owned cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed lean_pretty_printer_parenthesizer_interpret_parser_descr___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_formatter_pending;
-    port "Lean.PrettyPrinter.Formatter.parseToken" = crate::pp_hand::parse_token {
-        fn l_Lean_PrettyPrinter_Formatter_parseToken(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::parser::types::ParserState via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_PrettyPrinter_Formatter_parseToken___boxed;
-        red_arg l_Lean_PrettyPrinter_Formatter_parseToken___redArg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void) boxed l_Lean_PrettyPrinter_Formatter_parseToken___redArg___boxed;
     }
 }
 

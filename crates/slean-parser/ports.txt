@@ -659,5 +659,5 @@ Lean.Parser.Tactic.Doc.getTacticExtensionString = safe::tactic_doc::entries::get
 
 # runtime: LeadingIdentBehavior's == (all-Rust work-set forward; the Term/Do modules' ones are slean-grammar ports naming ::slean_parser):
 Lean.Parser.instBEqLeadingIdentBehavior.beq = safe::term_preds::entries::leading_ident_behavior_beq
-# pending (runtime, pp-gen batch 2): Lean.Parser.mkParserOfConstantUnsafe = safe::extension::of_constant_entries::mk_parser_of_constant_unsafe
-# pending (runtime, pp-gen batch 2): Lean.Parser.resolveParserName = safe::extension::resolve_entries::resolve_parser_name
+Lean.Parser.mkParserOfConstantUnsafe = safe::extension::of_constant_entries::mk_parser_of_constant_unsafe
+Lean.Parser.resolveParserName = safe::extension::resolve_entries::resolve_parser_name_in_core

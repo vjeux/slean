@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c2dfb3fc09f250d3
+//! ports.txt fingerprint: 64b8af7aad8892f9
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -179,7 +179,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_DocString_Parser] meta [runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_DocString_Parser];
     forward [
-        l_Lean_Parser_Command_InternalSyntax_endLocalScopeSyntax(O) -> O; // Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax def (TObject) : TObject
         l_Lean_Parser_Command_declModifiers___redArg() -> O; // Lean.Parser.Command.declModifiers._redArg def (Void) : Object
         l_Lean_Parser_Command_declModifiers___redArg___boxed(O) -> O; // Lean.Parser.Command.declModifiers._redArg (boxed)
     ];
@@ -1344,6 +1343,9 @@ lean_obj::export! {
         fn l_Lean_Parser_Command_ctor_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Command_ctor_parenthesizer___boxed;
     }
+    port "Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax" = crate::command_hand::end_local_scope_syntax_entry {
+        fn l_Lean_Parser_Command_InternalSyntax_endLocalScopeSyntax(x0: lean_obj::Nat) -> lean_types::init::prelude::TSyntax;
+    }
 }
 
 lean_obj::export! {
@@ -1998,10 +2000,6 @@ lean_obj::export! {
         l_Lean_Parser_sepBy1Indent___boxed(O, O, O, O) -> O; // Lean.Parser.sepBy1Indent (boxed)
         l_Lean_Parser_sepBy1Indent_formatter___redArg(O, O, O, O, O, O) -> O; // Lean.Parser.sepBy1Indent.formatter._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Parser_sepBy1Indent_formatter___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepBy1Indent.formatter._redArg (boxed)
-        l_Lean_Parser_sepByElemParser_formatter(O, O, O, O, O, O) -> O; // Lean.Parser.sepByElemParser.formatter def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_sepByElemParser_formatter___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepByElemParser.formatter (boxed)
-        l_Lean_Parser_sepByElemParser_parenthesizer(O, O, O, O, O, O) -> O; // Lean.Parser.sepByElemParser.parenthesizer def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_sepByElemParser_parenthesizer___boxed(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepByElemParser.parenthesizer (boxed)
         l_Lean_Parser_sepByIndent(O, O, O, u8) -> O; // Lean.Parser.sepByIndent def (Object, Object, Object, UInt8) : Object
         l_Lean_Parser_sepByIndent___boxed(O, O, O, O) -> O; // Lean.Parser.sepByIndent (boxed)
         l_Lean_Parser_sepByIndent_formatter(O, O, O, O, O, O, O) -> O; // Lean.Parser.sepByIndent.formatter def (Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -2562,6 +2560,14 @@ lean_obj::export! {
         fn l_Lean_ppHardLineUnlessUngrouped_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_ppHardLineUnlessUngrouped_formatter___boxed;
         red_arg l_Lean_ppHardLineUnlessUngrouped_formatter___redArg(x1 borrowed, void) boxed l_Lean_ppHardLineUnlessUngrouped_formatter___redArg___boxed;
+    }
+    port "Lean.Parser.sepByElemParser.formatter" = crate::pp_hand::sep_by_elem_parser_formatter {
+        fn l_Lean_Parser_sepByElemParser_formatter(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_sepByElemParser_formatter___boxed;
+    }
+    port "Lean.Parser.sepByElemParser.parenthesizer" = crate::pp_hand::sep_by_elem_parser_parenthesizer {
+        fn l_Lean_Parser_sepByElemParser_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_sepByElemParser_parenthesizer___boxed;
     }
 }
 
@@ -5228,25 +5234,6 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderType.parenthesizer" = crate::gen_pp::term_basic::term_binder_type_parenthesizer {
         fn l_Lean_Parser_Term_binderType_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderType_parenthesizer___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_command_pending;
-    port "Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax" = crate::command_hand::end_local_scope_syntax_entry {
-        fn l_Lean_Parser_Command_InternalSyntax_endLocalScopeSyntax(x0: lean_obj::Nat) -> lean_types::init::prelude::TSyntax;
-    }
-}
-
-lean_obj::export! {
-    pending lean_parser_extra_pending;
-    port "Lean.Parser.sepByElemParser.formatter" = crate::pp_hand::sep_by_elem_parser_formatter {
-        fn l_Lean_Parser_sepByElemParser_formatter(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::FormatterM<'_>;
-        boxed l_Lean_Parser_sepByElemParser_formatter___boxed;
-    }
-    port "Lean.Parser.sepByElemParser.parenthesizer" = crate::pp_hand::sep_by_elem_parser_parenthesizer {
-        fn l_Lean_Parser_sepByElemParser_parenthesizer(x0: lean_obj::Obj, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
-        boxed l_Lean_Parser_sepByElemParser_parenthesizer___boxed;
     }
 }
 
