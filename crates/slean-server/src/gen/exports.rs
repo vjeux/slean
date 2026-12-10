@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 33eae849b5c33f18
+//! ports.txt fingerprint: 5ae41b9cbd973ede
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -4117,6 +4117,16 @@ lean_obj::export! {
     port "Lean.Server.Watchdog.handleQueryModule" = crate::server::watchdog::handle_query_module {
         fn l_Lean_Server_Watchdog_handleQueryModule(x0: lean_types::lean::server::watchdog::FileWorker, x1: lean_types::lean::data::json_rpc::RequestID, x2: lean_types::lean::data::lsp::internal::LeanQueryModuleParams, x3: &lean_types::lean::server::watchdog::ServerContext, x4: void) -> eio lean_types::Prod<lean_types::lean::server::server_task::ServerTask<lean_obj::Obj>, lean_types::init::system::cancel_token::CancelToken>;
         boxed l_Lean_Server_Watchdog_handleQueryModule___boxed;
+    }
+    port "Lean.Server.Watchdog.ReferenceData.modifyReferencesM" = crate::server::watchdog::reference_data_modify_references_m {
+        fn l_Lean_Server_Watchdog_ReferenceData_modifyReferencesM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::server::watchdog::ReferenceData, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Server_Watchdog_ReferenceData_modifyReferencesM___redArg(x1, x2, x3);
+    }
+    port "Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad" = crate::server::watchdog::request_queue_map_inst_for_in {
+        fn l_Lean_Server_Watchdog_RequestQueueMap_instForInProdRequestIDRequestJsonOfMonad(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::init::core::ForIn<lean_obj::Obj, lean_types::lean::server::watchdog::RequestQueueMap>;
+    }
+    port "Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad._redArg" = crate::server::watchdog::request_queue_map_inst_for_in_red_arg {
+        fn l_Lean_Server_Watchdog_RequestQueueMap_instForInProdRequestIDRequestJsonOfMonad___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Server.Watchdog.instFromJsonCallHierarchyItemData.fromJson" = crate::derived::lean_server_watchdog_inst_from_json_call_hierarchy_item_data_from_json {
         fn l_Lean_Server_Watchdog_instFromJsonCallHierarchyItemData_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::watchdog::CallHierarchyItemData>;

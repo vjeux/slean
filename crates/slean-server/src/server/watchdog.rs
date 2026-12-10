@@ -1,7 +1,7 @@
 //! Port of `Lean.Server.Watchdog` (`src/Lean/Server/Watchdog.lean`): the language server's main
 //! process, which starts a file worker per document and routes messages between the client and
-//! them. Constants (`workerCfg`, `RequestQueueMap.empty`, `RequestData.empty`, the server
-//! capabilities), derived instances and the `ForIn` instance stay compiled.
+//! them. Its constants (`workerCfg`, `RequestQueueMap.empty`, `RequestData.empty`, the server
+//! capabilities), built here too (spec 002 FR16).
 //!
 //! `ServerM := ReaderT ServerContext IO` functions take the context last, borrowed.
 
@@ -3757,4 +3757,76 @@ pub fn mk_lean_server_capabilities() -> lean_types::lean::data::lsp::capabilitie
         LOption::some(Boxed::new(false)),
         LOption::some(experimental),
     )
+}
+
+// The monad-generic definitions (PORTING.md: plain Rust over the caller's `Monad` dictionary).
+
+/// `Lean.Server.Watchdog.ReferenceData.modifyReferencesM rd f`: `f` runs on the references while
+/// `rd` holds `.empty` (so they stay unshared), then the result is stored back.
+pub fn reference_data_modify_references_m(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    rd: lean_types::lean::server::watchdog::ReferenceData,
+    f: Obj,
+) -> Obj {
+    use lean_types::lean::server::watchdog::ReferenceDataApi as _;
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    let refs = rd.references().clone();
+    let rd = rd.with_references(crate::server::references::references_empty());
+    let d2 = d.clone();
+    d.bind(lean_obj::closure::Closure::from_obj(f).apply1(refs.into_obj()), move |refs| {
+        d2.pure(
+            rd.clone()
+                .with_references(lean_types::lean::server::references::References::from_obj(refs))
+                .into_obj(),
+        )
+    })
+}
+
+/// The `forIn` of `RequestQueueMap.instForIn…`: `map.queue.forIn (fun _ a b => f a b) init`, the
+/// queue's entries in key order until `f` answers `.done`.
+fn request_queue_map_for_in(d: std::rc::Rc<slean_data::monad::Dict>, map: Obj, init: Obj, f: Obj) -> Obj {
+    use lean_types::lean::server::watchdog::{RequestQueueMap, RequestQueueMapApi as _};
+    let entries: Vec<Obj> = RequestQueueMap::from_obj(map)
+        .queue()
+        .foldl(Vec::new(), |mut acc, _, a| {
+            acc.push(a.clone().into_obj());
+            acc
+        });
+    fn go(d: std::rc::Rc<slean_data::monad::Dict>, entries: std::rc::Rc<Vec<Obj>>, i: usize, b: Obj, f: Obj) -> Obj {
+        if i >= entries.len() {
+            return d.pure(b);
+        }
+        let step = lean_obj::closure::Closure::cast_ref(&f).apply2(entries[i].clone(), b);
+        let d2 = d.clone();
+        d.bind(step, move |step| {
+            match lean_types::init::core::ForInStep::<Obj>::cast_ref(&step).view() {
+                lean_types::init::core::ForInStepView::Done { a0 } => d2.pure(a0.clone()),
+                lean_types::init::core::ForInStepView::Yield { a0 } => {
+                    go(d2.clone(), entries.clone(), i + 1, a0.clone(), f.clone())
+                }
+                _ => unreachable!(),
+            }
+        })
+    }
+    go(d, std::rc::Rc::new(entries), 0, init, f)
+}
+
+/// `Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad`: `forIn` over
+/// the queue, in order.
+pub fn request_queue_map_inst_for_in(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+) -> lean_types::init::core::ForIn<Obj, lean_types::lean::server::watchdog::RequestQueueMap> {
+    let d = std::rc::Rc::new(slean_data::monad::Dict::new(&inst_monad));
+    // `forIn {β} map init f`.
+    let f = lean_obj::closure::Closure::from_fn(4, move |args| {
+        let mut a = args.into_iter().skip(1);
+        let (map, init, f) = (a.next().unwrap(), a.next().unwrap(), a.next().unwrap());
+        request_queue_map_for_in(d.clone(), map, init, f)
+    });
+    Value::from_obj(f.into_obj())
+}
+
+/// `Lean.Server.Watchdog.RequestQueueMap.instForInProdRequestIDRequestJsonOfMonad._redArg`.
+pub fn request_queue_map_inst_for_in_red_arg(inst_monad: Obj) -> Obj {
+    request_queue_map_inst_for_in(Value::from_obj(inst_monad)).into_obj()
 }
