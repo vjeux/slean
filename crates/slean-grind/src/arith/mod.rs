@@ -5,4 +5,5 @@ pub mod cutsat;
 pub mod is_relevant;
 pub mod linear;
 pub mod main;
+pub mod propagate;
 pub mod util;

@@ -1,0 +1,299 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Propagate.lean`: the propagators of
+//! `Nat`'s bitwise operations on numerals (`propagateNatBinOp` for `&&&`, `|||`, `^^^`, `<<<`,
+//! `>>>`) and of multiplication by `0` and `1` in semirings no solver handles (`propagateMul`).
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! export!.
+
+use crate::arith::comm_ring::ring_id::{
+    get_comm_ring_id, get_comm_semiring_id, get_non_comm_ring_id, get_non_comm_semiring_id,
+};
+use crate::goal_types::{get_root, push_eq};
+use crate::handles::{Res, meta, sym};
+use lean_calls::lean::meta::lit_values::get_nat_value_q;
+use lean_calls::lean::meta::tactic::grind::types::{grind_internalize, mk_eq_proof};
+use lean_obj::Nat;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::level::Level;
+use lean_types::monad::{GoalM, MetaM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    NAT = "Nat",
+    INT = "Int",
+    RAT = "Rat",
+    BIT_VEC = "BitVec",
+    UINT8 = "UInt8",
+    UINT16 = "UInt16",
+    UINT32 = "UInt32",
+    INT64 = "Int64",
+    INT8 = "Int8",
+    INT16 = "Int16",
+    INT32 = "Int32",
+    H_AND = "HAnd.hAnd",
+    H_OR = "HOr.hOr",
+    H_XOR = "HXor.hXor",
+    H_SHIFT_LEFT = "HShiftLeft.hShiftLeft",
+    H_SHIFT_RIGHT = "HShiftRight.hShiftRight",
+    H_MUL = "HMul.hMul",
+    OF_NAT_OF_NAT = "OfNat.ofNat",
+    NAT_AND_CONGR = "Lean.Grind.Nat.and_congr",
+    NAT_OR_CONGR = "Lean.Grind.Nat.or_congr",
+    NAT_XOR_CONGR = "Lean.Grind.Nat.xor_congr",
+    NAT_SHIFT_LEFT_CONGR = "Lean.Grind.Nat.shiftLeft_congr",
+    NAT_SHIFT_RIGHT_CONGR = "Lean.Grind.Nat.shiftRight_congr",
+    ZERO_MUL_CONGR = "Lean.Grind.Semiring.zero_mul_congr",
+    ONE_MUL_CONGR = "Lean.Grind.Semiring.one_mul_congr",
+    MUL_ZERO_CONGR = "Lean.Grind.Semiring.mul_zero_congr",
+    MUL_ONE_CONGR = "Lean.Grind.Semiring.mul_one_congr",
+}
+
+fn app_args(e: &Expr) -> Vec<Expr> {
+    let mut args = Vec::new();
+    let mut f = e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        f = r#fn;
+    }
+    args.reverse();
+    args
+}
+
+fn app_fn(e: &Expr) -> &Expr {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    f
+}
+
+fn is_const_of(e: &Expr, n: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+fn app(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
+}
+
+/// `propagateNatBinOp declName congrThmName op e`: a `Nat` operation on two numerals (up to the
+/// E-graph) equated with its value.
+pub fn propagate_nat_bin_op(
+    g: &mut GoalM<'_>,
+    decl_name: &Name,
+    congr_thm_name: &Name,
+    op: impl FnOnce(&Nat, &Nat) -> Nat,
+    e: Expr,
+) -> Res<()> {
+    let args = app_args(&e);
+    if args.len() != 6 || !is_const_of(app_fn(&e), decl_name) {
+        return Ok(());
+    }
+    if !is_const_of(&args[0], NAT.get()) || !is_const_of(&args[1], NAT.get()) {
+        return Ok(());
+    }
+    let a = args[4].clone();
+    let a_root = get_root(g, &a)?;
+    let Some(k1) = get_nat_value_q(meta(g), &a_root)?.get().cloned() else {
+        return Ok(());
+    };
+    let b = args[5].clone();
+    let b_root = get_root(g, &b)?;
+    let Some(k2) = get_nat_value_q(meta(g), &b_root)?.get().cloned() else {
+        return Ok(());
+    };
+    let k = op(&k1, &k2);
+    let r = lean_calls::lean::meta::sym::sym_m::share_common(
+        sym(g),
+        lean_calls::lean::expr::mk_nat_lit(k),
+    )?;
+    grind_internalize(g, r.clone(), Nat::small(0), LOption::none())?;
+    let ha = mk_eq_proof(g, a.clone(), a_root.clone())?;
+    let hb = mk_eq_proof(g, b.clone(), b_root.clone())?;
+    let rfl = lean_calls::lean::expr::EAGER_REFL_BOOL_TRUE.get().clone();
+    let h = app(
+        Expr::r#const(congr_thm_name.clone(), List::nil()),
+        &[a, b, a_root, b_root, r.clone(), ha, hb, rfl],
+    );
+    push_eq(g, e, r, h)
+}
+
+/// `propagateNatAnd e` (`↑HAnd.hAnd`).
+pub fn propagate_nat_and(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_bin_op(g, H_AND.get(), NAT_AND_CONGR.get(), |a, b| a.land(b), e)
+}
+
+/// `propagateNatOr e` (`↑HOr.hOr`).
+pub fn propagate_nat_or(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_bin_op(g, H_OR.get(), NAT_OR_CONGR.get(), |a, b| a.lor(b), e)
+}
+
+/// `propagateNatXOr e` (`↑HXor.hXor`).
+pub fn propagate_nat_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_bin_op(g, H_XOR.get(), NAT_XOR_CONGR.get(), |a, b| a.lxor(b), e)
+}
+
+/// `propagateNatShiftLeft e` (`↑HShiftLeft.hShiftLeft`).
+pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_bin_op(
+        g,
+        H_SHIFT_LEFT.get(),
+        NAT_SHIFT_LEFT_CONGR.get(),
+        |a, b| a.shiftl(b),
+        e,
+    )
+}
+
+/// `propagateNatShiftRight e` (`↑HShiftRight.hShiftRight`).
+pub fn propagate_nat_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    propagate_nat_bin_op(
+        g,
+        H_SHIFT_RIGHT.get(),
+        NAT_SHIFT_RIGHT_CONGR.get(),
+        |a, b| a.shiftr(b),
+        e,
+    )
+}
+
+/// `isSupportedSemiringQuick type` (private): a type with a solver of its own (`supportedSemiring`,
+/// whose list names `Int64` twice and not `UInt64`).
+pub fn is_supported_semiring_quick(ty: &Expr) -> bool {
+    let ExprView::Const { decl_name, .. } = app_fn(ty).view() else {
+        return false;
+    };
+    [
+        NAT.get(),
+        INT.get(),
+        RAT.get(),
+        BIT_VEC.get(),
+        UINT8.get(),
+        UINT16.get(),
+        UINT32.get(),
+        INT64.get(),
+        INT8.get(),
+        INT16.get(),
+        INT32.get(),
+    ]
+    .contains(&decl_name)
+}
+
+/// `isUnsupportedSemiring? type` (private): the semiring instance of a type only the generic
+/// ring machinery knows.
+pub fn is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<LOption<Expr>> {
+    use lean_types::lean::meta::sym::arith::types::{RingApi, SemiringApi};
+    if is_supported_semiring_quick(ty) {
+        return Ok(LOption::none());
+    }
+    if get_comm_ring_id(g, ty.clone())?.get().is_some() {
+        return Ok(LOption::none());
+    }
+    use lean_obj::monad::MonadHandle;
+    use lean_types::lean::meta::sym::arith::types::CommSemiringApi;
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring as cr;
+    if let Some(id) = get_comm_semiring_id(g, ty.clone())?.get().cloned() {
+        // `SemiringM.run id (return (← Sym.Arith.getSemiring).semiringInst)`
+        let ctx = <cr::semiring_m::Context as cr::semiring_m::ContextApi>::mk(id);
+        let mut m = lean_types::monad::SemiringM::new(&ctx, g.reborrow());
+        let s = crate::arith::comm_ring::semiring_m::get_comm_semiring(&mut m)?;
+        return Ok(LOption::some(s.to_semiring().semiring_inst().clone()));
+    }
+    if let Some(id) = get_non_comm_ring_id(g, ty.clone())?.get().cloned() {
+        let ctx = <cr::non_comm_ring_m::Context as cr::non_comm_ring_m::ContextApi>::mk(id);
+        let mut m = lean_types::monad::NonCommRingM::new(&ctx, g.reborrow());
+        let r = crate::arith::comm_ring::non_comm::nc_get_ring(&mut m)?;
+        return Ok(LOption::some(r.semiring_inst().clone()));
+    }
+    if let Some(id) = get_non_comm_semiring_id(g, ty.clone())?.get().cloned() {
+        let ctx = <cr::non_comm_semiring_m::Context as cr::non_comm_semiring_m::ContextApi>::mk(id);
+        let mut m = lean_types::monad::NonCommSemiringM::new(&ctx, g.reborrow());
+        let s = crate::arith::comm_ring::non_comm::nc_get_semiring(&mut m)?;
+        return Ok(LOption::some(s.semiring_inst().clone()));
+    }
+    Ok(LOption::none())
+}
+
+/// `isOfNat? a` (private).
+pub fn is_of_nat_q(m: &mut MetaM<'_>, a: &Expr) -> Res<LOption<Nat>> {
+    let (h, args) = spine(a);
+    let Some([_, n, _]) = app_of(&h, &args, OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(LOption::none());
+    };
+    let n = n.clone();
+    get_nat_value_q(m, &n)
+}
+
+/// `propagateMul e` (`↑HMul.hMul`): `0 * b`, `1 * b`, `a * 0` and `a * 1` in such a semiring.
+pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let (f, a6) = spine(&e);
+    let Some([a1, a2, a3, _, a, b]) = app_of(&f, &a6, H_MUL.get(), 6) else {
+        return Ok(());
+    };
+    let (a1, a2, a3, a, b) = (a1.clone(), a2.clone(), a3.clone(), a.clone(), b.clone());
+    let us: Vec<Level> = match f.view() {
+        ExprView::Const { us, .. } => us.iter().cloned().collect(),
+        _ => Vec::new(),
+    };
+    let Some(semiring_inst) = is_unsupported_semiring_q(g, &a1)?.get().cloned() else {
+        return Ok(());
+    };
+    if !(a1.ptr_eq(&a2) && a1.ptr_eq(&a3)) {
+        return Ok(());
+    }
+    let Some(u) = us.first().cloned() else {
+        return Ok(());
+    };
+    let lv = || List::from_vec(vec![u.clone()]);
+    let a_root = get_root(g, &a)?;
+    let b_root = get_root(g, &b)?;
+    if let Some(n) = is_of_nat_q(meta(g), &a_root)?.get().cloned() {
+        if n == Nat::small(0) {
+            let h = mk_eq_proof(g, a.clone(), a_root.clone())?;
+            let pf = app(
+                Expr::r#const(ZERO_MUL_CONGR.get().clone(), lv()),
+                &[a1, semiring_inst, a, b, h],
+            );
+            return push_eq(g, e, a_root, pf);
+        }
+        if n == Nat::small(1) {
+            let h = mk_eq_proof(g, a.clone(), a_root.clone())?;
+            let pf = app(
+                Expr::r#const(ONE_MUL_CONGR.get().clone(), lv()),
+                &[a1, semiring_inst, a, b.clone(), h],
+            );
+            return push_eq(g, e, b, pf);
+        }
+        return Ok(());
+    }
+    if let Some(n) = is_of_nat_q(meta(g), &b_root)?.get().cloned() {
+        if n == Nat::small(0) {
+            let h = mk_eq_proof(g, b.clone(), b_root.clone())?;
+            let pf = app(
+                Expr::r#const(MUL_ZERO_CONGR.get().clone(), lv()),
+                &[a1, semiring_inst, a, b, h],
+            );
+            return push_eq(g, e, b_root, pf);
+        }
+        if n == Nat::small(1) {
+            let h = mk_eq_proof(g, b.clone(), b_root.clone())?;
+            let pf = app(
+                Expr::r#const(MUL_ONE_CONGR.get().clone(), lv()),
+                &[a1, semiring_inst, a.clone(), b, h],
+            );
+            return push_eq(g, e, a, pf);
+        }
+    }
+    Ok(())
+}
+
+/// `isUnsupportedSemiring?`'s C entry signature.
+pub fn entry_is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Expr>> {
+    is_unsupported_semiring_q(g, &ty)
+}
+
+/// `isOfNat?`'s C entry signature.
+pub fn entry_is_of_nat_q(m: &mut MetaM<'_>, a: Expr) -> Res<LOption<Nat>> {
+    is_of_nat_q(m, &a)
+}

@@ -34,7 +34,7 @@ impl Nat {
         })
     }
 
-    binop!(Nat: add => lean_nat_add, sub => lean_nat_sub, mul => lean_nat_mul, div => lean_nat_div, modulo => lean_nat_mod, gcd => lean_nat_gcd);
+    binop!(Nat: add => lean_nat_add, sub => lean_nat_sub, mul => lean_nat_mul, div => lean_nat_div, modulo => lean_nat_mod, gcd => lean_nat_gcd, land => lean_nat_land, lor => lean_nat_lor, lxor => lean_nat_lxor, shiftl => lean_nat_shiftl, shiftr => lean_nat_shiftr);
 
     pub fn is_zero(&self) -> bool {
         self.as_obj().unbox() == Some(0)

@@ -328,10 +328,7 @@ fn check_delayed_thm_insts(g: &mut GoalM<'_>, to_propagate_down: &[Expr]) -> Res
             goal.with_to_goal_state(gs.with_ematch(em.with_delayed_thm_insts(map.into_obj())))
         });
         for d in thms.iter() {
-            lean_calls::lean::meta::tactic::grind::types::delayed_theorem_instance_check(
-                g,
-                d.clone(),
-            )?;
+            crate::types_ematch::delayed_theorem_instance_check(g, d.clone())?;
         }
     }
     Ok(())
@@ -513,7 +510,10 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
             Ok(m!("after addEqStep, ", st.clone()))
         })?;
     }
-    lean_calls::lean::meta::tactic::grind::inv::grind_check_invariants(g, false)?;
+    // `checkInvariants` checks only with `grind.debug` (its expensive part is off here).
+    if crate::handles::grind_ctx(g).debug() {
+        lean_calls::lean::meta::tactic::grind::inv::grind_check_invariants(g, false)?;
+    }
     Ok(())
 }
 

@@ -50,6 +50,7 @@ pub mod solver_ext;
 pub mod split;
 pub mod split_info;
 pub mod theorems;
+pub mod types_ematch;
 pub mod util;
 pub mod var_rename;
 
