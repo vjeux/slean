@@ -12,6 +12,9 @@ use lean_types::lean::expr::LiteralView;
 use slean_core::rt::views::*;
 
 slean_core::static_name! {
+    N_FLOAT = "Float";
+    N_FLOAT32 = "Float32";
+    N_OF_SCIENTIFIC = "OfScientific.ofScientific";
     N_BIT_VEC = "BitVec";
     N_BIT_VEC_OF_NAT = "BitVec.ofNat";
     N_BIT_VEC_OF_NAT_LT = "BitVec.ofNatLT";
@@ -354,8 +357,153 @@ pub fn get_array_lit_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Vec<Exp
     get_list_lit_q(m, &args[1])
 }
 
+lean_obj::import! {
+    fn float_of_nat(n: Nat) -> f64 = "l_Float_ofNat";
+    fn float_of_scientific(m: Nat, s: u8, e: Nat) -> f64 = "l_Float_ofScientific";
+    fn float32_of_nat(n: Nat) -> f32 = "l_Float32_ofNat";
+    fn float32_of_scientific(m: Nat, s: u8, e: Nat) -> f32 = "l_Float32_ofScientific";
+}
+
+/// `getFloatLit?`/`getFloat32Lit?` (private): an `OfScientific.ofScientific` application whose
+/// type reduces (whnfD) to `ty`, with a `Bool` literal sign and natural-number mantissa and
+/// exponent, or an `OfNat` literal of `ty` (`match_expr` as a `do` element: matched after
+/// `instantiateMVarsIfMVarApp`).
+fn get_float_lit_q<F>(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    ty: &Name,
+    of_scientific: impl FnOnce(Nat, bool, Nat) -> F,
+    of_nat: impl FnOnce(Nat) -> F,
+) -> MetaResult<Option<F>> {
+    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    if let Some(args) = let_expr(&ei, N_OF_SCIENTIFIC.get(), 5) {
+        let t = m.whnf_d(args[0].clone())?;
+        if !lc::expr::is_const_of(&t, ty) {
+            return Ok(None);
+        }
+        let Some(s) = get_bool_lit_q(&args[3]) else {
+            return Ok(None);
+        };
+        let Some(mant) = get_nat_value_q(m, &args[2])? else {
+            return Ok(None);
+        };
+        let Some(exp) = get_nat_value_q(m, &args[4])? else {
+            return Ok(None);
+        };
+        return Ok(Some(of_scientific(mant, s, exp)));
+    }
+    Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| of_nat(n)))
+}
+
+/// `getFloatValue? e`: a `Float` literal, or `Neg.neg` of one.
+pub fn get_float_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f64>> {
+    let lit = |m: &mut MetaM<'_>, e: &Expr| {
+        get_float_lit_q(
+            m,
+            e,
+            N_FLOAT.get(),
+            |mant, s, exp| float_of_scientific(mant, s as u8, exp),
+            float_of_nat,
+        )
+    };
+    if let Some(v) = lit(m, e)? {
+        return Ok(Some(v));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    Ok(lit(m, &args[2])?.map(|v| -v))
+}
+
+/// `getFloat32Value? e`: a `Float32` literal, or `Neg.neg` of one.
+pub fn get_float32_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<f32>> {
+    let lit = |m: &mut MetaM<'_>, e: &Expr| {
+        get_float_lit_q(
+            m,
+            e,
+            N_FLOAT32.get(),
+            |mant, s, exp| float32_of_scientific(mant, s as u8, exp),
+            float32_of_nat,
+        )
+    };
+    if let Some(v) = lit(m, e)? {
+        return Ok(Some(v));
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(None);
+    };
+    Ok(lit(m, &args[2])?.map(|v| -v))
+}
+
+/// `isLitValue e`: a literal of one of the recognized types, after instantiating `e`.
+pub fn is_lit_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    let e = m.instantiate_mvars(e.clone());
+    Ok(get_nat_value_q(m, &e)?.is_some()
+        || get_int_value_q(m, &e)?.is_some()
+        || get_fin_value_q(m, &e)?.is_some()
+        || get_bit_vec_value_q(m, &e)?.is_some()
+        || get_string_value_q(&e).is_some()
+        || get_char_value_q(m, &e)?.is_some()
+        || get_uint8_value_q(m, &e)?.is_some()
+        || get_uint16_value_q(m, &e)?.is_some()
+        || get_uint32_value_q(m, &e)?.is_some()
+        || get_uint64_value_q(m, &e)?.is_some()
+        || get_float_value_q(m, &e)?.is_some()
+        || get_float32_value_q(m, &e)?.is_some())
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn get_float_lit_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f64>>> {
+        let r = super::get_float_lit_q(
+            m,
+            &e,
+            N_FLOAT.get(),
+            |mant, s, exp| super::float_of_scientific(mant, s as u8, exp),
+            super::float_of_nat,
+        )?;
+        Ok(lean_types::Option::from_option(
+            r.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn get_float32_lit_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f32>>> {
+        let r = super::get_float_lit_q(
+            m,
+            &e,
+            N_FLOAT32.get(),
+            |mant, s, exp| super::float32_of_scientific(mant, s as u8, exp),
+            super::float32_of_nat,
+        )?;
+        Ok(lean_types::Option::from_option(
+            r.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn get_float_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f64>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_float_value_q(m, &e)?.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn get_float32_value_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> R<lean_types::Option<lean_types::Boxed<f32>>> {
+        Ok(lean_types::Option::from_option(
+            super::get_float32_value_q(m, &e)?.map(lean_types::Boxed::new),
+        ))
+    }
+    pub fn is_lit_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::is_lit_value(m, &e)
+    }
 
     // The module's sweep.
 

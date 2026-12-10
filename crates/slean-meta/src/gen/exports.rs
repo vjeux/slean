@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0e547df6aeaebeeb
+//! ports.txt fingerprint: 4940256786d2eac7
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6150,6 +6150,30 @@ lean_obj::export! {
     global l_Lean_Meta_unfoldThmSuffix = crate::closed_terms::unfold_thm_suffix;
     global l_Lean_Meta_eqUnfoldThmSuffix = crate::closed_terms::eq_unfold_thm_suffix;
     global l_Lean_Meta_eqnAffectingOptions = crate::closed_terms::eqn_affecting_options;
+}
+
+lean_obj::export! {
+    pending lean_meta_litvalues_pending;
+    port "_private.Lean.Meta.LitValues.0.Lean.Meta.getFloatLit?" = crate::lit_values::exports::get_float_lit_q {
+        fn l___private_Lean_Meta_LitValues_0__Lean_Meta_getFloatLit_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<f64>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_LitValues_0__Lean_Meta_getFloatLit_x3f___boxed;
+    }
+    port "_private.Lean.Meta.LitValues.0.Lean.Meta.getFloat32Lit?" = crate::lit_values::exports::get_float32_lit_q {
+        fn l___private_Lean_Meta_LitValues_0__Lean_Meta_getFloat32Lit_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<f32>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_LitValues_0__Lean_Meta_getFloat32Lit_x3f___boxed;
+    }
+    port "Lean.Meta.getFloatValue?" = crate::lit_values::exports::get_float_value_q {
+        fn l_Lean_Meta_getFloatValue_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<f64>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getFloatValue_x3f___boxed;
+    }
+    port "Lean.Meta.getFloat32Value?" = crate::lit_values::exports::get_float32_value_q {
+        fn l_Lean_Meta_getFloat32Value_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::Boxed<f32>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_getFloat32Value_x3f___boxed;
+    }
+    port "Lean.Meta.isLitValue" = crate::lit_values::exports::is_lit_value {
+        fn l_Lean_Meta_isLitValue(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_isLitValue___boxed;
+    }
 }
 
 lean_obj::export! {
