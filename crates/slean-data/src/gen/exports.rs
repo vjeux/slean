@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f6c299bbb9400cbf
+//! ports.txt fingerprint: 3a98fcf049b20867
 
 lean_obj::export! {
     module lean = "Lean";
@@ -5148,10 +5148,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_DecLevel, runtime_initialize_Init_Data_RArray, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_RArray_toExpr(O, O, O, O, O, O, O, O) -> O; // Lean.RArray.toExpr def (Erased, Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_RArray_toExpr___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.RArray.toExpr (boxed)
-        l_Lean_RArray_toExpr___redArg(O, O, O, O, O, O, O) -> O; // Lean.RArray.toExpr._redArg def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_RArray_toExpr___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.RArray.toExpr._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -5164,6 +5160,11 @@ lean_obj::export! {
     port "Lean.RArray.ofArray" = crate::data::rarray::of_array {
         fn l_Lean_RArray_ofArray(x0: _ O, x1: lean_obj::LArray<lean_obj::Obj>, x2: _ O) -> lean_types::init::data::r_array::RArray<lean_obj::Obj>;
         red_arg l_Lean_RArray_ofArray___redArg(x1);
+    }
+    port "Lean.RArray.toExpr" = crate::data::rarray::to_expr {
+        fn l_Lean_RArray_toExpr(x0: _ O, x1: lean_types::lean::expr::Expr, x2: lean_obj::Obj, x3: lean_types::init::data::r_array::RArray<lean_obj::Obj>, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_RArray_toExpr___boxed;
+        red_arg l_Lean_RArray_toExpr___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_RArray_toExpr___redArg___boxed;
     }
 }
 
@@ -8529,14 +8530,8 @@ lean_obj::export! {
         l_Lean_MetavarContext_LevelMVarToParam_visitLevel___boxed(O, O, O) -> O; // Lean.MetavarContext.LevelMVarToParam.visitLevel (boxed)
         l_Lean_MetavarContext_MkBinding_abstractRange(O, O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.abstractRange def (@& Object, @& TObject, Object, @& Object, Object) : Object
         l_Lean_MetavarContext_MkBinding_abstractRange___boxed(O, O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.abstractRange (boxed)
-        l_Lean_MetavarContext_MkBinding_collectForwardDeps(O, O, u8, O, O) -> O; // Lean.MetavarContext.MkBinding.collectForwardDeps def (Object, Object, UInt8, @& Object, Object) : Object
-        l_Lean_MetavarContext_MkBinding_collectForwardDeps___boxed(O, O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.collectForwardDeps (boxed)
-        l_Lean_MetavarContext_MkBinding_elimMVarDeps(O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.elimMVarDeps def (@& Object, Object, @& Object, Object) : Object
-        l_Lean_MetavarContext_MkBinding_elimMVarDeps___boxed(O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.elimMVarDeps (boxed)
         l_Lean_MetavarContext_MkBinding_mkBinding(u8, O, O, O, u8, u8, u8, u8, O, O) -> O; // Lean.MetavarContext.MkBinding.mkBinding def (UInt8, Object, @& Object, Object, UInt8, UInt8, UInt8, UInt8, @& Object, Object) : Object
         l_Lean_MetavarContext_MkBinding_mkBinding___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.mkBinding (boxed)
-        l_Lean_MetavarContext_MkBinding_preserveOrder(O, O) -> O; // Lean.MetavarContext.MkBinding.preserveOrder def (@& Object, Object) : Object
-        l_Lean_MetavarContext_MkBinding_preserveOrder___boxed(O, O) -> O; // Lean.MetavarContext.MkBinding.preserveOrder (boxed)
         l_Lean_MetavarContext_MkBinding_reduceLocalContext(O, O) -> O; // Lean.MetavarContext.MkBinding.reduceLocalContext def (Object, @& Object) : Object
         l_Lean_MetavarContext_MkBinding_reduceLocalContext___boxed(O, O) -> O; // Lean.MetavarContext.MkBinding.reduceLocalContext (boxed)
         l_Lean_MetavarContext_MkBinding_revert(O, O, O, O) -> O; // Lean.MetavarContext.MkBinding.revert def (@& Object, TObject, @& Object, Object) : Object
@@ -8652,7 +8647,6 @@ lean_obj::export! {
         l_Lean_localDeclDependsOn_x27___redArg___boxed(O, O, O, O, O) -> O; // Lean.localDeclDependsOn'._redArg (boxed)
         l_Lean_setMCtx(O, O, O) -> O; // Lean.setMCtx def (Erased, Object, Object) : TObject
         l_Lean_setMCtx___redArg(O, O) -> O; // Lean.setMCtx._redArg def (Object, Object) : TObject
-        l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit(O, O, O, O) -> O; // _private.Lean.MetavarContext.0.Lean.DependsOn.dep.visit def (Object, Object, Object, Object) : Object
     ];
     aliases [l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM, l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM, l_Lean_MetavarContext_MkBinding_instMonadMCtxM, l_Lean_MetavarContext_MkBinding_instToStringException, l_Lean_instBEqLocalInstance, l_Lean_instHashableLocalInstance, l_Lean_instInhabitedLevelMetavarDecl, l_Lean_instInhabitedLevelMetavarDecl_default, l_Lean_instReprMetavarKind];
     globals [l_Lean_instInhabitedLocalInstance, l_Lean_instInhabitedLocalInstance_default, l_Lean_instInhabitedMetavarContext, l_Lean_instInhabitedMetavarDecl, l_Lean_instInhabitedMetavarDecl_default, l_Lean_instInhabitedSynthNormMemoSlot, l_Lean_instInhabitedSynthNormMemoSlot_default, l_Lean_instMonadMCtxStateMMetavarContext];
@@ -8773,6 +8767,21 @@ lean_obj::export! {
     }
     port "Lean.assignExp" = crate::vocab::metavar_context::assign_exp {
         fn lean_assign_mvar(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId, x2: lean_types::lean::expr::Expr) -> lean_types::lean::metavar_context::MetavarContext;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visit" = crate::vocab::metavar_context::depends_on_dep_visit {
+        fn l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::metavar_context::DependsOnState) -> lean_obj::Obj;
+    }
+    port "Lean.MetavarContext.MkBinding.elimMVarDeps" = crate::vocab::mk_binding::mk_binding_elim_mvar_deps {
+        fn l_Lean_MetavarContext_MkBinding_elimMVarDeps(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::metavar_context::MkBindingContext, x3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr>;
+        boxed l_Lean_MetavarContext_MkBinding_elimMVarDeps___boxed;
+    }
+    port "Lean.MetavarContext.MkBinding.collectForwardDeps" = crate::vocab::mk_binding::mk_binding_collect_forward_deps {
+        fn l_Lean_MetavarContext_MkBinding_collectForwardDeps(x0: lean_types::lean::local_context::LocalContext, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: bool, x3: &lean_types::lean::metavar_context::MkBindingContext, x4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_obj::LArray<lean_types::lean::expr::Expr>>;
+        boxed l_Lean_MetavarContext_MkBinding_collectForwardDeps___boxed;
+    }
+    port "Lean.MetavarContext.MkBinding.preserveOrder" = crate::vocab::mk_binding::mk_binding_preserve_order {
+        fn l_Lean_MetavarContext_MkBinding_preserveOrder(x0: &lean_types::lean::metavar_context::MkBindingContext, x1: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::Boxed<bool>>;
+        boxed l_Lean_MetavarContext_MkBinding_preserveOrder___boxed;
     }
     port "Lean.instReprMetavarKind.repr" = crate::derived::lean_inst_repr_metavar_kind_repr {
         fn l_Lean_instReprMetavarKind_repr(x0: u8 as lean_types::lean::metavar_context::MetavarKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;

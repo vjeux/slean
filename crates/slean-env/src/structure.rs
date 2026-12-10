@@ -441,3 +441,54 @@ pub fn get_structure_resolution_order_q(
             .cloned(),
     )
 }
+
+/// `registerStructure env e`: the structure's info (field names in order, field infos sorted by
+/// `StructureFieldInfo.lt`), logged by its name; a second registration panics through the
+/// original.
+pub fn register_structure(
+    env: LeanEnvironment,
+    e: lean_types::lean::structure::StructureDescr,
+) -> LeanEnvironment {
+    use lean_types::lean::structure::{StructureDescrApi, StructureFieldInfoApi, StructureInfoApi};
+    let name = e.struct_name().clone();
+    let ext = ext();
+    let mode = ext.to_env_extension().async_mode().clone();
+    let s = crate::environment::persistent_state_ref(
+        || STATE_DEFAULT.get().clone(),
+        ext,
+        &env,
+        &mode,
+        &Name::anonymous(),
+        false,
+    );
+    if InfoMap::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd()).contains(&name) {
+        return crate::exports::lean_structure::originals::register_structure(env, e);
+    }
+    let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
+    let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();
+    let mut sorted = fields;
+    // Field names are distinct, so any sort by `lt` is `qsort`'s order.
+    sorted.sort_by(|a, b| {
+        if field_info_lt(a, b) {
+            Ordering::Less
+        } else if field_info_lt(b, a) {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    });
+    let info = StructureInfo::mk(
+        name.clone(),
+        LArray::from_vec(field_names),
+        LArray::from_vec(sorted),
+        LArray::new(),
+    );
+    crate::environment::add_entry(
+        ext.clone(),
+        env,
+        info.into_obj(),
+        &mode,
+        Name::anonymous(),
+        lean_types::lean::environment::WriteLog::decl(name),
+    )
+}

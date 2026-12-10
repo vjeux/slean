@@ -355,3 +355,42 @@ pub fn resolve_namespace(
     v.extend(using_open_decls(&env, &id, &decls));
     List::from_vec(v)
 }
+
+/// `getRevAliases env e`: the aliases whose targets contain `e`, folded over the alias state as
+/// `SMap.fold` does (the stage-1 hash map, then the stage-2 persistent map), each consed in front.
+pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
+    let e = &e;
+    use lean_containers::{HashMapExt, PersistentHashMapExt};
+    use lean_types::lean::data::s_map::SMapApi;
+    type Map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, List<Name>>;
+    let st = alias_state(&env);
+    let step = |acc: List<Name>, a: &Name, es: &List<Name>| {
+        if es.iter().any(|x| lean_calls::init::prelude::name_beq(x, e)) {
+            List::cons(a.clone(), acc)
+        } else {
+            acc
+        }
+    };
+    let acc = st.map1().fold(List::nil(), step);
+    Map2::cast_ref(st.map2()).foldl(acc, step)
+}
+
+/// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during
+/// initialization (otherwise reported by the original).
+pub fn register_reserved_name_predicate(
+    p: Obj,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    if !lean_calls::lean::importing_flag::initializing() {
+        return crate::exports::lean_resolvename::originals::register_reserved_name_predicate(p)
+            .map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()));
+    }
+    let r = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
+            .get()
+            .clone(),
+    )
+    .expect("reservedNamePredicatesRef: an IO.Ref");
+    let ps = lean_obj::LArray::<Obj>::from_obj(r.get());
+    r.set(ps.push(p).into_obj());
+    Ok(Obj::boxed(0))
+}

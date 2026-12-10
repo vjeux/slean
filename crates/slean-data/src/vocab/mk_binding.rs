@@ -910,3 +910,62 @@ pub fn mctx_mk_binding(
         },
     )
 }
+
+// ----- `MkBinding`'s own entry points (`MkBinding.M` actions) -----
+
+fn abstracted(ctx: &lean_types::lean::metavar_context::MkBindingContext) -> &TreeSet<MVarId> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    ctx.mvar_ids_to_abstract()
+}
+
+/// `MkBinding.elimMVarDeps xs e`.
+pub fn mk_binding_elim_mvar_deps(
+    xs: &LArray<Expr>,
+    e: Expr,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<Expr> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let xs: Vec<Expr> = xs.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| m.elim_mvar_deps(&xs, &e),
+    )
+}
+
+/// `MkBinding.collectForwardDeps lctx toRevert generalizeNondepLet`.
+pub fn mk_binding_collect_forward_deps(
+    lctx: LocalContext,
+    to_revert: LArray<Expr>,
+    generalize_nondep_let: bool,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<LArray<Expr>> {
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let tr: Vec<Expr> = to_revert.iter().cloned().collect();
+    run(
+        s,
+        ctx.quot_context(),
+        ctx.preserve_order(),
+        ctx.binder_info_for_m_vars(),
+        Some(abstracted(ctx)),
+        |m| {
+            m.collect_forward_deps(&lctx, &tr, generalize_nondep_let)
+                .map(LArray::from_vec)
+        },
+    )
+}
+
+/// `MkBinding.preserveOrder`: the context's flag.
+pub fn mk_binding_preserve_order(
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    s: MkBindingState,
+) -> Res<lean_types::Boxed<bool>> {
+    use lean_types::BoxedApi;
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    EResult::ok(lean_types::Boxed::new(ctx.preserve_order()), s)
+}
