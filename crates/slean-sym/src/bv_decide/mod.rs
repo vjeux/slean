@@ -8,3 +8,4 @@ pub mod lrat;
 pub mod normalize;
 pub mod prover;
 pub mod reflect;
+pub mod tactic_context;
