@@ -384,6 +384,7 @@ Lean.HeadIndex
 Init.Util
 Lean.Meta.RecursorInfo
 Lean.Meta.Constructions.SparseCasesOn
+Lean.Meta.Constructions.SparseCasesOnEq
 Lean.Meta.DecLevel
 Lean.Meta.Sym.SynthInstance
 Lean.Meta.Tactic.Grind.Util
