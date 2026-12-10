@@ -195,3 +195,44 @@ pub mod tag_entries {
         super::is_linter_message(&msg)
     }
 }
+
+lean_obj::global! {
+    /// `envLinterSnapshotExt : MapDeclarationExtension EnvLinterSnapshot` (registered at startup).
+    pub static ENV_LINTER_SNAPSHOT_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj> =
+        "l_Lean_Linter_envLinterSnapshotExt";
+}
+
+/// `getEnvLinterSnapshotEntry? env declName optName` (src/Lean/Linter/Init.lean):
+/// `envLinterSnapshotExt.find? env declName >>= (·.find? optName)` (`find?`'s defaults:
+/// `asyncMode := ext.toEnvExtension.asyncMode`, `level := .exported`).
+pub fn get_env_linter_snapshot_entry_q(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: Name,
+    opt_name: &Name,
+) -> lean_types::Option<lean_types::Boxed<bool>> {
+    use lean_containers::name::quick_cmp;
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    let ext = ENV_LINTER_SNAPSHOT_EXT.get();
+    let mode = PersistentEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(
+        ext.as_obj(),
+    )
+    .to_env_extension()
+    .async_mode()
+    .clone();
+    // `Inhabited EnvLinterSnapshot` (`NameMap Bool`): `{}`
+    let inst = Inhabited::mk(lean_obj::Obj::boxed(1));
+    let snap = lean_calls::lean::env_extension::find_q(inst, ext, env, decl_name, &mode, 0);
+    let Some(snap) = snap.get() else {
+        return lean_types::Option::none();
+    };
+    let map = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_types::Boxed<bool>>::from_obj(snap.clone());
+    match map.get(quick_cmp, opt_name) {
+        Some(b) => lean_types::Option::some(b.clone()),
+        None => lean_types::Option::none(),
+    }
+}
