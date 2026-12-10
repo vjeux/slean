@@ -9,3 +9,5 @@ Lean.Parser.declareTrailingBuiltinParser = safe::extension::declare_entries::dec
 Lean.Parser.Term.Doc.getRecommendedSpellingString = safe::term_doc::entries::get_recommended_spelling_string
 _private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.bullet = safe::term_doc::entries::bullet
 _private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.getRecommendedSpellingString.indentLine = safe::term_doc::entries::indent_line
+Lean.Parser.Tactic.Doc.isTactic = safe::tactic_doc::entries::is_tactic
+Lean.Parser.Tactic.Doc.getTacticExtensionString = safe::tactic_doc::entries::get_tactic_extension_string
