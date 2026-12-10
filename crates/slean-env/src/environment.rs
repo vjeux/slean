@@ -1929,3 +1929,91 @@ lean_obj::import! {
     pap fn rpeu_replay_lam_pap(replay: Obj) -> Closure =
         "l_Lean_registerPersistentEnvExtensionUnsafe___redArg___lam__2" / 5;
 }
+
+// ---- `modifyCheckedAsync` and its callers (`Kernel.resetDiag`, `setMainModule`) ----
+
+lean_obj::import! {
+    /// `Task.map f t prio sync` (lean.h's `lean_task_map`: not kept alive).
+    fn task_map_core_e(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
+    pap fn kernel_reset_diag_pap() -> Closure = "l_Lean_Kernel_Environment_resetDiag" / 1;
+    pap fn set_main_module_lam_0_pap(m: Obj) -> Closure = "l_Lean_Environment_setMainModule___lam__0" / 2;
+}
+
+/// `modifyCheckedAsync env f` (private): `f` over the checked environment (a synchronous task
+/// map) and over the private base.
+pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
+    let checked = task_map_core_e(f.clone(), env.checked().clone().into_obj(), 0, 1, 0);
+    let private = Closure::cast_ref(&f).apply1(env.base().private().clone().into_obj());
+    let base = env
+        .base()
+        .clone()
+        .with_private(KernelEnvironment::from_obj(private));
+    env.with_checked(lean_types::Task::from_obj(checked))
+        .with_base(base)
+}
+
+/// `Kernel.resetDiag env`: the unfold counters cleared, in both kernel environments.
+pub fn kernel_reset_diag_env(env: LeanEnvironment) -> LeanEnvironment {
+    modify_checked_async(env, kernel_reset_diag_pap().into_obj())
+}
+
+/// `setMainModule`'s header update (`_lam_0`, given the module): `{ k with header.mainModule := m }`.
+pub fn set_main_module_lam_0(m: Obj, k: Obj) -> Obj {
+    let k = KernelEnvironment::from_obj(k);
+    let h = k.header().clone().with_main_module(Name::from_obj(m));
+    k.with_header(h).into_obj()
+}
+
+/// `Environment.setMainModule env m`: the main module of both kernel environments, and the
+/// import realization context's environment the updated one.
+pub fn set_main_module(env: LeanEnvironment, m: Name) -> LeanEnvironment {
+    use lean_types::lean::environment::RealizationContextApi;
+    let env = modify_checked_async(env, set_main_module_lam_0_pap(m.into_obj()).into_obj());
+    let ctx =
+        match env.import_realization_ctx_q().get() {
+            None => LOption::none(),
+            // `unsafe unsafeCast env`: the context stores it as `NonScalar`.
+            Some(c) => LOption::some(c.clone().with_env(
+                lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
+            )),
+        };
+    env.with_import_realization_ctx_q(ctx)
+}
+
+// ---- Realizations: `realizingStack`, `enableRealizationsForConst` ----
+
+lean_obj::import! {
+    /// `IO.mkRef a` (`ST.Prim.mkRef`).
+    fn st_mk_ref_e(a: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+/// `Environment.enableRealizationsForConst env opts c`: a realization context for `c` (an unknown
+/// constant, or one outside the async context, panics through the original, with its message).
+pub fn enable_realizations_for_const(
+    env: LeanEnvironment,
+    opts: lean_types::lean::data::options::Options,
+    c: Name,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{RealizationContext, RealizationContextApi};
+    if !contains(set_exporting(env.clone(), false), c.clone(), false) {
+        return orig::enable_realizations_for_const(env, opts, c);
+    }
+    if let Some(ctx) = env.async_ctx_q().get() {
+        if !async_context_may_contain(ctx, &c) {
+            return orig::enable_realizations_for_const(env, opts, c);
+        }
+    }
+    if local_realization_ctxs(&env).contains(quick_cmp, &c) {
+        return env;
+    }
+    let r = st_mk_ref_e(NameMapOf::<Obj>::empty().into_obj());
+    let rc = RealizationContext::mk(
+        lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
+        opts,
+        r,
+    );
+    let m = local_realization_ctxs(&env)
+        .clone()
+        .insert(quick_cmp, c, rc);
+    env.with_local_realization_ctx_map(m.into_obj())
+}

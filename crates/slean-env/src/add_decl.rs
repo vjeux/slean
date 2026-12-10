@@ -121,3 +121,52 @@ pub fn add_and_compile(
     }
     crate::core_m_ops::compile_decl(m, decl, log_compile_errors)
 }
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_ad(r: &Obj) -> Obj = "lean_st_ref_get";
+}
+
+/// `snapshotEnvLinterOptions declName` (Lean/AddDecl.lean): with no environment linter options
+/// registered (core registers none) there is nothing to snapshot; otherwise the snapshot is
+/// recorded by the original.
+pub fn snapshot_env_linter_options(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    let opts = st_ref_get_ad(lean_calls::lean::linter::init::ENV_LINTER_OPTIONS_REF.get());
+    if lean_obj::LArray::<Obj>::cast_ref(&opts).is_empty() {
+        return Ok(Obj::boxed(0));
+    }
+    crate::exports::lean_adddecl::originals::snapshot_env_linter_options(m, decl_name)
+}
+
+static N_WARN_SORRY: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    use lean_types::init::prelude::NameApi;
+    Name::str(
+        Name::str(Name::anonymous(), lean_obj::LString::new("warn")),
+        lean_obj::LString::new("sorry"),
+    )
+});
+
+/// `warnIfUsesSorry decl` (Lean/AddDecl.lean): nothing to warn about with `warn.sorry` off, with
+/// errors already logged, or without a `sorry` in the declaration; the warning itself (which finds
+/// the `sorry` to report in `MetaM`) is logged by the original.
+pub fn warn_if_uses_sorry(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl: Declaration,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
+    let on = {
+        let opts = m.ctx().to_cold().options();
+        slean_data::data::options::get_bool(opts, N_WARN_SORRY.get(), true)
+    };
+    if !on {
+        return Ok(Obj::boxed(0));
+    }
+    let has_errors = m.with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+    if has_errors || !lean_calls::lean::util::sorry::declaration_has_sorry(&decl) {
+        return Ok(Obj::boxed(0));
+    }
+    crate::exports::lean_adddecl::originals::warn_if_uses_sorry(m, decl)
+}

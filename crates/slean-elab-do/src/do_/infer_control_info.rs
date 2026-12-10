@@ -832,3 +832,33 @@ static INST_TO_MESSAGE_DATA_CONTROL_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
 pub fn inst_to_message_data_control_info() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_CONTROL_INFO.get().clone()
 }
+
+// ----- `mkControlInfoElemAttributeUnsafe` -----
+
+static N_BUILTIN_DO_ELEM_CONTROL_INFO: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["builtin_doElem_control_info"]));
+static N_DO_ELEM_CONTROL_INFO: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["doElem_control_info"]));
+static N_PARSER_TERM_DO_ELEM: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["Lean", "Parser", "Term", "doElem"]));
+static N_CONTROL_INFO_HANDLER: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
+    lean_obj::LeanLazy::new(|| crate::dm::name_of(&["Lean", "Elab", "Do", "ControlInfoHandler"]));
+static S_CONTROL_INFO_INFERENCE: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("control info inference"));
+
+/// `mkControlInfoElemAttributeUnsafe ref`: the `doElem_control_info` elaboration attribute.
+pub fn mk_control_info_elem_attribute_unsafe(
+    r#ref: lean_types::init::prelude::Name,
+) -> Result<
+    lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    lean_calls::lean::elab::util::mk_elab_attribute::<lean_obj::Obj>(
+        N_BUILTIN_DO_ELEM_CONTROL_INFO.get().clone(),
+        N_DO_ELEM_CONTROL_INFO.get().clone(),
+        N_PARSER_TERM_DO_ELEM.get().clone(),
+        N_CONTROL_INFO_HANDLER.get().clone(),
+        S_CONTROL_INFO_INFERENCE.get().clone(),
+        r#ref,
+    )
+}
