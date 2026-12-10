@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d497353933b2b514
+//! ports.txt fingerprint: c67c11211bb5850d
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3731,78 +3731,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_simp_loopprotection_pending;
-    port "Lean.Meta.Simp.checkLoops" = crate::loop_protection::exports::check_loops {
-        fn l_Lean_Meta_Simp_checkLoops(x0: bool, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_types::lean::meta::tactic::simp::types::Methods, x3: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Simp_checkLoops___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_main_pending;
-    port "Lean.Meta.simpTargetCore" = crate::main::exports::simp_target_core {
-        fn l_Lean_Meta_simpTargetCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::Option<lean_obj::Obj>, x4: bool, x5: &lean_types::lean::meta::tactic::simp::types::Stats, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpTargetCore___boxed;
-    }
-    port "Lean.Meta.simpTarget" = crate::main::exports::simp_target {
-        fn l_Lean_Meta_simpTarget(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::Option<lean_obj::Obj>, x4: bool, x5: lean_types::lean::meta::tactic::simp::types::Stats, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpTarget___boxed;
-    }
-    port "Lean.Meta.simpStep" = crate::main::exports::meta_simp_step {
-        fn l_Lean_Meta_simpStep(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::meta::tactic::simp::types::Context, x4: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x5: lean_types::Option<lean_obj::Obj>, x6: bool, x7: &lean_types::lean::meta::tactic::simp::types::Stats, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::Prod<lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpStep___boxed;
-    }
-    port "Lean.Meta.simpLocalDecl" = crate::main::exports::simp_local_decl {
-        fn l_Lean_Meta_simpLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::lean::meta::tactic::simp::types::Context, x3: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x4: lean_types::Option<lean_obj::Obj>, x5: bool, x6: lean_types::lean::meta::tactic::simp::types::Stats, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Option<lean_types::Prod<lean_types::lean::expr::FVarId, lean_types::lean::expr::MVarId>>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpLocalDecl___boxed;
-    }
-    port "Lean.Meta.simpGoal" = crate::main::exports::simp_goal {
-        fn l_Lean_Meta_simpGoal(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::Option<lean_obj::Obj>, x4: bool, x5: lean_obj::LArray<lean_types::lean::expr::FVarId>, x6: lean_types::lean::meta::tactic::simp::types::Stats, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId>>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpGoal___boxed;
-    }
-    port "Lean.Meta.simpTargetStar" = crate::main::exports::simp_target_star {
-        fn l_Lean_Meta_simpTargetStar(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::Option<lean_obj::Obj>, x4: lean_types::lean::meta::tactic::simp::types::Stats, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::meta::tactic::util::TacticResultCNM, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpTargetStar___boxed;
-    }
-    port "Lean.Meta.dsimpGoal" = crate::main::exports::dsimp_goal {
-        fn l_Lean_Meta_dsimpGoal(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: bool, x4: lean_obj::LArray<lean_types::lean::expr::FVarId>, x5: lean_types::lean::meta::tactic::simp::types::Stats, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_types::Option<lean_types::lean::expr::MVarId>, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_dsimpGoal___boxed;
-    }
-    port "Lean.Meta.simpCore" = crate::main::exports::meta_simp_core {
-        fn l_Lean_Meta_simpCore(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::Option<lean_obj::Obj>, x4: lean_types::lean::meta::tactic::simp::types::State, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::meta::tactic::simp::types::State> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simpCore___boxed;
-    }
-    port "Lean.Meta.simp" = crate::main::exports::meta_simp {
-        fn l_Lean_Meta_simp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::Option<lean_obj::Obj>, x4: &lean_types::lean::meta::tactic::simp::types::Stats, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_types::lean::meta::tactic::simp::types::Result, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_simp___boxed;
-    }
-    port "Lean.Meta.dsimp" = crate::main::exports::meta_dsimp {
-        fn l_Lean_Meta_dsimp(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::meta::tactic::simp::types::Context, x2: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x3: lean_types::lean::meta::tactic::simp::types::Stats, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::meta::tactic::simp::types::Stats> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_dsimp___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_rewrite_pending;
-    port "_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.dischargeEqnThmHypothesis?.go?" = crate::rewrite::exports::discharge_eqn_thm_hypothesis_go_q {
-        fn l___private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f_go_x3f(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
-        boxed l___private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f_go_x3f___boxed;
-    }
-    port "Lean.Meta.Simp.dischargeEqnThmHypothesis?" = crate::rewrite::exports::discharge_eqn_thm_hypothesis_q {
-        fn l_Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_simpcongrtheorems_pending;
-    port "Lean.Meta.addSimpCongrTheorem" = crate::simp_congr_theorems::exports::add_simp_congr_theorem {
-        fn l_Lean_Meta_addSimpCongrTheorem(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_addSimpCongrTheorem___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_meta_tactic_simp_simptheorems_pending;
     port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
         fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
@@ -3815,30 +3743,6 @@ lean_obj::export! {
     }
     port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
         fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.addSimpTheorem" = crate::simp_theorems::exports::meta_add_simp_theorem {
-        fn l_Lean_Meta_addSimpTheorem(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: u8 as lean_types::lean::attributes::AttributeKind, x5: lean_obj::Nat, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::MetaM<'_>;
-        boxed l_Lean_Meta_addSimpTheorem___boxed;
-    }
-    port "Lean.Meta.getSimpExtension?" = crate::simp_theorems::exports::get_simp_extension_q {
-        fn l_Lean_Meta_getSimpExtension_x3f(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_obj::Obj> via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Meta_getSimpExtension_x3f___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_types_pending;
-    port "Lean.Meta.Simp.instAndThenSimproc._lam_0" = crate::inst_globals::lams::and_then_simproc {
-        fn l_Lean_Meta_Simp_instAndThenSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Meta_Simp_instAndThenSimproc___lam__0___boxed;
-    }
-    port "Lean.Meta.Simp.instAndThenDSimproc._lam_0" = crate::inst_globals::lams::and_then_dsimproc {
-        fn l_Lean_Meta_Simp_instAndThenDSimproc___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Meta_Simp_instAndThenDSimproc___lam__0___boxed;
-    }
-    port "Lean.Meta.Simp.mkCongrSimp?" = crate::types::exports::mk_congr_simp_q_e {
-        fn l_Lean_Meta_Simp_mkCongrSimp_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaSimpM<'_>;
-        boxed l_Lean_Meta_Simp_mkCongrSimp_x3f___boxed;
     }
 }
 
