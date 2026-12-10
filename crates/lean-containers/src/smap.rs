@@ -37,6 +37,9 @@ pub trait SMapExt<K: Key, V: Value>: Sized {
     fn contains(&self, k: &K) -> bool;
     /// `m.switch`: stage 2.
     fn switch(self) -> Self;
+    /// `m.fold f init`: `map₁` in `Std.HashMap.fold` order, then `map₂` in
+    /// `PersistentHashMap.foldl` order.
+    fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
 }
 
 impl<K: Key, V: Value> SMapExt<K, V> for SMap<K, V> {
@@ -86,6 +89,11 @@ impl<K: Key, V: Value> SMapExt<K, V> for SMap<K, V> {
         let (m1, m2, stage1) = fields(self.obj());
         raw_ops::find_entry_obj(m1, k).is_some()
             || (!stage1 && phash_map::find_entry_obj(m2, k).is_some())
+    }
+    fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K, &V) -> A) -> A {
+        let (m1, m2, _) = fields(self.obj());
+        let acc = raw_ops::fold_obj(m1, init, &mut f);
+        phash_map::foldl_obj(m2, acc, f)
     }
     fn switch(self) -> Self {
         if !self.stage1() {
