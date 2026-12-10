@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2869985a84455cc0
+//! ports.txt fingerprint: 2906c5a6d356a98a
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -226,9 +226,10 @@ lean_obj::export! {
         l_Lean_Doc_takePositional___redArg(O, O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takePositional._redArg def (Object, TObject, Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_takePositional___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.takePositional._redArg (boxed)
     ];
-    aliases [l_Lean_Doc_instBEqSuggestionMode, l_Lean_Doc_instFromDocArgBool, l_Lean_Doc_instFromDocArgDataValue, l_Lean_Doc_instFromDocArgIdent, l_Lean_Doc_instFromDocArgMessageSeverity, l_Lean_Doc_instFromDocArgNat, l_Lean_Doc_instFromDocArgNumLit, l_Lean_Doc_instFromDocArgStrLit, l_Lean_Doc_instFromDocArgString, l_Lean_Doc_instMonadLiftTermElabMDocM, l_Lean_Doc_instMonadStateOfInternalStateDocM, l_Lean_Doc_instMonadStateOfStateDocM, l_Lean_Doc_instReprSuggestionMode, l_Lean_Doc_instToMessageDataDocArg];
-    globals [l_Lean_Doc_builtinCodeBlockSuggestions, l_Lean_Doc_builtinCodeSuggestions, l_Lean_Doc_builtinDocCodeBlocks, l_Lean_Doc_builtinDocCommands, l_Lean_Doc_builtinDocDirectives, l_Lean_Doc_builtinDocRoles, l_Lean_Doc_codeBlockSuggestionExt, l_Lean_Doc_codeSuggestionExt, l_Lean_Doc_docCodeBlockExt, l_Lean_Doc_docCommandExt, l_Lean_Doc_docDirectiveExt, l_Lean_Doc_docRoleExt, l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec, l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec, l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec, l___private_Lean_Elab_DocString_0__Lean_Doc_doc_verso_suggestions, l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec];
+    aliases [l_Lean_Doc_instBEqSuggestionMode, l_Lean_Doc_instReprSuggestionMode];
+    globals [l_Lean_Doc_builtinCodeBlockSuggestions, l_Lean_Doc_builtinCodeSuggestions, l_Lean_Doc_builtinDocCodeBlocks, l_Lean_Doc_builtinDocCommands, l_Lean_Doc_builtinDocDirectives, l_Lean_Doc_builtinDocRoles, l_Lean_Doc_codeBlockSuggestionExt, l_Lean_Doc_codeSuggestionExt, l_Lean_Doc_docCodeBlockExt, l_Lean_Doc_docCommandExt, l_Lean_Doc_docDirectiveExt, l_Lean_Doc_docRoleExt, l___private_Lean_Elab_DocString_0__Lean_Doc_doc_verso_suggestions];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2_ -> l_Lean_Doc_codeSuggestionExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4042854543____hygCtx___hyg_2_ -> l_Lean_Doc_codeBlockSuggestionExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2_ -> l_Lean_Doc_docRoleExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3866164309____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocRoles, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4181173906____hygCtx___hyg_2_ -> l_Lean_Doc_docCodeBlockExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_288960067____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocCodeBlocks, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1381276721____hygCtx___hyg_2_ -> l_Lean_Doc_docDirectiveExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_966400761____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocDirectives, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3145482433____hygCtx___hyg_2_ -> l_Lean_Doc_docCommandExt, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1692624857____hygCtx___hyg_2_ -> l_Lean_Doc_builtinDocCommands, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_406435892____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3328340222____hygCtx___hyg_2_ -> l_Lean_Doc_builtinCodeSuggestions, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3012667787____hygCtx___hyg_2_, constant l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec", constant l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec", constant l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec", constant l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec "_private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec", init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2433914457____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1425945125____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4079295832____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1743325469____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_3302344128____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4070225551____hygCtx___hyg_2_ -> l_Lean_Doc_builtinCodeBlockSuggestions, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_117358691____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_1190586923____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_4071728719____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_470231149____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_239944653____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2_, init l___private_Lean_Elab_DocString_0__Lean_Doc_initFn_00___x40_Lean_Elab_DocString_2573617544____hygCtx___hyg_4_ -> l___private_Lean_Elab_DocString_0__Lean_Doc_doc_verso_suggestions] meta [];
     port "_private.Lean.Elab.DocString.0.Lean.Doc.delayLink" = crate::elab::doc_string::delay_link {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_delayLink(x0: lean_types::init::prelude::TSyntax) -> lean_types::lean::doc_string::extension::ElabInline;
     }
@@ -539,6 +540,49 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_mkMdRendererWrapper(x0: lean_types::init::prelude::Name, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_DocString_0__Lean_Doc_mkMdRendererWrapper___boxed;
     }
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec = crate::elab::doc_string::constants::role_view_spec;
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec = crate::elab::doc_string::constants::directive_view_spec;
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec = crate::elab::doc_string::constants::code_block_view_spec;
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec = crate::elab::doc_string::constants::command_view_spec;
+    port "Lean.Doc.instToMessageDataDocArg._lam_0" = crate::elab::doc_string::constants::inst_to_message_data_doc_arg_lam_0 {
+        fn l_Lean_Doc_instToMessageDataDocArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_instToMessageDataDocArg = crate::elab::doc_string::constants::inst_to_message_data_doc_arg;
+    global l_Lean_Doc_instFromDocArgIdent = crate::elab::doc_string::constants::inst_from_doc_arg_ident;
+    global l_Lean_Doc_instFromDocArgString = crate::elab::doc_string::constants::inst_from_doc_arg_string;
+    global l_Lean_Doc_instFromDocArgStrLit = crate::elab::doc_string::constants::inst_from_doc_arg_str_lit;
+    global l_Lean_Doc_instFromDocArgNat = crate::elab::doc_string::constants::inst_from_doc_arg_nat;
+    global l_Lean_Doc_instFromDocArgNumLit = crate::elab::doc_string::constants::inst_from_doc_arg_num_lit;
+    global l_Lean_Doc_instFromDocArgDataValue = crate::elab::doc_string::constants::inst_from_doc_arg_data_value;
+    global l_Lean_Doc_instFromDocArgBool = crate::elab::doc_string::constants::inst_from_doc_arg_bool;
+    global l_Lean_Doc_instFromDocArgMessageSeverity = crate::elab::doc_string::constants::inst_from_doc_arg_message_severity;
+    global l_Lean_Doc_instMonadLiftTermElabMDocM = crate::elab::doc_string::constants::inst_monad_lift_term_elab_m_doc_m;
+    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_0" = crate::elab::doc_string::constants::internal_state_get {
+        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_1" = crate::elab::doc_string::constants::internal_state_set {
+        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_2" = crate::elab::doc_string::constants::internal_state_modify_get {
+        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2___boxed;
+    }
+    global l_Lean_Doc_instMonadStateOfInternalStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_internal_state_doc_m;
+    port "Lean.Doc.instMonadStateOfStateDocM._lam_0" = crate::elab::doc_string::constants::state_get {
+        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__0___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfStateDocM._lam_1" = crate::elab::doc_string::constants::state_set {
+        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__1___boxed;
+    }
+    port "Lean.Doc.instMonadStateOfStateDocM._lam_2" = crate::elab::doc_string::constants::state_modify_get {
+        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__2___boxed;
+    }
+    global l_Lean_Doc_instMonadStateOfStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_state_doc_m;
 }
 
 lean_obj::export! {
@@ -646,7 +690,7 @@ lean_obj::export! {
         l_Lean_Doc_withHighlightingInfoTrees___redArg(O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees._redArg def (Object, UInt8, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Doc_withHighlightingInfoTrees___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Doc.withHighlightingInfoTrees._redArg (boxed)
     ];
-    aliases [l_Lean_Doc_Data_instReprAttribute, l_Lean_Doc_Data_instReprAttributes, l_Lean_Doc_Data_instReprConst, l_Lean_Doc_Data_instReprConvTactic, l_Lean_Doc_Data_instReprModuleName, l_Lean_Doc_Data_instReprOption, l_Lean_Doc_Data_instReprSyntax, l_Lean_Doc_Data_instReprSyntaxCat, l_Lean_Doc_Data_instReprTactic, l_Lean_Doc_Data_instTypeNameAttribute, l_Lean_Doc_Data_instTypeNameAttributes, l_Lean_Doc_Data_instTypeNameConst, l_Lean_Doc_Data_instTypeNameConvTactic, l_Lean_Doc_Data_instTypeNameLeanBlock, l_Lean_Doc_Data_instTypeNameLeanTerm, l_Lean_Doc_Data_instTypeNameLocal, l_Lean_Doc_Data_instTypeNameModuleName, l_Lean_Doc_Data_instTypeNameOption, l_Lean_Doc_Data_instTypeNameSetOption, l_Lean_Doc_Data_instTypeNameSyntax, l_Lean_Doc_Data_instTypeNameSyntaxCat, l_Lean_Doc_Data_instTypeNameTactic, l_Lean_Doc_instAppendDocCode, l_Lean_Doc_instHAppendDocCodeString];
+    aliases [l_Lean_Doc_Data_instReprAttribute, l_Lean_Doc_Data_instReprAttributes, l_Lean_Doc_Data_instReprConst, l_Lean_Doc_Data_instReprConvTactic, l_Lean_Doc_Data_instReprModuleName, l_Lean_Doc_Data_instReprOption, l_Lean_Doc_Data_instReprSyntax, l_Lean_Doc_Data_instReprSyntaxCat, l_Lean_Doc_Data_instReprTactic, l_Lean_Doc_Data_instTypeNameAttribute, l_Lean_Doc_Data_instTypeNameAttributes, l_Lean_Doc_Data_instTypeNameConst, l_Lean_Doc_Data_instTypeNameConvTactic, l_Lean_Doc_Data_instTypeNameLeanBlock, l_Lean_Doc_Data_instTypeNameLeanTerm, l_Lean_Doc_Data_instTypeNameLocal, l_Lean_Doc_Data_instTypeNameModuleName, l_Lean_Doc_Data_instTypeNameOption, l_Lean_Doc_Data_instTypeNameSetOption, l_Lean_Doc_Data_instTypeNameSyntax, l_Lean_Doc_Data_instTypeNameSyntaxCat, l_Lean_Doc_Data_instTypeNameTactic];
     globals [l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanOutputExt];
     scalar_globals [];
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm" = crate::elab::doc_string::builtin::elab_extra_term {
@@ -861,6 +905,11 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_runCommand(x0: lean_obj::Obj, x1: lean_types::init::prelude::Syntax, x2: lean_types::lean::elab::command::Context, x3: lean_types::lean::elab::command::State, x4: slot scalar u8, x5: slot cell, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::elab::command::State via lean_types::monad::DocM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean_runCommand___boxed;
     }
+    port "Lean.Doc.instHAppendDocCodeString._lam_0" = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string_lam_0 {
+        fn l_Lean_Doc_instHAppendDocCodeString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Doc_instHAppendDocCodeString = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string;
+    global l_Lean_Doc_instAppendDocCode = crate::elab::doc_string::builtin::constants::inst_append_doc_code;
 }
 
 lean_obj::export! {
@@ -1154,58 +1203,6 @@ lean_obj::export! {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27(x0: &lean_obj::Nat, x1: lean_obj::Obj, x2: slot scalar u8, x3: slot cell, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, lean_obj::LArray<lean_types::lean::doc_string::types::Part<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock, lean_obj::Obj>>>, lean_obj::Obj> via lean_types::monad::DocM<'_>;
         boxed l___private_Lean_Elab_DocString_0__Lean_Doc_elabBlocks_x27___boxed;
     }
-    global l___private_Lean_Elab_DocString_0__Lean_Doc_roleViewSpec = crate::elab::doc_string::constants::role_view_spec;
-    global l___private_Lean_Elab_DocString_0__Lean_Doc_directiveViewSpec = crate::elab::doc_string::constants::directive_view_spec;
-    global l___private_Lean_Elab_DocString_0__Lean_Doc_codeBlockViewSpec = crate::elab::doc_string::constants::code_block_view_spec;
-    global l___private_Lean_Elab_DocString_0__Lean_Doc_commandViewSpec = crate::elab::doc_string::constants::command_view_spec;
-    port "Lean.Doc.instToMessageDataDocArg._lam_0" = crate::elab::doc_string::constants::inst_to_message_data_doc_arg_lam_0 {
-        fn l_Lean_Doc_instToMessageDataDocArg___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    global l_Lean_Doc_instToMessageDataDocArg = crate::elab::doc_string::constants::inst_to_message_data_doc_arg;
-    global l_Lean_Doc_instFromDocArgIdent = crate::elab::doc_string::constants::inst_from_doc_arg_ident;
-    global l_Lean_Doc_instFromDocArgString = crate::elab::doc_string::constants::inst_from_doc_arg_string;
-    global l_Lean_Doc_instFromDocArgStrLit = crate::elab::doc_string::constants::inst_from_doc_arg_str_lit;
-    global l_Lean_Doc_instFromDocArgNat = crate::elab::doc_string::constants::inst_from_doc_arg_nat;
-    global l_Lean_Doc_instFromDocArgNumLit = crate::elab::doc_string::constants::inst_from_doc_arg_num_lit;
-    global l_Lean_Doc_instFromDocArgDataValue = crate::elab::doc_string::constants::inst_from_doc_arg_data_value;
-    global l_Lean_Doc_instFromDocArgBool = crate::elab::doc_string::constants::inst_from_doc_arg_bool;
-    global l_Lean_Doc_instFromDocArgMessageSeverity = crate::elab::doc_string::constants::inst_from_doc_arg_message_severity;
-    global l_Lean_Doc_instMonadLiftTermElabMDocM = crate::elab::doc_string::constants::inst_monad_lift_term_elab_m_doc_m;
-    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_0" = crate::elab::doc_string::constants::internal_state_get {
-        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
-        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__0___boxed;
-    }
-    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_1" = crate::elab::doc_string::constants::internal_state_set {
-        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
-        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__1___boxed;
-    }
-    port "Lean.Doc.instMonadStateOfInternalStateDocM._lam_2" = crate::elab::doc_string::constants::internal_state_modify_get {
-        fn l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
-        boxed l_Lean_Doc_instMonadStateOfInternalStateDocM___lam__2___boxed;
-    }
-    global l_Lean_Doc_instMonadStateOfInternalStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_internal_state_doc_m;
-    port "Lean.Doc.instMonadStateOfStateDocM._lam_0" = crate::elab::doc_string::constants::state_get {
-        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__0(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
-        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__0___boxed;
-    }
-    port "Lean.Doc.instMonadStateOfStateDocM._lam_1" = crate::elab::doc_string::constants::state_set {
-        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__1(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
-        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__1___boxed;
-    }
-    port "Lean.Doc.instMonadStateOfStateDocM._lam_2" = crate::elab::doc_string::constants::state_modify_get {
-        fn l_Lean_Doc_instMonadStateOfStateDocM___lam__2(x0: _ O, x1: lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
-        boxed l_Lean_Doc_instMonadStateOfStateDocM___lam__2___boxed;
-    }
-    global l_Lean_Doc_instMonadStateOfStateDocM = crate::elab::doc_string::constants::inst_monad_state_of_state_doc_m;
-}
-
-lean_obj::export! {
-    pending lean_elab_docstring_builtin_pending;
-    port "Lean.Doc.instHAppendDocCodeString._lam_0" = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string_lam_0 {
-        fn l_Lean_Doc_instHAppendDocCodeString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    global l_Lean_Doc_instHAppendDocCodeString = crate::elab::doc_string::builtin::constants::inst_h_append_doc_code_string;
-    global l_Lean_Doc_instAppendDocCode = crate::elab::doc_string::builtin::constants::inst_append_doc_code;
 }
 
 lean_obj::export! {
