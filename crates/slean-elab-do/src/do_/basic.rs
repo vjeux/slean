@@ -4,8 +4,10 @@
 //!
 //! Stays compiled: the trace class and option registrations and the `doElem_elab` attribute
 //! (initializers), `warnIntrinsicExperimental` (monad-generic), `DoOps.default` (a constant of
-//! closures), the derived and `ToMessageData`/`ToString` instances, `controlAtTermElabM` and its
+//! closures), the derived instances and `MutVar`'s `ToMessageData`, `controlAtTermElabM` and its
 //! `map` forms (inlined plumbing), and `expandNestedActionsAux` (built from syntax quotations).
+//! `CodeLiveness`'s `ToString`/`ToMessageData` instances and the `RefPointed` witnesses are built
+//! here (spec 002 FR16).
 
 use crate::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use lean_calls::lean::elab::r#do::basic as orig;
@@ -2491,4 +2493,65 @@ pub fn cont_info_ref_pointed() -> lean_obj::Obj {
 /// `DoOpsRefPointed` (private): a `NonemptyType` witness, irrelevant at run time (`box 0`).
 pub fn do_ops_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
+}
+
+// ----- `CodeLiveness`'s `ToString` and `ToMessageData` instances (spec 002 FR16) -----
+
+static S_DEAD_SYNTACTICALLY: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("deadSyntactically"));
+static S_DEAD_SEMANTICALLY: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("deadSemantically"));
+static S_ALIVE: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("alive"));
+
+fn code_liveness_str(l: lean_types::lean::elab::r#do::basic::CodeLiveness) -> lean_obj::LString {
+    use lean_types::lean::elab::r#do::basic::CodeLiveness as L;
+    match l {
+        L::DeadSyntactically => S_DEAD_SYNTACTICALLY.get().clone(),
+        L::DeadSemantically => S_DEAD_SEMANTICALLY.get().clone(),
+        L::Alive => S_ALIVE.get().clone(),
+    }
+}
+
+fn code_liveness_of(tag: u8) -> lean_types::lean::elab::r#do::basic::CodeLiveness {
+    use lean_types::lean::elab::r#do::basic::CodeLiveness as L;
+    match tag {
+        0 => L::DeadSyntactically,
+        1 => L::DeadSemantically,
+        _ => L::Alive,
+    }
+}
+
+/// `instToStringCodeLiveness`'s function.
+pub fn inst_to_string_code_liveness_lam_0(l: u8) -> lean_obj::Obj {
+    lean_obj::Value::into_obj(code_liveness_str(code_liveness_of(l)))
+}
+
+/// `instToMessageDataCodeLiveness`'s function: `toString l` as text.
+pub fn inst_to_message_data_code_liveness_lam_0(l: u8) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    let s = code_liveness_str(code_liveness_of(l));
+    lean_obj::Value::into_obj(lean_calls::lean::message::of_format(Format::text(s)))
+}
+
+lean_obj::import! {
+    pap fn inst_to_string_code_liveness_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Do_instToStringCodeLiveness___lam__0___boxed" / 1;
+    pap fn inst_to_message_data_code_liveness_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Do_instToMessageDataCodeLiveness___lam__0___boxed" / 1;
+}
+
+static INST_TO_STRING_CODE_LIVENESS: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_string_code_liveness_pap()));
+static INST_TO_MESSAGE_DATA_CODE_LIVENESS: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_to_message_data_code_liveness_pap()));
+
+/// `instToStringCodeLiveness`: its function as a closure.
+pub fn inst_to_string_code_liveness() -> lean_obj::Obj {
+    INST_TO_STRING_CODE_LIVENESS.get().clone()
+}
+
+/// `instToMessageDataCodeLiveness`: its function as a closure.
+pub fn inst_to_message_data_code_liveness() -> lean_obj::Obj {
+    INST_TO_MESSAGE_DATA_CODE_LIVENESS.get().clone()
 }

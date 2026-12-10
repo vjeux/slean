@@ -321,3 +321,7 @@ Lean.Elab.Do.ControlInfo.pure = do_::infer_control_info::control_info_pure
 Lean.Elab.Do.ControlInfo.empty = do_::infer_control_info::control_info_empty
 _private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.ContInfoRefPointed = do_::basic::cont_info_ref_pointed
 _private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.DoOpsRefPointed = do_::basic::do_ops_ref_pointed
+Lean.Elab.Do.instToStringCodeLiveness._lam_0 = do_::basic::inst_to_string_code_liveness_lam_0
+Lean.Elab.Do.instToMessageDataCodeLiveness._lam_0 = do_::basic::inst_to_message_data_code_liveness_lam_0
+Lean.Elab.Do.instToStringCodeLiveness = do_::basic::inst_to_string_code_liveness
+Lean.Elab.Do.instToMessageDataCodeLiveness = do_::basic::inst_to_message_data_code_liveness
