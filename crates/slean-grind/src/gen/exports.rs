@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9dd16d074b871f62
+//! ports.txt fingerprint: 5e15d2746fee0254
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9184,6 +9184,11 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof = crate::types_misc::eq_congr_symm_placeholder_proof;
     global l_Lean_Meta_Grind_instInhabitedENodeMap = crate::inhabited::enode_map;
     global l_Lean_Meta_Grind_instInhabitedENodeMap___private__1 = crate::inhabited::enode_map;
+    port "Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM._lam_0" = crate::action::entry_inst_monad_backtrack_lam {
+        fn l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::GrindM<'_>;
+        boxed l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM___lam__0___boxed;
+    }
+    global l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM = crate::action::inst_monad_backtrack_saved_state_grind_m;
 }
 
 lean_obj::export! {

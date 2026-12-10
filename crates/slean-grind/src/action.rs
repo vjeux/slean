@@ -1008,3 +1008,33 @@ pub fn inst_to_message_data_action_result() -> Obj {
         lean_obj::LeanLazy::new(|| inst_imports::action_result_to_message_data().into_obj());
     V.get().clone()
 }
+
+/// `instMonadBacktrackSavedStateGrindM`'s lambda (`Types.lean`): `fun s => s.restore`.
+pub fn entry_inst_monad_backtrack_lam(m: &mut GrindM<'_>, s: Obj) -> Res<Obj> {
+    saved_state_restore(m, SavedState::cast_ref(&s))?;
+    Ok(Obj::boxed(0))
+}
+
+mod backtrack_paps {
+    lean_obj::import! {
+        pub pap fn save_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_saveState___boxed" / 10;
+        pub pap fn restore_lam() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM___lam__0___boxed" / 11;
+    }
+}
+
+/// `instMonadBacktrackSavedStateGrindM`: `{ saveState := Grind.saveState, restoreState s :=
+/// s.restore }`, built once.
+pub fn inst_monad_backtrack_saved_state_grind_m() -> Obj {
+    static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+        Obj::new_ctor(
+            0,
+            [
+                backtrack_paps::save_state().into_obj(),
+                backtrack_paps::restore_lam().into_obj(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
