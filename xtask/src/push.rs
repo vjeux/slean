@@ -453,13 +453,14 @@ pub fn push_until_landed(
     let mut checked_on = rebase(dir, remote)?;
     check(None)?;
     // The push lock, for the final step only.
-    let holder = std::env::var("SLEAN_PUSH_HOLDER").unwrap_or_else(|_| {
-        format!(
-            "pid {} at {}",
-            std::process::id(),
-            git_out(dir, &["rev-parse", "--short=12", "HEAD"]).unwrap_or_default()
-        )
-    });
+    // The holder (`cargo xtask push` requires SLEAN_PUSH_HOLDER; tests fall back to the pid) and
+    // its machine, as a hash of the hostname (no hostname in the repository: the lock is a ref).
+    let holder = format!(
+        "{} [{}]",
+        std::env::var("SLEAN_PUSH_HOLDER")
+            .unwrap_or_else(|_| format!("pid {}", std::process::id())),
+        machine_tag()
+    );
     // Takes the lock and starts renewing its lease every minute while it is held (a holder
     // killed without releasing frees the lock within LOCK_LEASE_SECS). Returns the seconds
     // waited.
@@ -656,6 +657,18 @@ pub(crate) fn landed_for_tests(
     push_until_landed(dir, "origin", tries, &[], check, &|_, _, _| Ok(()))
 }
 
+/// This machine, for the lock's holder: 8 hex digits of an FNV-1a hash of its hostname (which
+/// stays out of the repository).
+pub fn machine_tag() -> String {
+    let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+    let mut h: u32 = 0x811c_9dc5;
+    for b in host.trim().bytes() {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    format!("{h:08x}")
+}
+
 /// Why a retry after a rebase from `old` to `new` builds (the reasons of
 /// [`crate::prepush::retry_build_reason`]), or None when its checks are fast.
 fn retry_builds(dir: &Path, old: &str, new: &str) -> Option<String> {
@@ -670,6 +683,13 @@ fn retry_builds(dir: &Path, old: &str, new: &str) -> Option<String> {
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
+    // spec 004 FR13: every push names its holder, so the lock and the push-log always say who
+    // holds or held it (Dec 10: an anonymous "pid 2325502" held the lock for half an hour).
+    if std::env::var("SLEAN_PUSH_HOLDER").map_or(true, |h| h.trim().is_empty()) {
+        return Err(
+            "push: set SLEAN_PUSH_HOLDER to your track (`SLEAN_PUSH_HOLDER=kernel cargo xtask push`): the push lock and the push-log name who holds them".into(),
+        );
+    }
     let tries = args
         .iter()
         .position(|a| a == "--tries")

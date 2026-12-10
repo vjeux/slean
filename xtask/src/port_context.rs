@@ -433,6 +433,25 @@ fn callees(decl: &Decl, local: &BTreeMap<String, &Decl>) -> Vec<String> {
     out
 }
 
+/// Whether a callee stores a closure it is given in state that compaction serializes (an
+/// environment extension's or attribute's descriptor: `registerPersistentEnvExtension`,
+/// `registerBuiltinAttribute`, `registerParametricAttribute`, ...): a Rust closure
+/// (`Closure::from_fn`) there breaks incremental snapshots ("external objects cannot be
+/// compacted", tests/compile/incr_*; elab-do, Dec 10); pass exported Rust functions wrapped in
+/// `import!` paps instead.
+fn stored_closure_note(name: &str) -> Option<&'static str> {
+    let last = name
+        .rsplit('.')
+        .find(|p| !p.starts_with('_'))
+        .unwrap_or(name);
+    let stores = last.starts_with("register")
+        && (last.contains("Extension") || last.contains("Attribute"))
+        || last.starts_with("mk") && last.contains("Extension") && last.contains("Descr");
+    stores.then_some(
+        "stores its closure arguments in a descriptor that compaction serializes: a Rust closure (Closure::from_fn) there breaks incremental snapshots (\"external objects cannot be compacted\"); pass exported Rust functions wrapped in import! paps",
+    )
+}
+
 /// Whether a callee runs a closure it is given on another thread (a task combinator:
 /// `IO.asTask`, `BaseIO.mapTask`, `Task.spawn`, `TacticM.par`, `wrapAsync`, ...): a Rust closure
 /// handed to it must wrap the Lean objects it captures in `lean_obj::Shared`, or concurrent
@@ -881,6 +900,9 @@ pub fn generate(root: &Path, lean: &Path, lib: &Path, module: &str) -> Result<St
                 if let Some(t) = task_note(shown) {
                     notes.push(t.to_string());
                 }
+                if let Some(t) = stored_closure_note(shown) {
+                    notes.push(t.to_string());
+                }
                 let io = if notes.is_empty() {
                     String::new()
                 } else {
@@ -923,6 +945,28 @@ mod tests {
     use super::*;
 
     /// spec 040 FR25: task combinators are flagged (a Rust closure handed to one must wrap its
+    /// spec 040 FR25: callees that store a closure argument in a descriptor compaction
+    /// serializes are flagged (a Rust closure there breaks incremental snapshots).
+    #[test]
+    fn closure_storing_callees_are_flagged() {
+        for n in [
+            "Lean.registerPersistentEnvExtensionUnsafe",
+            "Lean.registerSimplePersistentEnvExtension",
+            "Lean.registerBuiltinAttribute",
+            "Lean.registerParametricAttribute._redArg",
+            "Lean.registerEnumAttributes",
+        ] {
+            assert!(stored_closure_note(n).is_some(), "{n}");
+        }
+        for n in [
+            "Lean.registerTraceClass",
+            "Lean.Elab.Term.elabTerm",
+            "Lean.registerInternalExceptionId",
+        ] {
+            assert!(stored_closure_note(n).is_none(), "{n}");
+        }
+    }
+
     /// captured Lean objects in `lean_obj::Shared`), aux forms included; other callees are not.
     #[test]
     fn task_combinators_are_flagged() {
