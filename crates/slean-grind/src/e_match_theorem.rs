@@ -407,3 +407,48 @@ pub fn extension_get_e_match_theorems(
     let s = crate::main_driver::ext_state(ext, slean_core::rt::core_m::CoreOps::env(m));
     Ok(s.ematch().clone())
 }
+
+/// `resetSymbolPrioExt` (tactic-meta track): the symbol priorities emptied.
+pub fn reset_symbol_prio_ext(m: &mut lean_types::monad::CoreM<'_>) -> crate::handles::Res<()> {
+    use lean_obj::Value as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_types::lean::meta::tactic::grind::extension::SymbolPriorities,
+    >::from_obj(
+        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT
+            .get()
+            .clone(),
+    );
+    // `fun _ => {}`.
+    let f = lean_obj::closure::Closure::from_fn(1, |_| {
+        lean_calls::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT
+            .get()
+            .clone()
+            .into_obj()
+    });
+    slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
+        lean_calls::lean::scoped_env_extension::modify_state(ext, env, f.into_obj())
+    });
+    Ok(())
+}
+
+/// `addSymbolPriorityAttr declName attrKind prio` (tactic-meta track).
+pub fn add_symbol_priority_attr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    prio: Nat,
+) -> crate::handles::Res<()> {
+    use lean_types::lean::meta::tactic::grind::e_match_theorem::{
+        SymbolPriorityEntry, SymbolPriorityEntryApi as _,
+    };
+    let entry = SymbolPriorityEntry::mk(decl_name, prio);
+    lean_calls::lean::meta::tactic::grind::e_match_theorem::scoped_env_extension_add_at_add_symbol_priority_attr(
+        m,
+        lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT.get().clone(),
+        entry.into_obj(),
+        attr_kind as u8,
+    )
+    .map(|_| ())
+}

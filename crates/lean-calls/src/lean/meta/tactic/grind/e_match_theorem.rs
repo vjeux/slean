@@ -447,3 +447,8 @@ lean_obj::global! {
     /// `Lean.Meta.Grind.instInhabitedSymbolPriorityEntry`
     pub static INST_INHABITED_SYMBOL_PRIORITY_ENTRY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match_theorem::SymbolPriorityEntry> = "l_Lean_Meta_Grind_instInhabitedSymbolPriorityEntry";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.ScopedEnvExtension.add._at_.Lean.Meta.Grind.addSymbolPriorityAttr.spec_0` (calls-aux.txt)
+    pub fn scoped_env_extension_add_at_add_symbol_priority_attr(m: &mut lean_types::monad::MetaM<'_>, ext: lean_obj::Obj, b: lean_obj::Obj, kind: u8) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_ScopedEnvExtension_add___at___00Lean_Meta_Grind_addSymbolPriorityAttr_spec__0"(_, _, _, ext, b, kind, m..4);
+}
