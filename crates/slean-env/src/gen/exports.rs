@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0108d249c14dbfe0
+//! ports.txt fingerprint: 421f5ccdbf873b77
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1206,8 +1206,6 @@ lean_obj::export! {
         l_Lean_OLeanLevel_server_elim___boxed(O, O, O, O) -> O; // Lean.OLeanLevel.server.elim (boxed)
         l_Lean_OLeanLevel_server_elim___redArg(O) -> O; // Lean.OLeanLevel.server.elim._redArg def (@& TObject) : TObject
         l_Lean_OLeanLevel_server_elim___redArg___boxed(O) -> O; // Lean.OLeanLevel.server.elim._redArg (boxed)
-        l_Lean_finalizeImport(O, O, O, u32, u8, u8, u8, u8, u8) -> O; // Lean.finalizeImport def (@& Object, Object, Object, UInt32, UInt8, UInt8, UInt8, UInt8, UInt8, Void) : Object
-        l_Lean_finalizeImport___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.finalizeImport (boxed)
         l_Lean_getMainModule(O, O, O) -> O; // Lean.getMainModule def (Erased, Object, Object) : TObject
         l_Lean_getMainModule___redArg(O, O) -> O; // Lean.getMainModule._redArg def (Object, Object) : TObject
         l_Lean_importModules(O, O, u32, O, u8, u8, u8, O) -> O; // Lean.importModules def (Object, Object, UInt32, Object, UInt8, UInt8, UInt8, TObject, Void) : Object
@@ -1441,6 +1439,10 @@ lean_obj::export! {
     port "_private.Lean.Environment.0.Lean.setImportedIREntries" = crate::module_data::set_imported_ir_entries {
         fn l___private_Lean_Environment_0__Lean_setImportedIREntries(x0: lean_obj::LArray<lean_obj::Obj>, x1: lean_obj::LArray<lean_types::lean::environment::ModuleData>, x2: void) -> eio lean_obj::LArray<lean_obj::Obj>;
         boxed l___private_Lean_Environment_0__Lean_setImportedIREntries___boxed;
+    }
+    port "Lean.finalizeImport" = crate::module_data::finalize_import {
+        fn l_Lean_finalizeImport(x0: &lean_types::lean::environment::ImportState, x1: lean_obj::LArray<lean_types::lean::setup::Import>, x2: lean_types::lean::data::options::Options, x3: u32, x4: bool, x5: bool, x6: u8 as lean_types::lean::environment::OLeanLevel, x7: bool, x8: bool, x9: void) -> eio lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_finalizeImport___boxed;
     }
     port "_private.Lean.Environment.0.Lean.readModuleDataPartsOfMod" = crate::module_data::read_module_data_parts_of_mod {
         fn l___private_Lean_Environment_0__Lean_readModuleDataPartsOfMod(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_obj::LArray<lean_types::Prod<lean_types::lean::environment::ModuleData, lean_types::lean::compacted_region::CompactedRegion>>;
