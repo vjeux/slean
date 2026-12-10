@@ -2739,3 +2739,12 @@ Lake.JsonObject.insertSome = util::json_object::insert_some
 # pending (batch off until the landing gate): Lake.CacheMap.insert = config::cache::cache_map_insert
 # pending (batch off until the landing gate): Lake.CacheRef.insert = config::cache::cache_ref_insert
 # pending (batch off until the landing gate): Lake.Cache.writeOutputs = config::cache::cache_write_outputs
+# Lake.Config.PackageConfig (lake-config): the default build archive, abbreviations and configuration metadata.
+# pending (batch off until the landing gate): Lake.defaultBuildArchive = config::package_config::default_build_archive
+# pending (batch off until the landing gate): Lake.PackageConfig.origName = config::package_config::package_config_orig_name
+# pending (batch off until the landing gate): Lake.PackageConfig.origName._redArg = config::package_config::package_config_orig_name_red_arg
+# pending (batch off until the landing gate): Lake.PackageDecl.name = config::package_config::package_decl_name
+# pending (batch off until the landing gate): Lake.PackageConfig._fields = config::package_config::package_config_fields
+# pending (batch off until the landing gate): Lake.PackageConfig.instConfigInfo = config::package_config::package_config_inst_config_info
+# pending (batch off until the landing gate): Lake.instTypeNamePackageDecl = config::package_config::inst_type_name_package_decl
+# pending (batch off until the landing gate): Lake.instImpl._@.Lake.Config.PackageConfig.1370621153._hygCtx._hyg.18 = config::package_config::inst_type_name_package_decl

@@ -23,5 +23,6 @@ pub mod lean_lib_config;
 pub mod module;
 pub mod out_format;
 pub mod package;
+pub mod package_config;
 pub mod pattern;
 pub mod workspace;
