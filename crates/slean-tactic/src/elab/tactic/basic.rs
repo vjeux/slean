@@ -516,7 +516,7 @@ fn with_core_ctx<R>(
 }
 
 /// `f` with `Term.Context` updated by `g`, seen from `TacticM`.
-fn with_term_ctx<R>(
+pub(crate) fn with_term_ctx<R>(
     t: &mut TacticM<'_>,
     g: impl FnOnce(
         lean_types::lean::elab::term::term_elab_m::Context,
@@ -599,7 +599,7 @@ pub fn with_tactic_info_context<R>(
 /// `withInfoTreeContext x mkInfoTree` at `TacticM` (Lean/Elab/InfoTree/Main.lean): `x`'s trees
 /// replaced by the one `mkInfoTree` builds from them, appended to the saved ones (also when `x`
 /// fails).
-fn with_info_tree_context<R>(
+pub(crate) fn with_info_tree_context<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
     mk_info_tree: impl FnOnce(

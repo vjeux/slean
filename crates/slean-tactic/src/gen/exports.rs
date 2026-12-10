@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7ae522501250e551
+//! ports.txt fingerprint: 89fa8bcf73164170
 
 lean_obj::export! {
     module lean_elab_deriving_beq = "Lean.Elab.Deriving.BEq";
@@ -2232,6 +2232,26 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.withAltsOfOptInductionAlts._redArg._lam_0" = crate::elab::tactic::induction::helper_exports::with_alts_of_opt_induction_alts_split {
         fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_withAltsOfOptInductionAlts___redArg___lam__0___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts" = crate::elab::tactic::induction::eval_alts_exports::eval_alts {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts(x0: lean_types::lean::meta::tactic::elim_info::ElimInfo, x1: lean_obj::LArray<lean_types::lean::elab::tactic::induction::Alt>, x2: lean_types::init::prelude::Syntax, x3: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Syntax>>, x4: lean_obj::Obj, x5: lean_types::init::prelude::Syntax, x6: lean_obj::Nat, x7: lean_obj::LArray<lean_types::lean::expr::FVarId>, x8: lean_obj::LArray<lean_types::lean::expr::FVarId>, x9: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::expr::FVarId>>, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.goWithInfo" = crate::elab::tactic::induction::eval_alts_exports::go_with_info {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_goWithInfo(x0: lean_types::lean::meta::tactic::elim_info::ElimInfo, x1: lean_obj::LArray<lean_types::lean::elab::tactic::induction::Alt>, x2: lean_types::init::prelude::Syntax, x3: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Syntax>>, x4: lean_types::init::prelude::Syntax, x5: lean_obj::Nat, x6: lean_obj::LArray<lean_types::lean::expr::FVarId>, x7: lean_obj::LArray<lean_types::lean::expr::FVarId>, x8: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::expr::FVarId>>, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: slot, x16: slot cell, x17: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_goWithInfo___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.goWithIncremental" = crate::elab::tactic::induction::eval_alts_exports::go_with_incremental {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_goWithIncremental(x0: lean_types::lean::meta::tactic::elim_info::ElimInfo, x1: lean_obj::LArray<lean_types::lean::elab::tactic::induction::Alt>, x2: lean_types::init::prelude::Syntax, x3: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Syntax>>, x4: lean_types::init::prelude::Syntax, x5: lean_obj::Nat, x6: lean_obj::LArray<lean_types::lean::expr::FVarId>, x7: lean_obj::LArray<lean_types::lean::expr::FVarId>, x8: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::expr::FVarId>>, x9: lean_obj::LArray<lean_types::lean::language::basic::SnapshotBundle<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>>, x10: slot, x11: slot cell, x12: slot, x13: slot cell, x14: slot, x15: slot cell, x16: slot, x17: slot cell, x18: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_goWithIncremental___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.applyAltStx" = crate::elab::tactic::induction::eval_alts_exports::apply_alt_stx {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyAltStx(x0: &lean_types::lean::meta::tactic::elim_info::ElimInfo, x1: &lean_types::init::prelude::Syntax, x2: lean_obj::Nat, x3: lean_obj::LArray<lean_types::lean::expr::FVarId>, x4: &lean_obj::LArray<lean_types::lean::expr::FVarId>, x5: lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, lean_types::lean::expr::FVarId>>, x6: &lean_obj::LArray<lean_types::lean::language::basic::SnapshotBundle<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>>, x7: lean_obj::LArray<lean_types::init::prelude::Syntax>, x8: lean_obj::Nat, x9: lean_types::init::prelude::Syntax, x10: lean_types::lean::elab::tactic::induction::Alt, x11: slot, x12: slot cell, x13: slot, x14: slot cell, x15: slot, x16: slot cell, x17: slot, x18: slot cell, x19: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyAltStx___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.evalAlts.applyPreTac" = crate::elab::tactic::induction::eval_alts_exports::apply_pre_tac {
+        fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyPreTac(x0: &lean_types::init::prelude::Syntax, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Option<lean_types::List<lean_types::lean::expr::MVarId>> via lean_types::monad::TacticM<'_>;
+        boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyPreTac___boxed;
     }
 }
 

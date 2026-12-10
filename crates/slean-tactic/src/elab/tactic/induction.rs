@@ -1086,18 +1086,27 @@ fn eval_alts_with_reuse(
                         .iter()
                         .map(|(h, f)| lean_types::Prod::new(h.clone(), f.clone()))
                         .collect();
-                    lean_calls::lean::elab::tactic::induction::eval_alts(
+                    let to_tag: Vec<(Syntax, FVarId)> = to_tag
+                        .iter()
+                        .map(|p| {
+                            (
+                                Syntax::from_obj(p.fst().clone().into_obj()),
+                                p.snd().clone(),
+                            )
+                        })
+                        .collect();
+                    eval_alts(
                         t,
-                        elim_info.clone(),
-                        result.alts().clone(),
-                        opt_pre_tac.clone(),
-                        alts_q,
+                        &elim_info,
+                        result.alts().iter().cloned().collect(),
+                        &opt_pre_tac,
+                        alts_q.get().map(|a| a.iter().cloned().collect()),
                         mk_init_info.clone(),
-                        tac_stx.clone(),
-                        Nat::from_u64(num_eqs as u64),
-                        LArray::from_vec(generalized.clone()),
-                        LArray::from_vec(to_clear.clone()),
-                        LArray::from_vec(to_tag),
+                        &tac_stx,
+                        num_eqs,
+                        &generalized,
+                        &to_clear,
+                        &to_tag,
                     )?;
                     if append_others {
                         crate::elab::tactic::basic::append_goals(
@@ -2164,6 +2173,862 @@ pub fn with_alts_of_opt_induction_alts(
         alts_imports::split_pap().into_obj(),
         opt_induction_alts.clone(),
     )
+}
+
+// ---- ElimApp.evalAlts (Lean/Elab/Tactic/Induction.lean) ----
+
+/// The parameters `ElimApp.evalAlts`' local functions share.
+struct EvalAltsEnv<'e> {
+    elim_info: &'e ElimInfo,
+    opt_pre_tac: &'e Syntax,
+    alt_stxs_q: &'e Option<Vec<Syntax>>,
+    tac_stx: &'e Syntax,
+    num_eqs: usize,
+    generalized: &'e [FVarId],
+    to_clear: &'e [FVarId],
+    to_tag: &'e [(Syntax, FVarId)],
+}
+
+mod eval_alts_imports {
+    lean_obj::import! {
+        /// `addConstInfo stx n expectedType?` at `TermElabM` (the module's specialization).
+        pub fn add_const_info(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax, n: lean_types::init::prelude::Name, expected_type_q: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Elab_addConstInfo___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_evalAlts_applyAltStx_spec__2"(stx, n, expected_type_q, m..6);
+    }
+}
+
+/// `decl_name%` of the snapshot structure instances in `evalAlts.goWithInfo`.
+fn go_with_info_snapshot() -> lean_types::lean::language::basic::Snapshot {
+    use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi};
+    let n = [
+        "Lean",
+        "Elab",
+        "Tactic",
+        "ElimApp",
+        "evalAlts",
+        "goWithInfo",
+    ]
+    .iter()
+    .fold(
+        Name::num(
+            dotted(&["_private", "Lean", "Elab", "Tactic", "Induction"]),
+            Nat::small(0),
+        ),
+        |n, s| Name::str(n, lean_obj::LString::new(s)),
+    );
+    Snapshot::mk(
+        lean_calls::init::data::to_string::name::to_string(n, true),
+        lean_calls::lean::language::basic::EMPTY.get().clone(),
+        lean_types::Option::none(),
+        TraceState::mk(0, lean_calls::lean::data::persistent_array::empty()),
+        false,
+    )
+}
+
+lean_obj::import! {
+    fn ea_task_map_core(f: lean_obj::Obj, t: lean_obj::Obj, prio: u32, sync: u8, keep_alive: u8) -> lean_obj::Obj = "lean_task_map_core";
+    fn ea_promise_result_opt(p: &lean_obj::Obj) -> lean_obj::Obj = "lean_io_promise_result_opt";
+    fn ea_snapshot_task_get(t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_get___redArg";
+}
+
+/// `promise.resultD default` (`IO.Promise.resultD`: the result task mapped with `getD`,
+/// synchronously).
+fn promise_result_d_obj(promise: lean_obj::Obj, dflt: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+        let o = lean_types::Option::<lean_obj::Obj>::from_obj(args.remove(0));
+        match o.get() {
+            Some(v) => v.clone(),
+            None => dflt.clone(),
+        }
+    });
+    let t = ea_promise_result_opt(&promise);
+    ea_task_map_core(f.into_obj(), t, 0, 1, 0)
+}
+
+/// `ElimApp.evalAlts elimInfo alts optPreTac altStxs? mkInfo tacStx numEqs generalized toClear
+/// toTag`: each alternative's goal introduced, unified and solved by its syntax (or the
+/// pre-tactic), the unhandled ones admitted when there is a `with` clause.
+#[allow(clippy::too_many_arguments)]
+pub fn eval_alts(
+    t: &mut TacticM<'_>,
+    elim_info: &ElimInfo,
+    alts: Vec<Alt>,
+    opt_pre_tac: &Syntax,
+    alt_stxs_q: Option<Vec<Syntax>>,
+    mk_info: lean_obj::Obj,
+    tac_stx: &Syntax,
+    num_eqs: usize,
+    generalized: &[FVarId],
+    to_clear: &[FVarId],
+    to_tag: &[(Syntax, FVarId)],
+) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{Info, InfoStateApi, InfoTree, InfoTreeApi};
+    let env = EvalAltsEnv {
+        elim_info,
+        opt_pre_tac,
+        alt_stxs_q: &alt_stxs_q,
+        tac_stx,
+        num_eqs,
+        generalized,
+        to_clear,
+        to_tag,
+    };
+    let has_alts = alt_stxs_q.is_some();
+    let to_admit = if has_alts {
+        // The info trees made so far nested inside this node too (it may share the tactic's span).
+        let trees_saved = meta(t)
+            .inner_mut()
+            .with_state(|s| s.info_state().trees().clone());
+        meta(t).inner_mut().state().update(|s| {
+            let i = s
+                .info_state()
+                .clone()
+                .with_trees(lean_calls::lean::data::persistent_array::empty());
+            s.with_info_state(i)
+        });
+        crate::elab::tactic::basic::with_info_tree_context(
+            t,
+            |t| {
+                meta(t).inner_mut().state().update(|s| {
+                    let i = s.info_state().clone().with_trees(trees_saved);
+                    s.with_info_state(i)
+                });
+                eval_alts_go_with_info(t, &env, alts)
+            },
+            |t, trees| {
+                let info = lean_obj::closure::Closure::from_obj(mk_info)
+                    .call(t, vec![])
+                    .map_err(lean_types::lean::exception::Exception::from_obj)?;
+                Ok(InfoTree::node(Info::from_obj(info), trees))
+            },
+        )?
+    } else {
+        eval_alts_go_with_info(t, &env, alts)?
+    };
+    for g in &to_admit {
+        crate::elab::tactic::basic::admit_goal(meta(t), g, true)?;
+    }
+    Ok(())
+}
+
+/// `evalAlts.goWithInfo`: with alternatives and a tactic snapshot, one snapshot promise per
+/// alternative (resolved by `applyAltStx`) and the finished one resolved at the end.
+fn eval_alts_go_with_info(
+    t: &mut TacticM<'_>,
+    env: &EvalAltsEnv<'_>,
+    alts: Vec<Alt>,
+) -> TacticResult<Vec<MVarId>> {
+    use lean_obj::Value;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::elab::term::term_elab_m::{
+        ContextApi, TacticFinishedSnapshot, TacticFinishedSnapshotApi, TacticParsedSnapshot,
+        TacticParsedSnapshotApi, TacticParsedSnapshotInner, TacticParsedSnapshotInnerApi,
+    };
+    use lean_types::lean::language::basic::{
+        ReportingRange, ReportingRangeApi, SnapshotBundle, SnapshotBundleApi, SnapshotTask,
+        SnapshotTaskApi, SyntaxGuarded, SyntaxGuardedApi, TransformedSnap, TransformedSnapApi,
+    };
+    if let Some(alt_stxs) = env.alt_stxs_q {
+        let tac_snap = t.inner().ctx().tac_snap_q().get().cloned();
+        if let Some(tac_snap) = tac_snap {
+            let finished = lean_calls::init::system::promise::new::<TacticFinishedSnapshot>();
+            let alt_promises: Vec<
+                lean_types::init::system::promise::Promise<TacticParsedSnapshot>,
+            > = alt_stxs
+                .iter()
+                .map(|_| lean_calls::init::system::promise::new())
+                .collect();
+            let cancel_tk_q = meta(t).inner().ctx().to_cold().cancel_tk_q().clone();
+            let null_alts = null_node_none(alt_stxs.clone());
+            // `Inhabited` is a one-field structure: the instance object is its `default`.
+            let finished_dflt =
+                lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
+                    .get()
+                    .clone();
+            let parsed_dflt = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
+                .get()
+                .clone();
+            let finished_task = SnapshotTask::<TacticFinishedSnapshot>::mk(
+                lean_types::Option::some(null_alts.clone()),
+                ReportingRange::skip(),
+                cancel_tk_q.clone(),
+                lean_types::Task::from_obj(promise_result_d_obj(
+                    finished.clone().into_obj(),
+                    finished_dflt.into_obj(),
+                )),
+            );
+            let raw = TacticParsedSnapshotInner::<TacticParsedSnapshot>::mk(
+                go_with_info_snapshot(),
+                null_alts,
+                lean_types::Option::none(),
+                finished_task,
+            );
+            let next: Vec<SnapshotTask<TacticParsedSnapshot>> = alt_stxs
+                .iter()
+                .zip(alt_promises.iter())
+                .map(|(stx, prom)| {
+                    let stx_q = lean_types::Option::some(stx.clone());
+                    SnapshotTask::mk(
+                        stx_q.clone(),
+                        lean_calls::lean::language::basic::default_reporting_range(&stx_q),
+                        cancel_tk_q.clone(),
+                        lean_types::Task::from_obj(promise_result_d_obj(
+                            prom.clone().into_obj(),
+                            parsed_dflt.clone().into_obj(),
+                        )),
+                    )
+                })
+                .collect();
+            let transform = lean_types::lean::language::basic::SnapshotTreeTransform::from_obj(
+                lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_TRANSFORM_DEFAULT
+                    .get()
+                    .clone()
+                    .into_obj(),
+            );
+            let _ = lean_calls::init::system::promise::resolve(
+                TacticParsedSnapshot::mk(
+                    TransformedSnap::mk(raw, transform),
+                    LArray::from_vec(next),
+                ),
+                tac_snap.new(),
+            );
+            let tac_snaps: Vec<SnapshotBundle<TacticParsedSnapshot>> = alt_promises
+                .into_iter()
+                .enumerate()
+                .map(|(i, prom)| {
+                    let old_q = tac_snap.old_q().get().and_then(|old| {
+                        // waiting is fine: the old version of the snapshot resolved above
+                        let v = TacticParsedSnapshot::from_obj(ea_snapshot_task_get(
+                            old.val().clone().into_obj(),
+                        ));
+                        let old_parsed_stx = v.transformed().raw().stx().clone();
+                        let next_i = v.next().iter().nth(i)?.clone();
+                        Some(SyntaxGuarded::mk(old_parsed_stx, next_i))
+                    });
+                    SnapshotBundle::mk(lean_types::Option::from_option(old_q), prom)
+                })
+                .collect();
+            let to_admit = eval_alts_go_with_incremental(t, env, alts, tac_snaps)?;
+            let state = {
+                use crate::runtime::TacticOps;
+                t.save_state()?
+            };
+            let more_snaps =
+                lean_calls::lean::core_m::get_and_empty_snapshot_tasks(meta(t).inner_mut())?;
+            let _ = lean_calls::init::system::promise::resolve(
+                TacticFinishedSnapshot::mk(
+                    go_with_info_snapshot(),
+                    lean_types::Option::some(state),
+                    more_snaps,
+                ),
+                &finished,
+            );
+            return Ok(to_admit);
+        }
+    }
+    eval_alts_go_with_incremental(t, env, alts, Vec::new())
+}
+
+/// `pushInfoLeaf (.ofFVarAliasInfo ...)` for each variable `unifyEqs?` substituted by another one.
+fn push_subst_aliases(
+    t: &mut TacticM<'_>,
+    alt_mvar_id: &MVarId,
+    subst: &lean_types::lean::meta::tactic::f_var_subst::FVarSubst,
+) -> TacticResult<()> {
+    use crate::runtime::TacticOps;
+    t.with_mvar_context_tactic(alt_mvar_id, |t| {
+        for x in crate::meta::tactic::fvar_subst::domain(subst).iter() {
+            if let ExprView::Fvar { fvar_id: y } =
+                crate::meta::tactic::fvar_subst::get(subst, x).view()
+            {
+                let decl =
+                    lean_calls::lean::local_context::find_q(meta(t).lctx().clone(), x.clone());
+                if let Some(decl) = decl.get() {
+                    calls::push_fvar_alias_info(
+                        meta(t),
+                        y,
+                        x,
+                        lean_calls::lean::local_context::user_name(decl),
+                    );
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+/// The common tail of an alternative's goal (`applyAltStx` and the remaining alternatives): the
+/// generalized variables reintroduced (when the alternative proves the motive), `toClear` cleared
+/// and `toTag` given term info.
+fn eval_alts_finish_alt(
+    t: &mut TacticM<'_>,
+    env: &EvalAltsEnv<'_>,
+    info: &lean_types::lean::meta::tactic::elim_info::ElimAltInfo,
+    alt_mvar_id2: MVarId,
+    subst: &lean_types::lean::meta::tactic::f_var_subst::FVarSubst,
+) -> TacticResult<MVarId> {
+    use crate::runtime::TacticOps;
+    use lean_types::lean::meta::tactic::elim_info::ElimAltInfoApi;
+    let mut alt_mvar_id = if info.proves_motive() {
+        let (generalized2, g) =
+            crate::meta::tactic::intro::intro_np(meta(t), &alt_mvar_id2, env.generalized.len())?;
+        t.with_mvar_context_tactic(&g, |t| {
+            for (x, y) in env.generalized.iter().zip(generalized2.iter()) {
+                let user_name =
+                    lean_calls::lean::local_context::user_name(&meta(t).get_fvar_decl(y)?);
+                calls::push_fvar_alias_info(meta(t), y, x, user_name);
+            }
+            Ok(())
+        })?;
+        g
+    } else {
+        alt_mvar_id2
+    };
+    for fvar_id in env.to_clear {
+        alt_mvar_id = crate::meta::tactic::clear::try_clear(meta(t), &alt_mvar_id, fvar_id)?;
+    }
+    t.with_mvar_context_tactic(&alt_mvar_id, |t| {
+        for (stx, fvar) in env.to_tag {
+            let e = crate::meta::tactic::fvar_subst::get(subst, fvar);
+            calls::add_local_var_info(t.inner_mut(), stx.clone(), e)?;
+        }
+        Ok(())
+    })?;
+    Ok(alt_mvar_id)
+}
+
+/// `evalAlts.goWithIncremental tacSnaps`: the alternatives' syntax in order (named ones, then the
+/// wildcard), then the remaining goals (unreachable ones dropped, the others flagged when there is
+/// a `with` clause); the goals to admit.
+fn eval_alts_go_with_incremental(
+    t: &mut TacticM<'_>,
+    env: &EvalAltsEnv<'_>,
+    alts: Vec<Alt>,
+    tac_snaps: Vec<
+        lean_types::lean::language::basic::SnapshotBundle<
+            lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+        >,
+    >,
+) -> TacticResult<Vec<MVarId>> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::tactic::induction::AltApi;
+    t.with_ref_tactic(env.tac_stx, |t| {
+        let has_alts = env.alt_stxs_q.is_some();
+        let alt_stxs: Vec<Syntax> = env.alt_stxs_q.clone().unwrap_or_default();
+        check_alt_names(t, &alts, &alt_stxs)?;
+        let has_errors = meta(t)
+            .inner_mut()
+            .with_state(|s| lean_calls::lean::message::has_errors(s.messages()));
+        let tac_snaps = if has_errors { Vec::new() } else { tac_snaps };
+        crate::elab::tactic::basic::without_tactic_incrementality(t, has_errors, |t| {
+            let mut alts = alts;
+            let mut to_admit: Vec<MVarId> = Vec::new();
+            for (alt_stx_idx, alt_stx) in alt_stxs.iter().enumerate() {
+                let Some(alt_name) = get_alt_name_q(alt_stx) else {
+                    continue;
+                };
+                if let Some(i) = alts
+                    .iter()
+                    .position(|a| calls::name_beq(a.name(), &alt_name))
+                {
+                    let alt = alts[i].clone();
+                    eval_alts_apply_alt_stx(
+                        t,
+                        env,
+                        &tac_snaps,
+                        &alt_stxs,
+                        alt_stx_idx,
+                        alt_stx,
+                        &alt,
+                    )?;
+                    alts.remove(i);
+                } else if is_alt_wildcard(alt_stx) {
+                    if alts.is_empty() {
+                        crate::elab::tactic::basic::throw_or_log_error_at(
+                            t,
+                            alt_stx,
+                            m!("Wildcard alternative is not needed"),
+                        )?;
+                    } else {
+                        for alt in alts.clone() {
+                            eval_alts_apply_alt_stx(
+                                t,
+                                env,
+                                &tac_snaps,
+                                &alt_stxs,
+                                alt_stx_idx,
+                                alt_stx,
+                                &alt,
+                            )?;
+                        }
+                        alts.clear();
+                    }
+                }
+            }
+            for alt in alts {
+                let alt_name = alt.name().clone();
+                let info = alt.info().clone();
+                let num_fields = get_alt_num_fields_term(t.inner_mut(), env.elim_info, &alt_name)?;
+                let (_, alt_mvar_id) = crate::meta::tactic::intro::intro_n(
+                    meta(t),
+                    alt.mvar_id(),
+                    num_fields,
+                    List::nil(),
+                    false,
+                )?;
+                let Some((alt_mvar_id2, subst)) = crate::meta::tactic::cases::unify_eqs_q(
+                    meta(t),
+                    env.num_eqs,
+                    &alt_mvar_id,
+                    crate::meta::tactic::fvar_subst::empty(),
+                    None,
+                )?
+                else {
+                    continue;
+                };
+                push_subst_aliases(t, &alt_mvar_id, &subst)?;
+                let alt_mvar_id = eval_alts_finish_alt(t, env, &info, alt_mvar_id2, &subst)?;
+                let Some(alt_mvar_ids) = eval_alts_apply_pre_tac(t, env, &alt_mvar_id)? else {
+                    continue;
+                };
+                crate::elab::tactic::basic::append_goals(t, List::from_vec(alt_mvar_ids.clone()));
+                if has_alts && !alt_mvar_ids.is_empty() {
+                    crate::elab::tactic::basic::throw_or_log_error_at(
+                        t,
+                        env.tac_stx,
+                        m!("Alternative `", alt_name.clone(), "` has not been provided"),
+                    )?;
+                    let mut v = alt_mvar_ids;
+                    v.extend(to_admit);
+                    to_admit = v;
+                }
+            }
+            Ok(to_admit)
+        })
+    })
+}
+
+/// `evalAlts.applyAltStx tacSnaps altStxs altStxIdx altStx alt`: the alternative's syntax applied
+/// to its goal (fields introduced and named, equations unified, the pre-tactic, then `evalAlt` on
+/// each resulting goal under the alternative's snapshot).
+#[allow(clippy::too_many_arguments)]
+fn eval_alts_apply_alt_stx(
+    t: &mut TacticM<'_>,
+    env: &EvalAltsEnv<'_>,
+    tac_snaps: &[lean_types::lean::language::basic::SnapshotBundle<
+        lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+    >],
+    alt_stxs: &[Syntax],
+    alt_stx_idx: usize,
+    alt_stx: &Syntax,
+    alt: &Alt,
+) -> TacticResult<()> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::InfoStateApi;
+    use lean_types::lean::elab::tactic::induction::AltApi;
+    use lean_types::lean::meta::tactic::elim_info::ElimAltInfoApi;
+    use lean_types::monad::{TacticFamily, TermFamily};
+    t.with_ref_tactic(alt_stx, |t| {
+        let alt_name = alt.name().clone();
+        let info = alt.info().clone();
+        let num_fields = get_alt_num_fields_term(t.inner_mut(), env.elim_info, &alt_name)?;
+        let alt_vars = get_alt_vars(alt_stx);
+        let explicit_modifier = alt_has_explicit_modifier(alt_stx);
+        let num_fields_to_name = if explicit_modifier {
+            num_fields
+        } else {
+            get_num_explicit_fields(meta(t), alt.mvar_id(), num_fields)?
+        };
+        if alt_vars.len() > num_fields_to_name {
+            let msg = m!(
+                "Too many variable names provided at alternative `",
+                alt_name.clone(),
+                "`: ",
+                alt_vars.len(),
+                " provided, but ",
+                num_fields_to_name,
+                " expected"
+            );
+            crate::elab::tactic::basic::throw_or_log_error(t, msg)?;
+        }
+        let names = List::from_vec(
+            alt_vars
+                .iter()
+                .map(crate::elab::tactic::basic::get_name_of_ident_prime)
+                .collect(),
+        );
+        let (fvar_ids, alt_mvar_id) = crate::meta::tactic::intro::intro_n(
+            meta(t),
+            alt.mvar_id(),
+            num_fields,
+            names,
+            !explicit_modifier,
+        )?;
+        // `addInfo`, run later inside the alternative's tactic info (`evalAlt`).
+        let add_info = {
+            let (decl_name_q, alt_stx, g, fvars) = (
+                info.decl_name_q().get().cloned(),
+                alt_stx.clone(),
+                alt_mvar_id.clone(),
+                fvar_ids.clone(),
+            );
+            Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+                (|| -> TacticResult<()> {
+                    let enabled = t
+                        .inner_mut()
+                        .inner_mut()
+                        .with_state(|s| s.info_state().enabled());
+                    if enabled {
+                        if let Some(decl_name) = &decl_name_q {
+                            eval_alts_imports::add_const_info(
+                                t,
+                                get_alt_name_stx(&alt_stx),
+                                decl_name.clone(),
+                                lean_types::Option::none(),
+                            )?;
+                        }
+                        save_alt_vars_info(t, &g, &alt_stx, &fvars)?;
+                    }
+                    Ok(())
+                })()
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+            })
+            .into_obj()
+        };
+        let unused_alt = |t: &mut TacticM<'_>| -> TacticResult<()> {
+            Closure::from_obj(add_info.clone())
+                .call(t.inner_mut(), vec![])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            if !is_alt_wildcard(alt_stx) {
+                let msg = m!("Alternative `", alt_name.clone(), "` is not needed");
+                crate::elab::tactic::basic::throw_or_log_error(t, msg)?;
+            }
+            Ok(())
+        };
+        let Some((alt_mvar_id2, subst)) = crate::meta::tactic::cases::unify_eqs_q(
+            meta(t),
+            env.num_eqs,
+            &alt_mvar_id,
+            crate::meta::tactic::fvar_subst::empty(),
+            None,
+        )?
+        else {
+            return unused_alt(t);
+        };
+        push_subst_aliases(t, &alt_mvar_id, &subst)?;
+        let alt_mvar_id = eval_alts_finish_alt(t, env, &info, alt_mvar_id2, &subst)?;
+        let Some(alt_mvar_ids) = eval_alts_apply_pre_tac(t, env, &alt_mvar_id)? else {
+            return Ok(());
+        };
+        if alt_mvar_ids.is_empty() {
+            return unused_alt(t);
+        }
+        // The alternative's snapshot bundle (`none` without incrementality).
+        let snap = lean_types::Option::from_option(tac_snaps.get(alt_stx_idx).cloned());
+        let null_alts = null_node_none(alt_stxs.to_vec());
+        crate::elab::tactic::basic::with_term_ctx(
+            t,
+            |ctx| {
+                use lean_types::lean::elab::term::term_elab_m::ContextApi;
+                ctx.with_tac_snap_q(snap)
+            },
+            |t| {
+                // All previous alternatives, then everything up to the right-hand side, unchanged
+                // for reuse; reuse disabled when the right-hand side runs several times.
+                let (gs, add_info) = (alt_mvar_ids.clone(), add_info.clone());
+                let act3 = move |alt_stx2: Syntax| {
+                    let (gs, add_info) = (gs.clone(), add_info.clone());
+                    Closure::from_monadic_fn::<TacticFamily>(1, move |t, _| {
+                        let (gs, add_info, alt_stx2) = (gs.clone(), add_info.clone(), alt_stx2.clone());
+                        (|| -> TacticResult<()> {
+                            let cond = gs.len() != 1 || is_alt_wildcard(&alt_stx2);
+                            crate::elab::tactic::basic::without_tactic_incrementality(t, cond, |t| {
+                                for g in &gs {
+                                    eval_alt(t, g, &alt_stx2, add_info.clone())?;
+                                }
+                                Ok(())
+                            })
+                        })()
+                        .map(|()| lean_obj::Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                    })
+                };
+                let act2 = move |alt_stx2: Syntax| {
+                    let act3 = act3.clone();
+                    Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+                        let rhs_q = Syntax::from_obj(args.pop().expect("one argument"));
+                        lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                            t,
+                            Nat::small(1),
+                            act3(alt_stx2.clone()).into_obj(),
+                            rhs_q,
+                        )
+                        .map(|_| lean_obj::Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                    })
+                };
+                let act1 = Closure::from_monadic_fn::<TacticFamily>(1, move |t, mut args| {
+                    let alt_stx2 = Syntax::from_obj(args.pop().expect("one argument"));
+                    lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                        t,
+                        Nat::small(1),
+                        act2(alt_stx2.clone()).into_obj(),
+                        alt_stx2,
+                    )
+                    .map(|_| lean_obj::Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+                });
+                lean_calls::lean::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse_at_tactic(
+                    t,
+                    Nat::from_u64(alt_stx_idx as u64),
+                    act1.into_obj(),
+                    null_alts,
+                )
+                .map(drop)
+            },
+        )
+    })
+}
+
+/// `evalAlts.applyPreTac mvarId`: `induction .. with $preTac | ..`'s pre-tactic on an alternative
+/// goal (`none` when it failed under recovery: the error logged, the goal admitted).
+fn eval_alts_apply_pre_tac(
+    t: &mut TacticM<'_>,
+    env: &EvalAltsEnv<'_>,
+    mvar_id: &MVarId,
+) -> TacticResult<Option<Vec<MVarId>>> {
+    use crate::runtime::TacticOps;
+    use lean_types::lean::core_m::StateApi as _;
+    if syntax::is_none(env.opt_pre_tac) {
+        return Ok(Some(vec![mvar_id.clone()]));
+    }
+    let tac = syntax::arg(env.opt_pre_tac, 0);
+    crate::elab::tactic::basic::without_tactic_incrementality(t, true, |t| {
+        let go = |t: &mut TacticM<'_>| -> TacticResult<Option<Vec<MVarId>>> {
+            let gs = crate::elab::tactic::basic::eval_tactic_at(t, tac.clone(), mvar_id.clone())?;
+            Ok(Some(gs.iter().cloned().collect()))
+        };
+        if t.recover() {
+            let saved = t.save_state()?;
+            t.try_catch_restore(go, |t, ex| {
+                crate::elab::tactic::basic::log_exception_tactic(t, ex)?;
+                let msg_log = meta(t).inner_mut().with_state(|s| s.messages().clone());
+                t.restore(&saved, false)?;
+                meta(t)
+                    .inner_mut()
+                    .state()
+                    .update(|s| s.with_messages(msg_log));
+                crate::elab::tactic::basic::admit_goal(meta(t), mvar_id, true)?;
+                Ok(None)
+            })
+        } else {
+            go(t)
+        }
+    })
+}
+
+/// Entries for `ElimApp.evalAlts` and its local functions (`ports.txt`).
+pub mod eval_alts_exports {
+    use super::*;
+
+    fn tags(
+        to_tag: &LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+    ) -> Vec<(Syntax, FVarId)> {
+        to_tag
+            .iter()
+            .map(|p| {
+                (
+                    Syntax::from_obj(p.fst().clone().into_obj()),
+                    p.snd().clone(),
+                )
+            })
+            .collect()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn eval_alts(
+        t: &mut TacticM<'_>,
+        elim_info: ElimInfo,
+        alts: LArray<Alt>,
+        opt_pre_tac: Syntax,
+        alt_stxs_q: lean_types::Option<LArray<Syntax>>,
+        mk_info: lean_obj::Obj,
+        tac_stx: Syntax,
+        num_eqs: Nat,
+        generalized: LArray<FVarId>,
+        to_clear: LArray<FVarId>,
+        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let alt_stxs_q = alt_stxs_q.get().map(|a| a.iter().cloned().collect());
+        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
+        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
+        super::eval_alts(
+            t,
+            &elim_info,
+            alts.iter().cloned().collect(),
+            &opt_pre_tac,
+            alt_stxs_q,
+            mk_info,
+            &tac_stx,
+            small(&num_eqs),
+            &generalized,
+            &to_clear,
+            &tags(&to_tag),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn go_with_info(
+        t: &mut TacticM<'_>,
+        elim_info: ElimInfo,
+        alts: LArray<Alt>,
+        opt_pre_tac: Syntax,
+        alt_stxs_q: lean_types::Option<LArray<Syntax>>,
+        tac_stx: Syntax,
+        num_eqs: Nat,
+        generalized: LArray<FVarId>,
+        to_clear: LArray<FVarId>,
+        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+    ) -> TacticResult<List<MVarId>> {
+        crate::init_ports();
+        let alt_stxs_q: Option<Vec<Syntax>> = alt_stxs_q.get().map(|a| a.iter().cloned().collect());
+        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
+        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
+        let to_tag = tags(&to_tag);
+        let env = EvalAltsEnv {
+            elim_info: &elim_info,
+            opt_pre_tac: &opt_pre_tac,
+            alt_stxs_q: &alt_stxs_q,
+            tac_stx: &tac_stx,
+            num_eqs: small(&num_eqs),
+            generalized: &generalized,
+            to_clear: &to_clear,
+            to_tag: &to_tag,
+        };
+        eval_alts_go_with_info(t, &env, alts.iter().cloned().collect()).map(List::from_vec)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn go_with_incremental(
+        t: &mut TacticM<'_>,
+        elim_info: ElimInfo,
+        alts: LArray<Alt>,
+        opt_pre_tac: Syntax,
+        alt_stxs_q: lean_types::Option<LArray<Syntax>>,
+        tac_stx: Syntax,
+        num_eqs: Nat,
+        generalized: LArray<FVarId>,
+        to_clear: LArray<FVarId>,
+        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+        tac_snaps: LArray<
+            lean_types::lean::language::basic::SnapshotBundle<
+                lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+            >,
+        >,
+    ) -> TacticResult<List<MVarId>> {
+        crate::init_ports();
+        let alt_stxs_q: Option<Vec<Syntax>> = alt_stxs_q.get().map(|a| a.iter().cloned().collect());
+        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
+        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
+        let to_tag = tags(&to_tag);
+        let env = EvalAltsEnv {
+            elim_info: &elim_info,
+            opt_pre_tac: &opt_pre_tac,
+            alt_stxs_q: &alt_stxs_q,
+            tac_stx: &tac_stx,
+            num_eqs: small(&num_eqs),
+            generalized: &generalized,
+            to_clear: &to_clear,
+            to_tag: &to_tag,
+        };
+        eval_alts_go_with_incremental(
+            t,
+            &env,
+            alts.iter().cloned().collect(),
+            tac_snaps.iter().cloned().collect(),
+        )
+        .map(List::from_vec)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_alt_stx(
+        t: &mut TacticM<'_>,
+        elim_info: &ElimInfo,
+        opt_pre_tac: &Syntax,
+        num_eqs: Nat,
+        generalized: LArray<FVarId>,
+        to_clear: &LArray<FVarId>,
+        to_tag: LArray<lean_types::Prod<lean_types::init::prelude::TSyntax, FVarId>>,
+        tac_snaps: &LArray<
+            lean_types::lean::language::basic::SnapshotBundle<
+                lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
+            >,
+        >,
+        alt_stxs: LArray<Syntax>,
+        alt_stx_idx: Nat,
+        alt_stx: Syntax,
+        alt: Alt,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let generalized: Vec<FVarId> = generalized.iter().cloned().collect();
+        let to_clear: Vec<FVarId> = to_clear.iter().cloned().collect();
+        let to_tag = tags(&to_tag);
+        // `applyAltStx` reads neither `altStxs?` nor `tacStx`.
+        let (no_alts, no_stx) = (None, Syntax::missing());
+        let env = EvalAltsEnv {
+            elim_info,
+            opt_pre_tac,
+            alt_stxs_q: &no_alts,
+            tac_stx: &no_stx,
+            num_eqs: small(&num_eqs),
+            generalized: &generalized,
+            to_clear: &to_clear,
+            to_tag: &to_tag,
+        };
+        let tac_snaps: Vec<_> = tac_snaps.iter().cloned().collect();
+        let alt_stxs: Vec<Syntax> = alt_stxs.iter().cloned().collect();
+        eval_alts_apply_alt_stx(
+            t,
+            &env,
+            &tac_snaps,
+            &alt_stxs,
+            small(&alt_stx_idx),
+            &alt_stx,
+            &alt,
+        )
+    }
+
+    pub fn apply_pre_tac(
+        t: &mut TacticM<'_>,
+        opt_pre_tac: &Syntax,
+        mvar_id: MVarId,
+    ) -> TacticResult<lean_types::Option<List<MVarId>>> {
+        crate::init_ports();
+        let (no_alts, no_stx) = (None, Syntax::missing());
+        let env = EvalAltsEnv {
+            elim_info: &lean_calls::lean::meta::tactic::elim_info::INST_INHABITED_ELIM_INFO_DEFAULT
+                .get()
+                .clone(),
+            opt_pre_tac,
+            alt_stxs_q: &no_alts,
+            tac_stx: &no_stx,
+            num_eqs: 0,
+            generalized: &[],
+            to_clear: &[],
+            to_tag: &[],
+        };
+        Ok(lean_types::Option::from_option(
+            eval_alts_apply_pre_tac(t, &env, &mvar_id)?.map(List::from_vec),
+        ))
+    }
 }
 
 /// Entries for the alternative-syntax helpers and the other pure helpers (`ports.txt`).
