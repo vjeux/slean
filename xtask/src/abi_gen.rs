@@ -630,6 +630,15 @@ fn specialization_owner(name: &str) -> Option<&str> {
     Some(&rest[..end])
 }
 
+/// spec 016 FR39: module names in the order rustfmt gives `pub mod` lines, which sorts a raw
+/// identifier (`r#do`) by its name: the generated files then need no formatting to match the
+/// checked-in ones.
+fn rustfmt_mod_order(kids: &std::collections::BTreeSet<String>) -> Vec<&String> {
+    let mut v: Vec<&String> = kids.iter().collect();
+    v.sort_by_key(|k| k.trim_start_matches("r#").to_string());
+    v
+}
+
 fn ports_fingerprint(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
@@ -1175,10 +1184,11 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
     let mut paths: BTreeSet<Vec<String>> = items.keys().cloned().collect();
     let _ = std::fs::remove_dir_all(&root);
     paths.extend(children.keys().filter(|k| !k.is_empty()).cloned());
+    // spec 016 FR39: the `pub mod` lines in rustfmt's order.
     for p in &paths {
         let mut text = String::from(header);
         if let Some(kids) = children.get(p) {
-            for k in kids {
+            for k in rustfmt_mod_order(kids) {
                 text.push_str(&format!("pub mod {k};\n"));
             }
         }
@@ -2100,6 +2110,36 @@ mod tests {
             Some("Lean.Foo._lam_0")
         );
         assert_eq!(super::specialization_owner("Lean.Foo._lam_0"), None);
+    }
+
+    /// spec 016 FR39: lean-calls' `pub mod` lines come in rustfmt's order (a raw identifier by its
+    /// name), as the checked-in lean/elab.rs has them: `deriving`, `r#do`, `doc_string`.
+    #[test]
+    fn module_lines_come_in_rustfmt_order() {
+        let kids: std::collections::BTreeSet<String> = [
+            "doc_string",
+            "r#do",
+            "deriving",
+            "r#match",
+            "match_alt_view",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let got: Vec<&str> = super::rustfmt_mod_order(&kids)
+            .iter()
+            .map(|s| s.as_str())
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "deriving",
+                "r#do",
+                "doc_string",
+                "r#match",
+                "match_alt_view"
+            ]
+        );
     }
 
     /// spec 016 FR28: exports that record their `ports.txt`'s fingerprint are up to date; any edit

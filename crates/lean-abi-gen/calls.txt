@@ -225,6 +225,7 @@ Lean.Elab.Tactic.LibrarySearch
 Lean.Meta.Tactic.FunIndInfo
 Lean.Meta.Tactic.FunIndCollect
 Lean.LibrarySuggestions.Basic
+Lean.LibrarySuggestions.SineQuaNon
 Lean.Meta.Tactic.TryThis
 # The tactic-meta track's ports (slean-tactic-meta: FunInd, Cbv, Try, TryThis, IndependentOf):
 Lean.Meta.Tactic.FunInd
