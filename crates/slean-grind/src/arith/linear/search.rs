@@ -530,7 +530,8 @@ pub fn resolve_lower_diseq_conflict(
 }
 
 /// `processVar x`: `x`'s value under its bounds and disequalities, or the bounds' conflict.
-pub fn process_var(m: &mut LinearSearchM<'_>, x: Nat) -> Res<()> {
+pub fn process_var(m: &mut LinearSearchM<'_>, x: &Nat) -> Res<()> {
+    let x = x.clone();
     let lower = get_best_lower_q(m.inner_mut(), &x)?.get().cloned();
     let upper = get_best_upper_q(m.inner_mut(), &x)?.get().cloned();
     let dvals = get_diseq_values(m.inner_mut(), &x)?;
@@ -860,7 +861,7 @@ fn search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
                     rats_msg(&vals)
                 ))
             })?;
-            process_var(m, x)?;
+            process_var(m, &x)?;
         }
     }
 }
@@ -896,6 +897,6 @@ pub fn entry_reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
 }
 
 /// `findCase`'s C entry signature.
-pub fn entry_find_case(m: &mut LinearSearchM<'_>, dec_vars: TreeSet<FVarId>) -> Res<Case> {
-    find_case(m, &dec_vars)
+pub fn entry_find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case> {
+    find_case(m, dec_vars)
 }
