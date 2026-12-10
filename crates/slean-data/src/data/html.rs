@@ -2500,3 +2500,243 @@ pub fn rewrite_post(f: lean_obj::Obj, h: Html) -> Html {
     }
     go(&f, h)
 }
+
+// `ofCollection`, `rewritePostM` and the explicit JSON instances' functions.
+
+/// `Lean.Html.ofCollection hs`: `hs`'s elements appended in order, through its `ForIn Id`
+/// instance (`for h in hs do out := out ++ h`, from `empty`).
+pub fn of_collection(
+    inst: lean_types::init::core::ForIn<lean_obj::Obj, lean_obj::Obj>,
+    hs: lean_obj::Obj,
+) -> Html {
+    use lean_obj::Value as _;
+    static STEP: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::closure::Closure::from_fn(2, |mut a| {
+            let out = Html::from_obj(a.pop().expect("the accumulator"));
+            let h = Html::from_obj(a.pop().expect("the element"));
+            lean_types::init::core::ForInStep::<Html>::r#yield(append(out, h)).into_obj()
+        })
+        .into_obj()
+    });
+    // `ForIn` has one field (`forIn {β} x b f`); in `Id`, its result is the value.
+    Html::from_obj(
+        lean_obj::closure::Closure::from_obj(inst.into_obj()).apply4(
+            lean_obj::Obj::boxed(0),
+            hs,
+            empty().into_obj(),
+            STEP.get().clone(),
+        ),
+    )
+}
+
+/// `Lean.Html.rewritePostM fn h` (monad-generic, over the caller's `Monad` dictionary): `fn` on
+/// every node in post-order, elements and sequences receiving their rewritten children.
+pub fn rewrite_post_m(
+    inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    f: lean_obj::Obj,
+    h: Html,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let d = std::rc::Rc::new(crate::monad::Dict::new(&inst));
+    rewrite_post_m_go(&d, &lean_obj::closure::Closure::from_obj(f), h)
+}
+
+fn rewrite_post_m_go(
+    d: &std::rc::Rc<crate::monad::Dict>,
+    f: &lean_obj::closure::Closure,
+    h: Html,
+) -> lean_obj::Obj {
+    match h.view() {
+        HtmlView::Element {
+            tag,
+            attrs,
+            children,
+        } => {
+            let (f2, tag, attrs) = (f.clone(), tag.clone(), attrs.clone());
+            d.bind(rewrite_post_m_go(d, f, children.clone()), move |children| {
+                f2.apply1(
+                    Html::element(tag.clone(), attrs.clone(), Html::from_obj(children)).into_obj(),
+                )
+            })
+        }
+        HtmlView::Seq { a0 } => {
+            // `s.mapM (rewritePostM fn)`: left to right.
+            fn go(
+                d: &std::rc::Rc<crate::monad::Dict>,
+                f: &lean_obj::closure::Closure,
+                items: std::rc::Rc<Vec<Html>>,
+                i: usize,
+                acc: LArray<Html>,
+            ) -> lean_obj::Obj {
+                if i >= items.len() {
+                    return f.apply1(Html::seq(acc).into_obj());
+                }
+                let (d2, f2) = (d.clone(), f.clone());
+                d.bind(rewrite_post_m_go(d, f, items[i].clone()), move |h2| {
+                    go(
+                        &d2,
+                        &f2,
+                        items.clone(),
+                        i + 1,
+                        acc.clone().push(Html::from_obj(h2)),
+                    )
+                })
+            }
+            go(
+                d,
+                f,
+                std::rc::Rc::new(a0.iter().cloned().collect()),
+                0,
+                LArray::new(),
+            )
+        }
+        _ => f.apply1(h.into_obj()),
+    }
+}
+
+/// `Lean.Html.instToJson.to`: the compact JSON encoding (strings for text, `{r}` raw, `{t, a, c}`
+/// elements with `[k, v]` attributes, arrays for sequences).
+pub fn to_json_to(h: Html) -> lean_types::lean::data::json::basic::Json {
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use lean_types::{List, Prod};
+    let pair = |k: &str, v: Json| Prod::<LString, Json>::new(LString::new(k), v);
+    match h.view() {
+        HtmlView::Text { a0 } => Json::str(a0.clone()),
+        HtmlView::Raw { a0 } => {
+            crate::data::json::mk_obj(&List::from_vec(vec![pair("r", Json::str(a0.clone()))]))
+        }
+        HtmlView::Element {
+            tag,
+            attrs,
+            children,
+        } => {
+            let attrs: Vec<Json> = attrs
+                .iter()
+                .map(|kv| {
+                    Json::arr(LArray::from_vec(vec![
+                        Json::str(kv.fst().clone()),
+                        Json::str(kv.snd().clone()),
+                    ]))
+                })
+                .collect();
+            crate::data::json::mk_obj(&List::from_vec(vec![
+                pair("t", Json::str(tag.clone())),
+                pair("a", Json::arr(LArray::from_vec(attrs))),
+                pair("c", to_json_to(children.clone())),
+            ]))
+        }
+        HtmlView::Seq { a0 } => Json::arr(LArray::from_vec(
+            a0.iter().map(|h| to_json_to(h.clone())).collect(),
+        )),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Html.instFromJson.from?`: the inverse of `to`, with the instance's error messages.
+pub fn from_json_from_q(
+    j: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<LString, Html> {
+    use lean_types::init::prelude::Except;
+    match from_json_go(&j) {
+        Ok(h) => Except::ok(h),
+        Err(e) => Except::error(e),
+    }
+}
+
+fn from_json_go(j: &lean_types::lean::data::json::basic::Json) -> Result<Html, LString> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+    let compress = |j: &Json| crate::data::json::compress(j.clone()).as_str().to_string();
+    let err = |s: String| LString::new(&s);
+    // `o[k]?` on the object's map, as presence: `getObjVal?` answers it.
+    let field = |k: &str| match crate::data::json::get_obj_val_q(j.clone(), &LString::new(k)).view()
+    {
+        ExceptView::Ok { a0 } => Some(a0.clone()),
+        _ => None,
+    };
+    match j.view() {
+        JsonView::Str { s } => Ok(Html::text(s.clone())),
+        JsonView::Arr { elems } => {
+            let mut hs = Vec::with_capacity(elems.len());
+            for e in elems.iter() {
+                hs.push(from_json_go(e)?);
+            }
+            Ok(Html::seq(LArray::from_vec(hs)))
+        }
+        JsonView::Obj { .. } => {
+            if let Some(tag) = field("t") {
+                let tag = match tag.view() {
+                    JsonView::Str { s } => s.clone(),
+                    _ => return Err(err(format!("Expected a string, got: {}", compress(&tag)))),
+                };
+                let inst = lean_calls::lean::data::json::from_to_json::basic::inst_from_json_array::<
+                    Json,
+                >(
+                    lean_calls::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+                        .get()
+                        .clone(),
+                );
+                let attrs = match crate::data::json_from_to::get_obj_val_as_q(
+                    j.clone(),
+                    lean_obj::Value::from_obj(inst.into_obj()),
+                    &LString::new("a"),
+                )
+                .view()
+                {
+                    ExceptView::Ok { a0 } => LArray::<Json>::from_obj(a0.clone()),
+                    ExceptView::Error { a0 } => return Err(a0.clone()),
+                    _ => unreachable!(),
+                };
+                let mut kvs = Vec::with_capacity(attrs.len());
+                for kv in attrs.iter() {
+                    let pair = match kv.view() {
+                        JsonView::Arr { elems } if elems.len() == 2 => {
+                            match (
+                                elems.get(0).map(|e| e.view()),
+                                elems.get(1).map(|e| e.view()),
+                            ) {
+                                (Some(JsonView::Str { s: k }), Some(JsonView::Str { s: v })) => {
+                                    Some((k.clone(), v.clone()))
+                                }
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    match pair {
+                        Some((k, v)) => kvs.push(lean_types::Prod::<LString, LString>::new(k, v)),
+                        None => {
+                            return Err(err(format!(
+                                "Expected an array of two strings, got: {}",
+                                compress(kv)
+                            )));
+                        }
+                    }
+                }
+                let c = match crate::data::json::get_obj_val_q(j.clone(), &LString::new("c")).view()
+                {
+                    ExceptView::Ok { a0 } => a0.clone(),
+                    ExceptView::Error { a0 } => return Err(a0.clone()),
+                    _ => unreachable!(),
+                };
+                let children = from_json_go(&c)?;
+                Ok(Html::element(tag, LArray::from_vec(kvs), children))
+            } else if let Some(r) = field("r") {
+                match r.view() {
+                    JsonView::Str { s } => Ok(Html::raw(s.clone())),
+                    _ => Err(err(format!("Expected a string, got: {}", compress(&r)))),
+                }
+            } else {
+                Err(err(format!(
+                    "Expected key \"t\" or key \"r\" in: {}",
+                    compress(j)
+                )))
+            }
+        }
+        _ => Err(err(format!(
+            "Expected a string, an object, or an array, got: {}",
+            compress(j)
+        ))),
+    }
+}
