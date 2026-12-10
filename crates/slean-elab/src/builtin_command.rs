@@ -2196,10 +2196,7 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     let tk = arg(&stx, 1);
     let mut binders: Vec<TSyntax> = Vec::new();
     for b in lean_calls::init::prelude::get_args(&arg(&stx, 2)).iter() {
-        let r = lean_calls::lean::elab::builtin_command::replace_binder_annotation(
-            m,
-            TSyntax::mk(b.clone()),
-        )?;
+        let r = replace_binder_annotation(m, TSyntax::mk(b.clone()))?;
         binders.extend(r.iter().cloned());
     }
     let raw: LArray<Syntax> = LArray::from_vec(binders.iter().map(|b| b.raw().clone()).collect());
@@ -2255,4 +2252,317 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         crate::command::modify_scope(m, f.into_obj())?;
     }
     Ok(())
+}
+
+// `replaceBinderAnnotation` (private): `variable` commands that only change binder annotations.
+
+static EXPLICIT_BINDER: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicitBinder"]));
+static IMPLICIT_BINDER: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "implicitBinder"]));
+static STRICT_IMPLICIT_BINDER: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "strictImplicitBinder"]));
+static INST_BINDER: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "instBinder"]));
+static GROUP_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["group"]));
+static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
+
+/// `containsId ids id`: some of `ids` is the identifier `id`.
+fn contains_id_r(ids: &[Syntax], id: &Syntax) -> bool {
+    lean_calls::init::prelude::is_ident(id) && ids.iter().any(|x| same_id(x, id))
+}
+
+/// `a.getId == b.getId`.
+fn same_id(a: &Syntax, b: &Syntax) -> bool {
+    lean_containers::name::quick_cmp(
+        &lean_calls::init::prelude::get_id(a),
+        &lean_calls::init::prelude::get_id(b),
+    ) == std::cmp::Ordering::Equal
+}
+
+/// The binder syntax `( id : ty )`, `{ id : ty }`, `{{ id : ty }}` or `[ id : ty ]` (the type
+/// optional except for the last), as `bracketedBinderF` quotes it.
+fn mk_binder_syntax(
+    info: &lean_types::init::prelude::SourceInfo,
+    id: &Syntax,
+    ty_q: Option<&Syntax>,
+    bi: lean_types::lean::expr::BinderInfo,
+) -> Syntax {
+    use lean_types::init::prelude::SyntaxApi as _;
+    use lean_types::lean::expr::BinderInfo;
+    let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    let node = |k: &Name, args: Vec<Syntax>| {
+        Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
+    };
+    let null = |args: Vec<Syntax>| node(NULL_KIND.get(), args);
+    let opt_type = || match ty_q {
+        Some(ty) => null(vec![atom(":"), ty.clone()]),
+        None => null(vec![]),
+    };
+    match bi {
+        BinderInfo::Default => node(
+            EXPLICIT_BINDER.get(),
+            vec![
+                atom("("),
+                null(vec![id.clone()]),
+                opt_type(),
+                null(vec![]),
+                atom(")"),
+            ],
+        ),
+        BinderInfo::Implicit => node(
+            IMPLICIT_BINDER.get(),
+            vec![atom("{"), null(vec![id.clone()]), opt_type(), atom("}")],
+        ),
+        BinderInfo::StrictImplicit => node(
+            STRICT_IMPLICIT_BINDER.get(),
+            vec![
+                node(GROUP_KIND.get(), vec![atom("{"), atom("{")]),
+                null(vec![id.clone()]),
+                opt_type(),
+                node(GROUP_KIND.get(), vec![atom("}"), atom("}")]),
+            ],
+        ),
+        BinderInfo::InstImplicit => node(
+            INST_BINDER.get(),
+            vec![
+                atom("["),
+                null(vec![id.clone(), atom(":")]),
+                ty_q.cloned().expect("an instance binder has a type"),
+                atom("]"),
+            ],
+        ),
+    }
+}
+
+/// A `bracketedBinderF` pattern: the identifiers, the type and the annotation, or `None`.
+#[allow(clippy::type_complexity)]
+fn binder_parts(
+    stx: &Syntax,
+) -> Option<(
+    Vec<Syntax>,
+    Option<Syntax>,
+    lean_types::lean::expr::BinderInfo,
+    Option<Syntax>,
+)> {
+    use lean_types::lean::expr::BinderInfo;
+    let is = |k: &Name| lean_calls::init::prelude::is_of_kind(stx.clone(), k);
+    let args_of = |s: &Syntax| -> Vec<Syntax> {
+        lean_calls::init::prelude::get_args(s)
+            .iter()
+            .cloned()
+            .collect()
+    };
+    // `$[: $ty?]?` at `stx[i]`: absent, or `stx[i][1]` of a null node of two.
+    let opt_ty = |i: u64| -> Option<Option<Syntax>> {
+        let a = arg(stx, i);
+        if lean_calls::init::meta::defs::is_none(&a) {
+            Some(None)
+        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(2)) {
+            Some(Some(arg(&a, 1)))
+        } else {
+            None
+        }
+    };
+    if is(EXPLICIT_BINDER.get()) {
+        let ids = args_of(&arg(stx, 1));
+        let ty = opt_ty(2)?;
+        let a = arg(stx, 3);
+        let annot = if lean_calls::init::meta::defs::is_none(&a) {
+            None
+        } else if lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(1)) {
+            Some(arg(&a, 0))
+        } else {
+            return None;
+        };
+        Some((ids, ty, BinderInfo::Default, annot))
+    } else if is(IMPLICIT_BINDER.get()) {
+        Some((
+            args_of(&arg(stx, 1)),
+            opt_ty(2)?,
+            BinderInfo::Implicit,
+            None,
+        ))
+    } else if is(STRICT_IMPLICIT_BINDER.get()) {
+        Some((
+            args_of(&arg(stx, 1)),
+            opt_ty(2)?,
+            BinderInfo::StrictImplicit,
+            None,
+        ))
+    } else if is(INST_BINDER.get()) {
+        let a = arg(stx, 1);
+        if !lean_calls::init::prelude::matches_null(a.clone(), &Nat::from_u64(2)) {
+            return None;
+        }
+        Some((
+            vec![arg(&a, 0)],
+            Some(arg(stx, 2)),
+            BinderInfo::InstImplicit,
+            None,
+        ))
+    } else {
+        None
+    }
+}
+
+/// `replaceBinderAnnotation binder`: a `variable` binder without a type that only changes the
+/// annotation of earlier variables updates them in the scope (the binder's other identifiers
+/// returned as new binders); any other binder is returned as is.
+pub fn replace_binder_annotation(
+    m: &mut CommandM<'_>,
+    binder: TSyntax,
+) -> CommandResult<lean_obj::LArray<TSyntax>> {
+    use lean_obj::{LArray, Value as _};
+    use lean_types::init::prelude::TSyntaxApi as _;
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::{BoxedApi as _, ProdApi as _};
+    let Some(t) = typeless_binder_q(binder.raw().clone()).get().cloned() else {
+        return Ok(LArray::from_vec(vec![binder]));
+    };
+    let mut binder_ids: Vec<Syntax> = t.fst().iter().map(|x| x.raw().clone()).collect();
+    let binder_info = t.snd().get();
+    let var_decls = get_scope(m)?.var_decls().clone();
+    let mut var_decls_new: Vec<TSyntax> = Vec::new();
+    let binder_ids_ini_size = binder_ids.len();
+    let mut modified_var_decls = false;
+    let msg = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    // Go through declarations in reverse to respect shadowing.
+    let var_decls: Vec<TSyntax> = var_decls.iter().cloned().collect();
+    for var_decl in var_decls.iter().rev() {
+        let Some((ids, ty_q, binder_info_prime, annot_q)) = binder_parts(var_decl.raw()) else {
+            var_decls_new.push(var_decl.clone());
+            continue;
+        };
+        if annot_q.is_some() {
+            for binder_id in &binder_ids {
+                if contains_id_r(&ids, binder_id) {
+                    return throw_error_at(
+                        m,
+                        binder_id,
+                        msg(
+                            "cannot update binder annotation of variables with default values/tactics",
+                        ),
+                    );
+                }
+            }
+        }
+        if binder_info == binder_info_prime {
+            // No update: ensure there is no redundant annotation.
+            for binder_id in &binder_ids {
+                if contains_id_r(&ids, binder_id) {
+                    return throw_error_at(m, binder_id, msg("redundant binder annotation update"));
+                }
+            }
+            var_decls_new.push(var_decl.clone());
+        } else if binder_ids.iter().all(|b| !contains_id_r(&ids, b)) {
+            // `binderIds` and `ids` are disjoint.
+            var_decls_new.push(var_decl.clone());
+        } else {
+            let r = crate::command::get_ref(m)?;
+            let info = lean_calls::init::prelude::from_ref(&r, false);
+            let mk = |m: &mut CommandM<'_>,
+                      id: &Syntax,
+                      bi: BinderInfo|
+             -> CommandResult<TSyntax> {
+                if bi == BinderInfo::InstImplicit && ty_q.is_none() {
+                    let text = compose(
+                        compose(
+                            msg("cannot update binder annotation of variable `"),
+                            lean_calls::lean::message::of_syntax(id.clone()),
+                        ),
+                        msg(
+                            "` to instance implicit:\nvariable was originally declared without an explicit type",
+                        ),
+                    );
+                    return throw_error_at(m, binder.raw(), text);
+                }
+                Ok(TSyntax::mk(mk_binder_syntax(&info, id, ty_q.as_ref(), bi)))
+            };
+            for id in ids.iter().rev() {
+                let idx = binder_ids
+                    .iter()
+                    .position(|b| lean_calls::init::prelude::is_ident(b) && same_id(b, id));
+                if let Some(idx) = idx {
+                    binder_ids.remove(idx);
+                    modified_var_decls = true;
+                    let new_binder = mk(m, id, binder_info)?;
+                    if binder_info == BinderInfo::InstImplicit {
+                        // Elaborate the new binder, to make sure it is valid as instance implicit.
+                        if let Err(e) = check_inst_binder(m, new_binder.raw().clone()) {
+                            if lean_calls::lean::exception::is_interrupt(&e) {
+                                return Err(e);
+                            }
+                            let text = compose(
+                                compose(
+                                    compose(
+                                        msg("cannot update binder annotation of variable `"),
+                                        lean_calls::lean::message::of_syntax(id.clone()),
+                                    ),
+                                    msg("` to instance implicit:\n"),
+                                ),
+                                lean_calls::lean::exception::to_message_data(e),
+                            );
+                            return throw_error_at(m, binder.raw(), text);
+                        }
+                    }
+                    var_decls_new.push(mk(m, id, binder_info)?);
+                } else {
+                    var_decls_new.push(mk(m, id, binder_info_prime)?);
+                }
+            }
+        }
+    }
+    if modified_var_decls {
+        use lean_types::lean::elab::command::scope::Scope;
+        let decls: LArray<TSyntax> = LArray::from_vec(var_decls_new.into_iter().rev().collect());
+        let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+            let s = Scope::from_obj(args.pop().expect("the scope"));
+            s.with_var_decls(decls.clone()).into_obj()
+        });
+        crate::command::modify_scope(m, f.into_obj())?;
+    }
+    if binder_ids.len() != binder_ids_ini_size {
+        if binder_info == BinderInfo::InstImplicit {
+            return Err(crate::exception::unsupported_syntax_exception());
+        }
+        let r = crate::command::get_ref(m)?;
+        let info = lean_calls::init::prelude::from_ref(&r, false);
+        Ok(LArray::from_vec(
+            binder_ids
+                .iter()
+                .map(|b| TSyntax::mk(mk_binder_syntax(&info, b, None, binder_info)))
+                .collect(),
+        ))
+    } else {
+        Ok(LArray::from_vec(vec![binder]))
+    }
+}
+
+/// `runTermElabM fun _ => Term.withSynthesize <| Term.withAutoBoundImplicit <| Term.elabBinder
+/// newBinder fun _ => pure ()`.
+fn check_inst_binder(m: &mut CommandM<'_>, new_binder: Syntax) -> CommandResult<()> {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
+    use lean_types::monad::TermFamily;
+    run_term_elab_m_r(m, move |t| {
+        let nb = new_binder.clone();
+        let k = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+            let nb = nb.clone();
+            let body = Closure::from_monadic_fn::<TermFamily>(0, move |t, _| {
+                let cont = Closure::from_monadic_fn::<TermFamily>(1, |_, _| Ok(Obj::boxed(0)));
+                crate::binders::elab_binders(
+                    t,
+                    lean_obj::LArray::from_vec(vec![nb.clone()]),
+                    cont.into_obj(),
+                )
+                .map_err(|e| e.into_obj())
+            });
+            crate::term::term_elab_m::with_auto_bound_implicit(t, body.into_obj())
+                .map_err(|e| e.into_obj())
+        });
+        crate::synthetic_m_vars::with_synthesize_imp(t, k.into_obj(), PostponeBehavior::No)
+    })
+    .map(drop)
 }
