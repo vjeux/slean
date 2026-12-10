@@ -1,0 +1,699 @@
+//! Port of Lean v4.36.0's `src/Lean/Data/Html/Syntax.lean` (Copyright Lean FRO LLC, Apache 2.0):
+//! the functions of the HTML parsers (`satisfyCharFn`, `parseFirstMany`, `rawSymbol`, the
+//! interpolations, comments, elements and content), character reference decoding and the
+//! normalization of text runs. The parsers that are constants (`tagName`, `attrName`, `attrVal`,
+//! `attr`, `text`, `comment`, `content`, `element`, `html%`), the formatters and parenthesizers,
+//! and the monad-generic views stay compiled.
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::core::{Sum, SumView};
+use lean_types::init::prelude::{
+    Name, NameApi as _, PosRaw, SourceInfo, SourceInfoApi as _, SourceInfoView, Syntax,
+    SyntaxApi as _, SyntaxView, TSyntax,
+};
+use lean_types::lean::core_m::ContextApi as _;
+use lean_types::lean::data::html::syntax::{
+    TextAcc, TextAccApi as _, TextCommentsView, TextCommentsViewApi as _,
+};
+use lean_types::lean::exception::{Exception, ExceptionApi as _};
+use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::parser::types::{
+    CacheableParserContextApi as _, FirstTokens, FirstTokensApi as _, InputContextApi as _, Parser,
+    ParserApi as _, ParserContext, ParserContextApi as _, ParserContextCoreApi as _, ParserInfo,
+    ParserInfoApi as _, ParserState, ParserStateApi as _,
+};
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+
+use lean_calls::lean::parser::basic as pb;
+use lean_calls::lean::parser::types as pt;
+
+type CoreResult<T> = Result<T, Exception>;
+
+lean_obj::global! {
+    /// `Lean.Html.Syntax.tagName`
+    pub static TAG_NAME: lean_types::lean::parser::types::Parser = "l_Lean_Html_Syntax_tagName";
+    /// `Lean.Html.Syntax.attr`
+    pub static ATTR: lean_types::lean::parser::types::Parser = "l_Lean_Html_Syntax_attr";
+    /// `Lean.Html.Syntax.comment`
+    pub static COMMENT: lean_types::lean::parser::types::Parser = "l_Lean_Html_Syntax_comment";
+    /// `Lean.Html.Syntax.text`
+    pub static TEXT: lean_types::lean::parser::types::Parser = "l_Lean_Html_Syntax_text";
+}
+
+// ## Positions and characters
+
+fn idx(p: &PosRaw) -> usize {
+    Nat::cast_ref(p.as_obj())
+        .to_u64()
+        .map_or(usize::MAX, |n| n as usize)
+}
+fn pos(n: usize) -> PosRaw {
+    PosRaw::from_obj(Nat::from_u64(n as u64).into_obj())
+}
+/// `String.Pos.Raw.get s p`: the character starting at byte `p`, else the default `'A'`.
+fn raw_get(s: &str, p: usize) -> char {
+    if p < s.len() && s.is_char_boundary(p) {
+        s[p..].chars().next().unwrap()
+    } else {
+        'A'
+    }
+}
+/// `String.Pos.Raw.next s p`.
+fn raw_next(s: &str, p: usize) -> usize {
+    p + raw_get(s, p).len_utf8()
+}
+fn input_string(c: &ParserContext) -> &LString {
+    c.to_parser_context_core().to_input_context().input_string()
+}
+/// `InputContext.atEnd c i`: `i ≥ c.endPos`.
+fn at_end(c: &ParserContext, i: usize) -> bool {
+    i >= idx(c.to_parser_context_core().to_input_context().end_pos())
+}
+fn str_list(xs: &[&str]) -> lean_types::List<LString> {
+    lean_types::List::from_vec(xs.iter().map(|s| LString::new(s)).collect())
+}
+fn apply_pred(p: &Closure, c: char) -> bool {
+    p.apply1(Obj::boxed(c as usize)).unbox() != Some(0)
+}
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+}
+fn html_kind(k: &str) -> Name {
+    name(&["Lean", "Html", "Syntax", k])
+}
+/// A Rust `ParserFn` (`ParserContext → ParserState → ParserState`) as a closure.
+fn parser_fn(f: impl Fn(ParserContext, ParserState) -> ParserState + 'static) -> Obj {
+    Closure::from_fn(2, move |mut args| {
+        let s = ParserState::from_obj(args.pop().expect("the parser state"));
+        let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+        f(c, s).into_obj()
+    })
+    .into_obj()
+}
+/// `{}` : `ParserInfo` (`collectTokens`/`collectKinds` the identity, first tokens unknown).
+fn default_info() -> ParserInfo {
+    let id = || Closure::from_fn(1, |mut args| args.pop().expect("the argument")).into_obj();
+    ParserInfo::mk(id(), id(), FirstTokens::unknown())
+}
+fn run(p: &Parser, c: ParserContext, s: ParserState) -> ParserState {
+    ParserState::from_obj(Closure::cast_ref(p.r#fn()).apply2(c.into_obj(), s.into_obj()))
+}
+
+// ## Helpers
+
+/// `satisfyCharFn p expected` (private): one character satisfying `p`, else an error naming
+/// the unexpected character.
+pub fn satisfy_char_fn(
+    p: Closure,
+    expected: lean_types::List<LString>,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let i = idx(s.pos());
+    if at_end(c, i) {
+        return pt::mk_eoi_error(s, expected);
+    }
+    let input = input_string(c).as_str();
+    let ch = raw_get(input, i);
+    if apply_pred(&p, ch) {
+        let next = raw_next(input, i);
+        s.with_pos(pos(next))
+    } else {
+        pt::mk_unexpected_error(
+            s,
+            LString::new(&format!("unexpected character '{ch}'")),
+            expected,
+            true,
+        )
+    }
+}
+
+/// `parseFirstMany kind expected firstP manyP` (private): one character matching `firstP`, then
+/// any matching `manyP`, then trailing whitespace, as an atom in a `kind` node.
+pub fn parse_first_many(
+    kind: Name,
+    expected: LString,
+    first_p: Closure,
+    many_p: Closure,
+) -> Parser {
+    let info = pb::node_info(kind.clone(), default_info());
+    let f = parser_fn(move |c, s| {
+        let start_pos = s.pos().clone();
+        let (first_p, many_p) = (first_p.clone(), many_p.clone());
+        let expected = lean_types::List::from_vec(vec![expected.clone()]);
+        let sat = parser_fn(move |c, s| satisfy_char_fn(first_p.clone(), expected.clone(), &c, s));
+        let take = parser_fn(move |c, s| pb::take_while_fn(many_p.clone().into_obj(), &c, s));
+        let s = pb::andthen_fn(sat, take, c.clone(), s);
+        pb::mk_node_token(kind.clone(), start_pos, true, c, s)
+    });
+    Parser::mk(info, f)
+}
+
+/// `subsyntaxNodeAtom s b e` (private): the atom spanning bytes `b` to `e` of `s`'s atom, for
+/// error positions.
+pub fn subsyntax_node_atom(s: &Syntax, b: &PosRaw, e: &PosRaw) -> Syntax {
+    if let SyntaxView::Node { args, .. } = s.view()
+        && args.len() == 1
+        && let SyntaxView::Atom { info, val } = args.get(0).unwrap().view()
+        && let SourceInfoView::Original { pos: p, .. } = info.view()
+    {
+        let p = idx(p);
+        return Syntax::atom(
+            SourceInfo::synthetic(pos(p + idx(b)), pos(p + idx(e)), true),
+            lean_calls::init::data::string::basic::raw_extract(val, b, e),
+        );
+    }
+    s.clone()
+}
+
+// ## Character references
+
+/// `throwErrorAt ref msg` in `CoreM`.
+fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResult<T> {
+    let r = lean_calls::init::prelude::replace_ref(&r, m.ctx().r#ref());
+    let act = Closure::cast_ref(
+        lean_calls::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+            .get()
+            .as_obj(),
+    )
+    .apply1(msg.into_obj());
+    let msg = Closure::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)?;
+    Err(Exception::error(r, MessageData::from_obj(msg)))
+}
+
+fn text(s: &str) -> MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+/// `decodeCharacterReferenceAt.skipAlphanum s i` (private): past the ASCII alphanumerics at `i`.
+pub fn skip_alphanum(s: &LString, i: PosRaw) -> PosRaw {
+    let st = s.as_str();
+    let mut i = idx(&i);
+    while i < st.len() && raw_get(st, i).is_ascii_alphanumeric() {
+        i = raw_next(st, i);
+    }
+    pos(i)
+}
+
+/// `Lean.Html.Syntax.decodeCharacterReferenceAt s i refAt`: the character reference at the `&` at
+/// `i`, decoded, and the position after its `;`; errors are reported at `refAt`'s subsyntax.
+pub fn decode_character_reference_at(
+    m: &mut CoreM<'_>,
+    s: &LString,
+    i: PosRaw,
+    ref_at: Closure,
+) -> CoreResult<lean_types::Prod<LString, PosRaw>> {
+    let st = s.as_str();
+    let ref_at_ =
+        |a: usize, b: usize| Syntax::from_obj(ref_at.apply2(pos(a).into_obj(), pos(b).into_obj()));
+    let extract = |a: usize, b: usize| {
+        lean_calls::init::data::string::basic::raw_extract(s, &pos(a), &pos(b))
+    };
+    let i = idx(&i);
+    let j = raw_next(st, i);
+    let k = if raw_get(st, j) == '#' {
+        raw_next(st, j)
+    } else {
+        j
+    };
+    let body_end = idx(&skip_alphanum(s, pos(k)));
+    if raw_get(st, body_end) != ';' {
+        use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
+        use lean_types::lean::meta::try_this::{
+            Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText,
+            SuggestionTextApi as _,
+        };
+        let suggestion = Suggestion::mk(
+            TryThisSuggestion::mk(
+                SuggestionText::string(LString::new("&amp;")),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+            ),
+            lean_types::Option::none(),
+            lean_types::Option::none(),
+            DiffGranularity::from_repr(0),
+        );
+        let hint = lean_calls::lean::meta::hint::hint(
+            m,
+            text("Escape the ampersand"),
+            &LArray::from_vec(vec![suggestion]),
+            lean_types::Option::some(ref_at_(i, j)),
+            lean_types::Option::none(),
+            false,
+        )?;
+        let msg = MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    text("Unterminated HTML character reference '"),
+                    lean_calls::lean::message::string_to_message_data(extract(i, body_end)),
+                ),
+                text("'"),
+            ),
+            hint,
+        );
+        return throw_error_at(m, ref_at_(i, body_end), msg);
+    }
+    let ref_end = raw_next(st, body_end);
+    match crate::data::html::character_reference_q(extract(j, body_end)).get() {
+        Some(val) => Ok(lean_types::Prod::new(val.clone(), pos(ref_end))),
+        None => {
+            let kind = if raw_get(st, j) == '#' {
+                "numeric"
+            } else {
+                "named"
+            };
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    MessageData::compose(
+                        MessageData::compose(
+                            text("Invalid HTML "),
+                            lean_calls::lean::message::string_to_message_data(LString::new(kind)),
+                        ),
+                        text(" character reference `"),
+                    ),
+                    lean_calls::lean::message::string_to_message_data(extract(i, ref_end)),
+                ),
+                text("`"),
+            );
+            throw_error_at(m, ref_at_(i, ref_end), msg)
+        }
+    }
+}
+
+/// `Lean.Html.Syntax.decodeCharacterReferences ref`: the string literal's value with its
+/// character references decoded.
+pub fn decode_character_references(m: &mut CoreM<'_>, r: TSyntax) -> CoreResult<LString> {
+    let s = lean_calls::init::meta::defs::get_string(&r);
+    decode_character_references_go(m, r, &s, pos(0), LString::new(""))
+}
+
+/// `decodeCharacterReferences.go ref s i out` (private).
+pub fn decode_character_references_go(
+    m: &mut CoreM<'_>,
+    r: TSyntax,
+    s: &LString,
+    i: PosRaw,
+    out: LString,
+) -> CoreResult<LString> {
+    let st = s.as_str();
+    let mut i = idx(&i);
+    let mut out = out.as_str().to_string();
+    while i < st.len() {
+        let c = raw_get(st, i);
+        if c == '&' {
+            let r0 = Syntax::from_obj(r.clone().into_obj());
+            let ref_at = Closure::from_fn(2, move |mut args| {
+                let e = PosRaw::from_obj(args.pop().expect("the end"));
+                let b = PosRaw::from_obj(args.pop().expect("the start"));
+                subsyntax_node_atom(&r0, &pos(idx(&b) + 1), &pos(idx(&e) + 1)).into_obj()
+            });
+            let p = decode_character_reference_at(m, s, pos(i), ref_at)?;
+            out.push_str(p.fst().as_str());
+            i = idx(p.snd());
+        } else {
+            out.push(c);
+            i = raw_next(st, i);
+        }
+    }
+    Ok(LString::new(&out))
+}
+
+// ## Raw symbols and interpolations
+
+/// `Lean.Html.Syntax.rawSymbol sym trailingWs expected`: `sym` as an atom, without the token
+/// table; trailing whitespace stored in it only if `trailingWs`.
+pub fn raw_symbol(sym: LString, trailing_ws: bool, expected: lean_types::List<LString>) -> Parser {
+    let body = parser_fn(move |c, s| {
+        let i = idx(s.pos());
+        let input = input_string(&c);
+        let j = i + sym.as_str().len();
+        if j <= idx(c.to_parser_context_core().to_input_context().end_pos())
+            && lean_calls::init::data::string::basic::raw_extract(input, &pos(i), &pos(j)).as_str()
+                == sym.as_str()
+        {
+            return pt::set_pos(s, pos(j));
+        }
+        if at_end(&c, i) {
+            pt::mk_eoi_error(s, expected.clone())
+        } else {
+            let ch = raw_get(input.as_str(), i);
+            pt::mk_unexpected_error(
+                s,
+                LString::new(&format!("unexpected character '{ch}'")),
+                expected.clone(),
+                true,
+            )
+        }
+    });
+    let f = parser_fn(move |c, s| pb::raw_fn(body.clone(), trailing_ws, c, s));
+    Parser::mk(default_info(), f)
+}
+
+/// `rawSymbol sym` with its default `expected` (`['sym']`).
+fn raw_symbol_default(sym: &str, trailing_ws: bool) -> Parser {
+    raw_symbol(
+        LString::new(sym),
+        trailing_ws,
+        str_list(&[&format!("'{sym}'")]),
+    )
+}
+
+/// `Lean.Html.Syntax.interpWith kind openSym trailingWs`: a Lean term between `openSym` and `}`.
+pub fn interp_with(kind: Name, open_sym: LString, trailing_ws: bool) -> Parser {
+    let open = raw_symbol(
+        open_sym.clone(),
+        true,
+        str_list(&[&format!("'{}'", open_sym.as_str())]),
+    );
+    let close = raw_symbol_default("}", trailing_ws);
+    pb::node(
+        kind,
+        pb::andthen(open, pb::andthen(pb::term_parser(Nat::small(0)), close)),
+    )
+}
+
+/// `Lean.Html.Syntax.interp trailingWs`: `{ term }`.
+pub fn interp(trailing_ws: bool) -> Parser {
+    interp_with(html_kind("interp"), LString::new("{"), trailing_ws)
+}
+
+/// `Lean.Html.Syntax.interpMany trailingWs`: `{... term }`.
+pub fn interp_many(trailing_ws: bool) -> Parser {
+    interp_with(html_kind("interpMany"), LString::new("{..."), trailing_ws)
+}
+
+// ## Text content
+
+/// `text.isTextChar c` (private).
+pub fn is_text_char(c: char) -> bool {
+    (!crate::data::html::is_control(c) || crate::data::html::is_ascii_whitespace(c))
+        && !crate::data::html::is_non_character(c)
+        && !['{', '}', '<'].contains(&c)
+}
+
+/// `TextAcc.flushWs acc` (private): one space for pending whitespace, unless it holds a newline
+/// at the start.
+pub fn flush_ws(acc: TextAcc) -> TextAcc {
+    let keep = acc.pending_ws() && !(acc.out().as_str().is_empty() && acc.pending_newline());
+    let out = if keep {
+        LString::new(&format!("{} ", acc.out().as_str()))
+    } else {
+        acc.out().clone()
+    };
+    acc.with_out(out)
+        .with_pending_ws(false)
+        .with_pending_newline(false)
+}
+
+/// `TextAcc.finish acc` (private): the text, trailing whitespace dropped if it holds a newline,
+/// else collapsed.
+pub fn finish(acc: TextAcc) -> LString {
+    if acc.pending_newline() {
+        acc.out().clone()
+    } else {
+        flush_ws(acc).out().clone()
+    }
+}
+
+/// `viewNodeAtom t` for a text node: its atom's value.
+fn text_atom(m: &mut CoreM<'_>, t: &TSyntax) -> CoreResult<LString> {
+    if let SyntaxView::Node { args, .. } = Syntax::cast_ref(t.as_obj()).view()
+        && args.len() == 1
+        && let SyntaxView::Atom { val, .. } = args.get(0).unwrap().view()
+    {
+        return Ok(val.clone());
+    }
+    // `Elab.throwUnsupportedSyntax`.
+    let _ = m;
+    Err(Exception::internal(
+        lean_calls::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            .get()
+            .clone(),
+        lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
+    ))
+}
+
+/// `TextAcc.push acc t` (private): `t`'s text normalized onto `acc`.
+pub fn push(m: &mut CoreM<'_>, acc: TextAcc, t: TSyntax) -> CoreResult<TextAcc> {
+    let s = text_atom(m, &t)?;
+    push_go(m, t, &s, pos(0), acc)
+}
+
+/// `TextAcc.push.go t s i acc` (private).
+pub fn push_go(
+    m: &mut CoreM<'_>,
+    t: TSyntax,
+    s: &LString,
+    i: PosRaw,
+    acc: TextAcc,
+) -> CoreResult<TextAcc> {
+    let st = s.as_str();
+    let mut i = idx(&i);
+    let mut acc = acc;
+    while i < st.len() {
+        let c = raw_get(st, i);
+        let j = raw_next(st, i);
+        if c == '\n' || c == '\r' {
+            acc = acc.with_pending_ws(true).with_pending_newline(true);
+            i = j;
+        } else if crate::data::html::is_ascii_whitespace(c) {
+            acc = acc.with_pending_ws(true);
+            i = j;
+        } else {
+            acc = flush_ws(acc);
+            if c == '&' {
+                let t0 = Syntax::from_obj(t.clone().into_obj());
+                let ref_at = Closure::from_fn(2, move |mut args| {
+                    let e = PosRaw::from_obj(args.pop().expect("the end"));
+                    let b = PosRaw::from_obj(args.pop().expect("the start"));
+                    subsyntax_node_atom(&t0, &b, &e).into_obj()
+                });
+                let p = decode_character_reference_at(m, s, pos(i), ref_at)?;
+                let out = LString::new(&format!("{}{}", acc.out().as_str(), p.fst().as_str()));
+                acc = acc.with_out(out);
+                i = idx(p.snd());
+            } else {
+                let out = LString::new(&format!("{}{c}", acc.out().as_str()));
+                acc = acc.with_out(out);
+                i = j;
+            }
+        }
+    }
+    Ok(acc)
+}
+
+// ## Comments
+
+/// `commentContentsFn` (private): the comment's contents through `-->`.
+pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let input = input_string(c).as_str();
+    let mut s = s;
+    loop {
+        let i = idx(s.pos());
+        if at_end(c, i) {
+            return pt::mk_eoi_error(s, str_list(&["'-->' (end of HTML comment)"]));
+        }
+        let at = |k: usize| raw_get(input, i + k);
+        if raw_get(input, i) == '-' && at(1) == '-' {
+            if at(2) == '>' {
+                return pt::set_pos(s, pos(i + 3));
+            } else if at(2) == '!' && at(3) == '>' {
+                return pt::mk_unexpected_error(
+                    s,
+                    LString::new("HTML comment may not contain '--!>'"),
+                    lean_types::List::nil(),
+                    true,
+                );
+            }
+        } else if raw_get(input, i) == '<' && at(1) == '!' && at(2) == '-' && at(3) == '-' {
+            return pt::mk_unexpected_error(
+                s,
+                LString::new("HTML comment may not contain '<!--'"),
+                lean_types::List::nil(),
+                true,
+            );
+        }
+        let next = raw_next(input, i);
+        s = pt::set_pos(s, pos(next));
+    }
+}
+
+/// `commentFn` (private): `<!--`, then the contents.
+pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
+    let input = input_string(c).as_str();
+    let i = idx(s.pos());
+    let at = |k: usize| raw_get(input, i + k);
+    if at(0) != '<' || at(1) != '!' || at(2) != '-' || at(3) != '-' {
+        return pt::mk_error(s, LString::new("<!--"));
+    }
+    comment_contents_fn(c, pt::set_pos(s, pos(i + 4)))
+}
+
+// ## Tag and attribute names
+
+/// `tagName.isTagNameChar c` (private).
+pub fn is_tag_name_char(c: char) -> bool {
+    !crate::data::html::is_ascii_whitespace(c) && c as u32 != 0 && !['/', '>'].contains(&c)
+}
+
+/// `attrName.isAttrNameFirstChar c` (private).
+pub fn is_attr_name_first_char(c: char) -> bool {
+    is_attr_name_char(c) && c != '{'
+}
+
+/// `attrName.isAttrNameChar c` (private).
+pub fn is_attr_name_char(c: char) -> bool {
+    !crate::data::html::is_control(c)
+        && ![' ', '"', '\'', '>', '/', '='].contains(&c)
+        && !crate::data::html::is_non_character(c)
+}
+
+// ## Elements and content
+
+/// `elementWith.expected` (private).
+pub fn element_with_expected() -> lean_types::List<LString> {
+    str_list(&["attribute", "'/>'", "'>'"])
+}
+
+/// `Lean.Html.Syntax.elementWith content`: `<tag attr*/>` or `<tag attr*>content</tag>`.
+pub fn element_with(content: Parser) -> Parser {
+    let tag_name = TAG_NAME.get().clone();
+    let attrs = lean_calls::lean::parser::extra::many(pb::andthen(
+        pb::SKIP.get().clone(),
+        ATTR.get().clone(),
+    ));
+    let self_close = raw_symbol(LString::new("/>"), false, element_with_expected());
+    let gt = raw_symbol(LString::new(">"), false, element_with_expected());
+    let end_tag = pb::andthen(
+        raw_symbol_default("</", false),
+        pb::andthen(tag_name.clone(), raw_symbol_default(">", false)),
+    );
+    pb::node(
+        html_kind("element"),
+        pb::andthen(
+            raw_symbol_default("<", false),
+            pb::andthen(
+                tag_name,
+                pb::andthen(
+                    attrs,
+                    pb::orelse(self_close, pb::andthen(gt, pb::andthen(content, end_tag))),
+                ),
+            ),
+        ),
+    )
+}
+
+/// `Lean.Html.Syntax.contentWith itemFn`: a `content` node of `itemFn` items, antiquotable inside
+/// quotations.
+pub fn content_with(item_fn: Closure) -> Parser {
+    let kind = html_kind("content");
+    let antiquot_p = pb::mk_antiquot(LString::new("content"), kind.clone(), true, false);
+    let item_fn = item_fn.into_obj();
+    let many = parser_fn(move |c, s| pb::many_aux(item_fn.clone(), c, s));
+    let content_fn = {
+        let (kind, many) = (kind.clone(), many.clone());
+        parser_fn(move |c, s| pb::node_fn(kind.clone(), many.clone(), c, s))
+    };
+    let info = pb::orelse_info(
+        antiquot_p.info().clone(),
+        pb::node_info(
+            kind.clone(),
+            pb::no_first_token_info(pb::andthen_info(
+                element_with(pb::SKIP.get().clone()).info().clone(),
+                pb::andthen_info(
+                    interp_many(false).info().clone(),
+                    pb::andthen_info(
+                        interp(false).info().clone(),
+                        pb::andthen_info(COMMENT.get().info().clone(), TEXT.get().info().clone()),
+                    ),
+                ),
+            )),
+        ),
+    );
+    let antiquot_fn = antiquot_p.r#fn().clone();
+    let f = parser_fn(move |c, s| {
+        let quot_depth = c
+            .to_parser_context_core()
+            .to_cacheable_parser_context()
+            .quot_depth()
+            .clone();
+        if quot_depth > Nat::small(0) {
+            pb::with_antiquot_fn(antiquot_fn.clone(), content_fn.clone(), 1, c, s)
+        } else {
+            pb::node_fn(kind.clone(), many.clone(), c, s)
+        }
+    });
+    Parser::mk(info, f)
+}
+
+/// `contentItemFn` (private): one content item, chosen by the next character.
+pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
+    let input = input_string(&c).as_str().to_string();
+    let i = idx(s.pos());
+    match raw_get(&input, i) {
+        '<' => match raw_get(&input, i + 1) {
+            '!' => run(&COMMENT.get().clone(), c, s),
+            '/' => pt::mk_error(s, LString::new("HTML content")),
+            _ => {
+                let item = Closure::from_fn(2, |mut args| {
+                    let s = ParserState::from_obj(args.pop().expect("the parser state"));
+                    let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+                    content_item_fn(c, s).into_obj()
+                });
+                run(&element_with(content_with(item)), c, s)
+            }
+        },
+        '{' => run(&pb::orelse(interp_many(false), interp(false)), c, s),
+        _ => run(&TEXT.get().clone(), c, s),
+    }
+}
+
+/// `Lean.Html.Syntax.TextCommentsView.getText v`: the text of the run, normalized, its character
+/// references decoded.
+pub fn get_text(m: &mut CoreM<'_>, v: &TextCommentsView) -> CoreResult<LString> {
+    let mut acc = TextAcc::mk(LString::new(""), false, false);
+    for tc in v.stxs().iter() {
+        let SumView::Inl { val: t } = tc.view() else {
+            continue;
+        };
+        // `withRef t <| acc.push t`.
+        let t = t.clone();
+        let r = Syntax::from_obj(t.clone().into_obj());
+        acc = with_ref(m, r, |m| push(m, acc, t))?;
+    }
+    Ok(finish(acc))
+}
+
+/// `withRef ref x` in `CoreM`.
+fn with_ref<T>(
+    m: &mut CoreM<'_>,
+    r: Syntax,
+    x: impl FnOnce(&mut CoreM<'_>) -> CoreResult<T>,
+) -> CoreResult<T> {
+    use lean_types::lean::core_m::ContextApi as _;
+    let r = lean_calls::init::prelude::replace_ref(&r, m.ctx().r#ref());
+    let ctx = m.ctx().clone().with_ref(r);
+    m.with_ctx(&ctx, x)
+}
+
+/// `Lean.Html.Syntax.TextCommentsView.getSyntax v`: the run's nodes in a null node.
+pub fn get_syntax(v: TextCommentsView) -> Syntax {
+    let args: Vec<Syntax> = v
+        .stxs()
+        .iter()
+        .map(|tc: &Sum<TSyntax, TSyntax>| match tc.view() {
+            SumView::Inl { val } | SumView::Inr { val } => Syntax::from_obj(val.clone().into_obj()),
+            _ => unreachable!("Sum: two constructors"),
+        })
+        .collect();
+    lean_calls::init::prelude::mk_null_node(LArray::from_vec(args))
+}
