@@ -1630,3 +1630,67 @@ pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let tac = arg(stx, 5);
     crate::runtime::with_options(t, move |_| options, move |t| eval_grind_tactic(t, tac))
 }
+
+name! {
+    K_NESTED_TACTIC_CORE = "Lean.Parser.Tactic.Grind.nestedTacticCore",
+    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+}
+
+/// `evalNestedTactic`: `tactic => seq`, the main goal closed by an ordinary tactic block (or
+/// admitted, with the error logged), with the grind tactic's error recovery.
+pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::elab::tactic::basic::ContextApi as TContextApi;
+    let tk = arg(&stx, 0);
+    let arr = arg(&stx, 1);
+    let seq = arg(&stx, 2);
+    if !is_of_kind(&stx, K_NESTED_TACTIC_CORE.get()) || !is_of_kind(&seq, K_TACTIC_SEQ.get()) {
+        return throw_unsupported_syntax();
+    }
+    let goal = get_main_goal(t)?;
+    let recover = t.ctx().to_context().recover();
+    let x = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |tac, _| {
+        let (tk, arr, seq) = (tk.clone(), arr.clone(), seq.clone());
+        let arr2 = arr.clone();
+        let seq2 = seq.clone();
+        let inner =
+            Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |tac, _| {
+                let (tk, arr, seq) = (tk.clone(), arr.clone(), seq.clone());
+                let body = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+                    0,
+                    move |tac, _| {
+                        let seq = seq.clone();
+                        let k = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+                            0,
+                            move |tac, _| {
+                                // `Tactic.withRecover recover (evalTactic seq)`
+                                let ctx = tac.ctx().clone().with_recover(recover);
+                                let mut tac2 = tac.rebind(&ctx);
+                                lean_calls::lean::elab::tactic::basic::eval_tactic(
+                                    &mut tac2,
+                                    seq.clone(),
+                                )
+                                .map_err(|e| e.into_obj())
+                            },
+                        );
+                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                            tac,
+                            mk_null_node(vec![tk.clone(), arr.clone()]),
+                            k.into_obj(),
+                        )
+                        .map_err(|e| e.into_obj())
+                    },
+                );
+                lean_calls::lean::elab::tactic::basic::close_using_or_admit(tac, body.into_obj())
+                    .map_err(|e| e.into_obj())
+            });
+        lean_calls::lean::elab::tactic::grind::builtin_tactic::tactic_with_case_ref(
+            tac,
+            arr2,
+            seq2,
+            inner.into_obj(),
+        )
+        .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::tactic::basic::run(term(t), goal.mvar_id().clone(), x.into_obj())?;
+    replace_main_goal(t, List::nil())
+}
