@@ -149,3 +149,5 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.getDeclInfo? = lcnf::to_decl::entries::get_decl_info_q
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.declIsNotUnsafe = lcnf::to_decl::entries::decl_is_not_unsafe
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.toDecl = lcnf::to_decl::entries::to_decl
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.shouldGenerateCode = lcnf::main_decls::entries::should_generate_code
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.isValidMainType = lcnf::main_decls::entries::is_valid_main_type

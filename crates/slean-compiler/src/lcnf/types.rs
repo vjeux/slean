@@ -648,7 +648,7 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
 
 lean_obj::import! {
     /// `getConstInfo c` at `MetaM`, as compiled `toLCNFType.visitApp` specializes it.
-    fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
+    pub(crate) fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
         "l_Lean_getConstInfo___at___00__private_Lean_Compiler_LCNF_Types_0__Lean_Compiler_LCNF_toLCNFType_visitApp_spec__4"(c, m..4);
     /// `throwError msg` at `MetaM`, as compiled `toLCNFType.visitApp` specializes it.
     fn throw_error_meta(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
