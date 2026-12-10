@@ -1486,10 +1486,7 @@ fn mk_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
             Expr::r#const(RARRAY.get().clone(), List::from_vec(vec![s.u().clone()])),
             s.r#type().clone(),
         );
-        let ctx_val = lean_calls::lean::meta::tactic::grind::arith::linear::proof::to_context_expr(
-            lin(m),
-            vars,
-        )?;
+        let ctx_val = to_context_expr(lin(m), &vars)?;
         Ok(Expr::let_e(
             N_CTX.get().clone(),
             ctx_type,
@@ -1581,10 +1578,7 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
             Expr::r#const(RARRAY.get().clone(), List::from_vec(vec![s.u().clone()])),
             s.r#type().clone(),
         );
-        let ctx_val = lean_calls::lean::meta::tactic::grind::arith::linear::proof::to_context_expr(
-            lin(m),
-            vars,
-        )?;
+        let ctx_val = to_context_expr(lin(m), &vars)?;
         Ok(Expr::let_e(
             N_RCTX.get().clone(),
             ctx_type,
@@ -1775,4 +1769,22 @@ pub fn unsat_proof_collect_dec_vars(h: &UnsatProof) -> Vec<lean_types::lean::exp
 /// `UnsatProof.toExprProof`'s C entry signature.
 pub fn entry_unsat_proof_to_expr_proof(m: &mut LinearM<'_>, h: UnsatProof) -> Res<Expr> {
     unsat_proof_to_expr_proof(m, h)
+}
+
+/// `toContextExpr vars`: the variables' `RArray` over the structure's type (its `zero` when there
+/// are none), `RArray.toExpr type id (RArray.ofFn (vars[·]) h)`.
+pub fn to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Expr> {
+    let s = crate::arith::linear::linear_m::get_struct(m)?;
+    let v: Vec<Expr> = vars.iter().cloned().collect();
+    slean_sym::arith::norm::mk_context(
+        crate::handles::meta(m.inner_mut()),
+        s.r#type(),
+        s.zero(),
+        &v,
+    )
+}
+
+/// `toContextExpr`'s C entry signature.
+pub fn entry_to_context_expr(m: &mut LinearM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Expr> {
+    to_context_expr(m, vars)
 }

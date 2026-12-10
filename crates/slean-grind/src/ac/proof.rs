@@ -1037,10 +1037,7 @@ fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
             Expr::r#const(C_AC_CONTEXT.get().clone(), us.clone()),
             s.r#type().clone(),
         );
-        let vars_e = lean_calls::lean::meta::tactic::grind::ac::proof::to_context_expr(
-            acm(m),
-            lean_obj::LArray::from_vec(vars),
-        )?;
+        let vars_e = to_context_expr(acm(m), &lean_obj::LArray::from_vec(vars))?;
         let ctx_val = app_n(
             Expr::r#const(C_AC_CONTEXT_MK.get().clone(), us),
             &[s.r#type().clone(), vars_e, s.op().clone()],
@@ -1153,4 +1150,31 @@ pub fn entry_propagate_eq(
     cb: EqCnstr,
 ) -> Res<()> {
     propagate_eq(m, a, b, &ea, &eb, &ca, &cb)
+}
+
+/// `toContextExpr vars` (private): the variables' `RArray` over `PLift s.type` (never empty: the
+/// context is bound only when variables are used).
+pub fn to_context_expr(m: &mut ACM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Expr> {
+    let s = crate::ac::util::get_struct(m)?;
+    let v: Vec<Expr> = vars.iter().cloned().collect();
+    if v.is_empty() {
+        return crate::handles::panic_m(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr Lean.Meta.Tactic.Grind.AC.Proof:104:7: unreachable code has been reached",
+        );
+    }
+    let ty = Expr::app(
+        Expr::r#const(C_PLIFT.get().clone(), List::from_vec(vec![s.u().clone()])),
+        s.r#type().clone(),
+    );
+    let first = v[0].clone();
+    slean_sym::arith::norm::mk_context(crate::handles::meta(m.inner_mut()), &ty, &first, &v)
+}
+
+/// `toContextExpr`'s C entry signature.
+pub fn entry_to_context_expr(m: &mut ACM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Expr> {
+    to_context_expr(m, vars)
+}
+
+name! {
+    C_PLIFT = "PLift",
 }

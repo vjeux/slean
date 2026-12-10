@@ -21,3 +21,6 @@ _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.ppParamsAt = emt
 Lean.Meta.Grind.getDiseqFor? = diseq::entry_get_diseq_for_q
 Lean.Meta.Grind.propagateBeta = core::entry_propagate_beta
 _private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.propagateUnitConstFuns = core::entry_propagate_unit_const_funs
+Lean.Meta.Grind.Arith.Linear.toContextExpr = arith::linear::proof::entry_to_context_expr
+_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.toContextExprCore = arith::cutsat::proof::entry_to_context_expr_core
+_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr = ac::proof::entry_to_context_expr

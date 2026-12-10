@@ -1965,12 +1965,7 @@ fn mk_context(
     );
     let h = r_abstract(&h, &LArray::from_vec(vec![ctx_var.clone()]));
     if h.loose_bvar_range() > 0 {
-        let ctx_val =
-            lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::to_context_expr_core(
-                meta(goal(m)),
-                vars,
-                cnst0(C_INT.get()),
-            )?;
+        let ctx_val = to_context_expr_core(meta(goal(m)), &vars, &cnst0(C_INT.get()))?;
         Ok(Expr::let_e(
             mk_name(N_CTX_CTX.get()),
             rarray_int(),
@@ -2049,12 +2044,7 @@ fn mk_ring_context(m: &mut PM<'_>, h: Expr) -> Res<Expr> {
     let rc = m.ctx().ring_ctx().clone();
     let h = r_abstract(&h, &LArray::from_vec(vec![rc]));
     if h.loose_bvar_range() > 0 {
-        let ctx_val =
-            lean_calls::lean::meta::tactic::grind::arith::cutsat::proof::to_context_expr_core(
-                meta(goal(m)),
-                vars,
-                cnst0(C_INT.get()),
-            )?;
+        let ctx_val = to_context_expr_core(meta(goal(m)), &vars, &cnst0(C_INT.get()))?;
         Ok(Expr::let_e(
             N_CTX_RCTX.get().clone(),
             rarray_int(),
@@ -2161,4 +2151,25 @@ pub fn set_inconsistent_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<()> {
         let p = unsat_proof_to_expr_proof_safe(g, h)?;
         crate::types_misc::close_goal(g, p)
     }
+}
+
+/// `toContextExprCore vars type` (private): the variables' `RArray` over `type` (`0` when there
+/// are none).
+pub fn to_context_expr_core(
+    m: &mut lean_types::monad::MetaM<'_>,
+    vars: &LArray<Expr>,
+    ty: &Expr,
+) -> Res<Expr> {
+    let v: Vec<Expr> = vars.iter().cloned().collect();
+    let zero = lean_calls::lean::expr::mk_int_lit(&lean_obj::Int::from_i64(0));
+    slean_sym::arith::norm::mk_context(m, ty, &zero, &v)
+}
+
+/// `toContextExprCore`'s C entry signature.
+pub fn entry_to_context_expr_core(
+    m: &mut lean_types::monad::MetaM<'_>,
+    vars: &LArray<Expr>,
+    ty: &Expr,
+) -> Res<Expr> {
+    to_context_expr_core(m, vars, ty)
 }
