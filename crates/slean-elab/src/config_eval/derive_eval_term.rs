@@ -782,16 +782,33 @@ pub fn ensure_eval_term(
 ) -> R<()> {
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
-    let tr = type_ref.clone();
-    let extra = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    // The Lean values ride as the closures' fixed arguments (spec 003 FR13).
+    let extra = Closure::from_monadic_fn_with::<TermFamily>(
+        vec![type_ref.clone().into_obj()],
+        1,
+        |m, caps, args| {
+            let t = Expr::from_obj(args.into_iter().next().expect("the type"));
+            let tr = Syntax::from_obj(caps[0].clone());
+            super::derive_helpers::extra_deps(m, &tr, &t)
+                .map(|v| lean_obj::LArray::from_vec(v).into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let caps = vec![
+        vis_q.into_obj(),
+        kind.into_obj(),
+        cmd_ref.into_obj(),
+        type_ref.into_obj(),
+        ty.clone().into_obj(),
+    ];
+    let mk = Closure::from_monadic_fn_with::<TermFamily>(caps, 1, |m, caps, args| {
         let t = Expr::from_obj(args.into_iter().next().expect("the type"));
-        super::derive_helpers::extra_deps(m, &tr, &t)
-            .map(|v| lean_obj::LArray::from_vec(v).into_obj())
-            .map_err(|e| e.into_obj())
-    });
-    let ty2 = ty.clone();
-    let mk = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
-        let t = Expr::from_obj(args.into_iter().next().expect("the type"));
+        let vis_q =
+            lean_types::Option::<lean_types::init::prelude::TSyntax>::from_obj(caps[0].clone());
+        let kind = lean_types::init::prelude::TSyntax::from_obj(caps[1].clone());
+        let cmd_ref = Syntax::from_obj(caps[2].clone());
+        let type_ref = Syntax::from_obj(caps[3].clone());
+        let ty2 = Expr::from_obj(caps[4].clone());
         ensure_eval_term_cmd(m, &vis_q, &kind, &cmd_ref, &type_ref, &ty2, &t)
             .map(|s| s.into_obj())
             .map_err(|e| e.into_obj())

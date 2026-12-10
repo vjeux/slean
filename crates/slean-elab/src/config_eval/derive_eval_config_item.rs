@@ -1316,26 +1316,20 @@ lean_obj::import! {
         "l_Lean_Elab_ConfigEval_ensureEvalExpr"(vis, kind, tk, t, ty, m..2);
 }
 
-/// `liftTermElabM x` with a Rust `x`.
-fn lift_term<T: 'static>(
+/// `liftTermElabM x` with a Rust `x` over `caps`: the Lean values `x` needs ride as the Lean
+/// closure's fixed arguments (a Lean closure can cross threads and `lean_mark_mt` cannot see
+/// what a Rust closure captures, spec 003 FR13); `x`'s result is a Lean value.
+fn lift_term(
     m: &mut lean_types::monad::CommandM<'_>,
-    x: impl Fn(&mut TermM<'_>) -> R<T> + 'static,
-) -> R<T> {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-    let out: Rc<RefCell<Option<T>>> = Rc::new(RefCell::new(None));
-    let out2 = out.clone();
-    let k = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+    caps: Vec<Obj>,
+    x: impl Fn(&mut TermM<'_>, &[Obj]) -> R<Obj> + Send + Sync + 'static,
+) -> R<Obj> {
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        caps,
         0,
-        move |m, _| {
-            let v = x(m).map_err(|e| e.into_obj())?;
-            *out2.borrow_mut() = Some(v);
-            Ok(Obj::boxed(0))
-        },
+        move |m, caps, _| x(m, caps).map_err(|e| e.into_obj()),
     );
-    crate::macro_arg_util::imports::lift_term_elab_m(m, k.into_obj())?;
-    let v = out.borrow_mut().take();
-    Ok(v.expect("liftTermElabM ran its action"))
+    crate::macro_arg_util::imports::lift_term_elab_m(m, k.into_obj())
 }
 
 /// `defEvalConfigItem doc? vis? kind tk struct fnIdent extraBinders view`: derives the missing
@@ -1354,17 +1348,31 @@ pub fn def_eval_config_item(
 ) -> R<()> {
     let extra_binders = LArray::<Syntax>::from_obj(extra_binders);
     let struct_stx = struct_id.raw().clone();
-    let s1 = struct_stx.clone();
-    let sn = lift_term(m, move |m| {
-        realize_global_const_no_overload_with_info(
-            m.inner_mut().inner_mut(),
-            s1.clone(),
-            lean_types::Option::<Expr>::none().into_obj(),
-        )
-    })?;
-    // Pass one: the trie, collecting the missing instances.
-    let (tk1, s2, v1, sn1) = (tk.clone(), struct_stx.clone(), view.clone(), sn.clone());
-    let st = lift_term(m, move |m| {
+    let sn = Name::from_obj(lift_term(
+        m,
+        vec![struct_stx.clone().into_obj()],
+        |m, caps| {
+            realize_global_const_no_overload_with_info(
+                m.inner_mut().inner_mut(),
+                Syntax::from_obj(caps[0].clone()),
+                lean_types::Option::<Expr>::none().into_obj(),
+            )
+            .map(|n| n.into_obj())
+        },
+    )?);
+    // Pass one: the trie, collecting the missing instances (back as
+    // `(evalTerm?, evalExpr?, toOmit)`, Lean values).
+    let caps = vec![
+        tk.clone().into_obj(),
+        struct_stx.clone().into_obj(),
+        view.clone().into_obj(),
+        sn.clone().into_obj(),
+    ];
+    let st = lift_term(m, caps, |m, caps| {
+        let tk1 = Syntax::from_obj(caps[0].clone());
+        let s2 = Syntax::from_obj(caps[1].clone());
+        let v1 = EvalConfigItemView::from_obj(caps[2].clone());
+        let sn1 = Name::from_obj(caps[3].clone());
         let mut st = DState {
             eval_term: None,
             eval_expr: None,
@@ -1375,9 +1383,33 @@ pub fn def_eval_config_item(
                 .collect(),
         };
         mk_trie(m, &mut st, &tk1, &s2, &v1, &sn1, true)?;
-        Ok((st.eval_term, st.eval_expr, st.to_omit))
+        let opt = |s: Option<HashSet<Expr>>| match s {
+            Some(s) => lean_types::Option::some(s),
+            None => lean_types::Option::none(),
+        };
+        let omit: Vec<lean_types::Prod<Syntax, Name>> = st
+            .to_omit
+            .into_iter()
+            .map(|(r, n)| lean_types::Prod::new(r, n))
+            .collect();
+        Ok(lean_types::Prod::new(
+            opt(st.eval_term),
+            lean_types::Prod::new(opt(st.eval_expr), LArray::from_vec(omit)),
+        )
+        .into_obj())
     })?;
-    let (eval_term, eval_expr, to_omit) = st;
+    let st = lean_types::Prod::<
+        lean_types::Option<HashSet<Expr>>,
+        lean_types::Prod<lean_types::Option<HashSet<Expr>>, LArray<lean_types::Prod<Syntax, Name>>>,
+    >::from_obj(st);
+    let eval_term: Option<HashSet<Expr>> = st.fst().get().cloned();
+    let eval_expr: Option<HashSet<Expr>> = st.snd().fst().get().cloned();
+    let to_omit: Vec<(Syntax, Name)> = st
+        .snd()
+        .snd()
+        .iter()
+        .map(|p| (p.fst().clone(), p.snd().clone()))
+        .collect();
     for (r, n) in &to_omit {
         let mm = MessageData::compose(
             text("No such field `"),
@@ -1455,20 +1487,30 @@ pub fn def_eval_config_item(
     derive(m, &eval_term, true)?;
     derive(m, &eval_expr, false)?;
     // Pass two: the trie rebuilt with these instances, and the command.
-    let (doc_q2, vis_q2) = (doc_q.clone(), vis_q.clone());
-    let (tk2, s3, fi, eb, v2, sn2) = (
-        tk.clone(),
-        struct_id.raw().clone(),
-        fn_ident.raw().clone(),
-        extra_binders.clone(),
-        view.clone(),
-        sn.clone(),
-    );
-    let cmd = lift_term(m, move |m| {
+    let caps = vec![
+        doc_q.clone().into_obj(),
+        vis_q.clone().into_obj(),
+        tk.clone().into_obj(),
+        struct_id.raw().clone().into_obj(),
+        fn_ident.raw().clone().into_obj(),
+        extra_binders.clone().into_obj(),
+        view.clone().into_obj(),
+        sn.clone().into_obj(),
+    ];
+    let cmd = Syntax::from_obj(lift_term(m, caps, |m, caps| {
+        let doc_q2 = lean_types::Option::<TSyntax>::from_obj(caps[0].clone());
+        let vis_q2 = lean_types::Option::<TSyntax>::from_obj(caps[1].clone());
+        let tk2 = Syntax::from_obj(caps[2].clone());
+        let s3 = Syntax::from_obj(caps[3].clone());
+        let fi = Syntax::from_obj(caps[4].clone());
+        let eb = LArray::<Syntax>::from_obj(caps[5].clone());
+        let v2 = EvalConfigItemView::from_obj(caps[6].clone());
+        let sn2 = Name::from_obj(caps[7].clone());
         crate::term::term_elab_m::with_fresh_macro_scope_r(m, |m| {
             mk_cmd(m, &doc_q2, &vis_q2, &tk2, &s3, &fi, &eb, &v2, &sn2)
         })
-    })?;
+        .map(|s| s.into_obj())
+    })?);
     lean_calls::lean::elab::command::elab_command(m, cmd)?;
     Ok(())
 }
