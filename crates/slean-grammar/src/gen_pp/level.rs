@@ -26,8 +26,8 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-/// A formatter: a closure running `f`.
-fn fclo(f: impl Fn(&mut FormatterM<'_>) -> Result<(), Exception> + 'static) -> Obj {
+/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery).
+fn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {
     Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
         f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     })
@@ -42,8 +42,8 @@ fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
         .map_err(Exception::from_obj)
 }
 
-/// A parenthesizer: a closure running `f`.
-fn pclo(f: impl Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception> + 'static) -> Obj {
+/// A parenthesizer: a closure running `f` (boxed).
+fn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj {
     Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
         f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     })
@@ -62,35 +62,35 @@ fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
 pub fn level_num_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(
         m,
-        pclo(move |m: &mut ParenthesizerM<'_>| {
+        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
             lean_calls::lean::pretty_printer::parenthesizer::check_prec_parenthesizer(
                 m,
                 lean_calls::lean::parser::types::MAX_PREC.get().clone(),
             )
             .map(drop)
-        }),
-        pclo(move |m: &mut ParenthesizerM<'_>| {
+        })),
+        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
             lean_calls::lean::parser::extra::num_lit_parenthesizer(m).map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Level.max.formatter`
 pub fn level_max_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Level", "max"]), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("max"), name(&["Lean", "Parser", "Level", "max"]), true, false).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Level", "max"]), &Nat::small(1024), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, LString::new("max"), true).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::many1_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)), fclo(move |m: &mut FormatterM<'_>| level_parser_formatter(m, lean_calls::lean::parser::types::MAX_PREC.get().clone()))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop)
+    lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Level", "max"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("max"), name(&["Lean", "Parser", "Level", "max"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Level", "max"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, LString::new("max"), true).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::many1_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| level_parser_formatter(m, lean_calls::lean::parser::types::MAX_PREC.get().clone())))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Level.num.formatter`
 pub fn level_num_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::andthen_formatter(
         m,
-        fclo(move |m: &mut FormatterM<'_>| {
+        fclo(Box::new(move |m: &mut FormatterM<'_>| {
             lean_calls::lean::pretty_printer::formatter::check_prec_formatter(m).map(drop)
-        }),
-        fclo(move |m: &mut FormatterM<'_>| {
+        })),
+        fclo(Box::new(move |m: &mut FormatterM<'_>| {
             lean_calls::lean::parser::extra::num_lit_formatter(m).map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
@@ -102,19 +102,19 @@ pub fn level_add_lit_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
         name(&["Lean", "Parser", "Level", "addLit"]),
         &Nat::small(65),
         &Nat::small(0),
-        fclo(move |m: &mut FormatterM<'_>| {
+        fclo(Box::new(move |m: &mut FormatterM<'_>| {
             lean_calls::lean::pretty_printer::formatter::andthen_formatter(
                 m,
-                fclo(move |m: &mut FormatterM<'_>| {
+                fclo(Box::new(move |m: &mut FormatterM<'_>| {
                     lean_calls::lean::parser::extra::symbol_formatter(m, LString::new(" + "))
                         .map(drop)
-                }),
-                fclo(move |m: &mut FormatterM<'_>| {
+                })),
+                fclo(Box::new(move |m: &mut FormatterM<'_>| {
                     lean_calls::lean::parser::extra::num_lit_formatter(m).map(drop)
-                }),
+                })),
             )
             .map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
@@ -142,7 +142,7 @@ pub fn level_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result
 
 /// `Lean.Parser.Level.imax.parenthesizer`
 pub fn level_imax_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Level", "imax"]), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("imax"), name(&["Lean", "Parser", "Level", "imax"]), true, false).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Level", "imax"]), Nat::small(1024), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(m, LString::new("imax"), true).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::many1_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| level_parser_parenthesizer(m, lean_calls::lean::parser::types::MAX_PREC.get().clone()))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop)
+    lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Level", "imax"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("imax"), name(&["Lean", "Parser", "Level", "imax"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Level", "imax"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(m, LString::new("imax"), true).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::many1_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| level_parser_parenthesizer(m, lean_calls::lean::parser::types::MAX_PREC.get().clone())))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Level.hole.formatter`
@@ -150,10 +150,10 @@ pub fn level_hole_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
         &name(&["Lean", "Parser", "Level", "hole"]),
-        fclo(move |m: &mut FormatterM<'_>| {
+        fclo(Box::new(move |m: &mut FormatterM<'_>| {
             lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(
                 m,
-                fclo(move |m: &mut FormatterM<'_>| {
+                fclo(Box::new(move |m: &mut FormatterM<'_>| {
                     lean_calls::lean::parser::extra::mk_antiquot_formatter(
                         m,
                         LString::new("hole"),
@@ -162,22 +162,22 @@ pub fn level_hole_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
                         false,
                     )
                     .map(drop)
-                }),
-                fclo(move |m: &mut FormatterM<'_>| {
+                })),
+                fclo(Box::new(move |m: &mut FormatterM<'_>| {
                     lean_calls::lean::parser::extra::leading_node_formatter(
                         m,
                         name(&["Lean", "Parser", "Level", "hole"]),
                         &Nat::small(1024),
-                        fclo(move |m: &mut FormatterM<'_>| {
+                        fclo(Box::new(move |m: &mut FormatterM<'_>| {
                             lean_calls::lean::parser::extra::symbol_formatter(m, LString::new("_"))
                                 .map(drop)
-                        }),
+                        })),
                     )
                     .map(drop)
-                }),
+                })),
             )
             .map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
@@ -186,16 +186,16 @@ pub fn level_hole_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 pub fn level_ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(
         m,
-        pclo(move |m: &mut ParenthesizerM<'_>| {
+        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
             lean_calls::lean::pretty_printer::parenthesizer::check_prec_parenthesizer(
                 m,
                 lean_calls::lean::parser::types::MAX_PREC.get().clone(),
             )
             .map(drop)
-        }),
-        pclo(move |m: &mut ParenthesizerM<'_>| {
+        })),
+        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
             lean_calls::lean::parser::extra::ident_parenthesizer(m).map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
@@ -207,26 +207,26 @@ pub fn level_add_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
         name(&["Lean", "Parser", "Level", "addLit"]),
         Nat::small(65),
         Nat::small(0),
-        pclo(move |m: &mut ParenthesizerM<'_>| {
+        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
             lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(
                 m,
-                pclo(move |m: &mut ParenthesizerM<'_>| {
+                pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                     lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new(" + "))
                         .map(drop)
-                }),
-                pclo(move |m: &mut ParenthesizerM<'_>| {
+                })),
+                pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                     lean_calls::lean::parser::extra::num_lit_parenthesizer(m).map(drop)
-                }),
+                })),
             )
             .map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Level.imax.formatter`
 pub fn level_imax_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Level", "imax"]), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("imax"), name(&["Lean", "Parser", "Level", "imax"]), true, false).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Level", "imax"]), &Nat::small(1024), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, LString::new("imax"), true).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::many1_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop)), fclo(move |m: &mut FormatterM<'_>| level_parser_formatter(m, lean_calls::lean::parser::types::MAX_PREC.get().clone()))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop)
+    lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Level", "imax"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("imax"), name(&["Lean", "Parser", "Level", "imax"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Level", "imax"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_formatter(m, LString::new("imax"), true).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::many1_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_space_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| level_parser_formatter(m, lean_calls::lean::parser::types::MAX_PREC.get().clone())))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Level.hole.parenthesizer`
@@ -234,10 +234,10 @@ pub fn level_hole_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Except
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
         &name(&["Lean", "Parser", "Level", "hole"]),
-        pclo(move |m: &mut ParenthesizerM<'_>| {
+        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
             lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(
                 m,
-                pclo(move |m: &mut ParenthesizerM<'_>| {
+                pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                     lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
                         m,
                         LString::new("hole"),
@@ -246,54 +246,54 @@ pub fn level_hole_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Except
                         false,
                     )
                     .map(drop)
-                }),
-                pclo(move |m: &mut ParenthesizerM<'_>| {
+                })),
+                pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                     lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(
                         m,
                         name(&["Lean", "Parser", "Level", "hole"]),
                         Nat::small(1024),
-                        pclo(move |m: &mut ParenthesizerM<'_>| {
+                        pclo(Box::new(move |m: &mut ParenthesizerM<'_>| {
                             lean_calls::lean::parser::extra::symbol_parenthesizer(
                                 m,
                                 LString::new("_"),
                             )
                             .map(drop)
-                        }),
+                        })),
                     )
                     .map(drop)
-                }),
+                })),
             )
             .map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
 
 /// `Lean.Parser.Level.paren.formatter`
 pub fn level_paren_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Level", "paren"]), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("paren"), name(&["Lean", "Parser", "Level", "paren"]), true, false).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Level", "paren"]), &Nat::small(1024), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::symbol_formatter(m, LString::new("(")).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::without_position_formatter(m, fclo(move |m: &mut FormatterM<'_>| level_parser_formatter(m, Nat::small(0)))).map(drop)), fclo(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::symbol_formatter(m, LString::new(")")).map(drop))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop)
+    lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Level", "paren"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("paren"), name(&["Lean", "Parser", "Level", "paren"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Level", "paren"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::symbol_formatter(m, LString::new("(")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::without_position_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| level_parser_formatter(m, Nat::small(0))))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::symbol_formatter(m, LString::new(")")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Level.max.parenthesizer`
 pub fn level_max_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Level", "max"]), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("max"), name(&["Lean", "Parser", "Level", "max"]), true, false).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Level", "max"]), Nat::small(1024), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(m, LString::new("max"), true).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::many1_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| level_parser_parenthesizer(m, lean_calls::lean::parser::types::MAX_PREC.get().clone()))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop)
+    lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Level", "max"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("max"), name(&["Lean", "Parser", "Level", "max"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Level", "max"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::non_reserved_symbol_parenthesizer(m, LString::new("max"), true).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::many1_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_space_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| level_parser_parenthesizer(m, lean_calls::lean::parser::types::MAX_PREC.get().clone())))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Level.paren.parenthesizer`
 pub fn level_paren_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Level", "paren"]), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("paren"), name(&["Lean", "Parser", "Level", "paren"]), true, false).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Level", "paren"]), Nat::small(1024), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new("(")).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::without_position_parenthesizer(m, pclo(move |m: &mut ParenthesizerM<'_>| level_parser_parenthesizer(m, Nat::small(0)))).map(drop)), pclo(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new(")")).map(drop))).map(drop))).map(drop))).map(drop))).map(drop))).map(drop)
+    lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Level", "paren"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("paren"), name(&["Lean", "Parser", "Level", "paren"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Level", "paren"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new("(")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::without_position_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| level_parser_parenthesizer(m, Nat::small(0))))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new(")")).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Level.ident.formatter`
 pub fn level_ident_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::andthen_formatter(
         m,
-        fclo(move |m: &mut FormatterM<'_>| {
+        fclo(Box::new(move |m: &mut FormatterM<'_>| {
             lean_calls::lean::pretty_printer::formatter::check_prec_formatter(m).map(drop)
-        }),
-        fclo(move |m: &mut FormatterM<'_>| {
+        })),
+        fclo(Box::new(move |m: &mut FormatterM<'_>| {
             lean_calls::lean::parser::extra::ident_formatter(m).map(drop)
-        }),
+        })),
     )
     .map(drop)
 }
