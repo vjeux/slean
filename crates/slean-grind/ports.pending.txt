@@ -79,3 +79,6 @@ Lean.Meta.Grind.reducePreMatchCond = util::entry_reduce_pre_match_cond
 Lean.Meta.Grind.replacePreMatchCond = util::entry_replace_pre_match_cond
 Lean.Meta.Grind.normLegacy = simp::norm_legacy
 Lean.Meta.Grind.abstractNestedProofs = types_misc2::grind_abstract_nested_proofs
+Lean.Meta.Grind.Arith.pickUnusedValue = arith::model_util::entry_pick_unused_value
+Lean.Meta.Grind.Arith.assignEqc = arith::model_util::entry_assign_eqc
+Lean.Meta.Grind.Arith.finalizeModel = arith::model_util::entry_finalize_model
