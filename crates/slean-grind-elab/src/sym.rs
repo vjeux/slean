@@ -600,3 +600,137 @@ pub fn entry_elab_simp_variant(
     let (m, c) = elab_simp_variant(t, variant_name, &extra_thms)?;
     Ok(lean_types::Prod::new(m, c))
 }
+
+lean_obj::import! {
+    /// `Sym.Simp.simp e` as a `SimpM` closure.
+    pap fn simp_pap(e: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_simp___boxed" / 11;
+}
+
+slean_sym::name! {
+    K_SYM_SIMP = "Lean.Parser.Tactic.Grind.symSimp",
+}
+
+/// `goal.withContext x` at `GrindM`: `x` in the goal's local context and instances.
+fn grind_with_mvar_context<R>(
+    g: &mut lean_types::monad::GrindM<'_>,
+    mvar_id: &lean_types::lean::expr::MVarId,
+    x: impl FnOnce(&mut lean_types::monad::GrindM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let d = g
+        .inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .get_mvar_decl(mvar_id)?;
+    let ctx = slean_core::rt::core_m::copy_of(g.inner().inner().inner().ctx())
+        .with_lctx(d.lctx().clone())
+        .with_local_instances(d.local_instances().clone());
+    let mut g2 = g.map_inner(|l| l.map_inner(|s| s.map_inner(|meta| meta.rebind(&ctx))));
+    x(&mut g2)
+}
+
+/// `evalSymSimp`: `simp variant? [extras,*]?` in `sym =>` mode, the main goal simplified by the
+/// variant (its simp state cached per variant and extra theorems).
+pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
+    use lean_types::lean::elab::tactic::grind::basic::{
+        CacheApi, SimpCacheKey, SimpCacheKeyApi, StateApi,
+    };
+    use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
+    use lean_types::lean::meta::sym::simp::simp_m::{State as SimpState, StateApi as SimpStateApi};
+    use lean_types::lean::meta::tactic::grind::types::GoalApi;
+    crate::basic::with_main_context(t, move |t| {
+        ensure_sym(t)?;
+        if &crate::runtime::stx_kind(&stx) != K_SYM_SIMP.get() {
+            return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+        // `$[$variantId?]?`
+        let variant_opt = arg(&stx, 1);
+        let variant_name = if crate::runtime::stx_is_none(&variant_opt) {
+            Name::anonymous()
+        } else {
+            slean_tactic::syntax::get_id(&arg(&variant_opt, 0))
+        };
+        // `$[[ $[$extraIds],* ]]?`
+        let extra_opt = arg(&stx, 2);
+        let extra_ids: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>> =
+            if crate::runtime::stx_is_none(&extra_opt) {
+                lean_types::Option::none()
+            } else {
+                let ids: Vec<lean_types::init::prelude::TSyntax> =
+                    slean_tactic::syntax::args(&arg(&extra_opt, 1))
+                        .iter()
+                        .step_by(2)
+                        .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.clone().into_obj()))
+                        .collect();
+                lean_types::Option::some(lean_obj::LArray::from_vec(ids))
+            };
+        let r = resolve_extra_theorems(t, &extra_ids)?;
+        let (extras, thms) = (r.fst().clone(), r.snd().clone());
+        let cache_key = SimpCacheKey::mk(variant_name.clone(), extras);
+        let cache = get(t).cache().clone();
+        let simp_state = match lean_calls::lean::elab::tactic::grind::sym::simp_cache_get_q(
+            cache.simp_state().as_obj(),
+            cache_key.as_obj(),
+        )
+        .get()
+        {
+            Some(s) => SimpState::from_obj(s.clone()),
+            None => {
+                let phm = || {
+                    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
+                };
+                SimpState::mk(Nat::small(0), phm(), phm(), phm())
+            }
+        };
+        let (methods, config) = elab_simp_variant(t, variant_name, &thms)?;
+        let goal = get_main_goal(t)?;
+        let mvar_id = goal.mvar_id().clone();
+        let (mv, ms) = (mvar_id.clone(), methods.clone());
+        let res: lean_types::Prod<lean_types::lean::meta::sym::simp::simp_m::Result, SimpState> =
+            lift_grind_m(t, move |g| {
+                let mv2 = mv.clone();
+                grind_with_mvar_context(g, &mv, move |g| {
+                    let target = lean_calls::lean::meta::tactic::util::get_type(
+                        g.inner_mut().inner_mut().inner_mut(),
+                        mv2,
+                    )?;
+                    lean_calls::lean::meta::sym::simp::simp_m::run(
+                        g.inner_mut().inner_mut(),
+                        simp_pap(target.into_obj()).into_obj(),
+                        ms,
+                        config,
+                        simp_state,
+                    )
+                })
+            })?;
+        let (simp_result, simp_state) = (res.fst().clone(), res.snd().clone());
+        let key = cache_key.clone();
+        modify(t, move |s| {
+            let c = s.cache().clone();
+            let m = lean_calls::lean::elab::tactic::grind::sym::simp_cache_insert(
+                c.simp_state().clone().into_obj(),
+                key.into_obj(),
+                simp_state.into_obj(),
+            );
+            s.with_cache(c.with_simp_state(Value::from_obj(m)))
+        });
+        let mv = mvar_id.clone();
+        let gr = lift_grind_m(t, move |g| {
+            lean_calls::lean::meta::sym::simp::goal::to_simp_goal_result(
+                g.inner_mut().inner_mut(),
+                simp_result,
+                mv,
+            )
+        })?;
+        match gr.view() {
+            SimpGoalResultView::Closed => replace_main_goal(t, List::nil()),
+            SimpGoalResultView::Goal { mvar_id } => replace_main_goal(
+                t,
+                List::cons(goal.with_mvar_id(mvar_id.clone()), List::nil()),
+            ),
+            SimpGoalResultView::NoProgress => throw_error(t, m!("`Sym.simp` made no progress")),
+            _ => unreachable!("a SimpGoalResult"),
+        }
+    })
+}

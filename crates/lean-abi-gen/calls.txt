@@ -884,3 +884,4 @@ Lean.Meta.Sym.DSimp.Variant
 Lean.Meta.Tactic.Grind.NormSym
 Lean.Meta.Tactic.Grind.SimpUtil
 Lean.Meta.Sym.Simp.Attr
+Lean.Meta.Sym.Simp.Goal
