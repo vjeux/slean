@@ -197,23 +197,16 @@ pub(crate) fn simple_state_ref(
 
 /// `PersistentEnvExtension.modifyState ext env g` with its defaults (the extension's async mode,
 /// `bumpGen := true`, `log := .missing`).
-fn modify_pair(
-    ext: Obj,
-    environment: LeanEnvironment,
-    g: impl Fn(Obj, Obj) -> Obj + 'static,
-) -> LeanEnvironment {
+/// `SimplePersistentEnvExtension.modifyState`'s and `setState`'s write: `f` (a pap of their exported
+/// lambda, so that its fixed arguments are marked with it for an asynchronous extension's task) on
+/// the `(entries, state)` pair.
+fn modify_pair(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironment {
     let pext = Simple::from_obj(ext);
     let mode = pext.to_env_extension().async_mode().clone();
-    let f = Closure::from_fn(1, move |mut args| {
-        let s = Prod::<List<Obj>, Obj>::from_obj(args.pop().expect("one argument"));
-        let (entries, state) = (s.fst().clone(), s.snd().clone());
-        drop(s);
-        Prod::new(entries, g(Obj::boxed(0), state)).into_obj()
-    });
     env::persistent_env_extension_modify_state(
         pext,
         environment,
-        f.into_obj(),
+        f,
         &mode,
         Name::anonymous(),
         true,
@@ -221,16 +214,36 @@ fn modify_pair(
     )
 }
 
+lean_obj::import! {
+    pap fn spes_lam_0_pap(s: Obj) -> Closure =
+        "l_Lean_SimplePersistentEnvExtension_setState___redArg___lam__0" / 2;
+    pap fn spems_lam_0_pap(f: Obj) -> Closure =
+        "l_Lean_SimplePersistentEnvExtension_modifyState___redArg___lam__0" / 2;
+}
+
+/// `SimplePersistentEnvExtension.setState`'s update (`_lam_0`, given the state):
+/// `fun (entries, _) => (entries, s)`.
+pub fn spes_lam_0(st: Obj, p: Obj) -> Obj {
+    let p = Prod::<List<Obj>, Obj>::from_obj(p);
+    Prod::new(p.fst().clone(), st).into_obj()
+}
+
+/// `SimplePersistentEnvExtension.modifyState`'s update (`_lam_0`, given `f`):
+/// `fun (entries, s) => (entries, f s)`.
+pub fn spems_lam_0(f: Obj, p: Obj) -> Obj {
+    let p = Prod::<List<Obj>, Obj>::from_obj(p);
+    let st = Closure::from_obj(f).apply1(p.snd().clone());
+    Prod::new(p.fst().clone(), st).into_obj()
+}
+
 /// `SimplePersistentEnvExtension.setState ext env s`.
 pub fn simple_set_state(ext: Obj, environment: LeanEnvironment, s: Obj) -> LeanEnvironment {
-    modify_pair(ext, environment, move |_, _| s.clone())
+    modify_pair(ext, environment, spes_lam_0_pap(s).into_obj())
 }
 
 /// `SimplePersistentEnvExtension.modifyState ext env f`.
 pub fn simple_modify_state(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironment {
-    modify_pair(ext, environment, move |_, state| {
-        Closure::cast_ref(&f).apply1(state)
-    })
+    modify_pair(ext, environment, spems_lam_0_pap(f).into_obj())
 }
 
 /// A tag extension's state default: `([], {})`.
