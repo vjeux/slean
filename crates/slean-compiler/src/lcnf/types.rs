@@ -429,13 +429,15 @@ fn with_local_decl(
     n: Name,
     bi: BinderInfo,
     ty: Expr,
-    k: impl Fn(&mut MetaM<'_>, Expr) -> R<Expr> + 'static,
+    caps: Vec<Obj>,
+    k: impl Fn(&mut MetaM<'_>, &[Obj], Expr) -> R<Expr> + Send + Sync + 'static,
 ) -> R<Expr> {
-    let c = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, move |m, a| {
-        k(m, Expr::from_obj(a[0].clone()))
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
+    let c =
+        Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 1, move |m, c, a| {
+            k(m, c, Expr::from_obj(a[0].clone()))
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        });
     lean_calls::lean::meta::basic::with_local_decl_imp::<Expr>(m, n, bi as u8, ty, c.into_obj(), 0)
 }
 
@@ -479,11 +481,14 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
     } = ty.view()
     {
         let d = lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
-        let body = body.clone();
-        let r = with_local_decl(m, binder_name.clone(), binder_info, d, move |m, x| {
-            let mut xs = xs.clone();
+        let caps = vec![
+            LArray::from_vec(xs.clone()).into_obj(),
+            body.clone().into_obj(),
+        ];
+        let r = with_local_decl(m, binder_name.clone(), binder_info, d, caps, |m, c, x| {
+            let mut xs: Vec<Expr> = LArray::<Expr>::cast_ref(&c[0]).iter().cloned().collect();
             xs.push(x);
-            is_prop_former_type_go(m, body.clone(), xs)
+            is_prop_former_type_go(m, Expr::from_obj(c[1].clone()), xs)
                 .map(|b| Expr::from_obj(Obj::boxed(b as usize)))
         })?;
         return Ok(r.as_obj().unbox() == Some(1));
@@ -539,13 +544,16 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
             binder_info,
         } => {
             let (n, d, b) = (binder_name.clone(), binder_type.clone(), body.clone());
-            with_local_decl(m, n.clone(), binder_info, d.clone(), move |m, x| {
-                let d = to_lcnf_type_go(m, d.clone())?;
-                let b = to_lcnf_type_go(m, lean_calls::lean::expr::instantiate1(&b, &x))?;
+            let caps = vec![n.clone().into_obj(), d.clone().into_obj(), b.into_obj()];
+            with_local_decl(m, n, binder_info, d, caps, move |m, c, x| {
+                let d = to_lcnf_type_go(m, Expr::from_obj(c[1].clone()))?;
+                let b = lean_calls::lean::expr::instantiate1(Expr::cast_ref(&c[2]), &x);
+                let b = to_lcnf_type_go(m, b)?;
                 if is_erased(&b) {
                     Ok(b)
                 } else {
-                    Ok(Expr::lam(n.clone(), d, abstract_(&b, &[x]), binder_info))
+                    let n = Name::from_obj(c[0].clone());
+                    Ok(Expr::lam(n, d, abstract_(&b, &[x]), binder_info))
                 }
             })
         }
@@ -584,9 +592,17 @@ fn visit_forall(m: &mut MetaM<'_>, e: Expr, xs: Vec<Expr>) -> R<Expr> {
             let d =
                 lean_calls::lean::expr::instantiate_rev(binder_type, &LArray::from_vec(xs.clone()));
             let (n, b) = (binder_name.clone(), body.clone());
-            with_local_decl(m, n.clone(), binder_info, d.clone(), move |m, x| {
+            let caps = vec![
+                n.clone().into_obj(),
+                d.clone().into_obj(),
+                b.into_obj(),
+                LArray::from_vec(xs.clone()).into_obj(),
+            ];
+            with_local_decl(m, n, binder_info, d, caps, move |m, c, x| {
+                let (d, b) = (Expr::cast_ref(&c[1]), Expr::cast_ref(&c[2]));
+                let xs: Vec<Expr> = LArray::<Expr>::cast_ref(&c[3]).iter().cloned().collect();
                 let is_borrowed =
-                    lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(&d);
+                    lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(d);
                 let mut d2 = abstract_(&to_lcnf_type_go(m, d.clone())?, &xs);
                 if is_borrowed {
                     d2 = lean_calls::lean::compiler::borrowed_annotation::mark_borrowed(d2);
@@ -594,7 +610,12 @@ fn visit_forall(m: &mut MetaM<'_>, e: Expr, xs: Vec<Expr>) -> R<Expr> {
                 let mut xs2 = xs.clone();
                 xs2.push(x);
                 let rest = visit_forall(m, b.clone(), xs2)?;
-                Ok(Expr::forall_e(n.clone(), d2, rest, binder_info))
+                Ok(Expr::forall_e(
+                    Name::from_obj(c[0].clone()),
+                    d2,
+                    rest,
+                    binder_info,
+                ))
             })
         }
         _ => {
@@ -672,12 +693,15 @@ pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     if !lean_calls::lean::environment::header(&env).is_module() {
         return Ok(res);
     }
-    let ty2 = ty.clone();
-    let x = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        to_lcnf_type_go(m, ty2.clone())
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
+    let x = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![ty.clone().into_obj()],
+        0,
+        |m, c, _| {
+            to_lcnf_type_go(m, Expr::from_obj(c[0].clone()))
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
     // `observing`: the error is a value, the state kept.
     match with_exporting(m, x.into_obj(), 1) {
         Ok(res2) if !beq(&res, &res2) => Err(module_mismatch_error(m, &ty, &res, &res2)),
@@ -710,12 +734,15 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     );
     let orig_diag = m.get_state().diag().clone();
     // `withOptions (diagnostics.set · true) <| withExporting <| go type`, observed.
-    let ty2 = ty.clone();
-    let x = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        to_lcnf_type_go(m, ty2.clone())
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
+    let x = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![ty.clone().into_obj()],
+        0,
+        |m, c, _| {
+            to_lcnf_type_go(m, Expr::from_obj(c[0].clone()))
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
     let observed = with_options_meta(
         m,
         |o| lean_calls::lean::data::options::set_bool(o, name(&["diagnostics"]), true),
