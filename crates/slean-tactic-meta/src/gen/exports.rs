@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 71cb13eba3529e5e
+//! ports.txt fingerprint: 9a6947cc7eacb12c
 
 lean_obj::export! {
     module lean_elab_tactic_autotry = "Lean.Elab.Tactic.AutoTry";
@@ -1762,6 +1762,28 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_elab_tactic_try_pending;
     global l_Lean_Elab_Tactic_Try_instMonadBacktrackSavedStateTryTacticM = crate::elab::tactic::r#try::inst_monad_backtrack_saved_state_try_tactic_m;
+    port "Lean.Elab.Tactic.Try.evalTryTrace" = crate::elab::tactic::r#try::exports::eval_try_trace {
+        fn l_Lean_Elab_Tactic_Try_evalTryTrace(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_evalTryTrace___boxed;
+    }
+    port "Lean.Elab.Tactic.Try.withNonTerminal" = crate::elab::tactic::r#try::exports::with_non_terminal {
+        fn l_Lean_Elab_Tactic_Try_withNonTerminal(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TryTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_withNonTerminal___boxed;
+    }
+    port "Lean.Elab.Tactic.Try.focus" = crate::elab::tactic::r#try::exports::focus {
+        fn l_Lean_Elab_Tactic_Try_focus(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TryTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_focus___boxed;
+    }
+    port "Lean.Elab.Tactic.Try.observing" = crate::elab::tactic::r#try::exports::observing {
+        fn l_Lean_Elab_Tactic_Try_observing(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TryTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_observing___boxed;
+        red_arg l_Lean_Elab_Tactic_Try_observing___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Try_observing___redArg___boxed;
+    }
+    port "Lean.Elab.Tactic.Try.withOriginalHeartbeats" = crate::elab::tactic::r#try::exports::with_original_heartbeats {
+        fn l_Lean_Elab_Tactic_Try_withOriginalHeartbeats(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TryTacticM<'_>;
+        boxed l_Lean_Elab_Tactic_Try_withOriginalHeartbeats___boxed;
+        red_arg l_Lean_Elab_Tactic_Try_withOriginalHeartbeats___redArg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Elab_Tactic_Try_withOriginalHeartbeats___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

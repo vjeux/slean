@@ -82,6 +82,7 @@ slean_sym::name! {
     SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
     SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
     OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
+    K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace",
     TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
     TACTIC_DONE = "Lean.Parser.Tactic.done",
     TACTIC_SKIP = "Lean.Parser.Tactic.skip",
@@ -2905,8 +2906,124 @@ pub fn collect_try_core_suggestions(
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `Try.Config`'s defaults (`{}`).
+fn default_try_config() -> Config {
+    Config::mk(
+        true,
+        true,
+        false,
+        lean_obj::Nat::small(8),
+        false,
+        true,
+        false,
+        true,
+        false,
+    )
+}
+
+/// `evalTryTrace` (`try?`): the configuration elaborated over the defaults, then `elabTryCore`.
+fn eval_try_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    if !syntax::is_of_kind(stx, K_TRY_TRACE.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let config = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
+        return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let tk = syntax::arg(stx, 0);
+    let config = lean_calls::lean::elab::tactic::r#try::elab_try_config(
+        t,
+        config,
+        default_try_config(),
+        true,
+    )?;
+    elab_try_core(
+        t,
+        &tk,
+        &config,
+        lean_calls::lean::message::NIL.get().clone(),
+    )
+}
+
+/// A `TryTacticM` computation `x` run at `m`.
+fn call_try(
+    m: &mut lean_types::monad::TryTacticM<'_>,
+    x: &lean_obj::Obj,
+) -> TacticResult<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    lean_obj::closure::Closure::cast_ref(x)
+        .call(m, vec![])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+
 pub mod exports {
     use super::*;
+
+    /// `evalTryTrace` (the `try?` tactic).
+    pub fn eval_try_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_try_trace(t, &stx)
+    }
+
+    /// `withNonTerminal x`: `x` with the context's `terminal` false.
+    pub fn with_non_terminal(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<Obj> {
+        crate::init_ports();
+        let ctx = super::with_non_terminal(m.ctx());
+        m.with_ctx(&ctx, |m| super::call_try(m, &x))
+    }
+
+    /// `focus x` (`fun ctx => Tactic.focus (x ctx)`).
+    pub fn focus(m: &mut lean_types::monad::TryTacticM<'_>, x: Obj) -> TacticResult<Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        crate::init_ports();
+        let ctx = m.ctx().clone();
+        slean_tactic::elab::tactic::basic::focus(m.inner_mut(), |t| {
+            let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
+            super::call_try(&mut m, &x)
+        })
+    }
+
+    /// `observing x`: `x`'s result or exception with the state it ended in, the state restored.
+    pub fn observing(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<
+        lean_types::init::prelude::Result<
+            lean_types::lean::exception::Exception,
+            TacticSavedState,
+            Obj,
+        >,
+    > {
+        use lean_obj::monad::MonadHandle as _;
+        use lean_types::init::prelude::{Result as EResult, ResultApi as _};
+        crate::init_ports();
+        let ctx = m.ctx().clone();
+        let r = super::observing(m.inner_mut(), |t| {
+            let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
+            super::call_try(&mut m, &x)
+        })?;
+        Ok(match r {
+            Ok((e, s)) => EResult::ok(e, s),
+            Err((ex, s)) => EResult::error(ex, s),
+        })
+    }
+
+    /// `withOriginalHeartbeats x`.
+    pub fn with_original_heartbeats(
+        m: &mut lean_types::monad::TryTacticM<'_>,
+        x: Obj,
+    ) -> TacticResult<Obj> {
+        use lean_obj::monad::MonadHandle as _;
+        crate::init_ports();
+        let ctx = m.ctx().clone();
+        super::with_original_heartbeats(m.inner_mut(), &ctx.clone(), |t| {
+            let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
+            super::call_try(&mut m, &x)
+        })
+    }
 
     pub fn expand_user_tactic(
         m: &mut MetaM<'_>,
