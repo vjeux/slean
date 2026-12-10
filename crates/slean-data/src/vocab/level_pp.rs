@@ -178,3 +178,77 @@ pub mod entries {
         super::result_quote(&super::to_result(&u, mvars, &l_index), prec)
     }
 }
+
+/// `Format.paren f`: `group (nest 1 ("(" ++ f ++ ")"))` (Init/Data/Format/Basic.lean).
+fn fmt_paren(
+    f: lean_types::init::data::format::basic::Format,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
+    let t = |s: &str| Format::text(LString::new(s));
+    let inner = Format::append(Format::append(t("("), f), t(")"));
+    Format::group(
+        Format::nest(lean_obj::Int::from_i64(1), inner),
+        FlattenBehavior::AllOrNone,
+    )
+}
+
+/// `Result.format r top` (src/Lean/Level.lean): a leaf's name, a number, `f + k`, `max fs` and
+/// `imax fs` (their arguments each after a line break, the whole grouped), parenthesized unless
+/// `top`.
+pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
+    let t = |s: &str| Format::text(LString::new(s));
+    let paren_if_false = |f: Format, b: bool| if b { f } else { fmt_paren(f) };
+    let lst = |fs: &List<PResult>| {
+        fs.iter().fold(Format::nil(), |acc, x| {
+            Format::append(acc, Format::append(Format::line(), result_format(x, false)))
+        })
+    };
+    match r.view() {
+        ResultView::Leaf { a0 } => Format::text(
+            lean_calls::init::data::to_string::name::to_string(a0.clone(), true),
+        ),
+        ResultView::Num { a0 } => t(&a0.to_string()),
+        ResultView::Offset { a0, a1 } if a1.to_u64() == Some(0) => result_format(a0, top),
+        ResultView::Offset { a0, a1 } => {
+            let f = Format::append(
+                Format::append(result_format(a0, false), t(" + ")),
+                t(&a1.to_string()),
+            );
+            paren_if_false(f, top)
+        }
+        ResultView::MaxNode { a0 } => paren_if_false(
+            Format::group(
+                Format::append(t("max"), lst(a0)),
+                FlattenBehavior::AllOrNone,
+            ),
+            top,
+        ),
+        ResultView::ImaxNode { a0 } => paren_if_false(
+            Format::group(
+                Format::append(t("imax"), lst(a0)),
+                FlattenBehavior::AllOrNone,
+            ),
+            top,
+        ),
+        _ => unreachable!("a level PP result"),
+    }
+}
+
+/// Port entries of the level formatter.
+pub mod format_entries {
+    use super::*;
+
+    /// `Lean.Level.PP.Result.format`.
+    pub fn result_format(r: PResult, top: bool) -> lean_types::init::data::format::basic::Format {
+        super::result_format(&r, top)
+    }
+    /// `Lean.Level.format u mvars lIndex?`: `PP.toResult u |>.format true`.
+    pub fn level_format(
+        u: Level,
+        mvars: bool,
+        l_index: Obj,
+    ) -> lean_types::init::data::format::basic::Format {
+        super::result_format(&super::to_result(&u, mvars, &l_index), true)
+    }
+}
