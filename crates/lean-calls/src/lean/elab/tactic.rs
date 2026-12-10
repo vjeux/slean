@@ -28,6 +28,7 @@ pub mod rwa;
 pub mod simp;
 pub mod simp_trace;
 pub mod simpa;
+pub mod simproc;
 pub mod solve_by_elim;
 pub mod split;
 pub mod r#try;
