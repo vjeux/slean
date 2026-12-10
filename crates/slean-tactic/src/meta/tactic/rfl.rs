@@ -1,8 +1,7 @@
 //! `Lean.Meta.Tactic.Rfl` (`Lean/Meta/Tactic/Rfl.lean`): `MVarId.applyRfl`, the `rfl` tactic at
 //! `MetaM` (`Eq.refl`, `HEq.refl`, or a `@[refl]` lemma for the relation).
 //!
-//! Not ported (the compiled originals run): the `@[refl]` attribute and its extension, and the
-//! deprecated `liftReflToEq`.
+//! Not ported (the compiled originals run): the `@[refl]` attribute and its extension.
 
 use crate::calls;
 use crate::expr_util::app_fn_args;
@@ -226,6 +225,65 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
     })
 }
 
+/// `mvarId.liftReflToEq` (deprecated in Lean and unused in core; ported with its module): a goal
+/// `R a b` reduced to `a = b` through `rel_of_eq_and_refl` and an `@[refl]` lemma for `R`.
+pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
+    crate::meta::tactic::util::check_not_assigned(m, mvar_id, &names::simple("liftReflToEq"))?;
+    let ty = m.with_transparency(TransparencyMode::Reducible, |m| {
+        crate::meta::tactic::util::get_type_prime(m, mvar_id)
+    })?;
+    let rel = match ty.view() {
+        ExprView::App { r#fn: f1, .. } => match f1.view() {
+            ExprView::App { r#fn: rel, .. } => rel.clone(),
+            _ => return Ok(mvar_id.clone()),
+        },
+        _ => return Ok(mvar_id.clone()),
+    };
+    if lean_calls::lean::expr::is_app_of(&rel, &names::simple("Eq")) {
+        return Ok(mvar_id.clone());
+    }
+    for lem in refl_lemmas(m, &rel)? {
+        // `observing?`: the state restored when the attempt fails.
+        let saved = m.save_state()?;
+        let r = lean_obj::except::try_catch(
+            m,
+            |m| -> MetaResult<Option<MVarId>> {
+                let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+                    m,
+                    names::simple("rel_of_eq_and_refl"),
+                )?;
+                let gs: Vec<MVarId> = apply(m, mvar_id, c, &default_config(), None)?
+                    .iter()
+                    .cloned()
+                    .collect();
+                let [g_eq, g_r] = gs.as_slice() else {
+                    return calls::failure(m);
+                };
+                let c = lean_calls::lean::meta::basic::mk_const_with_fresh_m_var_levels(
+                    m,
+                    lem.clone(),
+                )?;
+                if apply(m, g_r, c, &default_config(), None)?
+                    .iter()
+                    .next()
+                    .is_some()
+                {
+                    return calls::failure(m);
+                }
+                Ok(Some(g_eq.clone()))
+            },
+            |m, _| {
+                m.restore(&saved)?;
+                Ok(None)
+            },
+        )?;
+        if let Some(g) = r {
+            return Ok(g);
+        }
+    }
+    Ok(mvar_id.clone())
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
@@ -233,5 +291,11 @@ pub mod exports {
     pub fn apply_rfl(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<()> {
         crate::init_ports();
         super::apply_rfl(m, &goal)
+    }
+
+    /// `mvarId.liftReflToEq`.
+    pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
+        crate::init_ports();
+        super::lift_refl_to_eq(m, &mvar_id)
     }
 }
