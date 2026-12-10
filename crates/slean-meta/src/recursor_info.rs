@@ -1,7 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/RecursorInfo.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `mkRecursorInfo`, the analysis of a (user-defined)
-//! recursor's parameters, indices, major premise, motive universe and minor premises. The
-//! `recursor` attribute and the `RecursorInfo` accessors stay compiled.
+//! recursor's parameters, indices, major premise, motive universe and minor premises; the
+//! `RecursorInfo` accessors, `getMajorPos?` and the `recursor` attribute's parameter parser. The
+//! attribute's registration is startup code (compiler-ir's).
 
 #![forbid(unsafe_code)]
 
@@ -474,8 +475,142 @@ pub fn mk_recursor_info(
     mk_recursor_info_core(m, decl_name, major_pos)
 }
 
+// -------------------------------------------------------------------------------------------------
+// RecursorInfo's accessors (Nat subtraction truncates, as in Lean)
+
+/// `info.numParams`: `info.paramsPos.length`.
+pub fn num_params(info: &RecursorInfo) -> Nat {
+    use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
+    Nat::small(info.params_pos().len())
+}
+
+/// `info.numIndices`: `info.indicesPos.length`.
+pub fn num_indices(info: &RecursorInfo) -> Nat {
+    use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
+    Nat::small(info.indices_pos().len())
+}
+
+/// `info.motivePos`: `info.numParams`.
+pub fn motive_pos(info: &RecursorInfo) -> Nat {
+    num_params(info)
+}
+
+/// `info.firstIndexPos`: `info.majorPos - info.numIndices`.
+pub fn first_index_pos(info: &RecursorInfo) -> Nat {
+    use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
+    info.major_pos().sub(&num_indices(info))
+}
+
+/// `info.isMinor pos`: neither a parameter, the motive, an index nor the major premise.
+pub fn is_minor(info: &RecursorInfo, pos: &Nat) -> bool {
+    use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
+    if *pos <= motive_pos(info) {
+        false
+    } else {
+        !(first_index_pos(info) <= *pos && *pos <= *info.major_pos())
+    }
+}
+
+/// `info.numMinors`: `numArgs - motivePos - 1 - (majorPos + 1 - firstIndexPos)`.
+pub fn num_minors(info: &RecursorInfo) -> Nat {
+    use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
+    let r = info.num_args().sub(&motive_pos(info)).sub(&Nat::small(1));
+    r.sub(
+        &info
+            .major_pos()
+            .add(&Nat::small(1))
+            .sub(&first_index_pos(info)),
+    )
+}
+
+/// `getMajorPos? env declName`: the `[recursor n]` attribute's parameter.
+pub fn get_major_pos_q(env: Environment, decl_name: Name) -> Option<Nat> {
+    lc::attributes::get_param_q(
+        lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+        lc::meta::recursor_info::RECURSOR_ATTRIBUTE.get(),
+        env,
+        decl_name,
+    )
+    .get()
+    .cloned()
+}
+
+slean_core::static_name! {
+    K_ATTR_RECURSOR = "Lean.Parser.Attr.recursor";
+}
+
+/// `Attribute.Recursor.getMajorPos stx` in `AttrM`: the `[recursor n]` argument, 1-based in the
+/// syntax, as a 0-based position.
+pub fn attribute_recursor_get_major_pos(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+    stx: &Syntax,
+) -> Result<Nat, lean_types::lean::exception::Exception> {
+    fn throw_at<T>(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        stx: &Syntax,
+        msg: MessageData,
+    ) -> Result<T, lean_types::lean::exception::Exception> {
+        use slean_core::rt::core_m::CoreOps as _;
+        use slean_core::rt::trace::TraceM as _;
+        m.with_ref(stx.clone(), |m| {
+            let r = m.ref_();
+            let msg = m.add_message_context(msg)?;
+            Err(lean_types::lean::exception::Exception::error(r, msg))
+        })
+    }
+    if lean_calls::init::prelude::get_kind(stx.clone()) == *K_ATTR_RECURSOR.get() {
+        let arg = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
+        let pos = lean_calls::init::meta::defs::is_nat_lit_q(&arg)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| Nat::small(0));
+        if pos.is_zero() {
+            return throw_at(
+                m,
+                stx,
+                m!("major premise position must be greater than zero"),
+            );
+        }
+        Ok(pos.sub(&Nat::small(1)))
+    } else {
+        throw_at(
+            m,
+            stx,
+            m!("unexpected attribute argument, numeral expected"),
+        )
+    }
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn num_params(info: &RecursorInfo) -> Nat {
+        super::num_params(info)
+    }
+    pub fn num_indices(info: &RecursorInfo) -> Nat {
+        super::num_indices(info)
+    }
+    pub fn motive_pos(info: &RecursorInfo) -> Nat {
+        super::motive_pos(info)
+    }
+    pub fn first_index_pos(info: &RecursorInfo) -> Nat {
+        super::first_index_pos(info)
+    }
+    pub fn is_minor(info: &RecursorInfo, pos: &Nat) -> bool {
+        super::is_minor(info, pos)
+    }
+    pub fn num_minors(info: &RecursorInfo) -> Nat {
+        super::num_minors(info)
+    }
+    pub fn get_major_pos_q(env: Environment, decl_name: Name) -> lean_types::Option<Nat> {
+        lean_types::Option::from_option(super::get_major_pos_q(env, decl_name))
+    }
+    pub fn attribute_recursor_get_major_pos(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        stx: Syntax,
+    ) -> Result<Nat, lean_types::lean::exception::Exception> {
+        super::attribute_recursor_get_major_pos(m, &stx)
+    }
     use super::*;
 
     pub fn mk_recursor_info(

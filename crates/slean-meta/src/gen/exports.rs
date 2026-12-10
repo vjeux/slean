@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5c7235193b50426e
+//! ports.txt fingerprint: 5eb94d279b03bfea
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6072,6 +6072,37 @@ lean_obj::export! {
     global l_Lean_Meta_instToStringRecursorUnivLevelPos = crate::inst_globals::inst_to_string_recursor_univ_level_pos;
     port "Lean.Meta.instToStringRecursorUnivLevelPos._lam_0" = crate::inst_globals::lams::to_string_recursor_univ_level_pos {
         fn l_Lean_Meta_instToStringRecursorUnivLevelPos___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.RecursorInfo.numParams" = crate::recursor_info::exports::num_params {
+        fn l_Lean_Meta_RecursorInfo_numParams(x0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat;
+        boxed l_Lean_Meta_RecursorInfo_numParams___boxed;
+    }
+    port "Lean.Meta.RecursorInfo.numIndices" = crate::recursor_info::exports::num_indices {
+        fn l_Lean_Meta_RecursorInfo_numIndices(x0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat;
+        boxed l_Lean_Meta_RecursorInfo_numIndices___boxed;
+    }
+    port "Lean.Meta.RecursorInfo.motivePos" = crate::recursor_info::exports::motive_pos {
+        fn l_Lean_Meta_RecursorInfo_motivePos(x0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat;
+        boxed l_Lean_Meta_RecursorInfo_motivePos___boxed;
+    }
+    port "Lean.Meta.RecursorInfo.firstIndexPos" = crate::recursor_info::exports::first_index_pos {
+        fn l_Lean_Meta_RecursorInfo_firstIndexPos(x0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat;
+        boxed l_Lean_Meta_RecursorInfo_firstIndexPos___boxed;
+    }
+    port "Lean.Meta.RecursorInfo.isMinor" = crate::recursor_info::exports::is_minor {
+        fn l_Lean_Meta_RecursorInfo_isMinor(x0: &lean_types::lean::meta::recursor_info::RecursorInfo, x1: &lean_obj::Nat) -> bool;
+        boxed l_Lean_Meta_RecursorInfo_isMinor___boxed;
+    }
+    port "Lean.Meta.RecursorInfo.numMinors" = crate::recursor_info::exports::num_minors {
+        fn l_Lean_Meta_RecursorInfo_numMinors(x0: &lean_types::lean::meta::recursor_info::RecursorInfo) -> lean_obj::Nat;
+        boxed l_Lean_Meta_RecursorInfo_numMinors___boxed;
+    }
+    port "Lean.Meta.getMajorPos?" = crate::recursor_info::exports::get_major_pos_q {
+        fn l_Lean_Meta_getMajorPos_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Nat>;
+    }
+    port "Lean.Meta.Attribute.Recursor.getMajorPos" = crate::recursor_info::exports::attribute_recursor_get_major_pos {
+        fn l_Lean_Meta_Attribute_Recursor_getMajorPos(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Nat via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Attribute_Recursor_getMajorPos___boxed;
     }
 }
 
