@@ -13,6 +13,7 @@ pub mod entries;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod formatter;
+pub mod gen_pp;
 pub mod paren_entries;
 pub mod parenthesizer;
 pub mod parser_compiler;
