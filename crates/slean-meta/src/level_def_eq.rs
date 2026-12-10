@@ -45,15 +45,21 @@ fn occurs(u: &Level, v: &Level) -> bool {
 
 /// `strictOccursMax lvl v`.
 fn strict_occurs_max(lvl: &Level, v: &Level) -> bool {
-    fn visit(lvl: &Level, v: &Level) -> bool {
-        match v.view() {
-            LevelView::Max { a0, a1 } => visit(lvl, a0) || visit(lvl, a1),
-            _ => v != lvl && occurs(lvl, v),
-        }
-    }
     match v.view() {
-        LevelView::Max { a0, a1 } => visit(lvl, a0) || visit(lvl, a1),
+        LevelView::Max { a0, a1 } => {
+            strict_occurs_max_visit(lvl, a0) || strict_occurs_max_visit(lvl, a1)
+        }
         _ => false,
+    }
+}
+
+/// `strictOccursMax.visit lvl v`.
+fn strict_occurs_max_visit(lvl: &Level, v: &Level) -> bool {
+    match v.view() {
+        LevelView::Max { a0, a1 } => {
+            strict_occurs_max_visit(lvl, a0) || strict_occurs_max_visit(lvl, a1)
+        }
+        _ => v != lvl && occurs(lvl, v),
     }
 }
 
@@ -103,6 +109,16 @@ fn try_approx_self_max(m: &mut MetaM<'_>, u: &Level, v: &Level) -> MetaResult<bo
     } else {
         return Ok(false);
     };
+    try_approx_self_max_solve(m, u, v2, id)
+}
+
+/// `tryApproxSelfMax.solve u v' mvarId`.
+fn try_approx_self_max_solve(
+    m: &mut MetaM<'_>,
+    u: &Level,
+    v2: &Level,
+    id: &LevelMVarId,
+) -> MetaResult<bool> {
     if u == v2 {
         trace(m, C_STEP.get(), || {
             m!(
@@ -132,6 +148,17 @@ fn try_approx_max_max(m: &mut MetaM<'_>, u: &Level, v: &Level) -> MetaResult<boo
     } else {
         return Ok(false);
     };
+    try_approx_max_max_solve(m, u1, u2, v2, id)
+}
+
+/// `tryApproxMaxMax.solve u₁ u₂ v' mvarId`.
+fn try_approx_max_max_solve(
+    m: &mut MetaM<'_>,
+    u1: &Level,
+    u2: &Level,
+    v2: &Level,
+    id: &LevelMVarId,
+) -> MetaResult<bool> {
     if u1 == v2 {
         trace(m, C_STEP.get(), || {
             m!(
@@ -366,6 +393,61 @@ fn level_def_eq_body(m: &mut MetaM<'_>, lhs: &Level, rhs: &Level) -> MetaResult<
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    use lean_types::lean::data::l_bool::LBool as LeanLBool;
+
+    pub fn strict_occurs_max(lvl: &Level, v: &Level) -> bool {
+        super::strict_occurs_max(lvl, v)
+    }
+    pub fn strict_occurs_max_visit(lvl: &Level, v: &Level) -> bool {
+        super::strict_occurs_max_visit(lvl, v)
+    }
+    pub fn mk_max_args_diff(id: &LevelMVarId, v: Level, acc: Level) -> Level {
+        super::mk_max_args_diff(id, &v, acc)
+    }
+    pub fn solve_self_max(m: &mut MetaM<'_>, id: LevelMVarId, v: Level) -> MetaResult<()> {
+        super::solve_self_max(m, &id, &v)
+    }
+    pub fn try_approx_self_max(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
+        super::try_approx_self_max(m, &u, &v)
+    }
+    pub fn try_approx_self_max_solve(
+        m: &mut MetaM<'_>,
+        u: Level,
+        v2: &Level,
+        id: LevelMVarId,
+    ) -> MetaResult<bool> {
+        super::try_approx_self_max_solve(m, &u, v2, &id)
+    }
+    pub fn try_approx_max_max(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
+        super::try_approx_max_max(m, &u, &v)
+    }
+    pub fn try_approx_max_max_solve(
+        m: &mut MetaM<'_>,
+        u1: Level,
+        u2: Level,
+        v2: &Level,
+        id: LevelMVarId,
+    ) -> MetaResult<bool> {
+        super::try_approx_max_max_solve(m, &u1, &u2, v2, &id)
+    }
+    pub fn postpone_is_level_def_eq(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<()> {
+        super::postpone_is_level_def_eq(m, &lhs, &rhs)
+    }
+    pub fn is_mvar_with_greater_depth(
+        m: &mut MetaM<'_>,
+        v: Level,
+        id: LevelMVarId,
+    ) -> MetaResult<bool> {
+        super::is_mvar_with_greater_depth(m, &v, &id)
+    }
+    pub fn solve(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<LeanLBool> {
+        Ok(match super::solve(m, &u, &v)? {
+            LBool::False => LeanLBool::False,
+            LBool::True => LeanLBool::True,
+            LBool::Undef => LeanLBool::Undef,
+        })
+    }
     use super::*;
 
     /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
