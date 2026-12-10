@@ -649,7 +649,7 @@ pub fn make_doc_string_verso(
     };
     let removed = slean_parser::safe::doc_extension::rest::remove_builtin_doc_string(&decl_name);
     lift_io(t, removed)?;
-    c::term_remove_doc_string_core(t, decl_name.clone())?;
+    remove_doc_string_core_term(t, decl_name.clone())?;
     add_verso_doc_string_from_string(t, decl_name, md)
 }
 
@@ -910,4 +910,57 @@ pub fn add_verso_mod_doc_string_core_term(
         }
         _ => unreachable!("an Except is an error or a value"),
     }
+}
+
+/// `removeDocStringCore declName` (Lean.DocString.Extension) in `TermElabM`: the declaration's
+/// Markdown docstring erased (on the main branch).
+pub fn remove_doc_string_core_term(
+    t: &mut TermM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+) -> R<()> {
+    use lean_containers::tree_map::TreeMapExt as _;
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _, WriteLog, WriteLogApi as _};
+    use slean_core::rt::CoreOps;
+    let env = t.inner().inner().env();
+    if lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+        .get()
+        .is_some()
+    {
+        let msg = m!(
+            "invalid doc string removal, declaration `",
+            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            "` is in an imported module"
+        );
+        return term_throw_error(t, msg);
+    }
+    type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<
+        lean_types::init::prelude::Name,
+        LString,
+    >;
+    let f = Closure::from_fn(1, move |mut args| {
+        let s = Prod::<lean_types::List<Obj>, NameMap>::from_obj(args.pop().expect("one argument"));
+        let (entries, state) = (s.fst().clone(), s.snd().clone());
+        drop(s);
+        Prod::new(
+            entries,
+            state.erase(lean_containers::name::quick_cmp, &decl_name),
+        )
+        .into_obj()
+    });
+    term_modify_env(t, |env| {
+        let ext = lean_calls::lean::doc_string::extension::DOC_STRING_EXT
+            .get()
+            .clone();
+        lean_calls::lean::environment::persistent_env_extension_modify_state::<Obj, Obj, Obj>(
+            lean_types::lean::environment::PersistentEnvExtension::from_obj(ext.into_obj()),
+            env,
+            f.into_obj(),
+            &AsyncMode::main_only(),
+            lean_types::init::prelude::Name::anonymous(),
+            true,
+            WriteLog::missing(),
+        )
+    });
+    Ok(())
 }

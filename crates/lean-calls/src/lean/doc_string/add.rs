@@ -97,6 +97,4 @@ lean_obj::import! {
     pub fn add_core_throw_error(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_parseVersoDocString_spec__0"(_, msg, m..2);
     /// `Lean.throwError._at_.Lean.addVersoDocString.spec_1` (calls-aux.txt)
     pub fn add_term_throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_addVersoDocString_spec__1"(_, msg, m..6);
-    /// `Lean.removeDocStringCore._at_.Lean.makeDocStringVerso.spec_0` (calls-aux.txt)
-    pub fn term_remove_doc_string_core(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_removeDocStringCore___at___00Lean_makeDocStringVerso_spec__0"(decl_name, m..6);
 }
