@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1f383f99a5de7f92
+//! ports.txt fingerprint: af31bc4adf2de3fc
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9446,6 +9446,11 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Theorems_eraseDecl(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::tactic::grind::theorems::Theorems<lean_obj::Obj> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_Theorems_eraseDecl___boxed;
         red_arg l_Lean_Meta_Grind_Theorems_eraseDecl___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Grind_Theorems_eraseDecl___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.getProofWithFreshMVarLevels" = crate::theorems::get_proof_with_fresh_mvar_levels {
+        fn l_Lean_Meta_Grind_getProofWithFreshMVarLevels(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::TheoremLike<lean_obj::Obj>, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Grind_getProofWithFreshMVarLevels___boxed;
+        red_arg l_Lean_Meta_Grind_getProofWithFreshMVarLevels___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Grind_getProofWithFreshMVarLevels___redArg___boxed;
     }
 }
 
