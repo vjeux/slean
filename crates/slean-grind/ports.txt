@@ -1432,3 +1432,7 @@ Lean.Meta.Grind.EMatch.M.run' = ematch_round::entry_m_run_prime
 # pending: Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.collectDecVars = arith::cutsat::proof::entry_diseq_collect_dec_vars
 # pending: Lean.Meta.Grind.Arith.Cutsat.UnsatProof.collectDecVars = arith::cutsat::proof::entry_unsat_proof_collect_dec_vars
 # pending: Lean.Meta.Grind.Arith.Cutsat.reorderDiseqSplits = arith::cutsat::reorder_vars::entry_reorder_diseq_splits
+# pending: Lean.Meta.Grind.getMethodsRef = action::get_methods_ref
+# pending: Lean.Meta.Grind.getMethods = action::get_methods
+# pending: Lean.Meta.Grind.EvalTactic.skip = action::eval_tactic_skip
+# pending: Lean.Meta.Grind.hashEMatchTheoremPtr = emt_misc::hash_ematch_theorem_ptr

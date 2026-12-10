@@ -932,3 +932,18 @@ pub fn entry_goal_m_run(
 pub fn entry_goal_m_run_prime(m: &mut GrindM<'_>, goal: Goal, x: Obj) -> Res<Goal> {
     Ok(goal_m_run(m, goal, |g| call_goal_m(g, &x))?.1)
 }
+
+/// `getMethodsRef` (`Types.lean`): GrindM's `Methods` reader as a `MethodsRef`.
+pub fn get_methods_ref(m: &mut GrindM<'_>) -> Res<Obj> {
+    Ok(m.ctx().clone().into_obj())
+}
+
+/// `getMethods` (`Types.lean`): GrindM's `Methods` reader.
+pub fn get_methods(m: &mut GrindM<'_>) -> Res<lean_types::lean::meta::tactic::grind::types::Methods> {
+    Ok(m.ctx().clone())
+}
+
+/// `EvalTactic.skip goal stx` (`Types.lean`): `[goal]`.
+pub fn eval_tactic_skip(_m: &mut GrindM<'_>, goal: Goal, _stx: TSyntax) -> Res<List<Goal>> {
+    Ok(List::from_vec(vec![goal]))
+}
