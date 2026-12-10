@@ -1991,13 +1991,7 @@ fn mk_ring_context(m: &mut PM<'_>, h: Expr) -> Res<Expr> {
     if !get(goal(m))?.used_comm_ring() {
         return Ok(h);
     }
-    let Some(ring_id) =
-        lean_calls::lean::meta::tactic::grind::arith::cutsat::comm_ring::get_int_ring_id_q(goal(
-            m,
-        ))?
-        .get()
-        .cloned()
-    else {
+    let Some(ring_id) = get_int_ring_id_q(goal(m))?.get().cloned() else {
         return Ok(h);
     };
     let rctx = lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context::mk(
@@ -2172,4 +2166,10 @@ pub fn entry_to_context_expr_core(
     ty: &Expr,
 ) -> Res<Expr> {
     to_context_expr_core(m, vars, ty)
+}
+
+/// `getIntRingId?` (`Cutsat/CommRing.lean`): the commutative-ring id of `Int`.
+pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
+    let int = lean_calls::lean::meta::sym::sym_m::get_int_expr(crate::handles::sym(g))?;
+    crate::arith::comm_ring::ring_id::get_comm_ring_id(g, int)
 }
