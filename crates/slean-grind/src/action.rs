@@ -806,3 +806,43 @@ pub fn saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
 pub fn entry_saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
     saved_state_restore(m, b)
 }
+
+/// `ActionResult.toMessageData r`: `closed [tactics]` or `stuck [goals]`.
+pub fn action_result_to_message_data(r: &ActionResult) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    use lean_types::lean::meta::tactic::grind::types::ActionResultView;
+    match r.view() {
+        ActionResultView::Closed { seq } => {
+            let ms: Vec<MessageData> = seq
+                .iter()
+                .map(|t| {
+                    lean_calls::lean::message::of_syntax(
+                        lean_types::init::prelude::Syntax::from_obj(t.clone().into_obj()),
+                    )
+                })
+                .collect();
+            slean_core::m!(
+                "closed ",
+                slean_core::rt::message::of_list(List::from_vec(ms))
+            )
+        }
+        ActionResultView::Stuck { gs } => {
+            let ms: Vec<MessageData> = gs
+                .iter()
+                .map(|g| MessageData::of_goal(g.mvar_id().clone()))
+                .collect();
+            slean_core::m!(
+                "stuck ",
+                slean_core::rt::message::of_list(List::from_vec(ms))
+            )
+        }
+        _ => slean_core::m!(""),
+    }
+}
+
+/// `ActionResult.toMessageData`'s C entry signature.
+pub fn entry_action_result_to_message_data(
+    r: &ActionResult,
+) -> lean_types::lean::message::MessageData {
+    action_result_to_message_data(r)
+}
