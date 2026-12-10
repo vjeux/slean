@@ -1191,3 +1191,33 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     lean_calls::lean::elab::builtin_term::pop_scope_at_elab_open(m)?;
     r
 }
+
+/// `elabDeclName`: `decl_name%`: the current declaration's name as a quoted name term.
+pub fn elab_decl_name(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: lean_types::Option<Expr>,
+) -> core::result::Result<Expr, Exception> {
+    let exp = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        |m, _args| {
+            (|| -> core::result::Result<lean_obj::Obj, Exception> {
+                let Some(n) = tem::get_decl_name_q(m)?.get().cloned() else {
+                    let msg = string_to_message_data(LString::new(
+                        "invalid `decl_name%` macro, the declaration name is not available",
+                    ));
+                    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                    unreachable!("throwError returns no value")
+                };
+                use lean_types::init::meta::defs::QuoteApi as _;
+                let quote = lean_calls::init::meta::defs::INST_QUOTE_NAME_MK_STR1
+                    .get()
+                    .quote()
+                    .clone();
+                Ok(lean_obj::closure::Closure::cast_ref(&quote).apply1(n.into_obj()))
+            })()
+            .map_err(|e| e.into_obj())
+        },
+    );
+    tem::adapt_expander(m, exp.into_obj(), stx, expected_type_q)
+}

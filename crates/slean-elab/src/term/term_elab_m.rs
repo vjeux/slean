@@ -1990,7 +1990,7 @@ pub fn apply_attributes_at(
     application_time: lean_types::lean::attributes::AttributeApplicationTime,
 ) -> TermResult<()> {
     use lean_types::BoxedApi;
-    lean_calls::lean::elab::term::term_elab_m::apply_attributes_core(
+    apply_attributes_core(
         m,
         decl_name,
         attrs,
@@ -2005,12 +2005,7 @@ pub fn apply_attributes(
     decl_name: Name,
     attrs: LArray<lean_types::lean::elab::attributes::Attribute>,
 ) -> TermResult<()> {
-    lean_calls::lean::elab::term::term_elab_m::apply_attributes_core(
-        m,
-        decl_name,
-        attrs,
-        LOption::none(),
-    )?;
+    apply_attributes_core(m, decl_name, attrs, LOption::none())?;
     Ok(())
 }
 
@@ -3763,13 +3758,50 @@ fn for_each_expr_with_exposed_level_mvars_visit(
 
 /// `forEachExprWithExposedLevelMVars e f`: `f` on each subterm (whole applications) of `e` with
 /// level metavariables, those exposed for printing.
+///
+/// Lean's `visit e |>.run e |>.run {}` applies the trailing `{}` as the `TermElabM` context: the
+/// visit (and every `f` call) runs under the default `Term.Context`, not the caller's. The compiled
+/// code does the same, and its `_redArg` entry (the one callers use) is not even passed the
+/// caller's context.
 pub fn for_each_expr_with_exposed_level_mvars(
     m: &mut TermM<'_>,
     e: Expr,
     f: Obj,
 ) -> TermResult<()> {
     let cache = std::rc::Rc::new(std::cell::RefCell::new(ExposedLevelMVarsCache::default()));
-    for_each_expr_with_exposed_level_mvars_visit(m, &e, false, &e, &f, &cache)
+    let ctx = default_term_context();
+    m.with_ctx(&ctx, |m| {
+        for_each_expr_with_exposed_level_mvars_visit(m, &e, false, &e, &f, &cache)
+    })
+}
+
+/// The `Term.Context` built by `{}`: every field at its default.
+fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
+    use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi};
+    let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
+    // `{}` for a `NameMap`: the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, a boxed scalar).
+    let empty_map = || Obj::boxed(1);
+    Context::mk(
+        LOption::none(),
+        lean_types::List::nil(),
+        true,
+        true,
+        LOption::none(),
+        never.into_obj(),
+        empty_map(),
+        empty_map(),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        LOption::none(),
+        true,
+        false,
+        true,
+        LArray::new(),
+    )
 }
 
 /// The identifier a syntax quotation builds for `` `(c) `` with `c` the dotted name `parts`: the
@@ -4076,5 +4108,190 @@ pub fn mk_coe(
         body,
         true,
         "",
+    )
+}
+
+/// `applyAttributesCore declName attrs applicationTime?` (private in Lean): each attribute applied
+/// to `declName` (only those of the given application time, when one is given), with its info
+/// node, trace node and logged errors.
+pub fn apply_attributes_core(
+    m: &mut TermM<'_>,
+    decl_name: Name,
+    attrs: LArray<lean_types::lean::elab::attributes::Attribute>,
+    application_time_q: LOption<
+        lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>,
+    >,
+) -> TermResult<()> {
+    use lean_obj::closure::Closure;
+    use lean_types::monad::TermFamily;
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
+    let is_anonymous =
+        lean_containers::name::quick_cmp(&decl_name, &anonymous) == std::cmp::Ordering::Equal;
+    let x = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+        if is_anonymous {
+            return Ok(Obj::boxed(0));
+        }
+        let (dn, attrs, time_q) = (decl_name.clone(), attrs.clone(), application_time_q.clone());
+        let body = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+            (|| -> TermResult<()> {
+                use lean_types::lean::elab::attributes::AttributeApi as _;
+                for attr in attrs.iter() {
+                    let exporting = attr.kind() as u8 != lean_types::lean::attributes::AttributeKind::Local as u8
+                        && !lean_calls::lean::private_name::is_private_name(&dn);
+                    let (attr2, dn2, time2) = (attr.clone(), dn.clone(), time_q.clone());
+                    let k = Closure::from_monadic_fn::<TermFamily>(0, move |m, _args| {
+                        apply_attribute(m, &dn2, &attr2, &time2).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+                    });
+                    lean_calls::lean::elab::term::term_elab_m::with_exporting_at_apply_attributes_core(m, k.into_obj(), exporting)?;
+                }
+                Ok(())
+            })()
+            .map(|()| Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        });
+        with_decl_name(m, decl_name.clone(), body.into_obj()).map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::term::term_elab_m::profileit_m_at_apply_attributes_core(
+        m,
+        &LString::new("attribute application"),
+        &opts,
+        x.into_obj(),
+        anonymous,
+    )?;
+    Ok(())
+}
+
+/// One attribute of `applyAttributesCore`: `withTraceNode`, `withRef attr.stx` and `withLogging`
+/// around the attribute's `add`.
+fn apply_attribute(
+    m: &mut TermM<'_>,
+    decl_name: &Name,
+    attr: &lean_types::lean::elab::attributes::Attribute,
+    application_time_q: &LOption<
+        lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>,
+    >,
+) -> TermResult<()> {
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let stx = attr.stx().clone();
+    let stx_msg = stx.clone();
+    let msg = move |_m: &mut TermM<'_>, _r: &TermResult<()>| -> TermResult<MessageData> {
+        Ok(MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(LString::new("applying [")),
+                lean_calls::lean::message::of_syntax(stx_msg.clone()),
+            ),
+            lean_calls::lean::message::string_to_message_data(LString::new("]")),
+        ))
+    };
+    let (dn, attr2, time2) = (decl_name.clone(), attr.clone(), application_time_q.clone());
+    let body = move |m: &mut TermM<'_>| -> TermResult<()> {
+        let r = stx.clone();
+        with_ref(m, &r, move |m| {
+            let run = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                0,
+                move |m, _args| {
+                    run_attribute(m, &dn, &attr2, &time2)
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            lean_calls::lean::elab::term::term_elab_m::with_logging_at_apply_attributes_core(
+                m,
+                run.into_obj(),
+            )
+            .map(|_| ())
+        })
+    };
+    slean_core::rt::trace::with_trace_node(
+        m,
+        &crate::options::name_of(&["Elab", "attribute"]),
+        slean_core::rt::trace::default_trace_result,
+        msg,
+        body,
+        true,
+        "",
+    )
+}
+
+/// The attribute implementation's `add`, under an info node when info trees are enabled.
+fn run_attribute(
+    m: &mut TermM<'_>,
+    decl_name: &Name,
+    attr: &lean_types::lean::elab::attributes::Attribute,
+    application_time_q: &LOption<
+        lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>,
+    >,
+) -> TermResult<()> {
+    use crate::info_tree::main::InfoTreeM;
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::lean::elab::info_tree::types::{ElabInfo, ElabInfoApi, Info, InfoApi};
+    let env = m.inner().inner().with_state(|s| {
+        use lean_types::lean::core_m::StateApi as _;
+        s.env().clone()
+    });
+    let attr_impl =
+        match lean_calls::lean::attributes::get_attribute_impl(env, attr.name().clone()).view() {
+            ExceptView::Error { a0 } => {
+                use lean_types::init::data::format::basic::{Format, FormatApi};
+                let msg = lean_calls::lean::message::of_format(Format::text(a0.clone()));
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)?;
+                unreachable!("throwError returns no value")
+            }
+            ExceptView::Ok { a0 } => a0.clone(),
+        };
+    let core = attr_impl.to_attribute_impl_core().clone();
+    if let Some(t) = application_time_q.get() {
+        if lean_types::BoxedApi::get(t) as u8 != core.application_time() as u8 {
+            return Ok(());
+        }
+    }
+    let stx = attr.stx().clone();
+    let add = attr_impl.add().clone();
+    let kind = attr.kind() as usize;
+    let dn = decl_name.clone();
+    let run = move |m: &mut TermM<'_>| -> TermResult<()> {
+        lean_obj::closure::Closure::cast_ref(&add)
+            .call(
+                m.inner_mut().inner_mut(),
+                vec![
+                    dn.clone().into_obj(),
+                    stx.clone().into_obj(),
+                    Obj::boxed(kind),
+                ],
+            )
+            .map(|_| ())
+            .map_err(Exception::from_obj)
+    };
+    let elaborator = core.r#ref().clone();
+    if !m.get_info_state().enabled() {
+        return run(m);
+    }
+    let stx = attr.stx().clone();
+    let (el2, stx2) = (elaborator.clone(), stx.clone());
+    crate::info_tree::main::with_info_context(
+        m,
+        move |m| {
+            let r = run(m);
+            let head = lean_calls::init::prelude::get_arg(&stx2, &lean_obj::Nat::from_u64(0));
+            if lean_calls::init::prelude::is_ident(&head)
+                || lean_calls::init::meta::defs::is_atom(&head)
+            {
+                let ci = lean_types::lean::elab::info_tree::types::CommandInfo::from_obj(
+                    ElabInfo::mk(el2.clone(), head).into_obj(),
+                );
+                crate::info_tree::main::push_info_leaf(m, Info::of_command_info(ci));
+            }
+            r
+        },
+        move |_m| {
+            let ci = lean_types::lean::elab::info_tree::types::CommandInfo::from_obj(
+                ElabInfo::mk(elaborator, stx).into_obj(),
+            );
+            Ok(Info::of_command_info(ci))
+        },
     )
 }

@@ -1488,3 +1488,21 @@ pub fn elab_struct_inst_view(
         r
     })
 }
+
+/// `PendingField.isReady pendingField hasDep` (private in Lean): the field has a default value
+/// whose dependencies all satisfy `hasDep`.
+pub fn pending_field_is_ready(
+    pending_field: lean_types::lean::elab::struct_inst::PendingField,
+    has_dep: Obj,
+) -> bool {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::elab::struct_inst::PendingFieldApi as _;
+    let Some(val) = pending_field.val_q().get() else {
+        return false;
+    };
+    let has_dep = Closure::cast_ref(&has_dep);
+    val.fst().foldl(true, |all, n| {
+        all && has_dep.apply1(n.clone().into_obj()).unbox() == Some(1)
+    })
+}

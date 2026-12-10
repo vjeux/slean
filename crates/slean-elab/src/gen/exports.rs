@@ -1080,8 +1080,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Meta_WrapInstance, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Compiler_NoncomputableAttr] meta [];
     forward [
-        l_Lean_Elab_Term_elabDeclName(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabDeclName def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_elabDeclName___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabDeclName (boxed)
         l_Lean_Elab_Term_elabIncludeStr(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabIncludeStr def (TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Term_elabIncludeStr___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabIncludeStr (boxed)
         l_Lean_Elab_Term_elabIncludeStr___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.elabIncludeStr._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -1262,6 +1260,10 @@ lean_obj::export! {
     port "Lean.Elab.Term.elabOpen" = crate::builtin_term::elab_open {
         fn l_Lean_Elab_Term_elabOpen(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_elabOpen___boxed;
+    }
+    port "Lean.Elab.Term.elabDeclName" = crate::builtin_term::elab_decl_name {
+        fn l_Lean_Elab_Term_elabDeclName(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_elabDeclName___boxed;
     }
 }
 
@@ -4902,6 +4904,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView(x0: lean_types::lean::elab::struct_inst::StructInstView, x1: lean_types::init::prelude::Name, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstView___boxed;
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.isReady" = crate::struct_inst::pending_field_is_ready {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_isReady(x0: lean_types::lean::elab::struct_inst::PendingField, x1: lean_obj::Obj) -> bool;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_PendingField_isReady___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -5944,6 +5950,10 @@ lean_obj::export! {
     port "Lean.Elab.Term.mkCoe" = crate::term::term_elab_m::mk_coe {
         fn l_Lean_Elab_Term_mkCoe(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::Option<lean_obj::LString>, x4: lean_types::Option<lean_obj::Obj>, x5: lean_types::Option<lean_obj::Obj>, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_mkCoe___boxed;
+    }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.applyAttributesCore" = crate::term::term_elab_m::apply_attributes_core {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore(x0: lean_types::init::prelude::Name, x1: lean_obj::LArray<lean_types::lean::elab::attributes::Attribute>, x2: lean_types::Option<lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TermM<'_>;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_applyAttributesCore___boxed;
     }
 }
 
