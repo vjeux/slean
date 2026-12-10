@@ -772,13 +772,7 @@ fn assert_at(
             prop,
             proof,
         )?;
-        return lean_calls::lean::meta::tactic::grind::intro::intros(
-            m,
-            generation.clone(),
-            goal.with_mvar_id(id),
-            kna.clone(),
-            kp.clone(),
-        );
+        return crate::action::intros(m, generation, goal.with_mvar_id(id), kna, kp);
     }
     with_goal_context(m, &goal.clone(), |m| {
         let ((), goal) = crate::action::goal_m_run(m, goal, |g| {

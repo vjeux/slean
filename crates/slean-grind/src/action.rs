@@ -667,3 +667,95 @@ pub fn entry_loop(
 ) -> Res<ActionResult> {
     action_loop(m, n.clone(), x, goal, kp)
 }
+
+slean_sym::name! {
+    K_SORRY = "Lean.Parser.Tactic.Grind.sorry",
+}
+
+/// `Action.run goal a`: `a` on the goal, both continuations closing an inconsistent goal, else
+/// (tracing with `useSorry`) admitting it as `sorry`, else leaving it stuck.
+pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> {
+    let k = cont(|m, goal| {
+        use lean_types::init::grind::config::ConfigApi;
+        if inconsistent(&goal) {
+            return Ok(ActionResult::closed(List::nil()));
+        }
+        let cfg = crate::grind_m::get_config(m)?;
+        if cfg.trace() && cfg.use_sorry() {
+            lean_calls::lean::meta::tactic::util::admit(
+                grind_meta(m),
+                goal.mvar_id().clone(),
+                true,
+            )?;
+            let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+            let info = core_ref_info(core);
+            let tac = quoted(&info, K_SORRY.get(), vec![atom(&info, "sorry")]);
+            return Ok(ActionResult::closed(List::from_vec(vec![tac])));
+        }
+        Ok(ActionResult::stuck(List::from_vec(vec![goal])))
+    });
+    run_action(m, a, goal, k.clone(), k)
+}
+
+/// `Action.run`'s C entry signature.
+pub fn entry_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> {
+    action_run(m, goal, a)
+}
+
+/// `hugeNumber` (private, `Intro.lean`): the loops' bound.
+fn huge_number() -> Nat {
+    Nat::small(1_000_000)
+}
+
+/// A Lean `Action` (`goal kna kp`) built from a Rust function.
+fn action_of(f: impl Fn(&mut GrindM<'_>, Goal, &Obj, &Obj) -> Res<ActionResult> + 'static) -> Obj {
+    use lean_types::monad::GrindFamily;
+    Closure::from_monadic_fn::<GrindFamily>(3, move |m, args| {
+        let g = Goal::from_obj(args[0].clone());
+        f(m, g, &args[1], &args[2])
+            .map(|r| r.into_obj())
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+/// `Action.intros generation goal kna kp` (`Intro.lean`): `ungroup >> (intro generation).loop
+/// hugeNumber >> group`.
+pub fn intros(
+    m: &mut GrindM<'_>,
+    generation: &Nat,
+    goal: Goal,
+    kna: &Obj,
+    kp: &Obj,
+) -> Res<ActionResult> {
+    let gen1 = generation.clone();
+    let intro = action_of(move |m, g, kna, kp| crate::intro::action_intro(m, &gen1, g, kna, kp));
+    let kp1 = kp.clone();
+    let k_group = cont(move |m, g| group(m, g, &kp1));
+    let after_ungroup =
+        cont(move |m, g| action_loop(m, huge_number(), intro.clone(), g, k_group.clone()));
+    let _ = kna;
+    ungroup(m, goal, &after_ungroup)
+}
+
+/// `Action.assertAll goal kna kp` (`Intro.lean`): `assertNext.loop hugeNumber`.
+pub fn assert_all(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
+    let next = action_of(|m, g, kna, kp| crate::intro::assert_next(m, g, kna, kp));
+    action_loop(m, huge_number(), next, goal, kp.clone())
+}
+
+/// `Action.intros`'s C entry signature.
+pub fn entry_intros(
+    m: &mut GrindM<'_>,
+    generation: &Nat,
+    goal: Goal,
+    kna: &Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    intros(m, generation, goal, kna, &kp)
+}
+
+/// `Action.assertAll`'s C entry signature (`kna` unused).
+pub fn entry_assert_all(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
+    assert_all(m, goal, &kp)
+}

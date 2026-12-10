@@ -251,22 +251,16 @@ pub fn split_next(
     let kp_c = kp.clone();
     let after_intros = Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
         let g = Goal::from_obj(args[0].clone());
-        lean_calls::lean::meta::tactic::grind::intro::assert_all(m, g, &kp_c, kp_c.clone())
+        crate::action::assert_all(m, g, &kp_c)
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())
     })
     .into_obj();
     let after_split = Closure::from_monadic_fn::<GrindFamily>(1, move |m, args| {
         let g = Goal::from_obj(args[0].clone());
-        lean_calls::lean::meta::tactic::grind::intro::intros(
-            m,
-            gen_new.clone(),
-            g,
-            after_intros.clone(),
-            after_intros.clone(),
-        )
-        .map(|r| r.into_obj())
-        .map_err(|e| e.into_obj())
+        crate::action::intros(m, &gen_new, g, &after_intros, &after_intros)
+            .map(|r| r.into_obj())
+            .map_err(|e| e.into_obj())
     })
     .into_obj();
     split_core(
