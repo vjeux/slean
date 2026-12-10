@@ -3,3 +3,4 @@ pub mod discr_tree;
 pub mod rewrite;
 pub mod simp_m;
 pub mod theorems;
+pub mod variant;

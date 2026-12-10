@@ -21,6 +21,8 @@ pub mod lint;
 pub mod main_;
 pub mod param;
 pub mod quote;
+pub mod register_sym_d_simp;
+pub mod register_sym_simp;
 pub mod rewrite;
 pub mod runtime;
 pub mod show_state;

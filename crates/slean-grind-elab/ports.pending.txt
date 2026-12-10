@@ -104,3 +104,8 @@ _private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elab
 _private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocAndThen = d_simproc_dsl_builtin::elab_d_simproc_and_then
 _private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocOrElse = d_simproc_dsl_builtin::elab_d_simproc_or_else
 _private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocParen = d_simproc_dsl_builtin::elab_d_simproc_paren
+_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOptionSimprocSyntax = register_sym_simp::entry_validate_option_simproc_syntax
+_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOptionDischargerSyntax = register_sym_simp::entry_validate_option_discharger_syntax
+_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.elabRegisterSymSimp = register_sym_simp::elab_register_sym_simp
+_private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.validateOptionDSimprocSyntax = register_sym_d_simp::entry_validate_option_d_simproc_syntax
+_private.Lean.Elab.Tactic.Grind.RegisterSymDSimp.0.Lean.Elab.Command.elabRegisterSymDSimp = register_sym_d_simp::elab_register_sym_d_simp
