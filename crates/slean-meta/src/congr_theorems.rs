@@ -395,8 +395,146 @@ pub fn is_hcongr_reserved_name_suffix(s: &str) -> bool {
     }
 }
 
+slean_core::static_name! {
+    C_CONGR_THM = "congr.thm";
+}
+
+/// `PANIC at <decl> Lean.Meta.CongrTheorems:<line>:<col>: unreachable code has been reached`,
+/// then `default` (a `MetaM` default throws the default exception).
+fn congr_unreachable<T>(decl: &str, line: usize, col: usize) -> MetaResult<T> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let text = format!(
+        "PANIC at {decl} Lean.Meta.CongrTheorems:{line}:{col}: unreachable code has been reached"
+    );
+    let _: Nat = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+        lean_obj::LString::new(&text),
+    );
+    Err(lc::exception::INST_INHABITED_EXCEPTION
+        .get()
+        .default()
+        .clone())
+}
+
+/// The congruence theorem stored under the reserved name `thm_name` (realized first when not on
+/// the current branch): its proof at `levels`, its type and its recorded argument kinds.
+fn congr_theorem_for_reserved_name(
+    m: &mut MetaM<'_>,
+    thm_name: &Name,
+    levels: lean_types::List<lean_types::lean::level::Level>,
+    decl: &str,
+    line: usize,
+) -> MetaResult<Option<CongrTheorem>> {
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    if !lc::environment::contains_on_branch(&m.env(), thm_name) {
+        lc::reserved_name_action::execute_reserved_name_action(m.inner_mut(), thm_name.clone())?;
+    }
+    let proof = Expr::r#const(thm_name.clone(), levels);
+    let ty = m.infer_type(proof.clone())?;
+    let ext = lc::meta::congr_theorems::CONGR_KINDS_EXT.get();
+    let async_mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let kinds = lc::env_extension::find_q(
+        lean_types::init::prelude::Inhabited::mk(LArray::new()),
+        ext,
+        m.env(),
+        thm_name.clone(),
+        &async_mode,
+        0,
+    );
+    let Some(arg_kinds) = kinds.get().cloned() else {
+        return congr_unreachable(decl, line, 8);
+    };
+    Ok(Some(CongrTheorem::mk(ty, proof, arg_kinds)))
+}
+
+/// `mkHCongrWithArityForConst? declName levels numArgs`: the reserved `hcongr_<numArgs>`
+/// theorem of `declName`; none when anything fails.
+pub fn mk_h_congr_with_arity_for_const_q(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    levels: lean_types::List<lean_types::lean::level::Level>,
+    num_args: &Nat,
+) -> MetaResult<Option<CongrTheorem>> {
+    let thm_name = Name::str(
+        decl_name,
+        lean_obj::LString::new(&format!("hcongr_{num_args}")),
+    );
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            congr_theorem_for_reserved_name(
+                m,
+                &thm_name,
+                levels,
+                "Lean.Meta.mkHCongrWithArityForConst?",
+                461,
+            )
+        },
+        |_, _| Ok(None),
+    )
+}
+
+/// `mkCongrSimpForConst? declName levels`: the reserved `congr_simp` theorem of `declName`; a
+/// failure is traced (`congr.thm`) and gives none.
+pub fn mk_congr_simp_for_const_q(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    levels: lean_types::List<lean_types::lean::level::Level>,
+) -> MetaResult<Option<CongrTheorem>> {
+    let thm_name = Name::str(decl_name, lean_obj::LString::new("congr_simp"));
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            congr_theorem_for_reserved_name(
+                m,
+                &thm_name,
+                levels,
+                "Lean.Meta.mkCongrSimpForConst?",
+                478,
+            )
+        },
+        |m, ex| {
+            if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_CONGR_THM.get()) {
+                let msg = m!(
+                    "failed to generate `",
+                    slean_core::rt::message::of_name(&thm_name),
+                    "` ",
+                    lc::exception::to_message_data(ex)
+                );
+                slean_core::rt::trace::add_trace(m, C_CONGR_THM.get(), msg)?;
+            }
+            Ok(None)
+        },
+    )
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    pub fn mk_h_congr_with_arity_for_const_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        levels: lean_types::List<lean_types::lean::level::Level>,
+        num_args: Nat,
+    ) -> MetaResult<lean_types::Option<CongrTheorem>> {
+        Ok(lean_types::Option::from_option(
+            super::mk_h_congr_with_arity_for_const_q(m, decl_name, levels, &num_args)?,
+        ))
+    }
+    pub fn mk_congr_simp_for_const_q(
+        m: &mut MetaM<'_>,
+        decl_name: Name,
+        levels: lean_types::List<lean_types::lean::level::Level>,
+    ) -> MetaResult<lean_types::Option<CongrTheorem>> {
+        Ok(lean_types::Option::from_option(
+            super::mk_congr_simp_for_const_q(m, decl_name, levels)?,
+        ))
+    }
 
     pub fn is_hcongr_reserved_name_suffix(s: lean_obj::LString) -> bool {
         super::is_hcongr_reserved_name_suffix(s.as_str())

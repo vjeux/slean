@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e3160cd3e67e5f4d
+//! ports.txt fingerprint: aabf03f24457d34d
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6139,6 +6139,18 @@ lean_obj::export! {
     port "Lean.Meta.instantiateMVarsProfiling" = crate::basic_misc::exports::instantiate_mvars_profiling {
         fn l_Lean_Meta_instantiateMVarsProfiling(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_instantiateMVarsProfiling___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_congrtheorems_pending;
+    port "Lean.Meta.mkHCongrWithArityForConst?" = crate::congr_theorems::exports::mk_h_congr_with_arity_for_const_q {
+        fn l_Lean_Meta_mkHCongrWithArityForConst_x3f(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>, x2: lean_obj::Nat, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkHCongrWithArityForConst_x3f___boxed;
+    }
+    port "Lean.Meta.mkCongrSimpForConst?" = crate::congr_theorems::exports::mk_congr_simp_for_const_q {
+        fn l_Lean_Meta_mkCongrSimpForConst_x3f(x0: lean_types::init::prelude::Name, x1: lean_types::List<lean_types::lean::level::Level>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::meta::congr_theorems::CongrTheorem> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_mkCongrSimpForConst_x3f___boxed;
     }
 }
 

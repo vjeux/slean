@@ -959,3 +959,5 @@ Lean.PPContext.runMetaM = basic_misc::exports::pp_context_run_meta_m
 # pending (batch off until the landing gate): Lean.Meta.getFloat32Value? = lit_values::exports::get_float32_value_q
 # pending (batch off until the landing gate): Lean.Meta.isLitValue = lit_values::exports::is_lit_value
 # pending (batch off until the landing gate): Lean.Meta.normLitValue = lit_values::exports::norm_lit_value
+# pending (batch off until the landing gate): Lean.Meta.mkHCongrWithArityForConst? = congr_theorems::exports::mk_h_congr_with_arity_for_const_q
+# pending (batch off until the landing gate): Lean.Meta.mkCongrSimpForConst? = congr_theorems::exports::mk_congr_simp_for_const_q
