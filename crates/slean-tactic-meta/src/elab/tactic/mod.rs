@@ -8,4 +8,5 @@ pub mod meta;
 pub mod rwa;
 pub mod simp_trace;
 pub mod simpa;
+pub mod simproc;
 pub mod r#try;
