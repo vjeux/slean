@@ -1,7 +1,6 @@
 //! Port of Lake's `Lake.Config.LeanConfig` (`src/lake/Lake/Config/LeanConfig.lean`): the backend and
-//! build type enumerations. `BuildType.leanOptions` (a `NameMap`), the `LeanConfig` configuration's
-//! generated code and the derived instances are the original's. Lake code is not under a heartbeat
-//! budget.
+//! build type enumerations and the build type's options. The `LeanConfig` configuration's generated
+//! code and the derived instances are the original's. Lake code is not under a heartbeat budget.
 //!
 //! `Backend`: 0 `c`, 1 `llvm`, 2 `default`; `BuildType`: 0 `debug`, 1 `relWithDebInfo`,
 //! 2 `minSizeRel`, 3 `release`.
@@ -88,4 +87,20 @@ mod tests {
         assert_eq!(decapitalize(""), "");
         assert_eq!((or_prefer_left(2, 1), or_prefer_left(0, 1)), (1, 0));
     }
+}
+
+/// `Lake.BuildType.leanOptions t`: `debugAssertions := true` for `debug`, else none (a
+/// `LeanOptions` is its `NameMap LeanOptionValue`).
+pub fn build_type_lean_options(t: u8) -> Obj {
+    use lean_containers::TreeMapExt;
+    use lean_types::init::prelude::{Name, NameApi};
+    type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj>;
+    let m = NameMap::empty();
+    if t != 0 {
+        return m.into_obj();
+    }
+    // `LeanOptionValue.ofBool true`: constructor 1 with the byte.
+    let v = Obj::new_ctor(1, [], 1).u8(0, 1).finish();
+    let k = Name::str(Name::anonymous(), LString::new("debugAssertions"));
+    m.insert(lean_containers::name::quick_cmp, k, v).into_obj()
 }

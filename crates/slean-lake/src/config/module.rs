@@ -1,7 +1,6 @@
 //! Port of Lake's `Lake.Config.Module` (`src/lake/Lake/Config/Module.lean`): a module's source and
-//! build file paths, module sets and maps, and the library lookups. `Module.postponeCompile`
-//! (an option of the module's options) and the instances are the original's. Lake code is not
-//! under a heartbeat budget.
+//! build file paths, options, module sets and maps, and the library lookups. The instances are the
+//! original's. Lake code is not under a heartbeat budget.
 //!
 //! A `Module` holds its `LeanLib` (field 0) and name (1); a `LeanLib` its `Package` (0) and
 //! `LeanLibConfig` (2, whose `srcDir` is field 1); a `Package` its `dir` (4) and `PackageConfig`
@@ -375,6 +374,26 @@ pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
 /// `Lake.Module.dynlibSuffix`: `-1`.
 pub fn module_dynlib_suffix() -> LString {
     LString::new("-1")
+}
+
+lean_obj::global! {
+    pub static POSTPONE_COMPILE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Compiler_compiler_postponeCompile";
+}
+
+lean_obj::import! {
+    /// `Lean.LeanOptions.toOptions`.
+    fn lean_options_to_options(o: LeanOptions) -> lean_types::lean::data::options::Options = "l_Lean_LeanOptions_toOptions";
+}
+
+/// `Lake.Module.postponeCompile`: the module's `compiler.postponeCompile` option (its options are
+/// its library's).
+pub fn module_postpone_compile(m: &Obj) -> bool {
+    use lean_types::containers::BoxedApi;
+    let opts = lean_options_to_options(lib_cfg::lean_options(m_lib(m)));
+    let inst = lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+        .get()
+        .clone();
+    lean_calls::lean::data::options::option_get(inst, &opts, POSTPONE_COMPILE.get()).get()
 }
 
 /// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.

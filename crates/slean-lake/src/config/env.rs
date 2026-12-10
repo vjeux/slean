@@ -540,3 +540,49 @@ pub fn vars(env: Obj) -> Vars {
     ));
     LArray::from_vec(v)
 }
+
+/// `NameMap.fromJson?` of strings: a JSON object's string values under their keys as names
+/// (`[anonymous]` the anonymous name), in key order.
+fn name_map_of_strings(j: &lean_types::lean::data::json::basic::Json) -> Result<Obj, String> {
+    use lean_containers::TreeMapExt;
+    use lean_types::init::prelude::{Name, NameApi, NameView};
+    type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj>;
+    type JsonMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
+    let Some(c) = j.as_obj().ctor().filter(|c| c.tag() == 5) else {
+        let p =
+            lean_calls::lean::data::json::printer::pretty(j.clone(), &lean_obj::Nat::from_u64(80));
+        return Err(format!("expected a `NameMap`, got '{}'", p.as_str()));
+    };
+    let r = JsonMap::cast_ref(c.field(0)).foldl(Ok(NameMap::empty()), |m, k, v| {
+        let m = m?;
+        if k.as_str() == "[anonymous]" {
+            let v = crate::util::json_object::json_str(v)?;
+            return Ok(m.insert(
+                lean_containers::name::quick_cmp,
+                Name::anonymous(),
+                v.into_obj(),
+            ));
+        }
+        let n = lean_calls::init::meta::defs::string_to_name(k.clone());
+        if matches!(n.view(), NameView::Anonymous) {
+            return Err(format!("expected a `Name`, got '{}'", k.as_str()));
+        }
+        let v = crate::util::json_object::json_str(v)?;
+        Ok(m.insert(lean_containers::name::quick_cmp, n, v.into_obj()))
+    });
+    r.map(NameMap::into_obj)
+}
+
+/// `Env.compute.computePkgUrlMap` (private): the package URLs of `LAKE_PKG_URL_MAP` (a JSON
+/// object), none when it is unset.
+pub fn env_compute_compute_pkg_url_map() -> Result<Obj, LString> {
+    use lean_containers::TreeMapExt;
+    type NameMap =
+        lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>;
+    let Some(s) = get_env("LAKE_PKG_URL_MAP") else {
+        return Ok(NameMap::empty().into_obj());
+    };
+    crate::config::cache::json_parse(&s)
+        .and_then(|j| name_map_of_strings(&j))
+        .map_err(|e| LString::new(&format!("'LAKE_PKG_URL_MAP' has invalid JSON: {e}")))
+}
