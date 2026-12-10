@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6064e7da609c3417
+//! ports.txt fingerprint: b4dbacb0aad0bc81
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2958,6 +2958,14 @@ lean_obj::export! {
     port "Lean.Parser.runParserAttributeHooks" = crate::safe::extension::builtin_entries::run_parser_attribute_hooks {
         fn l_Lean_Parser_runParserAttributeHooks(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Parser_runParserAttributeHooks___boxed;
+    }
+    port "Lean.Parser.mkParserOfConstantUnsafe" = crate::safe::extension::of_constant_entries::mk_parser_of_constant_unsafe {
+        fn l_Lean_Parser_mkParserOfConstantUnsafe(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: &lean_types::lean::environment::Context, x3: void) -> eio lean_types::Prod<lean_types::Boxed<bool>, lean_types::lean::parser::types::Parser>;
+        boxed l_Lean_Parser_mkParserOfConstantUnsafe___boxed;
+    }
+    port "Lean.Parser.resolveParserName" = crate::safe::extension::resolve_entries::resolve_parser_name {
+        fn l_Lean_Parser_resolveParserName(x0: lean_types::init::prelude::TSyntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::List<lean_types::lean::parser::extension::ParserResolution> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Parser_resolveParserName___boxed;
     }
 }
 

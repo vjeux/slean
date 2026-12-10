@@ -1955,10 +1955,8 @@ pub fn mk_parser_of_constant(
     ctx: &Obj,
 ) -> IoResult<(bool, Parser)> {
     let compile = descr_imports::compile_parser_descr_pap(categories.clone().into_obj());
-    let r = descr_imports::mk_parser_of_constant_unsafe(const_name, compile.into_obj(), ctx)?;
-    let pair: Prod<lean_types::Boxed<bool>, Parser> = Prod::from_obj(r);
-    use lean_types::BoxedApi as _;
-    Ok((pair.fst().get(), pair.snd().clone()))
+    let ctx = lean_types::lean::environment::Context::from_obj(ctx.clone());
+    mk_parser_of_constant_unsafe(const_name, &compile.into_obj(), &ctx)
 }
 
 /// `ParserExtension.OLeanEntry.toEntry s e` (private, ImportM): an imported entry, its parser
@@ -2230,5 +2228,118 @@ pub mod declare_entries {
     ) -> R {
         let add = b::name(&["Lean", "Parser", "addBuiltinTrailingParser"]);
         super::declare_builtin_parser(m, add, cat_name, decl_name, prio)
+    }
+}
+
+/// `mkParserOfConstantUnsafe constName compileParserDescr` (ImportM, its context `ctx`): whether
+/// the constant (a `Parser`, `TrailingParser`, `ParserDescr` or `TrailingParserDescr`) is a
+/// leading parser, and its parser (`evalConst`, descriptions compiled by `compileParserDescr`).
+pub fn mk_parser_of_constant_unsafe(
+    const_name: Name,
+    compile: &Obj,
+    ctx: &lean_types::lean::environment::Context,
+) -> IoResult<(bool, Parser)> {
+    use lean_types::lean::environment::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    let env = ctx.env();
+    let opts = ctx.opts();
+    let shown = || {
+        lean_calls::init::data::to_string::name::to_string(const_name.clone(), true)
+            .as_str()
+            .to_string()
+    };
+    let Some(info) =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), const_name.clone(), false)
+            .get()
+            .cloned()
+    else {
+        return Err(user_error(format!("Unknown constant `{}`", shown())));
+    };
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let head = match ty.view() {
+        ExprView::Const { decl_name, .. } => decl_name.clone(),
+        _ => Name::anonymous(),
+    };
+    let is = |parts: &[&str]| {
+        head == parts
+            .iter()
+            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+    };
+    // `IO.ofExcept (env.evalConst α opts constName)`
+    let eval = || -> IoResult<Obj> {
+        match lean_calls::lean::environment::eval_const::<Obj>(env, opts, &const_name, true).view()
+        {
+            lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
+            lean_types::init::prelude::ExceptView::Error { a0 } => {
+                Err(user_error(a0.as_str().to_string()))
+            }
+            _ => unreachable!(),
+        }
+    };
+    // `compileParserDescr d` (an ImportM closure: the descriptor, the context, the world)
+    let compile_descr = |d: Obj| -> IoResult<Parser> {
+        let r = lean_obj::closure::Closure::from_obj(compile.clone()).apply(vec![
+            d,
+            ctx.as_obj().clone(),
+            Obj::boxed(0),
+        ]);
+        lean_obj::closure::decode_est_out(r)
+            .map(Parser::from_obj)
+            .map_err(IoError::from_obj)
+    };
+    if is(&["Lean", "Parser", "TrailingParser"]) {
+        Ok((false, Parser::from_obj(eval()?)))
+    } else if is(&["Lean", "Parser", "Parser"]) {
+        Ok((true, Parser::from_obj(eval()?)))
+    } else if is(&["Lean", "ParserDescr"]) {
+        Ok((true, compile_descr(eval()?)?))
+    } else if is(&["Lean", "TrailingParserDescr"]) {
+        Ok((false, compile_descr(eval()?)?))
+    } else {
+        Err(user_error(format!(
+            "unexpected parser type at `{}` (`ParserDescr`, `TrailingParserDescr`, `Parser` or `TrailingParser` expected)",
+            shown()
+        )))
+    }
+}
+
+/// Port entry of `mkParserOfConstantUnsafe`.
+pub mod of_constant_entries {
+    use super::*;
+
+    /// `Lean.Parser.mkParserOfConstantUnsafe`.
+    pub fn mk_parser_of_constant_unsafe(
+        const_name: Name,
+        compile: Obj,
+        ctx: &lean_types::lean::environment::Context,
+    ) -> IoResult<Prod<lean_types::Boxed<bool>, Parser>> {
+        let (b, p) = super::mk_parser_of_constant_unsafe(const_name, &compile, ctx)?;
+        Ok(Prod::new(lean_types::Boxed::new(b), p))
+    }
+}
+
+/// Port entry of `resolveParserName` (`CoreM`).
+pub mod resolve_entries {
+    use super::*;
+
+    /// `Lean.Parser.resolveParserName id`: `resolveParserNameCore` over the environment, options,
+    /// current namespace and open declarations of `CoreM`.
+    pub fn resolve_parser_name(
+        m: &mut lean_types::monad::CoreM<'_>,
+        id: lean_types::init::prelude::TSyntax,
+    ) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
+        use lean_types::init::prelude::TSyntaxApi as _;
+        use lean_types::lean::core_m::StateApi as _;
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let env = m.with_state(|s| s.env().clone());
+        let cold = m.ctx().to_cold().clone();
+        let rs = super::resolve_parser_name_core(
+            &env,
+            cold.options(),
+            cold.curr_namespace(),
+            cold.open_decls(),
+            id.raw(),
+        );
+        Ok(List::from_vec(rs))
     }
 }
