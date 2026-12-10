@@ -2,6 +2,7 @@
 pub mod auto_try;
 pub mod basic;
 pub mod builtin_tactic;
+pub mod bv_decide;
 pub mod conv;
 pub mod decide;
 pub mod r#do;

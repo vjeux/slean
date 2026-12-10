@@ -5,3 +5,18 @@ pub mod int_to_bit_vec;
 pub mod simproc;
 pub mod structures;
 pub mod type_analysis;
+// `Lean.Meta.Tactic.BVDecide.Normalize`: 4 imports.
+lean_obj::import! {
+    /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline`
+    #[slot]
+    pub fn pass_pipeline(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<lean_types::List<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_passPipeline"(m..11);
+    /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.withCaches`
+    #[slot]
+    pub fn with_caches<T0: lean_obj::Value>(m: &mut lean_types::monad::PreProcessM<'_>, x1: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_withCaches"(_, x1, m..11);
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize`
+    #[slot]
+    pub fn bv_normalize(m: &mut lean_types::monad::PreProcessM<'_>, hyps_q0: &lean_types::Option<lean_obj::LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize"(hyps_q0, m..11);
+    /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline`
+    #[slot]
+    pub fn run_pipeline(m: &mut lean_types::monad::PreProcessM<'_>) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_0__Lean_Meta_Tactic_BVDecide_Normalize_bvNormalize_runPipeline"(m..11);
+}
