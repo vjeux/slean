@@ -470,3 +470,48 @@ fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialM
         ExceptView::Error { .. } => None,
     }
 }
+
+/// The macOS bootstrap branch of `LeanLib.recBuildStatic`'s archive: the object files listed one
+/// per line in `<lib>.filelist`, then `libtool -static -o <lib> -filelist <lib>.filelist`.
+pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj) -> Obj {
+    run(log, |log| {
+        create_parent_dirs(log, &lib)?;
+        let lib_s = lib.to_string().as_str().to_string();
+        let filelist = format!("{lib_s}.filelist");
+        let mut contents = String::new();
+        for f in o_files.iter() {
+            contents.push_str(f.to_string().as_str());
+            contents.push('\n');
+        }
+        let fl = FilePath::mk(LString::new(&filelist));
+        log.io(
+            lean_calls::init::system::io::write_file(&fl, &LString::new(&contents)).map(|_| ()),
+        )?;
+        let args = spawn(
+            "libtool",
+            vec![
+                "-static".into(),
+                "-o".into(),
+                lib_s,
+                "-filelist".into(),
+                filelist,
+            ],
+            vec![],
+        );
+        let r = crate::util::proc::proc(args, false, &lean_types::Option::none(), log.take());
+        let c = r.ctor().expect("an EResult");
+        *log = Log::of(c.field(1).clone());
+        if c.tag() == 0 {
+            Ok(c.field(0).clone())
+        } else {
+            Err(Failed(
+                lean_obj::Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
+            ))
+        }
+    })
+}
+
+/// `{cmd, args}` spawn arguments with inherited streams and no extra environment.
+pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
+    spawn(cmd, args, vec![])
+}

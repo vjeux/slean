@@ -115,3 +115,8 @@ pub fn artifact_descr_to_json(d: Obj) -> lean_types::lean::data::json::basic::Js
         Obj::new_ctor(3, [p.to_string().clone().into_obj()], 0).finish(),
     )
 }
+
+/// An artifact description's content hash and extension, for ports in other files.
+pub(crate) fn descr_fields_pub(d: &Obj) -> (u64, &LString) {
+    descr_fields(d)
+}

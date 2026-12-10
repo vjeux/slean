@@ -12,6 +12,7 @@ pub mod job_monad;
 pub mod key;
 pub mod library;
 pub mod module_artifacts;
+pub mod module_imports;
 pub mod module_misc;
 pub mod package;
 pub mod register;

@@ -551,7 +551,7 @@ fn artifact(descr: Obj, p: FilePath, name: LString, mtime: Obj) -> Obj {
     Obj::new_ctor(0, [descr, p.into_obj(), name.into_obj(), mtime], 0).finish()
 }
 
-fn save_artifact_in(
+pub(crate) fn save_artifact_in(
     cache: Obj,
     file: &FilePath,
     ext: LString,
@@ -832,7 +832,7 @@ pub fn check_hash_up_to_date(
 /// saved trace, its hash check (replaying its log when up to date); without, the old-mode
 /// modification time check.
 #[allow(clippy::too_many_arguments)]
-fn replay_if_in(
+pub(crate) fn replay_if_in(
     m: &mut JobM<'_>,
     ce: &Obj,
     gm: &Obj,
@@ -902,7 +902,7 @@ pub fn replay_if_up_to_date(
 
 /// `buildAction depTrace traceFile build action` within a running `JobM` port (`to_json` the
 /// output's `toOutputJson`).
-fn build_action_in(
+pub(crate) fn build_action_in(
     m: &mut JobM<'_>,
     to_json: &dyn Fn(&Obj) -> Json,
     dep_trace: &Obj,
@@ -971,7 +971,7 @@ pub fn build_action(
 
 /// `buildUnlessUpToDate? info depTrace traceFile build action oldTrace` within a running port.
 #[allow(clippy::too_many_arguments)]
-fn build_unless_in(
+pub(crate) fn build_unless_in(
     m: &mut JobM<'_>,
     ce: &Obj,
     gm: &Obj,
@@ -1156,7 +1156,7 @@ pub(crate) fn build_file_prime_in(
 
 /// `resolveArtifact descr service? scope? exe` within a running `JobM` port. An `Artifact` holds
 /// its `descr`, `path`, `name` (the path's string by default) and `mtime`.
-fn resolve_artifact_in(
+pub(crate) fn resolve_artifact_in(
     m: &mut JobM<'_>,
     descr: Obj,
     service_q: &LOption<Obj>,
@@ -1344,7 +1344,7 @@ fn resolve_outputs_in(m: &mut JobM<'_>, inst: &Obj, out: Obj) -> Result<Obj, Fai
 }
 
 /// `getArtifactsUsingTrace? inputHash savedTrace pkg` within a running port.
-fn get_artifacts_using_trace_in(
+pub(crate) fn get_artifacts_using_trace_in(
     m: &mut JobM<'_>,
     inst: &Obj,
     input_hash: u64,
@@ -1423,7 +1423,7 @@ pub fn get_artifacts_using_trace_q(
 /// `getArtifactsUsingCache? inputHash pkg` within a running port: the package's cached outputs
 /// of the input hash, resolved; on a failure, its log (as one verbose entry listing the issues)
 /// and nothing.
-fn get_artifacts_using_cache_in(
+pub(crate) fn get_artifacts_using_cache_in(
     m: &mut JobM<'_>,
     inst: &Obj,
     input_hash: u64,
@@ -1515,7 +1515,7 @@ pub fn get_artifacts_q(
 // ----- `buildArtifactUnlessUpToDate`.
 
 /// `computeArtifact path ext text` within a running port.
-fn compute_artifact_in(
+pub(crate) fn compute_artifact_in(
     m: &mut JobM<'_>,
     p: &FilePath,
     ext: &LString,
@@ -1541,7 +1541,7 @@ pub(crate) fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
 }
 
 /// `savedTrace.replayCachedIfUpToDate inputHash` within a running port.
-fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -> bool {
+pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -> bool {
     if let Some(c) = saved.ctor().filter(|c| c.tag() == 2) {
         let data = c.field(0).ctor().expect("a BuildMetadata");
         if data.u64(0) == input_hash {
@@ -2004,6 +2004,23 @@ pub(crate) fn map_job_kind(
     ctx: &Obj,
     trace: &Obj,
 ) -> Obj {
+    map_job_kind_sync(kind, job, body, false, fetch, pkg, stack, store, ctx, trace)
+}
+
+/// `job.mapM (sync) f` with a Rust body for `f` (the result of `kind`, default priority).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn map_job_kind_sync(
+    kind: Obj,
+    job: Obj,
+    body: impl Fn(&mut JobM<'_>, Obj, &LOption<Obj>) -> Result<Obj, Failed> + 'static,
+    sync: bool,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
     let f = Closure::from_fn(8, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[2]).clone();
         let store = Store::cast_ref(&args[4]);
@@ -2017,7 +2034,7 @@ pub(crate) fn map_job_kind(
         job,
         f,
         Nat::from_u64(0),
-        false,
+        sync,
         fetch,
         pkg,
         stack,
@@ -2792,4 +2809,65 @@ pub fn build_lean_exe(
         ctx,
         trace,
     )
+}
+
+/// `buildArtifactUnlessUpToDate file build (ext) (restore) (exe)` within a running port (not
+/// text, not platform-independent).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_artifact_in_pub(
+    m: &mut JobM<'_>,
+    file: &FilePath,
+    build: &Obj,
+    ext: &str,
+    restore: bool,
+    exe: bool,
+    pkg_q: &LOption<Obj>,
+) -> Result<Obj, Failed> {
+    build_artifact_in(
+        m,
+        file,
+        build,
+        false,
+        &LString::new(ext),
+        restore,
+        exe,
+        false,
+        pkg_q,
+    )
+}
+
+/// `pkg.isArtifactCacheWritable` within a running port.
+pub(crate) fn artifact_cache_writable(m: &JobM<'_>, pkg: &Obj) -> bool {
+    artifact_cache_enabled(m, pkg, false)
+}
+
+/// `pkg.isArtifactCacheReadable` within a running port.
+pub(crate) fn artifact_cache_readable(m: &JobM<'_>, pkg: &Obj) -> bool {
+    artifact_cache_enabled(m, pkg, true)
+}
+
+/// `pkg.restoreAllArtifacts`: the package's `restoreAllArtifacts?`, else the workspace's, else
+/// false.
+pub(crate) fn restore_all_artifacts(m: &JobM<'_>, pkg: &Obj) -> bool {
+    use lean_types::containers::BoxedApi;
+    let ws = m.ctx.ctor().expect("a BuildContext").field(1).clone();
+    crate::config::package::restore_all_artifacts_q(pkg)
+        .get()
+        .or(crate::config::workspace::restore_all_artifacts_q(&ws).get())
+        .is_some_and(|b| b.get())
+}
+
+/// A file's `CheckExists` and `GetMTime` instances, for ports in other files.
+pub(crate) fn file_instances_pub() -> (Obj, Obj) {
+    file_instances()
+}
+
+/// `ST.Prim.Ref.take`.
+pub(crate) fn st_ref_take_pub(r: &Obj) -> Obj {
+    st_ref_take_c(r)
+}
+
+/// `ST.Prim.Ref.set`.
+pub(crate) fn st_ref_put_pub(r: &Obj, a: Obj) -> Obj {
+    st_ref_put_c(r, a)
 }

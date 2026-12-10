@@ -8,6 +8,7 @@ use crate::build::infos;
 use crate::build::job_m::Store;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
 
 fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
     Obj::new_ctor(tag, [a, s], 0).finish()
@@ -390,4 +391,342 @@ fn job_pure_anon(a: Obj) -> Obj {
     Obj::new_ctor(0, [task, Obj::boxed(0), LString::new("").into_obj()], 1)
         .u8(0, 0)
         .finish()
+}
+
+lean_obj::global! {
+    pub static DATA_KIND_FILE_PATH_L: Obj = "l_Lake_instDataKindFilePath";
+    pub static DATA_KIND_DYNLIB_L: Obj = "l_Lake_instDataKindDynlib";
+}
+
+/// `mods.flatMapM fun mod => mod.nativeFacets shouldExport |>.mapM (·.fetch mod)`.
+#[allow(clippy::too_many_arguments)]
+fn native_jobs(
+    c: &FCx<'_>,
+    mods: &LArray<Obj>,
+    should_export: bool,
+    mut log: Obj,
+) -> Result<(Vec<Obj>, Obj), Obj> {
+    let mut jobs = Vec::new();
+    for m in mods.iter() {
+        for facet in crate::config::module::module_native_facets(m.clone(), should_export).iter() {
+            let r = crate::build::fetch::module_facet_fetch(
+                facet.clone(),
+                m.clone(),
+                c.fetch.clone(),
+                c.pkg,
+                c.stack,
+                c.store,
+                c.ctx,
+                log,
+            );
+            let (j, l) = parts(r)?;
+            jobs.push(j);
+            log = l;
+        }
+    }
+    Ok((jobs, log))
+}
+
+/// `targets.mapM (·.fetchIn pkg)` of a `TargetArray` of the given data kind.
+fn fetch_targets_in(
+    c: &FCx<'_>,
+    kind: &Obj,
+    p: &Obj,
+    targets: &LArray<Obj>,
+    mut log: Obj,
+) -> Result<(Vec<Obj>, Obj), Obj> {
+    let mut jobs = Vec::new();
+    for t in targets.iter() {
+        let r = crate::build::target_fetch::target_fetch_in_port(
+            kind.clone(),
+            p.clone(),
+            t.clone(),
+            c.fetch.clone(),
+            c.pkg,
+            c.stack,
+            c.store,
+            c.ctx,
+            log,
+        );
+        let (j, l) = parts(r)?;
+        jobs.push(j);
+        log = l;
+    }
+    Ok((jobs, log))
+}
+
+/// `LeanLib.recBuildStatic self shouldExport`: in the library's package, its modules' native
+/// objects (exported or not) and its extra link objects archived into the static library (an
+/// `a` artifact, restored); registered as `<name>:static`, with `(with|without exports)` when
+/// verbose.
+#[allow(clippy::too_many_arguments)]
+pub fn lean_lib_rec_build_static(
+    lib: Obj,
+    should_export: bool,
+    fetch: Obj,
+    _pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let verbose = ctx
+        .ctor()
+        .expect("a BuildContext")
+        .field(0)
+        .ctor()
+        .expect("a BuildConfig")
+        .u8(4)
+        == 2;
+    let suffix = match (verbose, should_export) {
+        (false, _) => "",
+        (true, true) => " (with exports)",
+        (true, false) => " (without exports)",
+    };
+    let lc = lib.ctor().expect("a LeanLib");
+    let caption = LString::new(&format!("{}:static{suffix}", name_str(lc.field(1))));
+    let p = lc.field(0).clone();
+    let cur = LOption::some(p.clone());
+    let c = FCx {
+        fetch: &fetch,
+        pkg: &cur,
+        stack,
+        store,
+        ctx,
+    };
+    crate::build::register::with_register_job_rs(
+        DATA_KIND_FILE_PATH_L.get().clone(),
+        caption,
+        false,
+        ctx,
+        log,
+        |log| {
+            let run = || -> Result<Obj, Obj> {
+                let (mj, log) = parts(build_info_fetch(
+                    infos::modules(lib.clone()),
+                    fetch.clone(),
+                    &cur,
+                    stack,
+                    store,
+                    ctx,
+                    log,
+                ))?;
+                let (mods, log) = parts(crate::build::job_monad::job_await(mj, log))?;
+                let (mut o_jobs, log) =
+                    native_jobs(&c, LArray::<Obj>::cast_ref(&mods), should_export, log)?;
+                let more = crate::config::lean_lib::more_link_objs(lib.clone());
+                let (more_jobs, log) =
+                    fetch_targets_in(&c, DATA_KIND_FILE_PATH_L.get(), &p, &more, log)?;
+                o_jobs.extend(more_jobs);
+                let lib_file = if should_export {
+                    crate::config::lean_lib::static_export_lib_file(lib.clone())
+                } else {
+                    crate::config::lean_lib::static_lib_file(lib.clone())
+                };
+                let bootstrap = crate::config::package::bootstrap(&p);
+                let objs = crate::build::job_monad::collect_array(
+                    &LArray::from_vec(o_jobs),
+                    LString::new("objs"),
+                );
+                let lf = lean_obj::Shared::new(lib_file);
+                let body = move |m: &mut crate::build::job_m::JobM<'_>,
+                                 o_files: Obj,
+                                 pkg_q: &LOption<Obj>| {
+                    let (lf2, files) = (lf.clone(), lean_obj::Shared::new(o_files));
+                    let build = crate::build::common::job_action(move |m| {
+                        let lean = crate::build::common::lean_install(m);
+                        let ar = lean_types::init::system::file_path::FilePath::cast_ref(
+                            lean.ctor().expect("a LeanInstall").field(13),
+                        )
+                        .clone();
+                        let thin = bootstrap && cfg!(windows) && should_export;
+                        let files =
+                            LArray::<lean_types::init::system::file_path::FilePath>::cast_ref(
+                                files.get(),
+                            )
+                            .clone();
+                        let r = if bootstrap && cfg!(target_os = "macos") {
+                            crate::build::actions::libtool_static(
+                                lf2.get().clone(),
+                                &files,
+                                m.log.take(),
+                            )
+                        } else {
+                            crate::build::actions::compile_static_lib(
+                                lf2.get().clone(),
+                                files,
+                                ar,
+                                thin,
+                                m.log.take(),
+                            )
+                        };
+                        crate::build::common::adopt_log(m, r)
+                    });
+                    let art = crate::build::common::build_artifact_in_pub(
+                        m,
+                        lf.get(),
+                        &build,
+                        "a",
+                        true,
+                        false,
+                        pkg_q,
+                    )?;
+                    Ok(art.ctor().expect("an Artifact").field(1).clone())
+                };
+                let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
+                let job = crate::build::common::map_file_job(
+                    objs,
+                    body,
+                    fetch.clone(),
+                    &cur,
+                    stack,
+                    store,
+                    ctx,
+                    &trace,
+                );
+                Ok(eresult(0, job, log))
+            };
+            run().unwrap_or_else(|r| r)
+        },
+    )
+}
+
+/// `LeanLib.recBuildShared self`: in the library's package, the shared library of its modules'
+/// exported native objects and extra link objects, linked against the shared libraries of the
+/// other libraries its modules import, its extra link libraries and its package's extern
+/// libraries' dynlibs (`buildLeanSharedLib`); registered as `<name>:shared`.
+#[allow(clippy::too_many_arguments)]
+pub fn lean_lib_rec_build_shared(
+    lib: Obj,
+    fetch: Obj,
+    _pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let lc = lib.ctor().expect("a LeanLib");
+    let name = lc.field(1).clone();
+    let caption = LString::new(&format!("{}:shared", name_str(&name)));
+    let p = lc.field(0).clone();
+    let cur = LOption::some(p.clone());
+    let c = FCx {
+        fetch: &fetch,
+        pkg: &cur,
+        stack,
+        store,
+        ctx,
+    };
+    crate::build::register::with_register_job_rs(
+        DATA_KIND_DYNLIB_L.get().clone(),
+        caption,
+        false,
+        ctx,
+        log,
+        |log| {
+            let run = || -> Result<Obj, Obj> {
+                let (mj, log) = parts(build_info_fetch(
+                    infos::modules(lib.clone()),
+                    fetch.clone(),
+                    &cur,
+                    stack,
+                    store,
+                    ctx,
+                    log,
+                ))?;
+                let (mods, log) = parts(crate::build::job_monad::job_await(mj, log))?;
+                let mods = LArray::<Obj>::cast_ref(&mods).clone();
+                let (mut obj_jobs, log) = native_jobs(&c, &mods, true, log)?;
+                let more = crate::config::lean_lib::more_link_objs(lib.clone());
+                let (more_jobs, mut log) =
+                    fetch_targets_in(&c, DATA_KIND_FILE_PATH_L.get(), &p, &more, log)?;
+                obj_jobs.extend(more_jobs);
+                // `OrdModuleSet` of the modules' transitive imports, in first-insertion order.
+                let mut seen = std::collections::BTreeSet::new();
+                let mut imps = Vec::new();
+                for m in mods.iter() {
+                    let (j, l) = parts(build_info_fetch(
+                        infos::trans_imports(m.clone()),
+                        fetch.clone(),
+                        &cur,
+                        stack,
+                        store,
+                        ctx,
+                        log,
+                    ))?;
+                    let (ti, l) = parts(crate::build::job_monad::job_await(j, l))?;
+                    log = l;
+                    for imp in LArray::<Obj>::cast_ref(&ti).iter() {
+                        if seen.insert(ModKey(mod_name(imp))) {
+                            imps.push(imp.clone());
+                        }
+                    }
+                }
+                let mut libs = std::collections::BTreeSet::new();
+                libs.insert(ModKey(
+                    lean_types::init::prelude::Name::cast_ref(&name).clone(),
+                ));
+                let mut lib_jobs = Vec::new();
+                for imp in &imps {
+                    let ilib = imp.ctor().expect("a Module").field(0).clone();
+                    let iname = lean_types::init::prelude::Name::cast_ref(
+                        ilib.ctor().expect("a LeanLib").field(1),
+                    )
+                    .clone();
+                    if libs.contains(&ModKey(iname.clone())) {
+                        continue;
+                    }
+                    let (j, l) = parts(build_info_fetch(
+                        infos::lean_lib_shared(ilib),
+                        fetch.clone(),
+                        &cur,
+                        stack,
+                        store,
+                        ctx,
+                        log,
+                    ))?;
+                    lib_jobs.push(j);
+                    log = l;
+                    libs.insert(ModKey(iname));
+                }
+                let more_libs = crate::config::lean_lib::more_link_libs(lib.clone());
+                let (ml, l) = fetch_targets_in(&c, DATA_KIND_DYNLIB_L.get(), &p, &more_libs, log)?;
+                lib_jobs.extend(ml);
+                log = l;
+                for el in crate::config::config_target::extern_libs(p.clone()).iter() {
+                    let (j, l) = parts(build_info_fetch(
+                        infos::extern_lib_dynlib(el.clone()),
+                        fetch.clone(),
+                        &cur,
+                        stack,
+                        store,
+                        ctx,
+                        log,
+                    ))?;
+                    lib_jobs.push(j);
+                    log = l;
+                }
+                let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
+                let job = crate::build::common::build_lean_shared_lib(
+                    crate::config::lean_lib::lib_name(lib.clone()),
+                    crate::config::lean_lib::shared_lib_file(lib.clone()),
+                    &LArray::from_vec(obj_jobs),
+                    LArray::from_vec(lib_jobs),
+                    crate::config::lean_lib::weak_link_args(lib.clone()),
+                    crate::config::lean_lib::link_args(lib.clone()),
+                    crate::config::lean_lib::is_plugin(lib.clone()),
+                    cfg!(windows),
+                    LOption::none(),
+                    fetch.clone(),
+                    &cur,
+                    stack,
+                    store,
+                    ctx,
+                    &trace,
+                );
+                Ok(eresult(0, job, log))
+            };
+            run().unwrap_or_else(|r| r)
+        },
+    )
 }

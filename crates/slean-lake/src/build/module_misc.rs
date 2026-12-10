@@ -392,3 +392,12 @@ pub fn add_import(
     }
     Obj::new_ctor(0, f, 0).finish()
 }
+
+/// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,
+/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>".
+pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
+    wrap(
+        remove_all(&all_outputs(&m)),
+        "failed to remove output artifacts",
+    )
+}
