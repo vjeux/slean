@@ -1,21 +1,47 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Do/InferControlInfo.lean` (Copyright (c) 2026 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): the control effects (`break`, `continue`, early
 //! `return`, reassignments, regular exits) of a `do` block. `ofElem` and `ofLetOrReassignArrow`
-//! are syntax-quotation matches (alternatives that parse as `choice` nodes included) and stay
-//! compiled, as do the `ControlInfo` constants, its instances and its attribute.
+//! are syntax-quotation matches (alternatives that parse as `choice` nodes included). The
+//! `ControlInfo` constants and its `ToMessageData` instance are built here (spec 002 FR16); its
+//! derived `Inhabited` instance and its attribute stay compiled.
 
 use crate::dm::R;
 use lean_calls::lean::data::name_map::basic as name_set;
-use lean_calls::lean::elab::r#do::infer_control_info as orig;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::TSyntax;
 use lean_types::lean::elab::r#do::infer_control_info::{ControlInfo, ControlInfoApi};
 use lean_types::monad::TermM;
 use lean_types::{Option as LOption, OptionApi};
 
+/// `ControlInfo.pure`: `{}`, one element falling through with one regular exit.
+pub static PURE: lean_obj::LeanLazy<ControlInfo> = lean_obj::LeanLazy::new(|| {
+    ControlInfo::mk(false, false, false, Nat::small(1), false, name_set_empty())
+});
+
+/// `ControlInfo.empty`: `{ numRegularExits := 0, noFallthrough := true }`.
+pub static EMPTY: lean_obj::LeanLazy<ControlInfo> = lean_obj::LeanLazy::new(|| {
+    ControlInfo::mk(false, false, false, Nat::small(0), true, name_set_empty())
+});
+
+fn name_set_empty()
+-> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> {
+    use lean_containers::TreeSetExt;
+    lean_types::lean_std::data::tree_set::basic::TreeSet::empty()
+}
+
+/// `ControlInfo.pure`.
+pub fn control_info_pure() -> ControlInfo {
+    PURE.get().clone()
+}
+
+/// `ControlInfo.empty`.
+pub fn control_info_empty() -> ControlInfo {
+    EMPTY.get().clone()
+}
+
 /// `{ : ControlInfo }`.
 fn default_info() -> ControlInfo {
-    orig::PURE.get().clone()
+    PURE.get().clone()
 }
 
 /// `ControlInfo.sequence a b`: the info of `a; b`.
@@ -319,7 +345,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
     if is(&K_DO_NESTED) {
         return Ok(Some(of_seq(m, ts(sarg(s, 1)))?));
     }
-    let pure = || Ok(Some(orig::PURE.get().clone()));
+    let pure = || Ok(Some(PURE.get().clone()));
     if is(&K_DO_LET) {
         // `(doElem| let $[mut]? $_:letConfig $_:letDecl)`
         if opt_n(&sarg(s, 1), 1).is_some()
@@ -426,7 +452,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         {
             return Ok(None);
         }
-        let mut info = orig::EMPTY.get().clone();
+        let mut info = EMPTY.get().clone();
         for alt in lean_calls::init::prelude::get_args(&sarg(&sarg(s, 6), 0)).iter() {
             let Some(rhs) = match_alt_rhs(alt) else {
                 return crate::do_::basic::throw_unsupported_syntax();
@@ -700,4 +726,109 @@ fn is_unsupported_syntax(ex: &lean_types::lean::exception::Exception) -> bool {
         }
         _ => false,
     }
+}
+
+// ----- `instToMessageDataControlInfo` (spec 002 FR16) -----
+
+type Md = lean_types::lean::message::MessageData;
+
+macro_rules! s_msg {
+    ($name:ident, $s:expr) => {
+        static $name: lean_obj::LeanLazy<Md> = lean_obj::LeanLazy::new(|| {
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new($s))
+        });
+    };
+}
+s_msg!(M_BREAKS, "breaks: ");
+s_msg!(M_CONTINUES, ", continues: ");
+s_msg!(M_RETURNS_EARLY, ",\n    returnsEarly: ");
+s_msg!(M_NUM_REGULAR_EXITS, ", numRegularExits: ");
+s_msg!(M_NO_FALLTHROUGH, ",\n    noFallthrough: ");
+s_msg!(M_REASSIGNS, ", reassigns: ");
+static S_TRUE: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("true"));
+static S_FALSE: lean_obj::LeanLazy<lean_obj::LString> =
+    lean_obj::LeanLazy::new(|| lean_obj::LString::new("false"));
+
+fn compose(a: Md, b: Md) -> Md {
+    use lean_types::lean::message::MessageDataApi;
+    Md::compose(a, b)
+}
+
+fn text_msg(s: lean_obj::LString) -> Md {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    lean_calls::lean::message::of_format(Format::text(s))
+}
+
+fn bool_msg(b: bool) -> Md {
+    text_msg(if b {
+        S_TRUE.get().clone()
+    } else {
+        S_FALSE.get().clone()
+    })
+}
+
+/// `instToMessageDataControlInfo`'s fold step for `reassigns.toList` (`_lam_0`): `a :: acc`.
+pub fn inst_to_message_data_control_info_lam_0(
+    a: lean_obj::Obj,
+    _b: lean_obj::Obj,
+    acc: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::ListApi;
+    lean_types::List::<lean_obj::Obj>::cons(a, lean_types::List::from_obj(acc)).into_obj()
+}
+
+/// `instToMessageDataControlInfo`'s function (`_lam_1`, given the fold step): the flags, the
+/// regular exits and the reassigned names.
+pub fn inst_to_message_data_control_info_lam_1(
+    _step: lean_obj::Obj,
+    info: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_containers::TreeSetExt;
+    use lean_types::ListApi;
+    let info = ControlInfo::from_obj(info);
+    let m = compose(M_BREAKS.get().clone(), bool_msg(info.breaks()));
+    let m = compose(m, M_CONTINUES.get().clone());
+    let m = compose(m, bool_msg(info.continues()));
+    let m = compose(m, M_RETURNS_EARLY.get().clone());
+    let m = compose(m, bool_msg(info.returns_early()));
+    let m = compose(m, M_NUM_REGULAR_EXITS.get().clone());
+    let m = compose(
+        m,
+        text_msg(lean_calls::init::data::repr::repr_fast(
+            info.num_regular_exits().clone(),
+        )),
+    );
+    let m = compose(m, M_NO_FALLTHROUGH.get().clone());
+    let m = compose(m, bool_msg(info.no_fallthrough()));
+    let m = compose(m, M_REASSIGNS.get().clone());
+    // `reassigns.toList`: the names in order (`foldr` consing each one).
+    let names: Vec<Md> = info.reassigns().foldl(Vec::new(), |mut v, n| {
+        v.push(lean_calls::lean::message::of_name(n.clone()));
+        v
+    });
+    compose(
+        m,
+        lean_calls::lean::message::of_list(lean_types::List::from_vec(names)),
+    )
+    .into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_message_data_control_info_lam_0_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Do_instToMessageDataControlInfo___lam__0" / 3;
+    pap fn inst_to_message_data_control_info_lam_1_pap(step: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Do_instToMessageDataControlInfo___lam__1" / 2;
+}
+
+static INST_TO_MESSAGE_DATA_CONTROL_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_obj::Value;
+        let step = inst_to_message_data_control_info_lam_0_pap().into_obj();
+        inst_to_message_data_control_info_lam_1_pap(step).into_obj()
+    });
+
+/// `instToMessageDataControlInfo`: its function as a closure.
+pub fn inst_to_message_data_control_info() -> lean_obj::Obj {
+    INST_TO_MESSAGE_DATA_CONTROL_INFO.get().clone()
 }

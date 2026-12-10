@@ -524,9 +524,7 @@ pub fn elab_do_match_core(
     alts: LArray<MatchAltView>,
     nondup_dec: DoElemCont,
 ) -> R<Expr> {
-    let mut info = lean_calls::lean::elab::r#do::infer_control_info::EMPTY
-        .get()
-        .clone();
+    let mut info = crate::do_::infer_control_info::EMPTY.get().clone();
     for alt in alts.iter() {
         let rhs_info = infer_control_info_seq(dm::term(m), alt.rhs().clone())?;
         info = control_info_alternative(info, rhs_info);
