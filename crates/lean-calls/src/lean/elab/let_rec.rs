@@ -26,3 +26,14 @@ lean_obj::import! {
     #[slot]
     pub fn elab_let_rec(m: &mut lean_types::monad::TermM<'_>, a0: &lean_types::init::prelude::Syntax, a1: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabLetRec"(a0, a1, m..6);
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.checkNotAlreadyDeclared._at_._private.Lean.Elab.LetRec.0.Lean.Elab.Term.mkLetRecDeclView.spec_0` (calls-aux.txt)
+    pub fn check_not_already_declared_at_mk_let_rec_decl_view(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkNotAlreadyDeclared___at___00__private_Lean_Elab_LetRec_0__Lean_Elab_Term_mkLetRecDeclView_spec__0"(decl_name, m..6);
+    /// `Lean.Elab.addDeclarationRangesFromSyntax._at_._private.Lean.Elab.LetRec.0.Lean.Elab.Term.mkLetRecDeclView.spec_1` (calls-aux.txt)
+    pub fn add_declaration_ranges_from_syntax_at_mk_let_rec_decl_view(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, stx: &lean_types::init::prelude::Syntax, range_stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_addDeclarationRangesFromSyntax___at___00__private_Lean_Elab_LetRec_0__Lean_Elab_Term_mkLetRecDeclView_spec__1"(decl_name, stx, range_stx, m..6);
+    /// `Lean.Elab.elabTerminationHints._at_._private.Lean.Elab.LetRec.0.Lean.Elab.Term.mkLetRecDeclView.spec_2` (calls-aux.txt)
+    pub fn elab_termination_hints_at_mk_let_rec_decl_view(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_types::lean::elab::pre_definition::termination_hint::TerminationHints, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabTerminationHints___at___00__private_Lean_Elab_LetRec_0__Lean_Elab_Term_mkLetRecDeclView_spec__2"(stx, m..6);
+    /// `Lean.Elab.elabDeclAttrs._at_._private.Lean.Elab.LetRec.0.Lean.Elab.Term.mkLetRecDeclView.spec_8` (calls-aux.txt)
+    pub fn elab_decl_attrs_at_mk_let_rec_decl_view(m: &mut lean_types::monad::TermM<'_>, stx: &lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::LArray<lean_types::lean::elab::attributes::Attribute>, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabDeclAttrs___at___00__private_Lean_Elab_LetRec_0__Lean_Elab_Term_mkLetRecDeclView_spec__8"(stx, m..6);
+}

@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Extra.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `binop%`/`binrel%` elaborators' coercion-insertion protocol (`applyCoe`, `toExpr`,
-//! `toExprCore`, the default-instance checks) and `default_or_ofNonempty%`. Building the operator
-//! tree (`toTree`, which expands macros in `MacroM`), `analyze` and `hasCoe`, and the `for in`
-//! elaborators stay compiled for now.
+//! `toExprCore`, the default-instance checks), building the operator tree (`toTree`, which
+//! expands the notation by hand to record the macro expansions), `analyze` and `hasCoe`,
+//! `default_or_ofNonempty%`, and the `for_in%`/`for_in'%` elaborators.
 
 use crate::options::name_of;
 use crate::term::term_elab_m as tem;
@@ -473,7 +473,7 @@ fn analyze_msg(r: &lean_types::lean::elab::extra::AnalyzeResult) -> MessageData 
 
 /// `toExpr tree expectedType?`: the tree elaborated with coercions to the leaves' maximal type.
 pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) -> Result<Expr> {
-    let r = lean_calls::lean::elab::extra::analyze(m, tree.clone(), expected_type_q.clone())?;
+    let r = analyze(m, tree.clone(), expected_type_q.clone())?;
     let r2 = r.clone();
     slean_core::rt::trace::trace(m, ELAB_BINOP.get(), move || analyze_msg(&r2))?;
     let ensure = |m: &mut TermM<'_>, e: Expr| {
@@ -504,7 +504,7 @@ pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) ->
 
 /// `elabOp`: `binop%`, `binop_lazy%`, `leftact%`, `rightact%` and `unop%` trees.
 pub fn elab_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
-    let tree = lean_calls::lean::elab::extra::to_tree(m, stx)?;
+    let tree = to_tree(m, stx)?;
     to_expr(m, tree, expected_type_q)
 }
 
@@ -664,15 +664,11 @@ pub fn elab_bin_rel_core(
     let k = action(move |m| {
         let lhs = {
             let l = lhs_stx.clone();
-            tem::with_ref(m, &lhs_stx, move |m| {
-                lean_calls::lean::elab::extra::to_tree(m, l)
-            })?
+            tem::with_ref(m, &lhs_stx, move |m| to_tree(m, l))?
         };
         let rhs = {
             let r = rhs_stx.clone();
-            tem::with_ref(m, &rhs_stx, move |m| {
-                lean_calls::lean::elab::extra::to_tree(m, r)
-            })?
+            tem::with_ref(m, &rhs_stx, move |m| to_tree(m, r))?
         };
         let tree = Tree::binop(
             stx.clone(),
@@ -681,7 +677,7 @@ pub fn elab_bin_rel_core(
             lhs.clone(),
             rhs.clone(),
         );
-        let r = lean_calls::lean::elab::extra::analyze(m, tree.clone(), LOption::none())?;
+        let r = analyze(m, tree.clone(), LOption::none())?;
         let r2 = r.clone();
         slean_core::rt::trace::trace(m, ELAB_BINREL.get(), move || analyze_msg(&r2))?;
         let Some(max_type) = r.max_q().get().cloned().filter(|_| !r.has_uncomparable()) else {
@@ -748,4 +744,508 @@ pub fn elab_bin_rel_no_prop(
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
     elab_bin_rel_core(m, true, stx, expected_type_q)
+}
+
+/// A `MacroM` action from a Rust function of its context and state.
+fn macro_action(
+    f: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> Obj + 'static,
+) -> Obj {
+    Closure::from_fn(2, move |args| {
+        let mut it = args.into_iter();
+        let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
+        let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
+        f(&ctx, st)
+    })
+    .into_obj()
+}
+
+/// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
+/// notation (macros expanded by hand so the expansions are recorded), then the synthetic
+/// metavariables synthesized with postponement.
+pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+    let result = to_tree_go(m, s)?;
+    // `synthesizeSyntheticMVars (postpone := .yes)`
+    lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars(m, 0, false)?;
+    Ok(result)
+}
+
+/// `toTree.go s`.
+fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+    use crate::port_util::{arg, is_of_kind};
+    let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
+    if is_of_kind(&s, &term("binop")) {
+        return to_tree_process_bin_op(
+            m,
+            &s,
+            BinOpKind::Regular,
+            arg(&s, 1),
+            arg(&s, 2),
+            arg(&s, 3),
+        );
+    }
+    if is_of_kind(&s, &term("binop_lazy")) {
+        return to_tree_process_bin_op(m, &s, BinOpKind::Lazy, arg(&s, 1), arg(&s, 2), arg(&s, 3));
+    }
+    if is_of_kind(&s, &term("unop")) {
+        return to_tree_process_un_op(m, &s, arg(&s, 1), arg(&s, 2));
+    }
+    if is_of_kind(&s, &term("leftact")) {
+        return to_tree_process_bin_op(
+            m,
+            &s,
+            BinOpKind::Leftact,
+            arg(&s, 1),
+            arg(&s, 2),
+            arg(&s, 3),
+        );
+    }
+    if is_of_kind(&s, &term("rightact")) {
+        return to_tree_process_bin_op(
+            m,
+            &s,
+            BinOpKind::Rightact,
+            arg(&s, 1),
+            arg(&s, 2),
+            arg(&s, 3),
+        );
+    }
+    if is_of_kind(&s, &term("paren")) {
+        let lparen = arg(&s, 0);
+        if is_of_kind(&lparen, &term("hygienicLParen")) {
+            let h = arg(&lparen, 1);
+            if is_of_kind(&h, &name_of(&["hygieneInfo"])) {
+                let e = arg(&s, 1);
+                let info = lean_calls::init::meta::defs::get_hygiene_info(
+                    &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
+                );
+                return if lean_calls::lean::elab::builtin_notation::has_c_dot(
+                    e.clone(),
+                    &LOption::some(info),
+                ) {
+                    to_tree_process_leaf(m, s)
+                } else {
+                    to_tree_go(m, e)
+                };
+            }
+        }
+    }
+    let s2 = s.clone();
+    tem::with_ref(m, &s, move |m| {
+        use lean_types::lean::core_m::StateApi as _;
+        let env = m.inner().inner().with_state(|st| st.env().clone());
+        let s3 = s2.clone();
+        let expand = macro_action(move |ctx, st| {
+            lean_calls::lean::elab::util::expand_macro_impl_q(env.clone(), s3.clone(), ctx, st)
+                .into_obj()
+        });
+        let r = LOption::<lean_types::Prod<Name, Obj>>::from_obj(
+            lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, expand)?,
+        );
+        let Some(p) = r.get().cloned() else {
+            return to_tree_process_leaf(m, s2.clone());
+        };
+        use lean_types::ProdApi;
+        let (macro_name, s_q) = (p.fst().clone(), p.snd().clone());
+        // `liftExcept s?`
+        let lift = macro_action(move |_ctx, st| {
+            use lean_types::init::prelude::{Result as EResult, ResultApi as EResultApi};
+            match lean_types::init::prelude::Except::<Obj, Syntax>::from_obj(s_q.clone()).view() {
+                lean_types::init::prelude::ExceptView::Error { a0 } => {
+                    <EResult<Obj, lean_types::init::prelude::State, Syntax> as EResultApi<
+                        _,
+                        _,
+                        _,
+                    >>::error(a0.clone(), st)
+                    .into_obj()
+                }
+                lean_types::init::prelude::ExceptView::Ok { a0 } => {
+                    <EResult<Obj, lean_types::init::prelude::State, Syntax> as EResultApi<
+                        _,
+                        _,
+                        _,
+                    >>::ok(a0.clone(), st)
+                    .into_obj()
+                }
+            }
+        });
+        let s_prime = Syntax::from_obj(
+            lean_calls::lean::elab::r#match::lift_macro_m_at_elab_match_aux(m, lift)?,
+        );
+        let (s4, sp2) = (s2.clone(), s_prime.clone());
+        let k = action(move |m| {
+            let nested = to_tree_go(m, sp2.clone())?;
+            Ok(
+                Tree::macro_expansion(macro_name.clone(), s4.clone(), sp2.clone(), nested)
+                    .into_obj(),
+            )
+        });
+        lean_calls::lean::elab::term::term_elab_m::with_push_macro_expansion_stack::<Tree>(
+            m,
+            s2.clone(),
+            s_prime,
+            k,
+        )
+    })
+}
+
+/// `toTree.processBinOp ref kind f lhs rhs` (the `leftact%`/`rightact%` operand on the acted side
+/// is a leaf).
+fn to_tree_process_bin_op(
+    m: &mut TermM<'_>,
+    r: &Syntax,
+    kind: BinOpKind,
+    f: Syntax,
+    lhs: Syntax,
+    rhs: Syntax,
+) -> Result<Tree> {
+    let Some(fe) = tem::resolve_id_q(m, f.clone(), LString::new("term"), false)?
+        .get()
+        .cloned()
+    else {
+        let id = lean_calls::init::prelude::get_id(&f);
+        return lean_calls::lean::elab::extra::throw_unknown_constant_at_extra(m, &f, id)
+            .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
+    };
+    let lhs = if kind == BinOpKind::Leftact {
+        to_tree_process_leaf(m, lhs)?
+    } else {
+        to_tree_go(m, lhs)?
+    };
+    let rhs = if kind == BinOpKind::Rightact {
+        to_tree_process_leaf(m, rhs)?
+    } else {
+        to_tree_go(m, rhs)?
+    };
+    Ok(Tree::binop(r.clone(), kind, fe, lhs, rhs))
+}
+
+/// `toTree.processUnOp ref f arg`.
+fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) -> Result<Tree> {
+    let Some(fe) = tem::resolve_id_q(m, f.clone(), LString::new("term"), false)?
+        .get()
+        .cloned()
+    else {
+        let id = lean_calls::init::prelude::get_id(&f);
+        return lean_calls::lean::elab::extra::throw_unknown_constant_at_extra(m, &f, id)
+            .map(|_| unreachable!("throwUnknownConstantAt returns no value"));
+    };
+    let arg = to_tree_go(m, a)?;
+    Ok(Tree::unop(r.clone(), fe, arg))
+}
+
+/// `toTree.processLeaf s`: `s` elaborated without expected type, with the info trees it made.
+fn to_tree_process_leaf(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
+    let e = tem::elab_term(m, s.clone(), LOption::none(), true, true)?;
+    let info = crate::info_tree::main::get_reset_info_trees(m);
+    Ok(Tree::term(s, info, e))
+}
+
+/// `hasCoe fromType toType`: whether a value of `fromType` coerces to `toType` (`coerceSimple?`
+/// on a local `x : fromType`; never when `CoeT` is not declared).
+pub fn has_coe(m: &mut TermM<'_>, from_type: Expr, to_type: Expr) -> Result<bool> {
+    use lean_types::lean::core_m::StateApi as _;
+    let env = m.inner().inner().with_state(|st| st.env().clone());
+    if !lean_calls::lean::environment::contains(env, name_of(&["CoeT"]), true) {
+        return Ok(false);
+    }
+    let (ctx, x) =
+        crate::port_util::local_decl_ctx(m.inner_mut(), name_of(&["x"]), 0, from_type, 0)?;
+    tem::with_meta_ctx(m, &ctx, move |m| {
+        let r = lean_calls::lean::meta::coe::coerce_simple_q(m.inner_mut(), x, to_type)?;
+        Ok(matches!(
+            r.view(),
+            lean_types::lean::data::l_option::LOptionView::Some { .. }
+        ))
+    })
+}
+
+/// `Op.analyze t expectedType?`: the maximal type of the tree's leaves (starting from the
+/// expected type when it is known), whether two of them are incomparable, and whether a leaf's
+/// type is unknown.
+pub fn analyze(
+    m: &mut TermM<'_>,
+    t: Tree,
+    expected_type_q: LOption<Expr>,
+) -> Result<lean_types::lean::elab::extra::AnalyzeResult> {
+    let max = match expected_type_q.get().cloned() {
+        None => None,
+        Some(et) => {
+            let et =
+                lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), et)?;
+            let et = lean_calls::lean::expr::cleanup_annotations(et);
+            if is_unknown(&et) { None } else { Some(et) }
+        }
+    };
+    let mut st = (max, false, false);
+    analyze_go(m, &mut st, &t)?;
+    let max_q = match st.0 {
+        Some(e) => LOption::some(e),
+        None => LOption::none(),
+    };
+    Ok(lean_types::lean::elab::extra::AnalyzeResult::mk(
+        max_q, st.1, st.2,
+    ))
+}
+
+/// `analyze.go t` (the `StateRefT AnalyzeResult` state: `max?`, `hasUncomparable`, `hasUnknown`).
+fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) -> Result<()> {
+    if st.1 {
+        return Ok(());
+    }
+    match t.view() {
+        TreeView::MacroExpansion { nested, .. } => {
+            let n = nested.clone();
+            analyze_go(m, st, &n)
+        }
+        TreeView::Binop { kind, lhs, rhs, .. } => {
+            let (kind, lhs, rhs) = (kind, lhs.clone(), rhs.clone());
+            match kind {
+                BinOpKind::Leftact => analyze_go(m, st, &rhs),
+                BinOpKind::Rightact => analyze_go(m, st, &lhs),
+                _ => {
+                    analyze_go(m, st, &lhs)?;
+                    analyze_go(m, st, &rhs)
+                }
+            }
+        }
+        TreeView::Unop { arg, .. } => {
+            let a = arg.clone();
+            analyze_go(m, st, &a)
+        }
+        TreeView::Term { val, .. } => {
+            let ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), val.clone())?;
+            let ty =
+                lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m.inner_mut(), ty)?;
+            let ty = lean_calls::lean::expr::cleanup_annotations(ty);
+            if is_unknown(&ty) {
+                st.2 = true;
+                return Ok(());
+            }
+            let Some(max) = st.0.clone() else {
+                st.0 = Some(ty);
+                return Ok(());
+            };
+            let (mx, ty2) = (max.clone(), ty.clone());
+            let check =
+                Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
+                    use lean_types::lean::meta::basic::{ConfigApi, ContextApi as MetaContextApi};
+                    let ctx = mm.ctx().clone();
+                    let cfg =
+                        lean_calls::lean::meta::basic::config(&ctx).with_is_def_eq_stuck_ex(true);
+                    let ctx = MetaContextApi::with_keyed_config(
+                        ctx,
+                        lean_calls::lean::meta::basic::to_config_with_key(cfg),
+                    );
+                    let (a, b) = (mx.clone(), ty2.clone());
+                    mm.with_ctx(&ctx, move |mm| {
+                        lean_calls::lean::meta::basic::is_def_eq_guarded(mm, a, b)
+                    })
+                    .map(|v| lean_types::Boxed::new(v).into_obj())
+                    .map_err(|e| e.into_obj())
+                });
+            let same = lean_calls::lean::meta::basic::with_new_m_ctx_depth_imp::<
+                lean_types::Boxed<bool>,
+            >(m.inner_mut(), false, check.into_obj())?
+            .get();
+            if same {
+                return Ok(());
+            }
+            if has_coe(m, ty.clone(), max.clone())? {
+                return Ok(());
+            }
+            if has_coe(m, max.clone(), ty.clone())? {
+                st.0 = Some(ty);
+                return Ok(());
+            }
+            let (mx, ty3) = (max, ty);
+            slean_core::rt::trace::trace(m, ELAB_BINOP.get(), move || {
+                slean_core::m!("uncomparable types: ", mx, ", ", ty3)
+            })?;
+            st.1 = true;
+            Ok(())
+        }
+    }
+}
+
+/// `getMonadForIn expectedType?`: the monad `M` of an expected type `M α`.
+pub fn get_monad_for_in(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    use crate::port_util::{text, throw_error};
+    let Some(expected_type) = expected_type_q.get().cloned() else {
+        return throw_error(
+            m,
+            text("invalid 'for_in%' notation, expected type is not available"),
+        );
+    };
+    match lean_calls::lean::meta::coe::is_type_app_q(m.inner_mut(), expected_type.clone())?.get() {
+        Some(p) => {
+            use lean_types::ProdApi;
+            Ok(p.fst().clone())
+        }
+        None => {
+            let msg = slean_core::m!(
+                "invalid 'for_in%' notation, expected type is not of the form `M α`",
+                lean_calls::lean::message::indent_expr(expected_type)
+            );
+            throw_error(m, msg)
+        }
+    }
+}
+
+/// `throwForInFailure forInInstance`.
+pub fn throw_for_in_failure(m: &mut TermM<'_>, for_in_instance: Expr) -> Result<Expr> {
+    let msg = slean_core::m!(
+        "failed to synthesize instance for 'for_in%' notation",
+        lean_calls::lean::message::indent_expr(for_in_instance)
+    );
+    crate::port_util::throw_error(m, msg)
+}
+
+/// The shared body of `elabForIn` and `elabForIn'`: `forIn`/`forIn'` applied to the collection,
+/// the initial value and the body, with the monad, element type and instance as named arguments.
+fn elab_for_in_core(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    expected_type_q: LOption<Expr>,
+    primed: bool,
+) -> Result<Expr> {
+    use crate::port_util::{arg, throw_error};
+    use lean_types::lean::elab::arg::{NamedArg, NamedArgApi};
+    let col = arg(stx, 1);
+    let init = arg(stx, 2);
+    let body = arg(stx, 3);
+    tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
+    let col_e = tem::elab_term(m, col, LOption::none(), true, true)?;
+    let mon = get_monad_for_in(m, expected_type_q.clone())?;
+    let col_type = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), col_e.clone())?;
+    let u = lean_calls::lean::meta::basic::mk_fresh_level_m_var(m.inner_mut())?;
+    let sort = lean_calls::lean::expr::mk_sort(lean_calls::lean::level::mk_level_succ(u));
+    let elem_type = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+        m.inner_mut(),
+        LOption::some(sort),
+        0,
+        Name::anonymous(),
+    )?;
+    let attempt = (|| -> Result<Expr> {
+        if primed {
+            let mem_cls = lean_calls::lean::meta::app_builder::mk_app_m(
+                m.inner_mut(),
+                name_of(&["Membership"]),
+                LArray::from_vec(vec![elem_type.clone(), col_type.clone()]),
+            )?;
+            let mem_type = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                m.inner_mut(),
+                LOption::some(mem_cls),
+                0,
+                Name::anonymous(),
+            )?;
+            lean_calls::lean::meta::app_builder::mk_app_m(
+                m.inner_mut(),
+                name_of(&["ForIn'"]),
+                LArray::from_vec(vec![
+                    mon.clone(),
+                    col_type.clone(),
+                    elem_type.clone(),
+                    mem_type,
+                ]),
+            )
+        } else {
+            lean_calls::lean::meta::app_builder::mk_app_m(
+                m.inner_mut(),
+                name_of(&["ForIn"]),
+                LArray::from_vec(vec![mon.clone(), col_type.clone(), elem_type.clone()]),
+            )
+        }
+    })();
+    let for_in_instance = match attempt {
+        Ok(i) => i,
+        Err(ex) => {
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone())
+            {
+                return Err(ex);
+            }
+            tem::try_postpone(m)?;
+            let head = if primed {
+                "failed to construct `ForIn'` instance for collection"
+            } else {
+                "failed to construct 'ForIn' instance for collection"
+            };
+            let msg = slean_core::m!(
+                head,
+                lean_calls::lean::message::indent_expr(col_type),
+                "\nand monad",
+                lean_calls::lean::message::indent_expr(mon)
+            );
+            return throw_error(m, msg);
+        }
+    };
+    let r = lean_calls::lean::meta::synth_instance::try_synth_instance(
+        m.inner_mut(),
+        for_in_instance.clone(),
+        LOption::none(),
+    )?;
+    match r.view() {
+        lean_types::lean::data::l_option::LOptionView::Some { a0: inst } => {
+            let inst = inst.clone();
+            // ``forIn' and ``forIn resolve to the class methods
+            let fn_name = if primed {
+                name_of(&["ForIn'", "forIn'"])
+            } else {
+                name_of(&["ForIn", "forIn"])
+            };
+            let for_in_fn =
+                lean_calls::lean::elab::term::term_elab_m::mk_const(m, fn_name, List::nil())?;
+            let named = |n: &str, e: Expr| {
+                NamedArg::mk(
+                    Syntax::missing(),
+                    name_of(&[n]),
+                    Arg::expr(e),
+                    Nat::from_u64(0),
+                )
+            };
+            let named_args = LArray::from_vec(vec![
+                named("m", mon),
+                named("α", elem_type),
+                named("self", inst),
+            ]);
+            let args = LArray::from_vec(vec![Arg::expr(col_e), Arg::stx(init), Arg::stx(body)]);
+            lean_calls::lean::elab::app::elab_app_args(
+                m,
+                for_in_fn,
+                named_args,
+                args,
+                expected_type_q,
+                false,
+                false,
+                false,
+            )
+        }
+        lean_types::lean::data::l_option::LOptionView::Undef => {
+            tem::try_postpone(m)?;
+            throw_for_in_failure(m, for_in_instance)
+        }
+        lean_types::lean::data::l_option::LOptionView::None => {
+            throw_for_in_failure(m, for_in_instance)
+        }
+    }
+}
+
+/// `elabForIn` (`@[builtin_term_elab forInMacro]`): `for_in% col init body`.
+pub fn elab_for_in(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
+    if !crate::port_util::is_of_kind(&stx, &name_of(&["Lean", "Parser", "Term", "forInMacro"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    elab_for_in_core(m, &stx, expected_type_q, false)
+}
+
+/// `elabForIn'` (`@[builtin_term_elab forInMacro']`): `for_in'% col init body`.
+pub fn elab_for_in_prime(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    if !crate::port_util::is_of_kind(&stx, &name_of(&["Lean", "Parser", "Term", "forInMacro'"])) {
+        return Err(crate::exception::unsupported_syntax_exception());
+    }
+    elab_for_in_core(m, &stx, expected_type_q, true)
 }
