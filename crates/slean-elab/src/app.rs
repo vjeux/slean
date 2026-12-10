@@ -4651,13 +4651,13 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                     let (t, b) = (t.clone(), b.clone());
                     let x_ty = lean_calls::lean::meta::basic::infer_type(m.inner_mut().inner_mut(), x.clone())?;
                     // `fullApproxDefEq`
-                    let ctx = m.inner().inner().ctx().clone();
-                    let cfg = {
-                        use lean_types::lean::meta::basic::{ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _};
-                        let c = ctx.keyed_config().config().clone().with_fo_approx(true).with_ctx_approx(true).with_quasi_pattern_approx(true);
-                        ctx.clone().with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(c))
-                    };
-                    let ok = m.inner_mut().inner_mut().with_ctx(&cfg, |mm| lean_calls::lean::meta::basic::is_expr_def_eq(mm, t, x_ty))?;
+                    let def_eq = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |mm, _| {
+                        lean_calls::lean::meta::basic::is_expr_def_eq(mm, t.clone(), x_ty.clone())
+                            .map(|b| Obj::boxed(b as usize))
+                            .map_err(|e| e.into_obj())
+                    });
+                    let ok = lean_calls::lean::meta::basic::full_approx_def_eq_imp::<lean_types::Boxed<bool>>(m.inner_mut().inner_mut(), def_eq.into_obj())?;
+                    let ok = { use lean_types::BoxedApi as _; ok.get() };
                     if !ok {
                         return throw_insufficient(m, &expected_type);
                     }
