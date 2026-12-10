@@ -503,12 +503,7 @@ pub fn get_struct_name(
     use lean_types::lean::core_m::StateApi as _;
     crate::term::term_elab_m::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let use_source = |m: &mut lean_types::monad::TermM<'_>| {
-        lean_calls::lean::elab::struct_inst::use_source(
-            m,
-            expected_type_q.clone(),
-            source_view,
-            Obj::boxed(0),
-        )
+        get_struct_name_use_source(m, expected_type_q.clone(), source_view, Obj::boxed(0))
     };
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return use_source(m);
@@ -3259,4 +3254,178 @@ pub fn synth_opt_param_fields_handle_stuck(
         })
         .collect();
     synth_opt_param_fields_handle_stuck_r(m, pending, assign_errors.iter().cloned().collect())
+}
+
+type MacroContext = lean_types::init::prelude::Context;
+type MacroState = lean_types::init::prelude::State;
+type MacroException = lean_types::init::prelude::Exception;
+type MacroResult<T> = lean_types::init::prelude::Result<MacroException, MacroState, T>;
+
+static STRUCT_INST_FIELD_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstField"]));
+static STRUCT_INST_FIELD_DEF_KIND: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "structInstFieldDef"]));
+static GROUP_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["group"]));
+
+/// `toFieldLHS stx` in `MacroM` (no state change): an array reference, the components of an
+/// identifier, or a field index.
+fn to_field_lhs_r(
+    stx: &Syntax,
+) -> core::result::Result<Vec<lean_types::lean::elab::struct_inst::FieldLHS>, MacroException> {
+    use lean_types::init::prelude::ExceptionApi as _;
+    use lean_types::lean::elab::struct_inst::{FieldLHS, FieldLHSApi as _};
+    if lean_calls::init::prelude::get_kind(stx.clone()) == *STRUCT_INST_ARRAY_REF.get() {
+        return Ok(vec![FieldLHS::modify_op(stx.clone(), sarg(stx, 1))]);
+    }
+    let stx = if lean_calls::init::prelude::get_kind(stx.clone()) == *GROUP_KIND.get() {
+        sarg(stx, 1)
+    } else {
+        stx.clone()
+    };
+    if lean_calls::init::prelude::is_ident(&stx) {
+        let comps = lean_calls::lean::syntax::ident_components(stx, &LOption::none());
+        return Ok(comps
+            .iter()
+            .map(|c| FieldLHS::field_name(c.clone()))
+            .collect());
+    }
+    match lean_calls::init::meta::defs::is_field_idx_q(&stx)
+        .get()
+        .cloned()
+    {
+        Some(idx) => Ok(vec![FieldLHS::field_index(stx, idx)]),
+        None => Err(MacroException::error(
+            stx,
+            lean_obj::LString::new("unexpected structure syntax"),
+        )),
+    }
+}
+
+/// `toFieldLHS stx`.
+pub fn to_field_lhs(
+    stx: Syntax,
+    _ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<lean_types::List<lean_types::lean::elab::struct_inst::FieldLHS>> {
+    use lean_types::init::prelude::ResultApi as _;
+    match to_field_lhs_r(&stx) {
+        Ok(v) => MacroResult::ok(lean_types::List::from_vec(v), st),
+        Err(e) => MacroResult::error(e, st),
+    }
+}
+
+/// `mkStructView stx sources`: the view of the (expanded) fields `lval := val` of the structure
+/// instance notation.
+pub fn mk_struct_view(
+    stx: Syntax,
+    sources: lean_types::lean::elab::struct_inst::SourcesView,
+    _ctx: &MacroContext,
+    st: MacroState,
+) -> MacroResult<lean_types::lean::elab::struct_inst::StructInstView> {
+    use lean_types::init::prelude::{ExceptionApi as _, ResultApi as _};
+    use lean_types::lean::elab::struct_inst::{
+        FieldView, FieldViewApi as _, StructInstView, StructInstViewApi as _,
+    };
+    let is = |s: &Syntax, k: &'static LeanLazy<Name>| {
+        lean_calls::init::prelude::is_of_kind(s.clone(), k.get())
+    };
+    let null = |s: &Syntax, n: usize| {
+        lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+    };
+    let mut fields = Vec::new();
+    for field_stx in lean_calls::init::meta::defs::get_sep_args(&sarg(&sarg(&stx, 2), 0)).iter() {
+        // `(Parser.Term.structInstField| $lval:structInstLVal := $val)`
+        let lval = sarg(field_stx, 0);
+        let rest = sarg(field_stx, 1);
+        let def = sarg(&rest, 2);
+        if !(is(field_stx, &STRUCT_INST_FIELD_KIND)
+            && is(&lval, &STRUCT_INST_LVAL)
+            && null(&rest, 3)
+            && null(&sarg(&rest, 0), 0)
+            && null(&sarg(&rest, 1), 0)
+            && is(&def, &STRUCT_INST_FIELD_DEF_KIND)
+            && null(&sarg(&def, 1), 0))
+        {
+            return MacroResult::error(MacroException::unsupported_syntax(), st);
+        }
+        let mut lhs = match to_field_lhs_r(&sarg(&lval, 0)) {
+            Ok(v) => v,
+            Err(e) => return MacroResult::error(e, st),
+        };
+        let mut rest_lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> = Vec::new();
+        let more = lean_calls::init::prelude::get_args(&sarg(&lval, 1));
+        for s in more.iter().collect::<Vec<_>>().into_iter().rev() {
+            match to_field_lhs_r(s) {
+                Ok(mut v) => {
+                    v.extend(rest_lhs);
+                    rest_lhs = v;
+                }
+                Err(e) => return MacroResult::error(e, st),
+            }
+        }
+        lhs.extend(rest_lhs);
+        let val = lean_types::init::prelude::TSyntax::from_obj(sarg(&def, 2).into_obj());
+        fields.push(FieldView::mk(
+            field_stx.clone(),
+            lean_types::List::from_vec(lhs),
+            val,
+        ));
+    }
+    MacroResult::ok(
+        StructInstView::mk(stx, lean_obj::LArray::from_vec(fields), sources),
+        st,
+    )
+}
+
+/// `getStructName.throwUnknownExpectedType`.
+pub fn get_struct_name_throw_unknown_expected_type(
+    m: &mut lean_types::monad::TermM<'_>,
+) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
+    let msg = text("invalid {...} notation, expected type is not known");
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `getStructName.throwUnexpectedExpectedType type kind`.
+pub fn get_struct_name_throw_unexpected_expected_type(
+    m: &mut lean_types::monad::TermM<'_>,
+    r#type: Expr,
+    kind: lean_obj::LString,
+) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
+    use slean_meta::basic::MetaOps;
+    let ty = m.inner_mut().instantiate_mvars(r#type);
+    if lean_calls::lean::expr::is_m_var(&lean_calls::lean::expr::get_app_fn(&ty)) {
+        return get_struct_name_throw_unknown_expected_type(m);
+    }
+    let msg = slean_core::m!(
+        "invalid {...} notation, ",
+        text(kind.as_str()),
+        " type is not of the form (C ...)",
+        lean_calls::lean::message::indent_expr(ty)
+    );
+    lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, msg)
+        .map(|_| unreachable!("throwError returns no value"))
+}
+
+/// `getStructName.useSource ()`: the first explicit source's structure, else the error for the
+/// expected type.
+pub fn get_struct_name_use_source(
+    m: &mut lean_types::monad::TermM<'_>,
+    expected_type_q: LOption<Expr>,
+    source_view: &lean_types::lean::elab::struct_inst::SourcesView,
+    _unit: Obj,
+) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
+    use lean_types::lean::elab::struct_inst::{ExplicitSourceViewApi as _, SourcesViewApi as _};
+    if let Some(first) = source_view.explicit().iter().next() {
+        return Ok(lean_types::Prod::new(
+            first.struct_name().clone(),
+            LOption::none(),
+        ));
+    }
+    match expected_type_q.get().cloned() {
+        Some(t) => {
+            get_struct_name_throw_unexpected_expected_type(m, t, lean_obj::LString::new("expected"))
+        }
+        None => get_struct_name_throw_unknown_expected_type(m),
+    }
 }
