@@ -95,10 +95,6 @@ lean_obj::export! {
         l_Lean_Attribute_Builtin_getIdent_x3f___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getIdent? (boxed)
         l_Lean_Attribute_Builtin_getPrio(O, O, O) -> O; // Lean.Attribute.Builtin.getPrio def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Attribute_Builtin_getPrio___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getPrio (boxed)
-        l_Lean_Attribute_add(O, O, O, u8, O, O) -> O; // Lean.Attribute.add def (TObject, TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Attribute_add___boxed(O, O, O, O, O, O, O) -> O; // Lean.Attribute.add (boxed)
-        l_Lean_Attribute_erase(O, O, O, O) -> O; // Lean.Attribute.erase def (TObject, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Attribute_erase___boxed(O, O, O, O, O) -> O; // Lean.Attribute.erase (boxed)
         l_Lean_EnumAttributes_setValue(O, O, O, O, O) -> O; // Lean.EnumAttributes.setValue def (Erased, Object, Object, TObject, TObject) : Object
         l_Lean_EnumAttributes_setValue___redArg(O, O, O, O) -> O; // Lean.EnumAttributes.setValue._redArg def (Object, Object, TObject, TObject) : Object
         l_Lean_ParametricAttribute_setParam(O, O, O, O, O) -> O; // Lean.ParametricAttribute.setParam def (Erased, Object, Object, TObject, TObject) : Object
@@ -113,8 +109,6 @@ lean_obj::export! {
         l_Lean_ensureAttrDeclIsPublic___boxed(O, O, O, O, O, O) -> O; // Lean.ensureAttrDeclIsPublic (boxed)
         l_Lean_getAttrParamOptPrio(O, O, O) -> O; // Lean.getAttrParamOptPrio def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_getAttrParamOptPrio___boxed(O, O, O, O) -> O; // Lean.getAttrParamOptPrio (boxed)
-        l_Lean_getAttributeImpl(O, O) -> O; // Lean.getAttributeImpl def (Object, TObject) : Object
-        l_Lean_getAttributeNames(O) -> O; // Lean.getAttributeNames def (Object) : TObject
         l_Lean_getBuiltinAttributeImpl(O) -> O; // Lean.getBuiltinAttributeImpl def (TObject, Void) : Object
         l_Lean_getBuiltinAttributeImpl___boxed(O, O) -> O; // Lean.getBuiltinAttributeImpl (boxed)
         l_Lean_getBuiltinAttributeNames() -> O; // Lean.getBuiltinAttributeNames def (Void) : Object
@@ -136,8 +130,6 @@ lean_obj::export! {
         l_Lean_instInhabitedParametricAttribute_default(O) -> O; // Lean.instInhabitedParametricAttribute.default def (Erased) : Object
         l_Lean_instInhabitedParametricAttribute_default___redArg() -> O; // Lean.instInhabitedParametricAttribute.default._redArg def (Void) : Object
         l_Lean_instInhabitedParametricAttribute_default___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute.default._redArg (boxed)
-        l_Lean_isAttribute(O, O) -> u8; // Lean.isAttribute def (Object, @& TObject) : UInt8
-        l_Lean_isAttribute___boxed(O, O) -> O; // Lean.isAttribute (boxed)
         l_Lean_isBuiltinAttribute(O) -> O; // Lean.isBuiltinAttribute def (@& TObject, Void) : Object
         l_Lean_isBuiltinAttribute___boxed(O, O) -> O; // Lean.isBuiltinAttribute (boxed)
         l_Lean_mkAttributeImplOfConstantUnsafe(O, O, O) -> O; // Lean.mkAttributeImplOfConstantUnsafe def (Object, @& Object, TObject) : Object
@@ -202,6 +194,24 @@ lean_obj::export! {
     port "Lean.EnumAttributes.getValue" = crate::attributes::get_value {
         fn l_Lean_EnumAttributes_getValue(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_types::lean::attributes::EnumAttributes<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Obj>;
         red_arg l_Lean_EnumAttributes_getValue___redArg(x1, x2, x3, x4);
+    }
+    port "Lean.isAttribute" = crate::attributes::is_attribute {
+        fn l_Lean_isAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_isAttribute___boxed;
+    }
+    port "Lean.getAttributeNames" = crate::attributes::get_attribute_names {
+        fn l_Lean_getAttributeNames(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::List<lean_types::init::prelude::Name>;
+    }
+    port "Lean.getAttributeImpl" = crate::attributes::get_attribute_impl {
+        fn l_Lean_getAttributeImpl(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::attributes::AttributeImpl>;
+    }
+    port "Lean.Attribute.add" = crate::attributes::attribute_add {
+        fn l_Lean_Attribute_add(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: u8 as lean_types::lean::attributes::AttributeKind, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Attribute_add___boxed;
+    }
+    port "Lean.Attribute.erase" = crate::attributes::attribute_erase {
+        fn l_Lean_Attribute_erase(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Attribute_erase___boxed;
     }
 }
 

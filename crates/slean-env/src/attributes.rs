@@ -187,3 +187,123 @@ pub fn get_value(
             .cloned(),
     })
 }
+
+// ----- The attribute table (`attributeExtension`) -----
+
+type AttrMap = lean_types::lean_std::data::hash_map::basic::HashMap<
+    Name,
+    lean_types::lean::attributes::AttributeImpl,
+>;
+
+/// `attributeExtension.getState env`'s map.
+fn attribute_map(env: &LeanEnvironment) -> AttrMap {
+    use lean_types::lean::attributes::{AttributeExtensionState, AttributeExtensionStateApi};
+    let ext = lean_calls::lean::attributes::ATTRIBUTE_EXTENSION.get();
+    let ext = Ext::cast_ref(ext.as_obj());
+    let mode = ext.to_env_extension().async_mode().clone();
+    let s = crate::environment::persistent_state_ref(
+        || {
+            lean_calls::lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
+                .get()
+                .clone()
+                .into_obj()
+        },
+        ext,
+        env,
+        &mode,
+        &Name::anonymous(),
+        false,
+    );
+    AttributeExtensionState::cast_ref(&s).map().clone()
+}
+/// `isAttribute env attrName`.
+pub fn is_attribute(env: LeanEnvironment, attr_name: &Name) -> bool {
+    use lean_containers::HashMapExt;
+    attribute_map(&env).contains(attr_name)
+}
+/// `getAttributeNames env`: the table's keys, consed in its fold order.
+pub fn get_attribute_names(env: LeanEnvironment) -> lean_types::List<Name> {
+    use lean_containers::HashMapExt;
+    attribute_map(&env).fold(lean_types::List::nil(), |r, n, _| {
+        lean_types::List::cons(n.clone(), r)
+    })
+}
+/// `getAttributeImpl env attrName`.
+pub fn get_attribute_impl(
+    env: LeanEnvironment,
+    attr_name: Name,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::attributes::AttributeImpl>
+{
+    use lean_containers::HashMapExt;
+    use lean_types::init::prelude::{Except, ExceptApi};
+    match attribute_map(&env).get(&attr_name) {
+        Some(a) => Except::ok(a.clone()),
+        None => {
+            let n = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+            Except::error(lean_obj::LString::new(&format!(
+                "Unknown attribute `{}`",
+                n.as_str()
+            )))
+        }
+    }
+}
+/// `Attribute.add declName attrName stx kind` (`AttrM` is `CoreM`): the attribute's own `add`. An
+/// unknown attribute is reported by the original (`ofExcept`'s error at the current reference).
+pub fn attribute_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+    attr_name: Name,
+    stx: lean_types::init::prelude::Syntax,
+    kind: lean_types::lean::attributes::AttributeKind,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::attributes::AttributeImplApi;
+    let env = m.with_state(|s| {
+        use lean_types::lean::core_m::StateApi;
+        s.env().clone()
+    });
+    let add = {
+        use lean_containers::HashMapExt;
+        attribute_map(&env).get(&attr_name).map(|a| a.add().clone())
+    };
+    let Some(add) = add else {
+        return crate::exports::lean_attributes::originals::attribute_add(
+            m, decl_name, attr_name, stx, kind as u8,
+        );
+    };
+    lean_obj::closure::Closure::from_obj(add)
+        .call(
+            m,
+            vec![
+                decl_name.into_obj(),
+                stx.into_obj(),
+                Obj::boxed(kind as usize),
+            ],
+        )
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}
+/// `Attribute.erase declName attrName`: the attribute's own `erase`.
+pub fn attribute_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+    attr_name: Name,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::lean::attributes::AttributeImplApi;
+    let env = m.with_state(|s| {
+        use lean_types::lean::core_m::StateApi;
+        s.env().clone()
+    });
+    let erase = {
+        use lean_containers::HashMapExt;
+        attribute_map(&env)
+            .get(&attr_name)
+            .map(|a| a.erase().clone())
+    };
+    let Some(erase) = erase else {
+        return crate::exports::lean_attributes::originals::attribute_erase(
+            m, decl_name, attr_name,
+        );
+    };
+    lean_obj::closure::Closure::from_obj(erase)
+        .call(m, vec![decl_name.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)
+}

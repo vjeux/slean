@@ -72,9 +72,12 @@ pub fn string_to_file_map(s: LString) -> FileMap {
 /// `FileMap.toPosition fmap pos`: the line by binary search, the column in characters.
 pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     let src = fmap.source().as_str().as_bytes();
-    let ps: Vec<usize> = fmap.positions().iter().map(byte).collect();
+    // The line starts are read in place: copying them was O(lines) per call.
+    let positions = fmap.positions();
+    let n = positions.len();
+    let at = |i: usize| byte(positions.get(i).expect("FileMap: a position index"));
     let target = byte(p);
-    if ps.len() >= 2 && target <= *ps.last().unwrap() {
+    if n >= 2 && target <= at(n - 1) {
         let to_column = |mut i: usize| {
             let mut c = 0u64;
             while !(i == target || i >= src.len()) {
@@ -83,25 +86,25 @@ pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
             }
             Nat::from_u64(c)
         };
-        let (mut b, mut e) = (0usize, ps.len() - 1);
+        let (mut b, mut e) = (0usize, n - 1);
         loop {
             if e == b + 1 {
-                return Position::mk(get_line(&fmap, &nat(b)), to_column(ps[b]));
+                return Position::mk(get_line(&fmap, &nat(b)), to_column(at(b)));
             }
             let m = (b + e) / 2;
-            if target == ps[m] {
+            if target == at(m) {
                 return Position::mk(get_line(&fmap, &nat(m)), nat(0));
-            } else if target > ps[m] {
+            } else if target > at(m) {
                 b = m;
             } else {
                 e = m;
             }
         }
-    } else if ps.is_empty() {
+    } else if n == 0 {
         Position::mk(nat(0), nat(0))
     } else {
         // `ps.back!.byteDistance pos`: the truncated difference of the byte indices.
-        let last = *ps.last().unwrap();
+        let last = at(n - 1);
         Position::mk(get_last_line(&fmap), nat(target.saturating_sub(last)))
     }
 }
