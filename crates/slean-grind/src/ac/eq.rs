@@ -1069,3 +1069,12 @@ pub fn mk_eq_data(
     let c = simplify_rhs(m, c)?;
     Ok(EqData::mk(e, r, c))
 }
+
+/// `EqCnstr.compare`'s C entry signature (`AC/Types.lean`; `Ordering` as its constructor index).
+pub fn entry_eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> u8 {
+    match eq_cnstr_compare(c1.obj(), c2.obj()) {
+        Ordering::Less => 0,
+        Ordering::Equal => 1,
+        Ordering::Greater => 2,
+    }
+}
