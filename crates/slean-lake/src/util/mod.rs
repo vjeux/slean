@@ -4,6 +4,7 @@ pub mod binder;
 pub mod casing;
 pub mod cycle;
 pub mod date;
+pub mod e_state_t;
 pub mod elog;
 pub mod equip_t;
 pub mod error;
