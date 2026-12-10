@@ -42,6 +42,7 @@ pub mod lcnf {
     pub mod specialize;
     pub mod split_scc;
     pub mod struct_proj_cases;
+    pub mod to_decl;
     pub mod to_expr;
     pub mod to_lcnf;
     pub mod to_mono;

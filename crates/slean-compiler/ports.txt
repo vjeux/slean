@@ -146,3 +146,6 @@ Lean.Compiler.LCNF.mkFixedParamsMap = lcnf::fixed_params::entries::mk_fixed_para
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Code.toExpr = lcnf::to_expr::entries::code_to_expr
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.FunDecl.toExpr = lcnf::to_expr::entries::fun_decl_to_expr
 # pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.Irrelevant.hasTrivialStructure? = lcnf::irrelevant::entries::has_trivial_structure_q
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.getDeclInfo? = lcnf::to_decl::entries::get_decl_info_q
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.declIsNotUnsafe = lcnf::to_decl::entries::decl_is_not_unsafe
+# pending (runtime, LCNF batch 2): Lean.Compiler.LCNF.toDecl = lcnf::to_decl::entries::to_decl
