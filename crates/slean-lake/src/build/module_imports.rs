@@ -4051,3 +4051,865 @@ pub fn module_rec_build_dynlib(
         },
     )
 }
+
+// ----- Module input (`recFetchInput`).
+
+/// `Module.recFetchInput mod`: asynchronously, the module's source read and traced (its path,
+/// modification time and text hash), its header parsed (`Lean.parseImports'`) and each import
+/// resolved in the workspace. A `ModuleInput` holds `[path, trace, header, imports]`.
+#[allow(clippy::too_many_arguments)]
+pub fn module_rec_fetch_input(
+    m: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let path = crate::config::module::lean_file(m.clone());
+    let ps = lean_obj::Shared::new(path.into_obj());
+    let act = Closure::from_fn(7, move |args| {
+        let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
+        let store = Store::cast_ref(&args[3]);
+        let mut jm = crate::build::job_m::JobM::of(
+            &args[0],
+            &pkg_q,
+            &args[2],
+            store,
+            &args[4],
+            args[5].clone(),
+        );
+        let r = (|| {
+            let path = lean_types::init::system::file_path::FilePath::cast_ref(ps.get()).clone();
+            let contents = jm.log.io(lean_calls::init::system::io::read_file(&path))?;
+            let mtime = jm.log.io(crate::build::trace::get_file_m_time(&path))?;
+            let caption = path.to_string().clone();
+            let trace = crate::build::trace::trace(
+                caption,
+                LArray::<Obj>::from_vec(vec![]).into_obj(),
+                crate::build::trace::of_text(&contents),
+                mtime.into_obj(),
+            );
+            jm.set_trace(trace.clone());
+            let header = jm.log.io(
+                lean_calls::lean::elab::parse_imports_fast::parse_imports_prime(
+                    contents,
+                    path.to_string().clone(),
+                ),
+            )?;
+            let ws = field(jm.ctx, 1).clone();
+            let mut imports = Vec::new();
+            for imp in LArray::<Obj>::cast_ref(field(header.as_obj(), 0)).iter() {
+                let name = Name::cast_ref(field(imp, 0)).clone();
+                let found = crate::config::config_target::workspace_find_module_q(name, &ws);
+                imports.push(Obj::new_ctor(0, [imp.clone(), found.into_obj()], 0).finish());
+            }
+            Ok(Obj::new_ctor(
+                0,
+                [
+                    path.into_obj(),
+                    trace,
+                    header.into_obj(),
+                    LArray::from_vec(imports).into_obj(),
+                ],
+                0,
+            )
+            .finish())
+        })();
+        jm.finish(r)
+    })
+    .into_obj();
+    let job = crate::build::job_monad::job_async(
+        Obj::boxed(0),
+        act,
+        Nat::from_u64(0),
+        LString::new(""),
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        &nil_t("<nil>"),
+    );
+    eresult(0, job, log)
+}
+
+// ----- Server setup (`setupEditedModule`, `setupExternalModule`, `setupServerModule`).
+
+type ChainBody = dyn Fn(&mut crate::build::job_m::JobM<'_>, &[Obj]) -> Result<Obj, crate::util::elog::Failed>
+    + Send
+    + Sync;
+
+/// `j₁.bindM (sync := true) fun v₁ => … jₙ.mapM fun vₙ => body #[v₁, …, vₙ]`: the jobs' values
+/// in order, the last continuation asynchronous.
+#[allow(clippy::too_many_arguments)]
+fn job_chain(
+    jobs: std::sync::Arc<Vec<lean_obj::Shared<Obj>>>,
+    i: usize,
+    vals: Vec<lean_obj::Shared<Obj>>,
+    body: std::sync::Arc<ChainBody>,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let job = jobs[i].get().clone();
+    if i + 1 == jobs.len() {
+        let f = move |jm: &mut crate::build::job_m::JobM<'_>, v: Obj, _: &LOption<Obj>| {
+            let mut all: Vec<Obj> = vals.iter().map(|s| s.get().clone()).collect();
+            all.push(v);
+            body(jm, &all)
+        };
+        return crate::build::common::map_job_kind_sync(
+            Obj::boxed(0),
+            job,
+            f,
+            false,
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            trace,
+        );
+    }
+    let k = Closure::from_fn(8, move |args| {
+        let mut vals = vals.clone();
+        vals.push(lean_obj::Shared::new(args[0].clone()));
+        let pkg_q = LOption::<Obj>::cast_ref(&args[2]).clone();
+        let store = Store::cast_ref(&args[4]);
+        let st = args[6].clone();
+        let trace = field(&st, 1).clone();
+        let j = job_chain(
+            jobs.clone(),
+            i + 1,
+            vals,
+            body.clone(),
+            &args[1],
+            &pkg_q,
+            &args[3],
+            store,
+            &args[5],
+            &trace,
+        );
+        eresult(0, j, st)
+    })
+    .into_obj();
+    crate::build::job_monad::bind_m(
+        Obj::boxed(0),
+        job,
+        k,
+        Nat::from_u64(0),
+        true,
+        fetch.clone(),
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
+/// The header's imports, each with its module in the workspace (`ModuleImport`:
+/// `[toImport, module?]`).
+fn resolve_imports(ctx: &Obj, header: &Obj) -> LArray<Obj> {
+    let ws = field(ctx, 1).clone();
+    LArray::from_vec(
+        LArray::<Obj>::cast_ref(field(header, 0))
+            .iter()
+            .map(|imp| {
+                let found = crate::config::config_target::workspace_find_module_q(
+                    Name::cast_ref(field(imp, 0)).clone(),
+                    &ws,
+                );
+                Obj::new_ctor(0, [imp.clone(), found.into_obj()], 0).finish()
+            })
+            .collect(),
+    )
+}
+
+/// The setup body shared by `setupEditedModule` and `setupExternalModule`: the module
+/// dependencies (`computeModuleDeps`) and the transitive import artifacts.
+#[allow(clippy::too_many_arguments)]
+fn server_setup_body(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    name: Obj,
+    package: Obj,
+    header: &Obj,
+    imports: &LArray<Obj>,
+    info: &Obj,
+    imp_libs: &Obj,
+    extern_libs: &Obj,
+    dynlibs: &Obj,
+    plugins: &Obj,
+    options: Obj,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let (f, st, sto) = jm.fetch_ctx();
+    let pkg_q = jm.pkg_q();
+    let r = compute_module_deps(
+        LArray::<Obj>::cast_ref(imp_libs),
+        LArray::<Obj>::cast_ref(extern_libs).clone(),
+        LArray::<Obj>::cast_ref(dynlibs),
+        LArray::<Obj>::cast_ref(plugins).clone(),
+        &f,
+        &pkg_q,
+        &st,
+        Store::cast_ref(&sto),
+        jm.ctx,
+        jm.log.take(),
+    );
+    let deps = crate::build::common::adopt_log(jm, r)?;
+    let is_module = header.ctor().expect("a ModuleHeader").u8(0) != 0;
+    let r = trans_import_arts(
+        imports,
+        field(info, 0).clone(),
+        !is_module,
+        &f,
+        &pkg_q,
+        &st,
+        Store::cast_ref(&sto),
+        jm.ctx,
+        jm.log.take(),
+    );
+    let arts = match r {
+        Ok((a, log)) => {
+            jm.log = crate::util::elog::Log::of(log);
+            a
+        }
+        Err(e) => {
+            let c = e.ctor().expect("an EResult");
+            jm.log = crate::util::elog::Log::of(c.field(1).clone());
+            return Err(crate::util::elog::Failed(
+                Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
+            ));
+        }
+    };
+    let path_of = |d: &Obj| field(d, 0).clone();
+    let ds = LArray::from_vec(
+        LArray::<Obj>::cast_ref(field(&deps, 0))
+            .iter()
+            .map(path_of)
+            .collect(),
+    )
+    .into_obj();
+    // `ModuleSetup.plugins` holds `Plugin`s (`[path, initFn?]`, `Plugin.ofFilePath`).
+    let ps = LArray::from_vec(
+        LArray::<Obj>::cast_ref(field(&deps, 1))
+            .iter()
+            .map(|d| Obj::new_ctor(0, [path_of(d), Obj::boxed(0)], 0).finish())
+            .collect(),
+    )
+    .into_obj();
+    Ok(
+        Obj::new_ctor(0, [name, package, Obj::boxed(0), arts, ds, ps, options], 1)
+            .u8(0, u8::from(is_module))
+            .finish(),
+    )
+}
+
+/// `setupEditedModule mod header`: like `recFetchPreSetup`, for an edited header: the library's
+/// extra dependencies, the header's import information, its import libraries (transitive imports
+/// when precompiling them, else the precompiled ones), the package's extern libraries when
+/// precompiling imports, and the module's dynlibs and plugins; then the setup with the server
+/// options.
+#[allow(clippy::too_many_arguments)]
+pub fn setup_edited_module(
+    m: Obj,
+    header: lean_types::lean::setup::ModuleHeader,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    use crate::config::module as md;
+    let run = || -> Result<Obj, Obj> {
+        let fetch_j = |info: Obj, log: Obj| {
+            parts(build_info_fetch(
+                info,
+                fetch.clone(),
+                pkg,
+                stack,
+                store,
+                ctx,
+                log,
+            ))
+        };
+        let lib = field(&m, 0).clone();
+        let p = field(&lib, 0).clone();
+        let (extra, log) = fetch_j(infos::lean_lib_extra_dep(lib.clone()), log)?;
+        let imports = resolve_imports(ctx, header.as_obj());
+        let file = md::module_rel_lean_file(m.clone()).to_string().clone();
+        let local: Vec<Obj> = imports
+            .iter()
+            .filter_map(|i| LOption::<Obj>::cast_ref(field(i, 1)).get().cloned())
+            .collect();
+        let local = LArray::from_vec(local);
+        let r = fetch_import_info(
+            file.clone(),
+            Name::cast_ref(field(&p, 2)),
+            Name::cast_ref(field(&m, 1)).clone(),
+            &header,
+            md::module_allow_non_modules(&m),
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        );
+        let (info_job, log) = parts(r)?;
+        let spi = md::module_should_precompile_imports(&m);
+        let (pj, log) = compute_imports_aux(
+            file.as_str(),
+            &local,
+            !spi,
+            &fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        )?;
+        let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
+        let r = module_fetch_import_libs(
+            &m,
+            LArray::<Obj>::cast_ref(&pre),
+            md::module_should_precompile(&m),
+            spi,
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        );
+        let (lj, mut log) = parts(r)?;
+        let imp_job = crate::build::job_monad::collect_array(
+            LArray::<Obj>::cast_ref(&lj),
+            LString::new("import dynlibs"),
+        );
+        let mut ext = Vec::new();
+        if spi {
+            for el in crate::config::config_target::extern_libs(p.clone()).iter() {
+                let (j, l) = fetch_j(infos::extern_lib_dynlib(el.clone()), log)?;
+                ext.push(j);
+                log = l;
+            }
+        }
+        let ext_job = crate::build::job_monad::collect_array(
+            &LArray::from_vec(ext),
+            LString::new("package external libraries"),
+        );
+        let dk = DATA_KIND_DYNLIB_M.get().clone();
+        let fetch_in = |t: Obj, caption: &str, log: Obj| {
+            parts(crate::build::target_fetch::target_array_fetch_in(
+                dk.clone(),
+                p.clone(),
+                t,
+                LString::new(caption),
+                fetch.clone(),
+                pkg,
+                stack,
+                store,
+                ctx,
+                log,
+            ))
+        };
+        let (dyn_job, log) = fetch_in(
+            md::module_dynlibs(m.clone()).into_obj(),
+            "module dynlibs",
+            log,
+        )?;
+        let (plug_job, log) = fetch_in(
+            md::module_plugins(m.clone()).into_obj(),
+            "module plugins",
+            log,
+        )?;
+        let sh = lean_obj::Shared::new;
+        let jobs = std::sync::Arc::new(vec![
+            sh(extra),
+            sh(info_job),
+            sh(imp_job),
+            sh(ext_job),
+            sh(dyn_job),
+            sh(plug_job),
+        ]);
+        let (ms, hs, is) = (
+            sh(m.clone()),
+            sh(header.as_obj().clone()),
+            sh(imports.into_obj()),
+        );
+        let body: std::sync::Arc<ChainBody> = std::sync::Arc::new(move |jm, v| {
+            let m = ms.get();
+            let p = field(field(m, 0), 0).clone();
+            let package = crate::config::package::id_q(p).into_obj();
+            let options = md::module_server_options(m).into_obj();
+            server_setup_body(
+                jm,
+                field(m, 1).clone(),
+                package,
+                hs.get(),
+                LArray::<Obj>::cast_ref(is.get()),
+                &v[1],
+                &v[2],
+                &v[3],
+                &v[4],
+                &v[5],
+                options,
+            )
+        });
+        let job = job_chain(
+            jobs,
+            0,
+            Vec::new(),
+            body,
+            &fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            &nil_t("<nil>"),
+        );
+        Ok(eresult(0, job, log))
+    };
+    run().unwrap_or_else(|r| r)
+}
+
+/// `setupExternalModule fileName header leanOpts`: a file outside the workspace's modules, set up
+/// against the root package (its extra dependencies, the header's precompiled imports' libraries,
+/// its extern libraries when it precompiles modules, its dynlibs and plugins) as `_unknown` with
+/// the given options.
+#[allow(clippy::too_many_arguments)]
+pub fn setup_external_module(
+    file_name: LString,
+    header: lean_types::lean::setup::ModuleHeader,
+    lean_opts: lean_types::lean::util::lean_options::LeanOptions,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let run = || -> Result<Obj, Obj> {
+        let fetch_j = |info: Obj, log: Obj| {
+            parts(build_info_fetch(
+                info,
+                fetch.clone(),
+                pkg,
+                stack,
+                store,
+                ctx,
+                log,
+            ))
+        };
+        let ws = field(ctx, 1).clone();
+        let root = crate::config::workspace::root(&ws);
+        let (extra, log) = fetch_j(infos::package_extra_dep(root.clone()), log)?;
+        let imports = resolve_imports(ctx, header.as_obj());
+        let local = LArray::from_vec(
+            imports
+                .iter()
+                .filter_map(|i| LOption::<Obj>::cast_ref(field(i, 1)).get().cloned())
+                .collect(),
+        );
+        let anon = Name::anonymous();
+        let r = fetch_import_info(
+            file_name.clone(),
+            &anon,
+            anon.clone(),
+            &header,
+            true,
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        );
+        let (info_job, log) = parts(r)?;
+        let (pj, log) = compute_imports_aux(
+            file_name.as_str(),
+            &local,
+            true,
+            &fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        )?;
+        let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
+        let (imp_job, mut log) = parts(fetch_import_libs(
+            LArray::<Obj>::cast_ref(&pre),
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        ))?;
+        let mut ext = Vec::new();
+        if crate::config::package::precompile_modules(&root) {
+            for el in crate::config::config_target::extern_libs(root.clone()).iter() {
+                let (j, l) = fetch_j(infos::extern_lib_dynlib(el.clone()), log)?;
+                ext.push(j);
+                log = l;
+            }
+        }
+        let ext_job = crate::build::job_monad::collect_array(
+            &LArray::from_vec(ext),
+            LString::new("<collection>"),
+        );
+        let dk = DATA_KIND_DYNLIB_M.get().clone();
+        let fetch_in = |t: Obj, log: Obj| {
+            parts(crate::build::target_fetch::target_array_fetch_in(
+                dk.clone(),
+                root.clone(),
+                t,
+                LString::new("<collection>"),
+                fetch.clone(),
+                pkg,
+                stack,
+                store,
+                ctx,
+                log,
+            ))
+        };
+        let (dyn_job, log) = fetch_in(crate::config::package::dynlibs(&root).into_obj(), log)?;
+        let (plug_job, log) = fetch_in(crate::config::package::plugins(&root).into_obj(), log)?;
+        let sh = lean_obj::Shared::new;
+        // The original binds the extern libraries last.
+        let jobs = std::sync::Arc::new(vec![
+            sh(extra),
+            sh(info_job),
+            sh(imp_job),
+            sh(dyn_job),
+            sh(plug_job),
+            sh(ext_job),
+        ]);
+        let (hs, is, os) = (
+            sh(header.as_obj().clone()),
+            sh(imports.into_obj()),
+            sh(lean_opts.into_obj()),
+        );
+        let body: std::sync::Arc<ChainBody> = std::sync::Arc::new(move |jm, v| {
+            let unknown = Name::str(Name::anonymous(), LString::new("_unknown"));
+            server_setup_body(
+                jm,
+                unknown.into_obj(),
+                Obj::boxed(0),
+                hs.get(),
+                LArray::<Obj>::cast_ref(is.get()),
+                &v[1],
+                &v[2],
+                &v[5],
+                &v[3],
+                &v[4],
+                os.get().clone(),
+            )
+        });
+        let job = job_chain(
+            jobs,
+            0,
+            Vec::new(),
+            body,
+            &fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            &nil_t("<nil>"),
+        );
+        Ok(eresult(0, job, log))
+    };
+    run().unwrap_or_else(|r| r)
+}
+
+/// `computeTransImportsAux fileName imports` (or `computePrecompileImportsAux`, which includes an
+/// import itself only when its library precompiles modules): the imports' transitive
+/// (precompiled) imports collected as `collectImportsAux` does.
+#[allow(clippy::too_many_arguments)]
+fn compute_imports_aux(
+    file: &str,
+    imports: &LArray<Obj>,
+    precompile: bool,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Result<(Obj, Obj), Obj> {
+    let f = |imp: &Obj, log: Obj| -> Result<(bool, Obj, Obj), Obj> {
+        let (include_self, info) = if precompile {
+            (
+                crate::config::lean_lib::should_precompile(field(imp, 0)),
+                infos::precompile_imports(imp.clone()),
+            )
+        } else {
+            (true, infos::trans_imports(imp.clone()))
+        };
+        let (job, log) = parts(build_info_fetch(
+            info,
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        ))?;
+        Ok((include_self, job, log))
+    };
+    collect_imports_aux(file, imports, f, log)
+}
+
+/// `setupServerModule fileName path header?`: registered as `setup-file <fileName>`, the header
+/// (parsed from the file when not given) set up as the workspace module whose source the path
+/// is, else as an external file with the workspace's server options.
+#[allow(clippy::too_many_arguments)]
+pub fn setup_server_module(
+    file_name: LString,
+    path: lean_types::init::system::file_path::FilePath,
+    header_q: LOption<lean_types::lean::setup::ModuleHeader>,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let caption = LString::new(&format!("setup-file {}", file_name.as_str()));
+    crate::build::register::with_register_job_rs(Obj::boxed(0), caption, false, ctx, log, |log| {
+        let mut l = crate::util::elog::Log::of(log);
+        let header = match header_q.get() {
+            Some(h) => h.clone().into_obj(),
+            None => {
+                let r = l
+                    .io(lean_calls::init::system::io::read_file(&path))
+                    .and_then(|contents| {
+                        l.io(
+                            lean_calls::lean::elab::parse_imports_fast::parse_imports_prime(
+                                contents,
+                                file_name.clone(),
+                            ),
+                        )
+                    });
+                match r {
+                    Ok(h) => h.into_obj(),
+                    Err(f) => return l.finish(Err(f)),
+                }
+            }
+        };
+        let header = lean_types::lean::setup::ModuleHeader::from_obj(header);
+        let ws = field(ctx, 1).clone();
+        match crate::config::config_target::workspace_find_module_by_src_q(path.clone(), &ws).get()
+        {
+            Some(m) => {
+                // `logVerbose`: a trace entry.
+                l.push(
+                    0,
+                    &format!("file identified as module: {}", mod_name_str(m)),
+                );
+                setup_edited_module(
+                    m.clone(),
+                    header.clone(),
+                    fetch.clone(),
+                    pkg,
+                    stack,
+                    store,
+                    ctx,
+                    l.take(),
+                )
+            }
+            None => {
+                let opts = crate::config::workspace::server_options(&ws);
+                setup_external_module(
+                    file_name.clone(),
+                    header.clone(),
+                    opts,
+                    fetch.clone(),
+                    pkg,
+                    stack,
+                    store,
+                    ctx,
+                    l.take(),
+                )
+            }
+        }
+    })
+}
+
+/// `prepareLeanCommand.mkSpawnArgs leanFile setup cfgArgs` within a job: the setup written
+/// (compressed JSON) to a fresh temporary file, and `lean <cfgArgs> <leanFile> --setup <file>
+/// <moreArgs>` in the workspace's augmented environment, both logged verbosely.
+fn lean_spawn_args(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    lean_file: &lean_types::init::system::file_path::FilePath,
+    setup: Obj,
+    cfg_args: &LArray<LString>,
+    more_args: &LArray<LString>,
+) -> Result<Obj, crate::util::elog::Failed> {
+    use lean_types::init::system::io::{SpawnArgsApi, StdioConfigApi};
+    let mut args: Vec<LString> = cfg_args.iter().cloned().collect();
+    args.push(lean_file.to_string().clone());
+    let tmp = jm
+        .log
+        .io(lean_calls::init::system::io::create_temp_file())?;
+    let (h, setup_file) = (
+        field(tmp.as_obj(), 0).clone(),
+        lean_types::init::system::file_path::FilePath::cast_ref(field(tmp.as_obj(), 1)).clone(),
+    );
+    let contents = lean_calls::lean::data::json::printer::compress(module_setup_to_json_m(setup));
+    jm.log
+        .push(0, &format!("module setup: {}", contents.as_str()));
+    jm.log
+        .io(lean_calls::init::system::io::put_str(&h, &contents))?;
+    args.push(LString::new("--setup"));
+    args.push(setup_file.to_string().clone());
+    args.extend(more_args.iter().cloned());
+    let ws = field(jm.ctx, 1).clone();
+    let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
+        &field(field(&ws, 0), 1).clone(),
+        7,
+    ))
+    .clone();
+    let env = crate::config::workspace::augmented_env_vars(ws);
+    let cfg = lean_types::init::system::io::StdioConfig::mk(
+        lean_types::init::system::io::Stdio::Inherit,
+        lean_types::init::system::io::Stdio::Inherit,
+        lean_types::init::system::io::Stdio::Inherit,
+    );
+    let spawn = lean_types::init::system::io::SpawnArgs::mk(
+        cfg,
+        lean.to_string().clone(),
+        LArray::from_vec(args),
+        LOption::none(),
+        env,
+        true,
+        false,
+    );
+    jm.log
+        .push(0, crate::util::proc::mk_cmd_log(spawn.clone()).as_str());
+    Ok(spawn.into_obj())
+}
+
+/// `prepareLeanCommand leanFile moreArgs`: registered as `prepare lean <leanFile>`, the `lean`
+/// invocation for the file (resolved, else "file not found") with its module's setup and
+/// arguments, or for an external file the setup against the root package with the workspace's
+/// options and arguments.
+#[allow(clippy::too_many_arguments)]
+pub fn prepare_lean_command(
+    lean_file: lean_types::init::system::file_path::FilePath,
+    more_args: LArray<LString>,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let file_s = lean_file.to_string().clone();
+    let caption = LString::new(&format!("prepare lean {}", file_s.as_str()));
+    crate::build::register::with_register_job_rs(Obj::boxed(0), caption, false, ctx, log, |log| {
+        let mut l = crate::util::elog::Log::of(log);
+        use lean_types::containers::OptionApi;
+        let Some(path) = crate::util::io::resolve_path_q(lean_file.clone())
+            .get()
+            .cloned()
+        else {
+            let f = l.error(&format!("file not found: {}", file_s.as_str()));
+            return l.finish(Err(f));
+        };
+        let ws = field(ctx, 1).clone();
+        let (setup_job, cfg_args, log) =
+            match crate::config::config_target::workspace_find_module_by_src_q(path.clone(), &ws)
+                .get()
+            {
+                Some(m) => {
+                    l.push(
+                        0,
+                        &format!("file identified as module: {}", mod_name_str(m)),
+                    );
+                    match parts(build_info_fetch(
+                        infos::module_setup(m.clone()),
+                        fetch.clone(),
+                        pkg,
+                        stack,
+                        store,
+                        ctx,
+                        l.take(),
+                    )) {
+                        Ok((j, log)) => {
+                            (j, crate::config::module::module_lean_args(m).clone(), log)
+                        }
+                        Err(r) => return r,
+                    }
+                }
+                None => {
+                    let r = l
+                        .io(lean_calls::init::system::io::read_file(&path))
+                        .and_then(|contents| {
+                            l.io(
+                                lean_calls::lean::elab::parse_imports_fast::parse_imports_prime(
+                                    contents,
+                                    file_s.clone(),
+                                ),
+                            )
+                        });
+                    let header = match r {
+                        Ok(h) => h,
+                        Err(f) => return l.finish(Err(f)),
+                    };
+                    let opts = crate::config::workspace::lean_options(&ws);
+                    match parts(setup_external_module(
+                        file_s.clone(),
+                        header,
+                        opts,
+                        fetch.clone(),
+                        pkg,
+                        stack,
+                        store,
+                        ctx,
+                        l.take(),
+                    )) {
+                        Ok((j, log)) => (j, crate::config::workspace::lean_args(&ws), log),
+                        Err(r) => return r,
+                    }
+                }
+            };
+        let (ps, cs, ms) = (
+            lean_obj::Shared::new(path.into_obj()),
+            lean_obj::Shared::new(cfg_args.into_obj()),
+            lean_obj::Shared::new(more_args.clone().into_obj()),
+        );
+        let body = move |jm: &mut crate::build::job_m::JobM<'_>, setup: Obj, _: &LOption<Obj>| {
+            let p = lean_types::init::system::file_path::FilePath::cast_ref(ps.get());
+            lean_spawn_args(
+                jm,
+                p,
+                setup,
+                LArray::<LString>::cast_ref(cs.get()),
+                LArray::<LString>::cast_ref(ms.get()),
+            )
+        };
+        let j = crate::build::common::map_job_kind_sync(
+            Obj::boxed(0),
+            setup_job,
+            body,
+            true,
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            &nil_t("<nil>"),
+        );
+        eresult(0, j, log)
+    })
+}

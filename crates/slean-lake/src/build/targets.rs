@@ -450,3 +450,43 @@ pub fn lean_exe_rec_build_default(
     let info = crate::build::infos::lean_exe_exe(exe);
     crate::build::fetch::build_info_fetch(info, fetch, pkg, stack, store, ctx, log)
 }
+
+/// `InputDir.recFetch t`: the directory's files (`inputDir` over its path, text mode and
+/// filter), registered under the target's name.
+#[allow(clippy::too_many_arguments)]
+pub fn input_dir_rec_fetch(
+    t: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let caption = LString::new(&name_str(Name::cast_ref(field(&t, 1))));
+    let path = crate::config::config_target::input_dir_path(t.clone());
+    let text = crate::config::config_target::input_dir_text(&t);
+    let ts = lean_obj::Shared::new(t);
+    let filter = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let p = FilePath::cast_ref(&args[0]).clone();
+        Obj::boxed(usize::from(crate::config::config_target::input_dir_filter(
+            ts.get().clone(),
+            p,
+        )))
+    })
+    .into_obj();
+    with_register_job_rs(Obj::boxed(0), caption, false, ctx, log, |log| {
+        let job = crate::build::job_monad::input_dir(
+            path,
+            text,
+            filter,
+            fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            &nil_trace(),
+        );
+        eresult(0, job, log)
+    })
+}

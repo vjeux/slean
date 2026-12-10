@@ -449,3 +449,228 @@ pub fn package_rec_build_extra_dep_targets(
         },
     )
 }
+
+// ----- Build archives: Reservoir barrels and GitHub releases.
+
+fn pkg_field(p: &Obj, i: usize) -> &Obj {
+    p.ctor().expect("a Package").field(i)
+}
+
+/// `Package.optFacetDetails self facet`.
+#[allow(clippy::too_many_arguments)]
+pub fn package_opt_facet_details(
+    p: Obj,
+    facet: Name,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, state);
+    let s = opt_facet_details(&p, &facet, ctx);
+    jm.finish(Ok(LString::new(&s).into_obj()))
+}
+
+fn git_repo(p: &Obj) -> Obj {
+    // `GitRepo.mk self.dir`: a trivial structure (the directory).
+    pkg_field(p, 4).clone()
+}
+
+/// `Package.getBarrelUrl self` within a job: the Reservoir barrel URL of the package's HEAD
+/// revision for the toolchain.
+fn barrel_url_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    p: &Obj,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let scope = LString::cast_ref(pkg_field(p, 10)).clone();
+    if scope.as_str().is_empty() {
+        return Err(jm.log.error("package has no Reservoir scope"));
+    }
+    let Some(rev) = crate::util::git::get_head_revision_q(git_repo(p))
+        .get()
+        .cloned()
+    else {
+        return Err(jm.log.error("failed to resolve HEAD revision"));
+    };
+    let env = field(field(jm.ctx, 1), 0).clone();
+    let api = LString::cast_ref(field(&env, 3)).clone();
+    let name = crate::config::package::reservoir_name(p.clone());
+    let enc = |s: &LString| {
+        crate::util::url::uri_encode(s, LString::new(""))
+            .as_str()
+            .to_string()
+    };
+    let url = format!("{}/packages/{}/{}", api.as_str(), enc(&scope), enc(&name));
+    let toolchain = LString::cast_ref(field(&env, 19)).clone();
+    if toolchain.as_str().is_empty() {
+        return Err(jm
+            .log
+            .error("Lean toolchain not known; Reservoir only hosts builds for known toolchains"));
+    }
+    Ok(LString::new(&format!(
+        "{url}/barrel?rev={}&toolchain={}",
+        rev.as_str(),
+        enc(&toolchain)
+    ))
+    .into_obj())
+}
+
+/// `Package.getBarrelUrl self`.
+#[allow(clippy::too_many_arguments)]
+pub fn package_get_barrel_url(
+    p: Obj,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, state);
+    let r = barrel_url_in(&mut jm, &p);
+    jm.finish(r)
+}
+
+/// `Package.getReleaseUrl self` within a job: the GitHub release download URL of the build
+/// archive for the tag at HEAD, from the release repository, the remote URL, or the repository's
+/// filtered `origin` URL.
+fn release_url_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    p: &Obj,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let repo = git_repo(p);
+    let configured = crate::config::package::release_repo_q(p)
+        .get()
+        .cloned()
+        .or_else(|| crate::config::package::remote_url_q(p).get().cloned());
+    // The original runs `getFilteredRemoteUrl?` before choosing.
+    let filtered =
+        crate::util::git::get_filtered_remote_url_q(LString::new("origin"), repo.clone());
+    let Some(repo_url) = configured.or_else(|| filtered.get().cloned()) else {
+        return Err(jm
+            .log
+            .error("release repository URL not known; the package may need to set 'releaseRepo'"));
+    };
+    let Some(tag) = crate::util::git::find_tag_q(LString::new("HEAD"), repo.clone())
+        .get()
+        .cloned()
+    else {
+        let rev = match crate::util::git::get_head_revision_q(repo).get() {
+            Some(r) => format!(" '{}'", r.as_str()),
+            None => String::new(),
+        };
+        return Err(jm
+            .log
+            .error(&format!("no release tag found for revision{rev}")));
+    };
+    let archive = LString::cast_ref(pkg_field(p, 21)).clone();
+    Ok(LString::new(&format!(
+        "{}/releases/download/{}/{}",
+        repo_url.as_str(),
+        tag.as_str(),
+        archive.as_str()
+    ))
+    .into_obj())
+}
+
+/// `Package.getReleaseUrl self`.
+#[allow(clippy::too_many_arguments)]
+pub fn package_get_release_url(
+    p: Obj,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, state);
+    let r = release_url_in(&mut jm, &p);
+    jm.finish(r)
+}
+
+/// `Package.fetchBuildArchive self url archiveFile headers` within a job: the archive downloaded
+/// unless its trace (the URL's hash) is up to date, then unpacked into the build directory
+/// unless it was up to date and that directory exists.
+fn fetch_build_archive_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    p: &Obj,
+    url: &LString,
+    archive: &lean_types::init::system::file_path::FilePath,
+    headers: &LArray<LString>,
+) -> Result<(), crate::util::elog::Failed> {
+    use lean_types::init::system::file_path::FilePathApi;
+    let dep_trace =
+        crate::build::trace::of_hash(crate::build::trace::of_string(url), LString::new("<hash>"));
+    let trace_file = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
+        "{}.trace",
+        archive.to_string().as_str()
+    )));
+    let (ce, gm) = crate::build::common::file_instances_pub();
+    let (us, as_, hs) = (
+        lean_obj::Shared::new(url.clone().into_obj()),
+        lean_obj::Shared::new(archive.clone().into_obj()),
+        lean_obj::Shared::new(headers.clone().into_obj()),
+    );
+    let build = lean_obj::closure::Closure::from_fn(7, move |args| {
+        let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
+        let store = Store::cast_ref(&args[3]);
+        let mut jm = crate::build::job_m::JobM::of(
+            &args[0],
+            &pkg_q,
+            &args[2],
+            store,
+            &args[4],
+            args[5].clone(),
+        );
+        let r = crate::build::actions::download(
+            LString::cast_ref(us.get()).clone(),
+            lean_types::init::system::file_path::FilePath::cast_ref(as_.get()).clone(),
+            LArray::<LString>::cast_ref(hs.get()),
+            jm.log.take(),
+        );
+        let r = crate::build::common::adopt_log(&mut jm, r);
+        jm.finish(r)
+    })
+    .into_obj();
+    let old = lean_types::init::system::io::SystemTime::from_obj(crate::build::trace::mtime_zero());
+    let up_to_date = crate::build::common::build_unless_in(
+        jm,
+        &ce,
+        &gm,
+        &archive.clone().into_obj(),
+        &dep_trace,
+        &trace_file,
+        &build,
+        crate::build::job_m::FETCH,
+        &old,
+    )?;
+    let build_dir = crate::config::package::build_dir(p.clone());
+    if !(up_to_date && lean_calls::init::system::io::path_exists(&build_dir)) {
+        jm.update_action(3);
+        let r = crate::build::actions::untar(archive.clone(), build_dir, true, jm.log.take());
+        crate::build::common::adopt_log(jm, r)?;
+    }
+    Ok(())
+}
+
+/// `Package.fetchBuildArchive self url archiveFile headers`.
+#[allow(clippy::too_many_arguments)]
+pub fn package_fetch_build_archive(
+    p: Obj,
+    url: LString,
+    archive: lean_types::init::system::file_path::FilePath,
+    headers: &LArray<LString>,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, state);
+    let r = fetch_build_archive_in(&mut jm, &p, &url, &archive, headers).map(|()| Obj::boxed(0));
+    jm.finish(r)
+}

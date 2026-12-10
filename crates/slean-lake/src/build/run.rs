@@ -711,3 +711,295 @@ lean_obj::import! {
     /// `IO.CancelToken.set tk`.
     fn cancel_token_set(tk: &CancelToken) -> Obj = "l_IO_CancelToken_set";
 }
+
+// ----- The build context (`mkBuildContext`).
+
+lean_obj::import! {
+    /// `IO.mkRef a` (`ST.Prim.mkRef`).
+    fn st_mk_ref_c(a: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+lean_obj::global! {
+    /// `Lean.versionStringCore`.
+    pub static LEAN_VERSION_STRING_CORE: Obj = "l_Lean_versionStringCore";
+}
+
+fn ctor_field(o: &Obj, i: usize) -> &Obj {
+    o.ctor().expect("a constructor").field(i)
+}
+
+/// `mkBuildContext.leanIncludeDirs` for one package: for a bootstrap package, its include
+/// directory with the `Lean includes` trace of `lean.h`, `config.h`, `version.h` and `mimalloc.h`
+/// (text hashes; missing headers skipped, any other error drops the directory).
+fn lean_include_dir_of(pkg: &Obj) -> Obj {
+    use lean_types::init::system::file_path::FilePathApi;
+    if !crate::config::package::bootstrap(pkg) {
+        return Obj::boxed(0);
+    }
+    let dir = crate::config::package::bootstrap_include_dir(pkg.clone());
+    let mut trace = crate::build::trace::build_trace_nil(LString::new("Lean includes"));
+    for header in ["lean.h", "config.h", "version.h", "mimalloc.h"] {
+        let path = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
+            "{}/lean/{header}",
+            dir.to_string().as_str()
+        )));
+        let r = crate::build::trace::compute_text_file_hash(&path)
+            .and_then(|h| crate::build::trace::get_file_m_time(&path).map(|t| (h, t)));
+        match r {
+            Ok((hash, mtime)) => {
+                let t = crate::build::trace::trace(
+                    path.to_string().clone(),
+                    LArray::<Obj>::new().into_obj(),
+                    hash,
+                    mtime.into_obj(),
+                );
+                trace = crate::build::trace::build_trace_mix(trace, t);
+            }
+            Err(e) => {
+                use lean_types::init::system::io_error::ErrorView;
+                if matches!(e.view(), ErrorView::NoFileOrDirectory { .. }) {
+                    continue;
+                }
+                return Obj::boxed(0);
+            }
+        }
+    }
+    LOption::some(Obj::new_ctor(0, [dir.into_obj(), trace], 0).finish()).into_obj()
+}
+
+/// `Lake.mkBuildContext ws cfg jobs cancelTk?`: the build configuration (on macOS, its
+/// deployment target defaulting to `MACOSX_DEPLOYMENT_TARGET`, else `99.0`), the workspace, the
+/// Lean trace (`Lean <version>, commit <githash>` over the githash's hash), the bootstrap
+/// packages' include directories, the job queue, an outputs map when `-o` names a tracked
+/// package, and the cancellation token. A `BuildContext` holds `[toBuildConfig, opaqueWs,
+/// leanTrace, leanIncludeDirs, registeredJobs, outputsRef?, cancelTk?]`.
+pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
+    let mut cfg = cfg;
+    if cfg!(target_os = "macos")
+        && LOption::<Obj>::cast_ref(ctor_field(&cfg, 4))
+            .get()
+            .is_none()
+    {
+        let v = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "99.0".to_string());
+        cfg.make_mut()
+            .expect("a BuildConfig")
+            .set(4, LOption::some(LString::new(&v)).into_obj());
+    }
+    let pkgs = LArray::<Obj>::cast_ref(ctor_field(&ws, 4)).clone();
+    let outputs_idx = Nat::cast_ref(ctor_field(&cfg, 2))
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    let outputs_ref = if LOption::<Obj>::cast_ref(ctor_field(&cfg, 1))
+        .get()
+        .is_some()
+        && (outputs_idx as usize) < pkgs.len()
+    {
+        LOption::some(st_mk_ref_c(lean_containers::hash_map::raw::empty(8))).into_obj()
+    } else {
+        Obj::boxed(0)
+    };
+    let githash = crate::config::env::lean_githash(ctor_field(&ws, 0));
+    let hash = crate::build::trace::mix(
+        crate::build::trace::NIL,
+        lean_calls::init::prelude::hash(&githash),
+    );
+    let caption = format!(
+        "Lean {}, commit {}",
+        LString::cast_ref(LEAN_VERSION_STRING_CORE.get()).as_str(),
+        githash.as_str()
+    );
+    let lean_trace = crate::build::trace::of_hash(hash, LString::new(&caption));
+    let dirs: Vec<Obj> = pkgs.iter().map(lean_include_dir_of).collect();
+    Obj::new_ctor(
+        0,
+        [
+            cfg,
+            ws,
+            lean_trace,
+            LArray::from_vec(dirs).into_obj(),
+            jobs,
+            outputs_ref,
+            cancel_tk_q.into_obj(),
+        ],
+        0,
+    )
+    .finish()
+}
+
+/// `Workspace.startBuild bctx build caption`: `build` run asynchronously as a job (its log the
+/// job's) with the index's fetch function, no current package, an empty call stack and a fresh
+/// build store, in the build context.
+pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
+    let fetch = Closure::from_fn(7, |args| {
+        let pkg = LOption::<Obj>::cast_ref(&args[1]);
+        let store = crate::build::job_m::Store::cast_ref(&args[3]);
+        crate::build::fetch::rec_fetch_with_index(
+            args[0].clone(),
+            pkg,
+            &args[2],
+            store,
+            &args[4],
+            args[5].clone(),
+        )
+    })
+    .into_obj();
+    let build = lean_obj::Shared::new(build);
+    // The `FetchM` build as the job's `JobM` action: it runs over the job state's log.
+    let act = Closure::from_fn(7, move |args| {
+        let st = args[5].clone();
+        let log = ctor_field(&st, 0).clone();
+        let r = Closure::cast_ref(build.get()).apply(vec![
+            args[0].clone(),
+            args[1].clone(),
+            args[2].clone(),
+            args[3].clone(),
+            args[4].clone(),
+            log,
+            Obj::boxed(0),
+        ]);
+        let c = r.ctor().expect("an EResult");
+        let mut st = st;
+        st.make_mut()
+            .expect("a JobState")
+            .set(0, c.field(1).clone());
+        Obj::new_ctor(c.tag(), [c.field(0).clone(), st], 0).finish()
+    })
+    .into_obj();
+    let store = st_mk_ref_c(Obj::boxed(1));
+    crate::build::job_monad::job_async(
+        Obj::boxed(0),
+        act,
+        Nat::from_u64(0),
+        caption,
+        fetch,
+        &LOption::none(),
+        &Obj::boxed(0),
+        crate::build::job_m::Store::cast_ref(&store),
+        bctx,
+        &crate::build::trace::build_trace_nil(LString::new("<nil>")),
+    )
+}
+
+lean_obj::import! {
+    /// `ST.Ref.get r`.
+    fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
+}
+
+/// `BuildContext.saveOutputs bctx out outputsFile` (with the monitor's logger): the build's
+/// input-to-output mappings written to the file for the tracked package (warning when its
+/// artifact cache is off), any issues printed and, when verbose, replayed through the logger.
+pub fn save_outputs(
+    logger: Obj,
+    bctx: Obj,
+    out: Stream,
+    outputs_file: lean_types::init::system::file_path::FilePath,
+) {
+    let log_entry = |e: Obj| {
+        let _ = Closure::cast_ref(&logger).apply2(e, Obj::boxed(0));
+    };
+    let Some(r) = LOption::<Obj>::cast_ref(ctor_field(&bctx, 5))
+        .get()
+        .cloned()
+    else {
+        print_bang(
+            out,
+            LString::new(
+                "Build missing input-to-output mappings. (This is likely a bug in Lake.)\n",
+            ),
+        );
+        return;
+    };
+    let ws = ctor_field(&bctx, 1).clone();
+    let cfg = ctor_field(&bctx, 0).clone();
+    let idx = Nat::cast_ref(ctor_field(&cfg, 2))
+        .to_u64()
+        .unwrap_or(u64::MAX) as usize;
+    let Some(pkg) = LArray::<Obj>::cast_ref(ctor_field(&ws, 4))
+        .get(idx)
+        .cloned()
+    else {
+        print_bang(
+            out,
+            LString::new("Tracked package not found. (This is likely a bug in Lake.)\n"),
+        );
+        return;
+    };
+    let writable = crate::config::package::enable_artifact_cache_q(&pkg)
+        .get()
+        .or(crate::config::workspace::enable_artifact_cache_q(&ws).get())
+        .is_some_and(|b| b.get());
+    if !writable {
+        let msg = format!(
+            "{}: the artifact cache is not enabled for this package, so the artifacts described by the mappings produced by `-o` will not necessarily be available in the cache.",
+            crate::config::package::pretty_name(pkg.clone()).as_str()
+        );
+        log_entry(
+            Obj::new_ctor(0, [LString::new(&msg).into_obj()], 1)
+                .u8(0, 2)
+                .finish(),
+        );
+    }
+    let verbose = cfg.ctor().expect("a BuildConfig").u8(4) == 2;
+    let map = st_ref_get_c(&r);
+    let res = crate::config::cache::cache_map_write_file(
+        outputs_file,
+        Value::from_obj(map),
+        crate::config::package::is_platform_independent(pkg),
+        LArray::<Obj>::new().into_obj(),
+    );
+    let c = res.ctor().expect("an EResult");
+    let log = LArray::<Obj>::cast_ref(c.field(1)).clone();
+    let replay = || {
+        for e in log.iter() {
+            log_entry(e.clone());
+        }
+    };
+    if c.tag() == 0 {
+        if !log.is_empty() && verbose {
+            print_bang(
+                out,
+                LString::new("There were issues saving input-to-output mappings from the build:\n"),
+            );
+            replay();
+        }
+    } else {
+        print_bang(
+            out,
+            LString::new("Failed to save input-to-output mappings from the build.\n"),
+        );
+        if verbose {
+            replay();
+        }
+    }
+}
+
+/// `finalizeBuild cfg bctx mctx result`: the result reported, the outputs saved when `-o` was
+/// given, then its value; a failure exits with `noBuildCode` (3) when `--no-build` wanted a
+/// rebuild, else is thrown as a user error. A `BuildResult` holds `[toMonitorResult, out]`.
+pub fn finalize_build(
+    cfg: Obj,
+    bctx: Obj,
+    mctx: Obj,
+    result: Obj,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::init::system::io_error::ErrorApi;
+    let out = Stream::cast_ref(ctor_field(&mctx, 1)).clone();
+    let mres = ctor_field(&result, 0).clone();
+    report_result(&cfg, out.clone(), mres.clone());
+    if let Some(f) = LOption::<Obj>::cast_ref(ctor_field(&cfg, 1)).get() {
+        let f = lean_types::init::system::file_path::FilePath::cast_ref(f).clone();
+        save_outputs(logger(mctx.clone()), bctx, out, f);
+    }
+    let r = ctor_field(&result, 1);
+    let rc = r.ctor().expect("an Except");
+    if rc.tag() == 1 {
+        return Ok(rc.field(0).clone());
+    }
+    let wants_rebuild = mres.ctor().expect("a MonitorResult").u8(0) != 0;
+    if cfg.ctor().expect("a BuildConfig").u8(2) != 0 && wants_rebuild {
+        return lean_calls::init::system::io::exit::<Obj>(3);
+    }
+    Err(lean_types::init::system::io_error::Error::user_error(
+        LString::cast_ref(rc.field(0)).clone(),
+    ))
+}
