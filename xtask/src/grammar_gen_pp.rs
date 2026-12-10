@@ -21,6 +21,8 @@ enum PType {
     Bool,
     Str,
     Name,
+    /// A function: passed on as an object (a closure).
+    Opaque,
 }
 
 fn ptype(lean: &str) -> Option<PType> {
@@ -29,7 +31,8 @@ fn ptype(lean: &str) -> Option<PType> {
         "Nat" => PType::Nat,
         "Bool" => PType::Bool,
         "String" => PType::Str,
-        "Lean.Name" => PType::Name,
+        "Lean.Name" | "Lean.SyntaxNodeKind" => PType::Name,
+        "→" => PType::Opaque,
         _ => return None,
     })
 }
@@ -41,6 +44,7 @@ fn rust_type(p: PType) -> &'static str {
         PType::Bool => "bool",
         PType::Str => "LString",
         PType::Name => "Name",
+        PType::Opaque => "Obj",
     }
 }
 
@@ -165,12 +169,109 @@ impl Ctx<'_> {
                     }
                 }
             }
+        } else if let Some(e) = self.special_value(t, ty.as_deref()) {
+            e
+        } else if let (Term::Param(i), Some(ty)) = (t, ty.as_deref()) {
+            // an object parameter where the callee takes its typed view
+            let base = ty.trim_start_matches('&');
+            if self.ptypes[*i] == PType::Opaque && base != "lean_obj::Obj" {
+                format!("<{base} as Value>::from_obj({}.clone())", self.params[*i])
+            } else {
+                format!("{}.clone()", self.params[*i])
+            }
         } else {
             self.check_value(t, ty.as_deref());
             let none = BTreeMap::new();
             emit(t, self.params, self.calls, &none, self.missing)
         };
         if borrowed { format!("&{e}") } else { e }
+    }
+}
+
+impl Ctx<'_> {
+    /// A value the parser generator's `emit` does not write: a constructor of `Format` or
+    /// `Option`, and a pure function applied to fewer arguments than it takes (a closure over the
+    /// arguments given, through `Closure::from_fn`; its parameters must be objects).
+    fn special_value(&mut self, t: &Term, ty: Option<&str>) -> Option<String> {
+        let wants_obj = ty.is_some_and(|ty| ty.trim_start_matches('&') == "lean_obj::Obj");
+        let obj = |e: String| {
+            if wants_obj {
+                format!("{e}.into_obj()")
+            } else {
+                e
+            }
+        };
+        let (f, args): (&str, &[Term]) = match t {
+            Term::Call(f, args) => (f, args),
+            Term::Ref(f) => (f, &[]),
+            _ => return None,
+        };
+        match (f, args.len()) {
+            ("Std.Format.text", 1) => {
+                let s = self.value(&args[0], false, None);
+                return Some(obj(format!(
+                    "lean_types::init::data::format::basic::Format::text({s})"
+                )));
+            }
+            ("Option.none", 0) => {
+                return Some(if wants_obj {
+                    "lean_types::Option::<Obj>::none().into_obj()".into()
+                } else {
+                    "lean_types::Option::none()".into()
+                });
+            }
+            _ => {}
+        }
+        let c = self.calls.get(f).cloned()?;
+        if c.monad.is_some() || c.is_static || c.borrowed.len() <= args.len() {
+            return None;
+        }
+        let scalar = |ty: &str| {
+            let ty = ty.trim_start_matches('&');
+            matches!(
+                ty,
+                "bool" | "u8" | "u16" | "u32" | "u64" | "usize" | "f64" | "f32"
+            )
+        };
+        if c.types.iter().any(|ty| scalar(ty)) {
+            self.missing
+                .insert(format!("{f} (a closure over scalar parameters)"));
+            return None;
+        }
+        let given: Vec<String> = args
+            .iter()
+            .enumerate()
+            .map(|(i, a)| {
+                let v = self.value(a, false, c.types.get(i).cloned());
+                format!("let a{i} = {v};")
+            })
+            .collect();
+        let rest = c.borrowed.len() - args.len();
+        let call_args: Vec<String> = (0..c.borrowed.len())
+            .map(|i| {
+                let ty = c.types.get(i).cloned().unwrap_or_default();
+                let base = ty.trim_start_matches('&').to_string();
+                let v = if i < args.len() {
+                    format!("a{i}.clone()")
+                } else {
+                    format!(
+                        "<{base} as Value>::from_obj(xs[{}].clone())",
+                        i - args.len()
+                    )
+                };
+                if c.borrowed.get(i).copied().unwrap_or(false) {
+                    format!("&{v}")
+                } else {
+                    v
+                }
+            })
+            .collect();
+        Some(format!(
+            "{{ {} Closure::from_fn({rest}, move |xs: Vec<Obj>| {}({}).into_obj()).into_obj() }}",
+            given.join(" "),
+            c.path,
+            call_args.join(", ")
+        ))
     }
 }
 

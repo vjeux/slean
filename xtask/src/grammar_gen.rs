@@ -526,8 +526,10 @@ impl Term {
 
 /// Translates a grammar definition's value: its leading lambdas are the parameters (names).
 pub fn translate(a: &Arena, index: &Index, ty: u32, value: u32) -> (Vec<(String, String)>, Term) {
+    // A parameter's type: its constant, `→` for a function type, `?` otherwise.
     let const_name = |t: u32| match a.exprs[t as usize] {
         Node::Const(c) => a.name(c),
+        Node::Pi(..) => "→".to_string(),
         _ => "?".to_string(),
     };
     let mut params = Vec::new();
