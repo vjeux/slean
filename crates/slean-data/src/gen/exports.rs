@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7cb424cbf73a5cec
+//! ports.txt fingerprint: 744e385028c797d8
 
 lean_obj::export! {
     module lean = "Lean";
@@ -415,7 +415,6 @@ lean_obj::export! {
         l_Lean_Std_Format_pretty_x27(O, O) -> O; // Lean.Std.Format.pretty' def (TObject, @& Object) : Object
         l_Lean_Std_Format_pretty_x27___boxed(O, O) -> O; // Lean.Std.Format.pretty' (boxed)
         l_Lean_formatKVMap(O) -> O; // Lean.formatKVMap def (TObject) : TObject
-        l_Lean_instToFormatName__lean___lam__0(O) -> O; // Lean.instToFormatName_lean._lam_0 def (TObject) : TObject
     ];
     aliases [l_Lean_instToFormatDataValue, l_Lean_instToFormatKVMap, l_Lean_instToFormatName__lean, l_Lean_instToFormatProdNameDataValue];
     globals [l_Lean_Std_Format_format_indent, l_Lean_Std_Format_format_unicode, l_Lean_Std_Format_format_width];
@@ -431,6 +430,9 @@ lean_obj::export! {
     port "Lean.Std.Format.getUnicode" = crate::data::options::format_get_unicode {
         fn l_Lean_Std_Format_getUnicode(x0: &lean_types::lean::data::options::Options) -> bool;
         boxed l_Lean_Std_Format_getUnicode___boxed;
+    }
+    port "Lean.instToFormatName_lean._lam_0" = crate::data::options::inst_to_format_name_lam_0 {
+        fn l_Lean_instToFormatName__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -8439,13 +8441,9 @@ lean_obj::export! {
         l_Lean_LocalContext_mkBinding___boxed(O, O, O, O, O, O) -> O; // Lean.LocalContext.mkBinding (boxed)
         l_Lean_LocalContext_mkEmpty___redArg() -> O; // Lean.LocalContext.mkEmpty._redArg def (Void) : Object
         l_Lean_LocalContext_mkEmpty___redArg___boxed(O) -> O; // Lean.LocalContext.mkEmpty._redArg (boxed)
-        l_Lean_LocalContext_modifyLocalDecls(O, O) -> O; // Lean.LocalContext.modifyLocalDecls def (Object, Object) : Object
         l_Lean_LocalContext_replaceFVarId(O, O, O) -> O; // Lean.LocalContext.replaceFVarId def (TObject, Object, Object) : Object
-        l_Lean_LocalContext_sanitizeNames(O, O) -> O; // Lean.LocalContext.sanitizeNames def (Object, Object) : Object
         l_Lean_LocalContext_size(O) -> O; // Lean.LocalContext.size def (@& Object) : TObject
         l_Lean_LocalContext_size___boxed(O) -> O; // Lean.LocalContext.size (boxed)
-        l_Lean_LocalContext_sortFVarsByContextOrder(O, O) -> O; // Lean.LocalContext.sortFVarsByContextOrder def (@& Object, Object) : Object
-        l_Lean_LocalContext_sortFVarsByContextOrder___boxed(O, O) -> O; // Lean.LocalContext.sortFVarsByContextOrder (boxed)
         l_Lean_LocalDeclKind_auxDecl_elim(O, u8, O, O) -> O; // Lean.LocalDeclKind.auxDecl.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_LocalDeclKind_auxDecl_elim___boxed(O, O, O, O) -> O; // Lean.LocalDeclKind.auxDecl.elim (boxed)
         l_Lean_LocalDeclKind_auxDecl_elim___redArg(O) -> O; // Lean.LocalDeclKind.auxDecl.elim._redArg def (@& TObject) : TObject
@@ -8521,7 +8519,6 @@ lean_obj::export! {
         l_Lean_instMonadLCtxOfMonadLift___redArg(O, O) -> O; // Lean.instMonadLCtxOfMonadLift._redArg def (TObject, TObject) : TObject
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
-        lean_local_ctx_mk_local_decl(O, O, O, O, u8) -> O; // _private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported def (Object, TObject, TObject, Object, UInt8) : Object
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
         lean_mk_empty_local_ctx(O) -> O; // Lean.LocalContext.mkEmpty def (Tagged) : Object
@@ -8621,6 +8618,20 @@ lean_obj::export! {
     port "_private.Lean.LocalContext.0.Lean.LocalContext.mkLetDeclExported" = crate::vocab::local_context::mk_let_decl_exported {
         fn lean_local_ctx_mk_let_decl(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::prelude::Name, x3: lean_types::lean::expr::Expr, x4: lean_types::lean::expr::Expr, x5: bool) -> lean_types::lean::local_context::LocalContext;
         boxed l___private_Lean_LocalContext_0__Lean_LocalContext_mkLetDeclExported___boxed;
+    }
+    port "_private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported" = crate::vocab::local_context::mk_local_decl_exported {
+        fn lean_local_ctx_mk_local_decl(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::prelude::Name, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::local_context::LocalContext;
+        boxed l___private_Lean_LocalContext_0__Lean_LocalContext_mkLocalDeclExported___boxed;
+    }
+    port "Lean.LocalContext.modifyLocalDecls" = crate::vocab::local_context::modify_local_decls_entry {
+        fn l_Lean_LocalContext_modifyLocalDecls(x0: lean_types::lean::local_context::LocalContext, x1: lean_obj::Obj) -> lean_types::lean::local_context::LocalContext;
+    }
+    port "Lean.LocalContext.sanitizeNames" = crate::vocab::local_context::sanitize_names {
+        fn l_Lean_LocalContext_sanitizeNames(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj;
+    }
+    port "Lean.LocalContext.sortFVarsByContextOrder" = crate::vocab::local_context::sort_fvars_by_context_order {
+        fn l_Lean_LocalContext_sortFVarsByContextOrder(x0: &lean_types::lean::local_context::LocalContext, x1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_obj::LArray<lean_types::lean::expr::FVarId>;
+        boxed l_Lean_LocalContext_sortFVarsByContextOrder___boxed;
     }
     port "Lean.instHashableLocalDeclKind.hash" = crate::derived::lean_inst_hashable_local_decl_kind_hash {
         fn l_Lean_instHashableLocalDeclKind_hash(x0: u8 as lean_types::lean::local_context::LocalDeclKind) -> u64;
@@ -10166,8 +10177,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Util_PtrSet, runtime_initialize_Lean_Declaration] meta [];
     forward [
         l_Lean_ConstantInfo_getUsedConstantsAsSet(O) -> O; // Lean.ConstantInfo.getUsedConstantsAsSet def (Object) : TObject
-        l_Lean_Expr_FoldConstsImpl_fold(O, O, O, O, O) -> O; // Lean.Expr.FoldConstsImpl.fold def (Erased, TObject, Object, TObject, Object) : Object
-        l_Lean_Expr_FoldConstsImpl_fold___redArg(O, O, O, O) -> O; // Lean.Expr.FoldConstsImpl.fold._redArg def (TObject, Object, TObject, Object) : Object
     ];
     aliases [];
     globals [];
@@ -10181,6 +10190,10 @@ lean_obj::export! {
     }
     port "Lean.Expr.getUsedConstantsAsSet" = crate::util::fold_consts::get_used_constants_as_set {
         fn l_Lean_Expr_getUsedConstantsAsSet(x0: lean_types::lean::expr::Expr) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+    }
+    port "Lean.Expr.FoldConstsImpl.fold" = crate::util::fold_consts::fold_impl {
+        fn l_Lean_Expr_FoldConstsImpl_fold(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: lean_types::lean::util::fold_consts::State) -> lean_obj::Obj;
+        red_arg l_Lean_Expr_FoldConstsImpl_fold___redArg(x1, x2, x3, x4);
     }
 }
 
@@ -11391,8 +11404,6 @@ lean_obj::export! {
     forward [
         l_Lean_Declaration_hasNonSyntheticSorry(O) -> u8; // Lean.Declaration.hasNonSyntheticSorry def (@& TObject) : UInt8
         l_Lean_Declaration_hasNonSyntheticSorry___boxed(O) -> O; // Lean.Declaration.hasNonSyntheticSorry (boxed)
-        l_Lean_Declaration_hasSorry(O) -> u8; // Lean.Declaration.hasSorry def (@& TObject) : UInt8
-        l_Lean_Declaration_hasSorry___boxed(O) -> O; // Lean.Declaration.hasSorry (boxed)
         l_Lean_Declaration_hasSyntheticSorry(O) -> u8; // Lean.Declaration.hasSyntheticSorry def (@& TObject) : UInt8
         l_Lean_Declaration_hasSyntheticSorry___boxed(O) -> O; // Lean.Declaration.hasSyntheticSorry (boxed)
     ];
@@ -11422,6 +11433,10 @@ lean_obj::export! {
     port "Lean.Expr.hasNonSyntheticSorry" = crate::util::sorry::has_non_synthetic_sorry {
         fn l_Lean_Expr_hasNonSyntheticSorry(x0: &lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasNonSyntheticSorry___boxed;
+    }
+    port "Lean.Declaration.hasSorry" = crate::util::sorry::declaration_has_sorry {
+        fn l_Lean_Declaration_hasSorry(x0: &lean_types::lean::declaration::Declaration) -> bool;
+        boxed l_Lean_Declaration_hasSorry___boxed;
     }
 }
 
@@ -11517,8 +11532,6 @@ lean_obj::export! {
         l_Lean_withTraceNode_x27___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNode' (boxed)
         l_Lean_withTraceNode_x27___redArg(O, O, O, O, O, O, O, O, O, u8, O) -> O; // Lean.withTraceNode'._redArg def (Object, Object, Object, TObject, Object, Object, TObject, TObject, TObject, UInt8, Object) : TObject
         l_Lean_withTraceNode_x27___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.withTraceNode'._redArg (boxed)
-        l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go(O, O, O) -> u8; // _private.Lean.Util.Trace.0.Lean.checkTraceOption.go def (@& Object, @& Object, @& TObject) : UInt8
-        l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go___boxed(O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.checkTraceOption.go (boxed)
         l___private_Lean_Util_Trace_0__Lean_getResetTraces(O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.getResetTraces def (Erased, Object, Object) : TObject
         l___private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback(O, O, O, O, O, O, O, O, O, O, u8, O, O, u8, O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback def (Erased, Erased, Object, Object, Object, TObject, Erased, Object, Object, TObject, UInt8, Object, @& Object, UInt8, Object, TObject, Object) : TObject
         l___private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback (boxed)
@@ -11543,6 +11556,10 @@ lean_obj::export! {
         fn l_Lean_registerTraceClass(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::prelude::Name, x3: void) -> eio ();
         boxed l_Lean_registerTraceClass___boxed;
     }
+    port "_private.Lean.Util.Trace.0.Lean.checkTraceOption.go" = crate::util::trace::check_trace_option_go {
+        fn l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::data::options::Options, x2: &lean_types::init::prelude::Name) -> bool;
+        boxed l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -11560,13 +11577,6 @@ lean_obj::export! {
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_data_format_pending;
-    port "Lean.instToFormatName_lean._lam_0" = crate::data::options::inst_to_format_name_lam_0 {
-        fn l_Lean_instToFormatName__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -11685,24 +11695,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_localcontext_pending;
-    port "_private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported" = crate::vocab::local_context::mk_local_decl_exported {
-        fn lean_local_ctx_mk_local_decl(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::prelude::Name, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::local_context::LocalContext;
-        boxed l___private_Lean_LocalContext_0__Lean_LocalContext_mkLocalDeclExported___boxed;
-    }
-    port "Lean.LocalContext.modifyLocalDecls" = crate::vocab::local_context::modify_local_decls_entry {
-        fn l_Lean_LocalContext_modifyLocalDecls(x0: lean_types::lean::local_context::LocalContext, x1: lean_obj::Obj) -> lean_types::lean::local_context::LocalContext;
-    }
-    port "Lean.LocalContext.sanitizeNames" = crate::vocab::local_context::sanitize_names {
-        fn l_Lean_LocalContext_sanitizeNames(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj;
-    }
-    port "Lean.LocalContext.sortFVarsByContextOrder" = crate::vocab::local_context::sort_fvars_by_context_order {
-        fn l_Lean_LocalContext_sortFVarsByContextOrder(x0: &lean_types::lean::local_context::LocalContext, x1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_obj::LArray<lean_types::lean::expr::FVarId>;
-        boxed l_Lean_LocalContext_sortFVarsByContextOrder___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_util_diff_pending;
     port "Lean.Diff.Action.linePrefix" = crate::util::diff::line_prefix {
         fn l_Lean_Diff_Action_linePrefix(x0: u8 as lean_types::lean::util::diff::Action) -> lean_obj::LString;
@@ -11737,14 +11729,6 @@ lean_obj::export! {
     port "Lean.Diff.linesToString" = crate::util::diff::lines_to_string {
         fn l_Lean_Diff_linesToString(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::Obj>>) -> lean_obj::LString;
         red_arg l_Lean_Diff_linesToString___redArg(x1, x2);
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_foldconsts_pending;
-    port "Lean.Expr.FoldConstsImpl.fold" = crate::util::fold_consts::fold_impl {
-        fn l_Lean_Expr_FoldConstsImpl_fold(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: lean_types::lean::util::fold_consts::State) -> lean_obj::Obj;
-        red_arg l_Lean_Expr_FoldConstsImpl_fold___redArg(x1, x2, x3, x4);
     }
 }
 
@@ -12285,22 +12269,6 @@ lean_obj::export! {
     }
     port "Lean.ShareCommon.PShareCommonT.run._redArg" = crate::util::share_common::p_share_common_t_run_red_arg {
         fn l_Lean_ShareCommon_PShareCommonT_run___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_sorry_pending;
-    port "Lean.Declaration.hasSorry" = crate::util::sorry::declaration_has_sorry {
-        fn l_Lean_Declaration_hasSorry(x0: &lean_types::lean::declaration::Declaration) -> bool;
-        boxed l_Lean_Declaration_hasSorry___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_trace_pending;
-    port "_private.Lean.Util.Trace.0.Lean.checkTraceOption.go" = crate::util::trace::check_trace_option_go {
-        fn l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::data::options::Options, x2: &lean_types::init::prelude::Name) -> bool;
-        boxed l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go___boxed;
     }
 }
 
