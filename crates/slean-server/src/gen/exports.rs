@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bb95a13a02ae0bef
+//! ports.txt fingerprint: 7a683ba6a8eb80b3
 
 lean_obj::export! {
     module lean_server_asynclist = "Lean.Server.AsyncList";
@@ -3203,6 +3203,43 @@ lean_obj::export! {
         fn l_Lean_Server_Completion_getDotIdCompletionTypeNames(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Server_Completion_getDotIdCompletionTypeNames___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_server_filesource_pending;
+    global l_Lean_Lsp_instFileSourceTextDocumentIdentifier = crate::server::file_source::inst_file_source_text_document_identifier;
+    global l_Lean_Lsp_instFileSourceDidCloseTextDocumentParams = crate::server::file_source::inst_file_source_did_close_text_document_params;
+    global l_Lean_Lsp_instFileSourcePlainTermGoalParams = crate::server::file_source::inst_file_source_plain_term_goal_params;
+    global l_Lean_Lsp_instFileSourceCompletionItem = crate::server::file_source::inst_file_source_completion_item;
+    global l_Lean_Lsp_instFileSourceDocumentHighlightParams = crate::server::file_source::inst_file_source_document_highlight_params;
+    global l_Lean_Lsp_instFileSourceRpcReleaseParams = crate::server::file_source::inst_file_source_rpc_release_params;
+    global l_Lean_Lsp_instFileSourceDocumentSymbolParams = crate::server::file_source::inst_file_source_document_symbol_params;
+    global l_Lean_Lsp_instFileSourceVersionedTextDocumentIdentifier = crate::server::file_source::inst_file_source_versioned_text_document_identifier;
+    global l_Lean_Lsp_instFileSourceReferenceParams = crate::server::file_source::inst_file_source_reference_params;
+    global l_Lean_Lsp_instFileSourceSignatureHelpParams = crate::server::file_source::inst_file_source_signature_help_params;
+    global l_Lean_Lsp_instFileSourceRpcConnectParams = crate::server::file_source::inst_file_source_rpc_connect_params;
+    global l_Lean_Lsp_instFileSourcePlainGoalParams = crate::server::file_source::inst_file_source_plain_goal_params;
+    global l_Lean_Lsp_instFileSourceWaitForDiagnosticsParams = crate::server::file_source::inst_file_source_wait_for_diagnostics_params;
+    global l_Lean_Lsp_instFileSourceCodeActionParams = crate::server::file_source::inst_file_source_code_action_params;
+    global l_Lean_Lsp_instFileSourceTextDocumentPositionParams = crate::server::file_source::inst_file_source_text_document_position_params;
+    global l_Lean_Lsp_instFileSourceHoverParams = crate::server::file_source::inst_file_source_hover_params;
+    global l_Lean_Lsp_instFileSourceDidOpenTextDocumentParams = crate::server::file_source::inst_file_source_did_open_text_document_params;
+    global l_Lean_Lsp_instFileSourceCompletionParams = crate::server::file_source::inst_file_source_completion_params;
+    global l_Lean_Lsp_instFileSourceDidSaveTextDocumentParams = crate::server::file_source::inst_file_source_did_save_text_document_params;
+    global l_Lean_Lsp_instFileSourceDidChangeTextDocumentParams = crate::server::file_source::inst_file_source_did_change_text_document_params;
+    global l_Lean_Lsp_instFileSourceDefinitionParams = crate::server::file_source::inst_file_source_definition_params;
+    global l_Lean_Lsp_instFileSourceTextDocumentEdit = crate::server::file_source::inst_file_source_text_document_edit;
+    global l_Lean_Lsp_instFileSourceDeclarationParams = crate::server::file_source::inst_file_source_declaration_params;
+    global l_Lean_Lsp_instFileSourceSemanticTokensParams = crate::server::file_source::inst_file_source_semantic_tokens_params;
+    global l_Lean_Lsp_instFileSourceRpcCallParams = crate::server::file_source::inst_file_source_rpc_call_params;
+    global l_Lean_Lsp_instFileSourceDocumentColorParams = crate::server::file_source::inst_file_source_document_color_params;
+    global l_Lean_Lsp_instFileSourceTypeDefinitionParams = crate::server::file_source::inst_file_source_type_definition_params;
+    global l_Lean_Lsp_instFileSourceLocation = crate::server::file_source::inst_file_source_location;
+    global l_Lean_Lsp_instFileSourceSemanticTokensRangeParams = crate::server::file_source::inst_file_source_semantic_tokens_range_params;
+    global l_Lean_Lsp_instFileSourceInlayHintParams = crate::server::file_source::inst_file_source_inlay_hint_params;
+    global l_Lean_Lsp_instFileSourceTextDocumentItem = crate::server::file_source::inst_file_source_text_document_item;
+    global l_Lean_Lsp_instFileSourceRpcKeepAliveParams = crate::server::file_source::inst_file_source_rpc_keep_alive_params;
+    global l_Lean_Lsp_instFileSourceFoldingRangeParams = crate::server::file_source::inst_file_source_folding_range_params;
 }
 
 lean_obj::export! {
