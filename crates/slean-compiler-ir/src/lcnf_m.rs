@@ -536,3 +536,17 @@ pub(crate) fn param_update_borrow(m: &mut CompilerM<'_>, p: &Param, borrow: bool
     });
     p
 }
+
+/// `mkFreshFVarId` (CoreM's name generator: its current name, then advanced).
+pub(crate) fn mk_fresh_fvar_id(m: &mut CompilerM<'_>) -> FVarId {
+    use lean_types::init::meta_types::NameGeneratorApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    let mut out = None;
+    m.inner_mut().state().update(|s| {
+        let g = s.ngen().clone();
+        out = Some(Name::num(g.name_prefix().clone(), g.idx().clone()));
+        let next = g.idx().add(&lean_obj::Nat::small(1));
+        s.with_ngen(g.with_idx(next))
+    });
+    FVarId::mk(out.expect("set by the update"))
+}

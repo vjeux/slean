@@ -41,6 +41,7 @@ pub mod compiler {
         pub mod emit_util;
         pub mod explicit_boxing;
         pub mod propagate_borrow;
+        pub mod reset_reuse;
         pub mod simple_ground_expr;
         pub mod to_impure;
         pub mod to_impure_type;
