@@ -67,9 +67,9 @@ pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment
         return env;
     }
     let e = ext();
-    let n = decl_name.clone();
     // `fun s => (declName :: s.1, s.2.insert declName)`.
-    let f = Closure::from_fn(1, move |a| {
+    let f = Closure::from_fn_with(vec![decl_name.clone().into_obj()], 1, |caps, a| {
+        let n = <Name as lean_obj::Value>::cast_ref(&caps[0]);
         let s = a[0].ctor().unwrap();
         let (fst, snd) = (s.field(0).clone(), s.field(1).clone());
         let names =

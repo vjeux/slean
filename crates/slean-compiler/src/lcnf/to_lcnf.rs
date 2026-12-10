@@ -365,23 +365,28 @@ pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     if !matches!(b.view(), ExprView::Lam { .. }) && !lt::must_eta_expand(env, &b) {
         return lt::visit(m, b);
     }
-    let scope = Closure::from_monadic_fn::<lean_types::monad::ToLcnfFamily>(0, move |m, _| {
-        (|| -> Res<Obj> {
-            let r = lt::to_lcnf_visit_lambda_private(m, e.clone())?;
-            let ps = r.fst().clone();
-            let (body, e_type) = (r.snd().fst().clone(), r.snd().snd().clone());
-            let arg = with_expected_type(m, e_type, |m| lt::visit(m, body))?;
-            let c = lt::to_code(m, arg)?;
-            let decl = lean_calls::lean::compiler::lcnf::infer_type::mk_aux_fun_decl(
-                m.inner_mut(),
-                ps,
-                c,
-                f_name(),
-            )?;
-            Ok(decl.into_obj())
-        })()
-        .map_err(Value::into_obj)
-    });
+    let scope = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
+        vec![e.into_obj()],
+        0,
+        |m, caps, _| {
+            (|| -> Res<Obj> {
+                let e = <Expr as Value>::cast_ref(&caps[0]).clone();
+                let r = lt::to_lcnf_visit_lambda_private(m, e)?;
+                let ps = r.fst().clone();
+                let (body, e_type) = (r.snd().fst().clone(), r.snd().snd().clone());
+                let arg = with_expected_type(m, e_type, |m| lt::visit(m, body))?;
+                let c = lt::to_code(m, arg)?;
+                let decl = lean_calls::lean::compiler::lcnf::infer_type::mk_aux_fun_decl(
+                    m.inner_mut(),
+                    ps,
+                    c,
+                    f_name(),
+                )?;
+                Ok(decl.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
     let decl: lean_types::lean::compiler::lcnf::basic::FunDecl =
         lt::with_new_scope(m, scope.into_obj())?;
     lt::push_element(
@@ -467,38 +472,42 @@ pub fn visit_cases(
             unreachable!("visitCases: not a constructor alternative");
         };
         let num_ctor_fields = idx(num_fields);
-        let outer = args.clone();
-        let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, move |meta, a| {
-            (|| -> Res<Obj> {
-                let params = LArray::<Expr>::from_obj(a[0].clone());
-                let ind_app = Expr::from_obj(a[1].clone());
-                let fa = lean_calls::lean::expr::get_app_fn_args(ind_app);
-                let index_args: Vec<Expr> = fa.snd().iter().skip(num_params).cloned().collect();
-                let mut field_args = Vec::with_capacity(num_ctor_fields);
-                for i in 0..num_ctor_fields {
-                    let p = at(&params, num_params + i);
-                    let field = match index_args
-                        .iter()
-                        .position(|x| lean_calls::lean::expr::eqv(x, &p))
-                    {
-                        Some(j) => at(&outer, num_params + 1 + j),
-                        None => {
-                            let ExprView::Fvar { fvar_id } = p.view() else {
-                                unreachable!(
-                                    "visitCases: a telescope parameter is a free variable"
-                                );
-                            };
-                            let ty =
-                                lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
-                            lt::mk_lc_proof(ty)
-                        }
-                    };
-                    field_args.push(field);
-                }
-                Ok(LArray::from_vec(field_args).into_obj())
-            })()
-            .map_err(Value::into_obj)
-        });
+        let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![args.clone().into_obj()],
+            2,
+            move |meta, caps, a| {
+                (|| -> Res<Obj> {
+                    let outer = <LArray<Expr> as Value>::cast_ref(&caps[0]);
+                    let params = LArray::<Expr>::from_obj(a[0].clone());
+                    let ind_app = Expr::from_obj(a[1].clone());
+                    let fa = lean_calls::lean::expr::get_app_fn_args(ind_app);
+                    let index_args: Vec<Expr> = fa.snd().iter().skip(num_params).cloned().collect();
+                    let mut field_args = Vec::with_capacity(num_ctor_fields);
+                    for i in 0..num_ctor_fields {
+                        let p = at(&params, num_params + i);
+                        let field = match index_args
+                            .iter()
+                            .position(|x| lean_calls::lean::expr::eqv(x, &p))
+                        {
+                            Some(j) => at(outer, num_params + 1 + j),
+                            None => {
+                                let ExprView::Fvar { fvar_id } = p.view() else {
+                                    unreachable!(
+                                        "visitCases: a telescope parameter is a free variable"
+                                    );
+                                };
+                                let ty =
+                                    lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                                lt::mk_lc_proof(ty)
+                            }
+                        };
+                        field_args.push(field);
+                    }
+                    Ok(LArray::from_vec(field_args).into_obj())
+                })()
+                .map_err(Value::into_obj)
+            },
+        );
         let k = k.into_obj();
         let field_args: LArray<Expr> = lift_meta(m, move |meta| {
             lean_calls::lean::meta::basic::forall_telescope_imp(
@@ -1087,11 +1096,19 @@ pub fn visit_alt(
     e: Expr,
     nproofs: Nat,
 ) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
-    let scope = Closure::from_monadic_fn::<lean_types::monad::ToLcnfFamily>(0, move |m, _| {
-        visit_alt_scoped(m, &info, e.clone(), &nproofs)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
+    let scope = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
+        vec![info.into_obj(), e.into_obj(), nproofs.into_obj()],
+        0,
+        |m, caps, _| {
+            let info =
+                <lean_types::lean::meta::cases_info::CasesAltInfo as Value>::cast_ref(&caps[0]);
+            let e = <Expr as Value>::cast_ref(&caps[1]).clone();
+            let nproofs = <Nat as Value>::cast_ref(&caps[2]);
+            visit_alt_scoped(m, info, e, nproofs)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
     lt::with_new_scope(m, scope.into_obj())
 }
 
@@ -1715,23 +1732,27 @@ fn num_non_prop_fields(
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
     let num_params = idx(ctor.num_params());
     let ty = ctor.to_constant_val().r#type().clone();
-    let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, move |meta, a| {
-        (|| -> Res<Obj> {
-            let params = LArray::<Expr>::from_obj(a[0].clone());
-            let mut n = Nat::small(0);
-            for p in params.iter().skip(num_params) {
-                let ExprView::Fvar { fvar_id } = p.view() else {
-                    unreachable!("forallTelescope: a parameter is a free variable");
-                };
-                let ty = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
-                if !lean_calls::lean::meta::infer_type::is_prop(meta, ty)? {
-                    n = n.add(&Nat::small(1));
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        Vec::new(),
+        2,
+        move |meta, _, a| {
+            (|| -> Res<Obj> {
+                let params = LArray::<Expr>::from_obj(a[0].clone());
+                let mut n = Nat::small(0);
+                for p in params.iter().skip(num_params) {
+                    let ExprView::Fvar { fvar_id } = p.view() else {
+                        unreachable!("forallTelescope: a parameter is a free variable");
+                    };
+                    let ty = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                    if !lean_calls::lean::meta::infer_type::is_prop(meta, ty)? {
+                        n = n.add(&Nat::small(1));
+                    }
                 }
-            }
-            Ok(n.into_obj())
-        })()
-        .map_err(Value::into_obj)
-    });
+                Ok(n.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
     let k = k.into_obj();
     lift_meta(m, move |meta| {
         lean_calls::lean::meta::basic::forall_telescope_imp(
@@ -1750,12 +1771,16 @@ pub fn to_lcnf(
     e: Expr,
     e_type: Expr,
 ) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
-    let k = Closure::from_monadic_fn::<lean_types::monad::ToLcnfFamily>(0, move |m, _| {
-        (|| -> Res<Obj> {
-            let a = lt::visit(m, e.clone())?;
-            Ok(lt::to_code(m, a)?.into_obj())
-        })()
-        .map_err(Value::into_obj)
-    });
+    let k = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
+        vec![e.into_obj()],
+        0,
+        |m, caps, _| {
+            (|| -> Res<Obj> {
+                let a = lt::visit(m, <Expr as Value>::cast_ref(&caps[0]).clone())?;
+                Ok(lt::to_code(m, a)?.into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
     lt::run(m, e_type, k.into_obj())
 }
