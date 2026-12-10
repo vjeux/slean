@@ -15,16 +15,31 @@ use lean_types::prelude::*;
 
 /// `DSimproc.andThen f g e₁`: `f`, then `g` on its result unless `f` is done.
 pub fn and_then(d: &mut DSimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<DResult> {
-    let r = call_dsimproc(d, f, e1.clone())?;
+    and_then_with(
+        d,
+        |d, e| call_dsimproc(d, f, e),
+        |d, e| call_dsimproc(d, g, e),
+        e1,
+    )
+}
+
+/// `DSimproc.andThen f g e₁` over Rust dsimprocs.
+pub fn and_then_with(
+    d: &mut DSimpM<'_>,
+    f: impl FnOnce(&mut DSimpM<'_>, Expr) -> Res<DResult>,
+    g: impl FnOnce(&mut DSimpM<'_>, Expr) -> Res<DResult>,
+    e1: Expr,
+) -> Res<DResult> {
+    let r = f(d, e1.clone())?;
     match r.view() {
         ResultView::Rfl { done: true } | ResultView::Step { done: true, .. } => Ok(r),
-        ResultView::Rfl { done: false } => call_dsimproc(d, g, e1),
+        ResultView::Rfl { done: false } => g(d, e1),
         ResultView::Step {
             e_prime: e2,
             done: false,
         } => {
             let e2 = e2.clone();
-            match call_dsimproc(d, g, e2.clone())?.view() {
+            match g(d, e2.clone())?.view() {
                 ResultView::Rfl { done } => Ok(DResult::step(e2, done)),
                 ResultView::Step { e_prime: e3, done } => Ok(DResult::step(e3.clone(), done)),
                 ResultView::_Phantom(..) => unreachable!(),

@@ -875,3 +875,7 @@ Lean.Meta.Sym.instInhabitedSymExtensionState = sym_m::inst_inhabited_sym_extensi
 # pending: _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.SymExtension.modifyStateImpl = sym_m::entry_sym_extension_modify_state_impl
 # pending: Lean.Meta.Sym.withNewIssueContext = sym_m::entry_with_new_issue_context
 # pending: Lean.Meta.Sym.runShareCommonM = sym_m::entry_run_share_common_m
+# Batch T (kernel-perf): Sym.DSimp.Rewrite's Decls (compiled grind code builds and runs them).
+# pending: Lean.Meta.Sym.DSimp.Decls.add = d_simp::rewrite::entry_decls_add
+# pending: Lean.Meta.Sym.DSimp.Decls.ofNames = d_simp::rewrite::entry_decls_of_names
+# pending: Lean.Meta.Sym.DSimp.Decls.toDSimproc = d_simp::rewrite::entry_decls_to_dsimproc

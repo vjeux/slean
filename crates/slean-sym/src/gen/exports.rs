@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0526d7d33438802f
+//! ports.txt fingerprint: d7a7f6d53b1b8ba6
 
 lean_obj::export! {
     module lean_cadical_basic = "Lean.Cadical.Basic";
@@ -5933,6 +5933,22 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_DSimp_instAndThenDSimproc = crate::d_simp::dsimproc::inst_and_then_dsimproc;
     global l_Lean_Meta_Sym_DSimp_instOrElseDSimproc = crate::d_simp::dsimproc::inst_or_else_dsimproc;
+}
+
+lean_obj::export! {
+    pending lean_meta_sym_dsimp_rewrite_pending;
+    port "Lean.Meta.Sym.DSimp.Decls.add" = crate::d_simp::rewrite::entry_decls_add {
+        fn l_Lean_Meta_Sym_DSimp_Decls_add(x0: lean_types::lean::meta::sym::d_simp::rewrite::Decls, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::meta::sym::d_simp::rewrite::Decls via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_Decls_add___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.Decls.ofNames" = crate::d_simp::rewrite::entry_decls_of_names {
+        fn l_Lean_Meta_Sym_DSimp_Decls_ofNames(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::sym::d_simp::rewrite::Decls via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_Decls_ofNames___boxed;
+    }
+    port "Lean.Meta.Sym.DSimp.Decls.toDSimproc" = crate::d_simp::rewrite::entry_decls_to_dsimproc {
+        fn l_Lean_Meta_Sym_DSimp_Decls_toDSimproc(x0: &lean_types::lean::meta::sym::d_simp::rewrite::Decls, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::meta::sym::d_simp::d_simp_m::Result via lean_types::monad::DSimpM<'_>;
+        boxed l_Lean_Meta_Sym_DSimp_Decls_toDSimproc___boxed;
+    }
 }
 
 lean_obj::export! {
