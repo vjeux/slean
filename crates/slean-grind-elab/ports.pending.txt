@@ -75,3 +75,4 @@ _private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInsta
 _private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowCases = show_state::eval_show_cases
 _private.Lean.Elab.Tactic.Grind.ShowState.0.Lean.Elab.Tactic.Grind.evalShowLocalThms = show_state::eval_show_local_thms
 Lean.Elab.Tactic.mkGrindParams = main_::entry_mk_grind_params
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetOption = builtin_tactic::elab_set_option
