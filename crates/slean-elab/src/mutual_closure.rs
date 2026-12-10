@@ -746,11 +746,11 @@ pub fn push_let_recs(
                 }
                 _ => kind,
             };
-        if crate::decl_modifiers::modifiers_is_meta(&modifiers) {
-            use slean_core::rt::CoreOps;
+        if crate::decl_modifiers::modifiers_is_meta(modifiers) {
             let name = to_lift.decl_name().clone();
-            m.inner_mut()
-                .modify_env(move |env| lean_calls::lean::compiler::meta_attr::mark_meta(env, name));
+            crate::port_util::meta_modify_env(m, move |env| {
+                lean_calls::lean::compiler::meta_attr::mark_meta(env, name)
+            });
         }
         let mods = modifiers
             .clone()
