@@ -3,11 +3,9 @@
 //! `shareCommonInc`) with the unfolded-reducible and folded-projection invariants, the issue
 //! tracker, and the address-keyed `isDefEqI` cache.
 //!
-//! Still Lean's (forwarded): `unfoldReducible` and `foldProjs` (`Meta.transform` with Lean
-//! closures), `SymM.run`, `runShareCommonM` and `withNewIssueContext` (they take a monadic
-//! action), the monad-generic `withoutFoldProjsCheck` and `withoutShareCommonChecks`, and the
-//! `SymExtension` registry (`registerSymExtension`, `mkInitialStates`, `modifyState`). Rust code
-//! runs the hash-consing actions directly ([`run_share_common`]).
+//! `SymM.run` and the extensions' initial states are Rust ([`sym_m_run`] runs a Rust `SymM`
+//! action from `MetaM`). Rust code runs the hash-consing actions directly
+//! ([`run_share_common`]); the other monadic combinators of the module are still compiled.
 //!
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
@@ -17,7 +15,6 @@ use crate::alpha_share_common_safe::{
 };
 use crate::name;
 use lean_calls::lean::meta::basic::is_def_eq_i as meta_is_def_eq_i;
-use lean_calls::lean::meta::sym::sym_m::{fold_projs, unfold_reducible};
 use lean_calls::lean::meta::whnf::unfold_definition_q;
 use lean_containers::{HashMapExt, PersistentHashMapExt};
 use lean_obj::{Nat, Value};
@@ -634,7 +631,7 @@ pub fn profileit_sym<T: lean_obj::Value>(
     category: &str,
     opts: &lean_types::lean::data::options::Options,
     decl: Name,
-    x: impl Fn(&mut SymM<'_>) -> Res<T> + 'static,
+    x: impl Fn(&mut SymM<'_>) -> Res<T> + Send + Sync + 'static,
 ) -> Res<T> {
     use lean_obj::closure::Closure;
     use lean_types::monad::SymFamily;
@@ -642,11 +639,13 @@ pub fn profileit_sym<T: lean_obj::Value>(
         Ok(v) => Ok(v.into_obj()),
         Err(e) => Err(e.into_obj()),
     });
-    // The action applied to the handle's context arguments: an `EIO Exception T`.
+    // The action applied to the handle's context arguments: an `EIO Exception T`. The action
+    // crosses into `bind` marked multi-threaded (spec 003 FR13).
+    let action = lean_obj::Shared::new(action);
     let n = <SymM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn(n + 1, move |mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(action.apply(args)))
+        lean_obj::closure::est_out(Ok(action.get().apply(args)))
     });
     let eio = bind
         .call(s, Vec::new())
@@ -703,4 +702,349 @@ pub fn sym_extension_state_spec() -> lean_obj::Obj {
 /// `instInhabitedSymExtensionState := SymExtensionStateSpec.snd` (`()`).
 pub fn inst_inhabited_sym_extension_state() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
+}
+
+// ----- `SymExtensions.mkInitialStates` and `SymM.run`.
+
+/// `SymExtensions.mkInitialStates`: the initial state of every registered extension, each
+/// extension's `mkInitial` run in order.
+pub fn sym_extensions_mk_initial_states()
+-> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
+    let exts: lean_obj::LArray<SymExtension<lean_obj::Obj>> =
+        lean_obj::Value::from_obj(lean_calls::init::system::st::r_ref_get_::<
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >(lean_types::init::system::st::Ref::cast_ref(
+            lean_calls::lean::meta::sym::sym_m::SYM_EXTENSIONS_REF.get(),
+        )));
+    let mut states = Vec::with_capacity(exts.len());
+    for ext in exts.iter() {
+        let mk_initial = lean_obj::closure::Closure::from_obj(ext.mk_initial().clone());
+        match lean_obj::closure::decode_est_out(mk_initial.apply1(lean_obj::Obj::boxed(0))) {
+            Ok(s) => states.push(s),
+            Err(e) => return Err(lean_types::init::system::io_error::Error::from_obj(e)),
+        }
+    }
+    Ok(lean_obj::LArray::from_vec(states))
+}
+
+/// `SymM.run x`: `x` from `MetaM`, over the pre-shared terms (`mkSharedExprs`, hash-consed into
+/// the run's fresh state), the default configuration, `sym.debug` and the extensions' initial
+/// states; the final state is dropped.
+pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> Res<R>) -> Res<R> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::sym::sym_m::{
+        CanonState, CanonStateApi, ConfigApi, Context as SymCtx, ContextApi, SymState, SymStateApi,
+    };
+    let env = m.inner().env();
+    let r = mk_shared_exprs(&ShareCtx::mk(env, false, false), empty_share_state());
+    let (shared, share) = match r.view() {
+        ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
+        // The checks are disabled: hash-consing cannot fail.
+        ResultView::Error { .. } | ResultView::_Phantom(..) => {
+            unreachable!("mkSharedExprs runs with the checks disabled")
+        }
+    };
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
+    let debug = slean_core::rt::options::get_bool(&opts, OPT_SYM_DEBUG.get(), false);
+    let extensions = match sym_extensions_mk_initial_states() {
+        Ok(exts) => exts,
+        // `MonadLift IO MetaM`: the error's text at the current reference.
+        Err(e) => {
+            let s = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_core::rt::message::of_format(slean_core::rt::message::format_text(s));
+            return Err(Exception::error(m.inner().ref_(), msg));
+        }
+    };
+    let ctx = SymCtx::mk(shared, Config::mk(true, true, true));
+    let empty = || PersistentHashMap::<ExprPtr, Expr>::empty().into_obj();
+    let canon = CanonState::mk(HashMap::empty(), HashMap::empty());
+    let st = SymState::mk(
+        share,
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        empty(),
+        extensions,
+        lean_types::List::nil(),
+        canon,
+        empty(),
+        debug,
+    );
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |s| f(&mut s.reborrow()));
+    r
+}
+
+/// `SymM.run x` for a compiled `x`.
+pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    let x = lean_obj::closure::Closure::from_obj(x);
+    sym_m_run(m, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `SymExtensions.mkInitialStates`.
+pub fn entry_sym_extensions_mk_initial_states()
+-> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
+    sym_extensions_mk_initial_states()
+}
+
+// ----- `unfoldReducible` and `foldProjs`: `Meta.transform` with Rust steps.
+
+/// A `TransformStep` as slean-meta's transform step.
+fn transform_step(t: TransformStep) -> slean_meta::transform::Step {
+    use lean_types::lean::meta::transform::TransformStepView;
+    use slean_meta::transform::Step;
+    match t.view() {
+        TransformStepView::Done { e } => Step::Done(e.clone()),
+        TransformStepView::Visit { e } => Step::Visit(e.clone()),
+        TransformStepView::Continue { e_q } => Step::Continue(e_q.get().cloned()),
+        TransformStepView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `unfoldReducible e`: every unfold-reducible constant of `e` unfolded (`Meta.transform` with
+/// `unfoldReducibleStep` before visiting each subterm).
+pub fn unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    if !is_unfold_reducible_target(m.inner_mut(), &e)? {
+        return Ok(e);
+    }
+    slean_meta::transform::transform(
+        m,
+        &e,
+        &mut |m, e| unfold_reducible_step(m, e.clone()).map(transform_step),
+        &mut slean_meta::transform::meta_done,
+        false,
+        false,
+    )
+}
+
+/// `foldProjs e`: every kernel projection of `e` folded into an application of its projection
+/// function (`mkProjection` at default transparency, visited again since it may build new kernel
+/// projections); one of a non-structure, or with an invalid field index, is left as is and
+/// traced under `sym.issues`.
+pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    use lean_types::lean::structure::StructureInfoApi;
+    use slean_core::rt::message::{indent_expr, of_name, of_text};
+    use slean_meta::basic::MetaOps;
+    use slean_meta::transform::Step;
+    if !exists_subterm(&e, &mut |e| matches!(e.view(), ExprView::Proj { .. })) {
+        return Ok(e);
+    }
+    let mut post = |m: &mut MetaM<'_>, e: &Expr| -> Res<Step> {
+        let ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } = e.view()
+        else {
+            return Ok(Step::Done(e.clone()));
+        };
+        let env = m.inner().env();
+        let Some(info) = lean_calls::lean::structure::get_structure_info_q(env, type_name.clone())
+            .get()
+            .cloned()
+        else {
+            slean_core::rt::trace::trace(m, CLS_SYM_ISSUES.get(), || {
+                slean_core::m!(
+                    "found `Expr.proj` but `",
+                    of_name(type_name),
+                    "` is not marked as structure",
+                    indent_expr(e)
+                )
+            })?;
+            return Ok(Step::Done(e.clone()));
+        };
+        let field = idx
+            .to_u64()
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| info.field_names().iter().nth(i).cloned());
+        match field {
+            Some(field_name) => {
+                let p = m.with_transparency(
+                    lean_types::init::meta_types::TransparencyMode::Default,
+                    |m| slean_meta::app_builder::mk_projection(m, r#struct.clone(), &field_name),
+                )?;
+                Ok(Step::Visit(p))
+            }
+            None => {
+                slean_core::rt::trace::trace(m, CLS_SYM_ISSUES.get(), || {
+                    slean_core::m!(
+                        "found `Expr.proj` with invalid field index `",
+                        of_text(&idx.to_string()),
+                        "`",
+                        indent_expr(e)
+                    )
+                })?;
+                Ok(Step::Done(e.clone()))
+            }
+        }
+    };
+    slean_meta::transform::transform(
+        m,
+        &e,
+        &mut slean_meta::transform::meta_continue,
+        &mut post,
+        false,
+        false,
+    )
+}
+
+/// `unfoldReducible e`.
+pub fn entry_unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    unfold_reducible(m, e)
+}
+
+/// `foldProjs e`.
+pub fn entry_fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    fold_projs(m, e)
+}
+
+// ----- The extension states, `withNewIssueContext` and `runShareCommonM`.
+
+/// `ext.getStateCore extensions` (`SymExtension.getStateCoreImpl`, private): the extension's
+/// state, `extensions[ext.id]!` (the default state, after Lean's panic, when out of range).
+pub fn sym_extension_get_state_core(
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    extensions: &lean_obj::LArray<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::SymExtensionApi;
+    let found = ext
+        .id()
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .and_then(|i| extensions.get(i).cloned());
+    match found {
+        Some(st) => st,
+        None => {
+            lean_panic("Error: index out of bounds");
+            // `instInhabitedSymExtensionState`'s `default`: `()`.
+            lean_obj::Obj::boxed(0)
+        }
+    }
+}
+
+/// `ext.getState`: the extension's state in the current `SymM` state.
+pub fn sym_extension_get_state(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::sym_m::SymStateApi;
+    let extensions = s.with_state(|st| st.extensions().clone());
+    sym_extension_get_state_core(ext, &extensions)
+}
+
+/// `ext.modifyState f` (`SymExtension.modifyStateImpl`, private): the extension's state replaced
+/// by `f` of it (`Array.modify`: nothing when out of range).
+pub fn sym_extension_modify_state(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+) {
+    use lean_types::lean::meta::sym::sym_m::{SymExtensionApi, SymStateApi};
+    let Some(i) = ext.id().to_u64().and_then(|i| usize::try_from(i).ok()) else {
+        return;
+    };
+    s.state().update(|st| {
+        let exts = st.extensions().clone();
+        match exts.get(i).cloned() {
+            Some(old) => {
+                // `Array.modify`: the slot emptied while `f` runs.
+                let st = st.with_extensions(lean_obj::LArray::new());
+                let exts = exts.set(i, lean_obj::Obj::boxed(0));
+                let new = f(old);
+                st.with_extensions(exts.set(i, new))
+            }
+            None => st,
+        }
+    });
+}
+
+/// `withNewIssueContext x`: `x` with an empty issue list, its issues then put before the saved
+/// ones (also when `x` fails).
+pub fn with_new_issue_context<R>(
+    s: &mut SymM<'_>,
+    f: impl FnOnce(&mut SymM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::sym::sym_m::SymStateApi;
+    let saved = s.with_state(|st| st.issues().clone());
+    s.state()
+        .update(|st| st.with_issues(lean_types::List::nil()));
+    let r = f(s);
+    s.state().update(|st| {
+        let issues: Vec<MessageData> = st.issues().iter().cloned().collect();
+        let all = issues
+            .into_iter()
+            .rev()
+            .fold(saved, |l, m| lean_types::List::cons(m, l));
+        st.with_issues(all)
+    });
+    r
+}
+
+/// `SymExtension.getStateCoreImpl ext extensions`.
+pub fn entry_sym_extension_get_state_core_impl(
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    extensions: &lean_obj::LArray<lean_obj::Obj>,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    Ok(sym_extension_get_state_core(ext, extensions))
+}
+
+/// `ext.getState`.
+pub fn entry_sym_extension_get_state(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+) -> Res<lean_obj::Obj> {
+    Ok(sym_extension_get_state(s, ext))
+}
+
+/// `SymExtension.modifyStateImpl ext f` for a compiled `f`.
+pub fn entry_sym_extension_modify_state_impl(
+    s: &mut SymM<'_>,
+    ext: &lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
+    f: lean_obj::Obj,
+) -> Res<()> {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    sym_extension_modify_state(s, ext, |st| f.apply1(st));
+    Ok(())
+}
+
+/// `withNewIssueContext x` for a compiled `x`.
+pub fn entry_with_new_issue_context(s: &mut SymM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    let x = lean_obj::closure::Closure::from_obj(x);
+    with_new_issue_context(s, |s| x.call(s, Vec::new()).map_err(Exception::from_obj))
+}
+
+/// `runShareCommonM k ctx` for a compiled `k`: `k ctx` on the hash-consing state (taken out of
+/// the `SymM` state for the run), `.error cache` when a check fails.
+pub fn entry_run_share_common_m(
+    s: &mut SymM<'_>,
+    k: lean_obj::Obj,
+    ctx: ShareCtx,
+) -> Res<lean_types::init::prelude::Except<Cache, lean_obj::Obj>> {
+    use lean_types::lean::meta::sym::sym_m::SymStateApi;
+    let k = lean_obj::closure::Closure::from_obj(k);
+    let mut share = None;
+    s.state().update(|st| {
+        share = Some(st.share().clone());
+        st.with_share(empty_share_state())
+    });
+    let share = share.expect("the state was read");
+    let r: EResult<Cache, AlphaShareCommonState, lean_obj::Obj> =
+        lean_obj::Value::from_obj(k.apply2(ctx.into_obj(), share.into_obj()));
+    let (r, share) = match r.view() {
+        ResultView::Ok { a0, a1 } => (
+            lean_types::init::prelude::Except::ok(a0.clone()),
+            a1.clone(),
+        ),
+        ResultView::Error { a0, a1 } => (
+            lean_types::init::prelude::Except::error(a0.clone()),
+            a1.clone(),
+        ),
+        ResultView::_Phantom(..) => unreachable!(),
+    };
+    s.state().update(|st| st.with_share(share));
+    Ok(r)
 }

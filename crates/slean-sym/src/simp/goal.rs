@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): applying a `simp` result to a goal (`toSimpGoalResult`), and the
 //! goal results.
 //!
-//! `simpGoal` and `simpGoalIgnoringNoProgress` start a `SimpM` run and stay Lean's. Safe code
-//! over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! `simpGoal` and `simpGoalIgnoringNoProgress` simplify a goal's target in a Rust `SimpM` run.
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
 //! generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::infer_type::get_level;
@@ -115,4 +115,70 @@ pub fn entry_result_to_simp_goal_result(
     mvar_id: MVarId,
 ) -> Res<SimpGoalResult> {
     result_to_simp_goal_result(s, &result, &mvar_id)
+}
+
+/// `mvarId.withContext x` in `SymM`: `x` with the goal's local context and local instances.
+fn with_mvar_context_sym<R>(
+    s: &mut SymM<'_>,
+    mvar_id: &MVarId,
+    f: impl FnOnce(&mut SymM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::meta::basic::ContextApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let decl = slean_meta::imports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+    let ctx = slean_core::rt::core_m::copy_of(s.inner().ctx())
+        .with_lctx(decl.lctx().clone())
+        .with_local_instances(decl.local_instances().clone());
+    crate::sym_m::with_meta_ctx_sym(s, &ctx, f)
+}
+
+/// `simpGoal mvarId methods config`: the goal's target simplified by `Sym.simp`: `.closed` when
+/// it becomes `True`, `.goal mvarId'` when it changes, `.noProgress` otherwise.
+pub fn simp_goal(
+    s: &mut SymM<'_>,
+    mvar_id: &MVarId,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+) -> Res<SimpGoalResult> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    with_mvar_context_sym(s, mvar_id, |s| {
+        let decl = slean_meta::imports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+        let r = crate::simp::simp_m::sym_simp(s, decl.r#type().clone(), methods, config)?;
+        result_to_simp_goal_result(s, &r, mvar_id)
+    })
+}
+
+/// `simpGoalIgnoringNoProgress mvarId methods config`: `simpGoal`, with `.goal mvarId` when it
+/// makes no progress.
+pub fn simp_goal_ignoring_no_progress(
+    s: &mut SymM<'_>,
+    mvar_id: &MVarId,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+) -> Res<SimpGoalResult> {
+    let r = simp_goal(s, mvar_id, methods, config)?;
+    Ok(match r.view() {
+        SimpGoalResultView::NoProgress => SimpGoalResult::goal(mvar_id.clone()),
+        _ => r,
+    })
+}
+
+/// `simpGoal mvarId methods config`.
+pub fn entry_simp_goal(
+    s: &mut SymM<'_>,
+    mvar_id: MVarId,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+) -> Res<SimpGoalResult> {
+    simp_goal(s, &mvar_id, &methods, config)
+}
+
+/// `simpGoalIgnoringNoProgress mvarId methods config`.
+pub fn entry_simp_goal_ignoring_no_progress(
+    s: &mut SymM<'_>,
+    mvar_id: MVarId,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+) -> Res<SimpGoalResult> {
+    simp_goal_ignoring_no_progress(s, &mvar_id, &methods, config)
 }

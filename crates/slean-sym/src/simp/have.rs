@@ -3,8 +3,8 @@
 //! beta-application form (`toBetaApp`, `simpBetaApp`, `toHave`), keeping proofs linear, and
 //! `simpLet`.
 //!
-//! `simpHave`, `simpHaveAndZetaUnused` and `simpLet'` take Lean closures and stay Lean's; their
-//! Rust versions take Rust closures. Safe code over lean-types handles, calling compiled Lean
+//! `simpHave`, `simpHaveAndZetaUnused` and `simpLet'` take Rust closures; their compiled entries
+//! wrap the compiled ones they are given. Safe code over lean-types handles, calling compiled Lean
 //! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::abstract_s::mk_lambda_fvars_s;
@@ -738,4 +738,34 @@ pub fn simp_let_prime(
 /// `simpLet e` (`simpLet' simpLambda`).
 pub fn simp_let(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_let_prime(d, &mut simp_lambda, &e)
+}
+
+/// `simpHave e simpBody` for a compiled `simpBody`.
+pub fn entry_simp_have(d: &mut SimpM<'_>, e: Expr, simp_body: lean_obj::Obj) -> Res<SResult> {
+    let c = simp_body;
+    simp_have(d, &e, &mut |d, b| {
+        crate::simp::simp_m::call_simproc(d, &c, b)
+    })
+}
+
+/// `simpHaveAndZetaUnused e simpBody` for a compiled `simpBody`.
+pub fn entry_simp_have_and_zeta_unused(
+    d: &mut SimpM<'_>,
+    e: Expr,
+    simp_body: lean_obj::Obj,
+) -> Res<SResult> {
+    let c = simp_body;
+    simp_have_and_zeta_unused(d, &e, &mut |d, b| {
+        crate::simp::simp_m::call_simproc(d, &c, b)
+    })
+}
+
+/// `simpLet' simpBody e` for a compiled `simpBody`.
+pub fn entry_simp_let_prime(d: &mut SimpM<'_>, simp_body: lean_obj::Obj, e: Expr) -> Res<SResult> {
+    let c = simp_body;
+    simp_let_prime(
+        d,
+        &mut |d, b| crate::simp::simp_m::call_simproc(d, &c, b),
+        &e,
+    )
 }

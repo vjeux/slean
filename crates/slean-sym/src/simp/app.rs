@@ -3,8 +3,8 @@
 //! congruence proof, by the function's `CongrInfo` (a fixed prefix, interlaced rewritable
 //! arguments, or a congruence theorem), without inferring the type of any proof.
 //!
-//! `simpOverApplied` and `propagateOverApplied` take a Lean closure and stay Lean's; their
-//! Rust versions take Rust closures. Safe code over lean-types handles, calling compiled Lean
+//! `simpOverApplied` and `propagateOverApplied` take a Rust closure; their compiled entries wrap
+//! the compiled one they are given. Safe code over lean-types handles, calling compiled Lean
 //! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::alpha_share_builder::mk_app_s;
@@ -991,4 +991,37 @@ pub fn entry_simp_app_arg_range(
     stop: &Nat,
 ) -> Res<SResult> {
     simp_app_arg_range(d, &e, nat_usize(start), nat_usize(stop))
+}
+
+/// `numArgs` as the count `simpOverApplied`/`propagateOverApplied` take (a count past `usize`
+/// exceeds every application).
+fn arg_count(n: &lean_obj::Nat) -> usize {
+    n.to_u64()
+        .map_or(usize::MAX, |v| usize::try_from(v).unwrap_or(usize::MAX))
+}
+
+/// `simpOverApplied e numArgs simpFn` for a compiled `simpFn`.
+pub fn entry_simp_over_applied(
+    d: &mut SimpM<'_>,
+    e: Expr,
+    num_args: &lean_obj::Nat,
+    simp_fn: lean_obj::Obj,
+) -> Res<SResult> {
+    let c = simp_fn;
+    simp_over_applied(d, &e, arg_count(num_args), &mut |d, f| {
+        crate::simp::simp_m::call_simproc(d, &c, f.clone())
+    })
+}
+
+/// `propagateOverApplied e numArgs simpFn` for a compiled `simpFn`.
+pub fn entry_propagate_over_applied(
+    d: &mut SimpM<'_>,
+    e: Expr,
+    num_args: &lean_obj::Nat,
+    simp_fn: lean_obj::Obj,
+) -> Res<SResult> {
+    let c = simp_fn;
+    propagate_over_applied(d, &e, arg_count(num_args), &mut |d, f| {
+        crate::simp::simp_m::call_simproc(d, &c, f.clone())
+    })
 }

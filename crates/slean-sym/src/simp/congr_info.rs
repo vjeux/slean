@@ -2,7 +2,7 @@
 //! or its affiliates, Apache 2.0): how `Sym.simp` rewrites the arguments of a function
 //! (`CongrInfo`), cached by the function's address in `Sym.State.congrInfo`.
 //!
-//! `CongrInfo.toMessageData` stays Lean's (trace messages). Safe code over lean-types handles
+//! Safe code over lean-types handles
 //! and lean-containers, calling compiled Lean through lean-calls; its C entries are generated
 //! (`ports.txt`, `gen/exports.rs`).
 
@@ -130,4 +130,54 @@ pub fn entry_is_fixed_prefix_q(arg_kinds: &LArray<Boxed<CongrArgKind>>) -> LOpti
 /// The C entry of `mkCongrInfo f`.
 pub fn entry_mk_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
     mk_congr_info(s, &f)
+}
+
+/// `CongrInfo.toMessageData info` (private): its constructor and fields, for traces.
+pub fn congr_info_to_message_data(info: &CongrInfo) -> slean_core::rt::message::MessageData {
+    use lean_types::lean::meta::sym::sym_m::CongrInfoView;
+    use slean_core::rt::message::{MessageData, of_expr, of_list, of_str, of_text_string};
+    let nat = |n: &Nat| of_text_string(lean_calls::init::data::repr::repr_fast(n.clone()));
+    match info.view() {
+        CongrInfoView::None => of_str("none"),
+        CongrInfoView::FixedPrefix {
+            prefix_size,
+            suffix_size,
+        } => MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(of_str("fixedPrefix "), nat(prefix_size)),
+                of_str(" "),
+            ),
+            nat(suffix_size),
+        ),
+        CongrInfoView::Interlaced { rewritable } => {
+            let items: Vec<MessageData> = rewritable
+                .iter()
+                .map(|b| slean_core::rt::message::of_text(if b.get() { "true" } else { "false" }))
+                .collect();
+            let list = items
+                .into_iter()
+                .rev()
+                .fold(lean_types::List::nil(), |l, m| lean_types::List::cons(m, l));
+            MessageData::compose(of_str("interlaced "), of_list(list))
+        }
+        CongrInfoView::CongrTheorem { thm } => {
+            use lean_types::lean::meta::congr_theorems::CongrTheoremApi;
+            MessageData::compose(of_str("congrTheorem "), of_expr(thm.proof()))
+        }
+        CongrInfoView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `CongrInfo.toMessageData info`.
+pub fn entry_congr_info_to_message_data(info: CongrInfo) -> slean_core::rt::message::MessageData {
+    congr_info_to_message_data(&info)
+}
+
+lean_obj::import! {
+    pap fn to_message_data_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_Simp_CongrInfo_0__Lean_Meta_Sym_CongrInfo_toMessageData" / 1;
+}
+
+/// `instToMessageDataCongrInfo` (private): `⟨CongrInfo.toMessageData⟩`.
+pub fn inst_to_message_data_congr_info() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(to_message_data_pap())
 }

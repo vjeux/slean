@@ -3,8 +3,8 @@
 //! `preprocessLCtx`, `preprocessMVar`), the maximal-sharing debug checks, and
 //! `levelsAlreadyNormalized`.
 //!
-//! Still Lean's (forwarded): `withLocalDeclS` and `withLetDeclS` (monad-generic, with a
-//! continuation) and `normalizeLevels` (`Core.transform` with a Lean closure). Safe code over
+//! Still compiled: the monad-generic `withLocalDeclS` and `withLetDeclS` (with a continuation).
+//! `normalizeLevels` runs the Rust `Core.transform`. Safe code over
 //! lean-types handles and lean-containers, calling compiled Lean through lean-calls; its C
 //! entries are generated (`ports.txt`, `gen/exports.rs`).
 
@@ -275,4 +275,39 @@ pub fn entry_mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: LS
 /// `preprocessLCtx lctx`.
 pub fn entry_preprocess_lctx(s: &mut SymM<'_>, lctx: LocalContext) -> Res<LocalContext> {
     preprocess_lctx(s, &lctx)
+}
+
+/// `normalizeLevels e`: the levels of `e`'s constants and sorts normalized (`Core.transform`
+/// rewriting each one in place and not visiting inside it).
+pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
+    use slean_meta::transform::Step;
+    if levels_already_normalized(&e) {
+        return Ok(e);
+    }
+    let mut pre = |_c: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> Res<Step> {
+        Ok(match e.view() {
+            ExprView::Sort { u } => Step::Done(lean_calls::lean::expr::update_sort_bang_impl(
+                e,
+                lean_calls::lean::level::normalize(u),
+            )),
+            ExprView::Const { us, .. } => {
+                let us: Vec<_> = us.iter().map(lean_calls::lean::level::normalize).collect();
+                let us = us
+                    .into_iter()
+                    .rev()
+                    .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
+                Step::Done(lean_calls::lean::expr::update_const_bang_impl(
+                    e.clone(),
+                    us,
+                ))
+            }
+            _ => Step::Continue(None),
+        })
+    };
+    slean_meta::transform::core_transform(c, &e, &mut pre, &mut slean_meta::transform::core_done)
+}
+
+/// `normalizeLevels e`.
+pub fn entry_normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
+    normalize_levels(c, e)
 }

@@ -131,10 +131,19 @@ fn push_args(
     }
 }
 
+/// `initCapacity` (private): the starting capacity of `mkDiscrTreeKeys`'s work list and keys.
+const INIT_CAPACITY: usize = 8;
+
+/// `initCapacity`.
+pub fn init_capacity() -> lean_obj::Nat {
+    lean_obj::Nat::from_u64(INIT_CAPACITY as u64)
+}
+
 /// `Pattern.mkDiscrTreeKeys p`: the key sequence of `p` (`mkPathAux` from its root).
 pub fn mk_discr_tree_keys(p: Pattern) -> LArray<Key> {
-    let mut todo = vec![p.pattern().clone()];
-    let mut keys = Vec::new();
+    let mut todo = Vec::with_capacity(INIT_CAPACITY);
+    todo.push(p.pattern().clone());
+    let mut keys = Vec::with_capacity(INIT_CAPACITY);
     let mut root = true;
     while let Some(e) = todo.pop() {
         keys.push(push_args(root, p.fn_infos(), &mut todo, &e));
