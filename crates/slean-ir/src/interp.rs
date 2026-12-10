@@ -1293,27 +1293,35 @@ impl Drop for Interp {
 pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String> {
     // Lean's initializers run before anything else binds the interpreter to the runtime.
     abi::load_process()?;
-    // spec 016 FR22: one environment per package root (`Lean`, `Init`, `Std`, `Lake` each import
-    // their whole package), loaded once per process, and one interpreter over it, whose constant
-    // cache every step shares: a module's steps then load no IR of their own and evaluate each
-    // closed term once. A module outside those roots gets its own environment.
+    // spec 016 FR22: the module's own import closure, loaded at its first interpreted constant,
+    // and one interpreter over it whose constant cache its steps share. A later module inside an
+    // already-loaded closure reuses that environment and interpreter. (One environment per package
+    // root made a single interpreted startup constant load all of `Lean`'s IR: 1.9 s, 1.1 GB.)
+    type Loaded = (std::rc::Rc<Interp>, std::collections::HashSet<String>);
     thread_local! {
-        static INTERPS: std::cell::RefCell<FxMap<String, std::rc::Rc<Interp>>> =
-            std::cell::RefCell::new(FxMap::default());
+        static INTERPS: std::cell::RefCell<Vec<Loaded>> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    let root = match module.split('.').next() {
-        Some(r @ ("Lean" | "Init" | "Std" | "Lake")) => r.to_string(),
-        _ => module.to_string(),
-    };
-    let interp = match INTERPS.with(|m| m.borrow().get(&root).cloned()) {
+    let found = INTERPS.with(|v| {
+        v.borrow()
+            .iter()
+            .find(|(_, mods)| mods.contains(module))
+            .map(|(i, _)| i.clone())
+    });
+    let interp = match found {
         Some(i) => i,
         None => {
-            let env: Arc<dyn Env> = Arc::new(crate::fileenv::FileEnv::open_modules(
-                &[Name::from_dotted(&root)],
+            let env = crate::fileenv::FileEnv::open_modules(
+                &[Name::from_dotted(module)],
                 &[init_lib_dir()?],
-            )?);
+            )?;
+            let mods = env
+                .module_order
+                .iter()
+                .map(|(m, _)| m.to_string())
+                .collect();
+            let env: Arc<dyn Env> = Arc::new(env);
             let i = std::rc::Rc::new(Interp::new(env));
-            INTERPS.with(|m| m.borrow_mut().insert(root, i.clone()));
+            INTERPS.with(|v| v.borrow_mut().push((i.clone(), mods)));
             i
         }
     };

@@ -70,6 +70,7 @@ All of these keep the compiler's output byte-identical (spec 001 FR3, `cargo xta
 
 | Opportunity | Evidence | Owner, when |
 |---|---|---|
+| Load the IR an `init!` step interprets lazily: decode a module's declarations on first lookup instead of `FileEnv::open_modules` decoding the whole import closure (spec 016 FR22). | measured: at 80124081 one interpreted startup constant cost every `lean` process 1.9 s and 1.1 GB, nearly all `open_modules` and `Decoder::name` (perf) | IR, when a startup step interprets again |
 | `simp` tracks used variables in a hash set instead of a tree set | claimed: ~3% of the total | IR, compiler optimization pass |
 | `ToImpure.collectUseInfo` updates its sets and maps in place | claimed: ~2% of the total | IR |
 | `inlineProjInst?` internalizes only the part of an instance a projection needs | claimed: 1.82G → 973M | IR |
