@@ -1436,3 +1436,6 @@ Lean.Elab.Tactic.TacticFinishedSnapshot.transform = term::term_elab_m::tactic_fi
 Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_0 = term::term_elab_m::tactic_parsed_snapshot_apply_transform_finished
 Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform._lam_1 = term::term_elab_m::tactic_parsed_snapshot_apply_transform_inner
 Lean.Elab.Tactic.TacticParsedSnapshot.applyTransform = term::term_elab_m::tactic_parsed_snapshot_apply_transform
+_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go._lam_0 = app::add_lval_arg_ty_ctor_msg (via Lean.Meta.MetaM)
+_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg.go = app::add_lval_arg_go
+_private.Lean.Elab.App.0.Lean.Elab.Term.addLValArg = app::add_lval_arg

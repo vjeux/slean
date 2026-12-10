@@ -5327,3 +5327,172 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
     );
     lean_calls::lean::elab::app::throw_error_with_nested_errors_at_merge_failures(m, msg, exs)
 }
+
+/// The type-constructor message of `addLValArg.go`'s error (its `_lam_0`, run lazily as
+/// `MessageData.ofLazyM`): `baseName`, followed by ` ...` when it takes arguments.
+pub fn add_lval_arg_ty_ctor_msg(m: &mut MetaM<'_>, base_name: Obj) -> Result<Obj> {
+    let base_name = Name::from_obj(base_name);
+    let env = m.inner().with_state(|s| s.env().clone());
+    let name_msg = || lean_calls::lean::message::of_const_name(base_name.clone(), false);
+    let msg =
+        match lean_calls::lean::environment::environment_find_q_(env, base_name.clone(), false)
+            .get()
+        {
+            Some(decl)
+                if lean_calls::lean::expr::is_forall(&lean_calls::lean::declaration::r_type(
+                    decl,
+                )) =>
+            {
+                MessageData::compose(name_msg(), string_to_message_data(LString::new(" ...")))
+            }
+            _ => name_msg(),
+        };
+    Ok(msg.into_obj())
+}
+
+mod add_lval_arg_paps {
+    lean_obj::import! {
+        pub pap fn ty_ctor_msg(base_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_App_0__Lean_Elab_Term_addLValArg_go___lam__0___boxed" / 6;
+    }
+}
+
+/// `addLValArg.go baseName e args namedArgs explicit fPreCoercion? f fType argIdx
+/// remainingNamedArgs unusableNamedArgs allowNamed` (private in Lean): the first parameter of `f`
+/// whose type is an application of `baseName` receives `e`, positionally when it is explicit and
+/// within `args`, else by name; `f`'s result type is unfolded (and coerced to a function) until
+/// one does.
+#[allow(clippy::too_many_arguments)]
+pub fn add_lval_arg_go(
+    m: &mut MetaM<'_>,
+    base_name: Name,
+    e: Expr,
+    args: LArray<lean_types::lean::elab::arg::Arg>,
+    named_args: LArray<NamedArg>,
+    explicit: bool,
+    f_pre_coercion_q: LOption<Expr>,
+    f: Expr,
+    f_type: Expr,
+    arg_idx: Nat,
+    remaining_named_args: LArray<NamedArg>,
+    unusable_named_args: LArray<Name>,
+    allow_named: bool,
+) -> Result<lean_types::Prod<LArray<lean_types::lean::elab::arg::Arg>, LArray<NamedArg>>> {
+    use lean_types::lean::elab::arg::{Arg, ArgApi as _};
+    use lean_types::lean::expr::BinderInfo;
+    use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
+    use slean_meta::basic::MetaOps as _;
+    let name_eq = |a: &Name, b: &Name| lean_calls::init::prelude::name_beq(a, b);
+    m.with_inc_rec_depth(|m| {
+        let (xs, b_infos, f_type_rest) =
+            slean_meta::meta_telescope::forall_meta_telescope_reducing_aux(m, f_type, false, None, MetavarKind::Natural)?;
+        let mut arg_idx = arg_idx;
+        let mut remaining: Vec<NamedArg> = remaining_named_args.iter().cloned().collect();
+        let mut unusable: Vec<Name> = unusable_named_args.iter().cloned().collect();
+        for (x, b_info) in xs.iter().zip(b_infos.iter()) {
+            let x_decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m, mvar_id_of(x))?;
+            let user_name = x_decl.user_name().clone();
+            if let Some(idx) = remaining.iter().position(|a| name_eq(a.name(), &user_name)) {
+                remaining.remove(idx);
+                continue;
+            }
+            let is_explicit = explicit || *b_info == BinderInfo::Default;
+            if type_matches_base_name(m, x_decl.r#type().clone(), &base_name)? {
+                let fits = arg_idx.to_small().is_some_and(|i| i <= args.len());
+                if fits && is_explicit {
+                    let i = arg_idx.to_small().expect("checked");
+                    let mut v: Vec<Arg> = args.iter().cloned().collect();
+                    v.insert(i, Arg::expr(e));
+                    return Ok(lean_types::Prod::new(LArray::from_vec(v), named_args));
+                }
+                if !allow_named || unusable.iter().any(|n| name_eq(n, &user_name)) {
+                    add_lval_arg_throw_unusable_parameter(m, &f_pre_coercion_q, &f, allow_named, x_decl)?;
+                    unreachable!("throwUnusableParameter throws");
+                }
+                let arg = NamedArg::mk(lean_types::init::prelude::Syntax::missing(), user_name, Arg::expr(e), Nat::from_u64(0));
+                return Ok(lean_types::Prod::new(args, named_args.push(arg)));
+            }
+            if is_explicit {
+                arg_idx = arg_idx.add(&Nat::from_u64(1));
+            }
+            unusable.push(user_name);
+        }
+        let fits = arg_idx.to_small().is_some_and(|i| i <= args.len());
+        if allow_named || fits {
+            let fa = lean_calls::lean::expr::mk_app_n(f.clone(), &LArray::from_vec(xs.clone()));
+            let w = lean_calls::lean::meta::basic::whnf(m, f_type_rest)?;
+            let remaining = LArray::from_vec(remaining.clone());
+            let unusable_arr = LArray::from_vec(unusable.clone());
+            if lean_calls::lean::expr::is_forall(&w) {
+                return add_lval_arg_go(
+                    m, base_name, e, args, named_args, explicit, f_pre_coercion_q, fa, w, arg_idx, remaining, unusable_arr,
+                    allow_named,
+                );
+            }
+            if let Some(f2) = slean_meta::coe::coerce_to_function_q(m, &fa)? {
+                let t = lean_calls::lean::meta::basic::infer_type(m, f2.clone())?;
+                let pre = LOption::some(f_pre_coercion_q.get().cloned().unwrap_or_else(|| f.clone()));
+                return add_lval_arg_go(
+                    m, base_name, e, args, named_args, explicit, pre, f2, t, arg_idx, remaining, unusable_arr, false,
+                );
+            }
+        }
+        let text = |s: &str| string_to_message_data(LString::new(s));
+        let ty_ctor_msg = slean_meta::basic_misc::message_data_of_lazy_m(
+            add_lval_arg_paps::ty_ctor_msg(base_name.into_obj()).into_obj(),
+            LArray::new(),
+        );
+        let msg = [
+            text("Invalid field notation: Function "),
+            add_lval_arg_fun_msg(&f_pre_coercion_q, &f),
+            text(" does not have a usable parameter of type `"),
+            ty_ctor_msg,
+            text("` for which to substitute"),
+            lean_calls::lean::message::inline_expr_trailing(e, Nat::from_u64(30)),
+        ]
+        .into_iter()
+        .reduce(MessageData::compose)
+        .expect("nonempty");
+        let msg = MessageData::compose(
+            msg,
+            lean_calls::lean::message::note(text(
+                "Such a parameter must be explicit, or implicit with a unique name, to be used by field notation",
+            )),
+        );
+        lean_calls::lean::elab::app::throw_error_at_get_elab_elim_expr_info(m, msg).map(|o| Value::from_obj(o))
+    })
+}
+
+/// `addLValArg baseName e args namedArgs f explicit` (private in Lean): `args`/`namedArgs` with
+/// `e` added for `f`'s first parameter of type `baseName …` (field notation), the metavariables
+/// of the search undone.
+pub fn add_lval_arg(
+    m: &mut MetaM<'_>,
+    base_name: Name,
+    e: Expr,
+    args: LArray<lean_types::lean::elab::arg::Arg>,
+    named_args: LArray<NamedArg>,
+    f: Expr,
+    explicit: bool,
+) -> Result<lean_types::Prod<LArray<lean_types::lean::elab::arg::Arg>, LArray<NamedArg>>> {
+    use slean_meta::basic::MetaOps as _;
+    let f_type = lean_calls::lean::meta::basic::infer_type(m, f.clone())?;
+    let names = LArray::from_vec(named_args.iter().map(|a| a.name().clone()).collect());
+    let s = m.save_state()?;
+    let r = add_lval_arg_go(
+        m,
+        base_name,
+        e,
+        args,
+        named_args.clone(),
+        explicit,
+        LOption::none(),
+        f,
+        f_type,
+        Nat::from_u64(0),
+        named_args,
+        names,
+        true,
+    );
+    m.restore(&s)?;
+    r
+}
