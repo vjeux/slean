@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a7db6e23715b5844
+//! ports.txt fingerprint: 7e09642c1c969efb
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5274,6 +5274,34 @@ lean_obj::export! {
     }
     port "Lean.MetavarContext.setSynthNormMemo" = crate::cache_keys::exports::metavar_context_set_synth_norm_memo {
         fn l_Lean_MetavarContext_setSynthNormMemo(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::meta::basic::SynthNormClosureMemo) -> lean_types::lean::metavar_context::MetavarContext;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux" = crate::meta_telescope::exports::forall_meta_telescope_reducing_aux {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux(x0: lean_types::lean::expr::Expr, x1: bool, x2: lean_types::Option<lean_obj::Nat>, x3: u8 as lean_types::lean::metavar_context::MetavarKind, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux.process" = crate::meta_telescope::exports::forall_meta_telescope_reducing_aux_process {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux_process(x0: bool, x1: lean_types::Option<lean_obj::Nat>, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, x5: lean_obj::Nat, x6: lean_types::lean::expr::Expr, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux_process___boxed;
+    }
+    port "Lean.Meta.forallMetaTelescope" = crate::meta_telescope::exports::forall_meta_telescope {
+        fn l_Lean_Meta_forallMetaTelescope(x0: lean_types::lean::expr::Expr, x1: u8 as lean_types::lean::metavar_context::MetavarKind, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_forallMetaTelescope___boxed;
+    }
+    port "Lean.Meta.forallMetaTelescopeReducing" = crate::meta_telescope::exports::forall_meta_telescope_reducing {
+        fn l_Lean_Meta_forallMetaTelescopeReducing(x0: lean_types::lean::expr::Expr, x1: lean_types::Option<lean_obj::Nat>, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_forallMetaTelescopeReducing___boxed;
+    }
+    port "Lean.Meta.forallMetaBoundedTelescope" = crate::meta_telescope::exports::forall_meta_bounded_telescope {
+        fn l_Lean_Meta_forallMetaBoundedTelescope(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_forallMetaBoundedTelescope___boxed;
+    }
+    port "Lean.Meta.lambdaMetaTelescope" = crate::meta_telescope::exports::lambda_meta_telescope {
+        fn l_Lean_Meta_lambdaMetaTelescope(x0: &lean_types::lean::expr::Expr, x1: &lean_types::Option<lean_obj::Nat>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_lambdaMetaTelescope___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process" = crate::meta_telescope::exports::lambda_meta_telescope_process {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process(x0: &lean_types::Option<lean_obj::Nat>, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, x3: &lean_obj::Nat, x4: &lean_types::lean::expr::Expr, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::Expr>, lean_types::Prod<lean_obj::LArray<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process___boxed;
     }
 }
 

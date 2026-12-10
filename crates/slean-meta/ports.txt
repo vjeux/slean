@@ -779,3 +779,10 @@ _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.mkHInjectiveTheorem?.repeatIntroSubst
 # pending (batch off until the landing gate): Lean.Meta.isInstance = instances::exports::is_instance
 # pending (batch off until the landing gate): Lean.Meta.getInstancePriority? = instances::exports::get_instance_priority_q
 # pending (batch off until the landing gate): Lean.Meta.getInstanceAttrKind? = instances::exports::get_instance_attr_kind_q
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux = meta_telescope::exports::forall_meta_telescope_reducing_aux
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux.process = meta_telescope::exports::forall_meta_telescope_reducing_aux_process
+# pending (batch off until the landing gate): Lean.Meta.forallMetaTelescope = meta_telescope::exports::forall_meta_telescope
+# pending (batch off until the landing gate): Lean.Meta.forallMetaTelescopeReducing = meta_telescope::exports::forall_meta_telescope_reducing
+# pending (batch off until the landing gate): Lean.Meta.forallMetaBoundedTelescope = meta_telescope::exports::forall_meta_bounded_telescope
+# pending (batch off until the landing gate): Lean.Meta.lambdaMetaTelescope = meta_telescope::exports::lambda_meta_telescope
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process = meta_telescope::exports::lambda_meta_telescope_process
