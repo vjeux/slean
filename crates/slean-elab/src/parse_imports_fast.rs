@@ -655,3 +655,22 @@ pub fn print_imports_json(file_names: LArray<LString>) -> Result<Obj, IoError> {
     );
     println(lean_calls::lean::data::json::printer::compress(j))
 }
+
+/// `skip._redArg`: `skip` without its unused input (its state as the compiled `_redArg` passes it).
+pub fn skip_red_arg(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// `State.next'._redArg` (its arguments as the compiled `_redArg` passes them).
+pub fn state_next_prime_red_arg(
+    s: lean_obj::Obj,
+    input: &lean_obj::Obj,
+    pos: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    state_next_prime(
+        State::from_obj(s),
+        &LString::from_obj(input.clone()),
+        &PosRaw::from_obj(pos.clone()),
+    )
+    .into_obj()
+}

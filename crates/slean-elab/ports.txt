@@ -1044,3 +1044,6 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.findMethod? = app::find_method_q
 _private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.elabTParserMacroAux = builtin_notation::elab_t_parser_macro_aux
 Lean.Elab.Term.elabTrailingParserMacro = builtin_notation::elab_trailing_parser_macro
 Lean.Elab.Term.precheckMatch = match_elab::precheck_match
+Lean.ParseImports.skip._redArg = parse_imports_fast::skip_red_arg
+Lean.ParseImports.State.next'._redArg = parse_imports_fast::state_next_prime_red_arg
+Lean.Elab.Command.tryCatch._redArg = command::try_catch_red_arg (via Lean.Elab.Command.CommandElabM)

@@ -131,6 +131,11 @@ pub fn try_catch(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
     }
 }
 
+/// `tryCatch._redArg`: `tryCatch` without its erased type argument.
+pub fn try_catch_red_arg(m: &mut CommandM<'_>, x: Obj, h: Obj) -> CommandResult<Obj> {
+    try_catch(m, x, h)
+}
+
 /// `withMacroExpansion beforeStx afterStx x`: `x` with that expansion on the macro stack, under
 /// a macro expansion info node.
 pub fn with_macro_expansion(
