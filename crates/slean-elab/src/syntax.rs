@@ -345,9 +345,6 @@ mod pd_imports {
         pub pap fn expand_macro_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f" / 3;
         /// `expandOptPrecedence stx`, as a MacroM closure.
         pub pap fn expand_opt_precedence_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_expandOptPrecedence___boxed" / 3;
-        /// `Term.elabParserName? stx` (TermElabM).
-        pub fn elab_parser_name_q(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_Term_elabParserName_x3f"(stx, m..6);
     }
 }
 
@@ -844,9 +841,8 @@ fn pd_process_nullary_or_cat(
     };
     let ident = arg(stx, 0);
     let id = lean_calls::init::prelude::erase_macro_scopes(&crate::quot::get_id(&ident));
-    let r = pd_imports::elab_parser_name_q(m, ident.clone())?;
-    let res: lean_types::Option<ParserResolution> = lean_types::Option::from_obj(r);
-    match res.get().map(|r| r.view()) {
+    let res: Option<ParserResolution> = elab_parser_name_q(m, &ident)?;
+    match res.as_ref().map(|r| r.view()) {
         Some(V::Parser {
             decl,
             is_descr: true,
@@ -1932,5 +1928,135 @@ pub mod sa_entries {
     /// `elabSyntaxAbbrev` (a `CommandElab`).
     pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
         super::elab_syntax_abbrev(m, &stx)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Parser names (Syntax.lean: elabParserName?, elabParserName)
+
+mod pn_imports {
+    lean_obj::import! {
+        /// `Parser.resolveParserName id` (CoreM).
+        pub fn resolve_parser_name(m: &mut lean_types::monad::CoreM<'_>, id: lean_types::init::prelude::Syntax) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_Parser_resolveParserName"(id, m..2);
+        /// `recordExtraModUseFromDecl declName isMeta` at `TermElabM`.
+        pub fn record_extra_mod_use_from_decl(m: &mut lean_types::monad::TermM<'_>, decl: lean_types::init::prelude::Name, is_meta: bool) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_Term_elabParserName_x3f_spec__1"(decl, is_meta, m..6);
+        /// `getIRPhases env declName` (`IRPhases.runtime` is 0).
+        pub fn get_ir_phases(env: lean_types::lean::environment::LeanEnvironment, n: lean_types::init::prelude::Name) -> u8 = "l_Lean_getIRPhases";
+    }
+}
+
+/// `hasConst n` at `TermElabM`, and under `withoutExporting`.
+fn has_const_term(m: &TermM<'_>, n: &Name, without_exporting: bool) -> bool {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let mut env = m.inner().inner().with_state(|s| s.env().clone());
+    if without_exporting
+        && lean_calls::lean::environment::header(&env).is_module()
+        && env.is_exporting()
+    {
+        env = lean_calls::lean::environment::set_exporting(env, false);
+    }
+    lean_calls::lean::environment::contains(env, n.clone(), true)
+}
+
+/// `elabParserName? stx`: the parser, category or alias `stx` names, with its term information.
+pub fn elab_parser_name_q(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+) -> Result<Option<lean_types::lean::parser::extension::ParserResolution>, Exception> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionView as V};
+    let r = pn_imports::resolve_parser_name(m.inner_mut().inner_mut(), stx.clone())?;
+    let rs: Vec<ParserResolution> = lean_types::List::<ParserResolution>::from_obj(r)
+        .iter()
+        .cloned()
+        .collect();
+    match rs.as_slice() {
+        [] => Ok(None),
+        [n] => match n.view() {
+            V::Category { cat: cat_id } => {
+                let cat_id = cat_id.clone();
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                if let Some(cat) =
+                    lean_calls::lean::parser::extension::get_parser_category_q(env, &cat_id).get()
+                {
+                    use lean_types::lean::parser::basic::ParserCategoryApi as _;
+                    let decl = cat.decl_name().clone();
+                    if !has_const_term(m, &decl, false) && has_const_term(m, &decl, true) {
+                        let msg = md_cat(vec![
+                            md("unknown category `"),
+                            lean_calls::lean::message::of_name(cat_id.clone()),
+                            md("`, must be imported publicly"),
+                        ]);
+                        pd_imports::throw_error(m, msg)?;
+                        unreachable!("throwError returned");
+                    }
+                    pn_imports::record_extra_mod_use_from_decl(m, decl, true)?;
+                }
+                add_category_info(m, stx, &cat_id)?;
+                Ok(Some(n.clone()))
+            }
+            V::Parser { decl, .. } => {
+                let parser = decl.clone();
+                let env = m.inner().inner().with_state(|s| s.env().clone());
+                if pn_imports::get_ir_phases(env, parser.clone()) == 0 {
+                    let msg = md_cat(vec![
+                        md("Declaration `"),
+                        lean_calls::lean::message::of_const_name(parser.clone(), false),
+                        md("` must be marked or imported as `meta` to be used as parser"),
+                    ]);
+                    pd_imports::throw_error(m, msg)?;
+                    unreachable!("throwError returned");
+                }
+                pn_imports::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
+                add_term_info_const(m, stx, &parser)?;
+                Ok(Some(n.clone()))
+            }
+            V::Alias { .. } => Ok(Some(n.clone())),
+        },
+        _ => {
+            let msg = md_cat(vec![
+                md("ambiguous parser "),
+                lean_calls::lean::message::of_syntax(stx.clone()),
+            ]);
+            throw_at_term(m, stx, msg)
+        }
+    }
+}
+
+/// `elabParserName stx`: `elabParserName?`, an error when nothing is found.
+pub fn elab_parser_name(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+) -> Result<lean_types::lean::parser::extension::ParserResolution, Exception> {
+    match elab_parser_name_q(m, stx)? {
+        Some(n) => Ok(n),
+        None => {
+            let msg = md_cat(vec![
+                md("unknown parser "),
+                lean_calls::lean::message::of_syntax(stx.clone()),
+            ]);
+            throw_at_term(m, stx, msg)
+        }
+    }
+}
+
+/// Port entries of parser names.
+pub mod pn_entries {
+    use super::*;
+    use lean_types::lean::parser::extension::ParserResolution;
+
+    /// `Term.elabParserName?`.
+    pub fn elab_parser_name_q(
+        m: &mut TermM<'_>,
+        stx: Syntax,
+    ) -> Result<lean_types::Option<ParserResolution>, Exception> {
+        super::elab_parser_name_q(m, &stx).map(lean_types::Option::from_option)
+    }
+    /// `Term.elabParserName`.
+    pub fn elab_parser_name(m: &mut TermM<'_>, stx: Syntax) -> Result<ParserResolution, Exception> {
+        super::elab_parser_name(m, &stx)
     }
 }
