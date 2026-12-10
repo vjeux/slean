@@ -1404,3 +1404,4 @@ Lean.Elab.InfoState.substituteLazy = info_tree::basic::info_state_substitute_laz
 Lean.Elab.Command.wrapAsync._redArg._lam_0 = command::wrap_async_act
 Lean.Elab.Command.wrapAsync = command::wrap_async
 _private.Lean.Elab.Command.0.Lean.Elab.Command.mkTermContext = command::mk_term_context
+Lean.Elab.ConfigEval.ensureEvalTerm = config_eval::derive_eval_term::ensure_eval_term
