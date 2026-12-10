@@ -1225,3 +1225,6 @@ Lean.Elab.Term.withSynthesizeLight = synthetic_m_vars::with_synthesize_light_ent
 # pending (runtime, reached batch 5): Lean.Elab.ConfigEval.EvalExpr.instList = config_eval::instances::inst_list
 Lean.Elab.Term.TermElabM.run = term::term_elab_m::term_elab_m_run
 Lean.Elab.Term.TermElabM.run' = term::term_elab_m::term_elab_m_run_prime
+Lean.Elab.Term.ppGoal = term::term_elab_m::pp_goal
+Lean.Elab.Term.hasDerivingHandler = term::term_elab_m::has_deriving_handler
+Lean.Elab.Term.registerDerivableClass = term::term_elab_m::register_derivable_class

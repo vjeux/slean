@@ -4754,3 +4754,52 @@ pub fn term_elab_m_run_prime(
     use lean_types::ProdApi as _;
     Ok(term_elab_m_run(m, x, ctx, s)?.fst().clone())
 }
+
+/// `ppGoal mvarId`: `Meta.ppGoal`.
+pub fn pp_goal(
+    m: &mut TermM<'_>,
+    mvar_id: &MVarId,
+) -> TermResult<lean_types::init::data::format::basic::Format> {
+    lean_calls::lean::meta::pp_goal::pp_goal(m.inner_mut(), mvar_id)
+}
+
+type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+
+fn derivable_ref() -> lean_obj::monad::LeanRef<NameSet> {
+    lean_obj::monad::LeanRef::<NameSet>::new(
+        lean_calls::lean::elab::term::term_elab_m::DERIVABLE_REF
+            .get()
+            .clone(),
+    )
+    .expect("derivableRef is a reference")
+}
+
+/// `hasDerivingHandler className`: whether `className` was registered as derivable.
+pub fn has_deriving_handler(
+    class_name: &Name,
+) -> core::result::Result<bool, lean_types::init::system::io_error::Error> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    Ok(derivable_ref()
+        .get()
+        .contains(lean_containers::name::quick_cmp, class_name))
+}
+
+/// `registerDerivableClass className`: `className` registered as derivable (during initialization
+/// only).
+pub fn register_derivable_class(
+    class_name: Name,
+) -> core::result::Result<(), lean_types::init::system::io_error::Error> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::init::system::io_error::ErrorApi as _;
+    if !lean_calls::init::system::io::initializing() {
+        return Err(lean_types::init::system::io_error::Error::user_error(
+            LString::new(
+                "failed to register derivable class, it can only be registered during initialization",
+            ),
+        ));
+    }
+    let r = derivable_ref();
+    let s = r.get();
+    r.set(s.insert(lean_containers::name::quick_cmp, class_name));
+    Ok(())
+}
