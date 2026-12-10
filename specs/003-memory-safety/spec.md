@@ -46,11 +46,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR10 | `xtask batch-check`; `memory_reports_are_recognized`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | CI, integration, unit |
 | FR11 | `review: cargo xtask lint-exceptions (joins CI once its findings reach zero)` | review |
 | FR12 | `conversions_give_consuming_runtime_functions_their_own_reference` | unit |
-<<<<<<< HEAD
 | FR13 | `closure_captures_are_marked_with_the_closure`; `the_audit_bounds_the_constructors_and_locates_violations` (`xtask closure-audit`: the sites left before the bound); `closure_captures_cross_threads_with_balanced_counts`; `Closure::from_fn_with` (its `compile_fail` doctest captures an `Obj` outside `captures`); TODO: `from_fn`'s own `Send + Sync` bound once every capturing site moved | unit |
-=======
-| FR13 | `closure_captures_are_marked_with_the_closure`; `closure_captures_cross_threads_with_balanced_counts`; `Closure::from_fn_with` (its `compile_fail` doctest captures an `Obj` outside `captures`); `local_closures_apply_on_their_thread`; `local_closures_abort_when_marked_multi_threaded`; TODO: `from_fn`'s own `Send + Sync` bound once every capturing site moved | unit |
->>>>>>> 1b8edeee (lean-obj: Closure::from_fn_local and from_monadic_fn_local, thread-local closures whose marking aborts (spec 003 FR13))
 
 ## Decision log
 
