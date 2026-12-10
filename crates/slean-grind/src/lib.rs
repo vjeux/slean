@@ -26,6 +26,7 @@ pub mod e_match_add;
 pub mod e_match_inst;
 pub mod e_match_theorem;
 pub mod ematch_theorem_ptr;
+pub mod emt_core;
 pub mod eq_resolution;
 pub mod ext;
 pub mod filter;

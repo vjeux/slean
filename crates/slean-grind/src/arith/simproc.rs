@@ -1,0 +1,473 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Simproc.lean`: grind's arithmetic
+//! simprocs: `mkSemiringThm`, `expandPow01`, `expandDiv` (with `isNotFieldQuick`), `normInst`
+//! and the `Nat`/`Int` instance normalizers built on it, `normNatOfNatInst`,
+//! `normIntOfNatInst` (with `isNormNatNum`, `isNormIntNum`), `normNatCastNum` and
+//! `normIntCastNum`. `normFieldInv` and `normPowRatInt` stay Lean's.
+//!
+//! Safe code over lean-types handles (`Meta.Simp`'s `SimpM`); entries from export!.
+
+use crate::handles::Res;
+use lean_calls::lean::expr as lx;
+use lean_obj::{Int, Nat};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView, LiteralView};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::tactic::simp::types::{Result as SResult, ResultApi, Step, StepApi};
+use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
+use lean_types::monad::{MetaM, MetaSimpM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption};
+use slean_meta::basic::MetaOps;
+use slean_meta::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    NAT = "Nat",
+    INT = "Int",
+    BIT_VEC = "BitVec",
+    UINT8 = "UInt8",
+    UINT16 = "UInt16",
+    UINT32 = "UInt32",
+    INT64 = "Int64",
+    INT8 = "Int8",
+    INT16 = "Int16",
+    INT32 = "Int32",
+    SEMIRING = "Lean.Grind.Semiring",
+    RING = "Lean.Grind.Ring",
+    FIELD = "Lean.Grind.Field",
+    POW_ZERO = "Lean.Grind.Semiring.pow_zero",
+    POW_ONE = "Lean.Grind.Semiring.pow_one",
+    HPOW = "HPow.hPow",
+    HDIV = "HDiv.hDiv",
+    HMUL = "HMul.hMul",
+    HMUL_CLASS = "HMul",
+    INV = "Inv",
+    INV_INV = "Inv.inv",
+    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv",
+    OF_NAT = "OfNat.ofNat",
+    INST_OF_NAT_NAT = "instOfNatNat",
+    INST_OF_NAT = "instOfNat",
+    NAT_CAST = "NatCast.natCast",
+    INT_CAST = "IntCast.intCast",
+    NATCAST_EQ_OFNAT = "Lean.Grind.Semiring.natCast_eq_ofNat",
+    NEG = "Neg",
+    NEG_NEG = "Neg.neg",
+    INTCAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos",
+    INTCAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg",
+}
+
+fn meta<'b, 'a>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
+    m.inner_mut().inner_mut()
+}
+
+fn c(n: &Name, us: List<Level>) -> Expr {
+    Expr::r#const(n.clone(), us)
+}
+
+fn app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
+}
+
+fn const_levels(f: &Expr) -> List<Level> {
+    match f.view() {
+        ExprView::Const { us, .. } => us.clone(),
+        _ => List::nil(),
+    }
+}
+
+fn is_const_of(e: &Expr, n: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+fn step_continue() -> Step {
+    Step::r#continue(LOption::none())
+}
+
+fn step_done(expr: Expr, proof: Option<Expr>) -> Step {
+    Step::done(SResult::mk(expr, LOption::from_option(proof), true))
+}
+
+fn step_visit(expr: Expr, proof: Option<Expr>) -> Step {
+    Step::visit(SResult::mk(expr, LOption::from_option(proof), true))
+}
+
+/// `mkSemiringThm declName α`: `declName α inst` for `α`'s `Grind.Semiring` instance.
+pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<LOption<Expr>> {
+    let Some(u) = lean_calls::lean::meta::dec_level::get_dec_level_q(m, alpha.clone())?
+        .get()
+        .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    let semiring = Expr::app(
+        c(SEMIRING.get(), List::from_vec(vec![u.clone()])),
+        alpha.clone(),
+    );
+    let Some(inst) =
+        lean_calls::lean::meta::sym::synth_instance::synth_instance_meta_q(m, semiring)?
+            .get()
+            .cloned()
+    else {
+        return Ok(LOption::none());
+    };
+    Ok(LOption::some(app_n(
+        c(&decl_name, List::from_vec(vec![u])),
+        &[alpha, inst],
+    )))
+}
+
+/// `expandPow01 e`: `a ^ 0` and `a ^ 1` in a semiring.
+pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
+    let (h, a) = spine(&e);
+    let Some([alpha, nat, alpha2, _, x, k]) = app_of(&h, &a, HPOW.get(), 6) else {
+        return Ok(step_continue());
+    };
+    let (alpha, alpha2, x, k) = (alpha.clone(), alpha2.clone(), x.clone(), k.clone());
+    let nat = meta(m).instantiate_mvars(nat.clone());
+    let (nh, na) = spine(&nat);
+    if app_of(&nh, &na, NAT.get(), 0).is_none() {
+        return Ok(step_continue());
+    }
+    let Some(kv) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m), &k)?
+        .get()
+        .cloned()
+    else {
+        return Ok(step_continue());
+    };
+    if kv == Nat::small(0) {
+        if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), alpha2)? {
+            return Ok(step_continue());
+        }
+        let Some(hp) = mk_semiring_thm(meta(m), POW_ZERO.get().clone(), alpha.clone())?
+            .get()
+            .cloned()
+        else {
+            return Ok(step_continue());
+        };
+        let r = lean_calls::lean::meta::app_builder::mk_numeral(meta(m), alpha, Nat::small(1))?;
+        return Ok(step_done(r, Some(Expr::app(hp, x))));
+    }
+    if kv == Nat::small(1) {
+        if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), alpha2)? {
+            return Ok(step_continue());
+        }
+        let Some(hp) = mk_semiring_thm(meta(m), POW_ONE.get().clone(), alpha)?
+            .get()
+            .cloned()
+        else {
+            return Ok(step_continue());
+        };
+        return Ok(step_done(x.clone(), Some(Expr::app(hp, x))));
+    }
+    Ok(step_continue())
+}
+
+/// `isNotFieldQuick type` (private; `notField` names `Int64` twice and not `UInt64`).
+pub fn is_not_field_quick(ty: &Expr) -> bool {
+    let mut f = ty;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return false;
+    };
+    [
+        NAT.get(),
+        INT.get(),
+        BIT_VEC.get(),
+        UINT8.get(),
+        UINT16.get(),
+        UINT32.get(),
+        INT64.get(),
+        INT8.get(),
+        INT16.get(),
+        INT32.get(),
+    ]
+    .contains(&decl_name)
+}
+
+fn synth(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
+    Ok(
+        lean_calls::lean::meta::sym::synth_instance::synth_instance_meta_q(m, ty)?
+            .get()
+            .cloned(),
+    )
+}
+
+/// `expandDiv e`: `a / b` as `a * b⁻¹` in a field.
+pub fn expand_div(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
+    let e = meta(m).instantiate_mvars(e);
+    let (f, a) = spine(&e);
+    let Some([alpha, beta, gamma, _, x, y]) = app_of(&f, &a, HDIV.get(), 6) else {
+        return Ok(step_continue());
+    };
+    let (alpha, beta, gamma, x, y) = (
+        alpha.clone(),
+        beta.clone(),
+        gamma.clone(),
+        x.clone(),
+        y.clone(),
+    );
+    if is_not_field_quick(&alpha) {
+        return Ok(step_continue());
+    }
+    if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), beta)? {
+        return Ok(step_continue());
+    }
+    if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), gamma)? {
+        return Ok(step_continue());
+    }
+    let us = const_levels(&f);
+    let lv: Vec<Level> = us.iter().cloned().collect();
+    let [u, _, _] = lv.as_slice() else {
+        return Ok(step_continue());
+    };
+    let u1 = List::from_vec(vec![u.clone()]);
+    let field = Expr::app(c(FIELD.get(), u1.clone()), alpha.clone());
+    let Some(field_inst) = synth(meta(m), field)? else {
+        return Ok(step_continue());
+    };
+    let Some(mul_inst) = synth(
+        meta(m),
+        app_n(
+            c(HMUL_CLASS.get(), us.clone()),
+            &[alpha.clone(), alpha.clone(), alpha.clone()],
+        ),
+    )?
+    else {
+        return Ok(step_continue());
+    };
+    let Some(inv_inst) = synth(meta(m), Expr::app(c(INV.get(), u1.clone()), alpha.clone()))? else {
+        return Ok(step_continue());
+    };
+    let inv = app_n(
+        c(INV_INV.get(), u1.clone()),
+        &[alpha.clone(), inv_inst, y.clone()],
+    );
+    let expr = app_n(
+        c(HMUL.get(), us),
+        &[
+            alpha.clone(),
+            alpha.clone(),
+            alpha.clone(),
+            mul_inst,
+            x.clone(),
+            inv,
+        ],
+    );
+    let proof = app_n(c(DIV_EQ_MUL_INV.get(), u1), &[alpha, field_inst, x, y]);
+    Ok(step_visit(expr, Some(proof)))
+}
+
+/// `normInst instPos inst e`: the instance argument at `instPos` replaced by the canonical
+/// `inst` when they are definitionally equal (instances transparency).
+pub fn norm_inst(
+    m: &mut MetaSimpM<'_>,
+    inst_pos: usize,
+    inst: &Expr,
+    e: Expr,
+) -> Res<TransformStep> {
+    let mut args = Vec::new();
+    let mut f = &e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        f = r#fn;
+    }
+    args.reverse();
+    if inst_pos >= args.len() {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    }
+    let inst_curr = args[inst_pos].clone();
+    if lean_glue::instances::lean_expr_eqv(inst.obj(), inst_curr.obj()) {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    }
+    let ok = meta(m).with_transparency(
+        lean_types::init::meta_types::TransparencyMode::Instances,
+        |mm| lean_calls::lean::meta::basic::is_def_eq(mm, inst.clone(), inst_curr.clone()),
+    )?;
+    if !ok {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    }
+    let f = f.clone();
+    args[inst_pos] = inst.clone();
+    Ok(TransformStep::visit(args.into_iter().fold(f, Expr::app)))
+}
+
+macro_rules! norm_insts {
+    ($($name:ident = $pos:expr, $inst:expr;)*) => {$(
+        /// One of the `normInst` dsimprocs.
+        pub fn $name(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+            norm_inst(m, $pos, $inst.get(), e)
+        }
+    )*};
+}
+
+norm_insts! {
+    norm_nat_add_inst = 3, lx::NAT_MK_INST_H_ADD;
+    norm_nat_mul_inst = 3, lx::NAT_MK_INST_H_MUL;
+    norm_nat_sub_inst = 3, lx::NAT_MK_INST_H_SUB;
+    norm_nat_div_inst = 3, lx::NAT_MK_INST_H_DIV;
+    norm_nat_mod_inst = 3, lx::NAT_MK_INST_MOD;
+    norm_nat_pow_inst = 3, lx::NAT_MK_INST_H_POW;
+    norm_int_neg_inst = 1, lx::MK_INST_NEG;
+    norm_int_add_inst = 3, lx::INT_MK_INST_H_ADD;
+    norm_int_mul_inst = 3, lx::INT_MK_INST_H_MUL;
+    norm_int_sub_inst = 3, lx::INT_MK_INST_H_SUB;
+    norm_int_div_inst = 3, lx::INT_MK_INST_H_DIV;
+    norm_int_mod_inst = 3, lx::INT_MK_INST_MOD;
+    norm_int_pow_inst = 3, lx::INT_MK_INST_H_POW;
+    norm_nat_cast_inst = 1, lx::MK_INST_NAT_CAST;
+}
+
+fn is_raw_nat_lit(n: &Expr) -> bool {
+    match n.view() {
+        ExprView::Lit { a0 } => matches!(a0.view(), LiteralView::NatVal { .. }),
+        _ => false,
+    }
+}
+
+fn app_arg_of_arity1(inst: &Expr, n: &Name) -> Option<Expr> {
+    if let ExprView::App { r#fn, arg } = inst.view() {
+        if is_const_of(r#fn, n) {
+            return Some(arg.clone());
+        }
+    }
+    None
+}
+
+/// `isNormNatNum α n inst` (private).
+fn is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
+    if !is_const_of(alpha, NAT.get()) || !is_raw_nat_lit(n) {
+        return false;
+    }
+    match app_arg_of_arity1(inst, INST_OF_NAT_NAT.get()) {
+        Some(a) => lean_glue::instances::lean_expr_eqv(a.obj(), n.obj()),
+        None => false,
+    }
+}
+
+/// `normNatOfNatInst e`: a `Nat` numeral in normal form (`instOfNatNat n`).
+pub fn norm_nat_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+    let (h, a) = spine(&e);
+    let Some([alpha, n, inst]) = app_of(&h, &a, OF_NAT.get(), 3) else {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    };
+    if is_norm_nat_num(alpha, n, inst) {
+        return Ok(TransformStep::done(e));
+    }
+    let Some(v) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m), &e)?
+        .get()
+        .cloned()
+    else {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    };
+    Ok(TransformStep::done(lx::mk_nat_lit(v)))
+}
+
+/// `isNormIntNum α n inst` (private).
+fn is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
+    if !is_const_of(alpha, INT.get()) || !is_raw_nat_lit(n) {
+        return false;
+    }
+    match app_arg_of_arity1(inst, INST_OF_NAT.get()) {
+        Some(a) => lean_glue::instances::lean_expr_eqv(a.obj(), n.obj()),
+        None => false,
+    }
+}
+
+/// `normIntOfNatInst e`: an `Int` numeral in normal form (`instOfNat n`).
+pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+    let (h, a) = spine(&e);
+    let Some([alpha, n, inst]) = app_of(&h, &a, OF_NAT.get(), 3) else {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    };
+    if is_norm_int_num(alpha, n, inst) {
+        return Ok(TransformStep::done(e));
+    }
+    let Some(v) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), e.clone())?
+        .get()
+        .cloned()
+    else {
+        return Ok(TransformStep::r#continue(LOption::none()));
+    };
+    Ok(TransformStep::done(lx::mk_int_lit(&v)))
+}
+
+/// `normNatCastNum e`: `↑n` of a `Nat` numeral as a numeral of the semiring.
+pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
+    let (f, a) = spine(&e);
+    let Some([alpha, _, x]) = app_of(&f, &a, NAT_CAST.get(), 3) else {
+        return Ok(step_continue());
+    };
+    let (alpha, x) = (alpha.clone(), x.clone());
+    let Some(k) = lean_calls::lean::meta::lit_values::get_nat_value_q(meta(m), &x)?
+        .get()
+        .cloned()
+    else {
+        return Ok(step_continue());
+    };
+    let us = const_levels(&f);
+    let semiring = Expr::app(c(SEMIRING.get(), us.clone()), alpha.clone());
+    let Some(inst) = synth(meta(m), semiring)? else {
+        return Ok(step_continue());
+    };
+    let n = lean_calls::lean::meta::app_builder::mk_numeral(meta(m), alpha.clone(), k)?;
+    let h = app_n(c(NATCAST_EQ_OFNAT.get(), us), &[alpha, inst, x]);
+    Ok(step_done(n, Some(h)))
+}
+
+/// `normIntCastNum e`: `↑i` of an `Int` numeral as a (negated) numeral of the ring.
+pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
+    let (f, a) = spine(&e);
+    let Some([alpha, _, x]) = app_of(&f, &a, INT_CAST.get(), 3) else {
+        return Ok(step_continue());
+    };
+    let (alpha, x) = (alpha.clone(), x.clone());
+    let Some(k) = lean_calls::lean::meta::lit_values::get_int_value_q(meta(m), x.clone())?
+        .get()
+        .cloned()
+    else {
+        return Ok(step_continue());
+    };
+    let us = const_levels(&f);
+    let ring = Expr::app(c(RING.get(), us.clone()), alpha.clone());
+    let Some(ring_inst) = synth(meta(m), ring)? else {
+        return Ok(step_continue());
+    };
+    let n = lean_calls::lean::meta::app_builder::mk_numeral(meta(m), alpha.clone(), k.nat_abs())?;
+    let rfl = lx::EAGER_REFL_BOOL_TRUE.get().clone();
+    if k < Int::from_i64(0) {
+        let Some(neg_inst) = synth(meta(m), Expr::app(c(NEG.get(), us.clone()), alpha.clone()))?
+        else {
+            return Ok(step_continue());
+        };
+        let n = app_n(c(NEG_NEG.get(), us.clone()), &[alpha.clone(), neg_inst, n]);
+        let h = app_n(c(INTCAST_NONPOS.get(), us), &[alpha, ring_inst, x, rfl]);
+        return Ok(step_done(n, Some(h)));
+    }
+    let h = app_n(c(INTCAST_NONNEG.get(), us), &[alpha, ring_inst, x, rfl]);
+    Ok(step_done(n, Some(h)))
+}
+
+// C entry signatures (owned arguments where the compiled code passes them owned).
+
+/// `normInst`'s C entry signature.
+pub fn entry_norm_inst(
+    m: &mut MetaSimpM<'_>,
+    inst_pos: &Nat,
+    inst: Expr,
+    e: Expr,
+) -> Res<TransformStep> {
+    let pos = inst_pos.to_u64().map_or(usize::MAX, |v| v as usize);
+    norm_inst(m, pos, &inst, e)
+}
+
+/// `isNormNatNum`'s C entry signature.
+pub fn entry_is_norm_nat_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
+    is_norm_nat_num(alpha, n, inst)
+}
+
+/// `isNormIntNum`'s C entry signature.
+pub fn entry_is_norm_int_num(alpha: &Expr, n: &Expr, inst: &Expr) -> bool {
+    is_norm_int_num(alpha, n, inst)
+}

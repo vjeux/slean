@@ -6,4 +6,5 @@ pub mod is_relevant;
 pub mod linear;
 pub mod main;
 pub mod propagate;
+pub mod simproc;
 pub mod util;

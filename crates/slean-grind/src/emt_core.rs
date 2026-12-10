@@ -1,0 +1,350 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the coverage check
+//! of E-matching patterns (`checkTypeFVars`, `canBeSynthesized`, `checkCoverage`: every theorem
+//! parameter is found by a pattern, determined by one through types, synthesizable as an
+//! instance, or a proposition over found ones) and `mkEMatchTheoremCore`. `ppParamsAt` and
+//! `logPatternWhen` stay Lean's.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::handles::Res;
+use lean_obj::{LArray, Nat, Value};
+use lean_types::List;
+use lean_types::expr_data::ExprDataApi;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, FVarIdApi};
+use lean_types::lean::meta::tactic::grind::e_match_theorem::{
+    CheckCoverageResult, CheckCoverageResultApi,
+};
+use lean_types::lean::meta::tactic::grind::extension::{
+    EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraint, EMatchTheoremKind,
+};
+use lean_types::lean::meta::tactic::grind::theorems::Origin;
+use lean_types::lean_std::data::hash_set::basic::HashSet as LHashSet;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_d;
+use slean_meta::basic::MetaOps;
+use slean_sym::name;
+use std::collections::HashSet;
+
+name! {
+    SEMI_OUT_PARAM = "semiOutParam",
+    OUT_PARAM = "outParam",
+    CLS_EMATCH_PATTERN = "grind.ematch.pattern",
+}
+
+/// `(collectFVars {} e).fvarIds`, as names.
+fn fvars_of(e: &Expr, out: &mut Vec<Name>) {
+    fn go(e: &Expr, out: &mut Vec<Name>, seen: &mut HashSet<usize>) {
+        if !e.has_fvar() {
+            return;
+        }
+        if !seen.insert(e.obj().addr()) {
+            return;
+        }
+        match e.view() {
+            ExprView::Fvar { fvar_id } => {
+                let n = fvar_id.name().clone();
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+            ExprView::App { r#fn, arg } => {
+                go(r#fn, out, seen);
+                go(arg, out, seen);
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                go(binder_type, out, seen);
+                go(body, out, seen);
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                go(r#type, out, seen);
+                go(value, out, seen);
+                go(body, out, seen);
+            }
+            ExprView::Mdata { expr, .. } => go(expr, out, seen),
+            ExprView::Proj { r#struct, .. } => go(r#struct, out, seen),
+            _ => {}
+        }
+    }
+    let mut seen = HashSet::new();
+    go(e, out, &mut seen);
+}
+
+/// `checkTypeFVars thmVars fvarsFound type` (private).
+fn check_type_fvars(thm_vars: &HashSet<Name>, fvars_found: &HashSet<Name>, ty: &Expr) -> bool {
+    let mut vs = Vec::new();
+    fvars_of(ty, &mut vs);
+    vs.iter()
+        .all(|v| !thm_vars.contains(v) || fvars_found.contains(v))
+}
+
+fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut args = Vec::new();
+    let mut f = e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        f = r#fn;
+    }
+    args.reverse();
+    (f.clone(), args)
+}
+
+fn is_app_of(e: &Expr, n: &Name) -> bool {
+    let (f, _) = app_fn_args(e);
+    matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `canBeSynthesized thmVars fvarsFound instType` (private): the instance's class arguments
+/// (other than out-parameters) and binder types mention only found parameters.
+fn can_be_synthesized(
+    m: &mut MetaM<'_>,
+    thm_vars: &HashSet<Name>,
+    fvars_found: &HashSet<Name>,
+    inst_type: Expr,
+) -> Res<bool> {
+    m.forall_telescope_reducing(inst_type, false, false, |m, xs, ty| {
+        let (class_fn, class_args) = app_fn_args(&ty);
+        for x in xs.iter() {
+            let t = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+            if !check_type_fvars(thm_vars, fvars_found, &t) {
+                return Ok(false);
+            }
+        }
+        let fty = lean_calls::lean::meta::basic::infer_type(m, class_fn.clone())?;
+        m.forall_telescope_reducing_aux(
+            fty,
+            Some(class_args.len()),
+            false,
+            false,
+            |m, params, _| {
+                for (param, class_arg) in params.iter().zip(class_args.iter()) {
+                    let pt = lean_calls::lean::meta::basic::infer_type(m, param.clone())?;
+                    if !is_app_of(&pt, SEMI_OUT_PARAM.get()) && !is_app_of(&pt, OUT_PARAM.get()) {
+                        if !check_type_fvars(thm_vars, fvars_found, class_arg) {
+                            return Ok(false);
+                        }
+                    }
+                }
+                Ok(true)
+            },
+        )
+    })
+}
+
+fn fvar_name(e: &Expr) -> Name {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => fvar_id.name().clone(),
+        _ => Name::anonymous(),
+    }
+}
+
+/// `checkCoverage thmProof numParams bvarsFound` (private): `missing pos` lists the
+/// parameters no pattern determines.
+fn check_coverage(
+    m: &mut MetaM<'_>,
+    thm_proof: &Expr,
+    num_params: &Nat,
+    bvars_found: &LHashSet<Nat>,
+) -> Res<CheckCoverageResult> {
+    use lean_containers::hash_set::HashSetExt;
+    let n = num_params.to_u64().unwrap_or(0) as usize;
+    if bvars_found.size() == n {
+        return Ok(CheckCoverageResult::ok());
+    }
+    let found: Vec<Nat> =
+        lean_containers::hash_map::raw::fold(bvars_found.obj(), Vec::new(), |mut v, k, _| {
+            v.push(Nat::cast_ref(k).clone());
+            v
+        });
+    let ty = lean_calls::lean::meta::basic::infer_type(m, thm_proof.clone())?;
+    m.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, xs, _| {
+        if n != xs.len() {
+            let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
+            let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(
+                &none,
+                lean_obj::LString::new(
+                    "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkCoverage Lean.Meta.Tactic.Grind.EMatchTheorem:769:4: assertion violation: numParams == xs.size\n    ",
+                ),
+            );
+        }
+        let pattern_vars: Vec<Name> = found
+            .iter()
+            .map(|b| {
+                let bidx = b.to_u64().unwrap_or(0) as usize;
+                match n.checked_sub(bidx + 1).and_then(|i| xs.get(i)) {
+                    Some(x) => fvar_name(x),
+                    None => Name::anonymous(),
+                }
+            })
+            .collect();
+        let thm_vars: HashSet<Name> = xs.iter().map(fvar_name).collect();
+        let update = |found: &mut HashSet<Name>, e: &Expr| {
+            let mut vs = Vec::new();
+            fvars_of(e, &mut vs);
+            for v in vs {
+                if thm_vars.contains(&v) {
+                    found.insert(v);
+                }
+            }
+        };
+        let mut fvars_found: HashSet<Name> = pattern_vars.iter().cloned().collect();
+        for pv in pattern_vars.iter() {
+            let t = lean_calls::lean::meta::basic::get_type(m, FVarId::mk(pv.clone()))?;
+            update(&mut fvars_found, &t);
+        }
+        if fvars_found.len() == n {
+            return Ok(CheckCoverageResult::ok());
+        }
+        let mut processed: HashSet<Name> = pattern_vars.iter().cloned().collect();
+        loop {
+            let mut modified = false;
+            for x in xs.iter() {
+                let fid = fvar_name(x);
+                if processed.contains(&fid) {
+                    continue;
+                }
+                let decl = slean_meta::imports::fvar_id_get_decl(m, FVarId::mk(fid.clone()))?;
+                let x_type = lean_calls::lean::local_context::r_type(&decl);
+                if fvars_found.contains(&fid) {
+                    update(&mut fvars_found, &x_type);
+                    processed.insert(fid);
+                    modified = true;
+                } else {
+                    let inst_implicit = if lean_calls::lean::local_context::binder_info(&decl) == BinderInfo::InstImplicit as u8 {
+                        true
+                    } else {
+                        lean_calls::lean::meta::basic::is_class_q(m, x_type.clone())?.get().is_some()
+                    };
+                    if inst_implicit {
+                        if can_be_synthesized(m, &thm_vars, &fvars_found, x_type.clone())? {
+                            fvars_found.insert(fid.clone());
+                            update(&mut fvars_found, &x_type);
+                            processed.insert(fid);
+                            modified = true;
+                        }
+                    } else if lean_calls::lean::meta::infer_type::is_prop(m, x_type.clone())? {
+                        if check_type_fvars(&thm_vars, &fvars_found, &x_type) {
+                            fvars_found.insert(fid.clone());
+                            processed.insert(fid);
+                            modified = true;
+                        }
+                    }
+                }
+            }
+            if fvars_found.len() == n {
+                return Ok(CheckCoverageResult::ok());
+            }
+            if !modified {
+                break;
+            }
+        }
+        let mut pos = Vec::new();
+        for (i, x) in xs.iter().enumerate() {
+            if !fvars_found.contains(&fvar_name(x)) {
+                pos.push(Nat::from_u64(i as u64));
+            }
+        }
+        Ok(CheckCoverageResult::missing(List::from_vec(pos)))
+    })
+}
+
+fn pp_patterns(patterns: &List<Expr>) -> lean_types::lean::message::MessageData {
+    let pps: Vec<_> = patterns
+        .iter()
+        .map(|p| lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_pattern(p.clone()))
+        .collect();
+    slean_core::rt::message::of_list(List::from_vec(pps))
+}
+
+/// `mkEMatchTheoremCore origin levelParams numParams proof patterns kind cnstrs showInfo
+/// minIndexable`.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_ematch_theorem_core(
+    m: &mut MetaM<'_>,
+    origin: Origin,
+    level_params: LArray<Name>,
+    num_params: Nat,
+    proof: Expr,
+    patterns: List<Expr>,
+    kind: EMatchTheoremKind,
+    cnstrs: List<EMatchTheoremConstraint>,
+    show_info: bool,
+    min_indexable: bool,
+) -> Res<EMatchTheorem> {
+    let prios =
+        lean_calls::lean::meta::tactic::grind::e_match_theorem::get_global_symbol_priorities(
+            m.inner_mut(),
+        )?;
+    let r = crate::normalize_pattern::main(m, patterns, &prios, &Nat::small(1))?;
+    let (patterns, symbols, bvars_found) = (
+        r.fst().clone(),
+        r.snd().fst().clone(),
+        r.snd().snd().clone(),
+    );
+    if symbols.is_nil() {
+        let o = crate::theorems::pp(origin.clone());
+        return slean_meta::synth_instance::throw_error(
+            m,
+            m!(
+                "invalid pattern for `",
+                o,
+                "`",
+                indent_d(pp_patterns(&patterns)),
+                "\nthe pattern does not contain constant symbols for indexing"
+            ),
+        );
+    }
+    {
+        let (o, pats) = (crate::theorems::pp(origin.clone()), patterns.clone());
+        slean_core::rt::trace::trace(m, CLS_EMATCH_PATTERN.get(), || {
+            m!(o, ": ", pp_patterns(&pats))
+        })?;
+    }
+    let cov = check_coverage(m, &proof, &num_params, &bvars_found)?;
+    if let lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResultView::Missing { pos } = cov.view() {
+        let pos = pos.clone();
+        let pats = pp_patterns(&patterns);
+        let params = lean_calls::lean::meta::tactic::grind::e_match_theorem::pp_params_at(m, proof.clone(), num_params.clone(), pos)?;
+        let o = crate::theorems::pp(origin.clone());
+        return slean_meta::synth_instance::throw_error(
+            m,
+            m!(
+                "invalid pattern(s) for `",
+                o,
+                "`",
+                indent_d(pats),
+                "\nthe following theorem parameters cannot be instantiated:",
+                indent_d(params)
+            ),
+        );
+    }
+    lean_calls::lean::meta::tactic::grind::e_match_theorem::log_pattern_when(
+        m,
+        show_info,
+        origin.clone(),
+        patterns.clone(),
+    )?;
+    Ok(EMatchTheorem::mk(
+        level_params,
+        proof,
+        num_params,
+        patterns,
+        symbols,
+        origin,
+        kind,
+        min_indexable,
+        cnstrs,
+    ))
+}
