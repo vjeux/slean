@@ -102,7 +102,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
                 break;
             }
             let as2 = LArray::from_vec(as_.clone());
-            let pf = Closure::from_fn(1, move |args| {
+            let (pf, _scope_pf) = slean_elab::scoped::scoped_fn(1, move |args| {
                 let id = lean_types::lean::expr::FVarId::from_obj(
                     args.into_iter().next().expect("a free variable"),
                 );
@@ -111,7 +111,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
                     .any(|p| name_eq(lean_calls::lean::expr::fvar_id_bang(p).name(), id.name()));
                 Obj::boxed(r as usize)
             });
-            let pm = Closure::from_fn(1, |_| Obj::boxed(0));
+            let (pm, _scope_pm) = slean_elab::scoped::scoped_fn(1, |_| Obj::boxed(0));
             if lean_calls::lean::elab::inductive::local_decl_depends_on_pred_at_reorder_ctor_args(
                 m,
                 local_decl,
@@ -218,20 +218,25 @@ fn elab_ctor(
         ind_f_vars.clone(),
         ind_f_var.clone(),
     );
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-        let ctor_params = LArray::<Expr>::from_obj(args.into_iter().next().expect("the binders"));
-        elab_ctor_body(m, &cv, &ps, &fvs, &fv, ind_family, &overrides, ctor_params)
-            .map(|c| c.into_obj())
+    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, args| {
+            let ctor_params =
+                LArray::<Expr>::from_obj(args.into_iter().next().expect("the binders"));
+            elab_ctor_body(m, &cv, &ps, &fvs, &fv, ind_family, &overrides, ctor_params)
+                .map(|c| c.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
+    let (inner, _scope_inner) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            lean_calls::lean::elab::binders::elab_binders::<Obj>(
+                m,
+                binders.clone(),
+                k.clone().into_obj(),
+            )
             .map_err(|e| e.into_obj())
-    });
-    let inner = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        lean_calls::lean::elab::binders::elab_binders::<Obj>(
-            m,
-            binders.clone(),
-            k.clone().into_obj(),
-        )
-        .map_err(|e| e.into_obj())
-    });
+        });
     let r = lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<Obj>(
         m,
         inner.into_obj(),
@@ -326,7 +331,7 @@ fn elab_ctor_body(
             pos,
         )?;
         let cps = ctor_params.clone();
-        let except = Closure::from_fn(1, move |args| {
+        let (except, _scope_except) = slean_elab::scoped::scoped_fn(1, move |args| {
             let id = lean_types::lean::expr::MVarId::from_obj(
                 args.into_iter().next().expect("a metavariable"),
             );
@@ -713,11 +718,11 @@ fn private_ctor_hint(
         return Ok(lean_calls::lean::message::NIL.get().clone());
     };
     // `ctor.modifyArgs (·[2...4].toArray.modify 0 (·.modifyArgs (·[1...*])))`
-    let f = Closure::from_fn(1, |a| {
+    let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, |a| {
         let xs = LArray::<Syntax>::from_obj(a.into_iter().next().expect("the arguments"));
         let mut v: Vec<Syntax> = xs.iter().skip(2).take(2).cloned().collect();
         if let Some(first) = v.first().cloned() {
-            let g = Closure::from_fn(1, |b| {
+            let (g, _scope_g) = slean_elab::scoped::scoped_fn(1, |b| {
                 let ys = LArray::<Syntax>::from_obj(b.into_iter().next().expect("the arguments"));
                 LArray::from_vec(ys.iter().skip(1).cloned().collect::<Vec<_>>()).into_obj()
             });
@@ -726,7 +731,8 @@ fn private_ctor_hint(
         LArray::from_vec(v).into_obj()
     });
     let preview = lean_calls::lean::syntax::syntax_modify_args(ctor.clone(), f.into_obj());
-    let title = Closure::from_fn(1, |_| {
+    // kept in the suggestion, run when a client asks: no capture (spec 003 FR13)
+    let title = Closure::from_fn_with(Vec::new(), 1, |_caps, _| {
         lean_obj::LString::new("Delete `private` modifier").into_obj()
     });
     let s = Suggestion::mk(
@@ -877,10 +883,12 @@ pub fn throw_unexpected_resulting_type_mismatch(
     decl_name: Name,
     ctor_type: &lean_types::init::prelude::Syntax,
 ) -> R<()> {
-    let fv = ind_f_var.clone();
-    let lazy = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+    // rendered with the message, maybe later and elsewhere: the variable is a capture (spec 003 FR13)
+    let lazy = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![ind_f_var.clone().into_obj()],
         0,
-        move |m, _| {
+        |m, caps, _| {
+            let fv = Expr::cast_ref(&caps[0]).clone();
             let r = (|| -> R<lean_types::lean::message::MessageData> {
                 if let ExprView::Fvar { fvar_id } = fv.view() {
                     let lctx = m.ctx().lctx().clone();
@@ -921,11 +929,12 @@ pub fn throw_unexpected_resulting_type_not_type(
     decl_name: Name,
     ctor_type: &lean_types::init::prelude::Syntax,
 ) -> R<()> {
-    let rt = resulting_type.clone();
-    let lazy = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
+    // rendered with the message, maybe later and elsewhere: the type is a capture (spec 003 FR13)
+    let lazy = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![resulting_type.clone().into_obj()],
         0,
-        move |m, _| {
-            lean_calls::lean::meta::basic::infer_type(m, rt.clone())
+        |m, caps, _| {
+            lean_calls::lean::meta::basic::infer_type(m, Expr::cast_ref(&caps[0]).clone())
                 .map(|t| lean_calls::lean::message::indent_expr(t).into_obj())
                 .map_err(|e| e.into_obj())
         },

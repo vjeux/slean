@@ -272,3 +272,16 @@ pub(crate) fn unit() -> Obj {
 pub(crate) fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
     is_of_kind(stx, &name_of("null")) && num_args(stx) == n
 }
+
+/// A closure's Lean captures packed into one (`Closure::from_fn_with` takes at most 15 captures
+/// and arguments together, context arguments included).
+pub(crate) fn pack_captures(objs: Vec<lean_obj::Obj>) -> Vec<lean_obj::Obj> {
+    use lean_obj::Value;
+    vec![lean_obj::LArray::from_vec(objs).into_obj()]
+}
+
+/// The `i`th of the captures [`pack_captures`] packed.
+pub(crate) fn captured<T: lean_obj::Value>(caps: &[lean_obj::Obj], i: usize) -> T {
+    let packed = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&caps[0]);
+    T::from_obj(packed.get(i).expect("a packed capture").clone())
+}

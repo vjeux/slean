@@ -38,7 +38,7 @@ pub fn with_aux_local_decls_loop(
             .map_err(Exception::from_obj);
     };
     let (views2, k2) = (views.clone(), k.clone());
-    let cont = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let (cont, _scope_cont) = crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
         let fvar = Expr::from_obj(args[0].clone());
         with_aux_local_decls_loop(
             m,
@@ -141,7 +141,7 @@ pub fn elab_let_rec(
     let view = mk_let_rec_decl_view(m, stx)?;
     let decls = view.decls().clone();
     let aux_decls = decls.clone();
-    let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
         let fvars = LArray::<Expr>::from_obj(args[0].clone());
         (|| -> Result<Expr> {
             for (decl, fvar) in decls.iter().zip(fvars.iter()) {
@@ -271,7 +271,7 @@ pub fn mk_let_rec_decl_view(
         let binders = lean_calls::init::prelude::get_args(&binder_stx);
         let type_stx = crate::binders_util::expand_opt_type(&decl_id, &arg(&decl, 2));
         let ts = type_stx.clone();
-        let k = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+        let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
             let xs = LArray::<Prod<Syntax, Expr>>::from_obj(
                 args.into_iter().next().expect("the binders"),
             );
@@ -315,7 +315,7 @@ pub fn mk_let_rec_decl_view(
             arg(&decl, 4)
         } else {
             let (d, alts) = (decl.clone(), arg(&decl, 3));
-            let action = Closure::from_fn(2, move |args| {
+            let (action, _scope_action) = crate::scoped::scoped_fn(2, move |args| {
                 let mut it = args.into_iter();
                 let ctx =
                     lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
@@ -392,49 +392,54 @@ pub fn elab_let_rec_decl_values(
                 let val_stx = d3.val_stx().clone();
                 let (vs1, vs2, vs3) = (val_stx.clone(), val_stx.clone(), val_stx.clone());
                 let (xs4, ty4) = (xs3.clone(), ty3.clone());
-                let x = Closure::from_monadic_fn::<TermFamily>(0, move |m, _| {
-                    (|| -> Result<Expr> {
-                        let value = crate::term::term_elab_m::elab_term_ensuring_type(
-                            m,
-                            vs1.clone(),
-                            LOption::some(ty4.clone()),
-                            true,
-                            true,
-                            LOption::none(),
-                        )?;
-                        lean_calls::lean::meta::basic::mk_lambda_f_vars(
-                            m.inner_mut(),
-                            &xs4,
-                            value,
-                            false,
-                            true,
-                            false,
-                            true,
-                            lean_types::lean::expr::BinderInfo::Implicit as u8,
+                let (x, _scope_x) =
+                    crate::scoped::scoped_monadic_fn::<TermFamily>(0, move |m, _| {
+                        (|| -> Result<Expr> {
+                            let value = crate::term::term_elab_m::elab_term_ensuring_type(
+                                m,
+                                vs1.clone(),
+                                LOption::some(ty4.clone()),
+                                true,
+                                true,
+                                LOption::none(),
+                            )?;
+                            lean_calls::lean::meta::basic::mk_lambda_f_vars(
+                                m.inner_mut(),
+                                &xs4,
+                                value,
+                                false,
+                                true,
+                                false,
+                                true,
+                                lean_types::lean::expr::BinderInfo::Implicit as u8,
+                            )
+                        })()
+                        .map(Value::into_obj)
+                        .map_err(|e| e.into_obj())
+                    });
+                let (mk_info, _scope_mk_info) =
+                    crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |_m, args| {
+                        let e = Expr::from_obj(args.into_iter().next().expect("the value"));
+                        let info = lean_calls::lean::elab::term::term_elab_m::mk_body_info(
+                            vs2.clone(),
+                            LOption::some(e),
+                        );
+                        Ok(<lean_types::init::core::Sum<
+                            lean_types::lean::elab::info_tree::types::Info,
+                            Obj,
+                        > as lean_types::init::core::SumApi<_, _>>::inl(
+                            info
                         )
-                    })()
-                    .map(Value::into_obj)
-                    .map_err(|e| e.into_obj())
-                });
-                let mk_info = Closure::from_monadic_fn::<TermFamily>(1, move |_m, args| {
-                    let e = Expr::from_obj(args.into_iter().next().expect("the value"));
-                    let info = lean_calls::lean::elab::term::term_elab_m::mk_body_info(
-                        vs2.clone(),
-                        LOption::some(e),
-                    );
-                    Ok(<lean_types::init::core::Sum<
-                        lean_types::lean::elab::info_tree::types::Info,
-                        Obj,
-                    > as lean_types::init::core::SumApi<_, _>>::inl(info)
-                    .into_obj())
-                });
-                let mk_info_on_error = Closure::from_monadic_fn::<TermFamily>(0, move |_m, _| {
-                    Ok(lean_calls::lean::elab::term::term_elab_m::mk_body_info(
-                        vs3.clone(),
-                        LOption::none(),
-                    )
-                    .into_obj())
-                });
+                        .into_obj())
+                    });
+                let (mk_info_on_error, _scope_mk_info_on_error) =
+                    crate::scoped::scoped_monadic_fn::<TermFamily>(0, move |_m, _| {
+                        Ok(lean_calls::lean::elab::term::term_elab_m::mk_body_info(
+                            vs3.clone(),
+                            LOption::none(),
+                        )
+                        .into_obj())
+                    });
                 lean_calls::lean::elab::term::term_elab_m::with_info_context_prime(
                     m,
                     val_stx,

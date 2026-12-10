@@ -920,7 +920,6 @@ pub fn get_fixed_params_info(
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
 ) -> Result<Info, lean_types::lean::exception::Exception> {
     use lean_obj::Value;
-    use lean_obj::closure::Closure;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::expr::{Expr, ExprView};
     use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
@@ -952,7 +951,7 @@ pub fn get_fixed_params_info(
                 );
             }
             let (info, arities, names, params) = (info.clone(), arities.clone(), names.clone(), params.clone());
-            let pre = Closure::from_monadic_fn::<MetaFamily>(1, move |m, args| {
+            let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |m, args| {
                 let e = Expr::cast_ref(&args[0]).clone();
                 let r = (|| -> Result<(), lean_types::lean::exception::Exception> {
                     let f = lean_calls::lean::expr::get_app_fn(&e);
@@ -1073,7 +1072,7 @@ pub fn get_fixed_params_info(
                     Err(ex) => Err(ex.into_obj()),
                 }
             });
-            let post = Closure::from_monadic_fn::<MetaFamily>(1, |_m, args| {
+            let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |_m, args| {
                 Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
             });
             lean_calls::lean::elab::pre_definition::fixed_params::transform_at_get_fixed_params_info(

@@ -3,7 +3,6 @@
 //! monad at or above `MetaM`, and the `MetaM` binders whose compiled implementation only extends
 //! the local context (their continuation then runs in Rust under the context they built).
 
-use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::{Exception, ExceptionApi};
@@ -55,7 +54,7 @@ fn binder_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
 ) -> R<(MetaContext, Expr)> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(1, |mm, args| {
+    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |mm, args| {
         let x = args.into_iter().next().expect("the binder's variable");
         Ok(Prod::new(mm.ctx().clone(), Expr::from_obj(x)).into_obj())
     });
@@ -100,7 +99,7 @@ fn telescope_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
 ) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, |mm, args| {
+    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, |mm, args| {
         let mut it = args.into_iter();
         let xs = it.next().expect("a telescope's free variables");
         let body = it.next().expect("a telescope's body");
@@ -146,9 +145,10 @@ pub(crate) fn with_decl_name<T: Value>(
     name: lean_types::init::prelude::Name,
     x: impl Fn(&mut lean_types::monad::TermM<'_>) -> R<T> + 'static,
 ) -> R<T> {
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
+        });
     let r =
         lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(m, name, k.into_obj())?;
     Ok(T::from_obj(r))

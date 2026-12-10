@@ -144,10 +144,13 @@ pub fn parse_guard_msgs_filter_action(
     }
 }
 
-/// A `Message → Bool` closure.
-fn message_pred(f: impl Fn(&BaseMessage<MessageData>) -> bool + 'static) -> lean_obj::Obj {
+/// A `Message → Bool` closure (kept in the `#guard_msgs` spec: it captures no Lean value, spec 003
+/// FR13).
+fn message_pred(
+    f: impl Fn(&BaseMessage<MessageData>) -> bool + Send + Sync + 'static,
+) -> lean_obj::Obj {
     use lean_obj::Value;
-    lean_obj::closure::Closure::from_fn(1, move |args| {
+    lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, move |_caps, args| {
         let msg = BaseMessage::<MessageData>::from_obj(args.into_iter().next().expect("a message"));
         lean_obj::Obj::boxed(f(&msg) as usize)
     })
@@ -316,13 +319,20 @@ pub fn parse_guard_msgs_spec(
     let filter_fn = if filters.is_empty() {
         default_filter()
     } else {
-        // `pushP`: the filter pushed last (the first in the source) is tried first
-        lean_obj::closure::Closure::from_fn(1, move |args| {
+        // `pushP`: the filter pushed last (the first in the source) is tried first; the predicates
+        // are the closure's captures (it is kept in the spec, spec 003 FR13)
+        let actions: Vec<usize> = filters.iter().map(|(a, _)| *a as usize).collect();
+        let preds = lean_obj::LArray::<lean_obj::Obj>::from_vec(
+            filters.iter().map(|(_, p)| p.clone()).collect(),
+        );
+        lean_obj::closure::Closure::from_fn_with(vec![preds.into_obj()], 1, move |caps, args| {
+            let preds = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&caps[0]);
             let msg = args.into_iter().next().expect("a message");
-            for (action, pred) in filters.iter().rev() {
+            let preds: Vec<lean_obj::Obj> = preds.iter().cloned().collect();
+            for (action, pred) in actions.iter().zip(preds.iter()).rev() {
                 let p = lean_obj::closure::Closure::cast_ref(pred).apply1(msg.clone());
                 if p.unbox().unwrap_or(0) != 0 {
-                    return lean_obj::Obj::boxed(*action as usize);
+                    return lean_obj::Obj::boxed(*action);
                 }
             }
             lean_obj::Obj::boxed(FilterSpec::Pass as usize)

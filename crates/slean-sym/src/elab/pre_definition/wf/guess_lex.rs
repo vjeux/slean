@@ -96,13 +96,7 @@ pub fn may_omit_size_of(m: &mut MetaM<'_>, is_mutual: bool, args: &[Expr], x: &E
                 _ => None,
             })
             .collect();
-        let p = lean_obj::closure::Closure::from_fn(1, move |a| {
-            let id = lean_types::lean::expr::FVarId::from_obj(a[0].clone());
-            let hit = ids
-                .iter()
-                .any(|f| lean_calls::init::prelude::name_beq(f.name(), id.name()));
-            lean_types::Boxed::new(hit).into_obj()
-        });
+        let p = crate::elab::pre_definition::util::fvar_set_pred(ids, false);
         if lean_calls::lean::expr::has_any_f_var(t.clone(), p.into_obj()) {
             return Ok(false);
         }
@@ -1399,12 +1393,9 @@ pub fn report_termination_measures(
     Ok(())
 }
 
-/// `e.hasAnyFVar p`.
-fn has_any_fvar(e: &Expr, p: impl Fn(&lean_types::lean::expr::FVarId) -> bool + 'static) -> bool {
-    let p = lean_obj::closure::Closure::from_fn(1, move |args| {
-        let id = lean_types::lean::expr::FVarId::cast_ref(&args[0]);
-        lean_types::Boxed::new(p(id)).into_obj()
-    });
+/// `e.hasAnyFVar (ids.contains ·)` (`(! ids.contains ·)` when `negate`).
+fn has_any_fvar(e: &Expr, ids: Vec<lean_types::lean::expr::FVarId>, negate: bool) -> bool {
+    let p = crate::elab::pre_definition::util::fvar_set_pred(ids, negate);
     lean_calls::lean::expr::has_any_f_var(e.clone(), p.into_obj())
 }
 
@@ -1496,18 +1487,14 @@ pub fn complex_measures(
                             continue;
                         };
                         // only expressions over the function's immediate arguments
-                        let ps = params.clone();
-                        if has_any_fvar(&e1, move |f| !ps.iter().any(|p| fvar_eq(p, f))) {
+                        if has_any_fvar(&e1, params.clone(), true) {
                             continue;
                         }
-                        let ps = params.clone();
-                        if has_any_fvar(&e2, move |f| !ps.iter().any(|p| fvar_eq(p, f))) {
+                        if has_any_fvar(&e2, params.clone(), true) {
                             continue;
                         }
                         // `e₁` over no varying parameter is ignored
-                        let vs = varying_fvars.clone();
-                        let e1_is_const =
-                            !has_any_fvar(&e1, move |f| vs.iter().any(|p| fvar_eq(p, f)));
+                        let e1_is_const = !has_any_fvar(&e1, varying_fvars.clone(), false);
                         let body = if e1_is_const {
                             e2
                         } else {
@@ -1546,11 +1533,6 @@ pub fn complex_measures(
         result.push(LArray::from_vec(measures));
     }
     Ok(LArray::from_vec(result))
-}
-
-fn fvar_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    use lean_types::lean::expr::FVarIdApi;
-    lean_calls::init::prelude::name_beq(a.name(), b.name())
 }
 
 crate::name! {

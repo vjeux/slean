@@ -54,6 +54,7 @@ pub mod language {
 }
 pub mod parse_imports_fast;
 pub(crate) mod port_util;
+pub mod scoped;
 pub mod pre_definition {
     pub mod basic;
     pub mod eq_unfold;

@@ -831,13 +831,19 @@ pub fn elab_field_type(
         let state = p.snd().clone();
         let view2 = view.clone();
         let st2 = state.clone();
-        let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-            let params = LArray::<Expr>::from_obj(args.into_iter().next().expect("the binders"));
-            elab_field_type_body(m, &view2, &st2, params)
-                .map(|r| r.into_obj())
-                .map_err(|e| e.into_obj())
-        });
-        let elab = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
+            1,
+            move |m, args| {
+                let params =
+                    LArray::<Expr>::from_obj(args.into_iter().next().expect("the binders"));
+                elab_field_type_body(m, &view2, &st2, params)
+                    .map(|r| r.into_obj())
+                    .map_err(|e| e.into_obj())
+            },
+        );
+        let (elab, _scope_elab) = slean_elab::scoped::scoped_monadic_fn::<
+            lean_types::monad::TermFamily,
+        >(0, move |m, _| {
             lean_calls::lean::elab::binders::elab_binders::<lean_obj::Obj>(
                 m,
                 binders.clone(),
@@ -845,22 +851,19 @@ pub fn elab_field_type(
             )
             .map_err(|e| e.into_obj())
         });
-        let name = view.name().clone();
-        let pred = Closure::from_fn(1, move |args| {
+        // kept in the context while the field type elaborates: the name is a capture (spec 003 FR13)
+        let pred = Closure::from_fn_with(vec![view.name().clone().into_obj()], 1, |caps, args| {
             let n = Name::from_obj(args.into_iter().next().expect("a name"));
-            lean_obj::Obj::boxed(name_eq(&name, &n) as usize)
+            lean_obj::Obj::boxed(name_eq(Name::cast_ref(&caps[0]), &n) as usize)
         });
-        let forbidden = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
-            0,
-            move |m, _| {
-                lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<lean_obj::Obj>(
-                m,
-                pred.clone().into_obj(),
-                elab.clone().into_obj(),
-            )
+        let (forbidden, _scope_forbidden) = slean_elab::scoped::scoped_monadic_fn::<
+            lean_types::monad::TermFamily,
+        >(0, move |m, _| {
+            lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<
+                lean_obj::Obj,
+            >(m, pred.clone().into_obj(), elab.clone().into_obj())
             .map_err(|e| e.into_obj())
-            },
-        );
+        });
         let r = lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<lean_obj::Obj>(
             m,
             forbidden.into_obj(),
@@ -931,15 +934,19 @@ pub fn reduce_field_projs(
     use lean_types::lean::meta::transform::{TransformStep, TransformStepApi};
     let e = term::instantiate_mvars(m.inner_mut(), e);
     let s2 = s.clone();
-    let pre = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
-        Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
-    });
-    let post = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
-        let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
-        reduce_field_projs_post(m, e, zeta_delta, &s2)
-            .map(|r| r.into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (pre, _scope_pre) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, |_, _| {
+            Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
+        });
+    let (post, _scope_post) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
+        1,
+        move |m, args| {
+            let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
+            reduce_field_projs_post(m, e, zeta_delta, &s2)
+                .map(|r| r.into_obj())
+                .map_err(|e| e.into_obj())
+        },
+    );
     let r = lean_calls::lean::elab::r#match::transform_at_elab_discrs(
         m,
         e,
@@ -1054,7 +1061,7 @@ pub fn field_normalize_expr(
     let ancestors = name_map(s.ancestor_field_idx());
     let r = reduce_field_projs(m, e, zeta_delta, s)?;
     let (e, s) = (r.fst().clone(), r.snd().clone());
-    let p = Closure::from_fn(1, move |args| {
+    let (p, _scope_p) = slean_elab::scoped::scoped_fn(1, move |args| {
         use lean_containers::tree_map::TreeMapExt;
         let n = Name::from_obj(args.into_iter().next().expect("a name"));
         lean_obj::Obj::boxed(ancestors.contains(qc, &n) as usize)
@@ -1177,7 +1184,7 @@ pub fn mk_ctor_l_ctx(
     let mut lctx = instantiate_lctx_mvars(m.inner_mut(), &lctx0)?;
     let replace = |fvar_map: &ExprMap, e: &Expr| -> Expr {
         let map = fvar_map.clone();
-        let f = Closure::from_fn(1, move |args| {
+        let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
             let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
             match map.get(&e) {
                 Some(v) => lean_types::Option::some(v.clone()).into_obj(),
@@ -1209,7 +1216,7 @@ pub fn mk_ctor_l_ctx(
             fvar_map = fvar_map.insert(field.fvar().clone(), v);
         } else {
             let (map, binfo) = (fvar_map.clone(), field.binfo());
-            let f = Closure::from_fn(1, move |args| {
+            let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
                 let decl = LocalDecl::from_obj(args.into_iter().next().expect("a declaration"));
                 let r = match decl.view() {
                     LocalDeclView::Cdecl {
@@ -1229,7 +1236,7 @@ pub fn mk_ctor_l_ctx(
                         ..
                     } => {
                         let m2 = map.clone();
-                        let g = Closure::from_fn(1, move |args| {
+                        let (g, _scope_g) = slean_elab::scoped::scoped_fn(1, move |args| {
                             let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
                             match m2.get(&e) {
                                 Some(v) => lean_types::Option::some(v.clone()).into_obj(),
@@ -1262,7 +1269,7 @@ pub fn mk_ctor_l_ctx(
                     )?;
                     let u = lean_calls::lean::meta::infer_type::get_level(m.inner_mut(), fty)?;
                     let tactic = tactic.clone();
-                    let g = Closure::from_fn(1, move |args| {
+                    let (g, _scope_g) = slean_elab::scoped::scoped_fn(1, move |args| {
                         let decl =
                             LocalDecl::from_obj(args.into_iter().next().expect("a declaration"));
                         let ty = lean_calls::lean::local_context::r_type(&decl);
@@ -2034,7 +2041,7 @@ pub fn mk_remaining_projections(
             type ExprMap = lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Expr>;
             let replace = |map: &ExprMap, e: &Expr| -> Expr {
                 let map = map.clone();
-                let f = Closure::from_fn(1, move |args| {
+                let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, move |args| {
                     let e = Expr::from_obj(args.into_iter().next().expect("an expression"));
                     match map.get(&e) {
                         Some(v) => lean_types::Option::some(v.clone()).into_obj(),
@@ -2375,7 +2382,7 @@ pub fn to_modifiers(
 /// `dropLeadingDeclModifiersDocstring stx`: the syntax without the doc comment of its leading
 /// `declModifiers` (for hint preview spans).
 pub fn drop_leading_decl_modifiers_docstring(stx: Syntax) -> Syntax {
-    let f = Closure::from_fn(1, |args| {
+    let (f, _scope_f) = slean_elab::scoped::scoped_fn(1, |args| {
         let xs = LArray::<Syntax>::from_obj(args.into_iter().next().expect("the arguments"));
         let mut v: Vec<Syntax> = xs.iter().cloned().collect();
         if let Some(a0) = v.first().cloned() {
@@ -4046,7 +4053,9 @@ fn with_parents_go(
         let (view, rs, ind_fvar) = (&c2.0, &c2.1, &c2.2);
         let ty_stx = parent_view.r#type().clone();
         let ts = ty_stx.clone();
-        let elab = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        let (elab, _scope_elab) = slean_elab::scoped::scoped_monadic_fn::<
+            lean_types::monad::TermFamily,
+        >(0, move |m, _| {
             lean_calls::lean::elab::term::term_elab_m::elab_type(m, ts.clone())
                 .map(|e| e.into_obj())
                 .map_err(|e| e.into_obj())
@@ -4898,9 +4907,13 @@ pub fn elab_structure_command_mk_inductive_view(
             lean_calls::lean::message::of_list(lean_types::List::from_vec(names)),
         )
     })?;
-    let v2 = view.clone();
-    let elab_ctors =
-        Closure::from_monadic_fn::<lean_types::monad::TermFamily>(3, move |m, args| {
+    // kept in the step, run later by the mutual-inductive driver: the view is a capture (spec 003
+    // FR13)
+    let elab_ctors = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![view.clone().into_obj()],
+        3,
+        |m, caps, args| {
+            let v2 = lean_types::lean::elab::structure::StructView::cast_ref(&caps[0]).clone();
             let mut it = args.into_iter();
             let rs = LArray::<ElabHeaderResult>::from_obj(it.next().expect("the header results"));
             let r = ElabHeaderResult::from_obj(it.next().expect("the header result"));
@@ -4908,7 +4921,8 @@ pub fn elab_structure_command_mk_inductive_view(
             structure_elab_ctors(m, &v2, rs, r, params)
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
-        });
+        },
+    );
     Ok(InductiveElabStep1::mk(view.to_inductive_view().clone(), elab_ctors.into_obj()).into_obj())
 }
 
@@ -4930,9 +4944,12 @@ fn struct_state_empty() -> StructState {
     )
 }
 
-/// A `StructElabM` closure over a Rust body (`fun s => body s` returning `(a, s')`).
-fn struct_m(f: impl Fn(&mut TermM<'_>, StructState) -> StructR<Obj> + 'static) -> Closure {
-    Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+/// A `StructElabM` closure over a Rust body (`fun s => body s` returning `(a, s')`), run before
+/// `runStructElabM` returns (a scoped closure, spec 003 FR13: valid while the guard lives).
+fn struct_m(
+    f: impl Fn(&mut TermM<'_>, StructState) -> StructR<Obj> + 'static,
+) -> (Closure, slean_elab::scoped::ScopeGuard) {
+    slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
         let s = StructState::from_obj(args.into_iter().next().expect("the state"));
         f(m, s).map(Value::into_obj).map_err(|e| e.into_obj())
     })
@@ -4950,16 +4967,16 @@ fn structure_elab_ctors(
     use lean_types::lean::elab::mutual_inductive::{ElabHeaderResultApi, InductiveElabStep2};
     use lean_types::lean::elab::structure::StructViewApi;
     let (v2, r2, p2) = (view.clone(), r.clone(), params.clone());
-    let body = struct_m(move |m, s| {
+    let (body, _scope_body) = struct_m(move |m, s| {
         structure_elab_ctors_body(m, &v2, &r2, &p2, s)
             .map(|p| Prod::new(p.fst().clone().into_obj(), p.snd().clone()))
     });
     let (p3, fields) = (params.clone(), view.fields().clone());
-    let in_fields = struct_m(move |m, s| {
+    let (in_fields, _scope_in_fields) = struct_m(move |m, s| {
         with_fields(m, p3.clone(), fields.clone(), body.clone().into_obj(), s)
     });
     let (v4, rs4, ind_fvar) = (view.clone(), rs.clone(), r.ind_f_var().clone());
-    let in_parents = struct_m(move |m, s| {
+    let (in_parents, _scope_in_parents) = struct_m(move |m, s| {
         with_parents(
             m,
             v4.clone(),
@@ -5003,74 +5020,111 @@ fn structure_elab_ctors_body(
         let local_insts = m.inner().ctx().local_instances().clone();
         let p = mk_ctor(m, view.clone(), r.clone(), params.clone(), s)?;
         let (ctor, s) = (p.fst().clone(), p.snd().clone());
-        let collect_used_fvars = {
-            let (l, i, f) = (lctx.clone(), local_insts.clone(), field_infos.clone());
-            Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, move |m, args| {
+        // kept in the elaboration steps, run later by the mutual-inductive driver: their Lean values
+        // are captures (spec 003 FR13), packed (lctx, local instances, field infos first)
+        let base = || {
+            vec![
+                lctx.clone().into_obj(),
+                local_insts.clone().into_obj(),
+                field_infos.clone().into_obj(),
+            ]
+        };
+        type LocalInsts = LArray<lean_types::lean::metavar_context::LocalInstance>;
+        let collect_used_fvars = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            pack_captures(base()),
+            1,
+            |m, caps, args| {
+                let (l, i, f): (
+                    lean_types::lean::local_context::LocalContext,
+                    LocalInsts,
+                    LArray<StructFieldInfo>,
+                ) = (captured(caps, 0), captured(caps, 1), captured(caps, 2));
                 let st = lean_types::init::system::st::Ref::from_obj(
                     args.into_iter().next().expect("the state"),
                 );
-                collect_used_f_vars(m, l.clone(), i.clone(), f.clone(), &st)
+                collect_used_f_vars(m, l, i, f, &st)
                     .map(|_| unit())
                     .map_err(|e| e.into_obj())
-            })
-        };
-        let collect_extra_header_lmvars = {
-            let (l, i, f) = (lctx.clone(), local_insts.clone(), field_infos.clone());
-            Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, move |m, args| {
-                let st = lean_types::init::system::st::Ref::from_obj(
-                    args.into_iter().next().expect("the state"),
-                );
-                let ctx = m
-                    .ctx()
-                    .clone()
-                    .with_lctx(l.clone())
-                    .with_local_instances(i.clone());
-                let mut m2 = m.rebind(&ctx);
-                collect_extra_header_l_m_vars(&mut m2, f.clone(), &st)
-                    .map(|_| unit())
-                    .map_err(|e| e.into_obj())
-            })
-        };
-        let check_universes = {
-            let (l, i, f) = (lctx.clone(), local_insts.clone(), field_infos.clone());
-            Closure::from_monadic_fn::<lean_types::monad::TermFamily>(2, move |m, args| {
-                let u = Level::from_obj(args.into_iter().nth(1).expect("the universe"));
-                term::with_lctx(m, l.clone(), i.clone(), |m| {
-                    check_resulting_universes_for_fields(m, &f, u)
-                })
+            },
+        );
+        let collect_extra_header_lmvars = Closure::from_monadic_fn_with::<
+            lean_types::monad::MetaFamily,
+        >(pack_captures(base()), 1, |m, caps, args| {
+            let (l, i, f): (
+                lean_types::lean::local_context::LocalContext,
+                LocalInsts,
+                LArray<StructFieldInfo>,
+            ) = (captured(caps, 0), captured(caps, 1), captured(caps, 2));
+            let st = lean_types::init::system::st::Ref::from_obj(
+                args.into_iter().next().expect("the state"),
+            );
+            let ctx = m.ctx().clone().with_lctx(l).with_local_instances(i);
+            let mut m2 = m.rebind(&ctx);
+            collect_extra_header_l_m_vars(&mut m2, f, &st)
                 .map(|_| unit())
                 .map_err(|e| e.into_obj())
-            })
-        };
-        let finalize_term_elab = {
-            let (l, i, f) = (lctx.clone(), local_insts.clone(), field_infos.clone());
-            Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                term::with_lctx(m, l.clone(), i.clone(), |m| check_defaults(m, &f))
+        });
+        let check_universes = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            pack_captures(base()),
+            2,
+            |m, caps, args| {
+                let (l, i, f): (
+                    lean_types::lean::local_context::LocalContext,
+                    LocalInsts,
+                    LArray<StructFieldInfo>,
+                ) = (captured(caps, 0), captured(caps, 1), captured(caps, 2));
+                let u = Level::from_obj(args.into_iter().nth(1).expect("the universe"));
+                term::with_lctx(m, l, i, |m| check_resulting_universes_for_fields(m, &f, u))
                     .map(|_| unit())
                     .map_err(|e| e.into_obj())
-            })
-        };
-        let prefinalize = {
-            let (view, r) = (view.clone(), r.clone());
-            Closure::from_monadic_fn::<lean_types::monad::TermFamily>(3, move |m, args| {
-                let mut it = args.into_iter();
-                let level_params =
-                    lean_types::List::<Name>::from_obj(it.next().expect("the level parameters"));
-                let params = LArray::<Expr>::from_obj(it.next().expect("the parameters"));
-                let replace_ind_fvars = it.next().expect("replaceIndFVars");
-                let cx = PrefinalizeCx {
-                    view: view.clone(),
-                    r: r.clone(),
-                    state: state.clone(),
-                    lctx: lctx.clone(),
-                    local_insts: local_insts.clone(),
-                    field_infos: field_infos.clone(),
-                    parents: parents.clone(),
-                };
-                structure_prefinalize(m, cx, level_params, params, replace_ind_fvars)
-                    .map(Value::into_obj)
+            },
+        );
+        let finalize_term_elab = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            pack_captures(base()),
+            0,
+            |m, caps, _| {
+                let (l, i, f): (
+                    lean_types::lean::local_context::LocalContext,
+                    LocalInsts,
+                    LArray<StructFieldInfo>,
+                ) = (captured(caps, 0), captured(caps, 1), captured(caps, 2));
+                term::with_lctx(m, l, i, |m| check_defaults(m, &f))
+                    .map(|_| unit())
                     .map_err(|e| e.into_obj())
-            })
+            },
+        );
+        let prefinalize = {
+            let mut caps = base();
+            caps.extend([
+                view.clone().into_obj(),
+                r.clone().into_obj(),
+                state.clone().into_obj(),
+                parents.clone().into_obj(),
+            ]);
+            Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                pack_captures(caps),
+                3,
+                |m, caps, args| {
+                    let mut it = args.into_iter();
+                    let level_params = lean_types::List::<Name>::from_obj(
+                        it.next().expect("the level parameters"),
+                    );
+                    let params = LArray::<Expr>::from_obj(it.next().expect("the parameters"));
+                    let replace_ind_fvars = it.next().expect("replaceIndFVars");
+                    let cx = PrefinalizeCx {
+                        lctx: captured(caps, 0),
+                        local_insts: captured(caps, 1),
+                        field_infos: captured(caps, 2),
+                        view: captured(caps, 3),
+                        r: captured(caps, 4),
+                        state: captured(caps, 5),
+                        parents: captured(caps, 6),
+                    };
+                    structure_prefinalize(m, cx, level_params, params, replace_ind_fvars)
+                        .map(Value::into_obj)
+                        .map_err(|e| e.into_obj())
+                },
+            )
         };
         let step2 = InductiveElabStep2::mk(
             lean_types::List::from_vec(vec![ctor]),
@@ -5129,7 +5183,7 @@ fn structure_prefinalize(
                 let ctor_private = lean_calls::lean::private_name::is_private_name(
                     struct_view_ctor(&cx.view).decl_name(),
                 );
-                let k = struct_m(move |m, s| {
+                let (k, _scope_k) = struct_m(move |m, s| {
                     let (lp, ps, dn, rif) = (
                         level_params.clone(),
                         params.clone(),
@@ -5156,7 +5210,7 @@ fn structure_prefinalize(
     }
     let parent_infos = {
         let (view, level_params, params) = (cx.view.clone(), level_params.clone(), params.clone());
-        let k = struct_m(move |m, s| {
+        let (k, _scope_k) = struct_m(move |m, s| {
             let (lp, ps, v) = (level_params.clone(), params.clone(), view.clone());
             term::without_sorry_warning(m, move |m| mk_remaining_projections(m, lp, ps, v, s))
                 .map(|p| Prod::new(p.fst().clone().into_obj(), p.snd().clone()))
@@ -5173,11 +5227,25 @@ fn structure_prefinalize(
         parent_infos.clone(),
     )?;
     check_resolution_order(m, decl_name)?;
-    let finalize = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        structure_finalize(m, &cx.view, &cx.field_infos, &cx.parents, &parent_infos)
-            .map(|_| unit())
-            .map_err(|e| e.into_obj())
-    });
+    // kept in the step, run later by the mutual-inductive driver: captures (spec 003 FR13)
+    let caps = pack_captures(vec![
+        cx.view.clone().into_obj(),
+        cx.field_infos.clone().into_obj(),
+        cx.parents.clone().into_obj(),
+        parent_infos.clone().into_obj(),
+    ]);
+    let finalize =
+        Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(caps, 0, |m, caps, _| {
+            let (view, field_infos, parents, parent_infos) = (
+                captured(caps, 0),
+                captured(caps, 1),
+                captured(caps, 2),
+                captured(caps, 3),
+            );
+            structure_finalize(m, &view, &field_infos, &parents, &parent_infos)
+                .map(|_| unit())
+                .map_err(|e| e.into_obj())
+        });
     Ok(InductiveElabStep3::mk(finalize.into_obj()))
 }
 
@@ -5238,8 +5306,10 @@ fn structure_finalize(
         })?;
     }
     let (fields, parents) = (view.fields().clone(), parents.clone());
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        (|| -> R<()> {
+    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
+        0,
+        move |m, _| {
+            (|| -> R<()> {
             for field in fields.iter() {
                 let private = lean_calls::lean::private_name::is_private_name(field.decl_name());
                 let f2 = field.clone();
@@ -5286,7 +5356,8 @@ fn structure_finalize(
         })()
         .map(|_| unit())
         .map_err(|e| e.into_obj())
-    });
+        },
+    );
     lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, k.into_obj())?;
     Ok(())
 }

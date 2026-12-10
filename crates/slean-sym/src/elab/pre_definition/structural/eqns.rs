@@ -118,11 +118,15 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
             return Ok(None);
         };
         let rhs = lean_calls::lean::expr::consume_m_data(&rhs);
-        let n = decl_name.clone();
-        let p = lean_obj::closure::Closure::from_fn(1, move |args| {
-            let x = Name::from_obj(args[0].clone());
-            lean_types::Boxed::new(lean_calls::init::prelude::name_beq(&x, &n)).into_obj()
-        });
+        let p = lean_obj::closure::Closure::from_fn_with(
+            vec![decl_name.clone().into_obj()],
+            1,
+            |caps, args| {
+                let n = Name::cast_ref(&caps[0]);
+                let x = Name::from_obj(args[0].clone());
+                lean_types::Boxed::new(lean_calls::init::prelude::name_beq(&x, n)).into_obj()
+            },
+        );
         let Some(rhs) = lean_calls::lean::meta::tactic::delta::delta_q(
             m.inner_mut(),
             rhs,

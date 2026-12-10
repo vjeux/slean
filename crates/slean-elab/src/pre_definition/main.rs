@@ -5,7 +5,6 @@
 
 use lean_calls::lean::elab::pre_definition::main as aux;
 use lean_calls::lean::expr::{get_app_args, get_app_fn, head_beta};
-use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
@@ -28,7 +27,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 /// `isNonRecursive preDef`: the value does not mention the definition.
 pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
     let n = pre_def.decl_name().clone();
-    let p = Closure::from_fn(1, move |args| {
+    let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
         let hit = matches!(Expr::cast_ref(&args[0]).view(), ExprView::Const { decl_name, .. } if name_beq(&n, decl_name));
         Obj::boxed(hit as usize)
     });
@@ -43,7 +42,7 @@ pub fn set_level_mvars_at_pre_def(pre_def: PreDefinition) -> PreDefinition {
     if !lean_calls::lean::expr::expr_has_level_m_var(pre_def.value()) {
         return pre_def;
     }
-    let f = Closure::from_fn(1, |args| {
+    let (f, _scope_f) = crate::scoped::scoped_fn(1, |args| {
         let l = Level::cast_ref(&args[0]);
         match l.view() {
             LevelView::Mvar { .. } => LOption::some(Level::zero()).into_obj(),
@@ -73,7 +72,7 @@ pub fn beta_reduce_let_rec_apps(
     let mut out = Vec::with_capacity(pre_defs.len());
     for pre_def in pre_defs.iter() {
         let pds = pre_defs.clone();
-        let p = Closure::from_fn(1, move |args| {
+        let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
             Obj::boxed(is_rec_fn_const(Expr::cast_ref(&args[0]), &pds) as usize)
         });
         if lean_calls::lean::util::find_expr::find_q(p.as_obj(), pre_def.value())
@@ -84,21 +83,22 @@ pub fn beta_reduce_let_rec_apps(
             continue;
         }
         let pds = pre_defs.clone();
-        let pre = Closure::from_monadic_fn::<MetaFamily>(1, move |_m, args| {
-            let e = Expr::cast_ref(&args[0]).clone();
-            let redex = matches!(e.view(), ExprView::App { .. })
-                && matches!(get_app_fn(&e).view(), ExprView::Lam { .. })
-                && get_app_args(e.clone())
-                    .iter()
-                    .all(|a| is_rec_fn_const(&get_app_fn(a), &pds));
-            let step = if redex {
-                TransformStep::visit(head_beta(e))
-            } else {
-                TransformStep::r#continue(LOption::none())
-            };
-            Ok(step.into_obj())
-        });
-        let post = Closure::from_monadic_fn::<MetaFamily>(1, |_m, args| {
+        let (pre, _scope_pre) =
+            crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |_m, args| {
+                let e = Expr::cast_ref(&args[0]).clone();
+                let redex = matches!(e.view(), ExprView::App { .. })
+                    && matches!(get_app_fn(&e).view(), ExprView::Lam { .. })
+                    && get_app_args(e.clone())
+                        .iter()
+                        .all(|a| is_rec_fn_const(&get_app_fn(a), &pds));
+                let step = if redex {
+                    TransformStep::visit(head_beta(e))
+                } else {
+                    TransformStep::r#continue(LOption::none())
+                };
+                Ok(step.into_obj())
+            });
+        let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, |_m, args| {
             Ok(TransformStep::done(Expr::cast_ref(&args[0]).clone()).into_obj())
         });
         let value = aux::core_transform_at_beta_reduce_let_rec_apps(
@@ -336,7 +336,7 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
         return Ok(set_level_mvars_at_pre_def(pre_def));
     }
     let (name, value) = (pre_def.decl_name().clone(), pre_def.value().clone());
-    let f = Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+    let (f, _scope_f) = crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
         let r: MetaResult<()> = (|| {
             let exposed = lean_calls::lean::elab::term::term_elab_m::expose_level_m_vars(

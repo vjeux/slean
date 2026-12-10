@@ -5,7 +5,6 @@
 //! TermElabM continuation under that context, is the `MonadControlT` lifting Lean does.
 
 use crate::util::*;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::{Expr, FVarId};
@@ -48,7 +47,7 @@ fn telescope_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
 ) -> R<(MetaContext, LArray<Expr>, Expr)> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, |mm, args| {
+    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<MetaFamily>(2, |mm, args| {
         let mut it = args.into_iter();
         let xs = it.next().expect("a telescope's free variables");
         let body = it.next().expect("a telescope's body");
@@ -245,12 +244,12 @@ static_names! {
 /// `liftMacroM <| expandMacros stx` in `TermElabM` (with `expandMacros`' default filter, which
 /// stops at `by` blocks).
 pub(crate) fn expand_macros(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
-    let p = Closure::from_fn(1, |args| {
+    let (p, _scope_p) = slean_elab::scoped::scoped_fn(1, |args| {
         let k = Name::from_obj(args.into_iter().next().expect("a node kind"));
         Obj::boxed(!name_eq(&k, BY_TACTIC.get()) as usize)
     });
     let p = p.into_obj();
-    let action = Closure::from_fn(2, move |args| {
+    let (action, _scope_action) = slean_elab::scoped::scoped_fn(2, move |args| {
         let mut it = args.into_iter();
         let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
         let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
@@ -269,7 +268,7 @@ fn binder_ctx(
     m: &mut MetaM<'_>,
     run: impl FnOnce(&mut MetaM<'_>, Obj) -> R<Obj>,
 ) -> R<(MetaContext, Expr)> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(1, |mm, args| {
+    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<MetaFamily>(1, |mm, args| {
         let x = args.into_iter().next().expect("the binder's variable");
         Ok(Prod::new(mm.ctx().clone(), Expr::from_obj(x)).into_obj())
     });
@@ -330,7 +329,7 @@ pub(crate) fn forall_telescope_compatible_ctx(
     type2: Expr,
     num_params: usize,
 ) -> R<(MetaContext, LArray<Expr>, Expr, Expr)> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(3, |mm, args| {
+    let (k, _scope_k) = slean_elab::scoped::scoped_monadic_fn::<MetaFamily>(3, |mm, args| {
         let mut it = args.into_iter();
         let xs = LArray::<Expr>::from_obj(it.next().expect("the variables"));
         let t1 = Expr::from_obj(it.next().expect("the first body"));
@@ -432,9 +431,10 @@ pub(crate) fn with_exporting<T: Value>(
     is_exporting: bool,
     x: impl Fn(&mut TermM<'_>) -> R<T> + 'static,
 ) -> R<T> {
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
+        });
     let r = lean_calls::lean::elab::inductive::with_exporting_at_inductive_syntax_to_view(
         m,
         k.into_obj(),

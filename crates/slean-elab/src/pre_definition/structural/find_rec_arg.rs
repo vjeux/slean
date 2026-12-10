@@ -6,7 +6,6 @@
 
 use lean_calls::lean::elab::pre_definition::structural::find_rec_arg as aux;
 use lean_calls::lean::message::{and_list, of_expr, of_name, string_to_message_data};
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
@@ -67,7 +66,7 @@ pub fn pretty_rec_arg(
     value: Expr,
     rec_arg_info: RecArgInfo,
 ) -> MetaResult<MessageData> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, move |m, args| {
         let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
         let all = lean_calls::lean::elab::pre_definition::fixed_params::build_args::<Expr>(
             rec_arg_info.fixed_param_perm().clone(),
@@ -273,7 +272,7 @@ pub fn get_rec_arg_infos(
         lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure,
     >,
 ) -> MetaResult<Prod<LArray<RecArgInfo>, MessageData>> {
-    let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+    let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, move |m, args| {
         let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
         get_rec_arg_infos_body(m, &fn_name, &fixed_param_perm, &xs, ys, &term_measure_q)
             .map(|p| p.into_obj())
@@ -299,7 +298,7 @@ fn get_rec_arg_infos_body(
         let r = term_measure.r#ref().clone();
         let (fpp, xs, fn_name) = (fixed_param_perm.clone(), xs.clone(), fn_name.clone());
         let rec_arg_info = crate::util::meta_with_ref(m, &r, move |m| {
-            let x = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+            let (x, _scope_x) = crate::scoped::scoped_monadic_fn::<MetaFamily>(0, move |m, _| {
                 (|| -> MetaResult<Obj> {
                     let args = build_args::<Expr>(fpp.clone(), &xs, ys.clone());
                     let i = lean_calls::lean::elab::pre_definition::termination_measure::structural_arg(
@@ -311,7 +310,7 @@ fn get_rec_arg_infos_body(
                 .map_err(|e| e.into_obj())
             });
             // `prependError msg x`: `m!"{msg}{indentD e}"`.
-            let f = Closure::from_fn(1, |args| {
+            let (f, _scope_f) = crate::scoped::scoped_fn(1, |args| {
                 let e = MessageData::from_obj(args[0].clone());
                 MessageData::compose(
                     text("cannot use specified measure for structural recursion:"),
@@ -396,7 +395,7 @@ pub fn args_in_group(
             nested_type_formers.clone(),
             rec_arg_info.clone(),
         );
-        let k = Closure::from_monadic_fn::<MetaFamily>(2, move |m, args| {
+        let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<MetaFamily>(2, move |m, args| {
             let ys = LArray::<Expr>::cast_ref(&args[0]).clone();
             args_in_group_body(m, &g, &xs2, ys, &ntf, &rai)
                 .map(|v| v.into_obj())

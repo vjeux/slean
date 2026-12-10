@@ -63,13 +63,7 @@ pub fn check_codomains(
                     .iter()
                     .map(lean_calls::lean::expr::fvar_id_bang)
                     .collect();
-                let p = lean_obj::closure::Closure::from_fn(1, move |args| {
-                    let id = lean_types::lean::expr::FVarId::from_obj(args[0].clone());
-                    let hit = fvars
-                        .iter()
-                        .any(|f| lean_calls::init::prelude::name_beq(f.name(), id.name()));
-                    lean_types::Boxed::new(hit).into_obj()
-                });
+                let p = crate::elab::pre_definition::util::fvar_set_pred(fvars, false);
                 if lean_calls::lean::expr::has_any_f_var(codomain.clone(), p.into_obj()) {
                     let msg = c(
                         c(

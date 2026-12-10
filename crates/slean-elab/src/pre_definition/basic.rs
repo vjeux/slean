@@ -6,7 +6,6 @@
 
 use crate::options::{get_bool_option, name_of};
 use lean_calls::lean::elab::pre_definition::basic as aux;
-use lean_obj::closure::Closure;
 use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{InhabitedApi, Name};
 use lean_types::lean::elab::decl_modifiers::ModifiersApi;
@@ -57,7 +56,7 @@ pub fn level_mvar_to_param_types_pre_decls(
 ) -> Result<LArray<PreDefinition>> {
     let mut out = Vec::with_capacity(pre_defs.len());
     for pre_def in pre_defs.iter() {
-        let never = Closure::from_fn(1, |_| Obj::boxed(0));
+        let (never, _scope_never) = crate::scoped::scoped_fn(1, |_| Obj::boxed(0));
         let r#type = crate::term::term_elab_m::level_mvar_to_param(
             m,
             pre_def.r#type().clone(),
@@ -173,7 +172,7 @@ fn is_rec_fn_const(e: &Expr, rec_fn_names: &LArray<Name>) -> bool {
 
 /// `containsRecFn recFnNames e`: whether `e` mentions a recursive function.
 pub fn contains_rec_fn(rec_fn_names: LArray<Name>, e: &Expr) -> bool {
-    let p = Closure::from_fn(1, move |args| {
+    let (p, _scope_p) = crate::scoped::scoped_fn(1, move |args| {
         Obj::boxed(is_rec_fn_const(Expr::cast_ref(&args[0]), &rec_fn_names) as usize)
     });
     lean_calls::lean::util::find_expr::find_q(p.as_obj(), e)
@@ -186,7 +185,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
     if !contains_rec_fn(rec_fn_names.clone(), &e) {
         return Ok(());
     }
-    let f = Closure::from_monadic_fn::<MetaFamily>(1, move |m, args| {
+    let (f, _scope_f) = crate::scoped::scoped_monadic_fn::<MetaFamily>(1, move |m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
         if is_rec_fn_const(&lean_calls::lean::expr::get_app_fn(&e), &rec_fn_names) {
             let msg = lean_types::lean::message::MessageData::compose(
@@ -204,7 +203,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.
 pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
-    let p = Closure::from_fn(1, |args| {
+    let (p, _scope_p) = crate::scoped::scoped_fn(1, |args| {
         Obj::boxed(crate::rec_app_syntax::has_rec_app_syntax(Expr::cast_ref(&args[0])) as usize)
     });
     if lean_calls::lean::util::find_expr::find_q(p.as_obj(), &e)
@@ -213,10 +212,10 @@ pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
     {
         return Ok(e);
     }
-    let pre = Closure::from_monadic_fn::<CoreFamily>(1, |_m, _args| {
+    let (pre, _scope_pre) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, |_m, _args| {
         Ok(TransformStep::r#continue(lean_types::Option::none()).into_obj())
     });
-    let post = Closure::from_monadic_fn::<CoreFamily>(1, |_m, args| {
+    let (post, _scope_post) = crate::scoped::scoped_monadic_fn::<CoreFamily>(1, |_m, args| {
         let e = Expr::cast_ref(&args[0]).clone();
         let e = if crate::rec_app_syntax::has_rec_app_syntax(&e) {
             lean_calls::lean::expr::mdata_expr_bang(&e)
@@ -721,7 +720,7 @@ pub fn add_and_compile_partial_rec(
     }
     let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
     let names_sh = lean_obj::Shared::new(LArray::from_vec(names));
-    let replace_fn = Closure::from_fn(1, move |args| {
+    let (replace_fn, _scope_replace_fn) = crate::scoped::scoped_fn(1, move |args| {
         let e = Expr::cast_ref(&args[0]);
         let r = match e.view() {
             ExprView::Const { decl_name, us } => {
@@ -844,13 +843,14 @@ fn with_save_info_context_t(
     x: impl FnOnce(&mut TermM<'_>) -> Result<()> + 'static,
 ) -> Result<()> {
     let x = std::cell::RefCell::new(Some(x));
-    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        let x = x
-            .borrow_mut()
-            .take()
-            .expect("withSaveInfoContext runs its action once");
-        x(m).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
-    });
+    let (k, _scope_k) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            let x = x
+                .borrow_mut()
+                .take()
+                .expect("withSaveInfoContext runs its action once");
+            x(m).map(|()| Obj::boxed(0)).map_err(|e| e.into_obj())
+        });
     lean_calls::lean::elab::declaration::with_save_info_context_at_elab_axiom(m, k.into_obj())?;
     Ok(())
 }
@@ -907,12 +907,13 @@ pub(crate) fn profileit_t<T: Value>(
     x: impl Fn(&mut TermM<'_>) -> Result<T> + 'static,
 ) -> Result<T> {
     let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
-    let action = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-        x(m).map(|v| lean_types::Option::some(v).into_obj())
-            .map_err(|e| e.into_obj())
-    });
+    let (action, _scope_action) =
+        crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            x(m).map(|v| lean_types::Option::some(v).into_obj())
+                .map_err(|e| e.into_obj())
+        });
     let n = <TermM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
+    let (bind, _scope_bind) = crate::scoped::scoped_fn(n + 1, move |mut args| {
         args.pop();
         lean_obj::closure::est_out(Ok(action.apply(args)))
     });
@@ -936,12 +937,12 @@ fn profileit_c<T: Value>(
     x: impl Fn(&mut CoreM<'_>) -> Result<T> + 'static,
 ) -> Result<T> {
     let opts = lean_calls::lean::core_m::checked_options(m.ctx());
-    let action = Closure::from_monadic_fn::<CoreFamily>(0, move |m, _| {
+    let (action, _scope_action) = crate::scoped::scoped_monadic_fn::<CoreFamily>(0, move |m, _| {
         x(m).map(|v| lean_types::Option::some(v).into_obj())
             .map_err(|e| e.into_obj())
     });
     let n = <CoreM<'static> as lean_obj::monad::MonadHandle>::ARGS;
-    let bind = Closure::from_fn(n + 1, move |mut args| {
+    let (bind, _scope_bind) = crate::scoped::scoped_fn(n + 1, move |mut args| {
         args.pop();
         lean_obj::closure::est_out(Ok(action.apply(args)))
     });
@@ -991,7 +992,7 @@ pub fn fix_level_params(
                     let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
                     let names = lean_obj::Shared::new(LArray::from_vec(names));
                     let us_sh = lean_obj::Shared::new(us);
-                    let f = Closure::from_fn(1, move |args| {
+                    let (f, _scope_f) = crate::scoped::scoped_fn(1, move |args| {
                         let e = Expr::cast_ref(&args[0]);
                         let r = match e.view() {
                             ExprView::Const { decl_name, .. }

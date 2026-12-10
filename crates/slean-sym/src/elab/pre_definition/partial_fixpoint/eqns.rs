@@ -69,11 +69,15 @@ pub fn delta_lhs_until_fix(
                 msg,
             );
         };
-        let (a, b) = (decl_name.clone(), decl_name_non_rec.clone());
-        let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let captures = vec![
+            decl_name.clone().into_obj(),
+            decl_name_non_rec.clone().into_obj(),
+        ];
+        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+            let (a, b) = (Name::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
             let n = Name::from_obj(args[0].clone());
-            let hit = lean_calls::init::prelude::name_beq(&n, &a)
-                || lean_calls::init::prelude::name_beq(&n, &b);
+            let hit = lean_calls::init::prelude::name_beq(&n, a)
+                || lean_calls::init::prelude::name_beq(&n, b);
             lean_types::Boxed::new(hit).into_obj()
         });
         let lhs2 = lean_calls::lean::meta::tactic::delta::delta_expand(
@@ -176,11 +180,14 @@ pub fn rw_fix_eq_with(
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return unreachable_at(DECL, "128:41");
         };
-        let (n, k) = (decl_name_non_rec.clone(), num_fixed.clone());
-        let p = lean_obj::closure::Closure::from_fn(1, move |args| {
+        let captures = vec![
+            decl_name_non_rec.clone().into_obj(),
+            num_fixed.clone().into_obj(),
+        ];
+        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+            let (n, k) = (Name::cast_ref(&caps[0]), Nat::cast_ref(&caps[1]).clone());
             let e = Expr::from_obj(args[0].clone());
-            lean_types::Boxed::new(lean_calls::lean::expr::is_app_of_arity(&e, &n, k.clone()))
-                .into_obj()
+            lean_types::Boxed::new(lean_calls::lean::expr::is_app_of_arity(&e, n, k)).into_obj()
         });
         let found = lean_calls::lean::util::find_expr::find_q(&p.into_obj(), &lhs);
         let Some(packed) = found.get().cloned() else {

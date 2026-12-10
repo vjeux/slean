@@ -7,7 +7,6 @@ use crate::options::name_of;
 use crate::pre_definition::basic::DocCtx;
 use crate::term::term_elab_m::with_meta_ctx;
 use lean_calls::lean::elab::pre_definition::wf::main as aux;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{InhabitedApi, Name, Syntax};
 use lean_types::lean::elab::attributes::AttributeView;
@@ -246,13 +245,14 @@ pub fn wf_recursion(
             return throw_error(m, msg);
         };
         let packed_arg_type = binder_type.clone();
-        let k = {
+        // run by `elabWFRel` before it returns (a scoped closure, spec 003 FR13)
+        let (k, _scope_k) = {
             let pre_defs = pre_defs.clone();
             let unary_pre_def = unary_pre_def.clone();
             let unary_pre_def_processed = unary_pre_def_processed.clone();
             let fixed_args = fixed_args.clone();
             let args_packer = args_packer.clone();
-            Closure::from_monadic_fn::<TermFamily>(1, move |m, args| {
+            crate::scoped::scoped_monadic_fn::<TermFamily>(1, move |m, args| {
                 let wf_rel = Expr::cast_ref(&args[0]).clone();
                 wf_rel_k(
                     m,
