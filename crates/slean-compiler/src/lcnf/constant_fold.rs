@@ -35,14 +35,42 @@ lean_obj::import! {
     fn nat_big_xor(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_xor";
     fn nat_big_shiftr(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_shiftr";
     fn uint64_mix_hash(a: u64, b: u64) -> u64 = "lean_uint64_mix_hash";
-    /// `getFolders` (CoreM): `folderExt`'s map.
-    fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Result<Obj, Exception> =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders"(m..2);
+    /// `PersistentEnvExtension.getState` (its type arguments erased).
+    fn persistent_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj, gen_recorded: u8) -> Obj =
+        "l_Lean_PersistentEnvExtension_getState___redArg";
 }
 
 lean_obj::global! {
     /// `builtinFolders : SMap Name Folder`.
     pub static BUILTIN_FOLDERS: Obj = "l_Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders";
+    /// `folderExt : PersistentEnvExtension FolderOleanEntry FolderEntry (List FolderEntry × SMap
+    /// Name Folder)` (registered at startup).
+    pub static FOLDER_EXT: Obj = "l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt";
+}
+
+/// `getFolders : CoreM (SMap Name Folder)`: `return folderExt.getState (← getEnv) |>.2`, with the
+/// getter's source defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl :=
+/// .anonymous`, `genRecorded := false`).
+fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
+    use lean_containers::smap::SMapExt;
+    use lean_obj::Value as _;
+    use lean_types::lean::data::s_map::SMap;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    use lean_types::{Prod, ProdApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let ext = FOLDER_EXT.get();
+    let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+        .to_env_extension()
+        .async_mode()
+        .clone()
+        .into_obj();
+    // `Inhabited (List FolderEntry × SMap Name Folder)`: `([], {})`, for the getter's panic path
+    let default =
+        Prod::<Obj, Obj>::new(Obj::boxed(0), SMap::<Name, Obj>::empty().into_obj()).into_obj();
+    let st = persistent_get_state(default, ext, m.env(), &mode, Obj::boxed(0), 0);
+    Ok(Prod::<Obj, Obj>::from_obj(st).snd().clone())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1689,4 +1717,9 @@ fn name_to_string(n: &Name) -> Option<String> {
     }
     parts.reverse();
     Some(parts.join("."))
+}
+
+/// `getFolders`, as exported.
+pub fn get_folders_entry(m: &mut lean_types::monad::CoreM<'_>) -> Result<Obj, Exception> {
+    get_folders(m)
 }

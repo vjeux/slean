@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 29c094086b8e3ade
+//! ports.txt fingerprint: aa76eb765722bc49
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -3515,6 +3515,15 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.checkMeta" = crate::lcnf::visibility::entries::check_meta {
         fn l_Lean_Compiler_LCNF_checkMeta(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_checkMeta___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_simp_constantfold_pending;
+    port "Lean.Compiler.LCNF.Simp.ConstantFold.getFolders" = crate::lcnf::constant_fold::get_folders_entry {
+        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_obj::Obj> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___boxed;
+        red_arg l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg(x1 borrowed, void) boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_getFolders___redArg___boxed;
     }
 }
 
