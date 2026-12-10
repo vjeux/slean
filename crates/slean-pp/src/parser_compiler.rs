@@ -1,0 +1,441 @@
+//! Port of Lean v4.36.0's `src/Lean/ParserCompiler.lean` (Copyright Sebastian Ullrich, Apache 2.0)
+//! on lean-obj's safe API: compiling parser declarations into other programs (formatters and
+//! parenthesizers): `replaceParserTy`, `parserNodeKind?`, `compileParserExpr` and
+//! `compileEmbeddedParsers`. `registerParserCompiler` (unsafe: it evaluates constants) and the
+//! combinator attribute (`Lean.ParserCompiler.Attribute`) stay compiled.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::parser_compiler::{Context as PCtx, ContextApi as _};
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_meta::basic::MetaOps;
+
+type R<T> = Result<T, Exception>;
+
+fn name(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+lean_obj::import! {
+    /// `reduceEval e` at `Name`, as compiled `parserNodeKind?` specializes it.
+    fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> =
+        "l_Lean_Meta_reduceEval___at___00Lean_ParserCompiler_parserNodeKind_x3f_spec__1"(e, m..4);
+    /// `throwError msg` at `MetaM`, as compiled `compileParserExpr` specializes it.
+    fn throw_error(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<Obj, Exception> =
+        "l_Lean_throwError___at___00Lean_ParserCompiler_compileParserExpr_spec__4___redArg"(msg, m..4);
+    /// `getConstInfo c` at `MetaM`, as compiled `compileParserExpr` specializes it.
+    fn get_const_info(m: &mut MetaM<'_>, c: Name) -> Result<lean_types::lean::declaration::ConstantInfo, Exception> =
+        "l_Lean_getConstInfo___at___00Lean_ParserCompiler_compileParserExpr_spec__3"(c, m..4);
+    /// `attr.getDeclFor? env parserDecl`.
+    fn get_decl_for(attr: &Obj, env: lean_types::lean::environment::LeanEnvironment, parser_decl: &Name) -> lean_types::Option<Name> =
+        "l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f";
+    /// `attr.setDeclFor env parserDecl decl`.
+    fn set_decl_for(attr: Obj, env: lean_types::lean::environment::LeanEnvironment, parser_decl: Name, decl: Name) -> lean_types::lean::environment::LeanEnvironment =
+        "l_Lean_ParserCompiler_CombinatorAttribute_setDeclFor";
+    /// `isMarkedMeta env declName`.
+    fn is_marked_meta(env: lean_types::lean::environment::LeanEnvironment, n: Name) -> bool = "l_Lean_isMarkedMeta";
+}
+
+type Ctx = PCtx<Obj>;
+
+fn env_of(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {
+    use lean_types::lean::core_m::StateApi as _;
+    m.inner().with_state(|s| s.env().clone())
+}
+
+/// `ctx.tyName`: the value type of the category attribute.
+fn ty_name(ctx: &Ctx) -> Name {
+    use lean_types::lean::keyed_decls_attribute::{DefApi as _, KeyedDeclsAttributeApi as _};
+    ctx.category_attr().defn().value_type_name().clone()
+}
+
+fn mk_const(n: Name) -> Expr {
+    Expr::r#const(n, lean_types::List::nil())
+}
+
+fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
+    let mut args = Vec::new();
+    let mut f = e.clone();
+    loop {
+        let next = match f.view() {
+            ExprView::App { r#fn, arg } => {
+                args.push(arg.clone());
+                r#fn.clone()
+            }
+            _ => break,
+        };
+        f = next;
+    }
+    args.reverse();
+    (f, args)
+}
+
+fn is_const_of(e: &Expr, n: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `e.getArg! i` (the default expression, after Lean's panic, when out of range).
+fn get_arg_bang(e: &Expr, i: usize) -> Expr {
+    let (_, args) = app_fn_args(e);
+    match args.get(i) {
+        Some(a) => a.clone(),
+        None => lean_calls::lean::expr::get_arg_bang(e, &Nat::small(i), &Nat::small(args.len())),
+    }
+}
+
+/// `replaceParserTy ctx e`: every `Parser` (an `optParam` around it dropped) replaced by
+/// `ctx.tyName`.
+pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
+    let ty = mk_const(ty_name(ctx));
+    let parser = name(&["Lean", "Parser", "Parser"]);
+    let f = lean_obj::closure::Closure::from_fn(1, move |args: Vec<Obj>| {
+        let e = Expr::from_obj(args[0].clone());
+        let e = if lean_calls::lean::expr::is_opt_param(&e) {
+            match e.view() {
+                ExprView::App { r#fn, .. } => match r#fn.view() {
+                    ExprView::App { arg, .. } => arg.clone(),
+                    _ => e.clone(),
+                },
+                _ => e.clone(),
+            }
+        } else {
+            e
+        };
+        if is_const_of(&e, &parser) {
+            lean_types::Option::some(ty.clone()).into_obj()
+        } else {
+            lean_types::Option::<Expr>::none().into_obj()
+        }
+    });
+    lean_calls::lean::util::replace_expr::replace(&f.into_obj(), e)
+}
+
+/// `lambdaLetTelescope (preserveNondepLet := false) e k`.
+fn lambda_let_telescope<T>(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> R<T>,
+) -> R<T> {
+    slean_meta::imports::lambda_telescope_imp(m, e, true, true, false, false, None, false, k)
+}
+
+/// `parserNodeKind? e`: the kind of the root node a parser expression produces.
+pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
+    let e = lean_calls::lean::meta::whnf::whnf_core(m, e)?;
+    if matches!(e.view(), ExprView::Lam { .. } | ExprView::LetE { .. }) {
+        return lambda_let_telescope(m, e, |m, _, b| parser_node_kind_q(m, b));
+    }
+    let app_of = |n: &[&str], arity: usize| {
+        lean_calls::lean::expr::is_app_of_arity(&e, &name(n), Nat::small(arity))
+    };
+    if app_of(&["Lean", "Parser", "leadingNode"], 3)
+        || app_of(&["Lean", "Parser", "trailingNode"], 4)
+        || app_of(&["Lean", "Parser", "node"], 2)
+    {
+        // `reduceEval? (e.getArg! 0)`
+        let a = get_arg_bang(&e, 0);
+        return lean_obj::except::try_catch(
+            m,
+            |m| reduce_eval_name(m, a).map(Some),
+            |_, _| Ok(None),
+        );
+    }
+    if app_of(&["Lean", "Parser", "withAntiquot"], 2) {
+        return parser_node_kind_q(m, get_arg_bang(&e, 1));
+    }
+    let (f, _) = app_fn_args(&e);
+    let fty = m.infer_type(f)?;
+    let parser = name(&["Lean", "Parser", "Parser"]);
+    m.forall_telescope(fty, false, |m, params, _| {
+        let mut idxs = Vec::new();
+        for (i, p) in params.iter().enumerate() {
+            use slean_meta::basic::LocalDeclExt as _;
+            let decl = m.get_fvar_local_decl(p)?;
+            if is_const_of(decl.type_(), &parser) {
+                idxs.push(i);
+            }
+        }
+        if idxs.len() == 1 {
+            parser_node_kind_q(m, get_arg_bang(&e, idxs[0]))
+        } else {
+            Ok(None)
+        }
+    })
+}
+
+fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+fn msg_cat(
+    parts: Vec<lean_types::lean::message::MessageData>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi};
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| msg_text(""));
+    it.fold(first, MessageData::compose)
+}
+
+/// `compileParserExpr ctx builtin force e`: an expression of type `Parser` translated into one of
+/// type `ctx.tyName`, tagging the intermediary constants with `ctx.combinatorAttr` (refusing
+/// imported constants unless `force`).
+pub fn compile_parser_expr(
+    m: &mut MetaM<'_>,
+    ctx: &Ctx,
+    builtin: bool,
+    force: bool,
+    e: Expr,
+) -> R<Expr> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    };
+    let e = lean_calls::lean::meta::whnf::whnf_core(m, e)?;
+    match e.view() {
+        ExprView::Lam { .. } | ExprView::LetE { .. } => {
+            // `mapLambdaLetTelescope (preserveNondepLet := false) e fun _ b => compileParserExpr b`
+            return lambda_let_telescope(m, e, |m, xs, b| {
+                let b = compile_parser_expr(m, ctx, builtin, force, b)?;
+                slean_meta::imports::mk_lambda_fvars(
+                    m,
+                    &LArray::from_vec(xs.to_vec()),
+                    b,
+                    false,
+                    true,
+                    false,
+                    false,
+                    lean_types::lean::expr::BinderInfo::Implicit,
+                )
+            });
+        }
+        ExprView::Fvar { .. } => return Ok(e),
+        _ => {}
+    }
+    let (f, args) = app_fn_args(&e);
+    let ExprView::Const { decl_name: c, .. } = f.view() else {
+        let msg = msg_cat(vec![
+            msg_text("call of unknown parser at `"),
+            lean_calls::lean::message::of_expr(e.clone()),
+            msg_text("`"),
+        ]);
+        return throw_error(m, msg).map(Expr::from_obj);
+    };
+    let c = c.clone();
+    let ty_n = ty_name(ctx);
+    // `mkCall p`: `p` applied to (a prefix of) `e`'s arguments, compiled where `p` expects the type
+    let mk_call = |m: &mut MetaM<'_>, p: Name| -> R<Expr> {
+        let ty = m.infer_type(mk_const(p.clone()))?;
+        m.forall_telescope(ty, false, |m, params, _| {
+            let mut acc = mk_const(p.clone());
+            for i in 0..params.len().min(args.len()) {
+                let param = params[i].clone();
+                let arg = args[i].clone();
+                let param_ty = m.infer_type(param)?;
+                let result_ty = m.forall_telescope(param_ty, false, |_, _, b| Ok(b))?;
+                let arg = if is_const_of(&result_ty, &ty_n) {
+                    compile_parser_expr(m, ctx, builtin, force, arg)?
+                } else {
+                    arg
+                };
+                acc = Expr::app(acc, arg);
+            }
+            Ok(acc)
+        })
+    };
+    let env = env_of(m);
+    let attr = ctx.combinator_attr().clone().into_obj();
+    if let Some(p) = get_decl_for(&attr, env.clone(), &c).get().cloned() {
+        return mk_call(m, p);
+    }
+    let c2 = lean_calls::init::prelude::name_append(c.clone(), ctx.var_name().clone());
+    let cinfo = get_const_info(m, c.clone())?;
+    let cty = lean_calls::lean::declaration::r_type(&cinfo);
+    let result_ty = m.forall_telescope(cty.clone(), false, |_, _, b| Ok(b))?;
+    if !(is_const_of(&result_ty, &name(&["Lean", "Parser", "TrailingParser"]))
+        || is_const_of(&result_ty, &name(&["Lean", "Parser", "Parser"])))
+    {
+        // a generic function: unfold it until parser combinators appear
+        let unfolded = lean_calls::lean::meta::whnf::unfold_definition_q(m, e.clone(), false)?;
+        let Some(e2) = unfolded.get().cloned() else {
+            let msg = msg_cat(vec![
+                msg_text("don't know how to generate "),
+                lean_calls::lean::message::of_name(ctx.var_name().clone()),
+                msg_text(" for non-parser combinator `"),
+                lean_calls::lean::message::of_expr(e.clone()),
+                msg_text("`"),
+            ]);
+            return throw_error(m, msg).map(Expr::from_obj);
+        };
+        return compile_parser_expr(m, ctx, builtin, force, e2);
+    }
+    let Some(value) = lean_calls::lean::declaration::value_q(cinfo.clone(), false)
+        .get()
+        .cloned()
+    else {
+        let msg = msg_cat(vec![
+            msg_text("don't know how to generate "),
+            lean_calls::lean::message::of_name(ctx.var_name().clone()),
+            msg_text(" for non-definition `"),
+            lean_calls::lean::message::of_expr(e.clone()),
+            msg_text("`"),
+        ]);
+        return throw_error(m, msg).map(Expr::from_obj);
+    };
+    let imported = lean_calls::lean::environment::get_module_idx_for_q(&env, &c)
+        .get()
+        .is_some();
+    if imported && !force {
+        let msg = msg_cat(vec![
+            msg_text("refusing to generate code for imported parser declaration `"),
+            lean_calls::lean::message::of_name(c.clone()),
+            msg_text("`; use `@[run_parser_attribute_hooks]` on its definition instead."),
+        ]);
+        return throw_error(m, msg).map(Expr::from_obj);
+    }
+    let value = compile_parser_expr(m, ctx, builtin, force, replace_parser_ty(ctx, &value))?;
+    let ty = m.forall_telescope(cty.clone(), false, |m, params, _| {
+        let mut ty = mk_const(ty_n.clone());
+        for param in params.iter().rev() {
+            let pty = m.infer_type(param.clone())?;
+            let pty = replace_parser_ty(ctx, &pty);
+            ty = Expr::forall_e(
+                name(&["_"]),
+                pty,
+                ty,
+                lean_types::lean::expr::BinderInfo::Default,
+            );
+        }
+        Ok(ty)
+    })?;
+    let decl = Declaration::defn_decl(DefinitionVal::mk(
+        ConstantVal::mk(c2.clone(), lean_types::List::nil(), ty),
+        value,
+        ReducibilityHints::opaque(),
+        DefinitionSafety::Safe,
+        lean_types::List::from_vec(vec![c2.clone()]),
+    ));
+    let mark_meta = is_marked_meta(env_of(m), c.clone());
+    lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, mark_meta)?;
+    // `modifyEnv (ctx.combinatorAttr.setDeclFor · c c')`
+    {
+        use slean_core::rt::core_m::CoreOps as _;
+        let attr = ctx.combinator_attr().clone().into_obj();
+        let (c, c2) = (c.clone(), c2.clone());
+        m.inner_mut()
+            .modify_env(move |env| set_decl_for(attr, env, c, c2));
+    }
+    if matches!(cty.view(), ExprView::Const { .. }) {
+        if let Some(kind) =
+            parser_node_kind_q(m, lean_calls::lean::declaration::value_bang(&cinfo, false))?
+        {
+            use lean_types::lean::keyed_decls_attribute::{
+                DefApi as _, KeyedDeclsAttributeApi as _,
+            };
+            let defn = ctx.category_attr().defn();
+            let attr_name = if builtin {
+                defn.builtin_name().clone()
+            } else {
+                defn.name().clone()
+            };
+            let stx = Syntax::node(
+                lean_types::init::prelude::SourceInfo::none(),
+                name(&["Lean", "Parser", "Attr", "simple"]),
+                LArray::from_vec(vec![
+                    lean_calls::init::meta::defs::lean_mk_ident(attr_name.clone())
+                        .raw()
+                        .clone(),
+                    lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+                        lean_calls::init::meta::defs::lean_mk_ident(kind)
+                            .raw()
+                            .clone(),
+                    ])),
+                ]),
+            );
+            lean_calls::lean::attributes::add(m.inner_mut(), c2.clone(), attr_name, stx, 0)?;
+        }
+    }
+    mk_call(m, c2)
+}
+
+/// `compileEmbeddedParsers ctx builtin d`: the parsers a parser description refers to compiled.
+pub fn compile_embedded_parsers(
+    m: &mut MetaM<'_>,
+    ctx: &Ctx,
+    builtin: bool,
+    d: &lean_types::init::prelude::ParserDescr,
+) -> R<()> {
+    use lean_types::init::prelude::ParserDescrView as V;
+    match d.view() {
+        V::Const { .. }
+        | V::Symbol { .. }
+        | V::NonReservedSymbol { .. }
+        | V::UnicodeSymbol { .. }
+        | V::Cat { .. } => Ok(()),
+        V::Unary { p, .. } => compile_embedded_parsers(m, ctx, builtin, p),
+        V::Binary { p1, p2, .. } => {
+            compile_embedded_parsers(m, ctx, builtin, p1)?;
+            compile_embedded_parsers(m, ctx, builtin, p2)
+        }
+        V::Parser {
+            decl_name: const_name,
+        } => {
+            compile_parser_expr(m, ctx, builtin, false, mk_const(const_name.clone()))?;
+            Ok(())
+        }
+        V::Node { p, .. } => compile_embedded_parsers(m, ctx, builtin, p),
+        V::NodeWithAntiquot { p, .. } => compile_embedded_parsers(m, ctx, builtin, p),
+        V::SepBy { p, psep, .. } | V::SepBy1 { p, psep, .. } => {
+            compile_embedded_parsers(m, ctx, builtin, p)?;
+            compile_embedded_parsers(m, ctx, builtin, psep)
+        }
+        V::TrailingNode { p, .. } => compile_embedded_parsers(m, ctx, builtin, p),
+        _ => Ok(()),
+    }
+}
+
+/// Port entries of the parser compiler.
+pub mod entries {
+    use super::*;
+
+    /// `ParserCompiler.Context.tyName`.
+    pub fn context_ty_name(ctx: &Ctx) -> Name {
+        super::ty_name(ctx)
+    }
+    /// `ParserCompiler.replaceParserTy`.
+    pub fn replace_parser_ty(ctx: Ctx, e: &Expr) -> Expr {
+        super::replace_parser_ty(&ctx, e)
+    }
+    /// `ParserCompiler.parserNodeKind?`.
+    pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Name>> {
+        Ok(match super::parser_node_kind_q(m, e)? {
+            Some(n) => lean_types::Option::some(n),
+            None => lean_types::Option::none(),
+        })
+    }
+    /// `ParserCompiler.compileParserExpr`.
+    pub fn compile_parser_expr(
+        m: &mut MetaM<'_>,
+        ctx: Ctx,
+        builtin: bool,
+        force: bool,
+        e: Expr,
+    ) -> R<Expr> {
+        super::compile_parser_expr(m, &ctx, builtin, force, e)
+    }
+    /// `ParserCompiler.compileEmbeddedParsers`.
+    pub fn compile_embedded_parsers(
+        m: &mut MetaM<'_>,
+        ctx: Ctx,
+        builtin: bool,
+        d: lean_types::init::prelude::ParserDescr,
+    ) -> R<()> {
+        super::compile_embedded_parsers(m, &ctx, builtin, &d)
+    }
+}

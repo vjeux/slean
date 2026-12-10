@@ -24,3 +24,5 @@ Lean.Parser.withOpenDecl = safe::extension::wrap_entries::with_open_decl
 Lean.Parser.withSetOption = safe::extension::wrap_entries::with_set_option
 Lean.Parser.withSetOptionValue = safe::extension::wrap_entries::with_set_option_value
 Lean.Parser.parserOfStack = safe::extension::wrap_entries::parser_of_stack
+Lean.Parser.addToken = safe::extension::token_entries::add_token
+Lean.Parser.registerParserCategory = safe::extension::token_entries::register_parser_category

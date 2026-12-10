@@ -1713,3 +1713,108 @@ pub mod wrap_entries {
         super::parser_of_stack(offset, prec)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Tokens, categories and parser names from the elaborator (Extension.lean: addToken,
+// registerParserCategory, getParserPriority, resolveParserName)
+
+mod token_imports {
+    lean_obj::import! {
+        /// `ofExcept` at `AttrM` over `Except String TokenTable`, as compiled `addToken` calls it.
+        pub fn of_except_attr(m: &mut lean_types::monad::CoreM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_ofExcept___at___00Lean_Parser_addToken_spec__0___redArg"(x, m..2);
+        /// `parserExtension.add entry kind`, as compiled `addToken` calls it.
+        pub fn scoped_add(m: &mut lean_types::monad::CoreM<'_>, ext: lean_obj::Obj, b: lean_obj::Obj, kind: u8) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+            "l_Lean_ScopedEnvExtension_add___at___00Lean_Parser_addToken_spec__1___redArg"(ext, b, kind, m..2);
+    }
+}
+
+/// `addToken tk kind`: the token checked against the extension's token table, then added as an
+/// entry of the parser extension.
+pub fn add_token(
+    m: &mut lean_types::monad::CoreM<'_>,
+    tk: LString,
+    kind: u8,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::parser::extension::EntryApi;
+    use slean_core_free::env_of;
+    let env = env_of(m);
+    let tokens = ext_state(&env).tokens().clone();
+    token_imports::of_except_attr(m, add_token_config(tokens, &tk).into_obj())?;
+    let ext = lean_calls::lean::parser::extension::PARSER_EXTENSION
+        .get()
+        .clone()
+        .into_obj();
+    token_imports::scoped_add(m, ext, Entry::token(tk).into_obj(), kind)?;
+    Ok(())
+}
+
+mod slean_core_free {
+    /// `getEnv` at `CoreM`.
+    pub fn env_of(
+        m: &lean_types::monad::CoreM<'_>,
+    ) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::core_m::StateApi as _;
+        m.with_state(|s| s.env().clone())
+    }
+}
+
+/// `registerParserCategory env attrName catName behavior ref`: the category, and the dynamic
+/// parser attribute `attrName` for it.
+pub fn register_parser_category(
+    env: LeanEnvironment,
+    attr_name: Name,
+    cat_name: Name,
+    behavior: LeadingIdentBehavior,
+    r#ref: Name,
+) -> IoResult<LeanEnvironment> {
+    use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+    let env = io_of_except(add_parser_category(env, &cat_name, &r#ref, behavior))?;
+    let args = List::from_vec(vec![
+        DataValue::of_name(attr_name),
+        DataValue::of_name(cat_name),
+    ]);
+    lean_calls::lean::attributes::register_attribute_of_builder(
+        env,
+        b::name(&["parserAttr"]),
+        r#ref,
+        args,
+    )
+}
+
+/// `resolveParserName id` at `CoreM`.
+pub fn resolve_parser_name_core_m(
+    m: &mut lean_types::monad::CoreM<'_>,
+    id: &Syntax,
+) -> Result<List<ParserResolution>, lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let env = slean_core_free::env_of(m);
+    let opts = lean_calls::lean::core_m::checked_options(m.ctx());
+    let cold = m.ctx().to_cold();
+    let r = resolve_parser_name_core(&env, &opts, cold.curr_namespace(), cold.open_decls(), id);
+    Ok(List::from_vec(r))
+}
+
+/// Port entries of the elaborator-facing Extension functions.
+pub mod token_entries {
+    use super::*;
+
+    /// `addToken`.
+    pub fn add_token(
+        m: &mut lean_types::monad::CoreM<'_>,
+        tk: LString,
+        kind: lean_types::lean::attributes::AttributeKind,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        super::add_token(m, tk, kind as u8)
+    }
+    /// `registerParserCategory`.
+    pub fn register_parser_category(
+        env: LeanEnvironment,
+        attr_name: Name,
+        cat_name: Name,
+        behavior: LeadingIdentBehavior,
+        r#ref: Name,
+    ) -> IoResult<LeanEnvironment> {
+        super::register_parser_category(env, attr_name, cat_name, behavior, r#ref)
+    }
+}
