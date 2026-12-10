@@ -1157,9 +1157,11 @@ pub fn elab_subst(
         },
     )?;
     let motive = elab_subst_mk_motive(m, &alpha, lhs.clone(), expected_abst)?;
-    if bad_motive.is_none()
-        && lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())?
-    {
+    // `if badMotive?.isSome || !(← isTypeCorrect motive)`: the `do` notation lifts
+    // `isTypeCorrect` out of the `||`, so it runs (and consumes its fresh names) either way.
+    let type_correct =
+        lean_calls::lean::meta::check::is_type_correct(m.inner_mut(), motive.clone())?;
+    if bad_motive.is_none() && type_correct {
         return mk_eq_rec(m.inner_mut(), motive, h, heq);
     }
     let candidate = is_subst_candidate(m.inner_mut(), &lhs, rhs.clone())?
