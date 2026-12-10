@@ -820,3 +820,51 @@ pub fn entry_check_eq_injection_q(
         m, &decl_name,
     )?))
 }
+
+/// `ext.getState (← getEnv)` for one of `Homo.lean`'s simple scoped extensions, whose states'
+/// `Inhabited` instance is the empty tree (`NameSet` and `NameMap`).
+fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+        ext.clone(),
+    );
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    // `Std.DTreeMap.Internal.Impl.leaf`, the empty tree.
+    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
+    lean_calls::lean::scoped_env_extension::get_state(
+        &inst,
+        &ext,
+        slean_core::rt::core_m::CoreOps::env(m),
+        &async_mode,
+        false,
+    )
+}
+
+/// `getHomoTheorems` (`Homo.lean`, tactic-meta track): the `[grind hom]` rules.
+pub fn get_homo_theorems(
+    m: &mut lean_types::monad::CoreM<'_>,
+) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
+    lean_calls::lean::meta::sym::simp::theorems::get_theorems(
+        m,
+        lean_calls::lean::meta::tactic::grind::homo::HOMO_EXT.get(),
+    )
+}
+
+/// `getHomoSourceTypes` (`Homo.lean`, tactic-meta track): the head constants of the
+/// homomorphism source types.
+pub fn get_homo_source_types(m: &mut lean_types::monad::CoreM<'_>) -> Res<TreeSet<Name>> {
+    Ok(TreeSet::from_obj(homo_ext_state(
+        m,
+        lean_calls::lean::meta::tactic::grind::homo::HOMO_SOURCE_TYPES_EXT.get(),
+    )))
+}
+
+/// `getHomoPredTheorems` (`Homo.lean`, tactic-meta track): the `[grind hom_pred]` theorems by
+/// trigger symbol.
+pub fn get_homo_pred_theorems(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
+    Ok(homo_ext_state(
+        m,
+        lean_calls::lean::meta::tactic::grind::homo::HOMO_PRED_EXT.get(),
+    ))
+}
