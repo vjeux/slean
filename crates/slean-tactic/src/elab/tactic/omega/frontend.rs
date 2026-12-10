@@ -103,6 +103,65 @@ names! {
     N_AND_OR_NOT_AND_NOT_OF_IFF = ["Lean", "Omega", "Decidable", "and_or_not_and_not_of_iff"];
     N_LE_OF_LE_OF_EQ = ["le_of_le_of_eq"];
     N_TRACE_OMEGA = ["omega"];
+    N_LC_EVAL = ["Lean", "Omega", "LinearCombo", "eval"];
+    N_LC_ADD_EVAL = ["Lean", "Omega", "LinearCombo", "add_eval"];
+    N_LC_SUB_EVAL = ["Lean", "Omega", "LinearCombo", "sub_eval"];
+    N_LC_NEG_EVAL = ["Lean", "Omega", "LinearCombo", "neg_eval"];
+    N_LC_MUL_EVAL = ["Lean", "Omega", "LinearCombo", "mul_eval"];
+    N_INT_ADD_CONGR = ["Lean", "Omega", "Int", "add_congr"];
+    N_INT_SUB_CONGR = ["Lean", "Omega", "Int", "sub_congr"];
+    N_INT_NEG_CONGR = ["Lean", "Omega", "Int", "neg_congr"];
+    N_INT_MUL_CONGR = ["Lean", "Omega", "Int", "mul_congr"];
+    N_COEFFS_IS_ZERO = ["Lean", "Omega", "Coeffs", "isZero"];
+    N_HSUB = ["HSub", "hSub"];
+    N_HMUL = ["HMul", "hMul"];
+    N_HDIV = ["HDiv", "hDiv"];
+    N_HMOD = ["HMod", "hMod"];
+    N_HPOW = ["HPow", "hPow"];
+    N_HSHL = ["HShiftLeft", "hShiftLeft"];
+    N_HSHR = ["HShiftRight", "hShiftRight"];
+    N_NEG_NEG = ["Neg", "neg"];
+    N_MIN = ["Min", "min"];
+    N_MAX = ["Max", "max"];
+    N_NAT_CAST = ["Nat", "cast"];
+    N_PROD_FST = ["Prod", "fst"];
+    N_PROD_SND = ["Prod", "snd"];
+    N_PROD_MK = ["Prod", "mk"];
+    N_INT_NEG_SUCC = ["Int", "negSucc"];
+    N_OF_NAT = ["OfNat", "ofNat"];
+    N_INT_TO_NAT = ["Int", "toNat"];
+    N_INT_NAT_ABS = ["Int", "natAbs"];
+    N_FIN_VAL = ["Fin", "val"];
+    N_INT_EMOD_DEF = ["Int", "emod_def"];
+    N_INT_EDIV_ZERO = ["Int", "ediv_zero"];
+    N_INT_EDIV_NEG = ["Int", "ediv_neg"];
+    N_INT_MIN_DEF = ["Int", "min_def"];
+    N_INT_MAX_DEF = ["Int", "max_def"];
+    N_INT_POW_SUCC = ["Int", "pow_succ"];
+    N_PROD_FST_MK = ["Lean", "Omega", "Prod", "fst_mk"];
+    N_PROD_SND_MK = ["Lean", "Omega", "Prod", "snd_mk"];
+    N_INT_NEG_SUCC_EQ = ["Int", "negSucc_eq"];
+    N_INT_NAT_CAST_SUCC = ["Int", "natCast_succ"];
+    N_INT_NAT_CAST_ADD = ["Int", "natCast_add"];
+    N_INT_NAT_CAST_MUL = ["Int", "natCast_mul"];
+    N_INT_OF_NAT_MUL_NONNEG = ["Lean", "Omega", "Int", "ofNat_mul_nonneg"];
+    N_INT_NAT_CAST_EDIV = ["Int", "natCast_ediv"];
+    N_INT_NAT_CAST_OF_NAT = ["Lean", "Omega", "Int", "natCast_ofNat"];
+    N_INT_NAT_CAST_EMOD = ["Int", "natCast_emod"];
+    N_INT_OF_NAT_SUB_SUB = ["Lean", "Omega", "Int", "ofNat_sub_sub"];
+    N_INT_OF_NAT_POW = ["Lean", "Omega", "Int", "ofNat_pow"];
+    N_INT_OF_NAT_FST_MK = ["Lean", "Omega", "Int", "ofNat_fst_mk"];
+    N_INT_OF_NAT_SND_MK = ["Lean", "Omega", "Int", "ofNat_snd_mk"];
+    N_INT_OF_NAT_MIN = ["Lean", "Omega", "Int", "ofNat_min"];
+    N_INT_OF_NAT_MAX = ["Lean", "Omega", "Int", "ofNat_max"];
+    N_INT_TO_NAT_EQ_MAX = ["Int", "toNat_eq_max"];
+    N_INT_OF_NAT_SHL = ["Lean", "Omega", "Int", "ofNat_shiftLeft_eq"];
+    N_INT_OF_NAT_SHR = ["Lean", "Omega", "Int", "ofNat_shiftRight_eq_div_pow"];
+    N_INT_OF_NAT_NAT_ABS = ["Lean", "Omega", "Int", "ofNat_natAbs"];
+    N_FIN_OF_NAT_VAL_ADD = ["Lean", "Omega", "Fin", "ofNat_val_add"];
+    N_FIN_OF_NAT_VAL_MUL = ["Lean", "Omega", "Fin", "ofNat_val_mul"];
+    N_FIN_OF_NAT_VAL_SUB = ["Lean", "Omega", "Fin", "ofNat_val_sub"];
+    N_FIN_OF_NAT_VAL_NAT_CAST = ["Lean", "Omega", "Fin", "ofNat_val_natCast"];
 }
 
 fn cnst(n: &LeanStatic<Name>, us: Vec<Level>) -> Expr {
@@ -693,6 +752,604 @@ pub fn process_facts(m: &mut OmegaM<'_>, mut p: MetaProblem) -> MetaResult<(Meta
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// `asLinearCombo`
+
+type Lc = lean_types::init::omega::linear_combo::LinearCombo;
+
+/// A linear combination, the `OmegaM Expr` closure proving that it evaluates to the expression
+/// at the atoms, and the new facts.
+type LcResult = (Lc, Obj, Vec<Expr>);
+
+fn lc_to_expr(lc: &Lc) -> Expr {
+    let inst = lean_calls::lean::elab::tactic::omega::core::INST_TO_EXPR_LINEAR_COMBO.get();
+    Expr::from_obj(
+        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
+            .apply1(lc.clone().into_obj()),
+    )
+}
+
+/// `toExpr (c : Coeffs)`: the coefficients argument of `toExpr` of a linear combination.
+fn coeffs_to_expr(c: &List<Int>) -> Expr {
+    let lc = Lc::mk(Int::from_i64(0), c.clone());
+    match lc_to_expr(&lc).view() {
+        ExprView::App { arg, .. } => arg.clone(),
+        _ => unreachable!("LinearCombo.mk c x"),
+    }
+}
+
+fn int_to_expr(i: &Int) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_INT.get();
+    Expr::from_obj(
+        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
+            .apply1(i.clone().into_obj()),
+    )
+}
+
+fn nat_to_expr(n: &Nat) -> Expr {
+    let inst = lean_calls::lean::to_expr::INST_TO_EXPR_NAT.get();
+    Expr::from_obj(
+        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
+            .apply1(n.clone().into_obj()),
+    )
+}
+
+/// An `OmegaM Expr` closure running `f`.
+fn proof_fn(f: impl Fn(&mut OmegaM<'_>) -> Result<Expr, Obj> + 'static) -> Obj {
+    Closure::from_monadic_fn::<OmegaFamily>(0, move |m, _| f(m).map(|e| e.into_obj())).into_obj()
+}
+
+fn meta_err<T>(r: MetaResult<T>) -> Result<T, Obj> {
+    r.map_err(|e| e.into_obj())
+}
+
+fn app_parts(e: &Expr) -> (Option<Name>, Vec<Expr>) {
+    match e.get_app_fn().view() {
+        ExprView::Const { decl_name, .. } => (Some(decl_name.clone()), e.get_app_args()),
+        _ => (None, e.get_app_args()),
+    }
+}
+
+fn is(f: &Option<Name>, n: &LeanStatic<Name>) -> bool {
+    f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
+}
+
+/// `mkAtomLinearCombo e`.
+fn mk_atom_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
+    let (n, facts) = super::omega_m::lookup(m, e.clone())?;
+    let lc = lean_calls::init::omega::linear_combo::coordinate(&n);
+    let e2 = e.clone();
+    let prf =
+        proof_fn(move |m| meta_err(orig::mk_coordinate_eval_atoms_eq(m, e2.clone(), n.clone())));
+    Ok((lc, prf, facts.unwrap_or_default()))
+}
+
+/// `mkEvalRflProof e lc`, as a closure.
+fn eval_rfl_proof(e: &Expr, lc: &Lc) -> Obj {
+    let (e, lc) = (e.clone(), lc.clone());
+    proof_fn(move |m| meta_err(orig::mk_eval_rfl_proof(m, e.clone(), &lc)))
+}
+
+fn omega_cache(m: &mut OmegaM<'_>) -> Obj {
+    m.get_state()
+}
+
+/// `asLinearCombo e`: `asLinearComboImpl e` through the cache of visited expressions.
+pub fn as_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
+    use lean_calls::lean_std::data::hash_map::basic as hm;
+    type CacheMap = lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Prod<Lc, Obj>>;
+    let cache = CacheMap::from_obj(omega_cache(m));
+    if let Some(hit) = hm::get_q(expr_beq(), expr_hashable(), &cache, e.clone()).get() {
+        slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+            slean_core::m!("Found in cache: ", e.clone())
+        })?;
+        let (lc, prf) = (hit.fst().clone(), hit.snd().clone());
+        // The cached `OmegaM' Expr`, lifted to `OmegaM`.
+        let lifted = proof_fn(move |m| {
+            Closure::from_obj(prf.clone())
+                .call(m.inner_mut(), Vec::new())
+                .map(Expr::from_obj)
+        });
+        return Ok((lc, lifted, Vec::new()));
+    }
+    let (lc, proof, facts) = as_linear_combo_impl(m, e)?;
+    // `proof.run' cache`: the proof run with the cache as it is now.
+    let cache_now = omega_cache(m);
+    let p2 = proof.clone();
+    let run_prime =
+        Closure::from_monadic_fn::<lean_types::monad::OmegaPrimeFamily>(0, move |m, _| {
+            let (r, _) = lean_obj::monad::StateLayer::run(
+                cache_now.clone(),
+                lean_obj::monad::MonadHandle::reborrow(m),
+                |om| Closure::from_obj(p2.clone()).call(om, Vec::new()),
+            );
+            r
+        });
+    let mut st = m.state();
+    let (k, lc2) = (e.clone(), lc.clone());
+    st.update(|c| {
+        hm::insert(
+            expr_beq(),
+            expr_hashable(),
+            CacheMap::from_obj(c),
+            k,
+            Prod::new(lc2, run_prime.into_obj()),
+        )
+        .into_obj()
+    });
+    drop(st);
+    Ok((lc, proof, facts))
+}
+
+/// `asLinearComboImpl.rewrite lhs rw`: `rw : lhs = rhs` and `rhs` as a linear combination.
+fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
+    let ty = slean_meta::basic::MetaOps::infer_type(meta(m), rw.clone())?;
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        slean_core::m!(
+            "rewriting ",
+            lhs.clone(),
+            " via ",
+            rw.clone(),
+            " : ",
+            ty.clone()
+        )
+    })?;
+    // `Expr.eq?`: `isAppOfArity ``Eq 3`, without cleaning annotations.
+    let (head, targs) = app_parts(&ty);
+    let rhs = (is(&head, &N_EQ) && targs.len() == 3).then(|| targs[2].clone());
+    let Some(rhs) = rhs else {
+        panic!("Invalid rewrite rule in `asLinearCombo`");
+    };
+    let (lc, prf, facts) = as_linear_combo(m, &rhs)?;
+    let prf2 = proof_fn(move |m| {
+        let p = Closure::from_obj(prf.clone())
+            .call(m, Vec::new())
+            .map(Expr::from_obj)?;
+        meta_err(lean_calls::lean::meta::app_builder::mk_eq_trans(
+            meta(m),
+            rw.clone(),
+            p,
+        ))
+    });
+    Ok((lc, prf2, facts))
+}
+
+/// `mkEqTrans (← mkAppM congr (← prfs…)) (← mkEqSymm eval)`.
+fn congr_proof(
+    m: &mut OmegaM<'_>,
+    congr: &LeanStatic<Name>,
+    prfs: &[Obj],
+    eval: Expr,
+) -> Result<Expr, Obj> {
+    let mut args = Vec::with_capacity(prfs.len());
+    for p in prfs {
+        args.push(
+            Closure::from_obj(p.clone())
+                .call(m, Vec::new())
+                .map(Expr::from_obj)?,
+        );
+    }
+    let c = meta_err(calls::mk_app_m(meta(m), congr.get(), &args))?;
+    let s = meta_err(lean_calls::lean::meta::app_builder::mk_eq_symm(
+        meta(m),
+        eval,
+    ))?;
+    meta_err(lean_calls::lean::meta::app_builder::mk_eq_trans(
+        meta(m),
+        c,
+        s,
+    ))
+}
+
+fn atoms_coeffs_err(m: &mut OmegaM<'_>) -> Result<Expr, Obj> {
+    meta_err(super::omega_m::atoms_coeffs(m))
+}
+
+/// `asLinearComboImpl e`: `e` as a linear combination, pushing casts and unfolding `%`.
+pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
+    use lean_calls::init::omega::linear_combo as lcf;
+    slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
+        slean_core::m!("processing ", e.clone())
+    })?;
+    if let Some(i) = super::omega_m::ground_int_q(e) {
+        let lc = Lc::mk(i, List::nil());
+        let prf = eval_rfl_proof(e, &lc);
+        return Ok((lc, prf, Vec::new()));
+    }
+    if let ExprView::Fvar { fvar_id } = e.view() {
+        let v = lean_calls::lean::meta::basic::get_value_q(meta(m), fvar_id.clone(), false)?;
+        return match v.get().cloned() {
+            Some(v) => {
+                let rw = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), v)?;
+                rewrite(m, e, rw)
+            }
+            None => mk_atom_linear_combo(m, e),
+        };
+    }
+    let (f, args) = app_parts(e);
+    let n = args.len();
+    if is(&f, &N_HADD) && n == 6 {
+        let (l1, p1, f1) = as_linear_combo(m, &args[4])?;
+        let (l2, p2, f2) = as_linear_combo(m, &args[5])?;
+        let (a, b) = (l1.clone(), l2.clone());
+        let prf = proof_fn(move |m| {
+            let eval = [lc_to_expr(&a), lc_to_expr(&b), atoms_coeffs_err(m)?]
+                .into_iter()
+                .fold(cnst(&N_LC_ADD_EVAL, vec![]), Expr::app);
+            congr_proof(m, &N_INT_ADD_CONGR, &[p1.clone(), p2.clone()], eval)
+        });
+        let mut facts = f1;
+        facts.extend(f2);
+        return Ok((lcf::add(l1, l2), prf, facts));
+    }
+    if is(&f, &N_HSUB) && n == 6 {
+        let (l1, p1, f1) = as_linear_combo(m, &args[4])?;
+        let (l2, p2, f2) = as_linear_combo(m, &args[5])?;
+        let (a, b) = (l1.clone(), l2.clone());
+        let prf = proof_fn(move |m| {
+            let eval = [lc_to_expr(&a), lc_to_expr(&b), atoms_coeffs_err(m)?]
+                .into_iter()
+                .fold(cnst(&N_LC_SUB_EVAL, vec![]), Expr::app);
+            congr_proof(m, &N_INT_SUB_CONGR, &[p1.clone(), p2.clone()], eval)
+        });
+        let mut facts = f1;
+        facts.extend(f2);
+        return Ok((lcf::sub(l1, l2), prf, facts));
+    }
+    if is(&f, &N_NEG_NEG) && n == 3 {
+        let (l, p, facts) = as_linear_combo(m, &args[2])?;
+        let a = l.clone();
+        let prf = proof_fn(move |m| {
+            let eval = [lc_to_expr(&a), atoms_coeffs_err(m)?]
+                .into_iter()
+                .fold(cnst(&N_LC_NEG_EVAL, vec![]), Expr::app);
+            congr_proof(m, &N_INT_NEG_CONGR, &[p.clone()], eval)
+        });
+        return Ok((lcf::neg(l), prf, facts));
+    }
+    if is(&f, &N_HMUL) && n == 6 {
+        // `commitWhen`: the atoms and the cache are restored when the product is not linear.
+        let saved_state = m.inner_mut().get_state();
+        let saved_cache = m.get_state();
+        let (xl, xp, xf) = as_linear_combo(m, &args[4])?;
+        let (yl, yp, yf) = as_linear_combo(m, &args[5])?;
+        let zero = |c: &List<Int>| c.iter().all(|x| x == &Int::from_i64(0));
+        if zero(xl.coeffs()) || zero(yl.coeffs()) {
+            let (a, b) = (xl.clone(), yl.clone());
+            let prf = proof_fn(move |m| {
+                let is_zero =
+                    |c: &List<Int>| Expr::app(cnst(&N_COEFFS_IS_ZERO, vec![]), coeffs_to_expr(c));
+                let or = app(&N_OR, vec![is_zero(a.coeffs()), is_zero(b.coeffs())]);
+                let h = meta_err(lean_calls::lean::meta::app_builder::mk_decide_proof(
+                    meta(m),
+                    or,
+                ))?;
+                let eval = [lc_to_expr(&a), lc_to_expr(&b), atoms_coeffs_err(m)?, h]
+                    .into_iter()
+                    .fold(cnst(&N_LC_MUL_EVAL, vec![]), Expr::app);
+                congr_proof(m, &N_INT_MUL_CONGR, &[xp.clone(), yp.clone()], eval)
+            });
+            let mut facts = xf;
+            facts.extend(yf);
+            return Ok((lcf::mul(xl, yl), prf, facts));
+        }
+        m.inner_mut().state().update(|_| saved_state);
+        m.state().update(|_| saved_cache);
+        return mk_atom_linear_combo(m, e);
+    }
+    if is(&f, &N_HMOD) && n == 6 {
+        let (nn, k) = (args[4].clone(), args[5].clone());
+        return match super::omega_m::ground_nat_q(&k) {
+            Some(k2) => {
+                let k2 = int_to_expr(&Int::of_nat(&k2));
+                let lhs = calls::mk_app_m(meta(m), N_HMOD.get(), &[nn.clone(), k2.clone()])?;
+                rewrite(m, &lhs, app(&N_INT_EMOD_DEF, vec![nn, k2]))
+            }
+            None => mk_atom_linear_combo(m, e),
+        };
+    }
+    if is(&f, &N_HDIV) && n == 6 {
+        let (x, z) = (args[4].clone(), args[5].clone());
+        return match super::omega_m::ground_int_q(&z) {
+            Some(i) if i == Int::from_i64(0) => rewrite(m, e, app(&N_INT_EDIV_ZERO, vec![x])),
+            Some(i) => {
+                let e2 = calls::mk_app_m(meta(m), N_HDIV.get(), &[x.clone(), int_to_expr(&i)])?;
+                if i < Int::from_i64(0) {
+                    rewrite(m, &e2, app(&N_INT_EDIV_NEG, vec![x, int_to_expr(&i.neg())]))
+                } else {
+                    mk_atom_linear_combo(m, &e2)
+                }
+            }
+            None => mk_atom_linear_combo(m, e),
+        };
+    }
+    if (is(&f, &N_MIN) || is(&f, &N_MAX)) && n == 4 {
+        if super::omega_m::cfg(m).split_min_max() {
+            let def = if is(&f, &N_MIN) {
+                &N_INT_MIN_DEF
+            } else {
+                &N_INT_MAX_DEF
+            };
+            return rewrite(m, e, app(def, vec![args[2].clone(), args[3].clone()]));
+        }
+        return mk_atom_linear_combo(m, e);
+    }
+    if is(&f, &N_HPOW) && n == 6 {
+        let (b, k) = (args[4].clone(), args[5].clone());
+        return match succ_q(&k) {
+            None => mk_atom_linear_combo(m, e),
+            Some(k2) => match super::omega_m::ground_int_q(&b) {
+                Some(_) => rewrite(m, e, app(&N_INT_POW_SUCC, vec![b, k2])),
+                None => mk_atom_linear_combo(m, e),
+            },
+        };
+    }
+    if is(&f, &N_NAT_CAST) && n == 3 {
+        return if matches!(ty_of(&args[0]), Ty::Int) {
+            handle_nat_cast(m, e, &args[1], &args[2])
+        } else {
+            mk_atom_linear_combo(m, e)
+        };
+    }
+    if (is(&f, &N_PROD_FST) || is(&f, &N_PROD_SND)) && n == 3 {
+        let (alpha, beta, p) = (args[0].clone(), args[1].clone(), args[2].clone());
+        if let Some((us, x, y)) = prod_mk_parts(&p) {
+            if us.len() == 2 {
+                let lemma = if is(&f, &N_PROD_FST) {
+                    &N_PROD_FST_MK
+                } else {
+                    &N_PROD_SND_MK
+                };
+                let pf = [alpha, x, beta, y]
+                    .into_iter()
+                    .fold(cnst(lemma, us), Expr::app);
+                return rewrite(m, e, pf);
+            }
+        }
+        return mk_atom_linear_combo(m, e);
+    }
+    if is(&f, &N_INT_NEG_SUCC) && n == 1 {
+        return rewrite(m, e, app(&N_INT_NEG_SUCC_EQ, vec![args[0].clone()]));
+    }
+    mk_atom_linear_combo(m, e)
+}
+
+/// `.app (.app (.app (.app (.const ``Prod.mk us) _) _) x) y`: the levels, `x` and `y`.
+fn prod_mk_parts(p: &Expr) -> Option<(Vec<Level>, Expr, Expr)> {
+    let ExprView::App { r#fn: f1, arg: y } = p.view() else {
+        return None;
+    };
+    let ExprView::App { r#fn: f2, arg: x } = f1.view() else {
+        return None;
+    };
+    let ExprView::App { r#fn: f3, .. } = f2.view() else {
+        return None;
+    };
+    let ExprView::App { r#fn: f4, .. } = f3.view() else {
+        return None;
+    };
+    let ExprView::Const { decl_name, us } = f4.view() else {
+        return None;
+    };
+    if !calls::name_beq(decl_name, N_PROD_MK.get()) {
+        return None;
+    }
+    Some((us.iter().cloned().collect(), x.clone(), y.clone()))
+}
+
+fn is_level_zero(l: &Level) -> bool {
+    matches!(l.view(), lean_types::lean::level::LevelView::Zero)
+}
+
+/// `asLinearComboImpl.handleNatCast e i n`: `((n : Nat) : Int)`, with the cast pushed inside.
+fn handle_nat_cast(m: &mut OmegaM<'_>, e: &Expr, i: &Expr, n: &Expr) -> MetaResult<LcResult> {
+    if let ExprView::Fvar { fvar_id } = n.view() {
+        let v = lean_calls::lean::meta::basic::get_value_q(meta(m), fvar_id.clone(), false)?;
+        return match v.get().cloned() {
+            Some(v) => {
+                let c = [cnst(&N_INT, vec![]), i.clone(), v]
+                    .into_iter()
+                    .fold(cnst(&N_NAT_CAST, vec![Level::zero()]), Expr::app);
+                let rw = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), c)?;
+                rewrite(m, e, rw)
+            }
+            None => mk_atom_linear_combo(m, e),
+        };
+    }
+    let (f, a) = app_parts(n);
+    let k = a.len();
+    let two = |m: &mut OmegaM<'_>, lemma: &LeanStatic<Name>| {
+        rewrite(m, e, app(lemma, vec![a[4].clone(), a[5].clone()]))
+    };
+    if is(&f, &N_NAT_SUCC) && k == 1 {
+        return rewrite(m, e, app(&N_INT_NAT_CAST_SUCC, vec![a[0].clone()]));
+    }
+    if is(&f, &N_HADD) && k == 6 {
+        return two(m, &N_INT_NAT_CAST_ADD);
+    }
+    if is(&f, &N_HMUL) && k == 6 {
+        let (lc, prf, facts) = two(m, &N_INT_NAT_CAST_MUL)?;
+        let fact = app(&N_INT_OF_NAT_MUL_NONNEG, vec![a[4].clone(), a[5].clone()]);
+        let facts = if facts.iter().any(|f| calls::expr_eqv(f, &fact)) {
+            facts
+        } else {
+            let mut v = vec![fact];
+            v.extend(facts);
+            v
+        };
+        return Ok((lc, prf, facts));
+    }
+    if is(&f, &N_HDIV) && k == 6 {
+        return two(m, &N_INT_NAT_CAST_EDIV);
+    }
+    if is(&f, &N_OF_NAT) && k == 3 {
+        return rewrite(m, e, app(&N_INT_NAT_CAST_OF_NAT, vec![a[1].clone()]));
+    }
+    if is(&f, &N_HMOD) && k == 6 {
+        return two(m, &N_INT_NAT_CAST_EMOD);
+    }
+    if is(&f, &N_HSUB) && k == 6 {
+        let inner = &a[4];
+        let (g, b) = match inner.view() {
+            ExprView::App { .. } => app_parts(inner),
+            _ => (None, Vec::new()),
+        };
+        // `mkApp6 (.const ``HSub.hSub _) _ _ _ _ a b`: a constant head, exactly six arguments.
+        if is(&g, &N_HSUB) && b.len() == 6 {
+            return rewrite(
+                m,
+                e,
+                app(
+                    &N_INT_OF_NAT_SUB_SUB,
+                    vec![b[4].clone(), b[5].clone(), a[5].clone()],
+                ),
+            );
+        }
+        return mk_atom_linear_combo(m, e);
+    }
+    if is(&f, &N_HPOW) && k == 6 {
+        return match super::omega_m::ground_nat_q(&a[4]) {
+            Some(_) => two(m, &N_INT_OF_NAT_POW),
+            None => mk_atom_linear_combo(m, e),
+        };
+    }
+    if (is(&f, &N_PROD_FST) || is(&f, &N_PROD_SND)) && k == 3 {
+        if let Some((us, x, y)) = prod_mk_parts(&a[2]) {
+            if us.len() == 2 {
+                if is(&f, &N_PROD_FST) && is_level_zero(&us[0]) {
+                    let pf = [a[1].clone(), x, y]
+                        .into_iter()
+                        .fold(cnst(&N_INT_OF_NAT_FST_MK, vec![us[1].clone()]), Expr::app);
+                    return rewrite(m, e, pf);
+                }
+                if is(&f, &N_PROD_SND) && is_level_zero(&us[1]) {
+                    let pf = [a[0].clone(), x, y]
+                        .into_iter()
+                        .fold(cnst(&N_INT_OF_NAT_SND_MK, vec![us[0].clone()]), Expr::app);
+                    return rewrite(m, e, pf);
+                }
+            }
+        }
+        return mk_atom_linear_combo(m, e);
+    }
+    if is(&f, &N_MIN) && k == 4 {
+        return rewrite(
+            m,
+            e,
+            app(&N_INT_OF_NAT_MIN, vec![a[2].clone(), a[3].clone()]),
+        );
+    }
+    if is(&f, &N_MAX) && k == 4 {
+        return rewrite(
+            m,
+            e,
+            app(&N_INT_OF_NAT_MAX, vec![a[2].clone(), a[3].clone()]),
+        );
+    }
+    if is(&f, &N_INT_TO_NAT) && k == 1 {
+        return rewrite(m, e, app(&N_INT_TO_NAT_EQ_MAX, vec![a[0].clone()]));
+    }
+    if is(&f, &N_HSHL) && k == 6 {
+        return two(m, &N_INT_OF_NAT_SHL);
+    }
+    if is(&f, &N_HSHR) && k == 6 {
+        return two(m, &N_INT_OF_NAT_SHR);
+    }
+    if is(&f, &N_INT_NAT_ABS) && k == 1 {
+        if super::omega_m::cfg(m).split_nat_abs() {
+            return rewrite(m, e, app(&N_INT_OF_NAT_NAT_ABS, vec![a[0].clone()]));
+        }
+        return mk_atom_linear_combo(m, e);
+    }
+    if is(&f, &N_FIN_VAL) && k == 2 {
+        return handle_fin_val(m, e, i, &a[0], &a[1]);
+    }
+    mk_atom_linear_combo(m, e)
+}
+
+/// `asLinearComboImpl.handleFinVal e i n x`: `((x : Fin n) : Nat) : Int)`.
+fn handle_fin_val(
+    m: &mut OmegaM<'_>,
+    e: &Expr,
+    i: &Expr,
+    n: &Expr,
+    x: &Expr,
+) -> MetaResult<LcResult> {
+    if let ExprView::Fvar { fvar_id } = x.view() {
+        let v = lean_calls::lean::meta::basic::get_value_q(meta(m), fvar_id.clone(), false)?;
+        return match v.get().cloned() {
+            Some(v) => {
+                let val = app(&N_FIN_VAL, vec![n.clone(), v]);
+                let c = [cnst(&N_INT, vec![]), i.clone(), val]
+                    .into_iter()
+                    .fold(cnst(&N_NAT_CAST, vec![Level::zero()]), Expr::app);
+                let rw = super::omega_m::mk_eq_refl_with_expected_type(meta(m), e.clone(), c)?;
+                rewrite(m, e, rw)
+            }
+            None => mk_atom_linear_combo(m, e),
+        };
+    }
+    let (f, a) = app_parts(x);
+    let nat = lean_calls::lean::expr::nat_q(n.clone()).get().cloned();
+    if is(&f, &N_HADD) && a.len() == 6 {
+        return rewrite(
+            m,
+            e,
+            app(
+                &N_FIN_OF_NAT_VAL_ADD,
+                vec![n.clone(), a[4].clone(), a[5].clone()],
+            ),
+        );
+    }
+    if is(&f, &N_HMUL) && a.len() == 6 {
+        return rewrite(
+            m,
+            e,
+            app(
+                &N_FIN_OF_NAT_VAL_MUL,
+                vec![n.clone(), a[4].clone(), a[5].clone()],
+            ),
+        );
+    }
+    if is(&f, &N_HSUB) && a.len() == 6 && nat.is_some() {
+        return rewrite(
+            m,
+            e,
+            app(
+                &N_FIN_OF_NAT_VAL_SUB,
+                vec![n.clone(), a[4].clone(), a[5].clone()],
+            ),
+        );
+    }
+    if is(&f, &N_OF_NAT) && a.len() == 3 {
+        if let Some(mm) = nat {
+            if mm.is_zero() {
+                return mk_atom_linear_combo(m, e);
+            }
+            if let ExprView::Lit { a0: lit } = a[1].view() {
+                if let lean_types::lean::expr::LiteralView::NatVal { val: y } = lit.view() {
+                    let y = y.clone();
+                    let r = y.modulo(&mm);
+                    let refl =
+                        lean_calls::lean::meta::app_builder::mk_eq_refl(meta(m), nat_to_expr(&r))?;
+                    let pf = app(
+                        &N_FIN_OF_NAT_VAL_NAT_CAST,
+                        vec![
+                            nat_to_expr(&mm.sub(&Nat::small(1))),
+                            nat_to_expr(&y),
+                            Expr::lit(lean_types::lean::expr::Literal::nat_val(r)),
+                            refl,
+                        ],
+                    );
+                    return rewrite(m, e, pf);
+                }
+            }
+            return mk_atom_linear_combo(m, e);
+        }
+    }
+    mk_atom_linear_combo(m, e)
+}
+
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
@@ -741,5 +1398,33 @@ pub mod exports {
         crate::init_ports();
         let (p, n) = super::process_facts(m, p)?;
         Ok(Prod::new(p, n))
+    }
+
+    fn lc_result(r: LcResult) -> Prod<Lc, Prod<Obj, List<Expr>>> {
+        Prod::new(r.0, Prod::new(r.1, List::from_vec(r.2)))
+    }
+
+    pub fn as_linear_combo(
+        m: &mut OmegaM<'_>,
+        e: Expr,
+    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
+        crate::init_ports();
+        Ok(lc_result(super::as_linear_combo(m, &e)?))
+    }
+
+    pub fn as_linear_combo_impl(
+        m: &mut OmegaM<'_>,
+        e: Expr,
+    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
+        crate::init_ports();
+        Ok(lc_result(super::as_linear_combo_impl(m, &e)?))
+    }
+
+    pub fn mk_atom_linear_combo(
+        m: &mut OmegaM<'_>,
+        e: Expr,
+    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
+        crate::init_ports();
+        Ok(lc_result(super::mk_atom_linear_combo(m, &e)?))
     }
 }
