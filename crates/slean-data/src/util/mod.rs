@@ -17,6 +17,7 @@ pub mod lean_options;
 pub mod misc;
 pub mod monad_backtrack;
 pub mod num_objs;
+pub mod param_minimizer;
 pub mod path;
 pub mod profiler;
 pub mod ptr_set;
