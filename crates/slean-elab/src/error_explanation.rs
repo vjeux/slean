@@ -77,3 +77,39 @@ pub mod entries {
         m.finish(r)
     }
 }
+
+/// `macroDeclMap` (private): each named-error macro's kind to the module and the declaration
+/// its expansion needs.
+pub fn macro_decl_map() -> lean_obj::Obj {
+    use lean_types::prelude::*;
+    let pair = |a: lean_obj::Obj, b: lean_obj::Obj| lean_obj::Obj::new_ctor(0, [a, b], 0).finish();
+    let entry = |kind: &str, module: &str, decl: &str| {
+        pair(
+            term(kind).into_obj(),
+            pair(
+                name(&["Lean", module]).into_obj(),
+                name(&["Lean", decl]).into_obj(),
+            ),
+        )
+    };
+    let entries = vec![
+        entry("throwNamedErrorMacro", "Exception", "throwNamedError"),
+        entry("throwNamedErrorAtMacro", "Exception", "throwNamedErrorAt"),
+        entry("logNamedErrorMacro", "Log", "logNamedError"),
+        entry("logNamedErrorAtMacro", "Log", "logNamedErrorAt"),
+        entry("logNamedWarningMacro", "Log", "logNamedWarning"),
+        entry("logNamedWarningAtMacro", "Log", "logNamedWarningAt"),
+    ];
+    let l = lean_types::List::from_vec(
+        entries
+            .into_iter()
+            .map(lean_types::Prod::<Name, lean_obj::Obj>::from_obj)
+            .collect(),
+    );
+    lean_calls::lean_std::data::hash_map::basic::of_list(
+        lean_calls::init::prelude::INST_B_EQ.get().clone(),
+        lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+        l,
+    )
+    .into_obj()
+}

@@ -1385,3 +1385,4 @@ Lean.Elab.ErrorExplanation.expandNamedErrorMacro = error_explanation::entries::e
 # pending (batch off until the landing gate): Lean.Elab.Term.MatchExpr.main = match_expr::gen_entries::main
 # pending (batch off until the landing gate): Lean.Elab.Term.expandMatchExpr = match_expr::gen_entries::expand_match_expr
 # pending (batch off until the landing gate): Lean.Elab.Term.expandLetExpr = match_expr::gen_entries::expand_let_expr
+# pending (batch off until the landing gate): _private.Lean.Elab.ErrorExplanation.0.Lean.Elab.ErrorExplanation.macroDeclMap = error_explanation::macro_decl_map
