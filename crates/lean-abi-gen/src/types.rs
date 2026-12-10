@@ -558,7 +558,7 @@ impl TypeDb {
     /// Loads the closure of `Init`, `Std`, `Lean` and `Lake` from a toolchain's `lib/lean`.
     pub fn load(lib: &Path) -> Result<TypeDb, String> {
         let mut modules: Vec<String> = Vec::new();
-        for root in ["Init", "Std", "Lean", "Lake"] {
+        for root in ["Init", "Std", "Lean", "Lake", "LeanExport"] {
             modules.push(root.to_string());
             modules_under(&lib.join(root), root, &mut modules);
         }

@@ -2179,6 +2179,10 @@ pub use crate::generated::lean::widget::user_widget::_577854155_hygCtx_hyg1Api a
 pub use crate::generated::lean::widget::user_widget::ToModuleApi as _;
 pub use crate::generated::lean::widget::user_widget::UserWidgetDefinitionApi as _;
 pub use crate::generated::lean::widget::user_widget::WidgetSourceApi as _;
+pub use crate::generated::lean_export::basic::ContextApi as _;
+pub use crate::generated::lean_export::basic::StateApi as _;
+pub use crate::generated::lean_export::parse::ExportedEnvApi as _;
+pub use crate::generated::lean_export::parse::StateApi as _;
 pub use crate::generated::lean_std::r#async::basic::MaybeTaskApi as _;
 pub use crate::generated::lean_std::r#async::basic::MonadAsyncApi as _;
 pub use crate::generated::lean_std::r#async::basic::MonadAwaitApi as _;

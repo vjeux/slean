@@ -45,7 +45,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
         let i = args.iter().position(|a| a == "--skeleton").unwrap_or(0);
         let env = slean_ir::fileenv::FileEnv::open_modules(
-            &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
             &search,
         )?;
         let mut st = slean_term::Local::new(tdb.db.terms());
@@ -184,7 +184,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let tdb = TypeDb::load(&search[0])?;
         let i = args.iter().position(|a| a == "--sig").unwrap_or(0);
         let env = slean_ir::fileenv::FileEnv::open_modules(
-            &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
             &search,
         )?;
         let mut st = slean_term::Local::new(tdb.db.terms());
@@ -323,7 +323,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !listed.is_empty() {
         let search = vec![sysroot.join("lib").join("lean")];
         let env = slean_ir::fileenv::FileEnv::open_modules(
-            &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
             &search,
         )?;
         let mut st = slean_term::Local::new(tdb.db.terms());
@@ -477,7 +477,9 @@ fn scan_inputs(
         .collect();
     pkgs.sort();
     search.extend(pkgs);
-    let mut roots: Vec<String> = ["Init", "Std", "Lean", "Lake"].map(String::from).to_vec();
+    let mut roots: Vec<String> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+        .map(String::from)
+        .to_vec();
     for dir in &search[1..] {
         roots.extend(roots_of(dir));
     }
@@ -707,7 +709,8 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
     // LakeMain: Lake.CLI.Main's modules are imported only from there.
     let env = slean_ir::fileenv::FileEnv::open_modules(
-        &["Init", "Std", "Lean", "Lake", "LakeMain"].map(slean_ir::name::Name::from_dotted),
+        &["Init", "Std", "Lean", "Lake", "LakeMain", "LeanExport"]
+            .map(slean_ir::name::Name::from_dotted),
         &search,
     )?;
     let mut st = slean_term::Local::new(tdb.db.terms());
@@ -1034,7 +1037,7 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
     let env = slean_ir::fileenv::FileEnv::open_modules(
-        &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+        &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
         &search,
     )?;
     let mut st = slean_term::Local::new(tdb.db.terms());
@@ -1198,7 +1201,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
     // slean's lean-patches are on both sides; the sysroot's otherwise.
     let built = dir.parent().map(|p| p.join("lean")).filter(|p| p.is_dir());
     let search = vec![built.unwrap_or_else(|| sysroot.join("lib").join("lean"))];
-    let roots: Vec<Name> = ["Init", "Std", "Lean", "Lake"]
+    let roots: Vec<Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
         .map(Name::from_dotted)
         .to_vec();
     let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
