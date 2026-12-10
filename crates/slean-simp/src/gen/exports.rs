@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5596e4577fc8197b
+//! ports.txt fingerprint: 054f81b6fa889079
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -38,8 +38,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Lean_Util_SortExprs, runtime_initialize_Lean_Meta_IntInstTesters, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_KExprMap, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_LitValues] meta [];
     forward [
-        l_Int_Internal_Linear_Expr_applyPerm(O, O) -> O; // Int.Internal.Linear.Expr.applyPerm def (@& Object, Object) : Object
-        l_Int_Internal_Linear_Expr_applyPerm___boxed(O, O) -> O; // Int.Internal.Linear.Expr.applyPerm (boxed)
         l_Int_Internal_Linear_instReprExpr__lean_repr(O, O) -> O; // Int.Internal.Linear.instReprExpr_lean.repr def (Object, @& TObject) : TObject
         l_Int_Internal_Linear_instReprExpr__lean_repr___boxed(O, O) -> O; // Int.Internal.Linear.instReprExpr_lean.repr (boxed)
         l_Int_Internal_Linear_instReprPoly__lean_repr(O, O) -> O; // Int.Internal.Linear.instReprPoly_lean.repr def (Object, @& TObject) : TObject
@@ -100,6 +98,10 @@ lean_obj::export! {
         fn l_Int_Internal_Linear_Poly_denoteExpr(x0: lean_obj::Obj, x1: lean_types::init::data::int::linear::Poly, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Int_Internal_Linear_Poly_denoteExpr___boxed;
         red_arg l_Int_Internal_Linear_Poly_denoteExpr___redArg(x0, x1, void) boxed l_Int_Internal_Linear_Poly_denoteExpr___redArg___boxed;
+    }
+    port "Int.Internal.Linear.Expr.applyPerm" = crate::arith::entry_int_expr_apply_perm {
+        fn l_Int_Internal_Linear_Expr_applyPerm(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>, x1: lean_types::init::data::int::linear::Expr) -> lean_types::init::data::int::linear::Expr;
+        boxed l_Int_Internal_Linear_Expr_applyPerm___boxed;
     }
     global l_Lean_Meta_Simp_Arith_Int_instToExprPoly = crate::inst_globals::int_inst_to_expr_poly;
     global l_Lean_Meta_Simp_Arith_Int_instToExprExpr = crate::inst_globals::int_inst_to_expr_expr;
@@ -3617,24 +3619,9 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_simp_arith_int_basic_pending;
-    port "Int.Internal.Linear.Expr.applyPerm" = crate::arith::entry_int_expr_apply_perm {
-        fn l_Int_Internal_Linear_Expr_applyPerm(x0: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, lean_obj::Nat>, x1: lean_types::init::data::int::linear::Expr) -> lean_types::init::data::int::linear::Expr;
-        boxed l_Int_Internal_Linear_Expr_applyPerm___boxed;
-    }
-    global l_Lean_Meta_Simp_Arith_Int_instToExprPoly = crate::inst_globals::int_inst_to_expr_poly;
-    global l_Lean_Meta_Simp_Arith_Int_instToExprExpr = crate::inst_globals::int_inst_to_expr_expr;
-}
-
-lean_obj::export! {
     pending lean_meta_tactic_simp_arith_nat_basic_pending;
     global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr = crate::inst_globals::nat_inst_to_expr_linear_expr;
     global l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr = crate::inst_globals::nat_inst_to_expr_linear_cnstr;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_builtinsimprocs_nat_pending;
-    global l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_mkBEqNatInstance = crate::builtin_simprocs::nat::exports::mk_beq_nat_instance;
 }
 
 lean_obj::export! {
@@ -3693,14 +3680,6 @@ lean_obj::export! {
     global l_Lean_Meta_instLTOrigin = crate::inst_globals::inst_lt_origin;
     port "Lean.Meta.instToFormatSimpTheorem._lam_0" = crate::inst_globals::lams::to_format_simp_theorem {
         fn l_Lean_Meta_instToFormatSimpTheorem___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_simproc_pending;
-    global l_Lean_Meta_Simp_instToFormatSimprocEntry = crate::inst_globals::inst_to_format_simproc_entry;
-    port "Lean.Meta.Simp.instToFormatSimprocEntry._lam_0" = crate::inst_globals::lams::to_format_simproc_entry {
-        fn l_Lean_Meta_Simp_instToFormatSimprocEntry___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
