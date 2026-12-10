@@ -289,3 +289,153 @@ pub fn entry_solver_action(
 pub fn entry_mbtc(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     mbtc(m, goal, &kna, &kp)
 }
+
+// The tactic-script builders (`mkGrindStep`, `mkGrindSeq`, `mkGrindNext`, `mkGrindParen`): plain
+// nodes, and quotations built as they elaborate (kinds and atoms from the compiled closed
+// constants; atoms at `SourceInfo.fromRef ref false`).
+
+slean_sym::name! {
+    K_NULL = "null",
+    K_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
+    K_GRIND_SEQ1 = "Lean.Parser.Tactic.Grind.grindSeq1Indented",
+    K_DONE = "Lean.Parser.Tactic.Grind.done",
+    K_SKIP = "Lean.Parser.Tactic.Grind.skip",
+    K_PAREN = "Lean.Parser.Tactic.Grind.paren",
+    K_GRIND_NS = "Lean.Parser.Tactic.Grind",
+}
+
+fn k_next() -> lean_types::init::prelude::Name {
+    // `Lean.Parser.Tactic.Grind.«grind·_»`
+    lean_types::init::prelude::Name::str(
+        K_GRIND_NS.get().clone(),
+        lean_obj::LString::new("grind·_"),
+    )
+}
+
+fn plain(kind: &lean_types::init::prelude::Name, args: Vec<Syntax>) -> Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
+    Syntax::node(
+        SourceInfo::none(),
+        kind.clone(),
+        lean_obj::LArray::from_vec(args),
+    )
+}
+
+/// `mkGrindStep t`.
+pub fn mk_grind_step(t: &TSyntax) -> Syntax {
+    plain(
+        K_GRIND_STEP.get(),
+        vec![
+            Syntax::from_obj(t.obj().clone()),
+            plain(K_NULL.get(), Vec::new()),
+        ],
+    )
+}
+
+/// `mkGrindSeq s`: the steps of `s`, separated by empty null nodes.
+pub fn mk_grind_seq(s: &List<TSyntax>) -> Syntax {
+    let mut items = Vec::new();
+    for (i, t) in s.iter().enumerate() {
+        if i > 0 {
+            items.push(plain(K_NULL.get(), Vec::new()));
+        }
+        items.push(mk_grind_step(t));
+    }
+    plain(
+        K_GRIND_SEQ.get(),
+        vec![plain(K_GRIND_SEQ1.get(), vec![plain(K_NULL.get(), items)])],
+    )
+}
+
+fn core_ref_info(m: &mut lean_types::monad::CoreM<'_>) -> lean_types::init::prelude::SourceInfo {
+    let r = slean_core::rt::core_m::CoreOps::ref_(m);
+    lean_calls::init::prelude::from_ref(&r, false)
+}
+
+fn quoted(
+    info: &lean_types::init::prelude::SourceInfo,
+    kind: &lean_types::init::prelude::Name,
+    args: Vec<Syntax>,
+) -> TSyntax {
+    TSyntax::from_obj(
+        Syntax::node(info.clone(), kind.clone(), lean_obj::LArray::from_vec(args)).into_obj(),
+    )
+}
+
+fn atom(info: &lean_types::init::prelude::SourceInfo, s: &str) -> Syntax {
+    Syntax::atom(info.clone(), lean_obj::LString::new(s))
+}
+
+/// `mkGrindNext s`: `· t₁ … tₙ` (`· done` for an empty `s`).
+pub fn mk_grind_next(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) -> TSyntax {
+    let s = if s.is_nil() {
+        let info = core_ref_info(m);
+        List::from_vec(vec![quoted(&info, K_DONE.get(), vec![atom(&info, "done")])])
+    } else {
+        s
+    };
+    let seq = mk_grind_seq(&s);
+    let info = core_ref_info(m);
+    quoted(&info, &k_next(), vec![atom(&info, "·"), seq])
+}
+
+/// `mkGrindParen s` (private): `(t₁ … tₙ)` (`(skip)` for an empty `s`).
+pub fn mk_grind_paren(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) -> TSyntax {
+    let s = if s.is_nil() {
+        let info = core_ref_info(m);
+        List::from_vec(vec![quoted(&info, K_SKIP.get(), vec![atom(&info, "skip")])])
+    } else {
+        s
+    };
+    let seq = mk_grind_seq(&s);
+    let info = core_ref_info(m);
+    quoted(
+        &info,
+        K_PAREN.get(),
+        vec![atom(&info, "("), seq, atom(&info, ")")],
+    )
+}
+
+/// `Action.group goal kna kp`: when tracing, a closed script becomes the single `· …` step.
+pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
+    let r = call_k(m, kp, goal)?;
+    if !tracing(m)? {
+        return Ok(r);
+    }
+    if let ActionResultView::Closed { seq } = r.view() {
+        let seq = seq.clone();
+        let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
+        let next = mk_grind_next(core, seq);
+        return Ok(ActionResult::closed(List::from_vec(vec![next])));
+    }
+    Ok(r)
+}
+
+/// `mkGrindStep`'s C entry signature.
+pub fn entry_mk_grind_step(t: TSyntax) -> Syntax {
+    mk_grind_step(&t)
+}
+
+/// `mkGrindSeq`'s C entry signature.
+pub fn entry_mk_grind_seq(s: List<TSyntax>) -> Syntax {
+    mk_grind_seq(&s)
+}
+
+/// `mkGrindNext`'s C entry signature.
+pub fn entry_mk_grind_next(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) -> Res<TSyntax> {
+    Ok(mk_grind_next(m, s))
+}
+
+/// `mkGrindParen`'s C entry signature.
+pub fn entry_mk_grind_paren(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: List<TSyntax>,
+) -> Res<TSyntax> {
+    Ok(mk_grind_paren(m, s))
+}
+
+/// `Action.group`'s C entry signature (`kna` unused).
+pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: Obj, kp: Obj) -> Res<ActionResult> {
+    group(m, goal, &kp)
+}
