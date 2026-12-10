@@ -280,3 +280,5 @@ _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compil
 # pending (batch 3, off until its landing gate): Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness
 # Lean.Compiler.LCNF.ResetReuse:
 # pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = compiler::lcnf::reset_reuse::decl_insert_reset_reuse
+# Lean.Compiler.LCNF.ExpandResetReuse:
+# pending (batch 3, off until its landing gate): _private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = compiler::lcnf::expand_reset_reuse::decl_expand_reset_reuse

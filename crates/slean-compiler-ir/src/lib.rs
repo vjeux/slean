@@ -39,6 +39,7 @@ pub mod compiler {
         pub mod coalesce_rc;
         pub mod emit_c;
         pub mod emit_util;
+        pub mod expand_reset_reuse;
         pub mod explicit_boxing;
         pub mod propagate_borrow;
         pub mod reset_reuse;
