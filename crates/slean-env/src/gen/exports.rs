@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6cb3a6b00efdef28
+//! ports.txt fingerprint: 62cc701087abcb90
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -791,10 +791,6 @@ lean_obj::export! {
         l_Lean_EnvExtension_WriteLog_missing_elim___redArg(O, O) -> O; // Lean.EnvExtension.WriteLog.missing.elim._redArg def (TObject, TObject) : TObject
         l_Lean_EnvExtension_WriteLog_unlogged_elim(O, O, O, O) -> O; // Lean.EnvExtension.WriteLog.unlogged.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_EnvExtension_WriteLog_unlogged_elim___redArg(O, O) -> O; // Lean.EnvExtension.WriteLog.unlogged.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_EnvExtension_ensureExtensionsArraySize(O) -> O; // Lean.EnvExtension.ensureExtensionsArraySize def (Object, Void) : Object
-        l_Lean_EnvExtension_ensureExtensionsArraySize___boxed(O, O) -> O; // Lean.EnvExtension.ensureExtensionsArraySize (boxed)
-        l_Lean_EnvExtension_mkInitialExtStates() -> O; // Lean.EnvExtension.mkInitialExtStates def (Void) : Object
-        l_Lean_EnvExtension_mkInitialExtStates___boxed(O) -> O; // Lean.EnvExtension.mkInitialExtStates (boxed)
         l_Lean_EnvExtension_modifyState___redArg(O, O, O, O, O, u8, O) -> O; // Lean.EnvExtension.modifyState._redArg def (Object, Object, TObject, @& TObject, TObject, UInt8, TObject) : Object
         l_Lean_EnvExtension_modifyState___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.EnvExtension.modifyState._redArg (boxed)
         l_Lean_EnvExtension_setState___redArg(O, O, O, O, O) -> O; // Lean.EnvExtension.setState._redArg def (Object, Object, TObject, @& TObject, TObject) : Object
@@ -1034,14 +1030,6 @@ lean_obj::export! {
         l_Lean_mkEmptyEnvironment___boxed(O, O) -> O; // Lean.mkEmptyEnvironment (boxed)
         l_Lean_mkThmOrUnsafeDef(O, O, O, O) -> O; // Lean.mkThmOrUnsafeDef def (Erased, Object, Object, Object) : TObject
         l_Lean_mkThmOrUnsafeDef___redArg(O, O, O) -> O; // Lean.mkThmOrUnsafeDef._redArg def (Object, Object, Object) : TObject
-        l_Lean_registerEnvExtension(O, O, O, O, O, u8, u8) -> O; // Lean.registerEnvExtension def (Erased, Object, TObject, TObject, TObject, UInt8, UInt8, Void) : Object
-        l_Lean_registerEnvExtension___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.registerEnvExtension (boxed)
-        l_Lean_registerEnvExtension___redArg(O, O, O, O, u8, u8) -> O; // Lean.registerEnvExtension._redArg def (Object, TObject, TObject, TObject, UInt8, UInt8, Void) : Object
-        l_Lean_registerEnvExtension___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.registerEnvExtension._redArg (boxed)
-        l_Lean_registerPersistentEnvExtensionUnsafe(O, O, O, O, O) -> O; // Lean.registerPersistentEnvExtensionUnsafe def (Erased, Erased, Erased, @& TObject, Object, Void) : Object
-        l_Lean_registerPersistentEnvExtensionUnsafe___boxed(O, O, O, O, O, O) -> O; // Lean.registerPersistentEnvExtensionUnsafe (boxed)
-        l_Lean_registerPersistentEnvExtensionUnsafe___redArg(O) -> O; // Lean.registerPersistentEnvExtensionUnsafe._redArg def (Object, Void) : Object
-        l_Lean_registerPersistentEnvExtensionUnsafe___redArg___boxed(O, O) -> O; // Lean.registerPersistentEnvExtensionUnsafe._redArg (boxed)
         l_Lean_setDefHeightOverride(O, O, u32) -> O; // Lean.setDefHeightOverride def (Object, TObject, UInt32) : Object
         l_Lean_setDefHeightOverride___boxed(O, O, O) -> O; // Lean.setDefHeightOverride (boxed)
         l_Lean_throwAlreadyImported(O, O, O, O, O) -> O; // Lean.throwAlreadyImported def (Erased, @& Object, @& Object, @& TObject, TObject, Void) : Object
@@ -1356,6 +1344,24 @@ lean_obj::export! {
     }
     port "Lean.OLeanEntries.uniform" = crate::module_data::olean_entries_uniform {
         fn l_Lean_OLeanEntries_uniform(x0: _ O, x1: lean_obj::Obj) -> lean_types::lean::environment::OLeanEntries<lean_obj::Obj>;
+    }
+    port "Lean.EnvExtension.ensureExtensionsArraySize" = crate::environment::env_ext_ensure_extensions_array_size {
+        fn l_Lean_EnvExtension_ensureExtensionsArraySize(x0: lean_obj::LArray<lean_obj::Obj>, x1: void) -> eio lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_EnvExtension_ensureExtensionsArraySize___boxed;
+    }
+    port "Lean.EnvExtension.mkInitialExtStates" = crate::environment::env_ext_mk_initial_ext_states {
+        fn l_Lean_EnvExtension_mkInitialExtStates(x0: void) -> eio lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Lean_EnvExtension_mkInitialExtStates___boxed;
+    }
+    port "Lean.registerEnvExtension" = crate::environment::register_env_extension {
+        fn l_Lean_registerEnvExtension(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::lean::environment::AsyncMode, x4: lean_types::init::prelude::Name, x5: bool, x6: bool, x7: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
+        boxed l_Lean_registerEnvExtension___boxed;
+        red_arg l_Lean_registerEnvExtension___redArg(x1, x2, x3, x4, x5, x6, void) boxed l_Lean_registerEnvExtension___redArg___boxed;
+    }
+    port "Lean.registerPersistentEnvExtensionUnsafe" = crate::environment::register_persistent_env_extension_unsafe {
+        fn l_Lean_registerPersistentEnvExtensionUnsafe(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x4: lean_types::lean::environment::PersistentEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x5: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        boxed l_Lean_registerPersistentEnvExtensionUnsafe___boxed;
+        red_arg l_Lean_registerPersistentEnvExtensionUnsafe___redArg(x4, void) boxed l_Lean_registerPersistentEnvExtensionUnsafe___redArg___boxed;
     }
 }
 
