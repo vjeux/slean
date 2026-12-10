@@ -126,3 +126,177 @@ pub fn cons_arg(
 pub fn cons_arg_lam_0(arg: Obj, args: Obj) -> Obj {
     pair(Obj::boxed(0), Obj::new_ctor(1, [arg, args], 0).finish())
 }
+
+// ----- Option parsing helpers (over the monad's `bind` and the argument list's `modifyGet`)
+
+lean_obj::import! {
+    pap fn opt_handle_char_pap(opt: Obj, handle: Obj) -> Closure = "l_Lake_shortOptionWithEq___redArg___lam__0___boxed" / 3;
+    pap fn opt_cons_pap(rest: Obj) -> Closure = "l_Lake_shortOptionWithEq___redArg___lam__1" / 2;
+    pap fn opt_handle_prefix_pap(opt: Obj, pos: Obj, handle: Obj) -> Closure = "l_Lake_longOptionOrSpace___redArg___lam__0___boxed" / 4;
+    pap fn long_option_or_space_pap(monad: Obj, state: Obj, handle: Obj) -> Closure = "l_Lake_longOptionOrSpace___redArg" / 4;
+}
+
+/// `String.Pos.Raw.get s ⟨i⟩`: the character starting at byte `i` (`'A'`, the default, if no
+/// character starts there).
+fn char_at(s: &str, i: usize) -> char {
+    s.char_indices()
+        .find(|&(j, _)| j == i)
+        .map_or('A', |(_, c)| c)
+}
+
+/// The byte position after the first `n` characters (or the end).
+fn after_chars(s: &str, n: usize) -> usize {
+    s.char_indices().nth(n).map_or(s.len(), |(j, _)| j)
+}
+
+/// `consArg rest >>= fun _ => k ()`.
+fn cons_then(monad: &Obj, state: &Obj, rest: &str, k: Closure) -> Obj {
+    let bind = field(monad, 1);
+    let act = modify_get(state, opt_cons_pap(lean_obj::LString::new(rest).into_obj()));
+    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), act, k.into_obj()])
+}
+
+/// `Lake.shortOptionWithEq._redArg._lam_0`: `handle (opt.get ⟨1⟩)`.
+pub fn short_option_with_eq_lam_0(opt: &Obj, handle: Obj, _u: Obj) -> Obj {
+    let opt = lean_obj::LString::cast_ref(opt);
+    let c = char_at(opt.as_str(), 1);
+    Closure::cast_ref(&handle).apply1(Obj::boxed(c as usize))
+}
+
+/// `Lake.shortOptionWithEq._redArg._lam_1`: `fun args => ((), rest :: args)`.
+pub fn short_option_with_eq_lam_1(rest: Obj, args: Obj) -> Obj {
+    cons_arg_lam_0(rest, args)
+}
+
+/// `Lake.longOptionOrSpace._redArg._lam_0`: `handle (opt.extract 0 pos)`.
+pub fn long_option_or_space_lam_0(opt: &Obj, pos: &Obj, handle: Obj, _u: Obj) -> Obj {
+    let (opt, pos) = (
+        lean_obj::LString::cast_ref(opt),
+        lean_obj::Nat::cast_ref(pos),
+    );
+    let p = pos.to_u64().unwrap_or(0) as usize;
+    let s = opt.as_str();
+    let head = if p <= s.len() && s.is_char_boundary(p) {
+        &s[..p]
+    } else {
+        ""
+    };
+    Closure::cast_ref(&handle).apply1(lean_obj::LString::new(head).into_obj())
+}
+
+/// `consArg (opt.drop n).copy; handle (opt.get ⟨1⟩)` (with `trim`, the rest's leading whitespace
+/// removed).
+fn short_with(
+    monad: &Obj,
+    state: &Obj,
+    handle: Obj,
+    opt: lean_obj::LString,
+    n: usize,
+    trim: bool,
+) -> Obj {
+    let s = opt.as_str();
+    let mut rest = &s[after_chars(s, n)..];
+    if trim {
+        rest = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+    }
+    let rest = rest.to_string();
+    let k = opt_handle_char_pap(opt.clone().into_obj(), handle);
+    cons_then(monad, state, &rest, k)
+}
+
+/// `Lake.shortOptionWithEq handle opt`: `-x=arg`.
+pub fn short_option_with_eq(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    short_with(monad.as_obj(), state.as_obj(), handle, opt, 3, false)
+}
+
+/// `Lake.shortOptionWithSpace handle opt`: `"-x arg"`.
+pub fn short_option_with_space(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    short_with(monad.as_obj(), state.as_obj(), handle, opt, 2, true)
+}
+
+/// `Lake.shortOptionWithArg handle opt`: `-xarg`.
+pub fn short_option_with_arg(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    short_with(monad.as_obj(), state.as_obj(), handle, opt, 2, false)
+}
+
+/// `handle opt` if `opt` has no `sep`, else `consArg` of what follows it and `handle` of what
+/// precedes it.
+fn long_split(monad: &Obj, state: &Obj, handle: Obj, opt: lean_obj::LString, sep: char) -> Obj {
+    let s = opt.as_str();
+    match s.find(sep) {
+        None => Closure::cast_ref(&handle).apply1(opt.into_obj()),
+        Some(p) => {
+            let rest = s[p + sep.len_utf8()..].to_string();
+            let pos = lean_obj::Nat::from_u64(p as u64).into_obj();
+            let k = opt_handle_prefix_pap(opt.clone().into_obj(), pos, handle);
+            cons_then(monad, state, &rest, k)
+        }
+    }
+}
+
+/// `Lake.longOptionOrSpace handle opt`: `"--long arg"`.
+pub fn long_option_or_space(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    long_split(monad.as_obj(), state.as_obj(), handle, opt, ' ')
+}
+
+/// `Lake.longOptionOrEq handle opt`: `--long=arg`.
+pub fn long_option_or_eq(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    long_split(monad.as_obj(), state.as_obj(), handle, opt, '=')
+}
+
+/// `Lake.longOption handle opt`: `longOptionOrEq (longOptionOrSpace handle)`.
+pub fn long_option(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    let (m, st) = (monad.as_obj().clone(), state.as_obj().clone());
+    let inner = long_option_or_space_pap(m.clone(), st.clone(), handle).into_obj();
+    long_split(&m, &st, inner, opt, '=')
+}
+
+/// `Lake.shortOption shortHandle longHandle opt`: `-x`, `-x=arg`, `"-x arg"` or `-long`.
+pub fn short_option(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    state: lean_types::init::prelude::MonadStateOf<Obj>,
+    short_handle: Obj,
+    long_handle: Obj,
+    opt: lean_obj::LString,
+) -> Obj {
+    let s = opt.as_str();
+    if s.chars().count() == 2 {
+        let c = char_at(s, 1);
+        return Closure::cast_ref(&short_handle).apply1(Obj::boxed(c as usize));
+    }
+    match char_at(s, 2) {
+        '=' => short_with(monad.as_obj(), state.as_obj(), short_handle, opt, 3, false),
+        ' ' => short_with(monad.as_obj(), state.as_obj(), short_handle, opt, 2, true),
+        _ => Closure::cast_ref(&long_handle).apply1(opt.into_obj()),
+    }
+}
