@@ -784,18 +784,22 @@ fn add_below_pattern(
         let (pred_pattern, below_pattern) =
             convert_to_below(m, bx, &mut decls, ind_name, original_pattern, None)?;
         let local_decls: Vec<_> = decls.iter().map(|d| d.get_decl().clone()).collect();
-        let mut patterns = prev_patterns;
-        patterns.push(pred_pattern);
-        patterns.push(below_pattern);
-        patterns.extend(more_patterns.iter().cloned());
-        let mut all_decls = fdecls.clone();
-        all_decls.extend(local_decls);
-        Ok((
-            lhs.clone()
-                .with_patterns(list(patterns))
-                .with_fvar_decls(list(all_decls)),
-            decls,
-        ))
+        // `withExistingLocalDecls localDecls do`: the new declarations are in scope (and their
+        // local instances checked, which can take fresh names) for the rest.
+        m.with_existing_local_decls(&local_decls, |_| {
+            let mut patterns = prev_patterns;
+            patterns.push(pred_pattern);
+            patterns.push(below_pattern);
+            patterns.extend(more_patterns.iter().cloned());
+            let mut all_decls = fdecls.clone();
+            all_decls.extend(local_decls.iter().cloned());
+            Ok((
+                lhs.clone()
+                    .with_patterns(list(patterns))
+                    .with_fvar_decls(list(all_decls)),
+                decls,
+            ))
+        })
     })
 }
 
