@@ -11,6 +11,7 @@
 
 pub mod containers;
 pub mod derive;
+pub mod derive_config;
 pub mod exception;
 pub mod expr_data;
 #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
