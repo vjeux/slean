@@ -730,3 +730,23 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         })
     })
 }
+
+/// The export of `mkConfig`.
+pub fn entry_mk_config(
+    m: &mut TermM<'_>,
+    items: LArray<lean_types::init::prelude::TSyntax>,
+) -> Res<lean_types::init::grind::config::Config> {
+    mk_config(m, &LArray::<Syntax>::from_obj(items.into_obj()))
+}
+
+/// The export of `getTheorems`.
+pub fn entry_get_theorems(
+    c: &mut lean_types::monad::CoreM<'_>,
+    prefixes: &lean_types::Option<LArray<Name>>,
+    in_module: bool,
+) -> Res<lean_types::List<Name>> {
+    let prefixes = prefixes
+        .get()
+        .map(|a| a.iter().cloned().collect::<Vec<Name>>());
+    get_theorems(c, prefixes, in_module)
+}
