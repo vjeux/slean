@@ -30,11 +30,6 @@ pub(crate) fn coerced_text(s: &str) -> MessageData {
     lean_calls::lean::message::of_format(Format::text(LString::new(s)))
 }
 
-/// `m₁ ++ m₂` (`MessageData.compose`).
-pub(crate) fn cat(a: MessageData, b: MessageData) -> MessageData {
-    MessageData::compose(a, b)
-}
-
 /// `throwError msg` in a monad at or above `MetaM` (its `MonadError` instance:
 /// `throw (.error (← getRef) (← addMessageContext msg))`).
 pub(crate) fn throw_error<'a, M: TraceM<'a>, T>(m: &mut M, msg: MessageData) -> R<T> {
@@ -140,20 +135,6 @@ pub(crate) fn forall_bounded_telescope_ctx(
     telescope_ctx(m, |m, k| {
         lean_calls::lean::meta::basic::forall_bounded_telescope_imp::<Obj>(
             m, ty, max, k, cleanup, whnf_type,
-        )
-    })
-}
-
-/// `forallTelescopeReducing type k cleanupAnnotations whnfType`'s context, variables and body.
-pub(crate) fn forall_telescope_reducing_ctx(
-    m: &mut MetaM<'_>,
-    ty: Expr,
-    cleanup: bool,
-    whnf_type: bool,
-) -> R<(MetaContext, lean_obj::LArray<Expr>, Expr)> {
-    telescope_ctx(m, |m, k| {
-        lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<Obj>(
-            m, ty, k, cleanup, whnf_type,
         )
     })
 }
@@ -306,4 +287,48 @@ pub(crate) fn with_options_t<T>(
         .inner_mut()
         .with_options_unrestricted(f, |core| core.ctx().clone());
     with_core_ctx_t(m, move |_| ctx, x)
+}
+
+/// The default `Term.Context` (`{}`, as `TermElabM.run'` takes it): every field at its default
+/// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
+pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, ContextApi as _};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    TermContext::mk(
+        lean_types::Option::none(),
+        lean_types::List::nil(),
+        true,
+        true,
+        lean_types::Option::none(),
+        // `autoBoundImplicitForbidden := fun _ => false`
+        lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
+        TreeMap::<lean_types::init::prelude::Name, lean_types::init::prelude::Name>::empty()
+            .into_obj(),
+        TreeMap::<lean_types::init::prelude::Name, Expr>::empty().into_obj(),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        lean_types::Option::none(),
+        true,
+        false,
+        true,
+        lean_obj::LArray::new(),
+    )
+}
+
+/// An `IO` error lifted into `TermElabM` (`MonadLift IO CoreM`): `.error ref (toString err)`.
+pub(crate) fn io_err_t(
+    m: &TermM<'_>,
+    e: lean_types::init::system::io_error::Error,
+) -> lean_types::lean::exception::Exception {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    use lean_types::lean::core_m::ContextApi as _;
+    let msg = lean_calls::lean::message::of_format(Format::text(
+        lean_calls::init::system::io_error::to_string(e),
+    ));
+    lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
 }

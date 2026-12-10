@@ -1,8 +1,9 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/Inductive.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `inductive` command's helpers on the safe API (inductive families, binder names,
 //! constructor argument reordering).
-//! Stay compiled: `mkInductiveElabDescr` and the `@[builtin_inductive_elab]` descriptors (their
-//! closures are registered by the compiled initializers).
+//! The `@[builtin_inductive_elab]` descriptors are built here (spec 002 FR16) from `import!` paps
+//! of their ported lambdas (closures stored in an attribute: PORTING.md); their registration
+//! (startup code) is compiler-ir's.
 
 use crate::term;
 use crate::util::*;
@@ -939,4 +940,132 @@ pub fn throw_unexpected_resulting_type_not_type(
         lazy_msg
     );
     throw_named_error_at(m, &ctor_type, ERR_CTOR_RESULTING_TYPE_MISMATCH.get(), msg)
+}
+
+lean_obj::import! {
+    /// `mkInductiveElabDescr`'s `mkInductiveView`, over `isCoinductive` and the `elabCtors` closure.
+    pap fn descr_lam_5_pap(is_coinductive: lean_obj::Obj, elab_ctors: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_mkInductiveElabDescr___lam__5___boxed" / 11;
+    /// `mkInductiveElabDescr`'s `elabCtors`.
+    pap fn descr_lam_3_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_mkInductiveElabDescr___lam__3___boxed" / 10;
+    /// `pure x` in `TermElabM` (`finalizeTermElab`, `InductiveElabStep3.finalize`), over `x`.
+    pap fn descr_lam_0_pap(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_mkInductiveElabDescr___lam__0___boxed" / 8;
+    /// `prefinalize := fun _ _ _ => pure x`, over `x`.
+    pap fn descr_lam_1_pap(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_mkInductiveElabDescr___lam__1___boxed" / 11;
+    /// `pure x` in `StateRefT σ MetaM` (`collectUsedFVars`, `collectExtraHeaderLMVars`), over `x`.
+    pap fn descr_lam_2_pap(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_mkInductiveElabDescr___lam__2___boxed" / 7;
+    /// `checkUniverses := fun _ _ => pure x`, over `x`.
+    pap fn descr_lam_4_pap(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_mkInductiveElabDescr___lam__4___boxed" / 10;
+}
+
+/// The closed terms of `mkInductiveElabDescr` (built once, spec 002 FR16): `elabCtors`, and the
+/// `pure ()` defaults of `InductiveElabStep2`'s hooks (`InductiveElabStep3` being the trivial
+/// structure of its `finalize`).
+static DESCR_ELAB_CTORS: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| descr_lam_3_pap().into_obj());
+static DESCR_PURE_TERM: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| descr_lam_0_pap(Obj::boxed(0)).into_obj());
+static DESCR_PREFINALIZE: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| descr_lam_1_pap(DESCR_PURE_TERM.get().clone()).into_obj());
+static DESCR_PURE_META: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| descr_lam_2_pap(Obj::boxed(0)).into_obj());
+static DESCR_CHECK_UNIVERSES: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| descr_lam_4_pap(Obj::boxed(0)).into_obj());
+
+/// `mkInductiveElabDescr isCoinductive`: the `inductive` (or `coinductive`) command's
+/// descriptor; its view from `inductiveSyntaxToView`, its constructors from `elabCtors`.
+pub fn mk_inductive_elab_descr(
+    is_coinductive: bool,
+) -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
+    use lean_types::lean::elab::mutual_inductive::{InductiveElabDescr, InductiveElabDescrApi};
+    InductiveElabDescr::mk(
+        descr_lam_5_pap(
+            Obj::boxed(is_coinductive as usize),
+            DESCR_ELAB_CTORS.get().clone(),
+        )
+        .into_obj(),
+    )
+}
+
+/// `elabInductiveCommand := mkInductiveElabDescr` (`inductive`, `class inductive`).
+pub fn elab_inductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
+    mk_inductive_elab_descr(false)
+}
+
+/// `elabCoinductiveCommand := mkInductiveElabDescr (isCoinductive := true)`.
+pub fn elab_coinductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
+    mk_inductive_elab_descr(true)
+}
+
+/// The lambdas of `mkInductiveElabDescr` (port entries; the descriptors are their paps).
+pub mod descr_entries {
+    use super::*;
+    use lean_types::lean::elab::mutual_inductive::{
+        ElabHeaderResult, ElabHeaderResultApi, InductiveElabStep1, InductiveElabStep1Api,
+        InductiveElabStep2, InductiveElabStep2Api,
+    };
+
+    /// `mkInductiveView modifiers stx := do return { view := ← inductiveSyntaxToView modifiers
+    /// stx isCoinductive, elabCtors }`.
+    pub fn lam_5(
+        m: &mut TermM<'_>,
+        is_coinductive: u8,
+        elab_ctors: Obj,
+        modifiers: Obj,
+        stx: Obj,
+    ) -> R<Obj> {
+        let view = inductive_syntax_to_view(
+            m,
+            lean_types::lean::elab::decl_modifiers::Modifiers::from_obj(modifiers),
+            lean_types::init::prelude::Syntax::from_obj(stx),
+            is_coinductive != 0,
+        )?;
+        Ok(InductiveElabStep1::mk(view, elab_ctors).into_obj())
+    }
+
+    /// `elabCtors rs r params := do return { ctors := ← elabCtors (rs.map (·.indFVar)) params r }`.
+    pub fn lam_3(m: &mut TermM<'_>, rs: Obj, r: Obj, params: Obj) -> R<Obj> {
+        let rs = LArray::<ElabHeaderResult>::from_obj(rs);
+        let ind_fvars: Vec<Expr> = rs.iter().map(|h| h.ind_f_var().clone()).collect();
+        let ctors = elab_ctors(
+            m,
+            LArray::from_vec(ind_fvars),
+            LArray::<Expr>::from_obj(params),
+            ElabHeaderResult::from_obj(r),
+        )?;
+        Ok(InductiveElabStep2::mk(
+            ctors,
+            DESCR_PURE_META.get().clone(),
+            DESCR_PURE_META.get().clone(),
+            DESCR_CHECK_UNIVERSES.get().clone(),
+            DESCR_PURE_TERM.get().clone(),
+            DESCR_PREFINALIZE.get().clone(),
+        )
+        .into_obj())
+    }
+
+    /// `pure x` (`TermElabM`).
+    pub fn lam_0(_m: &mut TermM<'_>, x: Obj) -> R<Obj> {
+        Ok(x)
+    }
+
+    /// `fun _ _ _ => pure x` (`TermElabM`).
+    pub fn lam_1(
+        _m: &mut TermM<'_>,
+        x: Obj,
+        _level_params: &Obj,
+        _params: &Obj,
+        _replace_ind_fvars: &Obj,
+    ) -> R<Obj> {
+        Ok(x)
+    }
+
+    /// `pure x` (`StateRefT σ MetaM`).
+    pub fn lam_2(_m: &mut MetaM<'_>, x: Obj, _st: &Obj) -> R<Obj> {
+        Ok(x)
+    }
+
+    /// `fun _ _ => pure x` (`TermElabM`).
+    pub fn lam_4(_m: &mut TermM<'_>, x: Obj, _num_params: &Obj, _u: &Obj) -> R<Obj> {
+        Ok(x)
+    }
 }

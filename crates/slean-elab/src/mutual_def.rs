@@ -1537,11 +1537,13 @@ fn promise_result_d<T: Value>(
     promise: &lean_types::init::system::promise::Promise<T>,
     dflt: T,
 ) -> lean_types::Task<T> {
+    // the map runs on the task's thread: the default is shared (PORTING.md)
+    let dflt = lean_obj::Shared::new(dflt);
     let f = Closure::from_fn(2, move |args| {
         let r = LOption::<T>::from_obj(args.into_iter().next().expect("the promise result"));
         let v = match r.get() {
             Some(v) => v.clone(),
-            None => dflt.clone(),
+            None => dflt.get().clone(),
         };
         // a `BaseIO` closure returns its value directly (no `EST.Out`: `BaseIO` cannot fail)
         v.into_obj()
@@ -3418,4 +3420,597 @@ fn finish_elab_core(
         crate::binders::add_local_var_info(m, view.decl_id().clone(), fun_fvar.clone())?;
     }
     Ok(())
+}
+
+/// `fillHolesFromWhereFinally name es whereFinally attrs`: the `where ... finally` tactic block
+/// run on the holes of the definition and its `let rec`s (out of the exporting context when
+/// every hole is a proof, the proofs then abstracted).
+pub fn fill_holes_from_where_finally(
+    m: &mut TermM<'_>,
+    name: Name,
+    es: LArray<lean_types::lean::elab::mutual_def::ExprWithHoles>,
+    where_finally: lean_types::lean::elab::where_finally::WhereFinallyView,
+    attrs: LArray<lean_types::lean::elab::attributes::Attribute>,
+) -> Result<()> {
+    use lean_types::lean::environment::LeanEnvironmentApi;
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    use slean_core::rt::CoreOps;
+    if crate::where_finally::is_none(&where_finally) {
+        return Ok(());
+    }
+    let mut goals: Vec<lean_types::lean::expr::MVarId> = Vec::new();
+    for e in es.iter() {
+        goals.extend(expr_with_holes_get_holes(m, e.clone())?.iter().cloned());
+    }
+    // out of the exporting context when entering proofs only (as `Term.runTactic`)
+    let was_exporting = m.inner().inner().env().is_exporting();
+    let mut is_no_longer_exporting = was_exporting;
+    if was_exporting {
+        for g in goals.iter() {
+            let g2 = g.clone();
+            let is_prop =
+                Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+                    (|| -> Result<bool> {
+                        let ty = lean_calls::lean::meta::tactic::util::get_type(
+                            m.inner_mut(),
+                            g2.clone(),
+                        )?;
+                        lean_calls::lean::meta::infer_type::is_prop(m.inner_mut(), ty)
+                    })()
+                    .map(|b| lean_obj::Obj::boxed(b as usize))
+                    .map_err(|e| e.into_obj())
+                });
+            let r = lean_calls::lean::elab::mutual_def::mvar_id_with_context_at_fill_holes(
+                m,
+                g.clone(),
+                is_prop.into_obj(),
+            )?;
+            if r.unbox() != Some(1) {
+                is_no_longer_exporting = false;
+                break;
+            }
+        }
+    }
+    let mut goals2 = goals.clone();
+    if is_no_longer_exporting {
+        goals2 = Vec::with_capacity(goals.len());
+        for g in goals.iter() {
+            let decl = lean_calls::lean::meta::basic::m_var_id_get_decl(m.inner_mut(), g.clone())?;
+            let e = lean_calls::lean::meta::basic::mk_fresh_expr_m_var_at(
+                m.inner_mut(),
+                decl.lctx().clone(),
+                decl.local_instances().clone(),
+                decl.r#type().clone(),
+                decl.kind() as u8,
+                decl.user_name().clone(),
+                Nat::from_u64(0),
+            )?;
+            goals2.push(lean_calls::lean::expr::mvar_id_bang(&e));
+        }
+    }
+    let (goals, goals2) = (LArray::from_vec(goals), LArray::from_vec(goals2));
+    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+        // `Lean.Elab.Term.TermElabM.run'`: a fresh term context and state
+        let (name, wf, attrs, goals, goals2) = (
+            name.clone(),
+            where_finally.clone(),
+            attrs.clone(),
+            goals.clone(),
+            goals2.clone(),
+        );
+        let inner = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            fill_holes_run(
+                m,
+                &name,
+                &wf,
+                &attrs,
+                &goals,
+                &goals2,
+                was_exporting,
+                is_no_longer_exporting,
+            )
+            .map(|_| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+        });
+        let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone();
+        lean_calls::lean::elab::term::term_elab_m::run_prime::<lean_obj::Obj>(
+            m.inner_mut(),
+            inner.into_obj(),
+            crate::port_util::default_term_context(),
+            st,
+        )
+        .map_err(|e| e.into_obj())
+    });
+    lean_calls::lean::elab::inductive::with_exporting_at_inductive_syntax_to_view(
+        m,
+        body.into_obj(),
+        was_exporting && !is_no_longer_exporting,
+    )?;
+    Ok(())
+}
+
+/// `fillHolesFromWhereFinally`'s body inside `TermElabM.run'`.
+#[allow(clippy::too_many_arguments)]
+fn fill_holes_run(
+    m: &mut TermM<'_>,
+    name: &Name,
+    where_finally: &lean_types::lean::elab::where_finally::WhereFinallyView,
+    attrs: &LArray<lean_types::lean::elab::attributes::Attribute>,
+    goals: &LArray<lean_types::lean::expr::MVarId>,
+    goals2: &LArray<lean_types::lean::expr::MVarId>,
+    was_exporting: bool,
+    is_no_longer_exporting: bool,
+) -> Result<()> {
+    use lean_types::lean::elab::where_finally::WhereFinallyViewApi;
+    let (name, wf, goals, goals2) = (
+        name.clone(),
+        where_finally.clone(),
+        goals.clone(),
+        goals2.clone(),
+    );
+    crate::port_util::with_deprecation_context_from_attrs(m, attrs, move |m| {
+        crate::port_util::with_decl_name(m, name.clone(), move |m| {
+            let r = wf.r#ref().clone();
+            let (wf, goals, goals2) = (wf.clone(), goals.clone(), goals2.clone());
+            crate::term::term_elab_m::with_ref(m, &r, move |m| {
+                if goals.len() == 0 {
+                    return Ok(lean_obj::Obj::boxed(0));
+                }
+                // make info from `runTactic` available
+                for g in goals2.iter() {
+                    let t = <lean_types::lean::elab::info_tree::types::InfoTree as lean_types::lean::elab::info_tree::types::InfoTreeApi>::hole(g.clone());
+                    lean_calls::lean::elab::mutual_def::push_info_tree_at_fill_holes(m, t)?;
+                }
+                // assign goals
+                let (gl, wf2) = (goals2.clone(), wf.clone());
+                let tac =
+                    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                        (|| -> Result<()> {
+                            lean_calls::lean::elab::tactic::basic::set_goals(
+                                t,
+                                List::from_vec(gl.iter().cloned().collect()),
+                            )?;
+                            let stx = wf2.tactic().raw().clone();
+                            let x = Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(
+                                0,
+                                move |t, _| {
+                                    lean_calls::lean::elab::tactic::basic::eval_tactic(
+                                        t,
+                                        stx.clone(),
+                                    )
+                                    .map_err(|e| e.into_obj())
+                                },
+                            );
+                            lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<
+                                lean_obj::Obj,
+                            >(t, wf2.r#ref().clone(), x.into_obj())?;
+                            Ok(())
+                        })()
+                        .map(|_| lean_obj::Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                    });
+                let first = goals2.get(0).cloned().expect("a goal");
+                let remaining =
+                    lean_calls::lean::elab::tactic::basic::run(m, first, tac.into_obj())?;
+                // complain if any goals remain
+                if remaining.iter().next().is_some() {
+                    lean_calls::lean::elab::tactic::basic::report_unsolved_goals(
+                        m.inner_mut(),
+                        remaining,
+                    )?;
+                }
+                if is_no_longer_exporting {
+                    for (mvar_id, mvar_id2) in goals.iter().zip(goals2.iter()) {
+                        let mut e = lean_calls::lean::elab::mutual_def::instantiate_expr_mvars_at_fill_holes(
+                            m,
+                            lean_calls::lean::expr::mk_m_var(mvar_id2.clone()),
+                        )?;
+                        if !lean_calls::lean::expr::is_f_var(&e) {
+                            let e2 = e.clone();
+                            let abs = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                                0,
+                                move |m, _| {
+                                    let e3 = e2.clone();
+                                    let a = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
+                                        0,
+                                        move |m, _| {
+                                            // `postprocessType := pure` (in `TermElabM`, the specialization's monad)
+                                            let pure = Closure::from_monadic_fn::<
+                                                lean_types::monad::TermFamily,
+                                            >(
+                                                1,
+                                                |_m, args| {
+                                                    Ok(args.into_iter().next().expect("the type"))
+                                                },
+                                            );
+                                            lean_calls::lean::elab::mutual_def::abstract_proof_at_fill_holes(m, e3.clone(), true, pure.into_obj())
+                                        .map(Value::into_obj)
+                                        .map_err(|e| e.into_obj())
+                                        },
+                                    );
+                                    lean_calls::lean::elab::inductive::with_exporting_at_inductive_syntax_to_view(
+                                    m,
+                                    a.into_obj(),
+                                    was_exporting,
+                                )
+                                .map_err(|e| e.into_obj())
+                                },
+                            );
+                            e = Expr::from_obj(lean_calls::lean::elab::mutual_def::mvar_id_with_context_at_fill_holes(
+                                m,
+                                mvar_id2.clone(),
+                                abs.into_obj(),
+                            )?);
+                        }
+                        lean_calls::lean::elab::mutual_def::mvar_id_assign_at_fill_holes(
+                            m,
+                            mvar_id.clone(),
+                            e,
+                        )?;
+                    }
+                }
+                Ok(lean_obj::Obj::boxed(0))
+            })
+        })
+    })?;
+    Ok(())
+}
+
+/// `elabMutualDef.elabAsync header view declId`: a single theorem elaborated asynchronously. Its
+/// signature is committed now; the body, kernel checking and deriving run in a snapshot task,
+/// their info trees landing in a hole of the main info tree.
+#[allow(clippy::too_many_arguments)]
+pub fn elab_mutual_def_elab_async(
+    m: &mut TermM<'_>,
+    vars: LArray<Expr>,
+    sc: lean_types::lean::elab::command::scope::Scope,
+    views: LArray<DefView>,
+    header: DefViewElabHeader,
+    view: DefView,
+    decl_id: lean_types::lean::elab::decl_modifiers::ExpandDeclIdResult,
+) -> Result<()> {
+    use lean_types::lean::data::options::OptionApi;
+    use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
+    use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
+    use lean_types::lean::elab::info_tree::types::{InfoStateApi, InfoTree, InfoTreeApi};
+    use lean_types::lean::environment::{
+        AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
+    };
+    use slean_core::rt::CoreOps;
+    // `assert! view.kind.isTheorem`: the caller only goes async for theorems
+    let decl_name = decl_id.decl_name().clone();
+    let is_private = lean_calls::lean::private_name::is_private_name(&decl_name);
+    let mut env = m.inner().inner().env();
+    if lean_calls::lean::environment::header(&env).is_module() && !is_private {
+        env = lean_calls::lean::add_decl::record_original_const_kind(
+            env,
+            decl_name.clone(),
+            ConstantKind::Thm as u8,
+        );
+    }
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let private_in_public = {
+        let o = lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC.get();
+        crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
+    };
+    let exported_kind = if !is_private || private_in_public {
+        LOption::some(lean_types::Boxed::new(ConstantKind::Axiom))
+    } else {
+        LOption::none()
+    };
+    let async_res = lean_calls::lean::environment::add_const_async(
+        env,
+        decl_name.clone(),
+        ConstantKind::Thm as u8,
+        exported_kind,
+        true,
+        true,
+    )
+    .map_err(|e| crate::port_util::io_err_t(m, e))?;
+    let main_env = async_res.main_env().clone();
+    crate::port_util::meta_modify_env(m.inner_mut(), move |_| main_env);
+    // the signature
+    let (h, ar) = (header.clone(), async_res.clone());
+    let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, args| {
+        let vars =
+            LArray::<Expr>::from_obj(args.into_iter().next().expect("the section variables"));
+        elab_async_commit_signature(m, &vars, &h, &ar)
+            .map(|_| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
+    });
+    with_header_sec_vars(
+        m,
+        &vars,
+        &sc,
+        &LArray::from_vec(vec![header.clone()]),
+        k.into_obj(),
+        true,
+    )?;
+    // attributes are applied on the main thread (below); the old ones still silence deprecations
+    let old_attrs = header.to_def_view().modifiers().attrs().clone();
+    let hview = header.to_def_view().clone();
+    let hmods = hview.modifiers().clone().with_attrs(LArray::new());
+    let header = header.clone().with_to_def_view(hview.with_modifiers(hmods));
+    // a hole for the proof's info trees in the main info tree
+    let info_hole = lean_calls::lean::elab::mutual_def::mk_fresh_mvar_id_at_elab_async(m)?;
+    let info_promise: lean_types::init::system::promise::Promise<InfoTree> =
+        lean_calls::init::system::promise::new();
+    let dflt_tree = lean_calls::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+        .get()
+        .clone();
+    let lazy = promise_result_d(&info_promise, dflt_tree);
+    let hole = info_hole.clone();
+    m.inner_mut().inner_mut().state().update(move |s| {
+        use lean_types::lean::core_m::StateApi as CoreStateApi;
+        let is = s.info_state().clone();
+        let trees = lean_containers::persistent_array::PersistentArrayExt::push(
+            is.trees().clone(),
+            InfoTree::hole(hole.clone()),
+        );
+        let la = lean_calls::lean::elab::mutual_def::phm_insert_mvar_id_at_fill_holes(
+            is.lazy_assignment().clone().into_obj(),
+            hole,
+            lazy.into_obj(),
+        );
+        s.with_info_state(
+            is.with_trees(trees)
+                .with_lazy_assignment(lean_obj::Value::from_obj(la)),
+        )
+    });
+    // the body's thread, then the kernel's
+    let cancel_tk = lean_calls::init::system::cancel_token::new();
+    let desc = lean_obj::LString::new(&format!(
+        "elaborating proof of {}",
+        lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true).as_str()
+    ));
+    // the body runs on another thread: what it captures is shared (PORTING.md)
+    let (h2, ar2, vars2, sc2, views2, ip) = (
+        lean_obj::Shared::new(header.clone()),
+        lean_obj::Shared::new(async_res.clone()),
+        lean_obj::Shared::new(vars.clone()),
+        lean_obj::Shared::new(sc.clone()),
+        lean_obj::Shared::new(views.clone()),
+        lean_obj::Shared::new(info_promise.clone()),
+    );
+    let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
+        let (h, ar, vars, sc, views, ip) = (
+            h2.get().clone(),
+            ar2.get().clone(),
+            vars2.get().clone(),
+            sc2.get().clone(),
+            views2.get().clone(),
+            ip.get().clone(),
+        );
+        let act = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
+            elab_async_body(m, &h, &ar, &vars, &sc, &views, &ip)
+                .map(|_| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+        let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+        lean_calls::lean::elab::mutual_def::profileit_m_at_elab_async(
+            m,
+            &lean_obj::LString::new("elaboration"),
+            &opts,
+            act.into_obj(),
+            Name::anonymous(),
+        )
+        .map_err(|e| e.into_obj())
+    });
+    let ct = cancel_tk.clone();
+    let hdn = header.to_def_view_elab_header_data().decl_name().clone();
+    let act = crate::port_util::with_deprecation_context_from_attrs(m, &old_attrs, move |m| {
+        crate::port_util::with_decl_name(m, hdn.clone(), move |m| {
+            lean_calls::lean::elab::term::term_elab_m::wrap_async_as_snapshot(
+                m,
+                body.clone().into_obj(),
+                LOption::some(ct.clone()),
+                desc.clone(),
+            )
+        })
+    })?;
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
+    let unit_act =
+        lean_obj::closure::Closure::from_obj(act.into_obj()).apply1(lean_obj::Obj::boxed(0));
+    let task = lean_calls::init::system::io::base_io_as_task::<
+        lean_types::lean::language::basic::SnapshotTree,
+    >(unit_act.into_obj(), Nat::from_u64(0));
+    lean_calls::lean::core_m::log_snapshot_task(
+        m.inner_mut().inner_mut(),
+        SnapshotTask::mk(
+            LOption::none(),
+            lean_calls::lean::language::basic::default_reporting_range(&LOption::none()),
+            LOption::some(cancel_tk),
+            task,
+        ),
+    )?;
+    // kernel checking's progress
+    let checked = m.inner().inner().env().checked().clone();
+    let f = Closure::from_fn(2, |_| {
+        lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+            .get()
+            .clone()
+            .into_obj()
+    });
+    let ktask = lean_calls::init::system::io::base_io_map_task::<
+        lean_types::lean::environment::KernelEnvironment,
+        lean_types::lean::language::basic::SnapshotTree,
+    >(f.into_obj(), checked, Nat::from_u64(0), false);
+    lean_calls::lean::core_m::log_snapshot_task(
+        m.inner_mut().inner_mut(),
+        SnapshotTask::mk(
+            LOption::none(),
+            lean_calls::lean::language::basic::default_reporting_range(&LOption::none()),
+            LOption::none(),
+            ktask,
+        ),
+    )?;
+    let attrs = view.modifiers().attrs().clone();
+    let dn = decl_id.decl_name().clone();
+    let at = attrs.clone();
+    crate::port_util::with_deprecation_context_from_attrs(m, &attrs, move |m| {
+        // `AttributeApplicationTime.afterTypeChecking`, then `.afterCompilation`
+        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(
+            m,
+            dn.clone(),
+            at.clone(),
+            0,
+        )?;
+        lean_calls::lean::elab::term::term_elab_m::apply_attributes_at(m, dn.clone(), at.clone(), 1)
+    })?;
+    Ok(())
+}
+
+/// `elabAsync`'s signature: the theorem's type over the section variables it uses, its level
+/// parameters, committed to the asynchronous constant.
+fn elab_async_commit_signature(
+    m: &mut TermM<'_>,
+    vars: &LArray<Expr>,
+    header: &DefViewElabHeader,
+    async_res: &lean_types::lean::environment::AddConstAsyncResult,
+) -> Result<()> {
+    use lean_types::lean::data::options::OptionApi;
+    use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
+    let ty = lean_calls::lean::meta::basic::mk_forall_f_vars(
+        m.inner_mut(),
+        vars,
+        header_type(header),
+        false,
+        true,
+        true,
+        1,
+    )?;
+    let headers = LArray::from_vec(vec![header.clone()]);
+    let all_user_level_names = get_all_user_level_names(&headers);
+    let ty =
+        crate::term::term_elab_m::with_level_names_r(m, all_user_level_names.clone(), move |m| {
+            // `except := fun _ => false`
+            let except = Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
+            lean_calls::lean::elab::term::term_elab_m::level_m_var_to_param(
+                m,
+                ty,
+                except.into_obj(),
+            )
+        })?;
+    let ty = lean_calls::lean::elab::mutual_def::instantiate_mvars_at_elab_fun_values(m, ty)?;
+    let s = lean_calls::lean::util::collect_level_params::collect_level_params(
+        {
+            use lean_types::init::prelude::InhabitedApi;
+            lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+                .get()
+                .default()
+                .clone()
+        },
+        ty.clone(),
+    );
+    let scope_level_names = crate::term::term_elab_m::get_level_names(m)?;
+    let level_params = {
+        use lean_types::lean::util::collect_level_params::StateApi as _;
+        lean_calls::lean::elab::decl_util::sort_decl_level_params(
+            &scope_level_names,
+            all_user_level_names,
+            s.params(),
+        )
+    };
+    let level_params = match level_params.view() {
+        lean_types::init::prelude::ExceptView::Ok { a0: v } => v.clone(),
+        lean_types::init::prelude::ExceptView::Error { a0: msg } => {
+            // `IO.ofExcept`: `IO.userError msg`, lifted
+            let e = lean_calls::init::system::io_error::user_error(msg.clone());
+            return Err(crate::port_util::io_err_t(m, e));
+        }
+    };
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    let let_to_have = {
+        let o = lean_calls::lean::elab::pre_definition::basic::LET_TO_HAVE.get();
+        crate::options::get_bool_option(&opts, o.name(), o.def_value().get())
+    };
+    let ty = if let_to_have {
+        let id = header.to_def_view().decl_id().clone();
+        crate::term::term_elab_m::with_ref(m, &id, move |m| {
+            lean_calls::lean::meta::let_to_have::let_to_have(m.inner_mut(), ty)
+        })?
+    } else {
+        ty
+    };
+    let sig = <lean_types::lean::declaration::ConstantVal as lean_types::lean::declaration::ConstantValApi>::mk(
+        header.to_def_view_elab_header_data().decl_name().clone(),
+        level_params,
+        ty,
+    );
+    lean_calls::lean::environment::commit_signature(async_res.clone(), sig)
+        .map_err(|e| crate::port_util::io_err_t(m, e))?;
+    Ok(())
+}
+
+/// `elabAsync`'s body thread: the proof, its info trees into the main tree's hole, then the
+/// constant, deriving and the kernel's environment committed.
+#[allow(clippy::too_many_arguments)]
+fn elab_async_body(
+    m: &mut TermM<'_>,
+    header: &DefViewElabHeader,
+    async_res: &lean_types::lean::environment::AddConstAsyncResult,
+    vars: &LArray<Expr>,
+    sc: &lean_types::lean::elab::command::scope::Scope,
+    views: &LArray<DefView>,
+    info_promise: &lean_types::init::system::promise::Promise<
+        lean_types::lean::elab::info_tree::types::InfoTree,
+    >,
+) -> Result<()> {
+    use lean_types::lean::elab::info_tree::types::{
+        CustomInfo, CustomInfoApi, Info, InfoApi, InfoStateApi, InfoTree, InfoTreeApi,
+        PartialContextInfo, PartialContextInfoApi,
+    };
+    use lean_types::lean::environment::AddConstAsyncResultApi;
+    use slean_core::rt::CoreOps;
+    let async_env = async_res.async_env().clone();
+    crate::port_util::meta_modify_env(m.inner_mut(), move |_| async_env);
+    let headers = LArray::from_vec(vec![header.clone()]);
+    // `try finishElab #[header] finally ...`
+    let r =
+        elab_mutual_def_finish_elab(m, vars.clone(), sc.clone(), views.clone(), headers.clone());
+    let fin = (|| -> Result<()> {
+        lean_calls::lean::meta::diagnostics::report_diag(m.inner_mut())?;
+        // must introduce a node to fill the hole with several info trees
+        let tn = lean_calls::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
+            .get()
+            .clone();
+        let dynamic = lean_types::Prod::new(tn.into_obj(), lean_obj::Obj::boxed(0));
+        let info = Info::of_custom_info(CustomInfo::mk(
+            header.to_def_view().value().clone(),
+            dynamic.into_obj(),
+        ));
+        let ctx = lean_calls::lean::elab::mutual_def::command_context_info_save_at_finish_elab(m)?;
+        let trees = {
+            use lean_types::lean::core_m::StateApi as CoreStateApi;
+            m.inner().inner().get_state().info_state().trees().clone()
+        };
+        let t = InfoTree::context(
+            PartialContextInfo::command_ctx(ctx),
+            InfoTree::node(info, trees),
+        );
+        lean_calls::init::system::promise::resolve(t, info_promise);
+        Ok(())
+    })();
+    fin?;
+    r?;
+    let env = m.inner().inner().env();
+    lean_calls::lean::environment::commit_const(
+        async_res.clone(),
+        env,
+        LOption::none(),
+        LOption::none(),
+    )
+    .map_err(|e| crate::port_util::io_err_t(m, e))?;
+    elab_mutual_def_process_deriving(m, views.clone(), &headers)?;
+    let env = m.inner().inner().env();
+    lean_calls::lean::environment::commit_check_env(async_res.clone(), env)
+        .map_err(|e| crate::port_util::io_err_t(m, e))?;
+    Ok(())
+}
+
+/// `failedToInferDefTypeErrorName := `lean.inferDefTypeFailed`.
+pub fn failed_to_infer_def_type_error_name() -> Name {
+    name_of(&["lean", "inferDefTypeFailed"])
 }
