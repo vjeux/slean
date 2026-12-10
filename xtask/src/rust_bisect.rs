@@ -107,7 +107,7 @@ pub fn run_configs(
                 .enumerate()
                 .map(|(k, c)| {
                     let json: PathBuf = dir.join(format!("bisect-{wave}-{k}.json"));
-                    s.spawn(move || run_one(xtask, corpus, slean, c, jobs, &json, wanted))
+                    s.spawn(move || run_one(xtask, corpus, slean, c, jobs, &json, wanted, k))
                 })
                 .collect();
             handles
@@ -135,10 +135,18 @@ fn run_one(
     jobs: usize,
     json: &Path,
     wanted: bool,
+    slot: usize,
 ) -> Result<BTreeSet<String>, String> {
     let _ = std::fs::remove_file(json);
     let mut cmd = std::process::Command::new(xtask);
     cmd.args(["oracle", corpus, "--slean"]).arg(slean);
+    // spec 040 FR29: Lean's tests run in place, so the configurations of a wave each run in a
+    // work directory of their own (slot k of the wave), sharing sources and caches.
+    if corpus.starts_with("lean-tests") {
+        let w = crate::oracle::isolated_work(&format!("slean-oracle-bisect-{slot}"))?;
+        cmd.env("SLEAN_IMAGE_DIR", w.join("images"))
+            .env("SLEAN_ORACLE_DIR", w);
+    }
     for i in &c.items {
         cmd.args(["--filter", i]);
     }

@@ -237,6 +237,13 @@ pub fn build_slean() -> Result<PathBuf, String> {
     Ok(root.join("target").join("release").join("slean"))
 }
 
+/// The niceness in a `/proc/<pid>/stat` line (its 19th field, counted after the command name,
+/// which may hold spaces and parentheses).
+pub fn niceness_of(stat: &str) -> Option<i64> {
+    let rest = &stat[stat.rfind(')')? + 1..];
+    rest.split_whitespace().nth(16)?.parse().ok()
+}
+
 /// The exclusive lock of a corpus's run tree in `work` (`runs/<corpus>.lock`), held while the
 /// returned file lives; a second run prints that it waits, then waits (spec 040 FR29).
 pub fn lock_corpus(work: &std::path::Path, name: &str) -> Result<std::fs::File, String> {
@@ -260,6 +267,22 @@ pub fn lock_corpus(work: &std::path::Path, name: &str) -> Result<std::fs::File, 
         Err(std::fs::TryLockError::Error(e)) => return Err(e.to_string()),
     }
     Ok(f)
+}
+
+/// A work directory of its own next to the shared one (`<shared>/../<name>`), its sources,
+/// toolchains, tools and result cache shared read-mostly through symlinks, its run trees its own:
+/// for a run beside others of the same corpus (spec 040 FR29: Lean's tests run in place).
+pub fn isolated_work(name: &str) -> Result<PathBuf, String> {
+    let shared = work_dir(None);
+    let work = shared.with_file_name(name);
+    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    for d in ["src", "toolchains", "tools", "cache"] {
+        if !work.join(d).exists() && shared.join(d).exists() {
+            std::os::unix::fs::symlink(shared.join(d), work.join(d))
+                .map_err(|e| format!("{}: {e}", work.join(d).display()))?;
+        }
+    }
+    Ok(work)
 }
 
 pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
@@ -449,7 +472,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // so a second run of it in the same work directory would delete and overwrite a running one's
     // files (Dec 9: the nightly's memcheck pass got 124 errors and another binary's output from a
     // concurrent lean-tests run). A second run waits for the first.
-    let _corpus_lock = if corpus.name().starts_with("lean-tests") {
+    // Lean's tests expect a niceness of at most 3: tests/elab/async_systems_info.lean sets its
+    // priority to 3, which a process above it may not (EACCES), so a run under `nice` fails it
+    // and caches the failure (Dec 10: a gate under `nice` reported 4560/1/2).
+    if corpus.name().starts_with("lean-tests")
+        && let Some(n) = std::fs::read_to_string("/proc/self/stat")
+            .ok()
+            .and_then(|s| niceness_of(&s))
+        && n > 3
+    {
+        return Err(format!(
+            "oracle: Lean's tests need a niceness of at most 3 (tests/elab/async_systems_info.lean sets its priority to 3); this process runs at nice {n}: run it without `nice`"
+        ));
+    }
+    // A --rust-bisect parent runs nothing itself: its configurations run in work directories of
+    // their own (Dec 10: holding the lock here deadlocked them, each waiting for it).
+    let _corpus_lock = if corpus.name().starts_with("lean-tests") && !a.rust_bisect {
         Some(lock_corpus(&work, corpus.name())?)
     } else {
         None
@@ -1274,6 +1312,17 @@ mod tests {
     use super::*;
 
     /// spec 040 FR29: a corpus's run tree is locked while a run uses it; a second lock of it
+    /// spec 040 FR29: Lean's tests refuse a niceness above 3 (async_systems_info sets priority
+    /// 3); the niceness is read from /proc's stat line, whose command name may hold spaces.
+    #[test]
+    fn the_niceness_is_read_from_proc_stat() {
+        let line =
+            "4242 (xtask (a b)) S 1 4242 4242 0 -1 4194304 100 0 0 0 5 1 0 0 20 10 3 0 77 1 2";
+        assert_eq!(niceness_of(line), Some(10));
+        let own = std::fs::read_to_string("/proc/self/stat").unwrap();
+        assert!(niceness_of(&own).is_some());
+    }
+
     /// would wait, and the lock goes with the run.
     #[test]
     fn a_second_corpus_run_waits_for_the_first() {

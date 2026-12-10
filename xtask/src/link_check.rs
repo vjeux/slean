@@ -623,15 +623,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // progress (Dec 9: the nightly's memcheck pass got 124 errors and the all-Rust binary's
     // output from the first --run-tests). The sources, toolchains, tools and reference cache are
     // shared read-mostly through symlinks.
-    let shared = crate::oracle::work_dir(None);
-    let work = shared.with_file_name("slean-oracle-allrust");
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    for d in ["src", "toolchains", "tools", "cache"] {
-        if !work.join(d).exists() && shared.join(d).exists() {
-            std::os::unix::fs::symlink(shared.join(d), work.join(d))
-                .map_err(|e| format!("{}: {e}", work.join(d).display()))?;
-        }
-    }
+    let work = crate::oracle::isolated_work("slean-oracle-allrust")?;
     let _ = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
         .current_dir(&root)
         .env("SLEAN_ORACLE_DIR", &work)
