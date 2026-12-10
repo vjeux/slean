@@ -156,9 +156,7 @@ pub fn finalize_model(
     let mut r: Vec<(Expr, Rat)> =
         lean_containers::hash_map::raw::fold(model.obj(), Vec::new(), |mut acc, e, v| {
             let (e, v) = (Expr::cast_ref(e), Rat::cast_ref(v));
-            if !lean_calls::lean::meta::tactic::grind::arith::model_util::is_interpreted_term(
-                e.clone(),
-            ) {
+            if !is_interpreted_term(e) {
                 acc.push((e.clone(), v.clone()));
             }
             acc
@@ -215,4 +213,83 @@ pub fn entry_finalize_model(
         Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
     };
     finalize_model(m, goal, &mut test, model)
+}
+
+slean_sym::name! {
+    IT_HADD = "HAdd.hAdd",
+    IT_HMUL = "HMul.hMul",
+    IT_HSUB = "HSub.hSub",
+    IT_HSMUL = "HSMul.hSMul",
+    IT_NEG = "Neg.neg",
+    IT_HDIV = "HDiv.hDiv",
+    IT_HMOD = "HMod.hMod",
+    IT_ONE = "One.one",
+    IT_ZERO = "Zero.zero",
+    IT_INV = "Inv.inv",
+    IT_NATCAST = "NatCast.natCast",
+    IT_ITE = "ite",
+    IT_DITE = "dite",
+    IT_OFNAT = "OfNat.ofNat",
+    IT_FIN_VAL = "Fin.val",
+    IT_TOQ = "Lean.Grind.IntModule.OfNatModule.toQ",
+    IT_BV_TONAT = "BitVec.toNat",
+    IT_BV_TOINT = "BitVec.toInt",
+}
+
+/// `isInterpretedTerm e`: `e` is a numeral or an application of an arithmetic, cast, `ite`/`dite`
+/// or `BitVec` conversion head the models interpret.
+pub fn is_interpreted_term(e: &Expr) -> bool {
+    use lean_types::lean::expr::ExprView;
+    if crate::arith::util::is_nat_num(e.clone()) || crate::arith::util::is_int_num(e.clone()) {
+        return true;
+    }
+    // `Expr.isAppOf` (any arity) and `isIte` / `isDIte` (`isAppOfArity _ 5`).
+    let mut f = e;
+    let mut n = 0usize;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        n += 1;
+    }
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        let heads = [
+            IT_HADD.get(),
+            IT_HMUL.get(),
+            IT_HSUB.get(),
+            IT_HSMUL.get(),
+            IT_NEG.get(),
+            IT_HDIV.get(),
+            IT_HMOD.get(),
+            IT_ONE.get(),
+            IT_ZERO.get(),
+            IT_INV.get(),
+            IT_NATCAST.get(),
+        ];
+        if heads.iter().any(|h| *h == decl_name) {
+            return true;
+        }
+        if n == 5 && (decl_name == IT_ITE.get() || decl_name == IT_DITE.get()) {
+            return true;
+        }
+        if decl_name == IT_OFNAT.get() || decl_name == IT_FIN_VAL.get() || decl_name == IT_TOQ.get()
+        {
+            return true;
+        }
+    }
+    if let ExprView::Lit { a0 } = e.view()
+        && matches!(
+            a0.view(),
+            lean_types::lean::expr::LiteralView::NatVal { .. }
+        )
+    {
+        return true;
+    }
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        return decl_name == IT_BV_TONAT.get() || decl_name == IT_BV_TOINT.get();
+    }
+    false
+}
+
+/// `isInterpretedTerm`'s C entry signature.
+pub fn entry_is_interpreted_term(e: &Expr) -> bool {
+    is_interpreted_term(e)
 }

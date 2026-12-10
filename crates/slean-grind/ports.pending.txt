@@ -11,3 +11,4 @@ Lean.Meta.Grind.forEachENode = goal_types::entry_for_each_enode
 Lean.Meta.Grind.filterENodes = goal_types::entry_filter_enodes
 Lean.Meta.Grind.forEachEqcRoot = goal_types::entry_for_each_eqc_root
 Lean.Meta.Grind.forEachDiseq = types_solvers::entry_for_each_diseq
+Lean.Meta.Grind.Arith.isInterpretedTerm = arith::model_util::entry_is_interpreted_term

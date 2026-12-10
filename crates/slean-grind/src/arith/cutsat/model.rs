@@ -8,6 +8,7 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
 //! export!.
 
+use crate::arith::model_util::is_interpreted_term;
 use crate::handles::{Res, get_goal, meta};
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::meta::basic::{infer_type, is_def_eq};
@@ -16,7 +17,6 @@ use lean_calls::lean::meta::lit_values::{
 };
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::model::get_cutsat_assignment_q;
 use lean_calls::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT;
-use lean_calls::lean::meta::tactic::grind::arith::model_util::is_interpreted_term;
 use lean_calls::lean::meta::tactic::grind::types::{
     get_parents, goal_get_e_node, goal_get_root, grind_get_root, has_term_at_root, is_eqv,
 };
@@ -310,7 +310,7 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 
 /// `isInterpreted e` (private).
 pub fn is_interpreted(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(e.clone()) {
+    if is_interpreted_term(&e) {
         return Ok(!is_nonlinear_term(g, &e)?);
     }
     let mut f = &e;

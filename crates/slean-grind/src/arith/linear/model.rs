@@ -12,12 +12,12 @@ use super::reify::{
     is_add_inst, is_homo_mul_inst, is_neg_inst, is_smul_int_inst, is_smul_nat_inst, is_sub_inst,
     is_zero_inst,
 };
+use crate::arith::model_util::is_interpreted_term;
 use crate::handles::Res;
 use lean_calls::init::data::rat::basic as rat;
 use lean_calls::lean::meta::basic::{infer_type, is_def_eq};
 use lean_calls::lean::meta::lit_values::{get_int_value_q, get_nat_value_q};
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
-use lean_calls::lean::meta::tactic::grind::arith::model_util::is_interpreted_term;
 use lean_calls::lean::meta::tactic::grind::types::has_term_at_root;
 use lean_containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::{Int, Nat, Value};
@@ -281,7 +281,7 @@ pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 
 /// `isInterpreted e` (private).
 pub fn is_interpreted(_g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(e.clone()) {
+    if is_interpreted_term(&e) {
         return Ok(true);
     }
     let mut f = &e;
