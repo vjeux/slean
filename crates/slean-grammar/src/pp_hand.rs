@@ -55,3 +55,61 @@ pub fn sep_by_elem_parser_parenthesizer(
     });
     with_antiquot_splice_and_suffix_parenthesizer(m, sep_by_kind(), p, sym.into_obj())
 }
+
+/// `Lean.Parser.sepByIndent.formatter p _sep pSep` (`src/Lean/Parser/Extra.lean`): the items and
+/// separators right to left (a missing separator is a newline, but after the last item), then an
+/// `align` when some separator is a newline.
+pub fn sep_by_indent_formatter(
+    m: &mut FormatterM<'_>,
+    p: Obj,
+    _sep: &LString,
+    p_sep: Obj,
+) -> Result<(), Exception> {
+    use lean_types::init::prelude::SyntaxView;
+    use slean_pp::formatter as f;
+    let stx = f::get_cur(m);
+    let n = f::args_len(&stx);
+    let args: Vec<lean_types::init::prelude::Syntax> = match stx.view() {
+        SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
+        _ => Vec::new(),
+    };
+    let null = Name::str(Name::anonymous(), LString::new("null"));
+    // `n.matchesNull 0`: a `null` node without arguments
+    let matches_null = |s: &lean_types::init::prelude::Syntax| match s.view() {
+        SyntaxView::Node { kind, args, .. } => *kind == null && args.is_empty(),
+        _ => false,
+    };
+    let has_newline_sep = (0..n).any(|i| i % 2 == 1 && matches_null(&args[i]) && i != n - 1);
+    let p = Closure::from_obj(p);
+    let p_sep = Closure::from_obj(p_sep);
+    f::visit_args_with(m, |m| {
+        for i in (0..n).rev() {
+            if i % 2 == 0 {
+                f::run(m, &p)?;
+            } else {
+                f::or_else(
+                    m,
+                    |m| f::run(m, &p_sep),
+                    |m| {
+                        // if the final separator is a newline, skip it
+                        if i != n - 1 {
+                            f::push_whitespace(
+                                m,
+                                lean_types::init::data::format::basic::Format::text(LString::new(
+                                    "\n",
+                                )),
+                            )?;
+                        }
+                        f::go_left(m);
+                        Ok(Obj::boxed(0))
+                    },
+                )?;
+            }
+        }
+        Ok(Obj::boxed(0))
+    })?;
+    if has_newline_sep {
+        f::push_align(m, true)?;
+    }
+    Ok(())
+}

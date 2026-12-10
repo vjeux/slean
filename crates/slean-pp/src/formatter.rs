@@ -73,7 +73,7 @@ pub fn go_left(m: &mut FormatterM<'_>) {
     set_trav(m, lean_calls::lean::syntax::left(t));
 }
 
-fn args_len(stx: &Syntax) -> usize {
+pub fn args_len(stx: &Syntax) -> usize {
     match stx.view() {
         SyntaxView::Node { args, .. } => args.len(),
         _ => 0,
@@ -317,7 +317,7 @@ fn is_backtrack(e: &Exception) -> bool {
 }
 
 /// `p₁ <|> p₂` (`FormatterM.orElse`): runs `p₂` from `p₁`'s initial state when `p₁` backtracks.
-fn or_else(
+pub fn or_else(
     m: &mut FormatterM<'_>,
     p1: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
     p2: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,

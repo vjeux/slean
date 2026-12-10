@@ -1620,3 +1620,4 @@ Lean.Parser.Command.InternalSyntax.endLocalScopeSyntax = command_hand::end_local
 # pending (runtime, constants batch 3): Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_2 = command_hand::inst_coe_tsyntax_lean_2
 # pending (runtime, constants batch 3): Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean._lam_0 = command_hand::coe_tsyntax_lam_0
 # pending (runtime, constants batch 3): Lean.Parser.Term.instCoeTSyntaxConsSyntaxNodeKindMkStr4Nil_lean_1._lam_0 = command_hand::coe_tsyntax_lam_0
+# pending (runtime, pp-gen batch 4): Lean.Parser.sepByIndent.formatter = pp_hand::sep_by_indent_formatter

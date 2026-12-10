@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9f2fc8b649a51809
+//! ports.txt fingerprint: 6330c45a6358a940
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5234,6 +5234,15 @@ lean_obj::export! {
     port "Lean.Parser.Term.binderType.parenthesizer" = crate::gen_pp::term_basic::term_binder_type_parenthesizer {
         fn l_Lean_Parser_Term_binderType_parenthesizer(x0: bool, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Parser_Term_binderType_parenthesizer___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_extra_pending;
+    port "Lean.Parser.sepByIndent.formatter" = crate::pp_hand::sep_by_indent_formatter {
+        fn l_Lean_Parser_sepByIndent_formatter(x0: lean_obj::Obj, x1: &lean_obj::LString, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_sepByIndent_formatter___boxed;
+        red_arg l_Lean_Parser_sepByIndent_formatter___redArg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Parser_sepByIndent_formatter___redArg___boxed;
     }
 }
 
