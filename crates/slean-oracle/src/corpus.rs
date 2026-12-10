@@ -1094,7 +1094,7 @@ pub fn reference_padding_count(ctx: &Ctx) -> u64 {
 
 /// A failed slean run that produced nothing in almost no CPU time: a transient start-up failure
 /// (an import-image race under heavy load, a killed process). It is never cached, a cached one
-/// is not served, and the run is tried once more (spec 040 FR31; tactics and docstring, Dec 10:
+/// is not served, and the run is tried once more (spec 040 FR32; tactics and docstring, Dec 10:
 /// such a failure was cached and served as a permanent fail until `--rerun`).
 fn transient(is_slean: bool, r: &ScriptRun) -> bool {
     is_slean
@@ -2090,7 +2090,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 mod tests {
     use super::*;
 
-    /// spec 040 FR31: a failed slean run that produced nothing in almost no CPU time is a
+    /// spec 040 FR32: a failed slean run that produced nothing in almost no CPU time is a
     /// transient failure (never cached, run once more); a real failure or the reference is not.
     #[test]
     fn empty_quick_slean_failures_are_transient() {

@@ -169,7 +169,7 @@ struct OracleArgs {
     #[arg(long)]
     rerun: bool,
     /// Run the selected items N times, each run with a fresh `SLEAN_ORACLE_RUN` (nothing cached),
-    /// and report how often each failed: a flake's rate (spec 040 FR30; frontend, Dec 10:
+    /// and report how often each failed: a flake's rate (spec 040 FR31; frontend, Dec 10:
     /// tests/elab/9366.lean crashed in 5 of 60 runs). Fails when any item failed in any run.
     #[arg(long)]
     repeat: Option<usize>,
