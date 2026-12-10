@@ -204,7 +204,6 @@ Lean.Meta.Tactic.Try.Collect
 Lean.Elab.Tactic.Try
 Lean.Elab.Tactic.AutoTry
 Lean.Elab.Tactic.Simp
-Lean.Elab.Tactic.Grind.Main
 Lean.Elab.Tactic.Conv.Cbv
 Lean.Elab.Calc
 Lean.Elab.Tactic.SimpTrace
