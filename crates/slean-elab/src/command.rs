@@ -1034,3 +1034,8 @@ pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandRes
     }
     Ok(Obj::boxed(0))
 }
+
+/// `liftAttrM x` (private in Lean): the `AttrM` (`CoreM`) action lifted with `liftCoreM`.
+pub fn lift_attr_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
+    lean_calls::lean::elab::command::lift_core_m::<Obj>(m, x)
+}
