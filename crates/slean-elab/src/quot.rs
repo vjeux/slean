@@ -196,7 +196,6 @@ impl IntoSyntaxRaw for lean_types::init::prelude::TSyntax {
 /// `quote n` for a name: the escaped name literal `` `a.b `` when the name allows it, else its
 /// `Name.mkStr …` term (`quoteNameMk`); no source information.
 pub fn quote_name(n: &Name) -> Syntax {
-    use lean_obj::Value;
     match lean_calls::init::meta::defs::get_escaped_name_parts_q(List::nil(), n.clone()).get() {
         Some(parts) => {
             let ss: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
