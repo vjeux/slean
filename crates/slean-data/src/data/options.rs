@@ -301,3 +301,13 @@ pub fn inst_monad_options_of_monad_lift(
         ),
     )
 }
+
+/// `instance : ToFormat Name`'s `format n := n.toString` (src/Lean/Data/Format.lean): the name
+/// escaped where needed, as text.
+pub fn inst_to_format_name_lam_0(n: Obj) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    Format::text(lean_calls::init::data::to_string::name::to_string(
+        Name::from_obj(n),
+        true,
+    ))
+}
