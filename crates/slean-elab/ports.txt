@@ -1083,3 +1083,4 @@ _private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkPPairs.loop = builtin_nota
 _private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.mkMPairs.loop = builtin_notation::mk_m_pairs_loop_entry
 Lean.Elab.Term.expandTuple = builtin_notation::expand_tuple
 Lean.Elab.Term.expandUnreachable = builtin_notation::expand_unreachable
+Lean.Elab.Term.expandDbgTrace = builtin_notation::expand_dbg_trace

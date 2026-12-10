@@ -1841,3 +1841,51 @@ pub fn expand_unreachable(
 > {
     expand_unreachable_red_arg(ctx, st)
 }
+
+/// `expandDbgTrace`: `dbg_trace e; body` is `dbgTrace (toString e) fun _ => body` (`s! e` for an
+/// interpolated string).
+pub fn expand_dbg_trace(
+    stx: Syntax,
+    ctx: &lean_types::init::prelude::Context,
+    st: lean_types::init::prelude::State,
+) -> lean_types::init::prelude::Result<
+    lean_types::init::prelude::Exception,
+    lean_types::init::prelude::State,
+    Syntax,
+> {
+    use crate::macro_m::{MResult, MacroM};
+    use crate::quot::{arg, is_of_kind, name};
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
+    let m = MacroM::new(ctx, st);
+    let r: MResult<Syntax> = (|| {
+        if !is_of_kind(&stx, &term_kind("dbgTrace")) {
+            return m.throw_unsupported();
+        }
+        let a = arg(&stx, 1);
+        let body = arg(&stx, 3);
+        let q = m.quot();
+        let shown = if is_of_kind(&a, &name(&["interpolatedStrKind"])) {
+            q.node(name(&["termS!_"]), vec![q.atom("s!"), a])
+        } else {
+            let to_string = q.ident_pre(
+                "toString",
+                name(&["toString"]),
+                vec![Preresolved::decl(
+                    name(&["ToString", "toString"]),
+                    lean_types::List::nil(),
+                )],
+            );
+            q.node(term_kind("app"), vec![to_string, q.null(vec![a])])
+        };
+        let shown = q.paren(QUOT_NAMESPACES, shown);
+        let hole = q.node(term_kind("hole"), vec![q.atom("_")]);
+        let basic = q.node(
+            term_kind("basicFun"),
+            vec![q.null(vec![hole]), q.null(vec![]), q.atom("=>"), body],
+        );
+        let fun = q.node(term_kind("fun"), vec![q.atom("fun"), basic]);
+        let dbg = q.global("dbgTrace", name(&["dbgTrace"]));
+        Ok(q.node(term_kind("app"), vec![dbg, q.null(vec![shown, fun])]))
+    })();
+    m.finish(r)
+}
