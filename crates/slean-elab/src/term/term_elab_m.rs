@@ -4719,3 +4719,38 @@ pub fn mvar_error_info_log_error_add_arg_name(
     );
     Ok(MessageData::compose(msg, name))
 }
+
+/// `TermElabM.run x ctx s`: `x` from `MetaM` under the elaborator's `isDefEq` configuration
+/// (`withConfig setElabConfig`), over `ctx` and a fresh state reference holding `s`; the result
+/// and the final state.
+pub fn term_elab_m_run(
+    m: &mut lean_types::monad::MetaM<'_>,
+    x: Obj,
+    ctx: lean_types::lean::elab::term::term_elab_m::Context,
+    s: lean_types::lean::elab::term::term_elab_m::TermState,
+) -> core::result::Result<
+    lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TermState>,
+    Exception,
+> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::ProdApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let mctx = m.ctx().clone();
+    let cfg = crate::config::set_elab_config(lean_calls::lean::meta::basic::config(&mctx));
+    let mctx = mctx.with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg));
+    m.with_ctx(&mctx, |m| {
+        let (r, s2) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |tm| run(tm, &x));
+        Ok(lean_types::Prod::new(r?, s2))
+    })
+}
+
+/// `TermElabM.run' x ctx s`: `TermElabM.run`'s result alone.
+pub fn term_elab_m_run_prime(
+    m: &mut lean_types::monad::MetaM<'_>,
+    x: Obj,
+    ctx: lean_types::lean::elab::term::term_elab_m::Context,
+    s: lean_types::lean::elab::term::term_elab_m::TermState,
+) -> core::result::Result<Obj, Exception> {
+    use lean_types::ProdApi as _;
+    Ok(term_elab_m_run(m, x, ctx, s)?.fst().clone())
+}
