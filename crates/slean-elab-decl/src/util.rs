@@ -267,3 +267,8 @@ pub(crate) fn get_bang<T: Value + Clone>(xs: &LArray<T>, i: usize, d: impl FnOnc
 pub(crate) fn unit() -> Obj {
     Obj::boxed(0)
 }
+
+/// `stx.isNodeOf nullKind n` (`Syntax.matchesNull stx n`).
+pub(crate) fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
+    is_of_kind(stx, &name_of("null")) && num_args(stx) == n
+}

@@ -423,13 +423,22 @@ pub(crate) fn without_exporting_when<T: Value>(
     if !when {
         return x(m);
     }
+    with_exporting(m, false, x)
+}
+
+/// `withExporting (isExporting := isExporting) x` in `TermElabM` (the compiled specialization).
+pub(crate) fn with_exporting<T: Value>(
+    m: &mut TermM<'_>,
+    is_exporting: bool,
+    x: impl Fn(&mut TermM<'_>) -> R<T> + 'static,
+) -> R<T> {
     let k = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
         x(m).map(|v| v.into_obj()).map_err(|e| e.into_obj())
     });
     let r = lean_calls::lean::elab::inductive::with_exporting_at_inductive_syntax_to_view(
         m,
         k.into_obj(),
-        false,
+        is_exporting,
     )?;
     Ok(T::from_obj(r))
 }

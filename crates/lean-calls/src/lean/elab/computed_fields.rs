@@ -71,3 +71,14 @@ lean_obj::global! {
     /// `Lean.Elab.ComputedFields.computedFieldAttr`
     pub static COMPUTED_FIELD_ATTR: lean_types::lean::attributes::TagAttribute = "l_Lean_Elab_ComputedFields_computedFieldAttr";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.getConstInfoCtor._at_.Lean.Elab.ComputedFields.isScalarField.spec_0` (calls-aux.txt)
+    pub fn get_const_info_ctor_at_is_scalar_field(m: &mut lean_types::monad::CoreM<'_>, ctor: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstructorVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoCtor___at___00Lean_Elab_ComputedFields_isScalarField_spec__0"(ctor, m..2);
+    /// `Lean.getConstInfoCtor._at_.Lean.Elab.ComputedFields.getComputedFieldValue.spec_2` (calls-aux.txt)
+    pub fn get_const_info_ctor_at_get_computed_field_value(m: &mut lean_types::monad::MetaM<'_>, ctor: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstructorVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoCtor___at___00Lean_Elab_ComputedFields_getComputedFieldValue_spec__2"(ctor, m..4);
+    /// `Lean.getConstInfoInduct._at_.Lean.Elab.ComputedFields.getComputedFieldValue.spec_3` (calls-aux.txt)
+    pub fn get_const_info_induct_at_get_computed_field_value(m: &mut lean_types::monad::MetaM<'_>, ind: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::InductiveVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoInduct___at___00Lean_Elab_ComputedFields_getComputedFieldValue_spec__3"(ind, m..4);
+    /// `Lean.Meta.whnfHeadPred._at_.Lean.Elab.ComputedFields.getComputedFieldValue.spec_0` (calls-aux.txt)
+    pub fn whnf_head_pred_at_get_computed_field_value(m: &mut lean_types::monad::MetaM<'_>, pred: lean_obj::Obj, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_whnfHeadPred___at___00Lean_Elab_ComputedFields_getComputedFieldValue_spec__0"(pred, e, m..4);
+}

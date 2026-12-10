@@ -26,6 +26,7 @@ pub mod eval;
 pub mod expr_def_eq;
 pub mod expr_lens;
 pub mod expr_traverse;
+pub mod for_each_expr;
 pub mod fun_info;
 pub mod generalize_telescope;
 pub mod generalize_vars;

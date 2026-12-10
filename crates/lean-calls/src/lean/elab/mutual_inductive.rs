@@ -367,3 +367,10 @@ lean_obj::global! {
     /// `Lean.Elab.Command.bootstrap.inductiveCheckResultingUniverse`
     pub static INDUCTIVE_CHECK_RESULTING_UNIVERSE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_bootstrap_inductiveCheckResultingUniverse";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.Elab.withSaveInfoContext._at_._private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addTermInfoViews.spec_3._redArg` (calls-aux.txt)
+    pub fn with_save_info_context_at_add_term_info_views(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_withSaveInfoContext___at___00__private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_addTermInfoViews_spec__3___redArg"(x, m..6);
+    /// `Lean.mkConstWithLevelParams._at_._private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addTermInfoViews.spec_0` (calls-aux.txt)
+    pub fn mk_const_with_level_params_at_add_term_info_views(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_mkConstWithLevelParams___at___00__private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_addTermInfoViews_spec__0"(n, m..6);
+}

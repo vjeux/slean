@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod computed_fields;
 pub mod inductive;
 pub mod mutual_inductive;
 pub mod pattern_var;
