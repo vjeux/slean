@@ -513,6 +513,80 @@ pub mod exports {
         Ok(if e2.is_forall() { e2 } else { e })
     }
 
+    // The private entries the module's compiled code calls.
+
+    /// `mkFreshExprMVarAtCore mvarId lctx localInsts type kind userName numScopeArgs`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mk_fresh_expr_mvar_at_core_e(
+        m: &mut MetaM<'_>,
+        id: MVarId,
+        lctx: LocalContext,
+        local_insts: LArray<LocalInstance>,
+        ty: Expr,
+        kind: lean_types::lean::metavar_context::MetavarKind,
+        user_name: Name,
+        num_scope_args: Nat,
+    ) -> MetaResult<Expr> {
+        Ok(super::mk_fresh_expr_mvar_at_core(
+            m,
+            id,
+            lctx,
+            local_insts,
+            ty,
+            kind as u8,
+            user_name,
+            num_scope_args,
+        ))
+    }
+
+    /// `mkFreshExprMVarCore type kind userName`.
+    pub fn mk_fresh_expr_mvar_core_e(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        kind: lean_types::lean::metavar_context::MetavarKind,
+        user_name: Name,
+    ) -> MetaResult<Expr> {
+        Ok(super::mk_fresh_expr_mvar_core(m, ty, kind as u8, user_name))
+    }
+
+    /// `mkFreshExprMVarImpl type? kind userName`.
+    pub fn mk_fresh_expr_mvar_impl_e(
+        m: &mut MetaM<'_>,
+        ty: lean_types::Option<Expr>,
+        kind: lean_types::lean::metavar_context::MetavarKind,
+        user_name: Name,
+    ) -> MetaResult<Expr> {
+        Ok(super::mk_fresh_expr_mvar(
+            m,
+            ty.get().cloned(),
+            kind as u8,
+            user_name,
+        ))
+    }
+
+    /// `mkFreshExprMVarWithIdCore mvarId type kind userName numScopeArgs`.
+    pub fn mk_fresh_expr_mvar_with_id_core_e(
+        m: &mut MetaM<'_>,
+        id: MVarId,
+        ty: Expr,
+        kind: lean_types::lean::metavar_context::MetavarKind,
+        user_name: Name,
+        num_scope_args: Nat,
+    ) -> MetaResult<Expr> {
+        let lctx = m.lctx().clone();
+        let insts = m.local_instances().clone();
+        Ok(super::mk_fresh_expr_mvar_at_core(
+            m,
+            id,
+            lctx,
+            insts,
+            ty,
+            kind as u8,
+            user_name,
+            num_scope_args,
+        ))
+    }
+
     /// `mkFreshExprMVarAt lctx localInsts type kind userName numScopeArgs`.
     pub fn mk_fresh_expr_mvar_at(
         m: &mut MetaM<'_>,

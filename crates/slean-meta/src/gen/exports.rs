@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2d316f2749edae61
+//! ports.txt fingerprint: 357fb48ec9daecb6
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -5688,6 +5688,24 @@ lean_obj::export! {
         fn l_Lean_Meta_mapErrorImp(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mapErrorImp___boxed;
         red_arg l_Lean_Meta_mapErrorImp___redArg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_mapErrorImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarAtCore" = crate::meta_basic::exports::mk_fresh_expr_mvar_at_core_e {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::local_context::LocalContext, x2: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean::metavar_context::MetavarKind, x5: lean_types::init::prelude::Name, x6: lean_obj::Nat, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore___redArg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarCore" = crate::meta_basic::exports::mk_fresh_expr_mvar_core_e {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarCore(x0: lean_types::lean::expr::Expr, x1: u8 as lean_types::lean::metavar_context::MetavarKind, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarCore___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarImpl" = crate::meta_basic::exports::mk_fresh_expr_mvar_impl_e {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl(x0: lean_types::Option<lean_types::lean::expr::Expr>, x1: u8 as lean_types::lean::metavar_context::MetavarKind, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarWithIdCore" = crate::meta_basic::exports::mk_fresh_expr_mvar_with_id_core_e {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: lean_types::init::prelude::Name, x4: lean_obj::Nat, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore___redArg(x0, x1, x2, x3, x4, x5 borrowed, x6 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore___redArg___boxed;
     }
 }
 
