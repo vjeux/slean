@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9ead48feb3c0550a
+//! ports.txt fingerprint: 6e8f103b7e2c57d0
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1650,6 +1650,23 @@ lean_obj::export! {
         fn l_Lean_setDefHeightOverride(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: u32) -> lean_types::lean::environment::LeanEnvironment;
         boxed l_Lean_setDefHeightOverride___boxed;
     }
+    port "Lean.Environment.promiseChecked._lam_0" = crate::environment::pc_lam_0 {
+        fn l_Lean_Environment_promiseChecked___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Environment_promiseChecked___lam__0___boxed;
+    }
+    port "Lean.PersistentEnvExtension.addEntry._redArg._lam_0" = crate::environment::pea_lam_0 {
+        fn l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentEnvExtension.modifyState._redArg._lam_0" = crate::environment::pems_lam_0 {
+        fn l_Lean_PersistentEnvExtension_modifyState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentEnvExtension.setState._redArg._lam_0" = crate::environment::pess_lam_0 {
+        fn l_Lean_PersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.EnvExtension.setState._redArg._lam_0" = crate::environment::ees_lam_0 {
+        fn l_Lean_EnvExtension_setState___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_EnvExtension_setState___redArg___lam__0___boxed;
+    }
     port "Lean.Environment.addConstAsync._lam_0" = crate::environment::aca_lam_0 {
         fn l_Lean_Environment_addConstAsync___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Environment_addConstAsync___lam__0___boxed;
@@ -1707,23 +1724,6 @@ lean_obj::export! {
     port "Lean.Environment.AddConstAsyncResult.commitCheckEnv" = crate::environment::commit_check_env {
         fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: void) -> eio ();
         boxed l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed;
-    }
-    port "Lean.Environment.promiseChecked._lam_0" = crate::environment::pc_lam_0 {
-        fn l_Lean_Environment_promiseChecked___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Environment_promiseChecked___lam__0___boxed;
-    }
-    port "Lean.PersistentEnvExtension.addEntry._redArg._lam_0" = crate::environment::pea_lam_0 {
-        fn l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentEnvExtension.modifyState._redArg._lam_0" = crate::environment::pems_lam_0 {
-        fn l_Lean_PersistentEnvExtension_modifyState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentEnvExtension.setState._redArg._lam_0" = crate::environment::pess_lam_0 {
-        fn l_Lean_PersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.EnvExtension.setState._redArg._lam_0" = crate::environment::ees_lam_0 {
-        fn l_Lean_EnvExtension_setState___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_EnvExtension_setState___redArg___lam__0___boxed;
     }
     port "_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync" = crate::environment::modify_checked_async {
         fn l___private_Lean_Environment_0__Lean_Environment_modifyCheckedAsync(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
