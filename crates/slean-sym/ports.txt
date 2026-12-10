@@ -1046,3 +1046,4 @@ Lean.Meta.Tactic.BVDecide.cegarBlaster = bv_decide::prover::cegar::entry_cegar_b
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.checkTermination = bv_decide::prover::cegar::entry_check_termination
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.configureSolver = bv_decide::prover::cegar::entry_configure_solver
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop = bv_decide::prover::cegar::entry_cegar_loop
+# pending (bv batch 5): Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps = bv_decide::prover::cegar::lemmas::entry_process_new_hyps

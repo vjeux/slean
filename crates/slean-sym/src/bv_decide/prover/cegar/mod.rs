@@ -2,6 +2,7 @@
 //! `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/`.
 
 pub mod basic;
+pub mod lemmas;
 pub mod red_args;
 
 // ----- `Lean/Meta/Tactic/BVDecide/Prover/Cegar.lean`: the lemmas-on-demand solver of
@@ -42,9 +43,6 @@ lean_obj::import! {
     /// `Cegar.checkUf cex` (Prover/Cegar/Function.lean).
     fn check_uf(d: &mut CegarM<'_>, cex: CounterExample) -> Result<bool, Exception> =
         "l_Lean_Meta_Tactic_BVDecide_Cegar_checkUf"(cex, d..14);
-    /// `Cegar.processNewHyps` (Prover/Cegar/Lemmas.lean).
-    fn process_new_hyps(d: &mut CegarM<'_>) -> Result<Boxed<ProcessHypResult>, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_Cegar_processNewHyps"(d..14);
 }
 
 /// `CegarM.run ctx x goal reflectionResult`: `x` over a fresh CEGAR state (the reflected
@@ -125,7 +123,7 @@ fn cegar_loop(
                 }
                 ExceptView::_Phantom(..) => unreachable!(),
             }
-            match process_new_hyps(d)?.view() {
+            match lemmas::process_new_hyps(d)? {
                 ProcessHypResult::Solved => {
                     let cert = basic::create_cert(d, lean_types::Option::none());
                     return Ok(Except::ok(cert));
