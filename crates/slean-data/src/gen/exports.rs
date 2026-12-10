@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 80f1c2ee596f074e
+//! ports.txt fingerprint: 448a54061dcbb77e
 
 lean_obj::export! {
     module lean = "Lean";
@@ -11670,13 +11670,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_data_format_pending;
-    port "Lean.instToFormatName_lean._lam_0" = crate::data::options::inst_to_format_name_lam_0 {
-        fn l_Lean_instToFormatName__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-}
-
-lean_obj::export! {
     pending lean_data_lsp_ipc_pending;
     port "Lean.Lsp.Ipc.stdin" = crate::data::lsp_ipc::stdin {
         fn l_Lean_Lsp_Ipc_stdin(x0: &lean_types::init::system::io::Child, x1: void) -> eio lean_types::init::system::io::Stream;
@@ -11791,24 +11784,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_localcontext_pending;
-    port "_private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported" = crate::vocab::local_context::mk_local_decl_exported {
-        fn lean_local_ctx_mk_local_decl(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::prelude::Name, x3: lean_types::lean::expr::Expr, x4: u8 as lean_types::lean::expr::BinderInfo) -> lean_types::lean::local_context::LocalContext;
-        boxed l___private_Lean_LocalContext_0__Lean_LocalContext_mkLocalDeclExported___boxed;
-    }
-    port "Lean.LocalContext.modifyLocalDecls" = crate::vocab::local_context::modify_local_decls_entry {
-        fn l_Lean_LocalContext_modifyLocalDecls(x0: lean_types::lean::local_context::LocalContext, x1: lean_obj::Obj) -> lean_types::lean::local_context::LocalContext;
-    }
-    port "Lean.LocalContext.sanitizeNames" = crate::vocab::local_context::sanitize_names {
-        fn l_Lean_LocalContext_sanitizeNames(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj;
-    }
-    port "Lean.LocalContext.sortFVarsByContextOrder" = crate::vocab::local_context::sort_fvars_by_context_order {
-        fn l_Lean_LocalContext_sortFVarsByContextOrder(x0: &lean_types::lean::local_context::LocalContext, x1: lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_obj::LArray<lean_types::lean::expr::FVarId>;
-        boxed l_Lean_LocalContext_sortFVarsByContextOrder___boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_util_diff_pending;
     port "Lean.Diff.Action.linePrefix" = crate::util::diff::line_prefix {
         fn l_Lean_Diff_Action_linePrefix(x0: u8 as lean_types::lean::util::diff::Action) -> lean_obj::LString;
@@ -11843,70 +11818,6 @@ lean_obj::export! {
     port "Lean.Diff.linesToString" = crate::util::diff::lines_to_string {
         fn l_Lean_Diff_linesToString(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Prod<lean_types::Boxed<lean_types::lean::util::diff::Action>, lean_obj::Obj>>) -> lean_obj::LString;
         red_arg l_Lean_Diff_linesToString___redArg(x1, x2);
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_foldconsts_pending;
-    port "Lean.Expr.FoldConstsImpl.fold" = crate::util::fold_consts::fold_impl {
-        fn l_Lean_Expr_FoldConstsImpl_fold(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: lean_types::lean::util::fold_consts::State) -> lean_obj::Obj;
-        red_arg l_Lean_Expr_FoldConstsImpl_fold___redArg(x1, x2, x3, x4);
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_monadbacktrack_pending;
-    port "Lean.commitWhenSome?" = crate::util::monad_backtrack::commit_when_some_q {
-        fn l_Lean_commitWhenSome_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_commitWhenSome_x3f___redArg(x4, x5, x6, x7);
-    }
-    port "Lean.commitWhenSomeNoEx?" = crate::util::monad_backtrack::commit_when_some_no_ex_q {
-        fn l_Lean_commitWhenSomeNoEx_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_commitWhenSomeNoEx_x3f___redArg(x4, x5, x6, x7);
-    }
-    port "Lean.commitWhen" = crate::util::monad_backtrack::commit_when {
-        fn l_Lean_commitWhen(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x5: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_commitWhen___redArg(x3, x4, x5, x6);
-    }
-    port "Lean.commitIfNoEx" = crate::util::monad_backtrack::commit_if_no_ex {
-        fn l_Lean_commitIfNoEx(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_commitIfNoEx___redArg(x4, x5, x6, x7);
-    }
-    port "Lean.withoutModifyingState" = crate::util::monad_backtrack::without_modifying_state {
-        fn l_Lean_withoutModifyingState(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::control::except::MonadFinally<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_withoutModifyingState___redArg(x3, x4, x5, x6);
-    }
-    port "Lean.observing?" = crate::util::monad_backtrack::observing_q {
-        fn l_Lean_observing_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x7: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_observing_x3f___redArg(x4, x5, x6, x7);
-    }
-    port "Lean.instMonadBacktrackExceptTOfMonad" = crate::util::monad_backtrack::inst_monad_backtrack_except_t_of_monad {
-        fn l_Lean_instMonadBacktrackExceptTOfMonad(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x4: lean_types::init::prelude::Monad<lean_obj::Obj>) -> lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>;
-        red_arg l_Lean_instMonadBacktrackExceptTOfMonad___redArg(x3, x4);
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_paramminimizer_pending;
-    port "Lean.Util.ParamMinimizer.search" = crate::util::param_minimizer::search {
-        fn l_Lean_Util_ParamMinimizer_search(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::LArray<lean_types::Boxed<bool>>, x3: lean_obj::Obj, x4: lean_obj::Nat) -> lean_obj::Obj;
-        red_arg l_Lean_Util_ParamMinimizer_search___redArg(x1, x2, x3, x4);
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_sorry_pending;
-    port "Lean.Declaration.hasSorry" = crate::util::sorry::declaration_has_sorry {
-        fn l_Lean_Declaration_hasSorry(x0: &lean_types::lean::declaration::Declaration) -> bool;
-        boxed l_Lean_Declaration_hasSorry___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_util_trace_pending;
-    port "_private.Lean.Util.Trace.0.Lean.checkTraceOption.go" = crate::util::trace::check_trace_option_go {
-        fn l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::data::options::Options, x2: &lean_types::init::prelude::Name) -> bool;
-        boxed l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go___boxed;
     }
 }
 

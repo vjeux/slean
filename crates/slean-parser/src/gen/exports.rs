@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6ea42d0801970607
+//! ports.txt fingerprint: ca94b8929c4cd62b
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3327,42 +3327,6 @@ lean_obj::export! {
         fn l_Lean_Parser_instInhabitedParserFn___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Parser_instInhabitedParserFn___lam__0___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_parser_basic_pending;
-    global l_Lean_Parser_epsilonInfo = crate::safe::constants::epsilon_info_def;
-    global l_Lean_Parser_skip = crate::safe::constants::skip;
-    global l_Lean_Parser_pushNone = crate::safe::constants::push_none;
-    global l_Lean_Parser_rawIdentNoAntiquot = crate::safe::constants::raw_ident_no_antiquot;
-    global l_Lean_Parser_identNoAntiquot = crate::safe::constants::ident_no_antiquot;
-    global l_Lean_Parser_numLitNoAntiquot = crate::safe::constants::num_lit_no_antiquot;
-    global l_Lean_Parser_hexnumNoAntiquot = crate::safe::constants::hexnum_no_antiquot;
-    global l_Lean_Parser_scientificLitNoAntiquot = crate::safe::constants::scientific_lit_no_antiquot;
-    global l_Lean_Parser_strLitNoAntiquot = crate::safe::constants::str_lit_no_antiquot;
-    global l_Lean_Parser_charLitNoAntiquot = crate::safe::constants::char_lit_no_antiquot;
-    global l_Lean_Parser_nameLitNoAntiquot = crate::safe::constants::name_lit_no_antiquot;
-    global l_Lean_Parser_hygieneInfoNoAntiquot = crate::safe::constants::hygiene_info_no_antiquot;
-    global l_Lean_Parser_eoi = crate::safe::constants::eoi;
-    global l_Lean_Parser_fieldIdx = crate::safe::constants::field_idx;
-    global l_Lean_Parser_checkNoImmediateColon = crate::safe::constants::check_no_immediate_colon;
-    global l_Lean_Parser_antiquotNestedExpr = crate::safe::constants::antiquot_nested_expr;
-    global l_Lean_Parser_antiquotExpr = crate::safe::constants::antiquot_expr;
-    global l_Lean_Parser_instAndThenParser = crate::safe::constants::inst_and_then_parser;
-    global l_Lean_Parser_instOrElseParser = crate::safe::constants::inst_or_else_parser;
-    global l_Lean_Parser_instAndThenParserFn = crate::safe::constants::inst_and_then_parser_fn;
-    global l_Lean_Parser_instOrElseParserFn = crate::safe::constants::inst_or_else_parser_fn;
-    global l_Lean_Parser_instCoeStringParser = crate::safe::constants::inst_coe_string_parser;
-}
-
-lean_obj::export! {
-    pending lean_parser_types_pending;
-    global l_Lean_Parser_maxPrec = crate::safe::constants::max_prec;
-    global l_Lean_Parser_argPrec = crate::safe::constants::arg_prec;
-    global l_Lean_Parser_leadPrec = crate::safe::constants::lead_prec;
-    global l_Lean_Parser_minPrec = crate::safe::constants::min_prec;
-    global l_Lean_Parser_SyntaxStack_empty = crate::safe::constants::syntax_stack_empty;
-    global l_Lean_Parser_instInhabitedParserFn = crate::safe::constants::inst_inhabited_parser_fn;
 }
 
 lean_obj::export! {
