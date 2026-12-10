@@ -4986,3 +4986,39 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
         unreachable!("throwUnknownNameWithSuggestions returns no value")
     })
 }
+
+/// `findDeprecatedBinderName? namedArgs f binderName` (private in Lean): the named argument whose
+/// deprecated name was renamed to `binderName`, with its deprecation warning logged (the loop
+/// that checks and warns stays compiled).
+pub fn find_deprecated_binder_name_q(
+    m: &mut TermM<'_>,
+    named_args: &List<NamedArg>,
+    f: &Expr,
+    binder_name: Name,
+) -> Result<LOption<NamedArg>> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    let opts = lean_calls::lean::core_m::checked_options(m.inner().inner().ctx());
+    if !crate::options::get_bool_option(&opts, &name_of(&["linter", "deprecated", "arg"]), true) {
+        return Ok(LOption::none());
+    }
+    let head = lean_calls::lean::expr::get_app_fn(f);
+    if !matches!(head.view(), lean_types::lean::expr::ExprView::Const { .. }) {
+        return Ok(LOption::none());
+    }
+    let decl_name = lean_calls::lean::expr::const_name_bang(&head);
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let init =
+        lean_types::Prod::<LOption<LOption<NamedArg>>, Obj>::new(LOption::none(), Obj::boxed(0));
+    let r = lean_calls::lean::elab::app::find_deprecated_binder_name_loop(
+        m,
+        env,
+        &decl_name,
+        true,
+        binder_name,
+        named_args,
+        init.into_obj(),
+    )?;
+    let r = lean_types::Prod::<LOption<LOption<NamedArg>>, Obj>::from_obj(r);
+    Ok(r.fst().get().cloned().unwrap_or_else(LOption::none))
+}

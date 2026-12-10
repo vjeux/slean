@@ -1231,3 +1231,4 @@ Lean.Elab.Term.registerDerivableClass = term::term_elab_m::register_derivable_cl
 Lean.Elab.Term.throwInvalidNamedArg = app::throw_invalid_named_arg
 _private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType = app::resolve_dotted_ident_fn_throw_no_expected_type
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId.throwUnknownIdWithSuggestions = app::elab_app_fn_id_throw_unknown_id_with_suggestions
+_private.Lean.Elab.App.0.Lean.Elab.Term.findDeprecatedBinderName? = app::find_deprecated_binder_name_q
