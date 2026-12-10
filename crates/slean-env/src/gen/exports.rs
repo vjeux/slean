@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 73fef7c0c36fd7e2
+//! ports.txt fingerprint: d727fb4cac66c920
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -95,12 +95,8 @@ lean_obj::export! {
         l_Lean_AttributeKind_scoped_elim___boxed(O, O, O, O) -> O; // Lean.AttributeKind.scoped.elim (boxed)
         l_Lean_AttributeKind_scoped_elim___redArg(O) -> O; // Lean.AttributeKind.scoped.elim._redArg def (@& TObject) : TObject
         l_Lean_AttributeKind_scoped_elim___redArg___boxed(O) -> O; // Lean.AttributeKind.scoped.elim._redArg (boxed)
-        l_Lean_Attribute_Builtin_getId(O, O, O) -> O; // Lean.Attribute.Builtin.getId def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Attribute_Builtin_getId___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getId (boxed)
         l_Lean_Attribute_Builtin_getId_x3f(O, O, O) -> O; // Lean.Attribute.Builtin.getId? def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Attribute_Builtin_getId_x3f___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getId? (boxed)
-        l_Lean_Attribute_Builtin_getPrio(O, O, O) -> O; // Lean.Attribute.Builtin.getPrio def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Attribute_Builtin_getPrio___boxed(O, O, O, O) -> O; // Lean.Attribute.Builtin.getPrio (boxed)
         l_Lean_TagAttribute_setTag(O, O, O, O, O, O) -> O; // Lean.TagAttribute.setTag def (Erased, Object, Object, Object, Object, TObject) : TObject
         l_Lean_TagAttribute_setTag___redArg(O, O, O, O, O) -> O; // Lean.TagAttribute.setTag._redArg def (Object, Object, Object, Object, TObject) : TObject
         l_Lean_ensureAttrDeclIsMeta(O, O, u8, O, O) -> O; // Lean.ensureAttrDeclIsMeta def (TObject, TObject, UInt8, @& Object, @& TObject, Void) : Object
@@ -215,6 +211,14 @@ lean_obj::export! {
     port "Lean.Attribute.Builtin.getIdent" = crate::attributes::get_ident {
         fn l_Lean_Attribute_Builtin_getIdent(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Syntax via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Attribute_Builtin_getIdent___boxed;
+    }
+    port "Lean.Attribute.Builtin.getId" = crate::attributes::get_id {
+        fn l_Lean_Attribute_Builtin_getId(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Attribute_Builtin_getId___boxed;
+    }
+    port "Lean.Attribute.Builtin.getPrio" = crate::attributes::get_prio {
+        fn l_Lean_Attribute_Builtin_getPrio(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Nat via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Attribute_Builtin_getPrio___boxed;
     }
     port "Lean.Attribute.Builtin.ensureNoArgs" = crate::attributes::ensure_no_args {
         fn l_Lean_Attribute_Builtin_ensureNoArgs(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
@@ -1991,7 +1995,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Modifiers, runtime_initialize_Lean_Exception, runtime_initialize_Lean_Namespace, runtime_initialize_Lean_Log] meta [];
     forward [
-        l_Lean_addAlias(O, O, O) -> O; // Lean.addAlias def (Object, TObject, TObject) : Object
         l_Lean_checkPrivateInPublic(O, O, O, O, O, O, O) -> O; // Lean.checkPrivateInPublic def (Erased, Object, Object, Object, Object, TObject, TObject) : TObject
         l_Lean_checkPrivateInPublic___redArg(O, O, O, O, O, O) -> O; // Lean.checkPrivateInPublic._redArg def (Object, Object, Object, Object, TObject, TObject) : TObject
         l_Lean_ensureNoOverload(O, O, O, O, O) -> O; // Lean.ensureNoOverload def (Erased, Object, Object, TObject, TObject) : TObject
@@ -2086,6 +2089,9 @@ lean_obj::export! {
     port "Lean.registerReservedNamePredicate" = crate::resolve_name::register_reserved_name_predicate {
         fn l_Lean_registerReservedNamePredicate(x0: lean_obj::Obj, x1: void) -> eio ();
         boxed l_Lean_registerReservedNamePredicate___boxed;
+    }
+    port "Lean.addAlias" = crate::resolve_name::add_alias {
+        fn l_Lean_addAlias(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
     }
 }
 

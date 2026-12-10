@@ -384,6 +384,29 @@ pub fn get_ident(
     }
 }
 
+/// `Attribute.Builtin.getId stx`: the name of `getIdent`'s identifier.
+pub fn get_id(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> CoreResult<Name> {
+    let id = get_ident(m, stx)?;
+    Ok(lean_calls::init::prelude::get_id(&id))
+}
+
+/// `Attribute.Builtin.getPrio stx`: the optional priority of a `simple` attribute (anything else
+/// is reported by the original).
+pub fn get_prio(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> CoreResult<lean_obj::Nat> {
+    use lean_calls::init::prelude::{get_arg, get_kind};
+    let k = get_kind(stx.clone());
+    if lean_calls::init::prelude::name_beq(&k, &name_of("Lean.Parser.Attr.simple")) {
+        return get_attr_param_opt_prio(m, get_arg(&stx, &lean_obj::Nat::small(1)));
+    }
+    orig::get_prio(m, stx)
+}
+
 /// `getAttrParamOptPrio optPrioStx`: the default priority (1000) when absent, else the numeral
 /// (anything else is reported by the original).
 pub fn get_attr_param_opt_prio(
