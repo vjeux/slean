@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bd18007b06b4798d
+//! ports.txt fingerprint: 8f9b3b60f9729d71
 
 lean_obj::export! {
     module lean_meta_aclt = "Lean.Meta.ACLt";
@@ -6210,6 +6210,16 @@ lean_obj::export! {
     port "Lean.Meta.mkLevelErrorMessage" = crate::meta_basic::exports::mk_level_error_message {
         fn l_Lean_Meta_mkLevelErrorMessage(x0: lean_types::lean::meta::basic::PostponedEntry, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkLevelErrorMessage___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp" = crate::meta_basic::exports::with_new_local_instances_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_obj::Nat, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstanceImp" = crate::meta_basic::exports::with_new_local_instance_imp {
+        fn l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp___boxed;
+        red_arg l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp___redArg___boxed;
     }
 }
 

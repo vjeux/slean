@@ -690,6 +690,36 @@ pub fn mk_level_error_message(
 }
 pub mod exports {
 
+    /// `withNewLocalInstancesImp fvars i k` (private): the Rust `with_new_local_instances`, `k` a
+    /// Lean action.
+    pub fn with_new_local_instances_imp(
+        m: &mut MetaM<'_>,
+        fvars: lean_obj::LArray<Expr>,
+        i: lean_obj::Nat,
+        k: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
+        // `i < fvars.size` fails for an index past the array (or not a machine word): `k` alone.
+        let i = i.to_small().unwrap_or(usize::MAX).min(fvars.len());
+        m.with_new_local_instances(&fvars, i, |m| run_action(m, k))
+    }
+    /// `withNewLocalInstanceImp className fvar k` (private): the Rust `with_new_local_instance`,
+    /// `k` a Lean action.
+    pub fn with_new_local_instance_imp(
+        m: &mut MetaM<'_>,
+        class_name: Name,
+        fvar: Expr,
+        k: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        m.with_new_local_instance(class_name, &fvar, |m| run_action(m, k))
+    }
+    /// Runs the Lean action `k : MetaM α`.
+    fn run_action(m: &mut MetaM<'_>, k: lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
+        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+
     /// `mkLevelStuckErrorMessage entry`.
     pub fn mk_level_stuck_error_message(
         m: &mut MetaM<'_>,

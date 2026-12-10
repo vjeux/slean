@@ -988,3 +988,5 @@ Lean.Meta.SynthInstance.getInstances = synth_instance::exports::get_instances
 Lean.Meta.withRestoreOrSaveFull = basic_state::exports::with_restore_or_save_full
 # pending (batch off until the landing gate): Lean.Meta.mkLevelStuckErrorMessage = meta_basic::exports::mk_level_stuck_error_message
 # pending (batch off until the landing gate): Lean.Meta.mkLevelErrorMessage = meta_basic::exports::mk_level_error_message
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp = meta_basic::exports::with_new_local_instances_imp
+# pending (batch off until the landing gate): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstanceImp = meta_basic::exports::with_new_local_instance_imp
