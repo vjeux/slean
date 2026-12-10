@@ -95,3 +95,82 @@ pub fn get_used_constants_as_set(e: Expr) -> TreeSet<Name> {
         .into_iter()
         .fold(TreeSet::empty(), |s, c| s.insert(quick_cmp, c))
 }
+
+/// `FoldConstsImpl.fold f e acc : FoldM α` (`StateM State`, src/Lean/Util/FoldConsts.lean): `f`
+/// applied to each constant of `e` not yet in `visitedConsts`, each subterm visited once by
+/// address (`visited`), depth first; the state threaded through and returned.
+pub fn fold_impl(
+    f: Obj,
+    e: Expr,
+    acc: Obj,
+    st: lean_types::lean::util::fold_consts::State,
+) -> lean_types::Prod<Obj, lean_types::lean::util::fold_consts::State> {
+    use lean_types::lean::util::fold_consts::{State, StateApi as _};
+    use lean_types::{Prod, ProdApi as _};
+    struct V {
+        f: Closure,
+        visited: Obj,
+        consts: HashSet<Name>,
+    }
+    impl V {
+        fn constant(&mut self, c: &Name, acc: Obj) -> Obj {
+            if self.consts.contains(c) {
+                return acc;
+            }
+            let s = std::mem::replace(&mut self.consts, HashSet::empty());
+            self.consts = s.insert(c.clone());
+            self.f.apply2(c.clone().into_obj(), acc)
+        }
+        fn visit(&mut self, e: &Expr, acc: Obj) -> Obj {
+            if super::ptr_set::ptr_set_contains(&self.visited, e.clone().into_obj()) {
+                return acc;
+            }
+            let v = std::mem::replace(&mut self.visited, Obj::boxed(0));
+            self.visited = super::ptr_set::ptr_set_insert(v, e.clone().into_obj());
+            match e.view() {
+                ExprView::ForallE {
+                    binder_type, body, ..
+                }
+                | ExprView::Lam {
+                    binder_type, body, ..
+                } => {
+                    let acc = self.visit(binder_type, acc);
+                    self.visit(body, acc)
+                }
+                ExprView::Mdata { expr, .. } => self.visit(expr, acc),
+                ExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => {
+                    let acc = self.visit(r#type, acc);
+                    let acc = self.visit(value, acc);
+                    self.visit(body, acc)
+                }
+                ExprView::App { r#fn, arg } => {
+                    let acc = self.visit(r#fn, acc);
+                    self.visit(arg, acc)
+                }
+                ExprView::Proj {
+                    type_name,
+                    r#struct,
+                    ..
+                } => {
+                    let acc = self.constant(type_name, acc);
+                    self.visit(r#struct, acc)
+                }
+                ExprView::Const { decl_name, .. } => self.constant(decl_name, acc),
+                _ => acc,
+            }
+        }
+    }
+    let mut v = V {
+        f: Closure::from_obj(f),
+        visited: st.visited().clone(),
+        consts: st.visited_consts().clone(),
+    };
+    drop(st);
+    let acc = v.visit(&e, acc);
+    Prod::new(acc, State::mk(v.visited, v.consts))
+}
