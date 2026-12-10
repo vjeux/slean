@@ -862,15 +862,11 @@ Lean.Parser.parseHeader = safe::module::parse_header
 Lean.TSyntax.getVersoBlocks = safe::doc_constants::get_verso_blocks
 Lean.TSyntax.getVersoDelimiter = safe::doc_constants::get_verso_delimiter
 Lean.Parser.evalParserConstUnsafe = safe::extension::eval_parser_const_unsafe_rs
-# pending (docstring batch 7): Lean.Doc.Inline.custom = safe::doc_extension::rest::inline_custom
-# pending (docstring batch 7): Lean.Doc.Inline.deferred = safe::doc_extension::rest::inline_deferred
-# pending (docstring batch 7): Lean.Doc.Block.custom = safe::doc_extension::rest::block_custom
-# pending (docstring batch 7): Lean.Doc.Block.deferred = safe::doc_extension::rest::block_deferred
 Lean.Doc.Inline.custom = safe::doc_extension::rest::inline_custom
 Lean.Doc.Inline.deferred = safe::doc_extension::rest::inline_deferred
 Lean.Doc.Block.custom = safe::doc_extension::rest::block_custom
 Lean.Doc.Block.deferred = safe::doc_extension::rest::block_deferred
-# Lean.DocString.Formatter, the rest (docstring track, pending until its gate):
+# Lean.DocString.Formatter, the rest (docstring track):
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp = safe::doc_printer::entries3::zwsp
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind? = safe::doc_printer::entries3::list_kind_q
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor = safe::doc_printer::entries3::marker_for

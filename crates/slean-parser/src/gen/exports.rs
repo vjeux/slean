@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0ee89695ab48095f
+//! ports.txt fingerprint: fadf26b9b9587a57
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -21,12 +21,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_DeferredCheck, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Omega, runtime_initialize_Lean_PrivateName] meta [];
     forward [
-        l_Lean_Doc_Block_custom(O, O, O, O) -> O; // Lean.Doc.Block.custom def (Erased, TObject, TObject, Object) : Object
-        l_Lean_Doc_Block_custom___redArg(O, O, O) -> O; // Lean.Doc.Block.custom._redArg def (TObject, TObject, Object) : Object
-        l_Lean_Doc_Block_deferred(O, O) -> O; // Lean.Doc.Block.deferred def (TObject, Object) : Object
-        l_Lean_Doc_Inline_custom(O, O, O, O) -> O; // Lean.Doc.Inline.custom def (Erased, TObject, TObject, Object) : Object
-        l_Lean_Doc_Inline_custom___redArg(O, O, O) -> O; // Lean.Doc.Inline.custom._redArg def (TObject, TObject, Object) : Object
-        l_Lean_Doc_Inline_deferred(O, O) -> O; // Lean.Doc.Inline.deferred def (TObject, Object) : Object
         l_Lean_ElabBlock_ctorElim(O, O, O, O, O) -> O; // Lean.ElabBlock.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Lean_ElabBlock_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.ElabBlock.ctorElim (boxed)
         l_Lean_ElabBlock_ctorElim___redArg(O, O) -> O; // Lean.ElabBlock.ctorElim._redArg def (Object, TObject) : TObject
@@ -163,6 +157,20 @@ lean_obj::export! {
     port "Lean.getVersoModuleDocs" = crate::safe::doc_extension::rest::get_verso_module_docs {
         fn l_Lean_getVersoModuleDocs(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::doc_string::extension::VersoModuleDocs;
     }
+    port "Lean.Doc.Inline.custom" = crate::safe::doc_extension::rest::inline_custom {
+        fn l_Lean_Doc_Inline_custom(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>>) -> lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>;
+        red_arg l_Lean_Doc_Inline_custom___redArg(x1, x2, x3);
+    }
+    port "Lean.Doc.Inline.deferred" = crate::safe::doc_extension::rest::inline_deferred {
+        fn l_Lean_Doc_Inline_deferred(x0: lean_obj::Nat, x1: lean_obj::LArray<lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>>) -> lean_types::lean::doc_string::types::Inline<lean_types::lean::doc_string::extension::ElabInline>;
+    }
+    port "Lean.Doc.Block.custom" = crate::safe::doc_extension::rest::block_custom {
+        fn l_Lean_Doc_Block_custom(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>) -> lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>;
+        red_arg l_Lean_Doc_Block_custom___redArg(x1, x2, x3);
+    }
+    port "Lean.Doc.Block.deferred" = crate::safe::doc_extension::rest::block_deferred {
+        fn l_Lean_Doc_Block_deferred(x0: lean_obj::Nat, x1: lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>) -> lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>;
+    }
 }
 
 lean_obj::export! {
@@ -278,6 +286,41 @@ lean_obj::export! {
     port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.leadingSpace" = crate::safe::doc_printer::entries::leading_space {
         fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_leadingSpace(x0: &lean_obj::Obj) -> bool;
         boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_leadingSpace___boxed;
+    }
+    global l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_zwsp = crate::safe::doc_printer::entries3::zwsp;
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind?" = crate::safe::doc_printer::entries3::list_kind_q {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_listKind_x3f(x0: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::Boxed<lean_types::lean::doc_string::formatter::ListKind>>;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor" = crate::safe::doc_printer::entries3::marker_for {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_markerFor(x0: &lean_types::Option<lean_types::lean::doc_string::formatter::MarkerChoice>, x1: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::lean::doc_string::formatter::MarkerChoice>;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_markerFor___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.selfDelimiting?" = crate::safe::doc_printer::entries3::self_delimiting_q {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_selfDelimiting_x3f(x0: &lean_obj::Obj) -> lean_types::Option<lean_types::init::prelude::TSyntax>;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_selfDelimiting_x3f___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.out" = crate::safe::doc_printer::entries3::out {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out(x0: &lean_obj::LString, x1: &lean_obj::Nat, x2: lean_obj::LString) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out___boxed;
+        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out___redArg(x0 borrowed, x2) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_out___redArg___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock" = crate::safe::doc_printer::entries3::start_block {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_startBlock(x0: &lean_obj::Nat, x1: lean_obj::LString) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_startBlock___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock" = crate::safe::doc_printer::entries3::end_block {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endBlock(x0: &lean_obj::Nat, x1: lean_obj::LString) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endBlock___boxed;
+        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_endBlock___redArg(x1);
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString" = crate::safe::doc_printer::entries3::link_target_to_string {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString(x0: &lean_types::lean::doc_string::view::LinkTargetView, x1: &lean_obj::Nat, x2: lean_obj::LString) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString___boxed;
+        red_arg l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString___redArg(x0 borrowed, x2) boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_linkTargetToString___redArg___boxed;
+    }
+    port "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString'" = crate::safe::doc_printer::entries3::verso_syntax_to_string_prime {
+        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::prelude::Syntax>, x2: bool, x3: bool, x4: &lean_obj::Nat, x5: lean_obj::LString) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_versoSyntaxToString_x27___boxed;
     }
 }
 
