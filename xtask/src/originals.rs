@@ -127,7 +127,7 @@ fn is_aux_of_ported(line: &str, ported: &std::collections::BTreeSet<String>) -> 
 
 /// The declaration an aux name belongs to: the components before the first aux one (one
 /// starting with `_`, past a leading `_private` prefix, or `match_N`/`proof_N`).
-fn base_decl(name: &str) -> &str {
+pub(crate) fn base_decl(name: &str) -> &str {
     let parts: Vec<&str> = name.split('.').collect();
     // A private name (`_private.Lean.M.0.Lean.f`) keeps its prefix up to the `0`.
     let start = if parts.first() == Some(&"_private") {

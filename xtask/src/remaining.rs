@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
-pub const USAGE: &str = "  remaining [--lean-src DIR] [--root DIR] [--module M]
+pub const USAGE: &str = "  remaining [--lean-src DIR] [--root DIR] [--module M] [--by-kind] [--wip]
       The Lean code left to port, per owner, in code lines of declarations with compiled code
       (theorems, structures, inductives, classes and axioms need no port; derived instances have
       no source; Init, Std and the modules kept in Lean are left out), beside what is ported:
@@ -29,6 +29,8 @@ pub struct Left {
     pub on_lines: usize,
     pub pending_lines: usize,
     pub internal_lines: usize,
+    /// The lines of the declarations left in partly ported modules, by kind ([`kind_of`]).
+    pub kinds: BTreeMap<&'static str, usize>,
 }
 
 /// The ports.txt entries across every crate, by source name: (active, pending).
@@ -212,6 +214,126 @@ pub fn status(
     Status::Left
 }
 
+/// A declaration's kind, for the breakdown of the work left (the coordinator, Dec 10): an
+/// `instance`, a monad-generic helper (a `Monad`-class or monad-variable binder in its header), a
+/// private helper, code built from syntax quotations, or other. Derived instances have no source
+/// and are counted from the export blocks' forwards instead ([`derived_forwards`]).
+pub fn kind_of(c: &crate::port_context::Chunk) -> &'static str {
+    if c.kind == "instance" {
+        return "instance";
+    }
+    // The header: the declaration's lines up to its `:=` (or its first 6 lines).
+    let head: String = c.text.lines().take(6).collect::<Vec<_>>().join(" ");
+    let head = head.split(":=").next().unwrap_or("");
+    if [
+        "[Monad ",
+        "[MonadLiftT",
+        "[MonadLift ",
+        "[MonadEnv ",
+        "[MonadOptions ",
+        "[MonadRef ",
+        "[MonadQuotation ",
+        "[MonadError ",
+        "[MonadTrace ",
+        "{m : Type",
+        "(m : Type",
+        "{m :",
+        "[MonadControlT",
+        "[MonadFinally ",
+        "[MonadExcept",
+    ]
+    .iter()
+    .any(|p| head.contains(p))
+    {
+        return "monad-generic";
+    }
+    if c.text.lines().any(|l| {
+        let l = l.trim_start();
+        l.starts_with("private ") || l.starts_with("@[") && l.contains("] private ")
+    }) {
+        return "private";
+    }
+    if c.text.contains("`(") {
+        return "quotation";
+    }
+    "other"
+}
+
+/// The compiled declarations with source in the sources under `src` (outside Init and Std): name
+/// to (owner, code lines).
+pub fn decl_index(src: &Path) -> Result<BTreeMap<String, (String, usize)>, String> {
+    let mut out = BTreeMap::new();
+    for m in crate::porting::collect(src)? {
+        if ["Init", "Std"]
+            .iter()
+            .any(|r| m.name == *r || m.name.starts_with(&format!("{r}.")))
+        {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(src.join(&m.rel)) else {
+            continue;
+        };
+        let code = code_lines(&text);
+        let owner = crate::porting::owner(&m.name).to_string();
+        for c in chunks(&text).into_iter().filter(|c| !no_code(c)) {
+            out.insert(
+                c.name.clone(),
+                (owner.clone(), code.range(c.start..=c.end).count()),
+            );
+        }
+    }
+    Ok(out)
+}
+
+/// The forwards of derived instances (compiled declarations with no source: an instance name
+/// `inst...` that no source declares) in the generated export blocks under `root`, per owner.
+pub fn derived_forwards(
+    root: &Path,
+    index: &BTreeMap<String, (String, usize)>,
+) -> BTreeMap<String, usize> {
+    let mut out: BTreeMap<String, usize> = BTreeMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        let mut owner = String::new();
+        let mut in_forward = false;
+        for line in text.lines() {
+            let t = line.trim();
+            if let Some(m) = t
+                .strip_prefix("module ")
+                .and_then(|r| r.split_once('"'))
+                .and_then(|(_, r)| r.split_once('"'))
+            {
+                owner = crate::porting::owner(m.0).to_string();
+            }
+            if t.starts_with("forward [") {
+                in_forward = !t.ends_with("];");
+                continue;
+            }
+            if in_forward {
+                if t.starts_with("];") {
+                    in_forward = false;
+                    continue;
+                }
+                let Some((_, comment)) = t.split_once("// ") else {
+                    continue;
+                };
+                let decl = comment.split_whitespace().next().unwrap_or("");
+                let base = crate::originals::base_decl(decl);
+                let last = base.rsplit('.').next().unwrap_or(base);
+                if last.starts_with("inst") && !index.contains_key(base) {
+                    *out.entry(owner.clone()).or_default() += 1;
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The remaining work per owner, from the sources under `src`.
 pub fn remaining(
     src: &Path,
@@ -257,6 +379,7 @@ pub fn remaining(
                 Status::Left => {
                     left.decls += 1;
                     left.decl_lines += n;
+                    *left.kinds.entry(kind_of(c)).or_default() += n;
                 }
             }
         }
@@ -362,7 +485,162 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let left = remaining(&src, &on, &pending, &fns)?;
     print!("{}", table(&left, &head));
+    let index = if args.iter().any(|a| a == "--by-kind" || a == "--wip") {
+        decl_index(&src)?
+    } else {
+        BTreeMap::new()
+    };
+    // --by-kind: the declarations left in partly ported modules, by kind, per owner.
+    if args.iter().any(|a| a == "--by-kind") {
+        let derived = derived_forwards(&root, &index);
+        const KINDS: [&str; 5] = ["instance", "monad-generic", "private", "quotation", "other"];
+        println!(
+            "\nThe lines of the declarations left in partly ported modules, by kind (derived instances have no source: the last column counts their forwarded compiled declarations):\n\n| owner | instances | monad-generic | private | quotation-built | other | derived-instance forwards |\n|---|--:|--:|--:|--:|--:|--:|"
+        );
+        let mut rows: Vec<(&String, &Left)> = left.iter().collect();
+        rows.sort_by_key(|(_, l)| std::cmp::Reverse(l.decl_lines));
+        let mut tot = [0usize; 5];
+        let mut tot_derived = 0;
+        for (o, l) in rows {
+            let cells: Vec<usize> = KINDS
+                .iter()
+                .map(|k| l.kinds.get(k).copied().unwrap_or(0))
+                .collect();
+            for (t, c) in tot.iter_mut().zip(&cells) {
+                *t += c;
+            }
+            let d = derived.get(o).copied().unwrap_or(0);
+            tot_derived += d;
+            println!(
+                "| {o} | {} | {} | {} | {} | {} | {d} |",
+                cells[0], cells[1], cells[2], cells[3], cells[4]
+            );
+        }
+        println!(
+            "| **all** | {} | {} | {} | {} | {} | {tot_derived} |",
+            tot[0], tot[1], tot[2], tot[3], tot[4]
+        );
+    }
+    // --wip: the declarations written but not landed (entries of the remote's wip/* branches
+    // that main's ports.txt files lack), per branch.
+    if args.iter().any(|a| a == "--wip") {
+        // Every entry of main's ports.txt files, active or commented in any form (pending, off for
+        // performance, draft), read as the branches' are.
+        let mut main_entries = BTreeSet::new();
+        if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+            for d in dirs.flatten() {
+                if let Ok(t) = std::fs::read_to_string(d.path().join("ports.txt")) {
+                    main_entries.extend(entry_names(&t));
+                }
+            }
+        }
+        let (rows, union) = wip_lines(&root, &index, &main_entries);
+        println!(
+            "\nWritten, not landed (entries of origin's wip/* branches that main lacks, with their source lines):\n\n| branch | declarations | lines |\n|---|--:|--:|"
+        );
+        let (mut d, mut n) = (0, 0);
+        for (b, decls, lines) in &rows {
+            println!("| {b} | {decls} | {lines} |");
+            d += decls;
+            n += lines;
+        }
+        println!(
+            "| sum over branches | {d} | {n} |\n| **distinct (branches overlap)** | {} | {} |",
+            union.len(),
+            union.iter().map(|x| index[x].1).sum::<usize>()
+        );
+    }
     Ok(())
+}
+
+/// The declarations a ports.txt names, active or commented in any form (pending, off for
+/// performance, draft).
+pub fn entry_names(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for l in text.lines().map(str::trim) {
+        let entry = match crate::perf_ports::classify(l) {
+            Some((_, entry)) => entry,
+            None => match l.split_once("# pending (batch off until the landing gate): ") {
+                Some((_, e)) => e,
+                None if l.is_empty() || l.starts_with('#') => continue,
+                None => l,
+            },
+        };
+        if let Some((lean, _)) = entry.split_once('=') {
+            out.insert(crate::port_context::display_name(lean.trim()).to_string());
+        }
+    }
+    out
+}
+
+/// The entries (active or pending) of each `origin/wip/*` branch's ports.txt files that
+/// `main_entries` lacks: per branch, how many have a source declaration in `index`, and their
+/// code lines.
+pub fn wip_lines(
+    root: &Path,
+    index: &BTreeMap<String, (String, usize)>,
+    main_entries: &BTreeSet<String>,
+) -> (Vec<(String, usize, usize)>, BTreeSet<String>) {
+    let mut union = BTreeSet::new();
+    let git = |args: &[&str]| -> String {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_default()
+    };
+    let auth = crate::push::auth_options();
+    let mut f: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
+    f.extend([
+        "fetch",
+        "-q",
+        "origin",
+        "+refs/heads/wip/*:refs/remotes/origin/wip/*",
+    ]);
+    let _ = git(&f);
+    let mut out = vec![];
+    for r in git(&[
+        "for-each-ref",
+        "--format=%(refname:short)",
+        "refs/remotes/origin/wip/",
+    ])
+    .lines()
+    {
+        let mut seen = BTreeSet::new();
+        for path in git(&["ls-tree", "-r", "--name-only", r, "--", "crates"])
+            .lines()
+            .filter(|p| p.ends_with("/ports.txt"))
+        {
+            for l in git(&["show", &format!("{r}:{path}")])
+                .lines()
+                .map(str::trim)
+            {
+                let l = match l.split_once("# pending (batch off until the landing gate): ") {
+                    Some((_, l)) => l,
+                    None => match crate::perf_ports::classify(l) {
+                        Some((_, entry)) => entry,
+                        None if l.is_empty() || l.starts_with('#') => continue,
+                        None => l,
+                    },
+                };
+                if let Some((lean, _)) = l.split_once('=') {
+                    let name = crate::port_context::display_name(lean.trim()).to_string();
+                    if !main_entries.contains(&name) && index.contains_key(&name) {
+                        seen.insert(name);
+                    }
+                }
+            }
+        }
+        let lines = seen.iter().map(|n| index[n].1).sum();
+        union.extend(seen.iter().cloned());
+        out.push((
+            r.trim_start_matches("origin/").to_string(),
+            seen.len(),
+            lines,
+        ));
+    }
+    (out, union)
 }
 
 #[cfg(test)]
