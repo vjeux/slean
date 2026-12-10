@@ -527,3 +527,13 @@ pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lea
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+/// `Order.instLEWeight` (`Order/Util.lean`): an instance of a `Prop`-valued class, erased.
+pub fn inst_le_weight() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}
+
+/// `Order.instLTWeight` (`Order/Util.lean`): erased like `instLEWeight`.
+pub fn inst_lt_weight() -> lean_obj::Obj {
+    lean_obj::Obj::boxed(0)
+}

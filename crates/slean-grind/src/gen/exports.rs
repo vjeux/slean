@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5385f71f086db77e
+//! ports.txt fingerprint: 123daab2679faa26
 
 lean_obj::export! {
     module lean_meta_tactic_grind_ac_eq = "Lean.Meta.Tactic.Grind.AC.Eq";
@@ -9262,6 +9262,23 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_instHashableEMatchTheoremPtr = crate::emt_misc::inst_hashable_ematch_theorem_ptr;
     global l_Lean_Meta_Grind_instBEqEMatchTheoremPtr = crate::emt_misc::inst_beq_ematch_theorem_ptr;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_intro_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_Action_hugeNumber = crate::intro::huge_number;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_mbtc_pending;
+    global l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_mainMark = crate::mbtc::main_mark;
+    global l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_otherMark = crate::mbtc::other_mark;
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_grind_order_util_pending;
+    global l_Lean_Meta_Grind_Order_instLEWeight = crate::order::order_m::inst_le_weight;
+    global l_Lean_Meta_Grind_Order_instLTWeight = crate::order::order_m::inst_lt_weight;
 }
 
 lean_obj::export! {

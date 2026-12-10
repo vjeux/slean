@@ -864,3 +864,8 @@ pub fn goal_last_decl_q(
     let d = m.get_mvar_decl(goal.mvar_id())?;
     Ok(lean_calls::lean::local_context::last_decl(d.lctx()))
 }
+
+/// `hugeNumber` (private, `Intro.lean`): `1000000`, the loop bound of `intros`/`assertAll`.
+pub fn huge_number() -> lean_obj::Nat {
+    lean_obj::Nat::small(1000000)
+}

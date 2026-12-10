@@ -103,8 +103,8 @@ fn mk_key(g: &mut GoalM<'_>, e: &Expr, i: usize) -> Res<Expr> {
         lean_types::Option::none(),
     )?;
     let pinfos = info.param_info().clone();
-    let main = Expr::r#const(MAIN_MARK.get().clone(), List::nil());
-    let other = Expr::r#const(OTHER_MARK.get().clone(), List::nil());
+    let main = main_mark();
+    let other = other_mark();
     for j in 0..args.len() {
         if i == j {
             args[j] = main.clone();
@@ -351,4 +351,18 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
 /// `mbtc ctx` with a Lean `MBTC.Context`.
 pub fn mbtc(g: &mut GoalM<'_>, ctx: MbtcContext) -> Res<bool> {
     mbtc_with(g, &LeanCtx(ctx))
+}
+
+/// `mainMark` (private, `MBTC.lean`): `mkConst `__grind_main_arg`, built once.
+pub fn main_mark() -> Expr {
+    static V: lean_obj::LeanLazy<Expr> =
+        lean_obj::LeanLazy::new(|| Expr::r#const(MAIN_MARK.get().clone(), List::nil()));
+    V.get().clone()
+}
+
+/// `otherMark` (private, `MBTC.lean`): `mkConst `__grind_other_arg`, built once.
+pub fn other_mark() -> Expr {
+    static V: lean_obj::LeanLazy<Expr> =
+        lean_obj::LeanLazy::new(|| Expr::r#const(OTHER_MARK.get().clone(), List::nil()));
+    V.get().clone()
 }

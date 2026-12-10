@@ -737,10 +737,7 @@ pub fn entry_run(m: &mut GrindM<'_>, goal: Goal, a: Obj) -> Res<ActionResult> {
     action_run(m, goal, a)
 }
 
-/// `hugeNumber` (private, `Intro.lean`): the loops' bound.
-fn huge_number() -> Nat {
-    Nat::small(1_000_000)
-}
+use crate::intro::huge_number;
 
 /// A Lean `Action` (`goal kna kp`) built from a Rust function.
 fn action_of(f: impl Fn(&mut GrindM<'_>, Goal, &Obj, &Obj) -> Res<ActionResult> + 'static) -> Obj {
