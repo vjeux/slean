@@ -2190,37 +2190,34 @@ fn simple_name(parts: &[&str]) -> Name {
 
 /// The `option user`, `option user.*` and `option userConfig` handlers `elabSimpConfigAux` and
 /// `elabDSimpConfigCore` share: `user_proj` is the structure's `userConfig` projection,
-/// `user_config`/`with_user_config` read and update that field.
+/// `user_config`/`with_user_config` read and update that field. The handlers capture only static
+/// data (they sit in an `EvalConfigItem` object).
 fn user_option_handlers(
-    user_proj: Name,
+    user_proj: &'static [&'static str],
     user_config: fn(&Obj) -> lean_types::lean::data::options::Options,
     with_user_config: fn(Obj, lean_types::lean::data::options::Options) -> Obj,
 ) -> Vec<slean_elab::config_eval::engine::Handler> {
-    use slean_elab::config_eval::engine::Handler;
+    use slean_elab::config_eval::engine::{Handler, HandlerFn};
     use slean_elab::config_eval::{basic, extra};
-    use std::rc::Rc;
-    let err = |user_proj: Name, text: &'static str| -> slean_elab::config_eval::engine::HandlerFn {
-        Rc::new(move |m, _cfg, item| {
-            basic::add_const_info(m, item, &user_proj)?;
+    use std::sync::Arc;
+    let err = |text: &'static str| -> HandlerFn {
+        Arc::new(move |m, _cfg, item| {
+            basic::add_const_info(m, item, &simple_name(user_proj))?;
             let msg = calls::string_to_message_data(text);
             calls::throw_error_at(m.inner_mut(), &basic::root(item), msg)
         })
     };
-    let p = user_proj.clone();
     vec![
         Handler {
-            key: simple_name(&["user"]),
+            key: "user",
             wildcard: false,
-            body: err(
-                user_proj.clone(),
-                "User options are of the form `user.optionName`",
-            ),
+            body: err("User options are of the form `user.optionName`"),
         },
         Handler {
-            key: simple_name(&["user"]),
+            key: "user",
             wildcard: true,
-            body: Rc::new(move |m, cfg, item| {
-                basic::add_const_info(m, item, &p)?;
+            body: Arc::new(move |m, cfg, item| {
+                basic::add_const_info(m, item, &simple_name(user_proj))?;
                 let shifted = basic::shift(item.clone());
                 let opts = extra::eval_set_options(
                     m,
@@ -2232,10 +2229,9 @@ fn user_option_handlers(
             }),
         },
         Handler {
-            key: simple_name(&["userConfig"]),
+            key: "userConfig",
             wildcard: false,
             body: err(
-                user_proj,
                 "Cannot set `userConfig` directly. User options are of the form `user.optionName`",
             ),
         },
@@ -2248,20 +2244,18 @@ fn elab_simp_config_aux(
     t: &mut TacticM<'_>,
     opt_config: Syntax,
     init: lean_types::lean::elab::tactic::simp::SimpConfigWithOptions,
-    eval_config: std::rc::Rc<
-        dyn Fn(&mut lean_types::monad::TermM<'_>, &Syntax) -> TacticResult<Obj>,
-    >,
+    eval_config: fn(&mut lean_types::monad::TermM<'_>, &Syntax) -> TacticResult<Obj>,
 ) -> TacticResult<lean_types::lean::elab::tactic::simp::SimpConfigWithOptions> {
     use lean_types::lean::elab::tactic::simp::{
         SimpConfigWithOptions, SimpConfigWithOptionsApi as _,
     };
     use slean_elab::config_eval::engine::{Handler, View};
-    use std::rc::Rc;
+    use std::sync::Arc;
     let log = t.recover();
     let mut handlers = vec![Handler {
-        key: simple_name(&["config"]),
+        key: "config",
         wildcard: false,
-        body: Rc::new(move |m, cfg, item| {
+        body: Arc::new(move |m, cfg, item| {
             use lean_types::lean::elab::config_eval::types::ConfigItemApi as _;
             let config = eval_config(m, item.value())?;
             Ok(SimpConfigWithOptions::from_obj(cfg)
@@ -2270,7 +2264,7 @@ fn elab_simp_config_aux(
         }),
     }];
     handlers.extend(user_option_handlers(
-        simple_name(&["Lean", "Meta", "Simp", "ConfigWithOptions", "userConfig"]),
+        &["Lean", "Meta", "Simp", "ConfigWithOptions", "userConfig"],
         |c| {
             SimpConfigWithOptions::from_obj(c.clone())
                 .user_config()
@@ -2283,37 +2277,53 @@ fn elab_simp_config_aux(
         },
     ));
     let view = View {
-        omit: vec![simple_name(&["userConfig"])],
+        omit: vec!["userConfig"],
         handlers,
     };
-    let s = simple_name(&["Lean", "Meta", "Simp", "ConfigWithOptions"]);
     let c = t.inner_mut().inner_mut().inner_mut();
-    match slean_elab::config_eval::engine::elab_config_core(
+    slean_elab::config_eval::engine::elab_config(
         c,
-        &s,
+        &<SimpConfigWithOptions as lean_types::derive_config::LeanConfigTy>::TY,
         &view,
         opt_config,
         init.into_obj(),
         log,
-    ) {
-        Some(r) => r.map(SimpConfigWithOptions::from_obj),
-        None => {
-            panic!("Simp.ConfigWithOptions: not covered by the shared configuration elaborator")
-        }
-    }
+    )
+    .map(SimpConfigWithOptions::from_obj)
 }
 
-/// `evalExprWithElab c : TermElabM struct` through `struct`'s derived `EvalExpr` instance
-/// (`private local ensure_eval_expr_instance struct`).
-fn eval_config_expr(
+/// `evalExprWithElab c : TermElabM Simp.Config` through its derived `EvalExpr` instance
+/// (`private local ensure_eval_expr_instance Simp.Config`).
+fn eval_simp_config_expr(m: &mut lean_types::monad::TermM<'_>, stx: &Syntax) -> TacticResult<Obj> {
+    slean_elab::config_eval::engine::eval_expr_with_elab_derived(
+        m,
+        &<lean_types::init::meta_types::SimpConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        stx,
+    )
+}
+
+/// `evalExprWithElab c : TermElabM Simp.ConfigCtx` through its derived `EvalExpr` instance.
+fn eval_simp_config_ctx_expr(
     m: &mut lean_types::monad::TermM<'_>,
-    struct_name: &Name,
     stx: &Syntax,
 ) -> TacticResult<Obj> {
-    match slean_elab::config_eval::engine::eval_expr_with_elab_derived(m, struct_name, stx) {
-        Some(r) => r,
-        None => panic!("{struct_name:?}: no derived EvalExpr instance"),
-    }
+    slean_elab::config_eval::engine::eval_expr_with_elab_derived(
+        m,
+        &<lean_types::init::meta_types::ConfigCtx as lean_types::derive_config::LeanConfigTy>::TY,
+        stx,
+    )
+}
+
+/// `evalExprWithElab c : TermElabM DSimp.Config` through its derived `EvalExpr` instance.
+fn eval_d_simp_config_expr(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
+) -> TacticResult<Obj> {
+    slean_elab::config_eval::engine::eval_expr_with_elab_derived(
+        m,
+        &<lean_types::init::meta_types::DSimpConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        stx,
+    )
 }
 
 /// `elabSimpConfigCore optConfig initConfig initUserConfig` (`make_elab_simp_config
@@ -2329,13 +2339,7 @@ pub fn elab_simp_config_core(
         SimpConfigWithOptions, SimpConfigWithOptionsApi as _,
     };
     let init = SimpConfigWithOptions::mk(init_config, init_user_config);
-    let s = simple_name(&["Lean", "Meta", "Simp", "Config"]);
-    elab_simp_config_aux(
-        t,
-        opt_config,
-        init,
-        std::rc::Rc::new(move |m, stx| eval_config_expr(m, &s, stx)),
-    )
+    elab_simp_config_aux(t, opt_config, init, eval_simp_config_expr)
 }
 
 /// `elabSimpConfigCtxCore optConfig initConfig initUserConfig` (`make_elab_simp_config
@@ -2354,13 +2358,7 @@ pub fn elab_simp_config_ctx_core(
         lean_types::init::meta_types::SimpConfig::from_obj(init_config.into_obj()),
         init_user_config,
     );
-    let s = simple_name(&["Lean", "Meta", "Simp", "ConfigCtx"]);
-    elab_simp_config_aux(
-        t,
-        opt_config,
-        init,
-        std::rc::Rc::new(move |m, stx| eval_config_expr(m, &s, stx)),
-    )
+    elab_simp_config_aux(t, opt_config, init, eval_simp_config_ctx_expr)
 }
 
 /// `elabDSimpConfigCore cfg init logExceptions` (`private declare_config_elab
@@ -2375,22 +2373,21 @@ pub fn elab_d_simp_config_core(
         DSimpConfigWithOptions, DSimpConfigWithOptionsApi as _,
     };
     use slean_elab::config_eval::engine::{Handler, View};
-    use std::rc::Rc;
+    use std::sync::Arc;
     let log = log && t.recover();
-    let dsimp = simple_name(&["Lean", "Meta", "DSimp", "Config"]);
     let mut handlers = vec![Handler {
-        key: simple_name(&["config"]),
+        key: "config",
         wildcard: false,
-        body: Rc::new(move |m, cfg, item| {
+        body: Arc::new(move |m, cfg, item| {
             use lean_types::lean::elab::config_eval::types::ConfigItemApi as _;
-            let config = eval_config_expr(m, &dsimp, item.value())?;
+            let config = eval_d_simp_config_expr(m, item.value())?;
             Ok(DSimpConfigWithOptions::from_obj(cfg)
                 .with_config(lean_types::init::meta_types::DSimpConfig::from_obj(config))
                 .into_obj())
         }),
     }];
     handlers.extend(user_option_handlers(
-        simple_name(&["Lean", "Meta", "DSimp", "ConfigWithOptions", "userConfig"]),
+        &["Lean", "Meta", "DSimp", "ConfigWithOptions", "userConfig"],
         |c| {
             DSimpConfigWithOptions::from_obj(c.clone())
                 .user_config()
@@ -2403,16 +2400,17 @@ pub fn elab_d_simp_config_core(
         },
     ));
     let view = View {
-        omit: vec![simple_name(&["userConfig"])],
+        omit: vec!["userConfig"],
         handlers,
     };
-    let s = simple_name(&["Lean", "Meta", "DSimp", "ConfigWithOptions"]);
     let c = t.inner_mut().inner_mut().inner_mut();
-    match slean_elab::config_eval::engine::elab_config_core(c, &s, &view, cfg, init.into_obj(), log)
-    {
-        Some(r) => r.map(DSimpConfigWithOptions::from_obj),
-        None => {
-            panic!("DSimp.ConfigWithOptions: not covered by the shared configuration elaborator")
-        }
-    }
+    slean_elab::config_eval::engine::elab_config(
+        c,
+        &<DSimpConfigWithOptions as lean_types::derive_config::LeanConfigTy>::TY,
+        &view,
+        cfg,
+        init.into_obj(),
+        log,
+    )
+    .map(DSimpConfigWithOptions::from_obj)
 }

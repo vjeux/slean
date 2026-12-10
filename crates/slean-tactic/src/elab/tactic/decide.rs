@@ -251,23 +251,16 @@ pub fn elab_decide_config(
 ) -> TacticResult<DecideConfig> {
     use crate::runtime::TacticOps as _;
     let log = log && t.recover();
-    let s = ["Lean", "Parser", "Tactic", "DecideConfig"]
-        .iter()
-        .fold(Name::anonymous(), |n, p| {
-            Name::str(n, lean_obj::LString::new(p))
-        });
     let c = t.inner_mut().inner_mut().inner_mut();
-    match slean_elab::config_eval::engine::elab_config_omitting(
+    slean_elab::config_eval::engine::elab_config(
         c,
-        &s,
-        &[],
+        &<DecideConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &slean_elab::config_eval::engine::View::default(),
         cfg,
         init.into_obj(),
         log,
-    ) {
-        Some(r) => r.map(DecideConfig::from_obj),
-        None => panic!("DecideConfig: not covered by the shared configuration elaborator"),
-    }
+    )
+    .map(DecideConfig::from_obj)
 }
 
 /// `evalDecide`: `decide` with its configuration.

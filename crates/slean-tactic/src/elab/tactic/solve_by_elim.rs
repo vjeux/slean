@@ -142,23 +142,19 @@ fn opt(stx: &Syntax, i: usize) -> Option<Syntax> {
 /// (`slean_elab::config_eval::engine`, spec 002 FR20): `setConfig'` with `logExceptions && recover`.
 fn config_elab(
     t: &mut TacticM<'_>,
-    st: &str,
+    ty: &'static lean_types::derive_config::ConfigTy,
     cfg: Syntax,
     init: Obj,
     log: bool,
 ) -> TacticResult<Obj> {
     let log = log && t.recover();
-    let s = dotted(&["Lean", "Meta", "SolveByElim", st]);
-    let omit = [
-        dotted(&["proc"]),
-        dotted(&["suspend"]),
-        dotted(&["discharge"]),
-    ];
+    // `where omit proc, suspend, discharge`.
+    let view = slean_elab::config_eval::engine::View {
+        omit: vec!["proc", "suspend", "discharge"],
+        handlers: Vec::new(),
+    };
     let c = t.inner_mut().inner_mut().inner_mut();
-    match slean_elab::config_eval::engine::elab_config_omitting(c, &s, &omit, cfg, init, log) {
-        Some(r) => r,
-        None => panic!("{st}: not covered by the shared configuration elaborator"),
-    }
+    slean_elab::config_eval::engine::elab_config(c, ty, &view, cfg, init, log)
 }
 
 /// `elabConfig cfg init logExceptions` (`declare_config_elab elabConfig SolveByElimConfig`).
@@ -168,7 +164,14 @@ pub fn elab_config(
     init: SolveByElimConfig,
     log: bool,
 ) -> TacticResult<SolveByElimConfig> {
-    config_elab(t, "SolveByElimConfig", cfg, init.into_obj(), log).map(SolveByElimConfig::from_obj)
+    config_elab(
+        t,
+        &<SolveByElimConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        cfg,
+        init.into_obj(),
+        log,
+    )
+    .map(SolveByElimConfig::from_obj)
 }
 
 /// `elabApplyRulesConfig cfg init logExceptions` (`declare_config_elab elabApplyRulesConfig
@@ -179,7 +182,14 @@ pub fn elab_apply_rules_config(
     init: ApplyRulesConfig,
     log: bool,
 ) -> TacticResult<ApplyRulesConfig> {
-    config_elab(t, "ApplyRulesConfig", cfg, init.into_obj(), log).map(ApplyRulesConfig::from_obj)
+    config_elab(
+        t,
+        &<ApplyRulesConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        cfg,
+        init.into_obj(),
+        log,
+    )
+    .map(ApplyRulesConfig::from_obj)
 }
 
 /// `evalApplyAssumption`.

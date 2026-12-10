@@ -2932,23 +2932,16 @@ fn elab_try_config(
     log: bool,
 ) -> TacticResult<Config> {
     let log = log && t.recover();
-    let s = ["Lean", "Try", "Config"]
-        .iter()
-        .fold(Name::anonymous(), |n, p| {
-            Name::str(n, lean_obj::LString::new(p))
-        });
     let c = t.inner_mut().inner_mut().inner_mut();
-    match slean_elab::config_eval::engine::elab_config_omitting(
+    slean_elab::config_eval::engine::elab_config(
         c,
-        &s,
-        &[],
+        &<Config as lean_types::derive_config::LeanConfigTy>::TY,
+        &slean_elab::config_eval::engine::View::default(),
         cfg,
         init.into_obj(),
         log,
-    ) {
-        Some(r) => r.map(Config::from_obj),
-        None => panic!("Try.Config: not covered by the shared configuration elaborator"),
-    }
+    )
+    .map(Config::from_obj)
 }
 
 /// `evalTryTrace` (`try?`): the configuration elaborated over the defaults, then `elabTryCore`.
