@@ -258,7 +258,11 @@ impl P<'_> {
         }
     }
     fn object_core(&mut self) -> R<Map> {
-        let mut kvs = Map::empty();
+        self.object_core_from(Map::empty())
+    }
+    /// `objectCore kvs`.
+    fn object_core_from(&mut self, kvs: Map) -> R<Map> {
+        let mut kvs = kvs;
         loop {
             self.lookahead(|c| c == '"', "\"")?;
             self.pos += 1;
@@ -409,4 +413,183 @@ pub fn parse(s: LString) -> Except<LString, Json> {
         Ok(j) => Except::ok(j),
         Err(e) => Except::error(LString::new(&error_message(p.pos, e))),
     }
+}
+
+// The parser's combinators as entries: `Parser α` runs on `(s : String) × s.Pos`, a string and
+// a valid position in it.
+
+use lean_obj::{Obj, Value};
+use lean_types::init::core::{Sigma, SigmaApi};
+use lean_types::init::data::string::defs::{StringPos, StringPosApi};
+use lean_types::init::prelude::{PUnit, PUnitApi, PosRaw, PosRawApi};
+use lean_types::lean_std::internal::parsec::basic::{
+    Error as PError, ErrorApi, ParseResult, ParseResultApi,
+};
+use lean_types::{Boxed, BoxedApi, Prod, ProdApi};
+
+type It = Sigma<LString, StringPos>;
+type PR<T> = ParseResult<T, It>;
+
+/// `p` run from `it`'s position, its result and position (where the failing step stood) as
+/// Parsec's. The position is valid by its type; one past the string's characters reads as the
+/// end of the input.
+fn run_at<T: Value>(it: It, p: impl FnOnce(&mut P<'_>) -> R<T>) -> PR<T> {
+    let s = it.fst().clone();
+    let len = s.as_str().len();
+    let pos = it
+        .snd()
+        .offset()
+        .byte_idx()
+        .to_u64()
+        .map_or(len, |p| p as usize);
+    let pos = if pos <= len && s.as_str().is_char_boundary(pos) {
+        pos
+    } else {
+        len
+    };
+    let mut st = P { s: s.as_str(), pos };
+    let r = p(&mut st);
+    let end = st.pos;
+    let it = It::mk(
+        s.clone(),
+        StringPos::mk(PosRaw::mk(Nat::from_u64(end as u64))),
+    );
+    match r {
+        Ok(v) => PR::success(it, v),
+        Err(E::Eof) => PR::error(it, PError::eof()),
+        Err(E::Other(m)) => PR::error(it, PError::other(LString::new(&m))),
+    }
+}
+
+/// `Json.Parser.hexChar`.
+pub fn hex_char(it: It) -> PR<Boxed<u16>> {
+    run_at(it, |p| p.hex_char().map(Boxed::new))
+}
+/// `Json.Parser.finishSurrogatePair low`.
+pub fn finish_surrogate_pair(low: u16, it: It) -> PR<Boxed<u32>> {
+    run_at(it, |p| {
+        p.finish_surrogate_pair(low).map(|c| Boxed::new(c as u32))
+    })
+}
+/// `Json.Parser.escapedChar`.
+pub fn escaped_char(it: It) -> PR<Boxed<u32>> {
+    run_at(it, |p| p.escaped_char().map(|c| Boxed::new(c as u32)))
+}
+/// `Json.Parser.strCore acc`: `acc` and the string's characters up to its closing quote.
+pub fn str_core(acc: LString, it: It) -> PR<LString> {
+    run_at(it, move |p| p.str().map(|s| acc.append(&s)))
+}
+/// `Json.Parser.str`.
+pub fn str_(it: It) -> PR<LString> {
+    run_at(it, |p| p.str().map(|s| LString::new(&s)))
+}
+/// `Json.Parser.natCore acc`.
+pub fn nat_core(acc: Nat, it: It) -> PR<Nat> {
+    run_at(it, move |p| {
+        let (v, d) = p.digits();
+        Ok(acc.mul(&pow10(d)).add(&v))
+    })
+}
+/// `Json.Parser.natCoreNumDigits acc digits`.
+pub fn nat_core_num_digits(acc: Nat, digits: Nat, it: It) -> PR<Prod<Nat, Nat>> {
+    run_at(it, move |p| {
+        let (v, d) = p.digits();
+        Ok(Prod::new(
+            acc.mul(&pow10(d)).add(&v),
+            digits.add(&Nat::from_u64(d as u64)),
+        ))
+    })
+}
+/// `Json.Parser.lookahead p desc` (the decidability instance `inst` deciding `p`).
+pub fn lookahead(desc: &LString, inst: Obj, it: It) -> PR<PUnit> {
+    run_at(it, move |p| {
+        let c = p.peek()?;
+        let f = lean_obj::closure::Closure::from_obj(inst);
+        let yes = f.apply1(Boxed::<u32>::new(c as u32).into_obj());
+        if yes.unbox() == Some(1) {
+            Ok(PUnit::unit())
+        } else {
+            fail(&format!("expected {}", desc.as_str()))
+        }
+    })
+}
+/// `Json.Parser.natNonZero`.
+pub fn nat_non_zero(it: It) -> PR<Nat> {
+    run_at(it, |p| {
+        p.lookahead(|c| ('1'..='9').contains(&c), "1-9")?;
+        Ok(p.digits().0)
+    })
+}
+/// `Json.Parser.natNumDigits`.
+pub fn nat_num_digits(it: It) -> PR<Prod<Nat, Nat>> {
+    run_at(it, |p| {
+        p.lookahead(|c| c.is_ascii_digit(), "digit")?;
+        let (v, d) = p.digits();
+        Ok(Prod::new(v, Nat::from_u64(d as u64)))
+    })
+}
+/// `Json.Parser.natMaybeZero`.
+pub fn nat_maybe_zero(it: It) -> PR<Nat> {
+    run_at(it, |p| {
+        p.lookahead(|c| c.is_ascii_digit(), "0-9")?;
+        Ok(p.digits().0)
+    })
+}
+/// `Json.Parser.numSign`.
+pub fn num_sign(it: It) -> PR<lean_obj::Int> {
+    run_at(it, |p| {
+        let c = p.peek()?;
+        if c == '-' {
+            p.skip(c);
+            Ok(lean_obj::Int::from_i64(-1))
+        } else {
+            Ok(lean_obj::Int::from_i64(1))
+        }
+    })
+}
+/// `Json.Parser.nat`.
+pub fn nat(it: It) -> PR<Nat> {
+    run_at(it, |p| p.nat())
+}
+/// `Json.Parser.numWithDecimals`.
+pub fn num_with_decimals(it: It) -> PR<JsonNumber> {
+    run_at(it, |p| p.num_with_decimals())
+}
+/// `Json.Parser.exponent value`.
+pub fn exponent(value: JsonNumber, it: It) -> PR<JsonNumber> {
+    run_at(it, move |p| p.exponent(value))
+}
+/// `Json.Parser.num`.
+pub fn num(it: It) -> PR<JsonNumber> {
+    run_at(it, |p| p.num())
+}
+/// `Json.Parser.arrayCore acc`.
+pub fn array_core(acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
+    run_at(it, move |p| {
+        let elems = p.array_core()?;
+        Ok(elems.into_iter().fold(acc, |acc, e| acc.push(e)))
+    })
+}
+/// `Json.Parser.objectCore kvs`.
+pub fn object_core(kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
+    run_at(it, move |p| {
+        let m = p.object_core_from(Map::from_obj(kvs.into_obj()))?;
+        Ok(Raw::from_obj(m.into_obj()))
+    })
+}
+/// `Json.Parser.anyCore`.
+pub fn any_core(it: It) -> PR<Json> {
+    run_at(it, |p| p.any_core())
+}
+/// `Json.Parser.any`: whitespace, a value, then the end of the input.
+pub fn any(it: It) -> PR<Json> {
+    run_at(it, |p| {
+        p.ws();
+        let j = p.any_core()?;
+        if p.is_eof() {
+            Ok(j)
+        } else {
+            fail("expected end of input")
+        }
+    })
 }
