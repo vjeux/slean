@@ -35,10 +35,17 @@ fn read(dir: &Path, auth: &[String]) -> Result<State, String> {
     let main = git_out(dir, &["rev-parse", "--short=12", "origin/main"])?
         .trim()
         .to_string();
-    let main_secs: u64 = git_out(dir, &["log", "-1", "--format=%ct", "origin/main"])?
+    // When main last moved: its commit's time, or the push-log's last landing when later (a
+    // commit is made, then waits for the lock: 00:06's landed at 00:21).
+    let commit_secs: u64 = git_out(dir, &["log", "-1", "--format=%ct", "origin/main"])?
         .trim()
         .parse()
         .unwrap_or(0);
+    let landed_secs: u64 = git_out(dir, &["log", "-1", "--format=%ct", "origin/push-log"])
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(0);
+    let main_secs = commit_secs.max(landed_secs);
     let lock = crate::push::read_lock(dir, "origin", auth)?.map(|(who, until, _)| (who, until));
     let mut q: Vec<&str> = auth.iter().map(|s| s.as_str()).collect();
     q.extend(["ls-remote", "origin", "refs/heads/queue/*"]);

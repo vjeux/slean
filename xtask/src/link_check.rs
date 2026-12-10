@@ -231,9 +231,270 @@ pub fn stubs_source(syms: &[(String, char)]) -> String {
     s
 }
 
+/// The stubs' staticlib for `syms` (log mode: a stub records its symbol once per process in the
+/// file `SLEAN_STUB_LOG` names, or on stderr, and returns), linked in their place into a copy of
+/// the toolchain: the all-Rust binary.
+fn build_stubbed(
+    root: &Path,
+    tmp: &Path,
+    link: &NoImplLink,
+    syms: &[(String, char)],
+    log: bool,
+) -> Result<PathBuf, String> {
+    let tag = if log { "log" } else { "abort" };
+    let src = tmp.join(format!("stubs-{tag}.rs"));
+    let text = if log {
+        stubs_log_source(syms)
+    } else {
+        stubs_source(syms)
+    };
+    std::fs::write(&src, text).map_err(|e| e.to_string())?;
+    let stubs = tmp.join(format!("libslean_stubs_{tag}.a"));
+    let st = Command::new("rustc")
+        .args([
+            "--edition",
+            "2024",
+            "--crate-type",
+            "staticlib",
+            "-C",
+            "panic=abort",
+            "-O",
+        ])
+        .arg(&src)
+        .arg("-o")
+        .arg(&stubs)
+        .status()
+        .map_err(|e| format!("rustc: {e}"))?;
+    if !st.success() {
+        return Err("link-check: compiling the stubs failed".into());
+    }
+    // Only the stubs stay global: the staticlib's panic handler and the rest of its core would
+    // clash with std's in the binary (`rust_begin_unwind`).
+    let keep = tmp.join(format!("keep-{tag}.txt"));
+    std::fs::write(
+        &keep,
+        syms.iter()
+            .map(|(s, _)| format!("{s}\n"))
+            .collect::<String>(),
+    )
+    .map_err(|e| e.to_string())?;
+    let st = Command::new("objcopy")
+        .arg(format!("--keep-global-symbols={}", keep.display()))
+        .arg(&stubs)
+        .status()
+        .map_err(|e| format!("objcopy: {e}"))?;
+    if !st.success() {
+        return Err("link-check: localizing the stubs' other symbols failed".into());
+    }
+    let toolchain = tmp.join(format!("toolchain-{tag}"));
+    let _ = std::fs::remove_dir_all(&toolchain);
+    let st = Command::new("cp")
+        .arg("-r")
+        .arg(root.join("target/slean-toolchain"))
+        .arg(&toolchain)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !st.success() {
+        return Err("link-check: copying target/slean-toolchain failed".into());
+    }
+    let bin = toolchain.join("bin/lean");
+    let _ = std::fs::remove_file(&bin);
+    // Every stub is linked (whole archive): the originals' stubs are found by dlsym at run time
+    // (the binary exports its symbols), not by a reference the link sees.
+    let (ok, err) = link.link(
+        &bin,
+        &[
+            "-Wl,--whole-archive".into(),
+            stubs.to_string_lossy().to_string(),
+            "-Wl,--no-whole-archive".into(),
+        ],
+    )?;
+    if !ok {
+        return Err(format!(
+            "link-check: the all-Rust link with stubs failed:\n{}",
+            err.lines().take(20).collect::<Vec<_>>().join("\n")
+        ));
+    }
+    Ok(bin)
+}
+
+/// The log-mode stubs: a function stub records its symbol once per process (appended to the
+/// file `SLEAN_STUB_LOG` names, else written to stderr) and returns a static `IO` success
+/// object, which reads as `IO` ok `()` (or `false`, `0`) and as a constructor elsewhere; a datum
+/// stub is `lean_box(0)`.
+pub fn stubs_log_source(syms: &[(String, char)]) -> String {
+    let mut s = String::from(
+        "#![no_std]\n#![allow(non_upper_case_globals, non_snake_case, static_mut_refs)]\n\
+         use core::sync::atomic::{AtomicBool, Ordering};\n\
+         unsafe extern \"C\" {\n    fn write(fd: i32, buf: *const u8, n: usize) -> isize;\n    fn open(path: *const u8, flags: i32, mode: u32) -> i32;\n    fn close(fd: i32) -> i32;\n    fn getenv(name: *const u8) -> *const u8;\n    fn abort() -> !;\n}\n\
+         #[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! {\n    unsafe { abort() }\n}\n\
+         fn log(seen: &AtomicBool, line: &[u8]) {\n    if seen.swap(true, Ordering::Relaxed) {\n        return;\n    }\n    unsafe {\n        let p = getenv(b\"SLEAN_STUB_LOG\\0\".as_ptr());\n        if p.is_null() {\n            write(2, line.as_ptr(), line.len());\n            return;\n        }\n        // O_WRONLY | O_CREAT | O_APPEND\n        let fd = open(p, 0o2101, 0o644);\n        if fd >= 0 {\n            write(fd, line.as_ptr(), line.len());\n            close(fd);\n        }\n    }\n}\n\
+         #[repr(C, align(8))]\npub struct IoOk([u64; 3]);\n\
+         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0002_0018_0000_0000, 1, 1]);\n",
+    );
+    for (i, (name, t)) in syms.iter().enumerate() {
+        if matches!(t, 'T' | 't' | 'W' | 'w') || is_initializer(name) {
+            let _ = writeln!(
+                s,
+                "static S{i}: AtomicBool = AtomicBool::new(false);\n#[unsafe(no_mangle)]\npub extern \"C\" fn {name}() -> *const IoOk {{\n    log(&S{i}, b\"{name}\\n\");\n    &SLEAN_STUB_IO_OK\n}}"
+            );
+        } else {
+            let _ = writeln!(s, "#[unsafe(no_mangle)]\npub static mut {name}: usize = 1;");
+        }
+    }
+    s
+}
+
+/// `--discover`: the all-Rust binary with log-mode stubs for the unresolved symbols and every
+/// original (`slean_lean_*`, which forwarders resolve with dlsym), run on a sample of Lean's
+/// elaboration tests (each test's stubs logged to its own file): the originals and unresolved
+/// symbols actually reached, ranked by the tests reaching them, per owner.
+fn discover_run(
+    root: &Path,
+    tmp: &Path,
+    link: &NoImplLink,
+    undefined: &BTreeSet<String>,
+    index: &BTreeMap<String, (String, char)>,
+    sample: usize,
+    owner_of: &dyn Fn(&str) -> String,
+) -> Result<(), String> {
+    let mut syms: BTreeMap<String, char> = undefined
+        .iter()
+        .map(|s| (s.clone(), index.get(s).map_or('T', |(_, t)| *t)))
+        .collect();
+    for (s, (_, t)) in index {
+        if s.starts_with("slean_lean_") {
+            syms.entry(s.clone()).or_insert(*t);
+        }
+    }
+    let syms: Vec<(String, char)> = syms.into_iter().collect();
+    let bin = build_stubbed(root, tmp, link, &syms, true)?;
+    // The sample: every k-th elaboration test, in a copy (tests may write files).
+    let shared = crate::oracle::work_dir(None).join("src/lean4/tests");
+    let tests = tmp.join("tests");
+    let _ = std::fs::remove_dir_all(&tests);
+    std::fs::create_dir_all(&tests).map_err(|e| e.to_string())?;
+    let st = Command::new("cp")
+        .arg("-r")
+        .arg(shared.join("elab"))
+        .arg(tests.join("elab"))
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !st.success() {
+        return Err(format!("copying {} failed", shared.join("elab").display()));
+    }
+    let mut files: Vec<String> = std::fs::read_dir(tests.join("elab"))
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.ends_with(".lean"))
+        .collect();
+    files.sort();
+    let step = (files.len() / sample.max(1)).max(1);
+    let picked: Vec<String> = files.iter().step_by(step).take(sample).cloned().collect();
+    let logs = tmp.join("stub-logs");
+    let _ = std::fs::remove_dir_all(&logs);
+    std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|sc| {
+        for _ in 0..16 {
+            sc.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(f) = picked.get(i) else { break };
+                    let _ = Command::new("timeout")
+                        .arg("60")
+                        .arg(&bin)
+                        .args([
+                            "--root=..",
+                            "-DprintMessageEndPos=true",
+                            "-Dlinter.all=false",
+                            "-DElab.inServer=true",
+                            "-Dcompiler.postponeCompile=false",
+                        ])
+                        .arg(f)
+                        .current_dir(tests.join("elab"))
+                        .env("SLEAN_STUB_LOG", logs.join(format!("{f}.log")))
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .status();
+                }
+            });
+        }
+    });
+    // symbol -> tests reaching it
+    let mut hits: BTreeMap<String, usize> = BTreeMap::new();
+    let mut with_log = 0;
+    for f in &picked {
+        let Ok(text) = std::fs::read_to_string(logs.join(format!("{f}.log"))) else {
+            continue;
+        };
+        with_log += 1;
+        let seen: BTreeSet<&str> = text.lines().filter(|l| !l.is_empty()).collect();
+        for s in seen {
+            *hits.entry(s.to_string()).or_default() += 1;
+        }
+    }
+    let name_of = |s: &str| s.strip_prefix("slean_lean_").unwrap_or(s).to_string();
+    println!(
+        "\ndiscovery: the all-Rust binary with logging stubs for {} symbols (the {} unresolved ones and every original), on {} of Lean's {} elaboration tests: {with_log} reached a stub; {} distinct symbols reached\n",
+        syms.len(),
+        undefined.len(),
+        picked.len(),
+        files.len(),
+        hits.len()
+    );
+    let mut by_owner: BTreeMap<String, Vec<(&String, &usize)>> = BTreeMap::new();
+    for (s, n) in &hits {
+        by_owner.entry(owner_of(s)).or_default().push((s, n));
+    }
+    println!("| owner | symbols reached | most reached (tests) |\n|---|--:|---|");
+    let mut rows: Vec<(String, Vec<(&String, &usize)>)> = by_owner.into_iter().collect();
+    rows.sort_by_key(|(_, v)| std::cmp::Reverse(v.iter().map(|(_, n)| **n).max().unwrap_or(0)));
+    for (owner, mut v) in rows {
+        v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
+        println!(
+            "| {owner} | {} | {} |",
+            v.len(),
+            v.iter()
+                .take(5)
+                .map(|(s, n)| format!("{} ({n})", name_of(s)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+    let mut top: Vec<(&String, &usize)> = hits.iter().collect();
+    top.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
+    println!("\ntop 40 (symbol, tests reaching it, owner, module):");
+    for (s, n) in top.iter().take(40) {
+        println!(
+            "  {} {n} {} {}",
+            name_of(s),
+            owner_of(s),
+            index.get(*s).map_or("?", |(m, _)| m.as_str())
+        );
+    }
+    std::fs::write(
+        tmp.join("discovery.tsv"),
+        top.iter()
+            .map(|(s, n)| format!("{}\t{n}\t{}\n", name_of(s), owner_of(s)))
+            .collect::<String>(),
+    )
+    .map_err(|e| e.to_string())?;
+    println!("\nall: {}", tmp.join("discovery.tsv").display());
+    Ok(())
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let run_tests = args.iter().any(|a| a == "--run-tests");
+    let discover = args.iter().any(|a| a == "--discover");
+    let sample: usize = args
+        .iter()
+        .position(|a| a == "--sample")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(200);
     let jobs = args
         .iter()
         .position(|a| a == "--jobs")
@@ -302,6 +563,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .join(", ")
         );
     }
+    if discover {
+        return discover_run(&root, &tmp, &link, &undefined, &index, sample, &owner_of);
+    }
     if !run_tests {
         return Ok(());
     }
@@ -310,64 +574,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|s| (s.clone(), index.get(s).map_or('T', |(_, t)| *t)))
         .collect();
-    let src = tmp.join("stubs.rs");
-    std::fs::write(&src, stubs_source(&syms)).map_err(|e| e.to_string())?;
-    let stubs = tmp.join("libslean_stubs.a");
-    let st = Command::new("rustc")
-        .args([
-            "--edition",
-            "2024",
-            "--crate-type",
-            "staticlib",
-            "-C",
-            "panic=abort",
-            "-O",
-        ])
-        .arg(&src)
-        .arg("-o")
-        .arg(&stubs)
-        .status()
-        .map_err(|e| format!("rustc: {e}"))?;
-    if !st.success() {
-        return Err("link-check: compiling the stubs failed".into());
-    }
-    // Only the stubs stay global: the staticlib's panic handler and the rest of its core would
-    // clash with std's in the binary (`rust_begin_unwind`).
-    let keep = tmp.join("keep.txt");
-    std::fs::write(
-        &keep,
-        syms.iter()
-            .map(|(s, _)| format!("{s}\n"))
-            .collect::<String>(),
-    )
-    .map_err(|e| e.to_string())?;
-    let st = Command::new("objcopy")
-        .arg(format!("--keep-global-symbols={}", keep.display()))
-        .arg(&stubs)
-        .status()
-        .map_err(|e| format!("objcopy: {e}"))?;
-    if !st.success() {
-        return Err("link-check: localizing the stubs' other symbols failed".into());
-    }
-    let toolchain = tmp.join("toolchain");
-    let st = Command::new("cp")
-        .arg("-r")
-        .arg(root.join("target/slean-toolchain"))
-        .arg(&toolchain)
-        .status()
-        .map_err(|e| e.to_string())?;
-    if !st.success() {
-        return Err("link-check: copying target/slean-toolchain failed".into());
-    }
-    let bin = toolchain.join("bin/lean");
-    let _ = std::fs::remove_file(&bin);
-    let (ok, err) = link.link(&bin, &[stubs.to_string_lossy().to_string()])?;
-    if !ok {
-        return Err(format!(
-            "link-check: the all-Rust link with stubs failed:\n{}",
-            err.lines().take(20).collect::<Vec<_>>().join("\n")
-        ));
-    }
+    let bin = build_stubbed(&root, &tmp, &link, &syms, false)?;
     let report = tmp.join("lean-tests.json");
     // Its own oracle work directory: Lean's tests run in place in the corpus's run tree, so a
     // second lean-tests run in the shared one deletes and overwrites the files of a run in
