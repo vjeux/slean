@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b64c9dc8b45a7ce3
+//! ports.txt fingerprint: 64eacebedebce6c8
 
 lean_obj::export! {
     module lean_meta_tactic_simp_arith = "Lean.Meta.Tactic.Simp.Arith";
@@ -3494,6 +3494,48 @@ lean_obj::export! {
     }
     port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
         fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_simproc_pending;
+    port "Lean.Meta.Simp.Simprocs.erase" = crate::simproc::exports::simprocs_erase {
+        fn l_Lean_Meta_Simp_Simprocs_erase(x0: lean_types::lean::meta::tactic::simp::types::Simprocs, x1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::types::Simprocs;
+    }
+    port "Lean.Meta.Simp.SimprocsArray.erase" = crate::simproc::exports::simprocs_array_erase {
+        fn l_Lean_Meta_Simp_SimprocsArray_erase(x0: lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: lean_types::init::prelude::Name) -> lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>;
+    }
+    port "Lean.Meta.Simp.SimprocsArray.isErased" = crate::simproc::exports::simprocs_array_is_erased {
+        fn l_Lean_Meta_Simp_SimprocsArray_isErased(x0: &lean_obj::LArray<lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: &lean_types::init::prelude::Name) -> bool;
+        boxed l_Lean_Meta_Simp_SimprocsArray_isErased___boxed;
+    }
+    port "Lean.Meta.Simp.getSimprocs" = crate::simproc::exports::get_simprocs {
+        fn l_Lean_Meta_Simp_getSimprocs(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::meta::tactic::simp::types::Simprocs via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_getSimprocs___boxed;
+        red_arg l_Lean_Meta_Simp_getSimprocs___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getSimprocs___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.getSEvalSimprocs" = crate::simproc::exports::get_seval_simprocs {
+        fn l_Lean_Meta_Simp_getSEvalSimprocs(x0: slot, x1: slot cell, x2: void) -> eio lean_types::lean::meta::tactic::simp::types::Simprocs via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_getSEvalSimprocs___boxed;
+        red_arg l_Lean_Meta_Simp_getSEvalSimprocs___redArg(x1 borrowed, void) boxed l_Lean_Meta_Simp_getSEvalSimprocs___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.SimprocExtension.getSimprocs" = crate::simproc::exports::simproc_extension_get_simprocs {
+        fn l_Lean_Meta_Simp_SimprocExtension_getSimprocs(x0: &lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry, lean_types::lean::meta::tactic::simp::types::SimprocEntry, lean_types::lean::meta::tactic::simp::types::Simprocs>, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::meta::tactic::simp::types::Simprocs via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_SimprocExtension_getSimprocs___boxed;
+        red_arg l_Lean_Meta_Simp_SimprocExtension_getSimprocs___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Simp_SimprocExtension_getSimprocs___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.simpAttrNameToSimprocAttrName" = crate::simproc::exports::simp_attr_name_to_simproc_attr_name {
+        fn l_Lean_Meta_Simp_simpAttrNameToSimprocAttrName(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+    port "Lean.Meta.Simp.isBuiltinSimproc" = crate::simproc::exports::is_builtin_simproc {
+        fn l_Lean_Meta_Simp_isBuiltinSimproc(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_isBuiltinSimproc___boxed;
+        red_arg l_Lean_Meta_Simp_isBuiltinSimproc___redArg(x0 borrowed, x2 borrowed, void) boxed l_Lean_Meta_Simp_isBuiltinSimproc___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.isSimproc" = crate::simproc::exports::is_simproc {
+        fn l_Lean_Meta_Simp_isSimproc(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Meta_Simp_isSimproc___boxed;
+        red_arg l_Lean_Meta_Simp_isSimproc___redArg(x0, x2 borrowed, void) boxed l_Lean_Meta_Simp_isSimproc___redArg___boxed;
     }
 }
 

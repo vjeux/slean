@@ -332,8 +332,157 @@ pub fn user_post_dsimprocs(m: &mut SimpM<'_>, s: &SimprocsArray, e: &Expr) -> R<
     dsimproc_array_core(m, true, s, e)
 }
 
+// ---------------------------------------------------------------------------------------------
+// The simproc sets' accessors
+
+fn name_set(o: &Obj) -> PersistentHashSet<Name> {
+    Value::from_obj(o.clone())
+}
+
+/// `Simprocs.erase s declName`.
+pub fn simprocs_erase(s: Simprocs, decl_name: &Name) -> Simprocs {
+    let erased = name_set(s.erased()).insert(decl_name.clone());
+    let names = name_set(s.simproc_names()).erase(decl_name);
+    s.with_erased(erased.into_obj())
+        .with_simproc_names(names.into_obj())
+}
+
+/// `SimprocsArray.erase ss declName`.
+pub fn simprocs_array_erase(ss: LArray<Simprocs>, decl_name: &Name) -> LArray<Simprocs> {
+    LArray::from_vec(
+        ss.iter()
+            .map(|s| simprocs_erase(s.clone(), decl_name))
+            .collect(),
+    )
+}
+
+/// `SimprocsArray.isErased ss declName`.
+pub fn simprocs_array_is_erased(ss: &LArray<Simprocs>, decl_name: &Name) -> bool {
+    ss.iter().any(|s| name_set(s.erased()).contains(decl_name))
+}
+
+fn scoped_state(
+    ext: &lean_types::lean::scoped_env_extension::ScopedEnvExtension<
+        lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry,
+        lean_types::lean::meta::tactic::simp::types::SimprocEntry,
+        Simprocs,
+    >,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> Simprocs {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    lc::scoped_env_extension::get_state(
+        lc::meta::tactic::simp::types::INST_INHABITED_SIMPROCS.get(),
+        ext,
+        env,
+        &async_mode,
+        false,
+    )
+}
+
+/// `simpAttrNameToSimprocAttrName attrName`.
+pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
+    slean_core::static_name! {
+        N_SIMP = "simp";
+        N_SEVAL = "seval";
+        N_SIMPROC_ATTR = "simprocAttr";
+        N_SEVALPROC_ATTR = "sevalprocAttr";
+    }
+    if attr_name == *N_SIMP.get() {
+        N_SIMPROC_ATTR.get().clone()
+    } else if attr_name == *N_SEVAL.get() {
+        N_SEVALPROC_ATTR.get().clone()
+    } else {
+        lean_calls::init::meta::defs::append_after(attr_name, lean_obj::LString::new("_proc"))
+    }
+}
+
+/// `isBuiltinSimproc declName`: in `simprocDeclExt`'s builtin table.
+pub fn is_builtin_simproc(
+    env: lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+) -> bool {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::meta::tactic::simp::simproc::SimprocDeclExtStateApi as _;
+    let ext = lc::meta::tactic::simp::simproc::SIMPROC_DECL_EXT.get();
+    let async_mode = {
+        use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+        ext.to_env_extension().async_mode().clone()
+    };
+    let st = lc::environment::get_state(
+        lc::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE
+            .get()
+            .clone(),
+        ext,
+        env,
+        &async_mode,
+        Name::anonymous(),
+        false,
+    );
+    st.builtin().contains(decl_name)
+}
+
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+
+    // The simproc sets' accessors.
+
+    pub fn simprocs_erase(s: super::Simprocs, decl_name: Name) -> super::Simprocs {
+        super::simprocs_erase(s, &decl_name)
+    }
+    pub fn simprocs_array_erase(
+        ss: LArray<super::Simprocs>,
+        decl_name: Name,
+    ) -> LArray<super::Simprocs> {
+        super::simprocs_array_erase(ss, &decl_name)
+    }
+    pub fn simprocs_array_is_erased(ss: &LArray<super::Simprocs>, decl_name: &Name) -> bool {
+        super::simprocs_array_is_erased(ss, decl_name)
+    }
+    pub fn get_simprocs(m: &mut slean_core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::scoped_state(
+            lc::meta::tactic::simp::simproc::SIMPROC_EXTENSION.get(),
+            m.env(),
+        ))
+    }
+    pub fn get_seval_simprocs(m: &mut slean_core::rt::core_m::CoreM<'_>) -> R<super::Simprocs> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::scoped_state(
+            lc::meta::tactic::simp::simproc::SIMPROC_S_EVAL_EXTENSION.get(),
+            m.env(),
+        ))
+    }
+    pub fn simproc_extension_get_simprocs(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        ext: &lean_types::lean::scoped_env_extension::ScopedEnvExtension<
+            lean_types::lean::meta::tactic::simp::types::SimprocOLeanEntry,
+            lean_types::lean::meta::tactic::simp::types::SimprocEntry,
+            super::Simprocs,
+        >,
+    ) -> R<super::Simprocs> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::scoped_state(ext, m.env()))
+    }
+    pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
+        super::simp_attr_name_to_simproc_attr_name(attr_name)
+    }
+    pub fn is_builtin_simproc(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        decl_name: &Name,
+    ) -> R<bool> {
+        use slean_core::rt::core_m::CoreOps as _;
+        Ok(super::is_builtin_simproc(m.env(), decl_name))
+    }
+    pub fn is_simproc(m: &mut slean_core::rt::core_m::CoreM<'_>, decl_name: Name) -> R<bool> {
+        Ok(
+            lc::meta::tactic::simp::simproc::get_simproc_decl_keys_q(m, decl_name)?
+                .get()
+                .is_some(),
+        )
+    }
     use super::*;
     type St = R<Step>;
     type DSt = R<TransformStep>;
