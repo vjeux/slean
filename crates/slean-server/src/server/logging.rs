@@ -62,7 +62,7 @@ pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
 }
 
 /// `Lean.Server.Logging.messageId? msg`.
-pub fn message_id_q(msg: Message) -> LOption<RequestID> {
+pub fn message_id_q(msg: &Message) -> LOption<RequestID> {
     match msg.view() {
         MessageView::Request { id, .. }
         | MessageView::Response { id, .. }
@@ -133,7 +133,7 @@ pub fn is_msg_allowed_method_q(
     if let Some(m) = message_method_q(msg.clone()).get() {
         return LOption::some(m.clone());
     }
-    let Some(id) = message_id_q(msg).get().cloned() else {
+    let Some(id) = message_id_q(&msg).get().cloned() else {
         return LOption::none();
     };
     let beq = lean_calls::lean::data::json_rpc::INST_B_EQ_REQUEST_ID
