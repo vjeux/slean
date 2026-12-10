@@ -24,11 +24,14 @@ pub mod app_builder;
 pub mod args_packer;
 pub mod basic;
 pub mod binder_name_hint;
+pub mod canonicalizer;
 pub mod check;
 pub mod closure;
 pub mod coe;
+pub mod coe_attr;
 pub mod collect_fvars;
 pub mod collect_mvars;
+pub mod completion_name;
 pub mod congr_theorems;
 pub mod ctor_idx_hinj;
 pub mod dec_level;
@@ -48,6 +51,7 @@ pub mod infer_type;
 pub mod injective;
 pub mod inst_testers;
 pub mod instances;
+pub mod iterator;
 pub mod k_expr_map;
 pub mod kabstract;
 pub mod let_to_have;
@@ -64,6 +68,7 @@ pub mod prod_n;
 pub mod recursor_info;
 pub mod reduce;
 pub mod small_utils;
+pub mod small_utils2;
 pub mod sorry;
 pub mod string_lit_proof;
 pub mod structure;
@@ -77,6 +82,7 @@ pub mod whnf;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod term;
+pub mod wrap_instance;
 
 /// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).

@@ -1,0 +1,121 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Iterator.lean` (Copyright Lean FRO, Apache 2.0) on
+//! SAFETY.md's safe API: `Meta.Iterator`, a lazy sequence of results each with the `MetaM` state
+//! it was found in (`solve_by_elim`'s search). An iterator is a trivial structure: its value is
+//! its `next` action, a closure.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::MetaM;
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::Prod;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::meta::basic::SavedState;
+use lean_types::monad::MetaFamily;
+#[allow(unused_imports)]
+use slean_core::rt::views::*;
+use std::sync::{Arc, Mutex};
+
+type R<T> = MetaResult<T>;
+
+/// `it.next`: the next element and its state, if any.
+fn next(m: &mut MetaM<'_>, it: &Obj) -> R<Option<(Obj, SavedState)>> {
+    let r = Closure::from_obj(it.clone())
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)?;
+    let o: lean_types::Option<Prod<Obj, SavedState>> = Value::from_obj(r);
+    Ok(o.get().map(|p| (p.fst().clone(), p.snd().clone())))
+}
+
+fn some_pair(v: Obj, s: SavedState) -> Obj {
+    lean_types::Option::some(Prod::new(v, s)).into_obj()
+}
+
+fn none() -> Obj {
+    lean_types::Option::<Prod<Obj, SavedState>>::none().into_obj()
+}
+
+/// `Iterator.ofList l`.
+pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
+    let s = lc::meta::basic::save_state(m)?;
+    // `IO.mkRef l`: the remaining elements, shared by every copy of the iterator.
+    let rest = Arc::new(Mutex::new(
+        l.into_iter().collect::<std::collections::VecDeque<Obj>>(),
+    ));
+    let next = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+        let run = |m: &mut MetaM<'_>| -> R<Obj> {
+            lc::meta::basic::restore(m, s.clone())?;
+            let head = rest.lock().expect("the iterator's list").pop_front();
+            match head {
+                None => Ok(none()),
+                Some(r) => {
+                    let s2 = lc::meta::basic::save_state(m)?;
+                    Ok(some_pair(r, s2))
+                }
+            }
+        };
+        run(m).map_err(|e| e.into_obj())
+    });
+    Ok(next.into_obj())
+}
+
+/// `L.filterMapM f`.
+pub fn filter_map_m(l: Obj, f: Obj) -> Obj {
+    let next = Closure::from_monadic_fn::<MetaFamily>(0, move |m, _| {
+        let run = |m: &mut MetaM<'_>| -> R<Obj> {
+            loop {
+                let Some((v, s)) = next(m, &l)? else {
+                    return Ok(none());
+                };
+                lc::meta::basic::restore(m, s)?;
+                let r = Closure::from_obj(f.clone())
+                    .call(m, vec![v])
+                    .map_err(Exception::from_obj)?;
+                let r: lean_types::Option<Obj> = Value::from_obj(r);
+                if let Some(r) = r.get().cloned() {
+                    let s2 = lc::meta::basic::save_state(m)?;
+                    return Ok(some_pair(r, s2));
+                }
+            }
+        };
+        run(m).map_err(|e| e.into_obj())
+    });
+    next.into_obj()
+}
+
+/// `L.head`.
+pub fn head(m: &mut MetaM<'_>, l: &Obj) -> R<Obj> {
+    match next(m, l)? {
+        None => crate::imports::throw_error_meta(m, slean_core::m!("failed")),
+        Some((x, s)) => {
+            lc::meta::basic::restore(m, s)?;
+            Ok(x)
+        }
+    }
+}
+
+/// `L.firstM f`.
+pub fn first_m(m: &mut MetaM<'_>, l: Obj, f: Obj) -> R<Obj> {
+    let it = filter_map_m(l, f);
+    head(m, &it)
+}
+
+/// The compiled entries (the element types are boxed objects).
+pub mod exports {
+    use super::*;
+
+    pub fn of_list(m: &mut MetaM<'_>, l: lean_types::List<Obj>) -> R<Obj> {
+        super::of_list(m, l.iter().cloned().collect())
+    }
+    pub fn filter_map_m(f: Obj, l: Obj) -> Obj {
+        super::filter_map_m(l, f)
+    }
+    pub fn head(m: &mut MetaM<'_>, l: Obj) -> R<Obj> {
+        super::head(m, &l)
+    }
+    pub fn first_m(m: &mut MetaM<'_>, l: Obj, f: Obj) -> R<Obj> {
+        super::first_m(m, l, f)
+    }
+}

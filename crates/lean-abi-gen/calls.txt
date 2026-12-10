@@ -158,6 +158,7 @@ Lean.Meta.Tactic.IndependentOf
 Lean.Meta.Tactic.Backtrack
 Lean.Elab.Tactic.Monotonicity
 Lean.Meta.CoeAttr
+Lean.Meta.CompletionName
 Lean.Meta.Tactic.NormCast
 Lean.Elab.Tactic.NormCast
 Lean.Elab.Tactic.Conv.Pattern
@@ -412,6 +413,7 @@ Lean.Meta.Coe
 Lean.Data.Json.Basic
 Lean.Data.Json.FromToJson
 Lean.Compiler.FFI
+Lean.Compiler.MetaAttr
 Lean.Meta.Tactic.Grind.Cases
 Lean.Elab.Level
 Lean.Meta.Tactic.Grind.Arith.ModelUtil

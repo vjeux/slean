@@ -91,7 +91,7 @@ fn empty_summary() -> DiagSummary {
 }
 
 /// `mkConstWithLevelParams declName`.
-fn mk_const_with_level_params(m: &mut MetaM<'_>, decl_name: &Name) -> R<Expr> {
+pub(crate) fn mk_const_with_level_params(m: &mut MetaM<'_>, decl_name: &Name) -> R<Expr> {
     let Some(info) = crate::imports::environment_find_q(&m.env(), decl_name) else {
         return crate::imports::throw_unknown_constant::<Expr>(m, decl_name.clone());
     };

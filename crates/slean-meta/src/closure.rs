@@ -696,6 +696,52 @@ pub fn mk_aux_theorem(
     Ok(r.expr_args.into_iter().fold(c, Expr::app))
 }
 
+/// `mkAuxDefinition name type value zetaDelta compile logCompileErrors`.
+pub fn mk_aux_definition(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    ty: &Expr,
+    value: &Expr,
+    zeta_delta: bool,
+    compile: bool,
+    log_compile_errors: bool,
+) -> MetaResult<Expr> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    };
+    let r = mk_value_type_closure(m, ty, value, zeta_delta)?;
+    let env = m.env();
+    let height = lc::environment::get_max_height(env.clone(), r.value.clone()).wrapping_add(1);
+    let hints = ReducibilityHints::regular(height);
+    // `mkDefinitionValInferringUnsafe name levelParams type value hints`.
+    let safety = if lc::environment::has_unsafe(env.clone(), &r.r#type)
+        || lc::environment::has_unsafe(env, &r.value)
+    {
+        DefinitionSafety::Unsafe
+    } else {
+        DefinitionSafety::Safe
+    };
+    let defn = DefinitionVal::mk(
+        ConstantVal::mk(
+            name.clone(),
+            List::from_vec(r.level_params.clone()),
+            r.r#type.clone(),
+        ),
+        r.value.clone(),
+        hints,
+        safety,
+        List::cons(name.clone(), List::nil()),
+    );
+    let decl = Declaration::defn_decl(defn);
+    lc::add_decl::lean_add_decl(m.core_mut(), decl.clone(), false)?;
+    if compile {
+        lc::core_m::compile_decl(m.core_mut(), decl, log_compile_errors)?;
+    }
+    let c = Expr::r#const(name.clone(), List::from_vec(r.level_args));
+    Ok(r.expr_args.into_iter().fold(c, Expr::app))
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -717,6 +763,27 @@ pub mod exports {
                 LArray::from_vec(r.level_args),
                 LArray::from_vec(r.expr_args),
             ),
+        )
+    }
+
+    /// `Lean.Meta.mkAuxDefinition`.
+    pub fn mk_aux_definition(
+        m: &mut MetaM<'_>,
+        name: Name,
+        ty: Expr,
+        value: Expr,
+        zeta_delta: bool,
+        compile: bool,
+        log_compile_errors: bool,
+    ) -> MetaResult<Expr> {
+        super::mk_aux_definition(
+            m,
+            &name,
+            &ty,
+            &value,
+            zeta_delta,
+            compile,
+            log_compile_errors,
         )
     }
 

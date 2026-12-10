@@ -7,6 +7,7 @@ pub mod implemented_by_attr;
 pub mod init_attr;
 pub mod ir;
 pub mod lcnf;
+pub mod meta_attr;
 pub mod mod_pkg_ext;
 pub mod name_mangling;
 pub mod never_extract_attr;
