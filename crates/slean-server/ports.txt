@@ -937,3 +937,4 @@ Lean.Server.FileWorker.setupImports = server::file_worker::setup::setup_imports
 # pending (batch off until the landing gate): Lean.CodeAction.cmdCodeActionProvider = server::code_actions::provider::exports::cmd_code_action_provider
 # pending (batch off until the landing gate): Lean.Server.handleCodeAction = server::code_actions::handlers::exports::handle_code_action
 # pending (batch off until the landing gate): Lean.Server.handleCodeActionResolve = server::code_actions::handlers::exports::handle_code_action_resolve
+# pending (batch off until the landing gate): Lean.Widget.getWidgetSource = widget::user_widget::exports::get_widget_source

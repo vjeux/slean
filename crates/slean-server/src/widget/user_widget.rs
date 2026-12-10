@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Widget/UserWidget.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the widget module registry and panel widgets
 //! (`addBuiltinModule`, `evalPanelWidgets`, `WidgetInstance.ofHash`, `savePanelWidgetInfo`,
-//! `widgetInfosAt?`). The attributes, the derived JSON and RPC instances, the monad-generic panel
-//! widget helpers and the RPC procedures (`getWidgetSource`, `getWidgets`) stay compiled.
+//! `widgetInfosAt?`) and the `getWidgetSource` RPC procedure. The attributes, the derived JSON
+//! and RPC instances, the monad-generic panel widget helpers and `getWidgets` stay compiled.
 
 #![forbid(unsafe_code)]
 
@@ -190,8 +190,87 @@ pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<Us
     lean_calls::lean::elab::info_tree::util::deepest_nodes(p.into_obj(), t)
 }
 
+/// `getWidgetSource args` (`RequestM`, the context last).
+pub fn get_widget_source(
+    args: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+    rc: &lean_types::lean::server::requests::RequestContext,
+) -> Result<Obj, lean_types::lean::server::requests::RequestError> {
+    use crate::server::requests;
+    use lean_obj::Shared;
+    use lean_obj::closure::est_out;
+    use lean_types::lean::server::requests::{RequestContext, RequestContextApi as _};
+    use lean_types::lean::server::snapshots::Snapshot;
+    use lean_types::lean::widget::user_widget::{
+        GetWidgetSourceParamsApi as _, WidgetSource, WidgetSourceApi as _,
+    };
+    let hash = args.hash();
+    let key = Boxed::new(hash);
+    if let Some(p) = builtin_modules_ref().get().get(cmp_hash, &key) {
+        let src = WidgetSource::mk(p.snd().javascript().clone());
+        return Ok(requests::request_task_pure(src.into_obj()));
+    }
+    use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
+    use lean_types::lean::server::utils::DocumentMetaApi as _;
+    let doc = rc.doc().clone();
+    let text = doc.to_editable_document_core().meta().text().clone();
+    let pos = lean_calls::lean::data::lsp::utf16::lsp_pos_to_utf8_pos(&text, args.pos().clone());
+    let not_found_err = move || {
+        requests::request_error_invalid_params(LString::new(&format!(
+            "No widget module with hash {hash} registered"
+        )))
+    };
+    let nf = Shared::new(not_found_err().into_obj());
+    let not_found =
+        lean_obj::closure::Closure::from_fn(2, move |_| est_out(Err(nf.get().clone()))).into_obj();
+    let pos = Shared::new(pos);
+    let p = lean_obj::closure::Closure::from_fn(1, move |mut a| {
+        let s = Snapshot::from_obj(a.remove(0));
+        let r = crate::server::snapshots::snapshot_end_pos(&s).byte_idx() >= pos.get().byte_idx()
+            || module_registry_state(lean_calls::lean::server::snapshots::env(&s))
+                .contains(cmp_hash, &Boxed::new(hash));
+        Obj::boxed(r as usize)
+    })
+    .into_obj();
+    let x = lean_obj::closure::Closure::from_fn(3, move |mut a| {
+        let _w = a.pop();
+        let rc = RequestContext::from_obj(a.pop().expect("the request context"));
+        let snap = Snapshot::from_obj(a.pop().expect("the snapshot"));
+        let r = (|| {
+            let reg = module_registry_state(lean_calls::lean::server::snapshots::env(&snap));
+            let Some(entry) = reg.get(cmp_hash, &Boxed::new(hash)).cloned() else {
+                return Err(not_found_err());
+            };
+            let e = entry.snd().clone();
+            use lean_types::monad::TermFamily;
+            // `runTermElabM snap do return { sourcetext := (← evalModule e).javascript }`: a
+            // `RequestT TermElabM` action, the request context first.
+            let c = lean_obj::closure::Closure::from_monadic_fn::<TermFamily>(1, move |t, _| {
+                let m = uw_calls::eval_module_unsafe(t.inner_mut(), e.clone())
+                    .map_err(Value::into_obj)?;
+                let src = WidgetSource::mk(m.javascript().clone());
+                Ok(lean_types::init::prelude::Except::<
+                    lean_types::lean::server::requests::RequestError,
+                    WidgetSource,
+                >::ok(src)
+                .into_obj())
+            });
+            requests::request_m_run_term_elab_m(snap, c.into_obj(), &rc)
+        })();
+        est_out(r.map_err(Value::into_obj))
+    })
+    .into_obj();
+    requests::request_m_with_wait_find_snap(doc, p, not_found, x, rc)
+}
+
 /// The compiled entries.
 pub mod exports {
+
+    pub fn get_widget_source(
+        args: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
+        rc: &lean_types::lean::server::requests::RequestContext,
+    ) -> Result<Obj, lean_types::lean::server::requests::RequestError> {
+        super::get_widget_source(args, rc)
+    }
     use super::*;
 
     pub fn add_builtin_module(id: Name, m: Module) -> Result<(), IoError> {
